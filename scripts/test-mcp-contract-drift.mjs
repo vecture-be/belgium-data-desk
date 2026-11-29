@@ -1,6 +1,6 @@
 // Offline unit tests for tool-definition drift and the MCP server's own tools/list.
 import assert from "node:assert/strict";
-import { canonical, compareTools, digest, manifest, sourceToolsList } from "./mcp-contract-drift.mjs";
+import { canonical, compareTools, digest, manifest, sourceToolsList, checkReleaseVersion, liveServerVersion } from "./mcp-contract-drift.mjs";
 
 const tool = (name, description="original") => ({
   name, title:name, description, inputSchema:{required:[],type:"object",properties:{x:{description:"An argument",type:"string"}}},
@@ -22,6 +22,21 @@ assert.deepEqual(compareTools([tool("alpha","new description")],[a]).changed,
   [{name:"alpha",fields:["description"]}]);
 assert.throws(()=>manifest([a,a]),/duplicate MCP tool/);
 assert.throws(()=>manifest({}),/tools array/);
+// Public tool drift requires a strictly higher release version; unchanged definitions may reuse it.
+assert.doesNotThrow(()=>checkReleaseVersion("0.6.0","0.5.1",false));
+assert.doesNotThrow(()=>checkReleaseVersion("0.6.10","0.6.9",false));
+assert.doesNotThrow(()=>checkReleaseVersion("0.6.0","0.6.0",true));
+assert.throws(()=>checkReleaseVersion("0.6.0","0.6.0",false),/increment MCP_VERSION/);
+assert.throws(()=>checkReleaseVersion("0.5.1","0.6.0",true),/must not decrease/);
+assert.throws(()=>checkReleaseVersion("0.6.0","unknown",false),/stable numeric MCP version/);
+const mockInitialize = async (url, options) => {
+  const req = JSON.parse(options.body);
+  assert.equal(req.method, "initialize");
+  assert.equal(req.params.protocolVersion, "2025-06-18");
+  return Response.json({jsonrpc:"2.0",id:req.id,result:{serverInfo:{version:"0.5.1"}}});
+};
+assert.equal(await liveServerVersion("https://example.test",mockInitialize),"0.5.1");
+await assert.rejects(()=>liveServerVersion("https://example.test",async()=>Response.json({id:1,result:{}})),/serverInfo.version/);
 const declared = await sourceToolsList();
 assert.ok(declared.length >= 18,"actual MCP server exposes the current tool definitions");
 assert.ok(declared.some(t=>t.name==="belgian_statistics"));

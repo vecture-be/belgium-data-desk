@@ -1,11 +1,11 @@
 // Compare MCP tool declarations in this source revision with the deployed endpoint.
 // No MCP tool is called. Public tools/list metadata only, no credentials, no writes.
-// Before deployment: report intended additions/removals/schema changes.
-// After deployment: --strict makes unexplained differences fail the release verification.
+// Before deployment: --release-gate requires a version increase for any tool drift.
+// After deployment: --strict verifies both declarations and the released server version.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { handleMcp } from "../mcp-server.mjs";
+import { handleMcp, MCP_VERSION } from "../mcp-server.mjs";
 
 export function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
@@ -52,21 +52,31 @@ export async function sourceToolsList() {
   const data = await response.json();
   return manifest(data?.result?.tools);
 }
-export async function liveToolsList(origin, fetchImpl=fetch) {
+export function checkReleaseVersion(sourceVersion, liveVersion, equal) {
+  function parts(version) {
+    assert.match(version ?? "", /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/, "expected a stable numeric MCP version");
+    return version.split(".").map(BigInt);
+  }
+  const s = parts(sourceVersion), l = parts(liveVersion);
+  const first = s.findIndex((n,i) => n !== l[i]);
+  const newer = first !== -1 && s[first] > l[first];
+  assert.ok(first === -1 || newer, "MCP release version must not decrease");
+  assert.ok(equal || newer, "MCP tool definitions changed: increment MCP_VERSION and server.json before deployment");
+}
+async function liveRequest(origin, request, fetchImpl) {
   const root = new URL(origin);
   if (root.protocol !== "https:" && !(root.protocol === "http:" && ["localhost","127.0.0.1"].includes(root.hostname))) {
     throw new Error("origin must use HTTPS (or HTTP on localhost)");
   }
   const url = new URL("/mcp", root);
-  const request = {jsonrpc:"2.0",id:1,method:"tools/list"};
   const response = await fetchImpl(url, {
     method:"POST",redirect:"error",signal:AbortSignal.timeout(15000),
     headers:{"content-type":"application/json",accept:"application/json, text/event-stream",
       "mcp-protocol-version":"2025-06-18"},body:JSON.stringify(request)
   });
-  if (!response.ok) throw new Error("live tools/list returned HTTP " + response.status);
+  if (!response.ok) throw new Error("live " + request.method + " returned HTTP " + response.status);
   const body = await response.text();
-  if (body.length > 1024*1024) throw new Error("tools/list exceeded 1 MiB");
+  if (body.length > 1024*1024) throw new Error(request.method + " exceeded 1 MiB");
   let data;
   if ((response.headers.get("content-type") || "").includes("event-stream")) {
     data = body.split(/\r?\n/).filter(line => line.startsWith("data:"))
@@ -74,8 +84,19 @@ export async function liveToolsList(origin, fetchImpl=fetch) {
   } else {
     data = JSON.parse(body);
   }
-  if (data?.error) throw new Error("live tools/list error: " + JSON.stringify(data.error));
-  return manifest(data?.result?.tools);
+  if (data?.error) throw new Error("live " + request.method + " error: " + JSON.stringify(data.error));
+  assert.ok(data?.id === request.id && data.result, "invalid MCP " + request.method + " response");
+  return data.result;
+}
+export async function liveToolsList(origin, fetchImpl=fetch) {
+  return manifest((await liveRequest(origin, {jsonrpc:"2.0",id:1,method:"tools/list"}, fetchImpl)).tools);
+}
+export async function liveServerVersion(origin, fetchImpl=fetch) {
+  const result = await liveRequest(origin, {jsonrpc:"2.0",id:1,method:"initialize",params:{
+    protocolVersion:"2025-06-18",capabilities:{},clientInfo:{name:"bdd-contract-check",version:"1.0.0"}
+  }}, fetchImpl);
+  assert.equal(typeof result.serverInfo?.version, "string", "live initialize must return serverInfo.version");
+  return result.serverInfo.version;
 }
 function printDifference(result) {
   console.log("Source: " + result.sourceCount + " tools, SHA-256 " + result.source);
@@ -86,7 +107,8 @@ function printDifference(result) {
   for (const item of result.changed) console.log("CHANGED     " + item.name + ": " + item.fields.join(", "));
 }
 async function main() {
-  const args = process.argv.slice(2), strict = args.includes("--strict");
+  const args = process.argv.slice(2), strict = args.includes("--strict"), gate = args.includes("--release-gate");
+  assert.ok(!(strict && gate), "choose either --strict or --release-gate");
   const at = args.indexOf("--origin");
   if (at >= 0 && !args[at+1]) throw new Error("--origin requires a URL");
   const origin = at < 0 ? "https://data.vecture.be" : args[at+1];
@@ -100,10 +122,18 @@ async function main() {
       const result = compareTools(source,live);
       console.log("MCP contract comparison (" + origin + "), attempt " + i + "/" + attempts);
       printDifference(result);
-      if (result.equal || !strict) return;
+      if (gate || strict) {
+        const version = await liveServerVersion(origin);
+        console.log("MCP server versions: source " + MCP_VERSION + ", live " + version);
+        if (gate) {
+          checkReleaseVersion(MCP_VERSION, version, result.equal);
+          return;
+        }
+        if (result.equal && version === MCP_VERSION) return;
+      } else return;
     } catch (error) {
       console.error("MCP contract check attempt " + i + ": " + error.message);
-      if (!strict && i === attempts) throw error;
+      if (i === attempts) throw error;
     }
     if (i < attempts) await new Promise(resolve=>setTimeout(resolve,3000));
   }
