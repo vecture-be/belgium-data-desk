@@ -18,6 +18,9 @@ ROOT = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location("pdf_ocr", ROOT/"pdf-ocr-tables.py")
 OCR = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(OCR)
+TEMPLATE_SPEC = importlib.util.spec_from_file_location("pdf_templates",ROOT/"pdf-layout-templates.py")
+TEMPLATES = importlib.util.module_from_spec(TEMPLATE_SPEC)
+TEMPLATE_SPEC.loader.exec_module(TEMPLATES)
 MAX_BYTES = 100 * 1024 * 1024
 # Only this reviewed official host is allowed for automated network retrieval.
 # Other publishers remain in the audit until their access conditions are reviewed.
@@ -146,7 +149,7 @@ def store_page(db, url, p):
     with db:
         db.execute("INSERT INTO pages VALUES(?,?,?,?,?,?,?)",
                    (url,p["page"],p["mode"],p["status"],json.dumps(p["words"],ensure_ascii=False),
-                    " ".join(w["text"] for w in p["words"]),None))
+                    " ".join(w["text"] for w in p["words"]),p.get("template_error")))
         for i,t in enumerate(p["tables"],1):
             rows=t["rows"]
             meta={k:v for k,v in t.items() if k not in ("rows","bbox_pt")}
@@ -203,6 +206,13 @@ def process(db, candidate, cache, max_pages, deadline):
                 page = doc.pages[number-1]
                 try:
                     p = OCR.extract_page(page)
+                    if (digest,number) in TEMPLATES.TEMPLATES:
+                        try:
+                            p["tables"] = TEMPLATES.template_tables(page,p["words"],digest)
+                            if p["tables"]:
+                                p["status"]="table_candidates"
+                        except Exception as e:
+                            p["template_error"]=str(e)[:300]
                     with db:
                         db.execute("DELETE FROM pages WHERE url=? AND page=? AND status='error'",(url,number))
                     store_page(db,url,p)
