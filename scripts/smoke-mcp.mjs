@@ -31,6 +31,7 @@ const CALLS=[
   ["weather",{address:"Grote Markt 1, 3000 Leuven"}],
   ["train_punctuality",{station:"Leuven"}],
   ["electricity_grid",{}],
+  ["historical_statistics",{dataset:"inland_navigation",year_from:2006,year_to:2006,scope:"total",metric:"goods_1000_t"}],
   ["heritage_at_location",{address:"Markt 1, 8000 Brugge"}],
   ["zoning_at_location",{address:"Tiensesteenweg 150, 3001 Leuven"}],
   ["subsurface_at_location",{address:"Grote Markt 1, 3000 Leuven"}],
@@ -56,7 +57,7 @@ for(let [name,args] of CALLS){
   if(name==="fetch")args={id:fetchId||datasetId};
   const r=await callThroughRollout(()=>rpc("tools/call",{name,arguments:args}),name,names);
   const res=r.body?.result,text=res?.content?.[0]?.text||"";let parsed=null;try{parsed=JSON.parse(text)}catch{}
-  const err=r.status!==200||r.body?.error||res?.isError||parsed?.error;
+  const err=r.status!==200||r.body?.error||res?.isError||parsed?.error||(name==="historical_statistics"&&parsed?.rows?.[0]?.value!==166447);
   if(name==="search_datasets"){const items=parsed?.results||parsed?.items||[];datasetId=items[0]?.id}
   if(name==="search"){fetchId=parsed?.results?.[0]?.id}
   // An official service that is down is reported by the tool as such; that is a warning about the source, not a broken deploy.
