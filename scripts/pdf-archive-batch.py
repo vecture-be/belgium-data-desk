@@ -183,7 +183,8 @@ def process(db, candidate, cache, max_pages, deadline):
     try:
         if not pdf.exists():
             fetch(url,pdf)
-        digest = hashlib.file_digest(pdf.open("rb"),"sha256").hexdigest()
+        with pdf.open("rb") as source:
+            digest = hashlib.file_digest(source,"sha256").hexdigest()
         previous = db.execute("SELECT sha256 FROM documents WHERE url=?",(url,)).fetchone()[0]
         if previous and previous != digest:
             raise ValueError("source changed; use a new versioned database")
@@ -259,6 +260,8 @@ def main():
             if time.monotonic()>=deadline:
                 break
             process(db,c,cache,args.max_pages,deadline)
+            # Keep archive requests polite; one document at a time.
+            time.sleep(1)
             print(json.dumps({"url":c["url"],"state":db.execute("SELECT state FROM documents WHERE url=?",(c["url"],)).fetchone()[0]}),flush=True)
         result={**summary(db),"catalogue_pdf_urls":len(audit["candidates"]),
                 "eligible_urls":sum(eligible(c) for c in audit["candidates"]),
