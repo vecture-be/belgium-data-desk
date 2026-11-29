@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import copy
 import json
 import tempfile
 import unittest
@@ -13,6 +14,10 @@ import pdfplumber
 SPEC=importlib.util.spec_from_file_location("batch",Path(__file__).with_name("pdf-archive-batch.py"))
 B=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(B)
+
+RELEASE_SPEC=importlib.util.spec_from_file_location("release",Path(__file__).with_name("release-reviewed-pdf-table.py"))
+R=importlib.util.module_from_spec(RELEASE_SPEC)
+RELEASE_SPEC.loader.exec_module(R)
 
 URL="https://doc.statbel.fgov.be/publications/S740.A3/demo.pdf"
 REF={"provider":"Statbel","licenceHint":"explicit-open-hint","licenceConflict":False}
@@ -45,6 +50,27 @@ class ArchiveTest(unittest.TestCase):
         self.assertIsNone(B.integer_hint("1.234"))
         self.assertIsNone(B.integer_hint("1 234"))
         self.assertEqual(B.integer_hint("-42"),-42)
+
+    def test_release_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            db=B.db_open(root/"review.sqlite")
+            with db:
+                db.execute("INSERT INTO documents(url,references_json,state,sha256) VALUES(?,?,?,?)",(URL,"[]","complete","a"*64))
+            B.store_page(db,URL,{"page":1,"mode":"digital","status":"table_candidates","words":[],"tables":[{"rows":[["Year","Amount"],["1980","1 234"]],"method":"native-grid","bbox_pt":[0,0,10,10],"header_status":"unresolved"}]})
+            snap=R.table_snapshot(db,URL,1,1)
+            review={"checks":{k:True for k in R.REQUIRED_CHECKS},"reviewer":"synthetic fixture","review_date":"2026-01-01","attribution":"Fixture","rights_evidence":"Synthetic","review_notes":"Fixture only","dataset_id":"test","title":"Test","license_url":"https://creativecommons.org/licenses/by/4.0/","source_url":URL,"page":1,"table_no":1,"source_sha256":snap["source_sha256"],"table_sha256":snap["table_sha256"],"columns":[{"name":"year","type":"integer","unit":"year"},{"name":"amount","type":"integer","unit":"items"}],"rows":[{"source_row":1,"disposition":"exclude","reason":"header"},{"source_row":2,"disposition":"include","values":["1980","1234"],"change_reason":"thousands separator"}]}
+            bad=copy.deepcopy(review);bad["checks"]["privacy_reviewed"]=False
+            with self.assertRaises(ValueError): R.release(db,bad,root/"bad")
+            bad=copy.deepcopy(review);bad["table_sha256"]="b"*64
+            with self.assertRaises(ValueError): R.release(db,bad,root/"bad")
+            bad=copy.deepcopy(review);del bad["rows"][1]["change_reason"]
+            with self.assertRaises(ValueError): R.release(db,bad,root/"bad")
+            result=R.release(db,review,root/"release")
+            self.assertEqual(result["row_count"],1)
+            self.assertIn("1980,1234",(root/"release"/"data.csv").read_text())
+            self.assertEqual(db.execute("SELECT publication_allowed FROM documents").fetchone()[0],0)
+            db.close()
 
     def test_real_scanned_pdf(self):
         # A raster-only PDF with known numbers, no text layer.
