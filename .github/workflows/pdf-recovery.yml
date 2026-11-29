@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/*pdf*'
+      - 'scripts/statbel-series-pilot.py'
       - '.github/workflows/pdf-recovery.yml'
   workflow_dispatch:
 
@@ -24,6 +25,8 @@ jobs:
       - run: node --test scripts/test-pdf-audit.mjs
       - run: python -m pip install pdfplumber==0.11.9 reportlab==4.4.9
       - run: python scripts/test-pdf-extraction.py
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra fonts-dejavu-core
+      - run: python scripts/test-pdf-archive.py
 
   catalogue-audit:
     runs-on: ubuntu-latest
@@ -44,3 +47,30 @@ jobs:
             statbel-series/
           retention-days: 7
           if-no-files-found: error
+
+  archive-benchmark:
+    needs: catalogue-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: pdf-candidate-audit
+          path: audit
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra
+      - run: python -m pip install pdfplumber==0.11.9
+      # Only previously inspected aggregate-statistics source pages in public CI.
+      - run: python scripts/pdf-archive-batch.py audit/pdf-audit.json --out pdf-benchmark --limit 4 --max-pages 1 --minutes 15
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-archive-benchmark
+          path: |
+            pdf-benchmark/summary.json
+            pdf-benchmark/review.sqlite
+          retention-days: 7
+          if-no-files-found: warn
