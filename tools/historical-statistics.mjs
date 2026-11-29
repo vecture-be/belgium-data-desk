@@ -14,7 +14,7 @@ export default defineTool({
   source:{publisher:"Statbel; digitized by Vecture BV",licence:"CC BY 4.0",url:"https://statbel.fgov.be/en/open-data/dcat-catalogue-statbels-archive-publications"},
   hosts:[],maxRequests:0,
   async run(client,args,ctx){
-    const data=await ctx.assets.json("historical-data/observations-v1.json");
+    const data=await ctx.assets.json("/historical-data/observations-v1.json");
     if(!data)return {error:"The historical preview data are not available."};
     const out=queryHistorical(data,args);
     if(out.error)return out;
