@@ -1,0 +1,126 @@
+name: PDF recovery pilot
+on:
+  pull_request:
+    paths:
+      - 'scripts/*pdf*'
+      - 'scripts/statbel-series-pilot.py'
+      - '.github/workflows/pdf-recovery.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: pdf-recovery-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --test scripts/test-pdf-audit.mjs
+      - run: python -m pip install pdfplumber==0.11.9 reportlab==4.4.9
+      - run: python scripts/test-pdf-extraction.py
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra fonts-dejavu-core
+      - run: python scripts/test-pdf-archive.py
+
+  catalogue-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/snapshot.mjs
+      - run: node scripts/audit-pdf-distributions.mjs --out pdf-audit.json
+      - run: python3 scripts/statbel-series-pilot.py pdf-audit.json --out statbel-series
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pdf-candidate-audit
+          path: |
+            pdf-audit.json
+            statbel-series/
+          retention-days: 7
+          if-no-files-found: error
+
+  archive-benchmark:
+    needs: catalogue-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: pdf-candidate-audit
+          path: audit
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra
+      - run: python -m pip install pdfplumber==0.11.9
+      # Only previously inspected aggregate-statistics source pages in public CI.
+      - run: python scripts/pdf-archive-batch.py audit/pdf-audit.json --out pdf-benchmark --mode pilot --limit 0 --max-pages 1 --minutes 15
+      - run: python scripts/build-pdf-query-views.py pdf-benchmark/review.sqlite
+      - run: python scripts/evaluate-pdf-pilots.py pdf-benchmark/review.sqlite --out pdf-benchmark
+      - run: |
+          python - <<'PY'
+          import json, sqlite3
+          with sqlite3.connect('pdf-benchmark/review.sqlite') as db:
+              assert db.execute('SELECT count(*) FROM pilot_semantic_cells').fetchone()[0] == 1702
+              assert db.execute('SELECT max(publication_allowed) FROM pilot_semantic_cells').fetchone()[0] == 0
+              assert db.execute("SELECT goods_1000_t FROM pilot_inland_navigation WHERE edition=2006 AND section='total' AND year=2006").fetchone()[0] == 166447
+          a=json.load(open('pdf-benchmark/agreement.json'))
+          assert a['counts'].get('reference_cells') == a['reference_cells_expected'] == 840, a
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-archive-benchmark
+          path: |
+            pdf-benchmark/summary.json
+            pdf-benchmark/review.sqlite
+            pdf-benchmark/agreement.json
+            pdf-benchmark/agreement-cells.json
+          retention-days: 7
+          if-no-files-found: warn
+
+  archive-holdout:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/pdf-data-recovery'
+    needs: catalogue-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: pdf-candidate-audit
+          path: audit
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra
+      - run: python -m pip install pdfplumber==0.11.9
+      - run: python scripts/pdf-archive-batch.py audit/pdf-audit.json --out holdout --mode holdout --limit 0 --max-pages 2 --minutes 20 --shards 2 --shard ${{ matrix.shard }}
+      # Broader pages have not been individually checked for privacy and rights.
+      # Upload only aggregate coverage metrics, not raw page content.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-holdout-${{ matrix.shard }}
+          path: holdout/summary.json
+          retention-days: 7
+          if-no-files-found: warn

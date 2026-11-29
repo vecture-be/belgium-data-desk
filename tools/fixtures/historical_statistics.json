@@ -1,0 +1,12 @@
+{
+  "tool": "historical_statistics",
+  "args": {
+    "dataset": "inland_navigation",
+    "year_from": 2006,
+    "year_to": 2006,
+    "scope": "total",
+    "metric": "goods_1000_t"
+  },
+  "recordedAt": "2026-11-29T08:30:00.000Z",
+  "calls": []
+}
