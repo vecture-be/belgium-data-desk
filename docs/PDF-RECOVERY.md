@@ -135,3 +135,23 @@ The audit had 7,528 PDF URLs; 6,763 passed the narrow Statbel acquisition policy
 The remaining 765 need source-specific access and rights decisions. No claim
 is made that every document contains numerical tables, that every recovered
 table is complete, or that the full archive has been processed.
+
+## Public preview (2026-11-29)
+
+The separate /historical-data/ preview and historical_statistics MCP tool expose
+78 selected aggregate observations from four source PDFs: freight weight and
+tonne-kilometres for 16 selected years, each with total/domestic scope, and 14
+national television-registration totals. They are visually cross-checked against
+the rendered source pages by AI-assisted review, not independently human-reviewed.
+The dataset is not a wholesale publication of staged OCR or an official Statbel
+distribution. It preserves source edition, page, URL, hash, units and caveats.
+1987 TV totals and empty-vessel capacity are withheld; the 1978 Limburg discrepancy
+is not part of this national-only preview. Contemporary archive catalogue metadata
+declares CC BY 4.0; older printed copyright notices may differ. The preview
+contains only selected factual aggregate data, not reproduced pages or prose.
+
+The raw review store remains outside public/. The reviewed-table exporter is
+still the required path for bulk releases, with explicit rights, privacy,
+completeness and cell verification checks. Browser filtering, CSV export and
+the MCP tool share query-v1.mjs; the source JSON is versioned. No arbitrary
+SQL is executed by the production Worker.
