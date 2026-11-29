@@ -59,3 +59,79 @@ derived distributions to the existing index/preview/SQL/MCP path.
 The PR workflow also attempts a live catalogue snapshot and retains the audit
 for seven days. It does not extract publisher PDFs automatically, publish
 datasets, run scheduled jobs, or deploy the service.
+
+## Archive-scale OCR and SQL staging
+
+The archive runner supports the official Statbel archive host, with explicit
+open-licence metadata required as an acquisition hint. Rights and privacy still
+require document-specific review. Other publishers stay in the catalogue audit.
+Downloads are size/time bounded, do not follow redirects, and stop after
+repeated acquisition failures. Source files are cached locally, not committed.
+
+Install Tesseract (Dutch, French, English), curl, Python 3.12 and pdfplumber:
+
+    python -m pip install pdfplumber==0.11.9
+    node scripts/snapshot.mjs
+    node scripts/audit-pdf-distributions.mjs --out pdf-audit.json
+    python scripts/pdf-archive-batch.py pdf-audit.json --mode pilot --limit 0 --max-pages 1 --out .cache/pilot
+    python scripts/build-pdf-query-views.py .cache/pilot/review.sqlite
+    python scripts/evaluate-pdf-pilots.py .cache/pilot/review.sqlite --out .cache/pilot
+
+To process the archive on persistent local storage (not the web Worker):
+
+    python scripts/pdf-archive-batch.py pdf-audit.json --mode archive --limit 0 --max-pages 0 --minutes 120 --out .cache/statbel-archive
+
+Re-run the same command against the same directory to resume. Complete
+documents and completed pages are skipped; the pending queue and failures
+remain visible. Use separate output directories and a fixed --shards N /
+--shard I partition if distributing work across machines. Respect publisher
+access conditions and avoid high concurrency. Keep the audit snapshot fixed
+for a reproducible run. Source cache is version-specific; this pilot does not
+automatically refresh cached source documents. Use a new directory for changed
+source versions. Resource limits do not guarantee isolation from malicious PDFs;
+run in a resource-limited environment without credentials.
+
+Native grids, numeric alignment, persistent gutters, and exact-source-hash
+templates produce raw table candidates. The template branch retains a second
+OCR pass over cropped columns and original word coordinates. Tables without
+resolved headers and all candidate cells remain review-only. Pages with no
+table candidate still retain searchable text. No-table-candidate is not proof
+that the page contains no table.
+
+Example queries on review.sqlite:
+
+    SELECT url,page,table_no,row_count,column_count,method FROM table_inventory;
+    SELECT url,page,row_no,col_no,raw_text,alternative_text FROM candidate_cell_readings;
+    SELECT edition,year,goods_1000_t,unresolved_cells
+    FROM pilot_inland_navigation WHERE section='total' AND year=2006;
+
+Named pilot views expose matching integer readings only, leaving disputed
+values null. Cross-edition common readings are separate review evidence,
+not silent replacements. All rows retain publication_allowed=0. The evaluation
+compares with provisional manual references, not independently verified truth.
+
+To produce a release candidate after real review, use
+release-reviewed-pdf-table.py with an explicit review JSON binding the
+source SHA-256, staged table SHA-256, row dispositions, typed columns, units,
+reviewer, rights evidence, and explanations of every changed/excluded value.
+The exporter rejects incomplete review, changed hashes and unsafe text cells.
+It does not publish to the website or MCP.
+
+## Current measured benchmark (2026-11-29)
+
+Four calibrated scanned pages: 13 table candidates, 1,702 cells. 840 positional
+reference comparisons: 782 primary matches, 697 cropped matches, 816 either
+matches, 665 matching readings of which 663 agree with the provisional
+reference. This is calibration, not generalization or verified accuracy.
+
+Held-out coverage run: 24 documents across 12 collections, two sampled pages
+each. 24/24 downloaded and sampled, 22/24 with table candidates; 30/48 pages
+with candidates, 70 tables, 6,341 cells. No cell-level ground truth was prepared
+for the holdout. The sample is purposive and not a statistical estimate for the
+whole archive.
+
+Run: https://github.com/vecture-be/belgium-data-desk/actions/runs/46240868478
+The audit had 7,528 PDF URLs; 6,763 passed the narrow Statbel acquisition policy.
+The remaining 765 need source-specific access and rights decisions. No claim
+is made that every document contains numerical tables, that every recovered
+table is complete, or that the full archive has been processed.
