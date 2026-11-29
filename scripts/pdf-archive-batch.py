@@ -293,10 +293,30 @@ def main():
     deadline=time.monotonic()+args.minutes*60
     db=db_open(args.out/"review.sqlite")
     try:
+        # Persist the entire selected queue, including documents not attempted
+        # before the time budget. Prioritize fresh work over repeated errors.
+        with db:
+            db.executemany("INSERT INTO documents(url,references_json,state) VALUES(?,?,'pending') "
+                           "ON CONFLICT(url) DO NOTHING",
+                           ((c["url"],json.dumps(c["references"],ensure_ascii=False)) for c in selected))
+        states=dict(db.execute("SELECT url,state FROM documents"))
+        priority={"pending":0,"partial":1,"sampled":2,"processing":3,"error":4,"complete":5}
+        selected.sort(key=lambda c:priority.get(states.get(c["url"]),0))
+        consecutive_fetch_failures=0
         for c in selected:
             if time.monotonic()>=deadline:
                 break
+            if states.get(c["url"])=="complete":
+                continue
             process(db,c,cache,args.max_pages,deadline)
+            state,digest=db.execute("SELECT state,sha256 FROM documents WHERE url=?",(c["url"],)).fetchone()
+            if state=="error" and digest is None:
+                consecutive_fetch_failures+=1
+            else:
+                consecutive_fetch_failures=0
+            if consecutive_fetch_failures>=3:
+                print("Stopping after three consecutive acquisition failures; pending queue retained.",flush=True)
+                break
             # Keep archive requests polite; one document at a time.
             time.sleep(1)
             print(json.dumps({"url":c["url"],"state":db.execute("SELECT state FROM documents WHERE url=?",(c["url"],)).fetchone()[0]}),flush=True)
