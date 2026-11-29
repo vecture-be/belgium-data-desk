@@ -105,11 +105,9 @@ jobs:
       - name: Relevance gate
         run: npm run eval
 
-      # Read-only comparison: show intentional or unexpected tool definition changes before deployment.
-      # Does not block deploy if the public service is briefly unreachable.
-      - name: Report changes against the deployed MCP contract
-        continue-on-error: true
-        run: node scripts/mcp-contract-drift.mjs --origin ${{ vars.PUBLIC_URL || 'https://data.vecture.be' }}
+      # Fail closed: public contract changes require a new server version.
+      - name: Require MCP version increment for contract changes
+        run: node scripts/mcp-contract-drift.mjs --origin ${{ vars.PUBLIC_URL || 'https://data.vecture.be' }} --release-gate --attempts 3
 
       - name: Search Console verification tag
         if: vars.GOOGLE_SITE_VERIFICATION != ''
