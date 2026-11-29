@@ -134,6 +134,91 @@ def aligned_tables(words):
     return tables
 
 
+
+def gutter_tables(words):
+    """Fallback for dense statistical rows with persistent whitespace gutters.
+
+    Thousands-group gaps and intercolumn gaps can be confused. All outputs are
+    proposals, carry the original geometry, and require a completeness review.
+    """
+    import math
+    if not words:
+        return []
+    height=statistics.median(max(1,w["bottom"]-w["top"]) for w in words)
+    blocks=[]
+    current=[]
+    for row in lines_from_words(words):
+        y=statistics.mean((w["top"]+w["bottom"])/2 for w in row)
+        count=sum(bool(re.search(r"\d",w["text"])) for w in row)
+        dense=len(row)>=8 and count>=max(6,len(row)*.55)
+        # Start with a year or a predominantly numerical row. Later rows
+        # may have a misrecognized year but must have a stable left edge.
+        first=row[0]
+        year=bool(re.match(r"^[12]\d{3}\b",first["text"]))
+        start=dense and (year or count>=len(row)*.75)
+        continuous=current and dense and abs(first["x0"]-current[-1][1][0]["x0"])<=height*1.5 and y-current[-1][0]<=height*5
+        if continuous:
+            current.append((y,row))
+            continue
+        if len(current)>=3:
+            blocks.append(current)
+        current=[(y,row)] if start else []
+    if len(current)>=3:
+        blocks.append(current)
+    result=[]
+    for block in blocks:
+        clean=[[w for w in row if not re.fullmatch(r"[|!\[\]{}:;]+",w["text"])] for _,row in block]
+        if any(not row for row in clean):
+            continue
+        left=min(w["x0"] for row in clean for w in row)
+        right=max(w["x1"] for row in clean for w in row)
+        step=.5
+        bins=math.ceil((right-left)/step)+1
+        if not 10<=bins<=10000:
+            continue
+        coverage=[0]*bins
+        for row in clean:
+            occupied=set()
+            for w in row:
+                occupied.update(range(max(0,math.ceil((w["x0"]-left)/step)),
+                                      min(bins,math.floor((w["x1"]-left)/step)+1)))
+            for i in occupied:
+                coverage[i]+=1
+        cuts=[]
+        start=None
+        for i,count in enumerate(coverage+[len(clean)]):
+            if count<=len(clean)*.2:
+                if start is None:
+                    start=i
+            elif start is not None:
+                # Reject narrow spaces within thousands groups.
+                if (i-start)*step>=max(2,height*1.4):
+                    cuts.append(left+(start+i-1)*step/2)
+                start=None
+        edges=[left-.1,*cuts,right+.1]
+        if not 4<=len(edges)<=40:
+            continue
+        rows=[]
+        crossings=[]
+        for i,(_,row) in enumerate(block):
+            cells=[[] for _ in range(len(edges)-1)]
+            for w in row:
+                x=(w["x0"]+w["x1"])/2
+                j=next((k for k in range(len(edges)-1) if edges[k]<=x<edges[k+1]),None)
+                if j is not None:
+                    cells[j].append(w["text"])
+                    if w["x0"]<edges[j]-1 or w["x1"]>edges[j+1]+1:
+                        crossings.append({"row":i+1,"column":j+1,"word":w})
+            rows.append([" ".join(cell) or None for cell in cells])
+        if sum(sum(c is not None for c in r) for r in rows)<len(rows)*len(rows[0])*.65:
+            continue
+        result.append(dict(rows=rows,method="persistent-gutter",header_status="unresolved",
+                           bbox_pt=[left,min(w["top"] for _,r in block for w in r),
+                                    right,max(w["bottom"] for _,r in block for w in r)],
+                           column_edges_pt=edges,crossing_tokens=crossings,
+                           note="Inferred geometry; possible over/under segmentation."))
+    return result
+
 def extract_page(page):
     """Always retain words; prefer native grid extraction, then aligned rows."""
     words = page.extract_words() if len(page.chars) >= 30 else []
@@ -149,5 +234,7 @@ def extract_page(page):
                                    header_status="unresolved"))
     if not tables:
         tables = aligned_tables(words)
+    if not tables:
+        tables = gutter_tables(words)
     return dict(page=page.page_number,mode=mode,words=words,tables=tables,
                 status="table_candidates" if tables else "no_table_candidate")
