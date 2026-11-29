@@ -1,0 +1,704 @@
+{
+  "version": "2026-11-29.1",
+  "status": "source_checked_preview",
+  "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Transcribed selected values and translated field labels by Vecture BV; not an official Statbel distribution or endorsement.",
+  "licence": "https://creativecommons.org/licenses/by/4.0/",
+  "licence_evidence": "https://statbel.fgov.be/en/cc-40",
+  "rights_note": "The current archive DCAT distribution metadata declares CC BY 4.0 for each of the four PDFs. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text.",
+  "review_note": "Selected aggregate figures visually checked against original PDF pages by AI-assisted review. No independent human review. Unresolved fields and OCR-only values are excluded; further revisions are possible.",
+  "sources": {
+    "navigation2000": {
+      "edition": 2000,
+      "page": 11,
+      "table": "A, sections 1–2",
+      "catalogue_id": "national:Q13840#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S740.A3/S740.A3N_Binnenscheep_2000.pdf",
+      "sha256": "1231f2283d5d930001a8d0bca9cd681e4cffe929db767667bd5ef2699ac63db9"
+    },
+    "navigation2006": {
+      "edition": 2006,
+      "page": 10,
+      "table": "A, sections 1–2",
+      "catalogue_id": "national:Q13846#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S740.A3/S740.A3N_Binnenscheep_2006.pdf",
+      "sha256": "6ff9735401c261fbbe126b13b62d6602810f5993f626ec6e2116aefbc3656e7b"
+    },
+    "television1983": {
+      "edition": 1983,
+      "page": 8,
+      "table": "2 A(a), national total",
+      "catalogue_id": "national:Q13922#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S750.A1/S750.A1F_Radio_TV_1983.pdf",
+      "sha256": "f274f9463e4f4c47de092fb6626429c44bb2565c8d36a11c9c1a3261cdd6849f"
+    },
+    "television1987": {
+      "edition": 1987,
+      "page": 8,
+      "table": "2 A(a), national total",
+      "catalogue_id": "national:Q13926#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S750.A1/S750.A1F_Radio_TV_1987.pdf",
+      "sha256": "ff50fbfc310af055126612b8248f4fb5dff4e27d8be83e43166159eef5d845db"
+    }
+  },
+  "datasets": {
+    "inland_navigation": {
+      "title": "Historical inland freight transport in Belgium",
+      "description": "Selected published years, 1965–2006. Total and domestic transport; no imputation.",
+      "metrics": {
+        "goods_1000_t": "1,000 tonnes",
+        "goods_1000_tkm": "1,000 tonne-kilometres in Belgium"
+      },
+      "scopes": [
+        "total",
+        "domestic"
+      ],
+      "notes": [
+        "Methodology changed in 1982, 1986 and 1993; the series is not fully comparable over time.",
+        "Through 1981 total transport double-counted certain domestic trips via foreign territory; domestic transport excluded those trips. From 1982 these trips were counted once in both series.",
+        "Zeebrugge bunker supplies excluded from 1986. These are edition-specific published values, not revised current statistics.",
+        "Selected fields only; empty-vessel capacity excluded because of a source anomaly."
+      ]
+    },
+    "television_registrations": {
+      "title": "Historical television registrations in Belgium",
+      "description": "National totals, 1973–1986.",
+      "metrics": {
+        "registered_holders": "count"
+      },
+      "scopes": [
+        "belgium"
+      ],
+      "notes": [
+        "From 1977 the source counts licences rather than devices; do not compare the two periods without accounting for this break.",
+        "These are registrations, not households or unique viewers.",
+        "1987 is withheld because the provincial sum disagrees with the printed national total. Provincial data are not included."
+      ]
+    }
+  },
+  "rows": [
+    {
+      "dataset": "inland_navigation",
+      "year": 1965,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 77032,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1965,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 6087085,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1965,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 25778,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1965,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 2399874,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1970,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 91565,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1970,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 6733576,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1970,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 31237,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1970,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 2701663,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1975,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 83733,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1975,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 5123635,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1975,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 18477,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1975,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 1421335,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1980,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 100930,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1980,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 5852927,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1980,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 20206,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1980,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 1569532,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1985,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 93641,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1985,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 5063020,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1985,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 21471,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1985,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 1678014,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1990,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 99974,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1990,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 5447673,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1990,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 21188,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1990,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 1699062,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1995,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 106570,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1995,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 5806647,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1995,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 18146,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1995,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 1416961,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1997,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 106978,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1997,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 5932088,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1997,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 19664,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1997,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 1621069,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1998,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 106977,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1998,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 6113169,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1998,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 19736,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1998,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 1689556,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1999,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 110309,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1999,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 6454614,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1999,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 21760,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 1999,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 1939157,
+      "source": "navigation2000"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2000,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 120944,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2000,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 7313282,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2000,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 25472,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2000,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 2390755,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2002,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 135116,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2002,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 8148200,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2002,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 30473,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2002,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 2779345,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2003,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 137755,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2003,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 8301620,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2003,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 31119,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2003,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 2832365,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2004,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 147765,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2004,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 8459039,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2004,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 35748,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2004,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 3056880,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2005,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 168093,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2005,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 8719010,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2005,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 35697,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2005,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 3067537,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2006,
+      "scope": "total",
+      "metric": "goods_1000_t",
+      "value": 166447,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2006,
+      "scope": "total",
+      "metric": "goods_1000_tkm",
+      "value": 8972533,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2006,
+      "scope": "domestic",
+      "metric": "goods_1000_t",
+      "value": 37596,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "inland_navigation",
+      "year": 2006,
+      "scope": "domestic",
+      "metric": "goods_1000_tkm",
+      "value": 3170905,
+      "source": "navigation2006"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1973,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2376037,
+      "source": "television1983"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1974,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2464201,
+      "source": "television1983"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1975,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2549228,
+      "source": "television1983"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1976,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2645850,
+      "source": "television1983"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1977,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2811169,
+      "source": "television1983"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1978,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2866451,
+      "source": "television1983"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1979,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2924846,
+      "source": "television1983"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1980,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2934054,
+      "source": "television1983"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1981,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2963126,
+      "source": "television1983"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1982,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2976383,
+      "source": "television1983"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1983,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2981497,
+      "source": "television1983"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1984,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2983186,
+      "source": "television1987"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1985,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2971596,
+      "source": "television1987"
+    },
+    {
+      "dataset": "television_registrations",
+      "year": 1986,
+      "scope": "belgium",
+      "metric": "registered_holders",
+      "value": 2984119,
+      "source": "television1987"
+    }
+  ]
+}
