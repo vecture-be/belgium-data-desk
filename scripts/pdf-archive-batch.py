@@ -32,6 +32,11 @@ PILOTS = {
     "S750.A1F_Radio_TV_1983.pdf": [8],
     "S750.A1F_Radio_TV_1987.pdf": [8],
 }
+# Holdout uses aggregate-statistics collections, not private or individual records.
+HOLDOUT_CODES = (
+ "S600.A2","S510.A1","S440.A1","S740.A1","S700.A1","S000.A4",
+ "S364.A3","S321.A5","S600.A1","S740.A6","S740.A5","S640.A1"
+)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents(
  url TEXT PRIMARY KEY, sha256 TEXT, bytes INTEGER, page_count INTEGER,
@@ -64,6 +69,14 @@ CREATE VIEW IF NOT EXISTS table_inventory AS
 CREATE VIEW IF NOT EXISTS candidate_cells AS
  SELECT c.*,t.method,t.header_status,d.sha256,d.publication_allowed
  FROM cells c JOIN tables t USING(url,page,table_no) JOIN documents d USING(url);
+CREATE VIEW IF NOT EXISTS candidate_cell_readings AS
+ SELECT c.*, json_extract(t.metadata_json,'$.alternative_ocr['||(c.row_no-1)||']['||(c.col_no-1)||']') AS alternative_text,
+ json_extract(t.metadata_json,'$.alternative_confidence['||(c.row_no-1)||']['||(c.col_no-1)||']') AS alternative_confidence
+ FROM candidate_cells c JOIN tables t USING(url,page,table_no);
+CREATE VIEW IF NOT EXISTS page_inventory AS
+ SELECT p.url,p.page,p.mode,p.status,p.error,d.sha256,d.publication_allowed,
+ (SELECT count(*) FROM tables t WHERE t.url=p.url AND t.page=p.page) AS candidate_tables
+ FROM pages p JOIN documents d USING(url);
 """
 
 
@@ -91,7 +104,20 @@ def eligible(c):
 
 def select(audit, mode, shard, shards, limit):
     candidates = [c for c in audit["candidates"] if eligible(c)]
-    if mode == "benchmark":
+    if mode == "pilot":
+        ordered = [c for c in candidates if c["url"].rsplit("/",1)[-1] in PILOTS]
+    elif mode == "holdout":
+        ordered = []
+        for code in HOLDOUT_CODES:
+            group = [c for c in candidates if urlsplit(c["url"]).path.split("/")[2]==code]
+            # Select earliest and latest distinct indicated years; filenames are only a sampling hint.
+            year = lambda c: min(map(int,re.findall(r"(?<!\d)(?:18\d{2}|19\d{2}|20[012]\d)(?!\d)",c["url"].rsplit("/",1)[-1])),default=0)
+            group.sort(key=lambda c:(year(c),c["url"]))
+            if group:
+                ordered.append(group[0])
+                latest = next((c for c in reversed(group) if year(c)!=year(group[0])),None)
+                if latest: ordered.append(latest)
+    elif mode == "benchmark":
         # Known source pages first, plus round-robin collection representatives.
         known = [c for c in candidates if c["url"].rsplit("/",1)[-1] in PILOTS]
         groups = defaultdict(list)
@@ -167,7 +193,8 @@ def page_selection(total, max_pages, known):
     fixed = {p for p in known if 1 <= p <= total}
     if max_pages == 1:
         return sorted(fixed)[:1] or [1]
-    spread = [round(1+(total-1)*i/(max_pages-1)) for i in range(max_pages)]
+    # For uncalibrated documents avoid systematic front/back matter bias.
+    spread = [max(1,min(total,round(total*(i+.5)/max_pages))) for i in range(max_pages)]
     for p in spread:
         if len(fixed) >= max_pages:
             break
@@ -249,7 +276,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("audit",type=Path)
     p.add_argument("--out",type=Path,required=True)
-    p.add_argument("--mode",choices=("benchmark","archive"),default="benchmark")
+    p.add_argument("--mode",choices=("pilot","holdout","benchmark","archive"),default="benchmark")
     p.add_argument("--limit",type=int,default=8,help="0 selects every eligible URL in shard")
     p.add_argument("--max-pages",type=int,default=4,help="0 processes all pages")
     p.add_argument("--minutes",type=int,default=20)
