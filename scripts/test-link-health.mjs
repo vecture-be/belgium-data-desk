@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import http from "node:http";
 import { annotateItems, loadProbes } from "./apply-link-health.mjs";
+import { createHostGate, runProbes } from "./probe-links.mjs";
 
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"lh-")),file=path.join(dir,"p.jsonl");
 const rows=[
@@ -65,3 +67,66 @@ console.log("link health tests passed");
   assert.equal(items[2].streamCheck[0].status,404);
 }
 console.log("ldes stream check tests passed");
+
+// probe-links: transient retry, short-circuiting error bodies, and host-refusal circuit breaker
+{
+  let flakyHits=0,errBodyDrained=0,refusedHits=0;
+  const srv=http.createServer((req,res)=>{
+    if(req.url==="/flaky.csv"){
+      flakyHits++;
+      if(flakyHits===1){res.writeHead(503);return res.end("busy")}
+      res.writeHead(200,{"content-type":"text/csv"});return res.end("a,b\n1,2\n");
+    }
+    if(req.url==="/missing.csv"){
+      res.writeHead(404,{"content-type":"text/html"});
+      res.write("<html>not found</html>");
+      errBodyDrained++;
+      return res.end();
+    }
+    if(req.url.startsWith("/refuse/")){
+      refusedHits++;
+      res.writeHead(403);
+      return res.end("forbidden");
+    }
+    res.writeHead(404);res.end();
+  });
+  await new Promise(r=>srv.listen(0,"127.0.0.1",r));
+  const base="http://127.0.0.1:"+srv.address().port;
+  try{
+    const g=createHostGate({after:2});
+    g.record("a.be",{status:403});
+    assert.equal(g.refused("a.be"),null);
+    g.record("a.be",{status:403});
+    assert.equal(g.refused("a.be"),"HTTP 403");
+    g.record("b.be",{status:200});
+    for(let i=0;i<3;i++)g.record("b.be",{status:403});
+    assert.equal(g.refused("b.be"),null,"a host that succeeded is never written off");
+
+    const {stats,results}=await runProbes(
+      [
+        {url:base+"/flaky.csv",fmt:"CSV",ds:"d1",prov:"P"},
+        {url:base+"/missing.csv",fmt:"CSV",ds:"d2",prov:"P"},
+      ],
+      {retryDelayMs:0,concurrency:1}
+    );
+    assert.equal(flakyHits,2,"transient 503 is retried once");
+    assert.equal(stats.retried,1);
+    assert.equal(stats.ok,1);
+    assert.equal(stats.broken,1);
+    assert.equal(errBodyDrained,1);
+    assert.equal(results.find(r=>r.url.endsWith("/missing.csv")).sniff,null,"error responses skip body sniffing");
+
+    const refusedWork=Array.from({length:6},(_,i)=>({url:base+"/refuse/"+i+".csv",fmt:"CSV",ds:"r"+i,prov:"P"}));
+    const r2=await runProbes(refusedWork,{retryDelayMs:0,refuseAfter:2,concurrency:1});
+    assert.equal(refusedHits,2,"host gate stops requesting after threshold");
+    assert.equal(r2.stats.hostRefused,4);
+    assert.equal(r2.stats.inconclusive,6);
+    assert.deepEqual(loadProbesFromMemory(r2.results).size,0,"host_refused probes stay inconclusive");
+  }finally{srv.closeAllConnections?.();srv.close()}
+}
+function loadProbesFromMemory(rows){
+  const f=path.join(os.tmpdir(),"lh-mem-"+process.pid+".jsonl");
+  fs.writeFileSync(f,rows.map(r=>JSON.stringify(r)).join("\n")+"\n");
+  try{return loadProbes(f).byUrl}finally{fs.rmSync(f,{force:true})}
+}
+console.log("probe-links resilience tests passed");

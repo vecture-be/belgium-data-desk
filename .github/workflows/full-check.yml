@@ -44,12 +44,12 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 22 }
       - name: Restore catalogue
         id: catalogue
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             public/harvested-catalog.json
@@ -67,7 +67,7 @@ jobs:
         run: node scripts/build-mcp-index.mjs
       - name: Restore the previous full check
         id: prev
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: .cache/full-check.jsonl
           key: full-check-none
@@ -87,7 +87,7 @@ jobs:
           --previous .cache/full-check-prev.jsonl --out .cache/shard-${{ matrix.shard }}.jsonl
           --rows-prev .cache/rows-prev --rows-out .cache/rows-new
           --budget-minutes 300 --limit ${{ inputs.limit || '0' }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: full-check-${{ matrix.shard }}
           path: .cache/shard-${{ matrix.shard }}.jsonl
@@ -107,11 +107,11 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 22 }
       - name: Restore the previous full check
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: .cache/full-check.jsonl
           key: full-check-none
@@ -120,7 +120,7 @@ jobs:
           mkdir -p .cache
           if [ ! -f .cache/full-check.jsonl ]; then gh release download "$STATE_TAG" -p full-check.jsonl.gz -D .cache 2>/dev/null && gunzip -f .cache/full-check.jsonl.gz || true; fi
           if [ -f .cache/full-check.jsonl ]; then mv .cache/full-check.jsonl .cache/full-check-prev.jsonl; else touch .cache/full-check-prev.jsonl; fi
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: full-check-*
           path: .cache/shards
@@ -129,8 +129,16 @@ jobs:
       - name: Merge shards
         run: |
           ls .cache/shards/*.jsonl >/dev/null
-          node scripts/full-check.mjs --merge .cache/full-check.jsonl .cache/full-check-prev.jsonl .cache/shards/*.jsonl
-      - uses: actions/cache/save@v4
+          node scripts/full-check.mjs --merge .cache/full-check.jsonl .cache/full-check-prev.jsonl .cache/shards/*.jsonl | tee .cache/merge.log
+          node -e '
+            const fs=require("fs");
+            const line=fs.readFileSync(".cache/merge.log","utf8").split("\n").find(l=>l.startsWith("[full-check] "));
+            const rows=fs.readFileSync(".cache/full-check.jsonl","utf8").split("\n").filter(Boolean).map(l=>JSON.parse(l));
+            const refused={};for(const r of rows)if(r.error==="host_refused"){const h=new URL(r.url).host;refused[h]=(refused[h]||0)+1}
+            const refList=Object.entries(refused).sort((a,b)=>b[1]-a[1]).map(([h,n])=>`${h} (${n})`).join(", ")||"none";
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"## Full-file check summary\n\n- "+(line||"merged")+"\n- Host-refused: "+refList+"\n");
+          '
+      - uses: actions/cache/save@v5
         with:
           path: .cache/full-check.jsonl
           key: full-check-${{ github.run_id }}
@@ -141,7 +149,7 @@ jobs:
       - name: Restore catalogue
         if: github.event_name == 'schedule' || inputs.publish_log
         id: catalogue
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             public/harvested-catalog.json

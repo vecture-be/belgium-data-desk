@@ -21,12 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 22 }
       - name: Restore catalogue
         id: catalogue
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             public/harvested-catalog.json
@@ -42,7 +42,7 @@ jobs:
       # Last week's results become the "previous" probe: dataset cards compare column sets with it to report schema changes.
       - name: Restore last week's probe
         id: last
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             .cache/link-probe.jsonl
@@ -52,7 +52,7 @@ jobs:
       # entries saved before the previous-probe file existed hold one path (a cache entry only matches its own path list)
       - name: Restore last week's probe (single-file entries)
         if: steps.last.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: .cache/link-probe.jsonl
           key: link-health-none
@@ -60,8 +60,21 @@ jobs:
       - name: Keep it as the previous probe
         run: if [ -f .cache/link-probe.jsonl ]; then mv .cache/link-probe.jsonl .cache/link-probe-prev.jsonl; fi
       - name: Probe links and profile CSV/TSV files
-        run: node scripts/probe-links.mjs --out .cache/link-probe.jsonl
-      - uses: actions/cache/save@v4
+        run: |
+          node scripts/probe-links.mjs --out .cache/link-probe.jsonl | tee .cache/link-probe.log
+          node -e '
+            const fs=require("fs"),lines=fs.readFileSync(".cache/link-probe.log","utf8").split("\n");
+            const row=lines.find(l=>l.startsWith("[link-health] "));
+            if(!row)process.exit(0);
+            const s=JSON.parse(row.slice("[link-health] ".length));
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+              "## Link health summary\n\n"+
+              `- Probed: **${s.probed}** (retried: ${s.retried})\n`+
+              `- OK: **${s.ok}** (format mismatches: ${s.formatMismatch})\n`+
+              `- Broken (conclusive): **${s.broken}**\n`+
+              `- Inconclusive: **${s.inconclusive}** (host-refused skipped: ${s.hostRefused})\n`);
+          '
+      - uses: actions/cache/save@v5
         with:
           path: |
             .cache/link-probe.jsonl
