@@ -16,14 +16,18 @@ from pathlib import Path
 import pdfplumber
 
 MAX_BYTES = 30 * 1024 * 1024
-CATEGORIES = {
-    "Woonhuizen": "houses",
-    "Appartementen": "apartments",
-    "Herenhuizen en villa's": "villas",
-    "Bouwgronden": "building_land",
-}
+# Dutch and French editions. Accented letters may arrive as U+FFFD, which is
+# normalised to "€" below, hence "." wildcards in the French names.
+CATEGORIES = [
+    (re.compile(r"(Woonhuizen|Maisons d'habitations?)"), "houses"),
+    (re.compile(r"(Appartementen|Appartements)"), "apartments"),
+    (re.compile(r"(Herenhuizen en villa's|Maisons? de ma.tre et villas)"), "villas"),
+    (re.compile(r"(Bouwgronden|Terrains . b.tir)"), "building_land"),
+]
 # Printed row labels -> field. Index rows are derived and deliberately skipped.
-FIELDS = {"Aantal": "count", "Totaal in a": "area_are", "Totaal in €": "proceeds_eur", "Waarde in €": "avg_price"}
+FIELDS = {"Aantal": "count", "Nombre": "count", "Totaal in a": "area_are", "Totale en a": "area_are",
+          "Totaal in €": "proceeds_eur", "Totale en €": "proceeds_eur",
+          "Waarde in €": "avg_price", "Valeur en €": "avg_price"}
 YEARS = re.compile(r"^((?:\d{4} ){6}\d{4})$")
 NUM = r"\d{1,3}(?:\.\d{3})*(?:,\d+)?"  # value rows use dots; spaced groups occur only in skipped index rows
 
@@ -44,7 +48,7 @@ def parse_page(text):
         if i + 1 < len(lines) and YEARS.match(lines[i + 1]):
             # A heading is the line directly above a year row; other groups
             # (industrial land, pasture, ...) switch the category off.
-            category = CATEGORIES.get(line)
+            category = next((c for rx, c in CATEGORIES if rx.fullmatch(line)), None)
             years = [int(y) for y in lines[i + 1].split()] if category else None
             continue
         if not (category and years):
@@ -67,7 +71,7 @@ def extract(edition, pdf):
     with pdfplumber.open(io.BytesIO(data)) as doc:
         for number_, page in enumerate(doc.pages[:30], 1):
             text = page.extract_text() or ""
-            if "Absolute cijfers" not in text and "Tabel I.1" not in text:
+            if not any(k in text for k in ("Absolute cijfers", "Tabel I.1", "Chiffres absolus", "Tableau I.1")):
                 continue
             for category, year, field, value in parse_page(text):
                 key = (category, year)

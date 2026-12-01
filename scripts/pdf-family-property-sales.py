@@ -43,11 +43,11 @@ COLLECTION = "/publications/S440.A1/"
 # Heading keywords, NL and FR. Order matters: villa headings also contain "huizen".
 HEADINGS = [
     ("villas", re.compile(r"villa|herenhuizen|maisons de ma[iî]tre", re.I)),
-    ("houses", re.compile(r"burgershuizen|woonhuizen|arbeiders|ouvriers|bourgeoises", re.I)),
+    ("houses", re.compile(r"burgershuizen|woonhuizen|arbeiders|ouvri|bourgeois|habitation", re.I)),
     ("apartments", re.compile(r"appartement", re.I)),
     ("building_land", re.compile(r"bouwgrond|terrains? [àa] b[âa]tir", re.I)),
 ]
-LOCATE = re.compile(r"burgershuizen|woonhuizen|ouvriers|appartement|bouwgrond|b[âa]tir|villa", re.I)
+LOCATE = re.compile(r"burgershuizen|woonhuizen|ouvri|appartement|bouwgrond|b[âa]tir|villa", re.I)
 COLS = {7: ("building", ["year", "count", "count_index", "proceeds", "value_index", "average", "price_index"]),
         9: ("land", ["year", "count", "count_index", "area_are", "area_index", "proceeds", "value_index", "average", "price_index"])}
 FIELDS = {"building": ["count", "proceeds", "average"], "land": ["count", "area_are", "proceeds", "average"]}
@@ -60,12 +60,13 @@ def edition_of(url):
 
 
 def quick_text(page):
-    """Cheap page text for locating: text layer, else 100 dpi OCR."""
+    """Page text for locating: text layer, else 200 dpi OCR (100 dpi misread the
+    small print of the summary tables and missed 40 of 67 editions)."""
     if len(page.chars) >= 30:
         return page.extract_text() or "", "digital"
     with tempfile.TemporaryDirectory() as tmp:
         img = Path(tmp) / "p.png"
-        page.to_image(resolution=100).original.save(img)
+        page.to_image(resolution=200).original.save(img)
         out = subprocess.run(["tesseract", str(img), "stdout", "-l", "nld+fra", "--psm", "6"],
                              capture_output=True, timeout=60, text=True, encoding="utf-8")
     return out.stdout, "ocr"

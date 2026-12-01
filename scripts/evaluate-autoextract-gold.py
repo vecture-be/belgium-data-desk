@@ -31,6 +31,9 @@ ROOT = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("pdf_ocr", ROOT / "pdf-ocr-tables.py")
 OCR = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(OCR)
+fspec = importlib.util.spec_from_file_location("pdf_family", ROOT / "pdf-family-property-sales.py")
+FAMILY = importlib.util.module_from_spec(fspec)
+fspec.loader.exec_module(FAMILY)
 
 GOLD = ROOT.parent / "research/pdf-pilots/property-sales/scan-transcription.csv"
 SHA = {
@@ -40,7 +43,6 @@ SHA = {
     1998: "c5c651a2e8d59a7ba6b1dc6e6c8db60d79f5e4a88bf3eb56a3553c438fd88f6b",
 }
 # Tables per page in printed order (top to bottom). None = present but not in gold.
-LAYOUT = {"buildings": ["houses", "villas", "apartments"], "land": [None, None, "building_land"]}
 # Column positions of the printed tables, including index columns.
 COLS = {
     "building": ["year", "count", "count_index", "proceeds", "value_index", "average", "price_index"],
@@ -155,20 +157,23 @@ def evaluate(pdf_dir, repair):
                 EXTRACTED[(edition, page_no)] = OCR.extract_page(pdf.pages[page_no - 1])
         result = EXTRACTED[(edition, page_no)]
         tables = sorted(result["tables"], key=lambda t: t["bbox_pt"][1])
-        layout = LAYOUT["land" if "building_land" in cats else "buildings"]
+        # Name tables from the printed heading above them (same rule as the family
+        # runner). Positional mapping mislabelled tables when one was missed, and a
+        # mislabelled table is internally consistent, so row checks cannot see it.
+        labelled, previous = [], 0
+        for t in tables:
+            labelled.append((t, FAMILY.heading_for(t, previous, result["words"])))
+            previous = t["bbox_pt"][3]
         page = {"edition": edition, "page": page_no, "mode": result["mode"], "tables_found": len(tables),
-                "methods": sorted({t["method"] for t in tables}), "expected_tables": 3}
+                "methods": sorted({t["method"] for t in tables}), "labels": [c for _, c in labelled]}
         report["pages"].append(page)
-        if len(tables) != len(layout):
-            page["detection"] = "wrong table count"
-            for cat in cats:
+        page["detection"] = "ok" if all(any(c == cat for _, c in labelled) for cat in cats) else "category missing"
+        for cat in sorted(cats):
+            table = next((t for t, c in labelled if c == cat), None)
+            if table is None:
                 for y, g in gold[(edition, cat)].items():
                     report["rows"]["not_found"] += 1
                     report["cells"]["missed"] += len(g)
-            continue
-        page["detection"] = "ok"
-        for table, cat in zip(tables, layout):
-            if cat is None:
                 continue
             kind = "land" if cat == "building_land" else "building"
             parsed = parse_table(kind, table, repair)
