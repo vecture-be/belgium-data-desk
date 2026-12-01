@@ -56,3 +56,28 @@ assert.equal(prop({scope:"apartments",metric:"sales"}).length,30);
 assert.ok(queryHistorical(data,{dataset:"property_sales",scope:"total"}).error);
 assert.match(asCsv(queryHistorical(data,{dataset:"property_sales",scope:"villas",year_from:1996,year_to:1996})),/corroborating_editions[\s\S]*2001/);
 console.log(`Historical query tests passed: ${data.rows.length} unique source-linked observations (380 hand-checked + ${automatic.length} automatic property sales), missing values not invented, CSV provenance retained`);
+
+// Regional property sales: separate file, merged on demand.
+import {mergeData,EXTRA_FILES} from "../public/historical-data/query-v1.mjs";
+const regional=JSON.parse(fs.readFileSync(new URL("../public/historical-data/"+EXTRA_FILES.property_sales_regional,import.meta.url),"utf8"));
+const all=mergeData(data,regional);
+const reg=regional.rows;
+assert.equal(reg.length,1901);
+const ds=regional.datasets.property_sales_regional;
+for(const r of reg){
+  assert.ok(Number.isSafeInteger(r.value)&&r.value>=0);
+  assert.ok(Object.hasOwn(ds.areas,r.area),r.area);
+  assert.ok(["agreed","checked"].includes(r.check));
+  assert.match(regional.sources[r.source].sha256,/^[a-f0-9]{64}$/);
+}
+// Spot values read off the 1995 scans by hand (tables 1 + 3, pages 16 and 26).
+const one=(area,metric)=>queryHistorical(all,{dataset:"property_sales_regional",scope:"houses",area,metric,year_from:1995,year_to:1995}).rows[0].value;
+assert.equal(one("44000","sales"),3813);assert.equal(one("44000","proceeds_1000_bef"),9048822);
+assert.equal(one("41000","sales"),1843);assert.equal(one("40000","proceeds_1000_bef"),23582717);
+// Arrondissements add up to their province in the released data where all are present (counts exact).
+const sales=queryHistorical(all,{dataset:"property_sales_regional",scope:"houses",metric:"sales",year_from:1996,year_to:1996}).rows;
+const v=Object.fromEntries(sales.map(r=>[r.area,r.value]));
+assert.equal(["41000","42000","43000","44000","45000","46000"].reduce((s,a)=>s+v[a],0),v["40000"]);
+assert.ok(queryHistorical(all,{dataset:"property_sales_regional",area:"99999"}).error);
+assert.ok(queryHistorical(data,{dataset:"property_sales",area:"44000"}).error);
+console.log(`Regional property sales: ${reg.length} values, ${Object.keys(ds.areas).length} areas, sums and hand spot checks hold`);

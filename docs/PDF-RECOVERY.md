@@ -227,3 +227,13 @@ automatic` and `agreeing_pdfs`: 494 values, 138 of 150 group-years. Outputs:
 research/pdf-pilots/property-sales/family-consensus.json and family-report.json.
 To refresh, rerun the CI jobs, copy family-consensus.json from the
 `family-result` artifact, then run scripts/release-property-sales.py.
+
+## Regional variant: property sales by arrondissement (2026-12-01)
+
+Part A of the same family (tables 1-4 by administrative unit) is processed by
+`scripts/pdf-family-regional.py` (CI: `regional-ocr` x20, `regional-parse`) and
+released with `scripts/release-property-regional.py`: 1,901 values for 57 areas,
+1983 and 1995-2000. Column groups are found by reproducing the released national
+series, every value passes the administrative sum identities, and Dutch and French
+scans never disagreed when both passed. Details and gaps:
+research/pdf-pilots/property-sales-regional/README.md.
