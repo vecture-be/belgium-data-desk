@@ -65,6 +65,8 @@ def load():
                          "average": num(r["avg_price"])})
     with (PILOT / "text-layer-observations.csv").open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
+            if r["category"] not in SCOPES:
+                continue  # other groups are released from the automatic family run
             if r["source_sha256"] != EDITIONS[int(r["edition"])][1]:
                 raise SystemExit(f"text layer for edition {r['edition']} came from a different PDF")
             rows.append({"edition": int(r["edition"]), "page": int(r["pdf_page"]), "scope": r["category"],

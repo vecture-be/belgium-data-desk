@@ -46,8 +46,15 @@ HEADINGS = [
     ("houses", re.compile(r"burgershuizen|woonhuizen|arbeiders|ouvri|bourgeois|habitation", re.I)),
     ("apartments", re.compile(r"appartement", re.I)),
     ("building_land", re.compile(r"bouwgrond|terrains? [àa] b[âa]tir", re.I)),
+    ("industrial_land", re.compile(r"nijverheidsgrond|terrains? industri", re.I)),
+    ("commercial_buildings", re.compile(r"handelsgebouw|commerci", re.I)),
+    ("industrial_buildings", re.compile(r"industri.le gebouw|b.timents?\b.{0,25}industri", re.I)),
+    ("farmland", re.compile(r"teelgrond|terres? de culture", re.I)),
+    ("pasture", re.compile(r"\bweiden\b|prairies", re.I)),
 ]
-LOCATE = re.compile(r"burgershuizen|woonhuizen|ouvri|appartement|bouwgrond|b[âa]tir|villa", re.I)
+LAND = {"building_land", "industrial_land", "farmland", "pasture"}
+LOCATE = re.compile(r"burgershuizen|woonhuizen|ouvri|appartement|bouwgrond|b[âa]tir|villa|handelsgebouw|"
+                    r"commerci|industri|nijverheid|teelgrond|terres de culture|weiden|prairies", re.I)
 COLS = {7: ("building", ["year", "count", "count_index", "proceeds", "value_index", "average", "price_index"]),
         9: ("land", ["year", "count", "count_index", "area_are", "area_index", "proceeds", "value_index", "average", "price_index"])}
 FIELDS = {"building": ["count", "proceeds", "average"], "land": ["count", "area_are", "proceeds", "average"]}
@@ -80,11 +87,22 @@ def number(cell):
 
 
 def heading_for(table, previous_bottom, words):
+    """The heading line nearest above the table names it. If a table was missed,
+    the gap holds two headings; taking the nearest stops the wrong one winning."""
     top = table["bbox_pt"][1]
-    text = " ".join(w["text"] for w in words if previous_bottom - 2 <= w["top"] and w["bottom"] <= top + 1)
-    for cat, rx in HEADINGS:
-        if rx.search(text):
-            return cat
+    gap = sorted((w for w in words if previous_bottom - 2 <= w["top"] and w["bottom"] <= top + 1),
+                 key=lambda w: w["top"])
+    lines = []
+    for w in gap:
+        if lines and abs(w["top"] - lines[-1][0]) <= 4:
+            lines[-1][1].append(w["text"])
+        else:
+            lines.append([w["top"], [w["text"]]])
+    for _, texts in reversed(lines):
+        text = " ".join(texts)
+        for cat, rx in HEADINGS:
+            if rx.search(text):
+                return cat
     return None
 
 
@@ -129,7 +147,7 @@ def digital_readings(url, edition, page_no, page):
     recs = []
     for (cat, year), f in rows.items():
         recs.append({"url": url, "edition": edition, "page": page_no, "table": None, "method": "text-layer",
-                     "category": cat, "currency": "EUR", "kind": "land" if cat == "building_land" else "building",
+                     "category": cat, "currency": "EUR", "kind": "land" if cat in LAND else "building",
                      "year": year, "count": f.get("count"), "area_are": f.get("area_are"),
                      "proceeds": f.get("proceeds_eur"), "average": f.get("avg_price"), "status": "parsed"})
     if not recs and LOCATE.search(text):
@@ -227,6 +245,7 @@ def merge(files, out):
         d = json.loads(Path(f).read_text())
         docs += d["documents"]
         readings += d["readings"]
+    sha = {d["url"]: d.get("sha256") for d in docs}
     parsed = [r for r in readings if r.get("status") == "parsed" and r.get("category")]
     by_table = defaultdict(list)
     for r in parsed:
@@ -247,22 +266,33 @@ def merge(files, out):
     consensus = []
     for (cat, year, cur), rs in sorted(groups.items()):
         good = [r for r in rs if r["row_ok"]]
-        fields = FIELDS["land" if cat == "building_land" else "building"]
+        fields = FIELDS["land" if cat in LAND else "building"]
         votes = Counter(tuple(r[f] for f in fields) for r in good)
-        urls = defaultdict(set)
+        urls, where = defaultdict(set), defaultdict(dict)
         for r in good:
-            urls[tuple(r[f] for f in fields)].add(r["url"])
+            key = tuple(r[f] for f in fields)
+            urls[key].add(r["url"])
+            where[key].setdefault(r["url"], {"url": r["url"], "edition": r["edition"], "page": r["page"],
+                                             "sha256": sha.get(r["url"])})
         entry = {"category": cat, "year": year, "currency": cur, "readings": len(rs), "passing": len(good)}
+        ranked = sorted(votes, key=lambda k: -len(urls[k]))
         if not good:
             entry["status"] = "failed_checks"
-        elif len(votes) > 1:
+        elif len(votes) > 1 and not (len(urls[ranked[0]]) >= 3 and len(urls[ranked[0]]) >= 3 * len(urls[ranked[1]])):
             entry["status"] = "conflict"
-            entry["candidates"] = [dict(zip(fields, k), pdfs=len(urls[k])) for k in votes]
+            entry["candidates"] = [dict(zip(fields, k), pdfs=len(urls[k])) for k in ranked]
         else:
-            value = next(iter(votes))
+            # Unanimous among passing readings, or a clear majority of independent
+            # PDFs (>= 3 and >= 3x the runner-up) outvoting a minority misreading.
+            value = ranked[0]
             entry.update(dict(zip(fields, value)))
             entry["pdfs"] = sorted(urls[value])
-            entry["status"] = "accepted" if len(urls[value]) >= 2 else "single"
+            entry["sources"] = sorted(where[value].values(), key=lambda s: (s["edition"], s["url"]))
+            if len(votes) > 1:
+                entry["status"] = "majority"
+                entry["outvoted"] = [dict(zip(fields, k), pdfs=len(urls[k])) for k in ranked[1:]]
+            else:
+                entry["status"] = "accepted" if len(urls[value]) >= 2 else "single"
         consensus.append(entry)
     # Evaluate against the released, hand-verified series.
     released = json.loads((HERE.parent / "public/historical-data/observations-v1.json").read_text(encoding="utf-8"))
@@ -281,8 +311,8 @@ def merge(files, out):
         if not t:
             scored[e["status"] + "_not_in_release"] += 1
             continue
-        if e["status"] in ("accepted", "single"):
-            fields = FIELDS["land" if e["category"] == "building_land" else "building"]
+        if e["status"] in ("accepted", "single", "majority"):
+            fields = FIELDS["land" if e["category"] in LAND else "building"]
             ok = all(e.get(f) == t.get(f) for f in fields)
             scored[e["status"] + ("_matches_release" if ok else "_DIFFERS_from_release")] += 1
             if not ok:
@@ -291,7 +321,7 @@ def merge(files, out):
         else:
             scored[e["status"] + "_in_release"] += 1
     released_keys = set(truth)
-    recovered = {(e["category"], e["year"], e["currency"]) for e in consensus if e["status"] in ("accepted", "single")}
+    recovered = {(e["category"], e["year"], e["currency"]) for e in consensus if e["status"] in ("accepted", "single", "majority")}
     report = {
         "documents": Counter(d["state"] for d in docs),
         "documents_with_summary_pages": sum(bool(d["pages"]) for d in docs),
@@ -308,7 +338,7 @@ def merge(files, out):
         "release_group_years_recovered": len(released_keys & recovered),
         "mismatches_vs_release": mismatches,
         "new_years_beyond_release": sorted({(e["category"], e["year"], e["status"]) for e in consensus
-                                            if e["status"] in ("accepted", "single") and (e["category"], e["year"], e["currency"]) not in truth}),
+                                            if e["status"] in ("accepted", "single", "majority") and (e["category"], e["year"], e["currency"]) not in truth}),
         "digital_unparsed": [r for r in readings if r.get("status") in ("digital_unparsed", "digital_parse_error")][:6],
     }
     report = json.loads(json.dumps(report, default=list))

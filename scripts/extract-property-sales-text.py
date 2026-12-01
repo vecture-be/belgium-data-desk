@@ -23,6 +23,11 @@ CATEGORIES = [
     (re.compile(r"(Appartementen|Appartements)"), "apartments"),
     (re.compile(r"(Herenhuizen en villa's|Maisons? de ma.tre et villas)"), "villas"),
     (re.compile(r"(Bouwgronden|Terrains . b.tir)"), "building_land"),
+    (re.compile(r"(Handelsgebouwen|B.timents . caract.re commercial)"), "commercial_buildings"),
+    (re.compile(r"(Industri.le gebouwen|B.timents . caract.re industriel)"), "industrial_buildings"),
+    (re.compile(r"(Nijverheidsgronden|Terrains industriels)"), "industrial_land"),
+    (re.compile(r"(Teelgronden|Terres de culture)"), "farmland"),
+    (re.compile(r"(Weiden|Prairies)"), "pasture"),
 ]
 # Printed row labels -> field. Index rows are derived and deliberately skipped.
 FIELDS = {"Aantal": "count", "Nombre": "count", "Totaal in a": "area_are", "Totale en a": "area_are",
@@ -79,7 +84,7 @@ def extract(edition, pdf):
                                             "year": year, "source_sha256": digest})
                 row[field] = value
     for (category, _), row in rows.items():
-        row["avg_price_unit"] = "EUR_per_m2" if category == "building_land" else "EUR"
+        row["avg_price_unit"] = "EUR_per_m2" if category in ("building_land", "industrial_land", "farmland", "pasture") else "EUR"
     return list(rows.values())
 
 
