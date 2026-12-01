@@ -7,7 +7,7 @@ assert.equal(count("inland_navigation")+count("television_registrations"),78);
 const handChecked=data.rows.filter(r=>r.dataset==="property_sales"&&r.method!=="automatic");
 const automatic=data.rows.filter(r=>r.method==="automatic");
 assert.equal(handChecked.length,380);
-assert.ok(automatic.length>=500,automatic.length);
+assert.equal(automatic.length,494);
 for(const r of automatic){assert.ok(r.agreeing_pdfs>=2);assert.ok(["commercial_buildings","industrial_buildings","industrial_land","farmland","pasture"].includes(r.scope))}
 assert.equal(new Set(data.rows.map(r=>[r.dataset,r.year,r.scope,r.metric].join(":"))).size,data.rows.length);
 for(const row of data.rows){

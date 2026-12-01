@@ -98,5 +98,14 @@
     2003,
     2004
   ],
-  "missing_years": []
+  "missing_years": [],
+  "automatic_family_release": {
+    "values": 494,
+    "accepted": 135,
+    "majority": 3,
+    "withheld": {
+      "failed_checks": 4,
+      "single": 3
+    }
+  }
 }
