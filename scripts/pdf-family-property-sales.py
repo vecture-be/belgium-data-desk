@@ -109,8 +109,10 @@ def heading_for(table, previous_bottom, words):
 def scanned_readings(url, edition, page_no, page):
     result = OCR.extract_page(page)
     words, out = result["words"], []
-    page_text = " ".join(w["text"] for w in words)
-    currency = "EUR" if re.search(r"€|EUR\b", page_text) else "BEF"
+    # All scanned editions of this family print francs; euro appears only in the
+    # text-layer editions (2001+). Guessing from OCR text tagged pages with a stray
+    # "€" in the noise as euro and lost those readings.
+    currency = "BEF"
     tables = sorted(result["tables"], key=lambda t: t["bbox_pt"][1])
     previous = 0
     for t_no, table in enumerate(tables, 1):
@@ -167,7 +169,8 @@ def extract(audit_path, out, shard, shards, minutes):
     docs, readings = [], []
     for c in mine:
         url = c["url"]
-        doc = {"url": url, "edition": edition_of(url), "state": "pending", "pages": []}
+        doc = {"url": url, "edition": edition_of(url), "state": "pending", "pages": [],
+               "catalogue_id": (c.get("references") or [{}])[0].get("datasetId")}
         docs.append(doc)
         if time.monotonic() > deadline:
             doc["state"] = "skipped_deadline"
@@ -246,6 +249,7 @@ def merge(files, out):
         docs += d["documents"]
         readings += d["readings"]
     sha = {d["url"]: d.get("sha256") for d in docs}
+    catalogue = {d["url"]: d.get("catalogue_id") for d in docs}
     parsed = [r for r in readings if r.get("status") == "parsed" and r.get("category")]
     by_table = defaultdict(list)
     for r in parsed:
@@ -273,7 +277,8 @@ def merge(files, out):
             key = tuple(r[f] for f in fields)
             urls[key].add(r["url"])
             where[key].setdefault(r["url"], {"url": r["url"], "edition": r["edition"], "page": r["page"],
-                                             "sha256": sha.get(r["url"])})
+                                             "sha256": sha.get(r["url"]),
+                                             "catalogue_id": catalogue.get(r["url"])})
         entry = {"category": cat, "year": year, "currency": cur, "readings": len(rs), "passing": len(good)}
         ranked = sorted(votes, key=lambda k: -len(urls[k]))
         if not good:
