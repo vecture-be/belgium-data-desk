@@ -5,6 +5,7 @@ on:
       - 'scripts/*pdf*'
       - 'scripts/statbel-series-pilot.py'
       - 'scripts/*property-sales*'
+      - 'scripts/evaluate-autoextract-gold.py'
       - 'research/pdf-pilots/**'
       - 'public/historical-data/**'
       - '.github/workflows/pdf-recovery.yml'
@@ -128,4 +129,30 @@ jobs:
           name: pdf-holdout-${{ matrix.shard }}
           path: holdout/summary.json
           retention-days: 7
+          if-no-files-found: warn
+
+  # Fully automatic extraction vs. the verified property-sales gold set (4 scanned editions).
+  autoextract-gold:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra
+      - run: python -m pip install pdfplumber==0.11.9
+      - name: Fetch gold source PDFs (hashes verified by the script)
+        run: |
+          mkdir -p gold-pdf
+          for e in 1985 1988 1995 1998; do
+            curl -fsS --max-filesize 40000000 -m 120 --proto '=https' -o gold-pdf/S440.A1N_Verkoop_immo_$e.pdf               https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_$e.pdf
+          done
+      - run: python scripts/evaluate-autoextract-gold.py --pdf-dir gold-pdf --out autoextract-gold.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autoextract-gold
+          path: autoextract-gold.json
+          retention-days: 14
           if-no-files-found: warn

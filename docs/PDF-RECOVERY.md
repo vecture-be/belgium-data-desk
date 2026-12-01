@@ -169,3 +169,26 @@ research/pdf-pilots/property-sales/README.md.
 
 `scripts/release-property-sales.py --check` runs in the PDF recovery workflow
 and fails if the published JSON no longer matches the committed transcription.
+
+## Automatic extraction vs. a verified gold set (2026-12-01)
+
+`scripts/evaluate-autoextract-gold.py` (CI job `autoextract-gold`) runs the generic
+pipeline, without templates, on the 8 scanned pages behind the property-sales
+release and scores it against the verified transcription (164 rows, 533 cells).
+
+- As is: 0 usable rows. OCR reads the digits, but numeric alignment splits
+  "50 131" into two columns, so no row has the right shape.
+- With a generic repair (rejoin columns whose anchors are under ~6 character
+  widths apart): 113 of 164 rows read, 110 exactly right (97%). 51 rows missed:
+  both pages of the 1988 edition (40 rows; ruled layout, gutter method finds 2
+  and 0 of 3 tables) and 11 rows dropped inside detected tables.
+- Checks on the 113 rows read: 104 correct rows pass; 2 of 3 OCR errors fail
+  (average vs totals, printed indices); 1 passes (1984 houses count 56 819 for
+  56 810: too small to move the average or the index). 6 correct rows are
+  rejected: 3 are the known source misprints, 3 fail the index check only.
+- Requiring another edition's independent reading to agree: 51 rows accepted,
+  0 wrong. The undetected error had no second edition read (1988 pages failed).
+
+Lesson: structure, not OCR, is the main failure; within-row checks catch most
+OCR errors but not small digit slips in a field nothing else depends on;
+cross-edition agreement is the strongest automatic check where series overlap.
