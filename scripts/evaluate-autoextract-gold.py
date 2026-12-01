@@ -138,7 +138,10 @@ def parse_table(kind, table, repair):
     return rows
 
 
-def evaluate(pdf_dir):
+EXTRACTED = {}
+
+
+def evaluate(pdf_dir, repair):
     gold, pages = load_gold()
     report = {"pages": [], "cells": Counter(), "rows": Counter(), "checks": Counter(), "errors": []}
     machine = defaultdict(dict)  # (category, year) -> {edition: row}
@@ -147,13 +150,14 @@ def evaluate(pdf_dir):
         data = path.read_bytes()
         if hashlib.sha256(data).hexdigest() != SHA[edition]:
             raise SystemExit(f"{path} does not match the gold source hash")
-        with pdfplumber.open(path) as pdf:
-            result = OCR.extract_page(pdf.pages[page_no - 1])
+        if (edition, page_no) not in EXTRACTED:
+            with pdfplumber.open(path) as pdf:
+                EXTRACTED[(edition, page_no)] = OCR.extract_page(pdf.pages[page_no - 1])
+        result = EXTRACTED[(edition, page_no)]
         tables = sorted(result["tables"], key=lambda t: t["bbox_pt"][1])
         layout = LAYOUT["land" if "building_land" in cats else "buildings"]
         page = {"edition": edition, "page": page_no, "mode": result["mode"], "tables_found": len(tables),
                 "methods": sorted({t["method"] for t in tables}), "expected_tables": 3}
-        page["raw_tables"] = [{"method": t["method"], "rows": t["rows"][:14]} for t in tables]
         report["pages"].append(page)
         if len(tables) != len(layout):
             page["detection"] = "wrong table count"
@@ -167,7 +171,7 @@ def evaluate(pdf_dir):
             if cat is None:
                 continue
             kind = "land" if cat == "building_land" else "building"
-            parsed = parse_table(kind, table)
+            parsed = parse_table(kind, table, repair)
             by_year = {r["year"]: r for r in parsed if r.get("year") and 1960 <= r["year"] <= 2010}
             report["rows"]["structure_error"] += sum("structure_error" in r for r in parsed)
             base = by_year.get(1975)
@@ -221,10 +225,13 @@ def main():
     ap.add_argument("--pdf-dir", required=True)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
-    report = evaluate(args.pdf_dir)
-    Path(args.out).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"summary": report["summary"], "rows": report["rows"], "checks": report["checks"],
-                      "pages": [(p["edition"], p["page"], p["mode"], p["tables_found"], p["detection"]) for p in report["pages"]]}, indent=1))
+    out = {"pipeline_as_is": evaluate(args.pdf_dir, repair=False),
+           "with_thousands_group_repair": evaluate(args.pdf_dir, repair=True)}
+    Path(args.out).write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    for name, report in out.items():
+        print(name, json.dumps({"summary": report["summary"], "rows": report["rows"], "checks": report["checks"]}))
+    print("pages", [(p["edition"], p["page"], p["mode"], p["tables_found"], p["detection"])
+                    for p in out["pipeline_as_is"]["pages"]])
 
 
 if __name__ == "__main__":
