@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-29.1",
+  "version": "2026-12-01.1",
   "status": "source_checked_preview",
   "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Transcribed selected values and translated field labels by Vecture BV; not an official Statbel distribution or endorsement.",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
@@ -38,6 +38,102 @@
       "catalogue_id": "national:Q13926#ID",
       "url": "https://doc.statbel.fgov.be/publications/S750.A1/S750.A1F_Radio_TV_1987.pdf",
       "sha256": "ff50fbfc310af055126612b8248f4fb5dff4e27d8be83e43166159eef5d845db"
+    },
+    "property1985p8": {
+      "edition": 1985,
+      "page": 8,
+      "table": "national summary since 1975",
+      "catalogue_id": "national:Q13575#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_1985.pdf",
+      "sha256": "3a27af3888f35e6512ab36c38c0dd50eb5672b14def7d4df1f84c65735940b8e"
+    },
+    "property1985p9": {
+      "edition": 1985,
+      "page": 9,
+      "table": "national summary since 1975",
+      "catalogue_id": "national:Q13575#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_1985.pdf",
+      "sha256": "3a27af3888f35e6512ab36c38c0dd50eb5672b14def7d4df1f84c65735940b8e"
+    },
+    "property1988p10": {
+      "edition": 1988,
+      "page": 10,
+      "table": "national summary since 1975",
+      "catalogue_id": "national:Q13578#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_1988.pdf",
+      "sha256": "dcff99dc9853a58ba06e177481a9af32a5aee6dc3795eeee50f87c289263485b"
+    },
+    "property1988p11": {
+      "edition": 1988,
+      "page": 11,
+      "table": "national summary since 1975",
+      "catalogue_id": "national:Q13578#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_1988.pdf",
+      "sha256": "dcff99dc9853a58ba06e177481a9af32a5aee6dc3795eeee50f87c289263485b"
+    },
+    "property1995p8": {
+      "edition": 1995,
+      "page": 8,
+      "table": "national summary since 1975",
+      "catalogue_id": "national:Q13585#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_1995.pdf",
+      "sha256": "1216de26c1bc7fbf94d0dc9b509d7f88fed82bc9c4ec198147ed4de7e18194bf"
+    },
+    "property1995p9": {
+      "edition": 1995,
+      "page": 9,
+      "table": "national summary since 1975",
+      "catalogue_id": "national:Q13585#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_1995.pdf",
+      "sha256": "1216de26c1bc7fbf94d0dc9b509d7f88fed82bc9c4ec198147ed4de7e18194bf"
+    },
+    "property1998p8": {
+      "edition": 1998,
+      "page": 8,
+      "table": "national summary since 1975",
+      "catalogue_id": "national:Q13588#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_1998.pdf",
+      "sha256": "c5c651a2e8d59a7ba6b1dc6e6c8db60d79f5e4a88bf3eb56a3553c438fd88f6b"
+    },
+    "property1998p9": {
+      "edition": 1998,
+      "page": 9,
+      "table": "national summary since 1975",
+      "catalogue_id": "national:Q13588#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_1998.pdf",
+      "sha256": "c5c651a2e8d59a7ba6b1dc6e6c8db60d79f5e4a88bf3eb56a3553c438fd88f6b"
+    },
+    "property2001p14": {
+      "edition": 2001,
+      "page": 14,
+      "table": "national summary (Tabel I.1)",
+      "catalogue_id": "national:Q13591#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_2001.pdf",
+      "sha256": "0acc5270403ebf41c4e4eb66e4536c0a16202511c9f39c21fdd0ca9212875cd9"
+    },
+    "property2001p16": {
+      "edition": 2001,
+      "page": 16,
+      "table": "national summary (Tabel I.1)",
+      "catalogue_id": "national:Q13591#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_2001.pdf",
+      "sha256": "0acc5270403ebf41c4e4eb66e4536c0a16202511c9f39c21fdd0ca9212875cd9"
+    },
+    "property2004p14": {
+      "edition": 2004,
+      "page": 14,
+      "table": "national summary (Tabel I.1)",
+      "catalogue_id": "national:Q13594#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_2004.pdf",
+      "sha256": "95c39b3d68ac1b56e5063a5d9839435e9d0e5fc1e473fc9430ef0f306f2d9e9e"
+    },
+    "property2004p16": {
+      "edition": 2004,
+      "page": 16,
+      "table": "national summary (Tabel I.1)",
+      "catalogue_id": "national:Q13594#ID",
+      "url": "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_2004.pdf",
+      "sha256": "95c39b3d68ac1b56e5063a5d9839435e9d0e5fc1e473fc9430ef0f306f2d9e9e"
     }
   },
   "datasets": {
@@ -72,6 +168,34 @@
         "From 1977 the source counts licences rather than devices; do not compare the two periods without accounting for this break.",
         "These are registrations, not households or unique viewers.",
         "1987 is withheld because the provincial sum disagrees with the printed national total. Provincial data are not included."
+      ]
+    },
+    "property_sales": {
+      "title": "Historical property sales in Belgium",
+      "description": "National sales, proceeds and average prices of houses, villas, apartments and building land, 1975–2004, from Statbel's annual 'Verkopen van onroerende goederen'.",
+      "metrics": {
+        "sales": "count of buildings, apartments or building-land parcels sold",
+        "area_are": "are (100 m²) of building land sold",
+        "proceeds_1000_bef": "1,000 Belgian francs",
+        "average_price_1000_bef": "1,000 Belgian francs per building or apartment",
+        "average_price_bef_per_m2": "Belgian francs per m² of building land",
+        "proceeds_eur": "euro",
+        "average_price_eur": "euro per building or apartment",
+        "average_price_eur_per_m2": "euro per m² of building land"
+      },
+      "scopes": [
+        "houses",
+        "villas",
+        "apartments",
+        "building_land"
+      ],
+      "notes": [
+        "houses = 'woonhuizen n.e.g.' (workers', employees' and town houses); villas = 'herenhuizen en villa's'; apartments; building_land = 'bouwgronden'. Definitions follow each edition.",
+        "Normal sales, public and private, registered through notarial deeds. Prices exclude registration duties and notary costs.",
+        "Values up to 1998 are in Belgian francs as printed; from 1999 in euro as printed. 1 EUR = 40.3399 BEF (fixed). Average prices are unadjusted for inflation and for changes in the mix of properties sold.",
+        "Every released value passed three checks: the printed average follows from printed totals, all editions that print the year agree, and BEF and EUR editions agree after conversion. corroborated_by lists other editions printing the same figures.",
+        "Withheld because the printed average does not follow from the printed totals: houses 1989 and 1992 (1992 printed as 2,188 thousand BEF in two editions; totals and the printed index imply about 2,118) and building land 1986. The 1988 edition repeats the 1987 house average for 1988; the 1995 edition's consistent row is used instead.",
+        "1986 and 1997–1998 come from one edition each; later Statbel revisions are not reflected."
       ]
     }
   },
@@ -699,6 +823,3960 @@
       "metric": "registered_holders",
       "value": 2984119,
       "source": "television1987"
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 51232,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 38810878,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 758,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 2775,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 7728550,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 2785,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 16063,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 19453514,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1211,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 48880,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 22555766,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 355,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1975,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 635413,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "1995",
+        "1998",
+        "2001",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 55624,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 52957458,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 952,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 3142,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 9785918,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 3115,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 19113,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 26609422,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1392,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 56020,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 30151080,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 456,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1976,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 661700,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 58166,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 66923767,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1151,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 3596,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 11772076,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 3274,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 20820,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 31175017,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1497,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 49182,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 32819744,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 516,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1977,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 635993,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 60426,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 78542341,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1300,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 3700,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 13261733,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 3584,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 18333,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 29530094,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1611,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 43429,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 34197170,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 613,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1978,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 558034,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 63209,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 90205258,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1427,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 3517,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 14257125,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 4054,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 17721,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 29688993,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1675,
+      "source": "property1985p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 40265,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 34255075,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 660,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1979,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 518721,
+      "source": "property1985p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 53238,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 76383871,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1435,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 2771,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 11706993,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 4225,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 14098,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 23713042,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1682,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 32691,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 26456617,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 683,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1980,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 387507,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 50131,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 68372988,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1364,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 2749,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 10559719,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 3841,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 11801,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 18955417,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1606,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 22101,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 16617592,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 663,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1981,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 250656,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 48831,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 65142451,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1334,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 2807,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 10571205,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 3766,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 12038,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 18645082,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1549,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 20420,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 14549757,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 656,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1982,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 221744,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 51376,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 66555493,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1295,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 2990,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 11387731,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 3809,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 12184,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 18553611,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1523,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 20464,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 13849977,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 648,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1983,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 213626,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 56810,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 73797787,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1299,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 3084,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 12473498,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 4045,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 12965,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 20447277,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1577,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 25144,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 17550036,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 682,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1984,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 257387,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 60106,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 79531256,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1323,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 3278,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 13919497,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 4246,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 13558,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 21342835,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1574,
+      "source": "property1985p8",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 26003,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 18626793,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 690,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1985,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 270132,
+      "source": "property1985p9",
+      "corroborated_by": [
+        "1988"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1986,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 64363,
+      "source": "property1988p10",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1986,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 89598842,
+      "source": "property1988p10",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1986,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1392,
+      "source": "property1988p10",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1986,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 3685,
+      "source": "property1988p10",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1986,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 16975150,
+      "source": "property1988p10",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1986,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 4607,
+      "source": "property1988p10",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1986,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 16877,
+      "source": "property1988p10",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1986,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 27915612,
+      "source": "property1988p10",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1986,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1654,
+      "source": "property1988p10",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 70811,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 102290938,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1445,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 4134,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 21771719,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 5267,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 17546,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 31572696,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1799,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 34875,
+      "source": "property1988p11",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 29321783,
+      "source": "property1988p11",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 736,
+      "source": "property1988p11",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1987,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 398554,
+      "source": "property1988p11",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 71858,
+      "source": "property1995p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 110548457,
+      "source": "property1995p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1538,
+      "source": "property1995p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 4262,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 24973415,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 5860,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 20200,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 40327946,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 1996,
+      "source": "property1988p10",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 40863,
+      "source": "property1988p11",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 36880421,
+      "source": "property1988p11",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 775,
+      "source": "property1988p11",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1988,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 475607,
+      "source": "property1988p11",
+      "corroborated_by": [
+        "1995"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1989,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 5106,
+      "source": "property1995p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1989,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 35255384,
+      "source": "property1995p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1989,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 6905,
+      "source": "property1995p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1989,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 23728,
+      "source": "property1995p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1989,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 55900723,
+      "source": "property1995p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1989,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 2356,
+      "source": "property1995p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1989,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 46271,
+      "source": "property1995p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1989,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 49204223,
+      "source": "property1995p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1989,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 849,
+      "source": "property1995p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1989,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 579875,
+      "source": "property1995p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 70253,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 128778826,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1833,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 4484,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 35885015,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 8003,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 21276,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 54784178,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 2575,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 42801,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 48793453,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 871,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1990,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 560433,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 70668,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 138157841,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 1955,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 4090,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 31978112,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 7819,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 21642,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 56440494,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 2608,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 38950,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 44555355,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 886,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1991,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 502793,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998",
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1992,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 4199,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1992,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 33702974,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1992,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 8026,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1992,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 24021,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1992,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 64481422,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1992,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 2684,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1992,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 39313,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1992,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 47475862,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1992,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 945,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1992,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 502527,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 72264,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 163465082,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 2262,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 4404,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 36433061,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 8273,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 24740,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 68008559,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 2749,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 37675,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 46690520,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 1031,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1993,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 452667,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 71754,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 175030636,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 2439,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 4282,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 36958044,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 8631,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 25618,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 72803036,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 2842,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 37981,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 48348292,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 1071,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1994,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 451315,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998",
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 67385,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 171129339,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 2540,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 3897,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 35740848,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 9171,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 22643,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 66230251,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 2925,
+      "source": "property1995p8",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 32000,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 42903867,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 1084,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1995,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 395721,
+      "source": "property1995p9",
+      "corroborated_by": [
+        "1998"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 69373,
+      "source": "property1998p8",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 183613359,
+      "source": "property1998p8",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 2647,
+      "source": "property1998p8",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 5376,
+      "source": "property1998p8",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 47142143,
+      "source": "property1998p8",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 8769,
+      "source": "property1998p8",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 26442,
+      "source": "property1998p8",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 77288631,
+      "source": "property1998p8",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 2923,
+      "source": "property1998p8",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 32516,
+      "source": "property1998p9",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 45430573,
+      "source": "property1998p9",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 1138,
+      "source": "property1998p9",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1996,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 399055,
+      "source": "property1998p9",
+      "corroborated_by": [
+        "2001"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 72885,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 198992965,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 2730,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 6232,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 54595252,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 8760,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 28281,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 84332724,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 2982,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 33759,
+      "source": "property1998p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 51110940,
+      "source": "property1998p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 1209,
+      "source": "property1998p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1997,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 422757,
+      "source": "property1998p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 71342,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "houses",
+      "metric": "proceeds_1000_bef",
+      "value": 206632486,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "houses",
+      "metric": "average_price_1000_bef",
+      "value": 2896,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 6735,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "villas",
+      "metric": "proceeds_1000_bef",
+      "value": 63928103,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "villas",
+      "metric": "average_price_1000_bef",
+      "value": 9492,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 28665,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "apartments",
+      "metric": "proceeds_1000_bef",
+      "value": 91328490,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "apartments",
+      "metric": "average_price_1000_bef",
+      "value": 3186,
+      "source": "property1998p8",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 29988,
+      "source": "property1998p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "building_land",
+      "metric": "proceeds_1000_bef",
+      "value": 52023137,
+      "source": "property1998p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "building_land",
+      "metric": "average_price_bef_per_m2",
+      "value": 1332,
+      "source": "property1998p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1998,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 390511,
+      "source": "property1998p9",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 75469,
+      "source": "property2001p14",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "houses",
+      "metric": "proceeds_eur",
+      "value": 5798419109,
+      "source": "property2001p14",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "houses",
+      "metric": "average_price_eur",
+      "value": 76832,
+      "source": "property2001p14",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 7388,
+      "source": "property2001p14",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "villas",
+      "metric": "proceeds_eur",
+      "value": 1915695998,
+      "source": "property2001p14",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "villas",
+      "metric": "average_price_eur",
+      "value": 259298,
+      "source": "property2001p14",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 32402,
+      "source": "property2001p14",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "apartments",
+      "metric": "proceeds_eur",
+      "value": 2686820121,
+      "source": "property2001p14",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "apartments",
+      "metric": "average_price_eur",
+      "value": 82921,
+      "source": "property2001p14",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 30357,
+      "source": "property2001p16",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "building_land",
+      "metric": "proceeds_eur",
+      "value": 1483415080,
+      "source": "property2001p16",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "building_land",
+      "metric": "average_price_eur_per_m2",
+      "value": 35.89,
+      "source": "property2001p16",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 1999,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 413358,
+      "source": "property2001p16",
+      "corroborated_by": [
+        "2004"
+      ]
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 69082,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "houses",
+      "metric": "proceeds_eur",
+      "value": 5503118857,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "houses",
+      "metric": "average_price_eur",
+      "value": 79661,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 8094,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "villas",
+      "metric": "proceeds_eur",
+      "value": 2179372905,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "villas",
+      "metric": "average_price_eur",
+      "value": 269258,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 30047,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "apartments",
+      "metric": "proceeds_eur",
+      "value": 2672474946,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "apartments",
+      "metric": "average_price_eur",
+      "value": 88943,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 27175,
+      "source": "property2001p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "building_land",
+      "metric": "proceeds_eur",
+      "value": 1474161991,
+      "source": "property2001p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "building_land",
+      "metric": "average_price_eur_per_m2",
+      "value": 38.54,
+      "source": "property2001p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2000,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 382466,
+      "source": "property2001p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 68276,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "houses",
+      "metric": "proceeds_eur",
+      "value": 5707564043,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "houses",
+      "metric": "average_price_eur",
+      "value": 83595,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 8970,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "villas",
+      "metric": "proceeds_eur",
+      "value": 2454890412,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "villas",
+      "metric": "average_price_eur",
+      "value": 273678,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 32786,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "apartments",
+      "metric": "proceeds_eur",
+      "value": 3033199829,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "apartments",
+      "metric": "average_price_eur",
+      "value": 92515,
+      "source": "property2001p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 24012,
+      "source": "property2001p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "building_land",
+      "metric": "proceeds_eur",
+      "value": 1484411927,
+      "source": "property2001p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "building_land",
+      "metric": "average_price_eur_per_m2",
+      "value": 44.07,
+      "source": "property2001p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2001,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 336870,
+      "source": "property2001p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 70893,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "houses",
+      "metric": "proceeds_eur",
+      "value": 6317445512,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "houses",
+      "metric": "average_price_eur",
+      "value": 89112,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 10458,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "villas",
+      "metric": "proceeds_eur",
+      "value": 2903068097,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "villas",
+      "metric": "average_price_eur",
+      "value": 277593,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 34734,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "apartments",
+      "metric": "proceeds_eur",
+      "value": 3489509120,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "apartments",
+      "metric": "average_price_eur",
+      "value": 100464,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 21588,
+      "source": "property2004p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "building_land",
+      "metric": "proceeds_eur",
+      "value": 1351997680,
+      "source": "property2004p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "building_land",
+      "metric": "average_price_eur_per_m2",
+      "value": 51.79,
+      "source": "property2004p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2002,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 261043,
+      "source": "property2004p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 71246,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "houses",
+      "metric": "proceeds_eur",
+      "value": 6852531994,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "houses",
+      "metric": "average_price_eur",
+      "value": 96181,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 10941,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "villas",
+      "metric": "proceeds_eur",
+      "value": 3107131320,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "villas",
+      "metric": "average_price_eur",
+      "value": 283990,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 37011,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "apartments",
+      "metric": "proceeds_eur",
+      "value": 4054581812,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "apartments",
+      "metric": "average_price_eur",
+      "value": 109551,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 21242,
+      "source": "property2004p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "building_land",
+      "metric": "proceeds_eur",
+      "value": 1389353312,
+      "source": "property2004p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "building_land",
+      "metric": "average_price_eur_per_m2",
+      "value": 56.7,
+      "source": "property2004p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2003,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 245050,
+      "source": "property2004p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "houses",
+      "metric": "sales",
+      "value": 67308,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "houses",
+      "metric": "proceeds_eur",
+      "value": 6818315293,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "houses",
+      "metric": "average_price_eur",
+      "value": 101300,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "villas",
+      "metric": "sales",
+      "value": 12684,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "villas",
+      "metric": "proceeds_eur",
+      "value": 3773167575,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "villas",
+      "metric": "average_price_eur",
+      "value": 297475,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "apartments",
+      "metric": "sales",
+      "value": 38707,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "apartments",
+      "metric": "proceeds_eur",
+      "value": 4860976627,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "apartments",
+      "metric": "average_price_eur",
+      "value": 125584,
+      "source": "property2004p14",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "building_land",
+      "metric": "sales",
+      "value": 21726,
+      "source": "property2004p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "building_land",
+      "metric": "proceeds_eur",
+      "value": 1581199904,
+      "source": "property2004p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "building_land",
+      "metric": "average_price_eur_per_m2",
+      "value": 62.94,
+      "source": "property2004p16",
+      "corroborated_by": []
+    },
+    {
+      "dataset": "property_sales",
+      "year": 2004,
+      "scope": "building_land",
+      "metric": "area_are",
+      "value": 251210,
+      "source": "property2004p16",
+      "corroborated_by": []
     }
   ]
 }
