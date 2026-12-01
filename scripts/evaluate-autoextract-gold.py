@@ -192,6 +192,9 @@ def evaluate(pdf_dir, repair):
                 machine[(cat, year)][edition] = (r, correct)
                 key = ("correct" if correct else "wrong") + "_" + ("pass" if r["_ok"] else "fail")
                 report["checks"][key] += 1
+                if correct and not r["_ok"]:
+                    report.setdefault("rejected_correct", []).append(
+                        {"edition": edition, "category": cat, "year": year, "arithmetic_ok": a, "index_ok": i})
                 if not correct:
                     report["errors"].append({"edition": edition, "category": cat, "year": year,
                                              "fields": {f: [r.get(f), g[f]] for f in wrong},
