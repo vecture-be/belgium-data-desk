@@ -1,0 +1,198 @@
+"""Measure fully automatic table extraction against a verified gold set.
+
+Gold: research/pdf-pilots/property-sales/scan-transcription.csv (164 rows from four
+scanned Statbel editions, every row checked by arithmetic, cross-edition and
+currency checks; see that folder's README). This script runs the generic
+pipeline (scripts/pdf-ocr-tables.py extract_page: native grid, numeric
+alignment, gutters; no per-document templates) on the same pages and asks:
+
+  1. Table detection: are the expected tables found on each page?
+  2. Cell accuracy: are counts, proceeds, averages and areas read exactly?
+  3. Automatic checks: of the rows the machine read, which pass checks that need
+     no human (printed average vs totals; printed index columns vs 1975 base;
+     agreement with another edition's independent reading)? How many WRONG rows
+     pass (false acceptance) and how many correct rows are rejected?
+
+  python scripts/evaluate-autoextract-gold.py --pdf-dir DIR --out result.json
+DIR holds S440.A1N_Verkoop_immo_<edition>.pdf; hashes must match the gold sources.
+"""
+import argparse
+import csv
+import hashlib
+import importlib.util
+import json
+import re
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import pdfplumber
+
+ROOT = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("pdf_ocr", ROOT / "pdf-ocr-tables.py")
+OCR = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(OCR)
+
+GOLD = ROOT.parent / "research/pdf-pilots/property-sales/scan-transcription.csv"
+SHA = {
+    1985: "3a27af3888f35e6512ab36c38c0dd50eb5672b14def7d4df1f84c65735940b8e",
+    1988: "dcff99dc9853a58ba06e177481a9af32a5aee6dc3795eeee50f87c289263485b",
+    1995: "1216de26c1bc7fbf94d0dc9b509d7f88fed82bc9c4ec198147ed4de7e18194bf",
+    1998: "c5c651a2e8d59a7ba6b1dc6e6c8db60d79f5e4a88bf3eb56a3553c438fd88f6b",
+}
+# Tables per page in printed order (top to bottom). None = present but not in gold.
+LAYOUT = {"buildings": ["houses", "villas", "apartments"], "land": [None, None, "building_land"]}
+# Column positions of the printed tables, including index columns.
+COLS = {
+    "building": ["year", "count", "count_index", "proceeds", "value_index", "average", "price_index"],
+    "land": ["year", "count", "count_index", "area_are", "area_index", "proceeds", "value_index", "average", "price_index"],
+}
+FIELDS = {"building": ["count", "proceeds", "average"], "land": ["count", "area_are", "proceeds", "average"]}
+
+
+def as_int(text):
+    if text is None:
+        return None
+    t = re.sub(r"[\s .]", "", text)
+    return int(t) if re.fullmatch(r"\d+", t) else None
+
+
+def load_gold():
+    gold = defaultdict(dict)
+    pages = defaultdict(set)
+    with GOLD.open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            e, p, cat, y = int(r["edition"]), int(r["pdf_page"]), r["category"], int(r["year"])
+            gold[(e, cat)][y] = {"count": int(r["count"]), "proceeds": int(r["proceeds_1000_bef"]),
+                                 "average": int(r["avg_price"]),
+                                 **({"area_are": int(r["area_are"])} if r["area_are"] else {})}
+            pages[(e, p)].add(cat)
+    return gold, pages
+
+
+def arithmetic_ok(kind, r):
+    if any(r.get(k) is None for k in FIELDS[kind]) or not r["count"]:
+        return False
+    if kind == "land":
+        lo = (r["proceeds"] - .5) * 10 / (r["area_are"] + .5) if r["area_are"] else 0
+        hi = (r["proceeds"] + .5) * 10 / max(r["area_are"] - .5, 1e-9)
+    else:
+        lo, hi = (r["proceeds"] - .5) / r["count"], (r["proceeds"] + .5) / r["count"]
+    return lo - .5 <= r["average"] <= hi + .5
+
+
+def index_ok(kind, r, base):
+    """Printed indices (1975 = 100) must follow from the row and the 1975 row."""
+    if not base or base is r:
+        return None  # cannot test the base row itself
+    pairs = [("count", "count_index"), ("proceeds", "value_index"), ("average", "price_index")]
+    if kind == "land":
+        pairs.append(("area_are", "area_index"))
+    for field, idx in pairs:
+        v, b, i = r.get(field), base.get(field), r.get(idx)
+        if None in (v, b, i) or not b or abs(v / b * 100 - i) > 1.01:
+            return False
+    return True
+
+
+def parse_table(kind, table):
+    rows = []
+    for raw in table["rows"]:
+        cells = [c for c in raw[1:]]  # raw[0] is the text label column
+        if len(cells) != len(COLS[kind]):
+            rows.append({"structure_error": f"{len(cells)} cells"})
+            continue
+        r = {name: as_int(c) for name, c in zip(COLS[kind], cells)}
+        rows.append(r)
+    return rows
+
+
+def evaluate(pdf_dir):
+    gold, pages = load_gold()
+    report = {"pages": [], "cells": Counter(), "rows": Counter(), "checks": Counter(), "errors": []}
+    machine = defaultdict(dict)  # (category, year) -> {edition: row}
+    for (edition, page_no), cats in sorted(pages.items()):
+        path = Path(pdf_dir) / f"S440.A1N_Verkoop_immo_{edition}.pdf"
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != SHA[edition]:
+            raise SystemExit(f"{path} does not match the gold source hash")
+        with pdfplumber.open(path) as pdf:
+            result = OCR.extract_page(pdf.pages[page_no - 1])
+        tables = sorted(result["tables"], key=lambda t: t["bbox_pt"][1])
+        layout = LAYOUT["land" if "building_land" in cats else "buildings"]
+        page = {"edition": edition, "page": page_no, "mode": result["mode"], "tables_found": len(tables),
+                "methods": sorted({t["method"] for t in tables}), "expected_tables": 3}
+        report["pages"].append(page)
+        if len(tables) != len(layout):
+            page["detection"] = "wrong table count"
+            for cat in cats:
+                for y, g in gold[(edition, cat)].items():
+                    report["rows"]["not_found"] += 1
+                    report["cells"]["missed"] += len(g)
+            continue
+        page["detection"] = "ok"
+        for table, cat in zip(tables, layout):
+            if cat is None:
+                continue
+            kind = "land" if cat == "building_land" else "building"
+            parsed = parse_table(kind, table)
+            by_year = {r["year"]: r for r in parsed if r.get("year") and 1960 <= r["year"] <= 2010}
+            report["rows"]["structure_error"] += sum("structure_error" in r for r in parsed)
+            base = by_year.get(1975)
+            for year, g in gold[(edition, cat)].items():
+                r = by_year.get(year)
+                if r is None:
+                    report["rows"]["not_found"] += 1
+                    report["cells"]["missed"] += len(g)
+                    continue
+                wrong = [f for f in g if r.get(f) != g[f]]
+                report["cells"]["correct"] += len(g) - len(wrong)
+                report["cells"]["wrong"] += len(wrong)
+                correct = not wrong
+                report["rows"]["exact" if correct else "wrong"] += 1
+                a = arithmetic_ok(kind, r)
+                i = index_ok(kind, r, base)
+                r["_ok"] = a and i is not False
+                machine[(cat, year)][edition] = (r, correct)
+                key = ("correct" if correct else "wrong") + "_" + ("pass" if r["_ok"] else "fail")
+                report["checks"][key] += 1
+                if not correct:
+                    report["errors"].append({"edition": edition, "category": cat, "year": year,
+                                             "fields": {f: [r.get(f), g[f]] for f in wrong},
+                                             "arithmetic_ok": a, "index_ok": i})
+    # Cross-edition: accept a row only if another edition's independent reading agrees.
+    for (cat, year), eds in machine.items():
+        for e, (r, correct) in eds.items():
+            if not r["_ok"]:
+                continue
+            fields = FIELDS["land" if cat == "building_land" else "building"]
+            others = [o for oe, (o, _) in eds.items() if oe != e and o["_ok"]]
+            agreed = any(all(o.get(f) == r.get(f) for f in fields) for o in others)
+            single = not others
+            tag = ("correct" if correct else "wrong") + "_" + ("agreed" if agreed else "single" if single else "conflict")
+            report["checks"]["xed_" + tag] += 1
+    report = {k: (dict(v) if isinstance(v, Counter) else v) for k, v in report.items()}
+    c = report["cells"]
+    total = sum(c.values())
+    report["summary"] = {
+        "gold_cells": total,
+        "cell_accuracy": round(c.get("correct", 0) / total, 4) if total else None,
+        "rows_read": sum(v for k, v in report["checks"].items() if not k.startswith("xed_")),
+        "false_acceptance_rows": report["checks"].get("wrong_pass", 0),
+        "correct_rows_rejected": report["checks"].get("correct_fail", 0),
+    }
+    return report
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pdf-dir", required=True)
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+    report = evaluate(args.pdf_dir)
+    Path(args.out).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"summary": report["summary"], "rows": report["rows"], "checks": report["checks"],
+                      "pages": [(p["edition"], p["page"], p["mode"], p["tables_found"], p["detection"]) for p in report["pages"]]}, indent=1))
+
+
+if __name__ == "__main__":
+    main()
