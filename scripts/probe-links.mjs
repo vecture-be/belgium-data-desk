@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { interpretProbe } from "./curate.mjs";
+import { interpretProbe, probeIsConclusive } from "./curate.mjs";
 import { encodingFor } from "./tabular-profile.mjs";
 import { profileColumns, setNisReference } from "./dataset-card.mjs";
 import { loadCuratedItems } from "./build-mcp-index.mjs";
@@ -70,20 +70,45 @@ async function loadWork(){
   for(const w of await loadCuratedWork())if(!seen.has(w.url))seen.set(w.url,w);
   return [...seen.values()];
 }
-// CSV/TSV files are read further (PROFILE_BYTES) so the same request also yields the column profile behind the dataset card.
 const SNIFF_BYTES=32768,PROFILE_BYTES=256*1024;
 const LDES_ACCEPT="application/ld+json, text/turtle;q=0.9, */*;q=0.1",LDES_TERMS=/w3id\.org\/(ldes|tree)|ldes#|\bldes:EventStream|"EventStream"|\btree:(relation|member|view|node|Node)/;
-async function probe(w){
+const TRANSIENT=/^(UND_ERR_CONNECT_TIMEOUT|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|UND_ERR_SOCKET|TimeoutError|AbortError|HTTP 429|HTTP 502|HTTP 503|HTTP 504)$/;
+const REFUSAL=/^(UND_ERR_CONNECT_TIMEOUT|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|UND_ERR_SOCKET|TimeoutError|AbortError|HTTP 401|HTTP 403|HTTP 429|HTTP 503)$/,REFUSE_AFTER=8;
+const failureKey=r=>r.error||(r.status>=400?"HTTP "+r.status:null);
+const hostOf=u=>{try{return new URL(u).host}catch{return"bad"}};
+
+/** Tracks consecutive host refusals so cloud-blocked or rate-limited hosts are not hammered. */
+export function createHostGate({after=REFUSE_AFTER}={}){
+  const s=new Map();
+  return{
+    record(host,r){
+      const x=s.get(host)||{n:0,ok:false,first:null};
+      const k=failureKey(r);
+      if(!k)x.ok=true;
+      else if(REFUSAL.test(k)){x.n++;x.first=x.first||k}
+      else x.n=0;
+      s.set(host,x);
+    },
+    refused(host){const x=s.get(host);return x&&!x.ok&&x.n>=after?x.first:null},
+  };
+}
+
+export async function probe(w,{fetchImpl=fetch,timeoutMs=20000}={}){
   const t0=Date.now(),r={url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov};
   // LDES pages can put their stream vocabulary after large JSON-LD contexts or members: read 128 KiB
   const want=w.fmt==="CSV"||w.fmt==="TSV"?PROFILE_BYTES:w.fmt==="LDES"?128*1024:SNIFF_BYTES;
   try{
-    const res=await fetch(w.probeUrl||w.url,{headers:{range:"bytes=0-"+(want-1),"user-agent":UA,accept:w.fmt==="LDES"?LDES_ACCEPT:"*/*"},redirect:"follow",signal:AbortSignal.timeout(20000)});
+    const res=await fetchImpl(w.probeUrl||w.url,{headers:{range:"bytes=0-"+(want-1),"user-agent":UA,accept:w.fmt==="LDES"?LDES_ACCEPT:"*/*"},redirect:"follow",signal:AbortSignal.timeout(timeoutMs)});
     r.status=res.status;r.finalHost=new URL(res.url).host;
     r.ct=(res.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
     const cr=res.headers.get("content-range"),cl=res.headers.get("content-length");
     r.total=cr?Number(cr.split("/")[1])||null:(res.status===200&&cl?Number(cl):null);
     r.range=res.status===206;r.lastModified=res.headers.get("last-modified")||null;r.cors=res.headers.get("access-control-allow-origin")||null;
+    if(!res.ok){
+      try{await res.body?.cancel()}catch{}
+      r.ms=Date.now()-t0;r.checkedAt=new Date().toISOString();
+      return r;
+    }
     const reader=res.body.getReader(),chunks=[];let n=0;
     while(n<want){const {done,value}=await reader.read();if(done)break;chunks.push(value);n+=value.length}
     try{await reader.cancel()}catch{}
@@ -106,6 +131,50 @@ function profileFile(buf,r,w){
     return profileColumns(text,{url:w.url,format:w.fmt,bytesRead:buf.length,totalBytes:total});
   }catch(e){return{error:String(e.message||e).slice(0,120)}}
 }
+
+export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=20000,retryDelayMs=2000,refuseAfter=REFUSE_AFTER,concurrency=3,onProgress=null}={}){
+  const byHost=new Map();
+  for(const w of work){const h=hostOf(w.url);(byHost.get(h)||byHost.set(h,[]).get(h)).push(w)}
+  const gate=createHostGate({after:refuseAfter});
+  const stats={probed:0,retried:0,ok:0,formatMismatch:0,broken:0,inconclusive:0,hostRefused:0,refused:{}};
+  const recordLine=raw=>{
+    const row={...raw,...interpretProbe(raw),url:raw.url,fmt:raw.fmt};
+    if(outStream)outStream.write(JSON.stringify(row)+"\n");
+    stats.probed++;
+    if(raw.retried)stats.retried++;
+    if(row.ok){stats.ok++;if(row.formatMatch===false)stats.formatMismatch++}
+    else if(raw.error==="host_refused"){stats.hostRefused++;stats.inconclusive++;const h=hostOf(raw.url);stats.refused[h]=(stats.refused[h]||0)+1}
+    else if(probeIsConclusive(raw))stats.broken++;
+    else stats.inconclusive++;
+    if(onProgress)onProgress(stats.probed);
+    return row;
+  };
+  const results=[];
+  const lane=async(h,q)=>{
+    while(q.length){
+      const w=q.shift();
+      const refusedWith=gate.refused(h);
+      if(refusedWith){
+        results.push(recordLine({url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov,error:"host_refused",refused_with:refusedWith,ms:0,checkedAt:new Date().toISOString()}));
+        continue;
+      }
+      let r=await probe(w,{fetchImpl,timeoutMs});
+      const fk=failureKey(r);
+      if(fk&&TRANSIENT.test(fk)){
+        if(retryDelayMs>0)await new Promise(z=>setTimeout(z,retryDelayMs));
+        const r2=await probe(w,{fetchImpl,timeoutMs});
+        if(!failureKey(r2))r2.retried=true;
+        r=r2;
+      }
+      gate.record(h,r);
+      results.push(recordLine(r));
+    }
+  };
+  const lanes=[];for(const [h,q] of byHost)for(let i=0;i<concurrency;i++)lanes.push(lane(h,q));   // at most N concurrent requests per host
+  await Promise.all(lanes);
+  return{stats,results};
+}
+
 async function main(){
   fs.mkdirSync(path.dirname(outFile),{recursive:true});
   // municipality code list for NIS detection in column profiles (committed with the Statbel tables)
@@ -115,12 +184,13 @@ async function main(){
   // --curated-only checks just the hand-reviewed links (a quick run after the atlas changes)
   let work=(args["curated-only"]?[...new Map((await loadCuratedWork()).map(w=>[w.url,w])).values()]:await loadWork()).filter(w=>!done.has(w.url));
   if(limit)work=work.slice(0,limit);
-  const byHost=new Map();
-  for(const w of work){let h="bad";try{h=new URL(w.url).host}catch{}(byHost.get(h)||byHost.set(h,[]).get(h)).push(w)}
-  const out=fs.createWriteStream(outFile,{flags:"a"});let n=0;
-  const lane=async q=>{while(q.length){const r=await probe(q.shift());out.write(JSON.stringify({...r,...interpretProbe(r),url:r.url,fmt:r.fmt})+"\n");if(++n%500===0)console.error(n+"/"+work.length)}};
-  const lanes=[];for(const [,q] of byHost)for(let i=0;i<3;i++)lanes.push(lane(q));   // at most 3 concurrent requests per host
-  await Promise.all(lanes);await new Promise(r=>out.end(r));
-  console.log("probed "+n+" URLs -> "+outFile);
+  const out=fs.createWriteStream(outFile,{flags:"a"});
+  const {stats}=await runProbes(work,{
+    outStream:out,
+    onProgress:n=>{if(n%500===0)console.error(n+"/"+work.length)},
+  });
+  await new Promise(r=>out.end(r));
+  console.log("probed "+stats.probed+" URLs -> "+outFile);
+  console.log("[link-health] "+JSON.stringify(stats));
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main();

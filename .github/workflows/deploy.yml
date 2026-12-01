@@ -29,8 +29,8 @@ jobs:
     timeout-minutes: 45
     environment: production
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
@@ -41,7 +41,7 @@ jobs:
       - name: Restore catalogue
         id: catalogue
         if: ${{ !inputs.fresh_harvest }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             public/harvested-catalog.json
@@ -61,7 +61,7 @@ jobs:
       # so the next deploy harvests again instead of carrying the failure for seven days.
       - name: Save catalogue
         if: steps.catalogue.outputs.cache-hit != 'true' && steps.harvest.outputs.degraded == ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: |
             public/harvested-catalog.json
@@ -73,7 +73,7 @@ jobs:
 
       - name: Restore link health and column profiles
         id: health
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             .cache/link-probe.jsonl
@@ -83,18 +83,27 @@ jobs:
       # entries saved before the previous-probe file existed hold one path (a cache entry only matches its own path list)
       - name: Restore link health (single-file entries)
         if: steps.health.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: .cache/link-probe.jsonl
           key: link-health-none
           restore-keys: link-health-
       # whole-file profiles (full-check.yml) replace the probe's partial profile of the same file in the dataset cards
       - name: Restore full-file check
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: .cache/full-check.jsonl
           key: full-check-none
           restore-keys: full-check-
+      # Actions caches expire or evict under repo churn; fall back to the durable full-check-state release before failing closed.
+      - name: Fallback to durable full-check-state release when cache misses
+        if: hashFiles('.cache/full-check.jsonl') == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .cache
+          gh release download full-check-state -p full-check.jsonl.gz -D .cache
+          gunzip -f .cache/full-check.jsonl.gz
 
       - name: Build search index and pages (catalogue sanity gates compare with the deployed catalogue)
         env:
