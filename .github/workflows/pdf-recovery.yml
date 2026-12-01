@@ -160,7 +160,7 @@ jobs:
 
   # One whole family end to end (S440.A1 property sales, all NL and FR editions).
   family-extract:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'feature/pdf-family')
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/pdf-family-runner'
     needs: catalogue-audit
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -209,3 +209,33 @@ jobs:
           name: family-result
           path: family/merged/
           retention-days: 14
+
+  # Part A tables (arrondissement, province, region) of the same family: OCR once,
+  # store words with coordinates; parsing runs from the stored words.
+  regional-ocr:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/pdf-family-regional'
+    needs: catalogue-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: pdf-candidate-audit
+          path: audit
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra
+      - run: python -m pip install pdfplumber==0.11.9
+      - run: python scripts/pdf-family-regional.py ocr audit/pdf-audit.json --out regional --shard ${{ matrix.shard }} --shards 20 --minutes 48
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-words-${{ matrix.shard }}
+          path: regional/words-${{ matrix.shard }}.json.gz
+          retention-days: 30
