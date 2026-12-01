@@ -6,6 +6,7 @@ on:
       - 'scripts/statbel-series-pilot.py'
       - 'scripts/*property-sales*'
       - 'scripts/evaluate-autoextract-gold.py'
+      - 'scripts/pdf-family-*'
       - 'research/pdf-pilots/**'
       - 'public/historical-data/**'
       - '.github/workflows/pdf-recovery.yml'
@@ -156,3 +157,55 @@ jobs:
           path: autoextract-gold.json
           retention-days: 14
           if-no-files-found: warn
+
+  # One whole family end to end (S440.A1 property sales, all NL and FR editions).
+  family-extract:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'feature/pdf-family')
+    needs: catalogue-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: pdf-candidate-audit
+          path: audit
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra
+      - run: python -m pip install pdfplumber==0.11.9
+      - run: python scripts/pdf-family-property-sales.py extract audit/pdf-audit.json --out family --shard ${{ matrix.shard }} --shards 6 --minutes 28
+      - uses: actions/upload-artifact@v4
+        with:
+          name: family-readings-${{ matrix.shard }}
+          path: family/readings-${{ matrix.shard }}.json
+          retention-days: 14
+
+  family-merge:
+    needs: family-extract
+    if: always() && needs.family-extract.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pdfplumber==0.11.9
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: family-readings-*
+          merge-multiple: true
+          path: family
+      - run: python scripts/pdf-family-property-sales.py merge 'family/readings-*.json' --out family/merged
+      - uses: actions/upload-artifact@v4
+        with:
+          name: family-result
+          path: family/merged/
+          retention-days: 14

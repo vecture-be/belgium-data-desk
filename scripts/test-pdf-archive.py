@@ -51,6 +51,23 @@ class ArchiveTest(unittest.TestCase):
         self.assertIsNone(B.integer_hint("1 234"))
         self.assertEqual(B.integer_hint("-42"),-42)
 
+    def test_rejoin_thousands_groups_split_into_columns(self):
+        # "51 232" OCR'd as two words with a gap too wide for numeric_groups,
+        # a rule mark inside the grid, and a dash that must still reject its row.
+        words=[]
+        def word(text,right,y,cw=5):
+            words.append(dict(text=text,x0=right-cw*len(text),x1=right,top=y,bottom=y+10))
+        rows=[("1975","51","232","100"),("1976","55","624","109"),("1977","58","166","114"),("1978","60","426","—")]
+        for i,(y,a,b,idx) in enumerate(rows):
+            top=20*i
+            word(y,60,top); word(a,140,top); word(b,162,top); word(idx,260,top)
+            if i==1: word("|",200,top)
+        t=B.OCR.aligned_tables(words)
+        self.assertEqual(len(t),1)
+        self.assertEqual(t[0]["digit_group_columns_joined"],1)
+        self.assertEqual([r[1:] for r in t[0]["rows"]],
+                         [["1975","51 232","100"],["1976","55 624","109"],["1977","58 166","114"]])
+
     def test_release_gate(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
