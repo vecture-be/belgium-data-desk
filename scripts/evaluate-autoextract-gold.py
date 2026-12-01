@@ -94,10 +94,42 @@ def index_ok(kind, r, base):
     return True
 
 
-def parse_table(kind, table):
+def assemble(table):
+    """Generic repair, no knowledge of this table: rejoin thousands groups.
+
+    numeric-alignment splits "50 131" into two columns when OCR returns two
+    words. Columns whose right-edge anchors are closer than ~6 character widths
+    are digit groups of one number, not separate columns. Gutter tables keep
+    their columns; stray rule marks ('|') are stripped in both cases.
+    """
+    if table["method"] != "numeric-alignment":
+        return [[None if c is None else (re.sub(r"[^\d ]", "", c).strip() or None) for c in r[1:]]
+                for r in table["rows"]]
+    widths = [(w["x1"] - w["x0"]) / len(w["text"]) for row in table["evidence"] for w in row
+              if re.fullmatch(r"\d+", w["text"])]
+    char = sorted(widths)[len(widths) // 2] if widths else 5
+    anchors = table["column_anchors_pt"]
+    groups = [[0]]
+    for j in range(1, len(anchors)):
+        if anchors[j] - anchors[j - 1] < 6 * char:
+            groups[-1].append(j)
+        else:
+            groups.append([j])
+    out = []
+    for r in table["rows"]:
+        cells = r[1:]
+        merged = []
+        for g in groups:
+            parts = [re.sub(r"\D", "", cells[j] or "") for j in g]
+            merged.append("".join(parts) or None)
+        out.append(merged)
+    return out
+
+
+def parse_table(kind, table, repair):
     rows = []
-    for raw in table["rows"]:
-        cells = [c for c in raw[1:]]  # raw[0] is the text label column
+    source = assemble(table) if repair else [r[1:] for r in table["rows"]]
+    for cells in source:
         if len(cells) != len(COLS[kind]):
             rows.append({"structure_error": f"{len(cells)} cells"})
             continue
