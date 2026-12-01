@@ -192,3 +192,38 @@ release and scores it against the verified transcription (164 rows, 533 cells).
 Lesson: structure, not OCR, is the main failure; within-row checks catch most
 OCR errors but not small digit slips in a field nothing else depends on;
 cross-edition agreement is the strongest automatic check where series overlap.
+
+Since then the repair is part of `aligned_tables` (rule marks such as `|` inside
+the grid are also ignored; dashes still reject a row), and the gold job labels
+tables by the heading printed above them. Current result: 122 of 164 rows read,
+119 exact; one wrong row passes the row checks (the same 1984 slip).
+Positional labelling had briefly produced four more: a missed table shifts the
+labels, and a mislabelled table is internally consistent, so only cross-edition
+comparison catches it.
+
+## One family end to end: S440.A1 property sales (2026-12-01)
+
+`scripts/pdf-family-property-sales.py` (CI jobs `family-extract` x6, `family-merge`;
+manual dispatch or `feature/pdf-family*` branches) processes all 67 Dutch and French
+editions with no hand transcription: locate the national summary pages (200 dpi OCR
+keyword scan), extract with the generic pipeline, name each table from the nearest
+printed heading, check each row (average vs totals, printed indices vs base year),
+then build a consensus over every PDF that prints the same group and year.
+Unanimous agreement of >= 2 PDFs is `accepted`; a value read by >= 3 PDFs and
+>= 3x the runner-up is `majority`; anything else is `conflict`, `single` or
+`failed_checks`.
+
+Result: 52 of 67 PDFs located (the 1970s editions have no national summary, only
+arrondissement tables: a separate layout variant). 2,931 rows parsed in nine
+property groups; 387 group-year-currency consensus entries: 368 accepted, 5
+majority, 6 single, 8 failed checks (including the two known Statbel misprints).
+Against the hand-verified release: all 117 released group-years recovered, 0
+mismatches. Each majority case outvoted a single misreading (OCR slip or a
+mislabelled table) by 5 to 13 PDFs.
+
+On this basis the five groups not hand-transcribed (commercial and industrial
+buildings, industrial land, farmland, pasture) are released with `method:
+automatic` and `agreeing_pdfs`: 494 values, 138 of 150 group-years. Outputs:
+research/pdf-pilots/property-sales/family-consensus.json and family-report.json.
+To refresh, rerun the CI jobs, copy family-consensus.json from the
+`family-result` artifact, then run scripts/release-property-sales.py.

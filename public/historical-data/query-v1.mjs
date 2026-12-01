@@ -17,7 +17,7 @@ export function queryHistorical(data, args={}) {
 
 export function asCsv(result) {
   const quote=v=>'"'+String(v??"").replaceAll('"','""')+'"';
-  const header=["dataset","year","scope","metric","value","unit","source_edition","pdf_page","source_url","source_sha256","corroborating_editions","licence","attribution","status"];
-  return [header,...result.rows.map(r=>{const s=result.sources[r.source];return [r.dataset,r.year,r.scope,r.metric,r.value,r.unit,s.edition,s.page,s.url,s.sha256,(r.corroborated_by||[]).join(" "),result.licence,result.attribution,result.status]})]
+  const header=["dataset","year","scope","metric","value","unit","source_edition","pdf_page","source_url","source_sha256","corroborating_editions","extraction","licence","attribution","status"];
+  return [header,...result.rows.map(r=>{const s=result.sources[r.source];return [r.dataset,r.year,r.scope,r.metric,r.value,r.unit,s.edition,s.page,s.url,s.sha256,(r.corroborated_by||[]).join(" "),r.method==="automatic"?"automatic consensus of "+r.agreeing_pdfs+" PDFs":"transcribed and checked",result.licence,result.attribution,result.status]})]
     .map(row=>row.map(quote).join(",")).join("\r\n")+"\r\n";
 }

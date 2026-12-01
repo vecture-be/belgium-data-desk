@@ -65,6 +65,8 @@ def load():
                          "average": num(r["avg_price"])})
     with (PILOT / "text-layer-observations.csv").open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
+            if r["category"] not in SCOPES:
+                continue  # other groups are released from the automatic family run
             if r["source_sha256"] != EDITIONS[int(r["edition"])][1]:
                 raise SystemExit(f"text layer for edition {r['edition']} came from a different PDF")
             rows.append({"edition": int(r["edition"]), "page": int(r["pdf_page"]), "scope": r["category"],
@@ -177,6 +179,49 @@ def release(chosen):
     return out, sources
 
 
+AUTO_SCOPES = ["commercial_buildings", "industrial_buildings", "industrial_land", "farmland", "pasture"]
+AUTO_LAND = {"industrial_land", "farmland", "pasture"}
+
+
+def release_auto():
+    """Groups released from the fully automatic family run (family-consensus.json,
+    the committed output of scripts/pdf-family-property-sales.py). Only values that
+    at least two independent PDFs read identically, with every reading passing the
+    row checks (or a clear majority outvoting a minority misreading), are released."""
+    path = PILOT / "family-consensus.json"
+    if not path.exists():
+        return [], {}, {}
+    out, sources, stats = [], {}, {"accepted": 0, "majority": 0, "withheld": defaultdict(int)}
+    for e in json.loads(path.read_text(encoding="utf-8")):
+        if e["category"] not in AUTO_SCOPES or (e["currency"] == "BEF") != (e["year"] <= 1998):
+            continue
+        if e["status"] not in ("accepted", "majority") or len(e["pdfs"]) < 2:
+            stats["withheld"][e["status"]] += 1
+            continue
+        stats[e["status"]] += 1
+        first = e["sources"][0]
+        lang = "F" if "/S440.A1F_" in first["url"] else "N"
+        sid = f"propertyauto{first['edition']}{lang}p{first['page']}"
+        sources[sid] = {"edition": first["edition"], "page": first["page"], "table": "national summary",
+                        "catalogue_id": first.get("catalogue_id"), "url": first["url"], "sha256": first["sha256"],
+                        "method": "automatic OCR, cross-edition consensus"}
+        land = e["category"] in AUTO_LAND
+        cur = e["currency"].lower()
+        metrics = {"sales": e["count"], f"proceeds_{'1000_bef' if cur == 'bef' else 'eur'}": e["proceeds"],
+                   (f"average_price_{cur}_per_m2" if land else
+                    ("average_price_1000_bef" if cur == "bef" else "average_price_eur")): e["average"]}
+        if land:
+            metrics["area_are"] = e["area_are"]
+        editions = sorted({s["edition"] for s in e["sources"]} - {first["edition"]})
+        for metric, value in metrics.items():
+            out.append({"dataset": "property_sales", "year": e["year"], "scope": e["category"], "metric": metric,
+                        "value": value, "source": sid, "corroborated_by": [str(x) for x in editions],
+                        "method": "automatic", "agreeing_pdfs": len(e["pdfs"])})
+    out.sort(key=lambda r: (r["year"], AUTO_SCOPES.index(r["scope"])))
+    stats["withheld"] = dict(stats["withheld"])
+    return out, sources, stats
+
+
 DATASET = {
     "title": "Historical property sales in Belgium",
     "description": "National sales, proceeds and average prices of houses, villas, apartments and building land, 1975–2004, from Statbel's annual 'Verkopen van onroerende goederen'.",
@@ -200,10 +245,27 @@ def build():
     years = sorted({r["year"] for r in released})
     report.update({"released_values": len(released), "released_years": years,
                    "missing_years": [y for y in range(years[0], years[-1] + 1) if y not in years]})
+    auto, auto_sources, auto_stats = release_auto()
+    if auto:
+        released += auto
+        sources |= auto_sources
+        report["automatic_family_release"] = {"values": len(auto), **auto_stats}
     data = json.loads(PREVIEW.read_text(encoding="utf-8"))
     data["rows"] = [r for r in data["rows"] if r["dataset"] != "property_sales"] + released
     data["sources"] = {k: v for k, v in data["sources"].items() if not k.startswith("property")} | sources
-    data["datasets"]["property_sales"] = DATASET
+    dataset = dict(DATASET)
+    if auto:
+        dataset["scopes"] = SCOPES + AUTO_SCOPES
+        dataset["description"] = ("National sales, proceeds and average prices of houses, villas, apartments, building land, "
+                                  "commercial and industrial buildings, industrial land, farmland and pasture, 1975–2004, "
+                                  "from Statbel's annual 'Verkopen van onroerende goederen' / 'Ventes de biens immobiliers'.")
+        dataset["notes"] = DATASET["notes"] + [
+            "Rows with method = automatic (commercial_buildings, industrial_buildings, industrial_land, farmland, pasture) were "
+            "extracted without hand transcription from all Dutch and French editions: each value passed the row checks and was read "
+            "identically from at least two independent PDFs (agreeing_pdfs), or by a clear majority outvoting a misreading. The same "
+            "procedure reproduced every hand-verified value it recovered for the other four groups with no mismatch.",
+        ]
+    data["datasets"]["property_sales"] = dataset
     data["version"] = VERSION
     return data, report
 

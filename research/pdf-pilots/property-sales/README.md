@@ -74,3 +74,18 @@ transcription. A Statbel time series or a later revision may resolve them.
       --out research/pdf-pilots/property-sales/text-layer-observations.csv
     python scripts/release-property-sales.py          # writes preview JSON and validation.json
     python scripts/release-property-sales.py --check  # CI: fails if outputs are stale
+
+## Automatic groups (family run, 2026-12-01)
+
+Commercial buildings, industrial buildings, industrial land, farmland and pasture
+were not transcribed by hand. They come from the automatic family run over all 67
+NL/FR editions (`scripts/pdf-family-property-sales.py`, see docs/PDF-RECOVERY.md).
+A value is released only if every reading passes the row checks and at least two
+independent PDFs read it identically, or a clear majority (>= 3 PDFs, >= 3x the
+runner-up) outvotes a misreading. 494 values, 138 of 150 group-years; rows carry
+`method: automatic` and `agreeing_pdfs`. The same procedure reproduced all 117
+hand-verified group-years of the other four groups with no mismatch.
+Withheld: commercial buildings 1990, farmland 1995–1996, pasture 1994 (row checks
+fail in every reading); industrial land 1979 and 1985, pasture 1995 (one PDF
+only). Not read at all: industrial buildings 1979, industrial land 1980 and
+1988–1990 (tables not detected or rows dropped on the pages that print them).

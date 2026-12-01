@@ -4,7 +4,11 @@ import {queryHistorical,asCsv} from "../public/historical-data/query-v1.mjs";
 const data=JSON.parse(fs.readFileSync(new URL("../public/historical-data/observations-v1.json",import.meta.url),"utf8"));
 const count=d=>data.rows.filter(r=>r.dataset===d).length;
 assert.equal(count("inland_navigation")+count("television_registrations"),78);
-assert.equal(count("property_sales"),380);
+const handChecked=data.rows.filter(r=>r.dataset==="property_sales"&&r.method!=="automatic");
+const automatic=data.rows.filter(r=>r.method==="automatic");
+assert.equal(handChecked.length,380);
+assert.equal(automatic.length,494);
+for(const r of automatic){assert.ok(r.agreeing_pdfs>=2);assert.ok(["commercial_buildings","industrial_buildings","industrial_land","farmland","pasture"].includes(r.scope))}
 assert.equal(new Set(data.rows.map(r=>[r.dataset,r.year,r.scope,r.metric].join(":"))).size,data.rows.length);
 for(const row of data.rows){
   // Counts and money totals are integers; euro per m² is printed with two decimals.
@@ -51,4 +55,4 @@ assert.equal(prop({scope:"building_land",year_from:1986,year_to:1986}).length,0)
 assert.equal(prop({scope:"apartments",metric:"sales"}).length,30);
 assert.ok(queryHistorical(data,{dataset:"property_sales",scope:"total"}).error);
 assert.match(asCsv(queryHistorical(data,{dataset:"property_sales",scope:"villas",year_from:1996,year_to:1996})),/corroborating_editions[\s\S]*2001/);
-console.log(`Historical query tests passed: ${data.rows.length} unique source-linked observations (380 property sales), missing values not invented, CSV provenance retained`);
+console.log(`Historical query tests passed: ${data.rows.length} unique source-linked observations (380 hand-checked + ${automatic.length} automatic property sales), missing values not invented, CSV provenance retained`);

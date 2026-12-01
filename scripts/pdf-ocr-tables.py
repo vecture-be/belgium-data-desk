@@ -98,34 +98,51 @@ def aligned_tables(words):
                 clusters[-1].append(x)
             else:
                 clusters.append([x])
-        anchors = [statistics.median(c) for c in clusters if len(c) >= max(3,len(block)*.6)]
+        raw_anchors = [statistics.median(c) for c in clusters if len(c) >= max(3,len(block)*.6)]
+        # OCR often returns "50 131" as two words that numeric_groups cannot join
+        # (gap too wide), which yields one column per thousands group. Anchors
+        # closer than ~6 character widths are digit groups of one printed number:
+        # real column gaps are far wider. Groups are rejoined with a space, the
+        # same printed form numeric_groups produces.
+        widths = [(w["x1"]-w["x0"])/len(w["text"]) for row in block for w in row
+                  if re.fullmatch(r"\d+", w["text"])]
+        char = statistics.median(widths) if widths else tol
+        groups = []
+        for i, x in enumerate(raw_anchors):
+            if groups and x-raw_anchors[groups[-1][-1]] < 6*char:
+                groups[-1].append(i)
+            else:
+                groups.append([i])
+        anchors = [raw_anchors[g[-1]] for g in groups]
         if len(anchors) < 3:
             continue
         rows, evidence = [], []
         for row in block:
-            cells = [None]*len(anchors)
+            parts = [None]*len(raw_anchors)
             labels = []
             valid = True
             for w in row:
                 if not numeric(w["text"]):
-                    if w["x1"] < anchors[0]-tol:
+                    if w["x1"] < raw_anchors[0]-tol:
                         labels.append(w["text"])
-                    # Non-numeric tokens inside the grid (e.g. dashes) remain
-                    # in evidence; do not silently place them in guessed cells.
-                    else:
+                    # Rule-line marks carry no value; dashes and other text
+                    # inside the grid remain in evidence and reject the row.
+                    elif not re.fullmatch(r"[|!\[\]·•'`]+", w["text"]):
                         valid = False
                     continue
-                i = min(range(len(anchors)),key=lambda i:abs(w["x1"]-anchors[i]))
-                if abs(w["x1"]-anchors[i]) > tol or cells[i] is not None:
+                i = min(range(len(raw_anchors)),key=lambda i:abs(w["x1"]-raw_anchors[i]))
+                if abs(w["x1"]-raw_anchors[i]) > tol or parts[i] is not None:
                     valid = False
                     break
-                cells[i] = w["text"]
+                parts[i] = w["text"]
+            cells = [" ".join(parts[i] for i in g if parts[i] is not None) or None for g in groups]
             if valid and sum(c is not None for c in cells) >= 3:
                 rows.append([" ".join(labels) or None,*cells])
                 evidence.append(row)
         if len(rows) < 3:
             continue
         tables.append(dict(rows=rows, method="numeric-alignment", column_anchors_pt=anchors,
+                           digit_group_columns_joined=len(raw_anchors)-len(anchors),
                            evidence=evidence, header_status="unresolved",
                            bbox_pt=[min(w["x0"] for r in evidence for w in r),
                                     min(w["top"] for r in evidence for w in r),
