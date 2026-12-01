@@ -121,6 +121,7 @@ def evaluate(pdf_dir):
         layout = LAYOUT["land" if "building_land" in cats else "buildings"]
         page = {"edition": edition, "page": page_no, "mode": result["mode"], "tables_found": len(tables),
                 "methods": sorted({t["method"] for t in tables}), "expected_tables": 3}
+        page["raw_tables"] = [{"method": t["method"], "rows": t["rows"][:14]} for t in tables]
         report["pages"].append(page)
         if len(tables) != len(layout):
             page["detection"] = "wrong table count"
