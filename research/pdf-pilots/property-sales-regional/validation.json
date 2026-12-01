@@ -1,0 +1,43 @@
+{
+ "candidates": {
+  "unchecked": 488,
+  "checked_single": 400,
+  "agreed": 420
+ },
+ "released_values": 1901,
+ "released_years": [
+  1983,
+  1995,
+  1996,
+  1997,
+  1998,
+  1999,
+  2000
+ ],
+ "by_year_category": {
+  "1983 houses": 22,
+  "1983 villas": 3,
+  "1983 apartments": 35,
+  "1995 houses": 56,
+  "1995 villas": 33,
+  "1995 apartments": 21,
+  "1995 building_land": 56,
+  "1996 houses": 56,
+  "1996 villas": 30,
+  "1996 apartments": 31,
+  "1996 building_land": 55,
+  "1997 houses": 56,
+  "1997 villas": 31,
+  "1997 apartments": 26,
+  "1997 building_land": 55,
+  "1998 houses": 20,
+  "1998 villas": 20,
+  "1998 apartments": 42,
+  "1998 building_land": 51,
+  "1999 houses": 21,
+  "1999 apartments": 24,
+  "1999 building_land": 54,
+  "2000 houses": 17
+ },
+ "areas": 57
+}

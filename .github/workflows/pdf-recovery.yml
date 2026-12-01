@@ -33,6 +33,7 @@ jobs:
           python-version: '3.12'
       - run: node --test scripts/test-pdf-audit.mjs
       - run: python scripts/release-property-sales.py --check
+      - run: python scripts/release-property-regional.py --check
       - run: node scripts/test-historical-data.mjs
       - run: python -m pip install pdfplumber==0.11.9 reportlab==4.4.9
       - run: python scripts/test-pdf-extraction.py
@@ -238,4 +239,28 @@ jobs:
         with:
           name: regional-words-${{ matrix.shard }}
           path: regional/words-${{ matrix.shard }}.json.gz
+          retention-days: 30
+
+  regional-parse:
+    needs: regional-ocr
+    if: always() && needs.regional-ocr.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: regional-words-*
+          merge-multiple: true
+          path: regional
+      - run: python scripts/pdf-family-regional.py parse 'regional/words-*.json.gz' --out regional/parsed
+      - run: cmp regional/parsed/regional-candidates.json research/pdf-pilots/property-sales-regional/regional-candidates.json && echo "committed candidates reproduced"
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-result
+          path: regional/parsed/
           retention-days: 30

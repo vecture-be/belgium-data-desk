@@ -1,23 +1,39 @@
 // Shared query semantics for the public page and MCP. No network or SQL execution.
+// Large datasets live in their own file; callers load and merge them on demand.
+export const EXTRA_FILES={property_sales_regional:"observations-regional-v1.json"};
+
+export function mergeData(main, extra) {
+  return {...main, datasets:{...main.datasets,...extra.datasets}, sources:{...main.sources,...extra.sources},
+    rows:[...main.rows,...extra.rows], extra_versions:{...(main.extra_versions||{}),[Object.keys(extra.datasets)[0]]:extra.version}};
+}
+
 export function queryHistorical(data, args={}) {
-  const {dataset,year_from=1800,year_to=2026,scope,metric}=args;
-  if (!Object.hasOwn(data.datasets,dataset||"")) return {error:"Choose one of: "+Object.keys(data.datasets).join(", ")+"."};
+  const {dataset,year_from=1800,year_to=2026,scope,metric,area}=args;
+  if (!Object.hasOwn(data.datasets,dataset||"")) return {error:"Choose one of: "+[...new Set([...Object.keys(data.datasets),...Object.keys(EXTRA_FILES)])].join(", ")+"."};
   const d=data.datasets[dataset];
   if (!Number.isInteger(year_from)||!Number.isInteger(year_to)||year_from<1800||year_to>2026||year_from>year_to)
     return {error:"Choose a valid inclusive year range."};
   if (scope!==undefined&&!d.scopes.includes(scope))return {error:"Scope not available for this dataset."};
   if (metric!==undefined&&!Object.hasOwn(d.metrics,metric))return {error:"Metric not available for this dataset."};
+  if (area!==undefined&&!(d.areas&&Object.hasOwn(d.areas,area)))
+    return {error:d.areas?"Unknown area. Use a NIS code: "+Object.entries(d.areas).slice(0,6).map(([k,v])=>k+" "+v.name_nl).join(", ")+", …":"This dataset has no areas."};
   const rows=data.rows.filter(r=>r.dataset===dataset&&r.year>=year_from&&r.year<=year_to&&
-    (scope===undefined||r.scope===scope)&&(metric===undefined||r.metric===metric))
-    .map(r=>({...r,unit:d.metrics[r.metric]}));
+    (scope===undefined||r.scope===scope)&&(metric===undefined||r.metric===metric)&&(area===undefined||r.area===area))
+    .map(r=>({...r,unit:d.metrics[r.metric],...(r.area?{area_name:d.areas[r.area].name_nl}:{})}));
   const sources=Object.fromEntries([...new Set(rows.map(r=>r.source))].map(id=>[id,data.sources[id]]));
-  return {dataset,title:d.title,version:data.version,status:data.status,rows,sources,
+  return {dataset,title:d.title,version:data.extra_versions?.[dataset]||data.version,status:data.status,rows,sources,
     notes:d.notes,review_note:data.review_note,rights_note:data.rights_note,attribution:data.attribution,licence:data.licence};
+}
+
+function extraction(r) {
+  if (r.method!=="automatic") return "transcribed and checked";
+  if (r.agreeing_pdfs) return "automatic consensus of "+r.agreeing_pdfs+" PDFs";
+  return "automatic, sum identities "+(r.check==="agreed"?"passed in NL and FR editions":"passed");
 }
 
 export function asCsv(result) {
   const quote=v=>'"'+String(v??"").replaceAll('"','""')+'"';
-  const header=["dataset","year","scope","metric","value","unit","source_edition","pdf_page","source_url","source_sha256","corroborating_editions","extraction","licence","attribution","status"];
-  return [header,...result.rows.map(r=>{const s=result.sources[r.source];return [r.dataset,r.year,r.scope,r.metric,r.value,r.unit,s.edition,s.page,s.url,s.sha256,(r.corroborated_by||[]).join(" "),r.method==="automatic"?"automatic consensus of "+r.agreeing_pdfs+" PDFs":"transcribed and checked",result.licence,result.attribution,result.status]})]
+  const header=["dataset","year","scope","area","area_name","metric","value","unit","source_edition","pdf_page","source_url","source_sha256","corroborating_editions","extraction","licence","attribution","status"];
+  return [header,...result.rows.map(r=>{const s=result.sources[r.source];return [r.dataset,r.year,r.scope,r.area,r.area_name,r.metric,r.value,r.unit,s.edition,s.page,s.url,s.sha256,(r.corroborated_by||[]).join(" "),extraction(r),result.licence,result.attribution,result.status]})]
     .map(row=>row.map(quote).join(",")).join("\r\n")+"\r\n";
 }

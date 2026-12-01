@@ -1,0 +1,467 @@
+{
+ "documents": 67,
+ "selection": {
+  "no_fit": 167,
+  "selected": 38,
+  "table_missing": 31
+ },
+ "issues": {
+  "S440.A1F_Vente_immo_1966-1971.pdf": [
+   "p52: 9 columns, not a multiple of 4",
+   "p54: 9 columns, not a multiple of 4",
+   "p56: 9 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1991.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 11 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1976.pdf": [
+   "p8: table unknown",
+   "p10: table unknown",
+   "p11: table unknown",
+   "p12: table unknown",
+   "p13: table unknown",
+   "p14: table unknown"
+  ],
+  "S440.A1N_Verkoop_immo_1998.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1992.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1977-1978.pdf": [
+   "p8: 8 columns, not a multiple of 3",
+   "p16: 15 columns, not a multiple of 4",
+   "p17: 14 columns, not a multiple of 4",
+   "p38: 15 columns, not a multiple of 4",
+   "p39: 11 columns, not a multiple of 4",
+   "p40: 8 columns, not a multiple of 3"
+  ],
+  "S440.A1N_Verkoop_immo_1999.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1980-1981.pdf": [
+   "p26: 8 columns, not a multiple of 3",
+   "p27: 10 columns, not a multiple of 3",
+   "p35: 10 columns, not a multiple of 4",
+   "p47: 11 columns, not a multiple of 4",
+   "p49: 10 columns, not a multiple of 3",
+   "p57: 13 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_2001.pdf": [
+   "p14: table unknown",
+   "p15: table unknown",
+   "p16: table unknown",
+   "p17: table unknown",
+   "p20: table unknown",
+   "p21: table unknown"
+  ],
+  "S440.A1N_Verkoop_immo_1988.pdf": [
+   "p9: no data rows",
+   "p27: 14 columns, not a multiple of 4",
+   "p29: 13 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p34: 9 columns, not a multiple of 4",
+   "p35: 13 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1982.pdf": [
+   "p16: 8 columns, not a multiple of 3",
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 8 columns, not a multiple of 3",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_2002.pdf": [
+   "p14: table unknown",
+   "p15: table unknown",
+   "p16: table unknown",
+   "p17: table unknown",
+   "p20: table unknown",
+   "p21: table unknown"
+  ],
+  "S440.A1N_Verkoop_immo_1989.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 11 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1983.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_2003.pdf": [
+   "p14: table unknown",
+   "p15: table unknown",
+   "p16: table unknown",
+   "p17: table unknown",
+   "p20: table unknown",
+   "p21: table unknown"
+  ],
+  "S440.A1N_Verkoop_immo_1990.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 11 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1984.pdf": [
+   "p24: 10 columns, not a multiple of 4",
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_2004.pdf": [
+   "p14: table unknown",
+   "p15: table unknown",
+   "p16: table unknown",
+   "p17: table unknown",
+   "p20: table unknown",
+   "p21: table unknown"
+  ],
+  "S440.A1N_Verkoop_immo_1991.pdf": [
+   "p24: 10 columns, not a multiple of 4",
+   "p25: 13 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p27: 13 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1985.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1966-1971.pdf": [
+   "p52: 9 columns, not a multiple of 4",
+   "p54: 9 columns, not a multiple of 4",
+   "p56: 9 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1992.pdf": [
+   "p25: 13 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1986.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p27: 11 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1993.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1987.pdf": [
+   "p24: 14 columns, not a multiple of 4",
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1972.pdf": [
+   "p14: 6 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1994.pdf": [
+   "p24: 10 columns, not a multiple of 4",
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 11 columns, not a multiple of 3",
+   "p30: 8 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1988.pdf": [
+   "p25: 13 columns, not a multiple of 4",
+   "p29: 11 columns, not a multiple of 3",
+   "p30: 9 columns, not a multiple of 4",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1995.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1989.pdf": [
+   "p25: 13 columns, not a multiple of 4",
+   "p26: 11 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1996.pdf": [
+   "p24: 10 columns, not a multiple of 4",
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1990.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 11 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1975.pdf": [
+   "p8: table unknown",
+   "p14: 7 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1997.pdf": [
+   "p24: 9 columns, not a multiple of 4",
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1993.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1979.pdf": [
+   "p8: 8 columns, not a multiple of 3",
+   "p18: 8 columns, not a multiple of 3"
+  ],
+  "S440.A1N_Verkoop_immo_2000.pdf": [
+   "p8: no data rows",
+   "p25: 9 columns, not a multiple of 4",
+   "p26: 14 columns, not a multiple of 4",
+   "p36: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1972.pdf": [
+   "p12: 7 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1994.pdf": [
+   "p24: 11 columns, not a multiple of 4",
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1980-1981.pdf": [
+   "p24: 15 columns, not a multiple of 4",
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 8 columns, not a multiple of 3",
+   "p30: 8 columns, not a multiple of 3",
+   "p35: 14 columns, not a multiple of 4",
+   "p47: 11 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_2001.pdf": [
+   "p14: table unknown",
+   "p15: table unknown",
+   "p16: table unknown",
+   "p17: table unknown",
+   "p20: table unknown",
+   "p21: table unknown"
+  ],
+  "S440.A1F_Vente_immo_1973.pdf": [
+   "p14: 7 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1995.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1982.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_2002.pdf": [
+   "p14: table unknown",
+   "p15: table unknown",
+   "p16: table unknown",
+   "p17: table unknown",
+   "p20: table unknown",
+   "p21: table unknown"
+  ],
+  "S440.A1F_Vente_immo_1996.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1983.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_2003.pdf": [
+   "p14: table unknown",
+   "p15: table unknown",
+   "p16: table unknown",
+   "p17: table unknown",
+   "p20: table unknown",
+   "p21: table unknown"
+  ],
+  "S440.A1F_Vente_immo_1997.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1984.pdf": [
+   "p20: 9 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p29: 11 columns, not a multiple of 3",
+   "p30: 9 columns, not a multiple of 4",
+   "p32: 9 columns, not a multiple of 4",
+   "p33: 13 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_2004.pdf": [
+   "p14: table unknown",
+   "p15: table unknown",
+   "p16: table unknown",
+   "p17: table unknown",
+   "p20: table unknown",
+   "p21: table unknown"
+  ],
+  "S440.A1F_Vente_immo_1976.pdf": [
+   "p8: table unknown",
+   "p10: table unknown",
+   "p11: table unknown",
+   "p13: table unknown",
+   "p14: table unknown",
+   "p15: table unknown"
+  ],
+  "S440.A1F_Vente_immo_1998.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1985.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1977-1978.pdf": [
+   "p17: 13 columns, not a multiple of 4",
+   "p19: 10 columns, not a multiple of 3",
+   "p39: 11 columns, not a multiple of 4",
+   "p49: 10 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1999.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1986.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p35: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_1979.pdf": [
+   "p17: 13 columns, not a multiple of 4",
+   "p18: 8 columns, not a multiple of 3",
+   "p27: 13 columns, not a multiple of 4"
+  ],
+  "S440.A1F_Vente_immo_2000.pdf": [
+   "p8: no data rows",
+   "p26: 14 columns, not a multiple of 4",
+   "p36: 14 columns, not a multiple of 4"
+  ],
+  "S440.A1N_Verkoop_immo_1987.pdf": [
+   "p25: 14 columns, not a multiple of 4",
+   "p26: 10 columns, not a multiple of 3",
+   "p32: 9 columns, not a multiple of 4",
+   "p35: 14 columns, not a multiple of 4"
+  ]
+ },
+ "sum_identities": {
+  "failed": 46
+ },
+ "consensus": {
+  "unchecked": 488,
+  "checked_single": 400,
+  "agreed": 420
+ },
+ "years_selected": [
+  [
+   "apartments",
+   1983
+  ],
+  [
+   "apartments",
+   1995
+  ],
+  [
+   "apartments",
+   1996
+  ],
+  [
+   "apartments",
+   1997
+  ],
+  [
+   "apartments",
+   1998
+  ],
+  [
+   "apartments",
+   1999
+  ],
+  [
+   "building_land",
+   1995
+  ],
+  [
+   "building_land",
+   1996
+  ],
+  [
+   "building_land",
+   1997
+  ],
+  [
+   "building_land",
+   1998
+  ],
+  [
+   "building_land",
+   1999
+  ],
+  [
+   "houses",
+   1983
+  ],
+  [
+   "houses",
+   1995
+  ],
+  [
+   "houses",
+   1996
+  ],
+  [
+   "houses",
+   1997
+  ],
+  [
+   "houses",
+   1998
+  ],
+  [
+   "houses",
+   1999
+  ],
+  [
+   "houses",
+   2000
+  ],
+  [
+   "villas",
+   1983
+  ],
+  [
+   "villas",
+   1995
+  ],
+  [
+   "villas",
+   1996
+  ],
+  [
+   "villas",
+   1997
+  ],
+  [
+   "villas",
+   1998
+  ]
+ ]
+}
