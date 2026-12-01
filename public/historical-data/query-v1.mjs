@@ -1,7 +1,7 @@
 // Shared query semantics for the public page and MCP. No network or SQL execution.
 export function queryHistorical(data, args={}) {
   const {dataset,year_from=1800,year_to=2026,scope,metric}=args;
-  if (!Object.hasOwn(data.datasets,dataset||"")) return {error:"Choose inland_navigation or television_registrations."};
+  if (!Object.hasOwn(data.datasets,dataset||"")) return {error:"Choose one of: "+Object.keys(data.datasets).join(", ")+"."};
   const d=data.datasets[dataset];
   if (!Number.isInteger(year_from)||!Number.isInteger(year_to)||year_from<1800||year_to>2026||year_from>year_to)
     return {error:"Choose a valid inclusive year range."};
@@ -17,7 +17,7 @@ export function queryHistorical(data, args={}) {
 
 export function asCsv(result) {
   const quote=v=>'"'+String(v??"").replaceAll('"','""')+'"';
-  const header=["dataset","year","scope","metric","value","unit","source_edition","pdf_page","source_url","source_sha256","licence","attribution","status"];
-  return [header,...result.rows.map(r=>{const s=result.sources[r.source];return [r.dataset,r.year,r.scope,r.metric,r.value,r.unit,s.edition,s.page,s.url,s.sha256,result.licence,result.attribution,result.status]})]
+  const header=["dataset","year","scope","metric","value","unit","source_edition","pdf_page","source_url","source_sha256","corroborating_editions","licence","attribution","status"];
+  return [header,...result.rows.map(r=>{const s=result.sources[r.source];return [r.dataset,r.year,r.scope,r.metric,r.value,r.unit,s.edition,s.page,s.url,s.sha256,(r.corroborated_by||[]).join(" "),result.licence,result.attribution,result.status]})]
     .map(row=>row.map(quote).join(",")).join("\r\n")+"\r\n";
 }

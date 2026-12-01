@@ -155,3 +155,17 @@ still the required path for bulk releases, with explicit rights, privacy,
 completeness and cell verification checks. Browser filtering, CSV export and
 the MCP tool share query-v1.mjs; the source JSON is versioned. No arbitrary
 SQL is executed by the production Worker.
+
+## Property sales series (2026-12-01)
+
+The preview adds `property_sales`: 380 national values for houses, villas,
+apartments and building land, 1975–2004 (sales, proceeds, average price, land
+area), from six editions of Statbel collection S440.A1. Every value passed three
+checks: printed average versus printed totals, agreement across all editions
+that print the year, and BEF versus EUR after conversion (24 overlaps). Five
+printed rows fail the arithmetic check; three group-years are withheld, not
+repaired. Details, misprints and reproduction steps:
+research/pdf-pilots/property-sales/README.md.
+
+`scripts/release-property-sales.py --check` runs in the PDF recovery workflow
+and fails if the published JSON no longer matches the committed transcription.
