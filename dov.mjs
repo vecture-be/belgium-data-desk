@@ -174,6 +174,10 @@ const BE_L72={minX:15000,maxX:300000,minY:15000,maxY:250000};
 async function resolveLocation(client,args,{area="flanders"}={}){
   const address=typeof args?.address==="string"?args.address.trim().slice(0,200):"";
   const lat=num(args?.latitude),lon=num(args?.longitude),x=num(args?.x_lambert72),y=num(args?.y_lambert72);
+  const hasWgs=args?.latitude!=null||args?.longitude!=null,hasLambert=args?.x_lambert72!=null||args?.y_lambert72!=null;
+  if(hasWgs&&(lat===null||lon===null))return{error:"Give both latitude and longitude as valid coordinates."};
+  if(hasLambert&&(x===null||y===null))return{error:"Give both x_lambert72 and y_lambert72 as valid coordinates."};
+  if(Number(!!address)+Number(hasWgs)+Number(hasLambert)>1)return{error:"Give only one location representation: address, WGS84 coordinates, or Lambert 72 coordinates."};
   const box=area==="belgium"?BE_L72:L72,where=area==="belgium"?"Belgium":"the Flemish Region, which is the area DOV covers";
   let loc;
   if(lat!==null&&lon!==null){
