@@ -356,7 +356,7 @@ export async function riverLevels(client,args,{assets}={}){
     const matches=exact.length?exact:all.filter(s=>fold(s.name).includes(q)||fold(s.municipality).includes(q));
     const onRiver=river?gaugesForRiver(matches,river):matches;
     if(river&&matches.length&&!onRiver.length)
-      return{error:"Gauge '"+station+"' does not match river '"+river+"'. Published river(s): "+[...new Set(matches.map(s=>s.river).filter(Boolean))].join(", ")+".";
+      return{error:"Gauge '"+station+"' does not match river '"+river+"'. Published river(s): "+[...new Set(matches.map(s=>s.river).filter(Boolean))].join(", ")+"."};
     const fresh=new Set(pool),byName=onRiver.filter(s=>fresh.has(s));
     if(!byName.length){const any=onRiver[0];
       if(any)return{error:"Gauge "+any.name+" ("+any.station_no+") has not reported in the last "+FRESH_H+" hours (last value "+(utc(any.time)||"unknown")+")."};
