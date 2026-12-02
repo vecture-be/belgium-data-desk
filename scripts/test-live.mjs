@@ -56,6 +56,15 @@ const has=(await S({places:["Hasselt"],topic:"income",with_context:false})).plac
 assert.equal(has.average_net_taxable_income_per_inhabitant_eur,26226,"(2,127,572,222 + 221,885,020) / (80,828 + 8,757)");
 for(const [bad,re] of [[{places:["Leuvn"]},/Did you mean: Leuven/],[{places:["Leuven"],year:2010},/available for 2019/],[{rank_by:"wealth"},/rank_by must be/],[{rank_by:"population",within:"Leuven"},/within must be/],[{topic:"weather"},/topic must be/]])
   assert.match((await S(bad)).error,re,JSON.stringify(bad));
+for(const [bad,re] of [
+  [{rank_by:"population",year:2017},/population is available for 2019/],
+  [{rank_by:"income_per_inhabitant",income_year:2010},/income is available for 2014/],
+  [{rank_by:"population_growth_pct",year:2019},/after the baseline 2019/],
+  [{topic:"population",year:2017},/population is available for 2019/]
+])assert.match((await S(bad)).error,re,JSON.stringify(bad));
+const historicRank=await S({rank_by:"population_growth_pct",year:2020,limit:3});
+assert.equal(historicRank.reference,"change from 1 January 2019 to 1 January 2020");
+assert.equal(historicRank.results.length,3);
 // no places: 'population' ranks Belgium's municipalities by population, 'income' by income per inhabitant, the default profile is Belgium's
 const natPop=await S({topic:"population"});assert.equal(natPop.topic,"ranking");assert.match(natPop.defaulted_to,/by population/);assert.equal(natPop.results[0].municipality.split(" / ")[0],"Antwerpen");
 assert.ok(natPop.results[0].value>=natPop.results[1].value);
@@ -86,6 +95,7 @@ const fake=routes=>async(url)=>{const u=new URL(url);for(const [test,body] of ro
 const pr=await belgianStatistics(makeDovClient({fetchImpl:fake([[u=>u.hostname==="statbel.fgov.be",zip("CPI All base years.txt",CPI)]])}),{topic:"prices"},{assets});
 assert.equal(pr.latest_month,"2026-10");assert.equal(pr.inflation_pct,5.26);assert.deepEqual(pr.cpi,{value:105.37,base:"2025=100"});assert.equal(pr.smoothed_health_index,101.72);
 assert.deepEqual(pr.last_13_months.map(r=>r.month),["2026-09","2026-10"]);
+assert.match(pr.definition,/multiplied by 0\.98/);
 // only Statbel's open-data folder may be read on statbel.fgov.be (its web pages sit behind a bot check)
 assert.match((await makeDovClient({fetchImpl:fake([])}).get("https://statbel.fgov.be/en/open-data")).error,/not allowed/);
 // labour: be.STAT quarterly view, both-sexes rows, latest quarter, Belgium total
