@@ -154,6 +154,15 @@ const river=(args,opts)=>atTime(NOW,()=>{const client=makeDovClient({fetchImpl:k
   const out=await river({station:"Dijlemolens"});
   assert.match(out.error,/has not reported in the last 3 hours \(last value 2014-01-30/);
 }
+{ // A river mismatch is not a stale gauge; the same identity works with its published river.
+  const wrong=await river({station:"L08_097",river:"Beek"});
+  assert.match(wrong.error,/does not match river 'Beek'.*Dijle/);
+  assert.doesNotMatch(wrong.error,/has not reported/);
+  const absentRiver=await river({station:"L08_097",river:"Maas"});
+  assert.match(absentRiver.error,/does not match river 'Maas'/);
+  assert.equal((await river({station:"L08_097",river:"Dijle"})).gauges[0].station_no,"L08_097");
+  assert.match((await river({station:"K08_016",river:"Dijle"})).error,/has not reported/);
+}
 { // thresholds 20 m from the level are not compared (different reference)
   const out=await river({station:"K04_999"});
   assert.equal(out.gauges[0].thresholds.below_watch_cm,undefined);assert.match(out.gauges[0].thresholds.note,/not compared/);
