@@ -133,7 +133,7 @@ async function ranking(P,assets,args){
   for(const [year,range,name] of [[args.year,meta?.population?.years,"population"],[args.income_year,meta?.income?.years,"income"]]){
     if(year!=null&&range&&(year<range[0]||year>range[1]))return{error:name+" is available for "+range[0]+"–"+range[1]};
   }
-  if(args.rank_by==="population_growth_pct"&&args.year===meta?.population?.years?.[0])
+  if(args.rank_by==="population_growth_pct"&&args.year!=null&&args.year===meta?.population?.years?.[0])
     return{error:"Population growth requires a year after the baseline "+args.year+"."};
   const asc=args.order==="lowest",limit=Math.min(25,Math.max(1,Math.round(num(args.limit)??10)));
   let rows,reference;
