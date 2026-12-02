@@ -129,6 +129,12 @@ async function ranking(P,assets,args){
   if(within.error)return{error:within.error};if(within.type==="municipality")return{error:"within must be Belgium, a region or a province."};
   const inArea=new Set(Object.entries(P.data.places).filter(([,p])=>within.type==="country"||(within.type==="region"?p.region:p.prov)===within.key).map(([k])=>k));
   const income=/income/.test(args.rank_by);
+  const meta=P.data.meta;
+  for(const [year,range,name] of [[args.year,meta?.population?.years,"population"],[args.income_year,meta?.income?.years,"income"]]){
+    if(year!=null&&range&&(year<range[0]||year>range[1]))return{error:name+" is available for "+range[0]+"–"+range[1]};
+  }
+  if(args.rank_by==="population_growth_pct"&&args.year===meta?.population?.years?.[0])
+    return{error:"Population growth requires a year after the baseline "+args.year+"."};
   const asc=args.order==="lowest",limit=Math.min(25,Math.max(1,Math.round(num(args.limit)??10)));
   let rows,reference;
   const R=await assets.json("/statbel/rank-v1.json");
@@ -139,10 +145,18 @@ async function ranking(P,assets,args){
     reference=income?"income year "+R.income_year:args.rank_by==="population_growth_pct"?"change from 1 January "+R.first_year+" to 1 January "+R.pop_year:"population on 1 January "+R.pop_year;
   }else{
     const shards=new Set([...inArea].map(k=>P.data.places[k].prov||P.data.places[k].region));
-    const data={};for(const sh of shards)Object.assign(data,await assets.json("/statbel/m-"+sh+"-v1.json")||{});
+    const data={};for(const sh of shards){
+      const shard=await assets.json("/statbel/m-"+sh+"-v1.json");
+      if(!shard)return{error:"Statistics table for "+sh+" could not be read; try again shortly."};
+      Object.assign(data,shard);
+    }
     rows=[...inArea].map(k=>{const pop=popFacts(data[k]?.pop,args.year),inc=incFacts(data[k]?.income,args.income_year);return{k,v:by[1]({pop,income:inc}),population:pop?.population,pop,inc}}).filter(x=>typeof x.v==="number");
-    reference=income?"income year "+(rows[0]?.inc?.income_year??"?"):"population on 1 January "+(rows[0]?.pop?.reference_date?.slice(0,4)??"?");
+    if(!rows.length)return{error:"No comparable municipalities for the requested indicator and year."};
+    reference=income?"income year "+rows[0].inc.income_year:args.rank_by==="population_growth_pct"
+      ?"change from 1 January "+rows[0].pop.change_since.year+" to 1 January "+rows[0].pop.reference_date.slice(0,4)
+      :"population on 1 January "+rows[0].pop.reference_date.slice(0,4);
   }
+  if(!rows.length)return{error:"No comparable municipalities for the requested indicator and year."};
   rows.sort((a,b)=>asc?a.v-b.v:b.v-a.v);
   return{indicator:by[0],within:label(P,within),order:asc?"lowest first":"highest first",municipalities_compared:rows.length,
     results:rows.slice(0,limit).map((x,i)=>({rank:i+1,municipality:P.data.places[x.k].nl,nis_code:x.k,value:x.v,population:x.population})),reference};
@@ -185,7 +199,7 @@ function pricesFrom(rows){
   return clean({latest_month:mon(cur),inflation_pct:cur.infl,cpi:{value:cur.cpi,base:base+"=100"},health_index:cur.health,smoothed_health_index:cur.smooth,
     index_without_energy:cur.noEnergy,index_without_petroleum_products:cur.noPetrol,
     last_13_months:hist.map(r=>clean({month:mon(r),inflation_pct:r.infl,cpi:r.cpi,health_index:r.health,smoothed_health_index:r.smooth})),
-    definition:"Inflation = year-on-year change of the national consumer price index (CPI), as published by Statbel. The health index excludes alcohol, tobacco and motor fuels; its smoothed value (4-month average) drives the indexation of wages and benefits. Rents are indexed on the (non-smoothed) health index.",
+    definition:"Inflation = year-on-year change of the national consumer price index (CPI), as published by Statbel. The health index excludes alcohol, tobacco and motor fuels; its smoothed value (the arithmetic mean of the last four monthly health indices multiplied by 0.98) drives the indexation of wages and benefits. Rents are indexed on the (non-smoothed) health index.",
   });
 }
 // ---------- live: labour market ----------
