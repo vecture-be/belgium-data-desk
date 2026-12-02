@@ -114,6 +114,13 @@ assert.ok(files.has("llms.txt")&&files.has(".seo-managed"));
 for(const p of ["topics/population/index.html","nl/themas/bevolking/index.html","fr/themes/population/index.html","nl/verbinden/index.html","fr/connecter/index.html","nl/index.html","fr/index.html","connect/index.html"])assert.ok(files.has(p),"missing "+p);
 assert.match(files.get("fr/index.html"),/FAQPage/);
 
+// Official directory links are present in every localized connection and landing page.
+for(const p of ["connect/index.html","nl/verbinden/index.html","fr/connecter/index.html","nl/index.html","fr/index.html"]){
+  const h=files.get(p);
+  for(const url of ["https://chatgpt.com/plugins/plugin_asdk_app_6afadd0fb2548191908abf7b81a6a4d4","https://claude.ai/directory/d38e0380-afd6-4b18-bd19-b487979a14eb"])assert.ok(h.includes('href="'+url+'"'),p+": missing directory link "+url);
+  if(p.includes("connect")||p.includes("verbinden"))assert.ok(h.includes(ORIGIN+"/mcp"),p+": missing manual MCP endpoint");
+}
+
 // the English landing page (the app) is enriched idempotently
 const shell='<!doctype html><html lang="en"><head><title>x</title></head><body><main></main><footer class="page-footer">f</footer></body></html>';
 const block=site.homeBlock();

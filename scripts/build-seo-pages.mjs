@@ -81,6 +81,7 @@ function layout({lang,t,origin,cur,body,switcher}){
 }
 const page=(lang,headHtml,bodyHtml)=>'<!doctype html><html lang="'+lang+'"><head>'+headHtml+'</head>'+bodyHtml+'</html>\n';
 const crumbsLd=(items)=>({"@context":"https://schema.org","@type":"BreadcrumbList",itemListElement:items.map((c,i)=>({"@type":"ListItem",position:i+1,name:c[0],item:c[1]}))});
+const directoryLinks=c=>'<p><a class="btn" href="https://chatgpt.com/plugins/plugin_asdk_app_6afadd0fb2548191908abf7b81a6a4d4">'+esc(c.addChatgpt)+'</a><a class="btn" href="https://claude.ai/directory/d38e0380-afd6-4b18-bd19-b487979a14eb">'+esc(c.addClaude)+'</a></p>';
 const crumbsHtml=items=>'<p class="crumbs">'+items.map((c,i)=>i<items.length-1?'<a href="'+esc(c[1])+'">'+esc(c[0])+'</a>':esc(c[0])).join(" › ")+"</p>";
 
 /* ---------- selection of datasets that deserve their own page ---------- */
@@ -240,10 +241,11 @@ export function buildSeoSite(items,{origin=DEFAULT_ORIGIN,generatedAt=null,links
       const crumbs=[[SITE,homeUrl(origin,lang)],[t.nav.connect,canon]];
       const ld={"@context":"https://schema.org","@type":"WebPage",name:c.title,description:c.desc,url:canon,inLanguage:lang,isPartOf:{"@type":"WebSite",name:SITE,url:origin+"/"}};
       const body=layout({lang,t,origin,cur:"connect",switcher:switcher(ca),body:crumbsHtml(crumbs)+"<h1>"+esc(c.h1)+'</h1><p class="mut">'+esc(c.lead)+"</p>"+
-        "<h2>"+esc(c.addr)+"</h2><pre>"+esc(addr)+'</pre><p class="mut">'+esc(c.addrNote)+"</p>"+
-        "<h2>"+esc(c.claude)+"</h2><ul>"+c.claudeSteps.map(s=>"<li>"+esc(s)+"</li>").join("")+"</ul><pre>claude mcp add --transport http belgium-open-data "+esc(addr)+"</pre>"+
-        "<h2>"+esc(c.chatgpt)+"</h2><ul>"+c.chatgptSteps.map(s=>"<li>"+esc(s)+"</li>").join("")+"</ul>"+
-        "<h2>"+esc(c.other)+"</h2><p>"+esc(c.otherText)+"</p>"+
+        "<h2>"+esc(c.directory)+"</h2>"+directoryLinks(c)+'<p class="mut">'+esc(c.directoryNote)+"</p>"+
+        "<h2>"+esc(c.manual)+"</h2><h3>"+esc(c.addr)+"</h3><pre>"+esc(addr)+'</pre><p class="mut">'+esc(c.addrNote)+"</p>"+
+        "<h3>"+esc(c.claude)+"</h3><ul>"+c.claudeSteps.map(s=>"<li>"+esc(s)+"</li>").join("")+"</ul><pre>claude mcp add --transport http belgium-open-data "+esc(addr)+"</pre>"+
+        "<h3>"+esc(c.chatgpt)+"</h3><ul>"+c.chatgptSteps.map(s=>"<li>"+esc(s)+"</li>").join("")+"</ul>"+
+        "<h3>"+esc(c.other)+"</h3><p>"+esc(c.otherText)+"</p>"+
         "<h2>"+esc(c.asks)+"</h2><ul>"+c.prompts.map(s=>"<li>“"+esc(s)+"”</li>").join("")+"</ul>"+
         "<h2>"+esc(c.trust)+"</h2><ul>"+c.trustItems.map(s=>"<li>"+esc(s)+"</li>").join("")+"</ul>"+
         "<h2>"+esc(c.tools)+"</h2><ul>"+[["catalogue_overview","catalogue_overview"],["search_datasets","search_datasets"],["get_dataset","get_dataset"],["preview_dataset","preview_dataset"],["subsurface_at_location","subsurface_at_location"],["get_subsurface_record","get_subsurface_record"],["search_subsurface","search_subsurface"],["belgian_statistics","belgian_statistics"],["air_quality","air_quality"],["flood_risk","flood_risk"],["river_levels","river_levels"],["weather","weather"],["train_punctuality","train_punctuality"],["electricity_grid","electricity_grid"],["heritage_at_location","heritage_at_location"],["zoning_at_location","zoning_at_location"],["search_fetch","search</code> / <code>fetch"]].map(([k,label])=>"<li><code>"+label+"</code>: "+esc(c.toolItems[k])+"</li>").join("")+"</ul>"+
@@ -289,6 +291,7 @@ export function buildSeoSite(items,{origin=DEFAULT_ORIGIN,generatedAt=null,links
 
 function homeBody({lang,t,origin,topicIds,topicName,topicHref,pubList,pubHref,topicCounts}){
   return"<h1>"+esc(t.h1Home)+'</h1><p class="mut">'+esc(t.lead)+'</p><p><a class="btn" href="'+esc(origin+"/")+'">'+esc(t.nav.app)+'</a><a class="btn" href="'+esc(sectionUrl(origin,"connect",lang))+'">'+esc(t.nav.connect)+"</a></p>"+
+    directoryLinks(t.connect)+
     "<ul>"+t.homePoints.map(p=>"<li>"+esc(p)+"</li>").join("")+"</ul>"+
     "<h2>"+esc(t.browseTopics)+'</h2><ul class="grid">'+topicIds.map(id=>'<li><a href="'+esc(topicHref(id,lang))+'">'+esc(topicName(id,lang))+"</a><small>"+esc(TOPIC_I18N[id].d[lang])+"</small></li>").join("")+"</ul>"+
     "<h2>"+esc(t.topPublishers)+'</h2><ul class="grid">'+pubList.slice(0,12).map(([n,l])=>'<li><a href="'+esc(pubHref(n,lang))+'">'+esc(n)+"</a><small>"+l.length+"</small></li>").join("")+'</ul><p><a href="'+esc(sectionUrl(origin,"publishers",lang))+'">'+esc(t.browsePublishers)+" →</a></p>"+
