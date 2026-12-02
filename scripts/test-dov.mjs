@@ -54,6 +54,16 @@ for(const addr of ["Korenmarkt 10, 9000 Gent","Gent","Bruxelles"]){
   assert.equal(result.loc?.municipality,"Brussel");
 }
 
+// Competing location representations and partial coordinate pairs must fail before any geocoding.
+for(const [args,re] of [
+  [{address:"Grote Markt 1, 3000 Leuven",latitude:51.2194,longitude:4.4025},/only one location representation/],
+  [{latitude:50.879,longitude:4.701,x_lambert72:173358,y_lambert72:174387},/only one location representation/],
+  [{address:"Leuven",longitude:4.701},/both latitude and longitude/],
+  [{x_lambert72:173358},/both x_lambert72 and y_lambert72/]
+]){
+  const result=await _dov.resolveLocation({get:()=>assert.fail("invalid inputs must not reach upstream")},args);
+  assert.match(result.error,re);
+}
 // Record ids: only kind/permkey (or the DOV URI for it) pass, so nothing a caller sends reaches a URL or a CQL filter unchecked.
 assert.deepEqual(parseRecordId("boring/2021-183767"),{kind:"boring",key:"2021-183767"});
 assert.deepEqual(parseRecordId("https://www.dov.vlaanderen.be/data/filter/2019-108888.xml"),{kind:"filter",key:"2019-108888"});
