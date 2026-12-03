@@ -30,6 +30,13 @@ async function gfi(client,layers,x,y,ttl){
   const f=r.json?.features||[];
   // raster answers carry no layer name: they are trusted only when one feature came back per layer, in order
   if(f.length!==layers.length)return{error:"IRCEL answered "+f.length+" values for "+layers.length+" layers"};
+  // Vector features name their source layer in the feature ID. Bind by
+  // identity when present; never silently associate a named result with
+  // the wrong pollutant. Unnamed raster results retain the documented order.
+  const names=layers.map(l=>l.split(":").at(-1)),by=new Map();
+  let named=0;
+  for(const x of f){const name=String(x.id||"").split(".")[0].split(":").at(-1);if(names.includes(name)){named++;by.set(name,x.properties||{})}}
+  if(named){if(named!==layers.length||by.size!==layers.length)return{error:"IRCEL layer identities did not match the request"};return{values:names.map(n=>by.get(n))}}
   return{values:f.map(x=>x.properties||{})};
 }
 const haversine=(a,b,c,d)=>{const R=6371000,t=Math.PI/180,dl=(c-a)*t,dn=(d-b)*t,s=Math.sin(dl/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(s))};
@@ -49,7 +56,7 @@ async function nearestStations(client,lat,lon){
       const lv=ts.lastValue;if(!lv||typeof lv.value!=="number"||!(lv.value>=0&&lv.value<5000))continue;
       const stamp=typeof lv.timestamp==="number"?lv.timestamp:Date.parse(lv.timestamp);if(!Number.isFinite(stamp)||stamp>now+5*60e3)continue;
       const age=(now-stamp)/HOUR/1000;
-      vals[k]=clean({value:round(lv.value,1),unit:ts.uom,measured:new Date(stamp).toISOString().slice(0,16)+"Z",stale:age>3?"last value is "+Math.round(age)+" h old":null});
+      vals[k]=clean({value:round(lv.value,k==="bc"?4:1),unit:ts.uom,measured:new Date(stamp).toISOString().slice(0,16)+"Z",stale:age>3?"last value is "+Math.round(age)+" h old":null});
     }
     return clean({station:s.label,distance_km:round(s.d/1000,1),latest:Object.keys(vals).length?vals:null,error:t.error||null});
   }));
@@ -70,9 +77,9 @@ export async function airQuality(client,args,{assets}={}){
     placeContext(client,assets,loc).catch(()=>null)
   ]);
   if(now.error&&year.error&&fc.error)return{error:"IRCEL's services did not answer; try again in a minute.",location:loc};
-  const fmt=v=>typeof v==="number"&&v>=0&&v<5000?round(v,1):null;
+  const fmt=(v,p)=>typeof v==="number"&&v>=0&&v<5000?round(v,p==="bc"?4:1):null;
   const clock=Date.now(),stamp=v=>{const t=Date.parse(v);return Number.isFinite(t)&&t<=clock+5*60e3?new Date(t).toISOString().slice(0,16)+"Z":null};
-  const observations=now.values?hourly.map((p,i)=>({p,v:fmt(now.values[i]?.value),time:stamp(now.values[i]?.timestamp)})):[];
+  const observations=now.values?hourly.map((p,i)=>({p,v:fmt(now.values[i]?.value,p),time:stamp(now.values[i]?.timestamp)})):[];
   const valid=observations.filter(o=>o.v!==null),times=[...new Set(valid.map(o=>o.time))];
   const commonTime=times.length===1?times[0]:null;
   const isCurrent=!!commonTime&&clock-Date.parse(commonTime)<=3*3600e3;
