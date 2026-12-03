@@ -21,6 +21,19 @@ assert.equal(tokenShard("~bevolk"),"be");assert.equal(idShard("national:x").leng
 {const [cur]=inheritCuratedLicences([{id:"curated:x",curated:true,provider:"Publisher Example",license:"",officialUrl:"https://p.example/ds/a/?flg=en",distributions:[]},{id:"harvest:x",provider:"Publisher Example",license:"CC BY 4.0",licenseFamily:"open",officialUrl:"https://p.example/ds/a/"},{id:"harvest:y",license:"CC0",officialUrl:"https://p.example/ds/b/"}]);
  assert.equal(cur.license,"CC BY 4.0");assert.equal(cur.licenseFrom,"harvest:x");}
 
+// Publisher-level frequency is not a dataset licence; identical resource IDs
+// with contradictory labels are also not sufficient evidence for open reuse.
+{
+ const majority=Array.from({length:20},(_,i)=>({id:"harvest:majority-"+i,provider:"Publisher Example",license:"CC BY 4.0",licenseFamily:"open",officialUrl:"https://p.example/ds/"+i}));
+ const cur={id:"curated:generic",curated:true,title:"Example reference",provider:"Publisher Example",license:"",officialUrl:"https://p.example/en/open-data",distributions:[]};
+ const built=buildIndex([cur,...majority]);
+ const x=built.docs.find(d=>d.id===cur.id);
+ assert.equal(x.lf,"unknown");assert.equal(x.l,"");assert.equal(x.ls.share_pct,100);assert.equal(x.ls.records_checked,20);
+ const a={...cur,officialUrl:"https://p.example/ds?id=one"},b={...majority[0],officialUrl:"https://p.example/ds?id=two"};
+ assert.equal(inheritCuratedLicences([a,b])[0].license,"","query parameters may identify different datasets");
+ const conflict=inheritCuratedLicences([a,{...b,officialUrl:a.officialUrl},{...b,id:"harvest:other",officialUrl:a.officialUrl,license:"CC BY-NC 4.0",licenseFamily:"non-commercial"}])[0];
+ assert.equal(conflict.license,"");assert.equal(conflict.licenceConflict.length,2);
+}
 const d=(format,url)=>({format,url,name:format});
 const items=[
   {id:"national:1",title:"Bevolking per gemeente",provider:"Statbel",description:"Population by municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",license:"CC BY",tier:"ready",probe:{at:"2026-10-02",n:1,ok:1,mm:0,cors:1},distributions:[d("CSV","https://statbel.example/pop.csv")],formats:["CSV"],fields:[{name:"nis"},{name:"pop"}]},
@@ -104,6 +117,18 @@ const s3=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"bevol
 assert.equal(s3.results.length,4);assert.equal(s3.results[0].id,"national:1");
 const s4=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"air quality",open_licence_only:true}})).body.result.structuredContent;
 assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_licence_only");
+{ // Strict search must exclude conflict evidence even for an otherwise open record.
+ const cdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-licence-")),b=buildIndex([
+  {id:"national:conflict",title:"Special reference alpha",provider:"Pub",dataKind:"dataset",license:"CC BY",licenseFamily:"open",licenceConflict:["CC BY","CC BY-NC"]},
+  {id:"national:confirmed",title:"Special reference beta",provider:"Pub",dataKind:"dataset",license:"CC BY",licenseFamily:"open"}]);
+ writeIndex(path.join(cdir,"mcp"),b,{records:2,ranges:b.ranges});
+ const ce={ASSETS:{fetch:async req=>{const p=path.join(cdir,new URL(req.url).pathname);return fs.existsSync(p)?new Response(fs.readFileSync(p)):new Response("",{status:404})}}};
+ const req=async args=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"search_datasets",arguments:args}})}),ce)).json()).result.structuredContent;
+ assert.deepEqual((await req({query:"special reference",open_licence_only:true})).results.map(x=>x.id),["national:confirmed"]);
+ assert.equal((await req({query:"special reference"})).results.find(x=>x.id==="national:conflict").licence_conflict,true);
+ fs.rmSync(cdir,{recursive:true,force:true});
+}
+
 const s5=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"air quality"}})).body.result.structuredContent;
 assert.equal(s5.results[0].id,"national:3");
 assert.equal((await rpc("tools/call",{name:"search_datasets",arguments:{query:"???"}})).body.result.isError,true);

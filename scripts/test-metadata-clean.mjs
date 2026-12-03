@@ -75,8 +75,8 @@ const recs=[...Array(24)].map((_,i)=>({id:"national:s"+i,provider:"Statbel",lice
 const geo={id:"harvest:geo-be:x",provider:"National Geographic Institute (NGI)",license:"https://statbel.example/open-data",licenseFamily:"custom",officialUrl:"https://statbel.example/pop"};
 const cur={id:"curated:pop",curated:true,provider:"Statbel, Belgian statistical office",license:"",officialUrl:"https://statbel.example/pop"};
 const out=inheritCuratedLicences([...recs,geo,cur]).find(x=>x.id==="curated:pop");
-assert.equal(out.license,"CC BY","the publisher's own licence, not another catalogue's record of the same page");
-assert.equal(out.licenseFrom,"publisher:Statbel");assert.equal(out.licenseShare,100);
+assert.equal(out.license,"","neither a different catalogue's record nor publisher-wide frequency declares this dataset's licence");
+assert.equal(out.licenseFrom,undefined);assert.equal(out.licenseSuggestion.publisher,"Statbel");assert.equal(out.licenseSuggestion.share_pct,100);assert.equal(out.licenseSuggestion.records_checked,24);
 // series: editions differ only in numbers or months; different tables are not editions
 const mk=(t,i)=>({id:"x"+i,provider:"Statbel",title:t});
 const s1=detectSeries([2015,2016,2017,2018,2019,2020].map((y,i)=>mk("First names of the total population by municipality, "+y,i)));
