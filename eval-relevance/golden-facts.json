@@ -28,7 +28,8 @@
       "places": [
         "Belgium"
       ],
-      "topic": "income"
+      "topic": "income",
+      "income_year": 2023
     },
     "expect": [
       {
@@ -42,6 +43,37 @@
     ],
     "source": "https://statbel.fgov.be/en/themes/households/taxable-income",
     "why": "Statbel fiscal statistics; a new income year changes this on purpose, so update it with the source."
+  },
+  {
+    "question": "What is Belgium's latest fiscal income, and how many nonzero-income declarations were there in 2024?",
+    "tool": "belgian_statistics",
+    "args": {
+      "topic": "income",
+      "places": [
+        "Belgium"
+      ],
+      "with_context": false
+    },
+    "expect": [
+      {
+        "path": "places.0.income.income_year",
+        "equals": 2024
+      },
+      {
+        "path": "places.0.income.declarations",
+        "equals": 6856941
+      },
+      {
+        "path": "places.0.income.total_net_taxable_income_eur",
+        "equals": 286717565381
+      },
+      {
+        "path": "places.0.income.average_net_taxable_income_per_inhabitant_eur",
+        "equals": 24246
+      }
+    ],
+    "source": "https://statbel.fgov.be/en/themes/households/taxable-income",
+    "why": "Official 19 November 2026 Statbel release, source ZIP reconciled to be.STAT in CI run 47175324907."
   },
   {
     "question": "Population of Melle (merged into Merelbeke-Melle on 1 January 2025)",
