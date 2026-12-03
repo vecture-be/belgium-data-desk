@@ -18,7 +18,14 @@ for(const [a,re] of [
   [{record_type:"boreholes",date_from:"2026-13-01"},/date_from must be/],
   [{record_type:"boreholes",date_from:"2026-11-01",date_to:"2026-01-01"},/date_from must be on or before/],
   [{record_type:"boreholes",min_depth_m:-500},/non-negative/],
-  [{record_type:"boreholes",min_depth_m:30,max_depth_m:10},/min_depth_m must/]
+  [{record_type:"boreholes",min_depth_m:30,max_depth_m:10},/min_depth_m must/],
+  [{record_type:"boreholes",latitude:50.87938},/Give both latitude and longitude/],
+  [{record_type:"boreholes",longitude:4.7},/Give both latitude and longitude/],
+  [{record_type:"boreholes",x_lambert72:173358.14},/Give both x_lambert72 and y_lambert72/],
+  [{record_type:"boreholes",y_lambert72:174387.3},/Give both x_lambert72 and y_lambert72/],
+  [{record_type:"boreholes",municipality:"Gent",longitude:4.7},/not both/],
+  [{record_type:"boreholes",radius_m:25},/radius_m requires/],
+  [{record_type:"soil_profiles",municipality:"Zottegem",radius_m:25},/radius_m requires/]
 ])assert.match((await searchSubsurface(null,a)).error,re,JSON.stringify(a));
 
 // Lambert 72 against the Flemish geolocation service (which returns both systems for an address): centimetre agreement.
