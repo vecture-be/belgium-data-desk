@@ -47,8 +47,9 @@ async function nearestStations(client,lat,lon){
       const k=PHEN.find(([re])=>re.test(ts.parameters?.phenomenon?.label||""))?.[1];if(!k||vals[k])continue;
       // IRCEL's SOS writes -9999 (and other negatives) for "no value"; a concentration is never below zero
       const lv=ts.lastValue;if(!lv||typeof lv.value!=="number"||!(lv.value>=0&&lv.value<5000))continue;
-      const age=(now-lv.timestamp)/HOUR/1000;
-      vals[k]=clean({value:round(lv.value,1),unit:ts.uom,measured:new Date(lv.timestamp).toISOString().slice(0,16)+"Z",stale:age>3?"last value is "+Math.round(age)+" h old":null});
+      const stamp=typeof lv.timestamp==="number"?lv.timestamp:Date.parse(lv.timestamp);if(!Number.isFinite(stamp)||stamp>now+5*60e3)continue;
+      const age=(now-stamp)/HOUR/1000;
+      vals[k]=clean({value:round(lv.value,1),unit:ts.uom,measured:new Date(stamp).toISOString().slice(0,16)+"Z",stale:age>3?"last value is "+Math.round(age)+" h old":null});
     }
     return clean({station:s.label,distance_km:round(s.d/1000,1),latest:Object.keys(vals).length?vals:null,error:t.error||null});
   }));
@@ -70,10 +71,17 @@ export async function airQuality(client,args,{assets}={}){
   ]);
   if(now.error&&year.error&&fc.error)return{error:"IRCEL's services did not answer; try again in a minute.",location:loc};
   const fmt=v=>typeof v==="number"&&v>=0&&v<5000?round(v,1):null;
-  const current=now.values?clean({hour_utc:now.values[0]?.timestamp?.slice(0,16)+"Z",model:"RIO interpolation of the measuring network, 4 x 4 km cell, µg/m³",
-    ...Object.fromEntries(hourly.map((p,i)=>[p+"_ugm3",fmt(now.values[i]?.value)]))}):{error:now.error};
+  const clock=Date.now(),stamp=v=>{const t=Date.parse(v);return Number.isFinite(t)&&t<=clock+5*60e3?new Date(t).toISOString().slice(0,16)+"Z":null};
+  const observations=now.values?hourly.map((p,i)=>({p,v:fmt(now.values[i]?.value),time:stamp(now.values[i]?.timestamp)})):[];
+  const valid=observations.filter(o=>o.v!==null),times=[...new Set(valid.map(o=>o.time))];
+  const commonTime=times.length===1?times[0]:null;
+  const isCurrent=!!commonTime&&clock-Date.parse(commonTime)<=3*3600e3;
+  const current=now.values?clean({hour_utc:commonTime,model:"RIO interpolation of the measuring network, 4 x 4 km cell, µg/m³",
+    timestamps_utc:Object.fromEntries(valid.filter(o=>o.time).map(o=>[o.p,o.time])),
+    freshness:isCurrent?"recent":"mixed, stale or unknown timestamp; not a current-hour assessment",
+    ...Object.fromEntries(hourly.map(p=>[p+"_ugm3",valid.find(o=>o.p===p)?.v??null]))}):{error:now.error};
   const last24=day.values?clean({pm25_ugm3:fmt(day.values[0]?.value),pm10_ugm3:fmt(day.values[1]?.value),
-    who_2021_24h_guideline:DAILY_WHO,above_who_24h:[["pm25",day.values[0]?.value],["pm10",day.values[1]?.value]].filter(([p,v])=>v>DAILY_WHO[p]).map(([p])=>POLL[p])}):null;
+    who_2021_24h_guideline:DAILY_WHO,above_who_24h:[["pm25",day.values[0]?.value],["pm10",day.values[1]?.value]].filter(([p,v])=>fmt(v)!==null&&v>DAILY_WHO[p]).map(([p])=>POLL[p])}):null;
   const yr=year.values?.[0]?.year?.slice(0,4);
   const cmp=(vals)=>Object.fromEntries(annual.map((p,i)=>{const v=fmt(vals[i]);if(v===null)return[p,null];const s=ANNUAL[p];
     return[p,clean({ugm3:v,times_who_2021:round(v/s.who_2021,1),above_eu_limit_now:v>s.eu_now,above_eu_limit_2030:v>s.eu_2030})]}));
@@ -83,20 +91,33 @@ export async function airQuality(client,args,{assets}={}){
   const streetOut=streetVals&&streetVals.some(v=>fmt(v)!==null)?clean({year:String(ATMO_YEAR),model:"ATMO-Street, about 10 m, including the effect of the street (Flanders)",...cmp(streetVals)}):null;
   // forecast days as Belgian calendar dates (the d0 layer is today's forecast in Belgium)
   const bxl=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Brussels"}).format(new Date(Date.now()+d*86400000));
-  const forecast=fc.values?fc.values.map((v,d)=>{const i=Math.round(v.GRAY_INDEX);return clean({date:bxl(d),day:d===0?"today":d===1?"tomorrow":null,belaqi:i>=1&&i<=10?i:null,label:BELAQI[i]||null})}):null;
+  const forecast=fc.values?fc.values.map((v,d)=>{const i=typeof v.GRAY_INDEX==="number"&&Number.isInteger(v.GRAY_INDEX)?v.GRAY_INDEX:0;return clean({date:bxl(d),day:d===0?"today":d===1?"tomorrow":null,belaqi:i>=1&&i<=10?i:null,label:BELAQI[i]||null})}):null;
   const standards={annual_ugm3:ANNUAL,who_24h_ugm3:DAILY_WHO,sources:"WHO global air quality guidelines (2021); EU limit values: Directive 2008/50/EC (current) and Directive (EU) 2024/2881 (from 2030)."};
   const facts=[];
-  if(current.no2_ugm3!=null)facts.push("RIGHT NOW (how the air is this hour; modelled hourly for the 4 km cell, "+current.hour_utc+"): NO2 "+current.no2_ugm3+", PM2.5 "+current.pm25_ugm3+", PM10 "+current.pm10_ugm3+", O3 "+current.o3_ugm3+" µg/m³.");
+  const labels={no2:"NO2",pm25:"PM2.5",pm10:"PM10",o3:"O3",bc:"BC"};
+  if(valid.length)facts.push((isCurrent?"RECENT HOURLY MODEL":"LATEST AVAILABLE HOURLY MODEL (not necessarily current)")+ " (4 km cell"+(commonTime?", "+commonTime:"; timestamps differ or are unknown")+"): "+valid.map(o=>labels[o.p]+" "+o.v+(!commonTime&&o.time?" at "+o.time:"")).join(", ")+" µg/m³.");
   if(forecast?.[0]?.belaqi)facts.push("BelAQI forecast: today ("+forecast[0].date+") "+forecast[0].belaqi+" ("+forecast[0].label+")"+forecast.slice(1).filter(f=>f.belaqi).map(f=>", "+f.date+" "+f.belaqi+" ("+f.label+")").join("")+" on IRCEL's 1 (excellent) to 10 (horrible) scale.");
   const an=streetOut||annualOut;
-  if(an?.no2)facts.push("LONG-TERM (what living here means; annual mean "+an.year+", "+(streetOut?"modelled at street level, so busy roads count":"4 km background, not street level")+"): NO2 "+an.no2.ugm3+", PM2.5 "+an.pm25?.ugm3+", PM10 "+an.pm10?.ugm3+" µg/m³ – "+
+  const annualAvailable=annual.filter(p=>an?.[p]);
+  if(annualAvailable.length)facts.push("LONG-TERM (annual mean "+(an.year||"year not supplied")+", "+(streetOut?"modelled at street level, so busy roads count":"4 km background, not street level")+"): "+annualAvailable.map(p=>labels[p]+" "+an[p].ugm3).join(", ")+" µg/m³ – "+
     ["no2","pm25","pm10"].map(p=>an[p]&&(p==="no2"?"NO2":p==="pm25"?"PM2.5":"PM10")+" "+an[p].times_who_2021+"× the WHO guideline"+(an[p].above_eu_limit_2030?", above the EU 2030 limit":"")).filter(Boolean).join("; ")+".");
   if(last24?.above_who_24h?.length)facts.push("The last 24 hours are above the WHO 24-hour guideline for "+last24.above_who_24h.join(" and ")+".");
   // the nearest station with a current measurement (a nearer one may have been out of service for months)
   const fresh=(stations?.stations||[]).map(s=>({...s,now:Object.entries(s.latest||{}).filter(([,v])=>!v.stale)})).find(s=>s.now.length);
-  if(fresh)facts.push("Nearest station measuring now: "+fresh.station+" ("+fresh.distance_km+" km): "+fresh.now.map(([k,v])=>k.toUpperCase().replace("PM25","PM2.5")+" "+v.value).join(", ")+" µg/m³ at "+fresh.now[0][1].measured+"."+
-    (stations.stations[0].station!==fresh.station?" The nearer station "+stations.stations[0].station+" has no current values.":""));
-  return clean({key_facts:facts,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
+  if(fresh){
+    const uniform=new Set(fresh.now.map(([,v])=>v.measured)).size===1;
+    facts.push("Nearest station measuring now: "+fresh.station+" ("+fresh.distance_km+" km): "+fresh.now.map(([k,v])=>labels[k]+" "+v.value+(uniform?"":" at "+v.measured)).join(", ")+" µg/m³"+(uniform?" at "+fresh.now[0][1].measured:"")+"."+
+      (stations.stations[0].station!==fresh.station?" The nearer station "+stations.stations[0].station+" has no current values.":""));
+  }
+  const missing=[];
+  if(valid.length!==hourly.length||!isCurrent)missing.push("current hourly model");
+  if(!last24||last24.pm25_ugm3==null||last24.pm10_ugm3==null)missing.push("24-hour PM means");
+  if(!annualOut||annual.some(p=>!annualOut[p]))missing.push("annual background");
+  if(!forecast||forecast.length!==4||forecast.some(f=>!f.belaqi))missing.push("BelAQI forecast");
+  if(!fresh||stations?.error||stations?.stations?.some(s=>s.error))missing.push("station observations");
+  if(missing.length)facts.push("Incomplete or not current: "+missing.join(", ")+". Missing data are not interpreted as zero or clean air.");
+  if(!facts.length)return{error:"IRCEL returned no usable observations."};
+  return clean({key_facts:facts,complete:missing.length?false:null,missing_or_not_current:missing.length?missing:null,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
     now:current,last_24h:last24,forecast_belaqi:forecast,annual_street_level:streetOut,annual_background:annualOut,nearest_stations:stations?.stations||(stations?.error?{error:stations.error}:null),
     standards,
     note:"Modelled values (RIO, ATMO-Street) are interpolations of the measuring network; station values are measurements at that station. Hourly values are not comparable with annual standards. Times are UTC.",
