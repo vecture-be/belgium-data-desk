@@ -268,7 +268,7 @@ export async function searchDatasets(reader,args){
     // Unless the user names the place, a city or province publication is a worse answer than national or regional coverage of the same subject.
     const local=!pubHits&&LOCAL_PUBLISHER.test(d.p)?LOCAL_PENALTY:0;
     const coveredWords=tokens.filter((t,i)=>own[i].has(idx)||related[i].has(idx));
-    const exactTitle=tokenize(d.t,{cap:40}).join(" ")===tokens.join(" ");
+    const exactTitle=tokenize(d.t,{cap:40}).join(" ")===tokenize(intentQuery,{cap:40}).join(" ");
     scored.push({d,idx,exactTitle,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
   }
   scored.sort((x,y)=>Number(y.exactTitle)-Number(x.exactTitle)||y.score-x.score);
