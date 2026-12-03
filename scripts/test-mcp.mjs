@@ -34,6 +34,22 @@ assert.equal(tokenShard("~bevolk"),"be");assert.equal(idShard("national:x").leng
  const conflict=inheritCuratedLicences([a,{...b,officialUrl:a.officialUrl},{...b,id:"harvest:other",officialUrl:a.officialUrl,license:"CC BY-NC 4.0",licenseFamily:"non-commercial"}])[0];
  assert.equal(conflict.license,"");assert.equal(conflict.licenceConflict.length,2);
 }
+// Distinguish access instructions from downloadable file data.
+{
+ const {distributionKind}=await import("./distribution-kind.mjs");
+ const {buildRelayIndex,relayId}=await import("./relay-index-lib.mjs");
+ const kbo="https://economie.fgov.be/en/themes/enterprises/crossroads-bank-enterprises/services-everyone/public-data-available-reuse/cbe-open-data";
+ const csv="https://example.be/explore/dataset/a/download/?format=csv";
+ const wfs="https://geo.example.be/wfs?service=WFS&request=GetFeature&outputFormat=csv";
+ const bounded="https://example.be/api/records?limit=20";
+ assert.equal(distributionKind({name:"Complete CSV",format:"bulk file",url:kbo,access:"registration + terms"},true),"restricted_access");
+ assert.equal(distributionKind({format:"CSV",url:"https://statbel.fgov.be/en/open-data"},true),"landing_page");
+ assert.equal(distributionKind({format:"CSV",url:csv},true),"download");
+ assert.equal(distributionKind({format:"WFS CSV",url:wfs},true),"download");
+ assert.equal(distributionKind({format:"JSON",url:bounded}),"service");
+ const {index}=buildRelayIndex([{id:"curated:restricted",distributions:[["Complete CSV","bulk file","daily","registration + terms",kbo]]},{id:"real",distributions:[{name:"CSV",format:"CSV",url:csv}]}]);
+ assert.ok(!index[relayId(kbo)]);assert.ok(index[relayId(csv)]);
+}
 const d=(format,url)=>({format,url,name:format});
 const items=[
   {id:"national:1",title:"Bevolking per gemeente",provider:"Statbel",description:"Population by municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",license:"CC BY",tier:"ready",probe:{at:"2026-10-02",n:1,ok:1,mm:0,cors:1},distributions:[d("CSV","https://statbel.example/pop.csv")],formats:["CSV"],fields:[{name:"nis"},{name:"pop"}]},
@@ -134,6 +150,7 @@ assert.equal(s5.results[0].id,"national:3");
 assert.equal((await rpc("tools/call",{name:"search_datasets",arguments:{query:"???"}})).body.result.isError,true);
 
 const g=(await rpc("tools/call",{name:"get_dataset",arguments:{id:"national:1"}})).body.result.structuredContent;
+assert.equal(g.files[0].access_kind,"download");assert.equal(g.analysis.download_kind,"download");
 assert.equal(g.publisher,"Statbel");assert.equal(g.hand_reviewed,false);assert.equal(g.link_check.files_ok,1);assert.deepEqual(g.columns,["nis","pop"]);assert.equal(g.files[0].url,"https://statbel.example/pop.csv");assert.equal(g.preview_available,false);
 assert.equal(g.update_cycle,"not declared by the publisher");assert.deepEqual(g.not_declared_by_publisher.fields,["update cycle","contact","update date","period covered"]);assert.match(g.not_declared_by_publisher.note,/not faults in this tool/);assert.equal(g.licence.label,"CC BY");assert.equal(g.analysis.download,"https://statbel.example/pop.csv");assert.deepEqual(g.analysis.hosts_to_allow,["statbel.example"]);assert.equal(g.field_notes.columns,undefined);assert.equal(g.field_notes.link_check,undefined);
 assert.equal((await rpc("tools/call",{name:"get_dataset",arguments:{id:"nope"}})).body.result.isError,true);

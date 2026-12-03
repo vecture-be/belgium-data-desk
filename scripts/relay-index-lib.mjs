@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { distributionKind } from "./distribution-kind.mjs";
 import { fileURLToPath } from "node:url";
 import { ASSETS } from "../public/dataset-atlas-v1.mjs";
 import { EXTRA_ATLAS_ASSETS } from "../public/dataset-atlas-extra-v1.mjs";
@@ -19,8 +20,8 @@ export const CURATED_RELAY_ASSETS=[...ASSETS,...EXTRA_ATLAS_ASSETS,...COMPLETENE
 const clean=s=>String(s??"").replace(/\s+/g," ").trim();
 export const relayId=url=>"f_"+createHash("sha256").update(String(url)).digest("hex").slice(0,32);
 const relayDistributionParts=d=>Array.isArray(d)
-  ?{name:d[0]||"",format:d[1]||"",url:d[4]||"",byteSize:Number.isFinite(Number(d[5]))?Number(d[5]):null}
-  :{name:d?.name||"",format:d?.format||"",url:d?.url||"",byteSize:Number.isFinite(Number(d?.byteSize))?Number(d.byteSize):null};
+  ?{name:d[0]||"",format:d[1]||"",access:d[3]||"",url:d[4]||"",byteSize:Number.isFinite(Number(d[5]))?Number(d[5]):null}
+  :{name:d?.name||"",format:d?.format||"",access:d?.access||"",url:d?.url||"",byteSize:Number.isFinite(Number(d?.byteSize))?Number(d.byteSize):null};
 const safeRelayUrl=value=>{
   try{
     const u=new URL(String(value||""));
@@ -31,7 +32,7 @@ const safeRelayUrl=value=>{
   }catch{return null}
 };
 const relayableDistribution=d=>{
-  const x=relayDistributionParts(d),u=safeRelayUrl(x.url);if(!u)return false;
+  const x=relayDistributionParts(d),u=safeRelayUrl(x.url);if(!u||!["download","declared_download"].includes(distributionKind(x,Array.isArray(d))))return false;
   const hay=(x.name+" "+x.format+" "+u.pathname).toLowerCase();
   return /\b(?:csv|tsv)\b|file-type\/(?:csv|tsv)|\.(?:csv|tsv)$/.test(hay);
 };
