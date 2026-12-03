@@ -65,6 +65,12 @@ const items=[
 const relay={["f_"+"0".repeat(32)]:{}};
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-"));
 const built=buildIndex(items,{relay});
+const {datasetTopicCounts}=await import("./build-mcp-index.mjs");
+const scoped=buildIndex([...items,{id:"national:api",title:"Data API",provider:"Example",dataKind:"service",topic:"economy",distributions:[d("API","https://example.be/api")]}]);
+const [dsStart,dsEnd]=scoped.ranges.datasets;
+assert.equal(Object.values(datasetTopicCounts(scoped)).reduce((a,b)=>a+b,0),dsEnd-dsStart,"topic totals reconcile to the search scope, not the literal dataKind");
+assert.equal(Object.values(datasetTopicCounts(built)).reduce((a,b)=>a+b,0),built.ranges.datasets[1]-built.ranges.datasets[0]);
+
 writeIndex(path.join(dir,"mcp"),built,{records:items.length,ranges:built.ranges,scopes:{datasets:{count:2}},links_last_checked:"2026-10-02"});
 let reads=0;
 const env={ASSETS:{fetch:async req=>{reads++;const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f),{headers:{"content-type":"application/json"}}):new Response("nf",{status:404})}}};
