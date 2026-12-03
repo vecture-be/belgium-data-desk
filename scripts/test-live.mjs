@@ -77,6 +77,11 @@ const estate=await realEstatePrices(null,{places:["Melle","Merelbeke-Melle","440
 assert.equal(estate.places.length,1,"do not count Merelbeke-Melle three times");
 assert.equal(estate.places[0].nis_code,"44088");
 assert.equal(estate.places[0].by_type["detached houses (4+ facades)"].sales,119);
+const emptyEstate=await realEstatePrices(null,{rank_by:"median_price",within:"Limburg",year:2010,min_sales:1000000},{assets});
+assert.equal(emptyEstate.year,2010);assert.equal(emptyEstate.ranking.length,0);assert.match(emptyEstate.key_facts[0],/2010/);assert.doesNotMatch(JSON.stringify(emptyEstate),/undefined/);
+assert.match((await realEstatePrices(null,{rank_by:"median_price",places:["Gent"],within:"Limburg"},{assets})).error,/not both/);
+assert.match((await realEstatePrices(null,{rank_by:"median_price",within:"Leuven"},{assets})).error,/within must/);
+
 assert.equal((await realEstatePrices(null,{places:["Zottegem","41081","ZOTTEGEM"],type:"house",year:2025},{assets})).places.length,1);
 
 // prices: Statbel's CPI file (a zip), current base = the one with the published inflation rate for the latest month
