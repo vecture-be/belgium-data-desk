@@ -174,7 +174,7 @@ export function tideTurns(pts){
   return{highs,lows};
 }
 /** What the publisher's forecast says for one gauge: peak, change, threshold crossings, tide turns. Levels in m TAW. */
-export function forecastOf(fc,values,{now,measured,datum,thresholds,tidal,provider}){
+export function forecastOf(fc,values,{now,measured,measuredTime,datum,thresholds,tidal,provider}){
   if(!fc?.level)return null;
   const runAge=(now-fc.level.run)/36e5;
   if(runAge>FC_STALE_H)return{stale:true,run_utc:utc(new Date(fc.level.run).toISOString())};
@@ -186,27 +186,41 @@ export function forecastOf(fc,values,{now,measured,datum,thresholds,tidal,provid
   const model0=Math.abs(nearNow[0]-now)<=45*60e3?pts.find(p=>p[0]===nearNow[0])[1]:null;
   const fut=pts.filter(([t])=>t>now);if(fut.length<3)return null;
   const peak=fut.reduce((b,p)=>p[1]>b[1]?p:b,fut[0]),low=fut.reduce((b,p)=>p[1]<b[1]?p:b,fut[0]),end=fut.at(-1);
-  const base=model0??measured;
+  const base=model0??measured; // compatibility field only; explicitly identify its reference
   const out={model:FORECAST[provider].model,run_utc:utc(new Date(fc.level.run).toISOString()),run_local:local(new Date(fc.level.run).toISOString()),
     until_utc:utc(new Date(end[0]).toISOString()),until_local:local(new Date(end[0]).toISOString())};
+  if(model0!=null)out.model_reference={level_m_taw:round(model0,2),time_utc:utc(new Date(nearNow[0]).toISOString())};
+  if(measured!=null)out.measured_reference=clean({level_m_taw:round(measured,2),time_utc:measuredTime?utc(measuredTime):null});
   if(tidal){
     const {highs,lows}=tideTurns(fut.filter(([t])=>t<=now+30*36e5));
     Object.assign(out,{next_high_waters:highs.slice(0,3).map(([t,v])=>({time_local:local(new Date(t).toISOString()),time_utc:utc(new Date(t).toISOString()),level_m_taw:round(v,2)})),
       next_low_waters:lows.slice(0,2).map(([t,v])=>({time_local:local(new Date(t).toISOString()),time_utc:utc(new Date(t).toISOString()),level_m_taw:round(v,2)}))});
   }else{
-    const rise=base!=null?peak[1]-base:null,fall=base!=null?base-low[1]:null;
+    const rise=model0!=null?peak[1]-model0:null,fall=model0!=null?model0-low[1]:null;
     Object.assign(out,{trend:rise==null?null:rise>=0.05?"rising":fall>=0.05?"falling":"steady",
       peak_m_taw:round(peak[1],2),peak_utc:utc(new Date(peak[0]).toISOString()),peak_local:local(new Date(peak[0]).toISOString()),
-      change_to_peak_cm:rise!=null?cm(rise):null,lowest_m_taw:round(low[1],2),end_m_taw:round(end[1],2),
+      change_to_peak_cm:base!=null?cm(peak[1]-base):null,change_to_peak_reference:model0!=null?"model_reference":measured!=null?"measured_reference":null,
+      change_from_model_to_peak_cm:rise!=null?cm(rise):null,change_from_measured_to_peak_cm:measured!=null?cm(peak[1]-measured):null,
+      lowest_m_taw:round(low[1],2),lowest_local:local(new Date(low[0]).toISOString()),end_m_taw:round(end[1],2),
       still_rising_at_end:rise!=null&&rise>=0.05&&end[0]-peak[0]<=36e5&&end[1]-fut[Math.max(0,fut.length-13)][1]>0.01?true:null});
   }
-  // threshold crossings (forecast levels and thresholds both in m TAW); only for thresholds not already reached now
-  const cross={};
-  for(const [k,v] of Object.entries(thresholds||{})){if(v==null||(base!=null&&base>=v))continue;const hit=fut.find(([,x])=>x>=v);
-    if(hit)cross[k]=clean({level_m_taw:v,first_reached_utc:utc(new Date(hit[0]).toISOString()),first_reached_local:local(new Date(hit[0]).toISOString())})}
+  // A predicted threshold exceedance and an observed crossing are different events.
+  // Keep the first future model sample at/above every threshold, including when
+  // the model already exceeds it near now but the latest measurement does not.
+  const cross={},assessments={};
+  for(const [k,v] of Object.entries(thresholds||{})){
+    if(v==null)continue;
+    const hit=fut.find(([,x])=>x>=v);
+    assessments[k]=clean({level_m_taw:v,measured_at_or_above:measured!=null?measured>=v:null,
+      model_reference_at_or_above:model0!=null?model0>=v:null,
+      future_model_at_or_above:!!hit,first_future_model_at_or_above_utc:hit?utc(new Date(hit[0]).toISOString()):null,
+      first_future_model_at_or_above_local:hit?local(new Date(hit[0]).toISOString()):null});
+    if(hit&&model0!=null&&model0<v)cross[k]=clean({level_m_taw:v,first_reached_utc:utc(new Date(hit[0]).toISOString()),first_reached_local:local(new Date(hit[0]).toISOString())});
+  }
+  if(Object.keys(assessments).length)out.threshold_assessments=assessments;
   if(Object.keys(cross).length)out.reaches=cross;
-  else if(thresholds&&!tidal&&base!=null){const m=clean({watch:thresholds.watch!=null&&base<thresholds.watch?cm(thresholds.watch-peak[1]):null,
-    alarm:thresholds.alarm!=null&&base<thresholds.alarm?cm(thresholds.alarm-peak[1]):null});if(Object.keys(m).length)out.peak_below_cm=m}
+  if(thresholds&&!tidal){const m=clean({watch:thresholds.watch!=null&&peak[1]<thresholds.watch?cm(thresholds.watch-peak[1]):null,
+    alarm:thresholds.alarm!=null&&peak[1]<thresholds.alarm?cm(thresholds.alarm-peak[1]):null});if(Object.keys(m).length)out.peak_below_cm=m}
   if(model0!=null&&measured!=null)out.model_minus_measured_now_cm=cm(model0-measured);
   if(fc.rain&&values[fc.rain.ts_id]?.length){const r=values[fc.rain.ts_id],at0=r.reduce((b,p)=>Math.abs(p[0]-now)<Math.abs(b[0]-now)?p:b,r[0]);
     const tot=r.at(-1)[1]-at0[1];if(tot>=0)out.catchment_rain_forecast_mm=round(tot,1)}
@@ -263,7 +277,7 @@ function view(s,dist,hist,st,lt,crue,fcx){
   const infocrue=s.provider==="spw"&&crue?clean({basin_no:s.basin,code:num(crue.value),label:num(crue.value)===0?"no flood warning for this basin":num(crue.value)>0?"flood warning level "+num(crue.value)+" for this basin":"not determined",time_utc:utc(crue.time)}):null;
   // the publisher's own level forecast (VMM, HIC): tidal gauges forecast the tide itself
   const fcl=fcx?.by?.[s.station_no];
-  const levelForecast=fcl?forecastOf(fcl,fcx.values||{},{now:Date.now(),measured:L.abs,datum:s.datum,thresholds:thrAbs,tidal:tidal||fcl.level?.param==="W_voorspeld",provider:s.provider}):null;
+  const levelForecast=fcl?forecastOf(fcl,fcx.values||{},{now:Date.now(),measured:L.abs,measuredTime:s.time,datum:s.datum,thresholds:thrAbs,tidal:tidal||fcl.level?.param==="W_voorspeld",provider:s.provider}):null;
   // usual range: whichever convention the provider uses, the 10th and 90th percentile bound the level of 80 % of the time
   let usual=null;
   if(lt){
@@ -314,9 +328,12 @@ function fact(v){
   else if(f?.peak_m_taw!=null){
     const reach=f.reaches?Object.entries(f.reaches).sort((a,b)=>b[1].level_m_taw-a[1].level_m_taw)[0]:null;
     const name=k=>k.replace(/_/g,"-");
+    const above=Object.entries(f.threshold_assessments||{}).filter(([,v])=>v.future_model_at_or_above&&v.model_reference_at_or_above!==false).map(([k])=>name(k));
+    if(above.length)parts.push("FORECAST: future model samples are at or above the "+above.join(", ")+" level(s); this is not an observed crossing");
     parts.push((reach?"FORECAST: ":"")+who+": "+(reach?"reaches the "+name(reach[0])+" level ("+reach[1].level_m_taw.toFixed(2)+" m) at "+reach[1].first_reached_local+", peak "+f.peak_m_taw.toFixed(2)+" m at "+f.peak_local
-      :f.trend==="rising"?"rising to "+f.peak_m_taw.toFixed(2)+" m by "+f.peak_local+" (+"+f.change_to_peak_cm+" cm)"+(f.still_rising_at_end?", still rising at the end of the forecast ("+f.until_local+")":"")
-      :f.trend==="falling"?"falling to "+f.lowest_m_taw.toFixed(2)+" m by "+f.until_local:"steady to "+f.until_local+" (peak "+f.peak_m_taw.toFixed(2)+" m)")+
+      :f.trend==="rising"?"rising to "+f.peak_m_taw.toFixed(2)+" m by "+f.peak_local+" (+"+f.change_to_peak_cm+" cm from model reference)"+(f.still_rising_at_end?", still rising at the end of the forecast ("+f.until_local+")":"")
+      :f.trend==="falling"?"falling to "+f.lowest_m_taw.toFixed(2)+" m by "+f.lowest_local:f.trend==="steady"?"model steady to "+f.until_local+" (peak "+f.peak_m_taw.toFixed(2)+" m)":"peak "+f.peak_m_taw.toFixed(2)+" m at "+f.peak_local+" (no near-current model reference)")+
+      (f.model_minus_measured_now_cm!=null&&Math.abs(f.model_minus_measured_now_cm)>=5?", model reference differs from latest measurement by "+(f.model_minus_measured_now_cm>0?"+":"")+f.model_minus_measured_now_cm+" cm":"")+
       (!reach&&f.peak_below_cm?.watch!=null&&f.trend==="rising"?", "+f.peak_below_cm.watch+" cm below the watch level at its peak":"")+
       (f.catchment_rain_forecast_mm!=null&&f.catchment_rain_forecast_mm>=1?"; "+f.catchment_rain_forecast_mm+" mm of rain forecast over the catchment":""));
   }
@@ -336,6 +353,8 @@ export async function riverLevels(client,args,{assets}={}){
   const limit=Math.min(RIVER_LIMITS.stations.max,Math.max(1,Math.round(num(args?.max_stations)??RIVER_LIMITS.stations.default)));
   const station=typeof args?.station==="string"?args.station.trim().slice(0,80):"",river=typeof args?.river==="string"?args.river.trim().slice(0,60):"";
   const hasPlace=!!(args?.address||args?.latitude!=null||args?.longitude!=null||args?.x_lambert72!=null||args?.y_lambert72!=null);
+  if(station&&hasPlace)return{error:"Use a named station or a location for nearby gauges, not both."};
+  if(args?.radius_km!=null&&!hasPlace)return{error:"radius_km requires an address or coordinates."};
   if(!station&&!hasPlace&&!river)return{error:"Give an address or coordinates (for the nearest gauges), a station (name or number, e.g. 'Korbeek-Dijle', 'L08_097', 'Huy') or a river (e.g. 'Dijle', with an address to pick the stretch)."};
   // location first (the station layers do not depend on it, so they are read in parallel)
   const [where,...layers]=await Promise.all([hasPlace?resolveLocation(client,args,{area:"belgium"}):Promise.resolve(null),...ENABLED.map(k=>stationLayer(client,k))]);
@@ -406,13 +425,14 @@ export async function riverLevels(client,args,{assets}={}){
   const d=new Date().toISOString().slice(0,10);
   return clean({key_facts:facts.slice(0,10),complete:fcFailed.length||failed.length||detailsFailed.length?false:null,
     location:loc?clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}):null,place,
-    search:clean({mode,radius_km:mode==="station"?null:radius,river:river||null,gauges_reporting_now:pool.length,gauges_not_reporting:retired,services_not_answering:failed.length?failed:null,
+    search:clean({mode,radius_km:loc?radius:null,river:river||null,gauges_reporting_now:pool.length,gauges_not_reporting:retired,services_not_answering:failed.length?failed:null,
       forecasts_not_answering:fcFailed.length?fcFailed:null,details_not_answering:detailsFailed.length?detailsFailed:null}),
     gauges:views,
     definitions:{level_m_taw:"Water level in metres above the Belgian reference level TAW/DNG (Tweede Algemene Waterpassing = Deuxième Nivellement Général). Levels at different gauges are not comparable as depths: each river bed has its own height.",
       level_above_gauge_zero_m:"The gauge's own reading above its zero; level_m_taw = reading + gauge_zero_m_taw.",
       watch_alarm:"Watch (waakpeil) and alarm (alarmpeil) levels are the publisher's operational thresholds for that gauge; they are not flood maps for a building.",
       alarm_status:"The publisher's own status: 0 normal, 1-3 alarm levels (1 lowest), -1 not determined. Forecast statuses come from the publisher's short-term flood forecasts.",
+      forecast_change:"change_to_peak_cm uses change_to_peak_reference; change_from_model_to_peak_cm and change_from_measured_to_peak_cm are separate. A model reference is the closest forecast sample within 45 minutes of now, not a contemporaneous observation or a bias correction.",
       usual_range:"The band holding the level 80 % of the time over the publisher's long-term statistics."},
     note:"Measured values are provisional (not yet validated). This tool reports gauges, not whether a specific address will flood: use flood_risk for the official flood-prone maps in Flanders. Not included: Wallonia's gauges (SPW's terms forbid passing them on without permission; see hydrometrie.wallonie.be) and Brussels' own gauges (Flowbru).",
     provenance:{source:"VMM and HIC via waterinfo.be (Flanders)",licence:"Modellicentie Gratis Hergebruik (free reuse, attribution required)",

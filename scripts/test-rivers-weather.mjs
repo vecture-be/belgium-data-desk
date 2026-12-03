@@ -114,6 +114,31 @@ const river=(args,opts)=>atTime(NOW,()=>{const client=makeDovClient({fetchImpl:k
   assert.match(out.key_facts[0],/FORECAST: VMM forecast \(run [^)]+\): reaches the watch level \(26\.15 m\) at 17 Nov, 10:40, peak 26\.27 m at 17 Nov, \d\d:\d\d; 39\.3 mm of rain forecast over the catchment/);
   assert.ok(out.key_facts[0].length<=600);
 }
+{ // Model and observation disagree: neither the bias nor a predicted threshold crossing is an observed rise.
+  const fc={level:{run:T-3600000,ts_id:1}};
+  const vals={1:[[-15,9.30],[0,9.30],[15,9.31],[30,9.32],[45,9.31]].map(([m,v])=>[T+m*60000,v])};
+  const out=forecastOf(fc,vals,{now:T,measured:9.21,measuredTime:new Date(T-600000).toISOString(),thresholds:{watch:9.25,alarm:9.5},provider:"vmm"});
+  assert.equal(out.change_from_model_to_peak_cm,2);assert.equal(out.change_from_measured_to_peak_cm,11);
+  assert.equal(out.change_to_peak_reference,"model_reference");assert.equal(out.model_minus_measured_now_cm,9);
+  assert.equal(out.threshold_assessments.watch.measured_at_or_above,false);assert.equal(out.threshold_assessments.watch.model_reference_at_or_above,true);assert.equal(out.threshold_assessments.watch.future_model_at_or_above,true);
+  assert.equal(out.reaches,undefined,"already above in model is not a new modeled crossing");
+  assert.equal(out.peak_below_cm.alarm,18);
+}
+{ // No near-current model point: measurement comparison remains available, model trend is not invented.
+  const fc={level:{run:T-3600000,ts_id:1}};
+  const vals={1:[[60,9.31],[75,9.32],[90,9.31],[105,9.30]].map(([m,v])=>[T+m*60000,v])};
+  const out=forecastOf(fc,vals,{now:T,measured:9.21,thresholds:{watch:9.25},provider:"vmm"});
+  assert.equal(out.change_to_peak_reference,"measured_reference");assert.equal(out.change_from_measured_to_peak_cm,11);
+  assert.equal(out.trend,undefined);assert.equal(out.change_from_model_to_peak_cm,undefined);
+  assert.equal(out.threshold_assessments.watch.future_model_at_or_above,true);
+}
+{ // Contradictory selectors fail before the providers are contacted.
+  const fail=makeDovClient({fetchImpl:async()=>{throw Error("must not fetch")}});
+  assert.match((await riverLevels(fail,{station:"L08_097",address:"Leuven"})).error,/not both/);
+  assert.match((await riverLevels(fail,{river:"Demer",radius_km:2})).error,/radius_km requires/);
+  assert.match((await riverLevels(fail,{station:"L08_097",radius_km:2})).error,/radius_km requires/);
+  assert.equal(fail.used,0);
+}
 { // a stale forecast run is not reported as a forecast
   const out=await river({station:"Ichtegem"});
   assert.equal(out.gauges[0].level_forecast,undefined);
