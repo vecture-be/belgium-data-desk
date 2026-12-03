@@ -116,7 +116,9 @@ assert.equal((await rpc("tools/call",{name:"get_dataset",arguments:{id:"nope"}})
 const sb=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"bevolking batterijen"}})).body.result.structuredContent;
 assert.deepEqual(sb.words_not_matched,["batterijen"]);assert.match(sb.words_note,/No record in the catalogue matches 'batterijen'/);
 assert.equal(s1.words_not_matched,undefined);
+fs.writeFileSync(path.join(dir,"catalogue-sanity.json"),JSON.stringify({checked:"2026-10-02",counts:{records:25},gates:[{ok:true}],notes:{no_licence:{count:5,pct:20}}}));
 const ov=(await rpc("tools/call",{name:"catalogue_overview",arguments:{}})).body.result.structuredContent;
+assert.equal(ov.catalogue_checks.records_checked,25);assert.equal(ov.catalogue_checks.issues.no_licence.pct,20);assert.match(ov.catalogue_checks.denominator_note,/raw national and harvested/);
 assert.equal(ov.links_last_checked,"2026-10-02");assert.match(ov.note,/Evidence, not correctness/);
 
 // cross-language: a Dutch query finds an English-titled record (concept groups), and near-duplicate titles collapse
@@ -235,6 +237,11 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.match(p.units,/Inwoners/);assert.match(p.units,/not declared rather than guessing/);
   assert.equal(p.rows.length,2);assert.equal(p.rows[1].Gemeente,"Antwerpen");assert.equal(p.rows_read,3);
   assert.equal(seen[0].url,"https://statbel.example/gem.csv");assert.equal(seen[0].range,"bytes=0-65535","reads only the first 64 KiB");
+  // Row-level units and real calendar dates are source evidence, not inferred measures.
+  const unitCsv="annee;unité;value;date\n2026;Pourcentage;86;2026-02-31\n2026;Nombre;12;2026-02-28\n";
+  const unit=(await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(unitCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
+  assert.deepEqual(unit.unit_columns,["unité"]);assert.match(unit.units,/each measure and row/);assert.equal(unit.rows[0]["unité"],"Pourcentage");assert.equal(unit.rows[1]["unité"],"Nombre");
+  assert.equal(unit.freshness.latest_date_in_rows_read,"2026-02-28","invalid calendar dates must not count as freshness evidence");
   // A spatial CSV may have a GeoJSON polygon longer than the normal 64 KiB preview.
   // Retry only that case; an oversized first record must never look like zero data.
   const wideCsv="Key;Geometry\n1;"+"a".repeat(80000)+"\n2;ok\n",ranges=[];
