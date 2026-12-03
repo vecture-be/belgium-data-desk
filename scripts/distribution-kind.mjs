@@ -1,0 +1,12 @@
+// Catalogue distribution semantics: a source's description of a format is not
+// evidence that an information page or registration portal returns those bytes.
+export function distributionKind({name="",format="",url="",access=""}={},curated=false){
+  let u;try{u=new URL(url)}catch{return"unknown"}
+  const p=u.pathname.toLowerCase(),label=(name+" "+format).toLowerCase(),terms=String(access).toLowerCase();
+  if(/registration|subscription|reuse application|licen[cs]e application|sftp request|paid access/.test(terms)||(/(^|\.)economie\.fgov\.be$/.test(u.hostname)&&/cbe-open-data|cbe-file-containing-all-public|kruispuntbank-van-0|banque-carrefour-des-0/.test(p))||/\/kbo-open-data\/?$/.test(p))return"restricted_access";
+  if(/\{[^}]+\}|%7b[^%]+%7d/i.test(url)||/\/(?:api|docs|documentation|developer-portal)\/?$/.test(p)||/\b(?:wfs|wms|wmts|sparql|sdmx|rest|api|service|feed|ldes)\b/.test(label)||/[?&](?:limit|offset)=/.test(u.search))return"service";
+  if(/\.(?:csv|tsv|txt|zip|gz|xlsx?|ods|json|geojson|xml|pdf|parquet|gpkg|shp|tiff?|ttl|rdf)$/i.test(p)||/^(csv|tsv|xlsx|json|geojson|zip)$/i.test(u.searchParams.get("format")||"")&&/download|export/.test(p))return"download";
+  if(/\/open-data(?:\/|$)|\/explore\/dataset\/[^/]+\/?$|\/dataset\/[^/]+\/?$|\.html?$|\/catalogue\/?$/.test(p)||/\b(?:page|browser|documentation|portal|explorer|html)\b/.test(label))return"landing_page";
+  if(!curated&&/^(?:csv|tsv|xlsx?|zip|json|geojson|xml|pdf|txt|parquet|gpkg|shapefile)$/i.test(format))return"declared_download";
+  return"unknown";
+}
