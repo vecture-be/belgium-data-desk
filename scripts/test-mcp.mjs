@@ -250,10 +250,11 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const pinItems=[
     {id:"curated:statbel-pop-residence-2026",title:"Population by place of residence",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,tier:"download",distributions:[d("CSV","https://statbel.example/r.csv")]},
     {id:"national:p1",title:"City population by municipality and district",provider:"City of Somewhere",description:"population municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",tier:"ready",distributions:[d("CSV","https://city.example/p.csv")]},
-    {id:"curated:kbo-open-full-active",title:"Complete active-entity Open Data file",provider:"FPS Economy",dataKind:"dataset",topic:"economy",curated:true,tier:"download",distributions:[]}
+    {id:"curated:kbo-open-full-active",title:"Complete active-entity Open Data file",provider:"FPS Economy",dataKind:"dataset",topic:"economy",curated:true,tier:"download",distributions:[]},
+    {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune")}});
   const call=mcpCall(dirEnv(pdir));
   const ps=(await call("search_datasets",{query:"population by municipality"})).structuredContent;
   assert.equal(ps.results[0].id,"curated:statbel-pop-residence-2026");assert.equal(ps.results[0].authoritative_source,true);
@@ -261,6 +262,14 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(kbo.results[0].id,"curated:kbo-open-full-active");assert.ok(!kbo.words_not_matched?.includes("carrefour"));
   const qual=(await call("search_datasets",{query:"entreprises chocolat"})).structuredContent;
   assert.ok(qual.words_not_matched?.includes("chocolat"),"unverified qualifiers remain unmatched");
+  for(const query of ["qualité de l’air par commune","qualité de l'air par commune","air quality by municipality","luchtkwaliteit per gemeente"]){
+    const air=(await call("search_datasets",{query,limit:1})).structuredContent;
+    assert.equal(air.results[0].id,"curated:ircel-rio-commune",query);
+    assert.equal(air.results[0].match_basis,"authoritative_curated");
+    assert.ok(!air.words_not_matched?.some(w=>["air","quality","qualite","luchtkwaliteit","commune","municipality","gemeente"].includes(w)),query+JSON.stringify(air.words_not_matched));
+  }
+  const qualifier=(await call("search_datasets",{query:"qualité de l’air chocolat",limit:1})).structuredContent;
+  assert.ok(qualifier.words_not_matched?.includes("chocolat"));assert.match(qualifier.words_note,/lexical\/alias coverage/);
   assert.match(ps.guidance.authoritative_source,/Statbel/);assert.match(ps.guidance.caveat,/2025/);
   assert.equal(ps.results.filter(r=>r.id==="curated:statbel-pop-residence-2026").length,1,"a pinned record is not repeated");
   assert.equal((await call("search_datasets",{query:"population by municipality",scope:"maps"})).structuredContent.guidance,undefined,"no pinning outside dataset scope");
