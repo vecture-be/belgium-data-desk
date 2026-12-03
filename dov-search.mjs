@@ -128,12 +128,14 @@ export async function searchSubsurface(client,args,{assets}={}){
   const a=args||{},type=a.record_type,T=TYPES[type];
   if(!T)return{error:"record_type must be one of: "+Object.keys(TYPES).join(", ")+"."};
   const limit=Math.min(SEARCH_LIMIT.max,Math.max(1,Math.round(num(a.limit)??SEARCH_LIMIT.default)));
-  const hasPoint=!!(a.address||(a.latitude!=null&&a.longitude!=null)||(a.x_lambert72!=null&&a.y_lambert72!=null));
-  if(hasPoint&&a.municipality)return{error:"Give either a municipality or a location (address or coordinates), not both."};
+  // Presence, not completeness, selects point mode. resolveLocation validates the pair.
+  const hasPoint=a.address!=null||a.latitude!=null||a.longitude!=null||a.x_lambert72!=null||a.y_lambert72!=null;
+  if(hasPoint&&a.municipality!=null)return{error:"Give either a municipality or a location (address or coordinates), not both."};
+  if(a.radius_m!=null&&!hasPoint)return{error:"radius_m requires an address or coordinates."};
   const applied={};
   const f=await filtersFor(client,type,T,a,applied);if(f.error)return{error:f.error};
   let areaCql=null,area,pt=null,radius=null;
-  if(a.municipality){const m=await municipalityArea(client,a.municipality,assets);if(m.error)return{error:m.error};areaCql=m.cql;area=m.area}
+  if(a.municipality!=null){const m=await municipalityArea(client,a.municipality,assets);if(m.error)return{error:m.error};areaCql=m.cql;area=m.area}
   else if(hasPoint){
     const w=await resolveLocation(client,a);if(w.error)return{error:w.error};
     pt=w.loc;const coverage=await verifyDovCoverage(client,pt);if(coverage)return{...coverage,location:{latitude:pt.latitude,longitude:pt.longitude}};
