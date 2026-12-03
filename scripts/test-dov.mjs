@@ -54,6 +54,16 @@ for(const addr of ["Korenmarkt 10, 9000 Gent","Gent","Bruxelles"]){
   assert.equal(result.loc?.municipality,"Brussel");
 }
 
+// Competing location representations and partial coordinate pairs must fail before any geocoding.
+for(const [args,re] of [
+  [{address:"Grote Markt 1, 3000 Leuven",latitude:51.2194,longitude:4.4025},/only one location representation/],
+  [{latitude:50.879,longitude:4.701,x_lambert72:173358,y_lambert72:174387},/only one location representation/],
+  [{address:"Leuven",longitude:4.701},/both latitude and longitude/],
+  [{x_lambert72:173358},/both x_lambert72 and y_lambert72/]
+]){
+  const result=await _dov.resolveLocation({get:()=>assert.fail("invalid inputs must not reach upstream")},args);
+  assert.match(result.error,re);
+}
 // Record ids: only kind/permkey (or the DOV URI for it) pass, so nothing a caller sends reaches a URL or a CQL filter unchecked.
 assert.deepEqual(parseRecordId("boring/2021-183767"),{kind:"boring",key:"2021-183767"});
 assert.deepEqual(parseRecordId("https://www.dov.vlaanderen.be/data/filter/2019-108888.xml"),{kind:"filter",key:"2019-108888"});
@@ -223,7 +233,7 @@ assert.match((await searchSubsurface(makeDovClient({fetchImpl:fakeFetch}),{recor
 assert.equal((await _dov.verifyDovCoverage(makeDovClient({fetchImpl:fakeFetch}),{input:"address",x:173358.14,y:174387.29})),null,"valid Flemish building remains allowed");
 seen.length=0; // the following malformed-coordinate cases must be rejected without any upstream calls
 assert.match((await subsurfaceAtLocation(makeDovClient({fetchImpl:fakeFetch}),{latitude:48.85,longitude:2.35})).error,/outside Belgium/);
-assert.match((await subsurfaceAtLocation(makeDovClient({fetchImpl:fakeFetch}),{x_lambert72:"1 1)) OR (1=1",y_lambert72:5})).error,/Give an address/);
+assert.match((await subsurfaceAtLocation(makeDovClient({fetchImpl:fakeFetch}),{x_lambert72:"1 1)) OR (1=1",y_lambert72:5})).error,/Give both x_lambert72 and y_lambert72 as valid coordinates/);
 assert.equal(seen.length,0,"rejected inputs make no upstream request");
 seen.length=0;
 const brussels={latitude:50.8466,longitude:4.3528};

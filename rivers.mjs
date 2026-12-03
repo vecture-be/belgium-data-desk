@@ -335,7 +335,7 @@ export async function riverLevels(client,args,{assets}={}){
   const radius=Math.min(RIVER_LIMITS.radiusKm.max,Math.max(1,num(args?.radius_km)??RIVER_LIMITS.radiusKm.default));
   const limit=Math.min(RIVER_LIMITS.stations.max,Math.max(1,Math.round(num(args?.max_stations)??RIVER_LIMITS.stations.default)));
   const station=typeof args?.station==="string"?args.station.trim().slice(0,80):"",river=typeof args?.river==="string"?args.river.trim().slice(0,60):"";
-  const hasPlace=!!(args?.address||args?.latitude!=null||args?.x_lambert72!=null);
+  const hasPlace=!!(args?.address||args?.latitude!=null||args?.longitude!=null||args?.x_lambert72!=null||args?.y_lambert72!=null);
   if(!station&&!hasPlace&&!river)return{error:"Give an address or coordinates (for the nearest gauges), a station (name or number, e.g. 'Korbeek-Dijle', 'L08_097', 'Huy') or a river (e.g. 'Dijle', with an address to pick the stretch)."};
   // location first (the station layers do not depend on it, so they are read in parallel)
   const [where,...layers]=await Promise.all([hasPlace?resolveLocation(client,args,{area:"belgium"}):Promise.resolve(null),...ENABLED.map(k=>stationLayer(client,k))]);
@@ -349,12 +349,16 @@ export async function riverLevels(client,args,{assets}={}){
   const notFound=msg=>failed.length?{error:msg.replace(/\.$/,"")+" among the gauges that answered, but "+downWhy+", so try again in a minute.",services_not_answering:failed}:{error:msg};
   let pool=all.filter(s=>s.value!=null&&s.time&&ageH(s.time)<=FRESH_H);
   const retired=all.length-pool.length;
-  if(river){pool=gaugesForRiver(pool,river);if(!pool.length)return failed.length?notFound("No gauge reporting now has river '"+river+"'."):{error:"No gauge reporting now has river '"+river+"'. Use the published river name (e.g. 'Zeeschelde' rather than 'Schelde') or a station search."}}
+  if(river&&!station){pool=gaugesForRiver(pool,river);if(!pool.length)return failed.length?notFound("No gauge reporting now has river '"+river+"'."):{error:"No gauge reporting now has river '"+river+"'. Use the published river name (e.g. 'Zeeschelde' rather than 'Schelde') or a station search."}}
   let picked,mode;
   if(station){
-    const q=fold(station),exact=pool.filter(s=>fold(s.station_no)===q);
-    const byName=exact.length?exact:pool.filter(s=>fold(s.name).includes(q)||fold(s.municipality).includes(q));
-    if(!byName.length){const any=all.find(s=>fold(s.station_no)===q||fold(s.name).includes(q));
+    const q=fold(station),exact=all.filter(s=>fold(s.station_no)===q);
+    const matches=exact.length?exact:all.filter(s=>fold(s.name).includes(q)||fold(s.municipality).includes(q));
+    const onRiver=river?gaugesForRiver(matches,river):matches;
+    if(river&&matches.length&&!onRiver.length)
+      return{error:"Gauge '"+station+"' does not match river '"+river+"'. Published river(s): "+[...new Set(matches.map(s=>s.river).filter(Boolean))].join(", ")+"."};
+    const fresh=new Set(pool),byName=onRiver.filter(s=>fresh.has(s));
+    if(!byName.length){const any=onRiver[0];
       if(any)return{error:"Gauge "+any.name+" ("+any.station_no+") has not reported in the last "+FRESH_H+" hours (last value "+(utc(any.time)||"unknown")+")."};
       return failed.length?notFound("No gauge matches '"+station+"'")
         :{error:"No gauge matches '"+station+"'. Give the station name as the portals write it (e.g. 'Korbeek-Dijle', 'Werchter', 'Lier'), its number, or an address."}}
