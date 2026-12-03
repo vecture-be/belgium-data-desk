@@ -47,7 +47,8 @@ export async function realEstatePrices(client,args={},{assets}={}){
   if(!meta?.years?.length)return{error:"The Statbel real-estate metadata is unavailable."};
   if(args.rank_by&&args.rank_by!=="median_price")return{error:"rank_by must be median_price."};
   if(args.rank_by&&((Array.isArray(args.places)&&args.places.length)||(!Array.isArray(args.places)&&args.places)))return{error:"Use places for a comparison or rank_by with within for a ranking, not both."};
-  if(!args.rank_by&&args.within)return{error:"within requires rank_by; use places for a comparison."};
+  if(!args.rank_by&&args.within!=null)return{error:"within requires rank_by; use places for a comparison."};
+  if(!args.rank_by&&[args.order,args.limit,args.min_sales].some(v=>v!=null))return{error:"order, limit and min_sales require rank_by; use places for a comparison."};
   const types=args.type&&args.type!=="all"?[args.type]:["house","apartment"];
   if(args.type&&!["all",...Object.keys(TYPE_LABEL)].includes(args.type))return{error:"type must be all, house, h23, h4 or apartment."};
   const year=args.year!=null?Number(args.year):undefined;
