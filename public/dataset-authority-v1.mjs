@@ -8,6 +8,14 @@ export const AUTHORITY_VERSION="1";
 
 export const AUTHORITIES=[
   {
+    need:"French Community school establishment and site directory (FASE)",
+    when:[["fase"],["school","schools","ecole","ecoles","enseignement","education","etablissement","etablissements","annuaire","directory","scholen","onderwijs"]],
+    unless:["eter","correspondance","equivalence","universite","universities","superieur"],
+    ids:["harvest:open-data-wallonie-bruxelles:fwb-age-fichier-signaletique-des-etablissements-d-enseignement-de-la-federation-"],
+    why:"The Fédération Wallonie-Bruxelles publishes the FASE directory of geolocated school sites (implantations scolaires).",
+    caveat:"A school establishment can have several sites, so site rows are not necessarily distinct schools. Check the directory's reference year."
+  },
+  {
     need:"personal taxable income statistics",
     when:[["fiscal","fiscale","fiscaux","tax","taxable","belasting","belastbaar","imposable","impot"],["income","incomes","inkomen","inkomens","revenu","revenus","einkommen"]],
     unless:["cadastre","kadaster","cadastral","parcel","perceel","percelen","parcelles","vennootschap","corporate"],
@@ -24,6 +32,7 @@ export const AUTHORITIES=[
   },
   {
     need:"enterprise register (enterprise numbers)",
+    aliases:["banque carrefour des entreprises","crossroads bank for enterprises","kruispuntbank van ondernemingen"],
     when:[["enterprise","enterprises","company","companies","onderneming","ondernemingen","entreprise","entreprises","kbo","bce","crossroads","kruispuntbank","ondernemingsnummer","vkbo","vat","btw","tva","btwnummer"]],
     unless:["account","accounts","jaarrekening","jaarrekeningen","balance","bilan","comptes","survival","survivals","statistics","statistiek","statistieken","statistiques","declarations","aangiften"],
     ids:["curated:kbo-open-full-active","curated:kbo-open-delta","curated:vkbo-ogc"],

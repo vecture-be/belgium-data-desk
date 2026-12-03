@@ -305,5 +305,19 @@
     "best": "Fiscal statistics on income",
     "required_top1": "Fiscal statistics on income by municipality",
     "heldout": true
+  },
+  {
+    "q": "annuaire écoles FASE Fédération Wallonie Bruxelles",
+    "expect": "FASE",
+    "best": "Fichier signalétique des établissements",
+    "required_top1": "Fichier signalétique des établissements",
+    "heldout": true
+  },
+  {
+    "q": "FASE ETER table de correspondance",
+    "expect": "FASE",
+    "best": "correspondance",
+    "required_top1": "correspondance",
+    "heldout": true
   }
 ]
