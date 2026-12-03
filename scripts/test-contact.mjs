@@ -16,6 +16,13 @@ assert.equal(c.sent,false);assert.equal(c.channel,"email");assert.equal(c.contac
 assert.equal(c.draft.language,"nl");assert.match(c.draft.body,/^Beste,/);assert.match(c.draft.body,/Catalogus-id: national:d04b/);assert.match(c.draft.body,/- preview_dataset: TIMESTAMP_EXTRACT/);
 assert.ok(c.mailto.startsWith("mailto:opendata.veka@vlaanderen.be?subject="));assert.match(c.check_first,/preview_dataset/);
 assert.equal(contactPublisher(g,{issue:"stale",language:"fr"}).draft.language,"fr");
+const french={...g,geography:null,publisher:"Agence du Numérique",contact:{},languages:["fr"],landing_page:"https://www.odwb.be/explore/dataset/entreprises-adn/",files:[{format:"JSON",url:"https://www.odwb.be/api/records?limit=20"},{format:"CSV",url:"https://www.odwb.be/export.csv"}],analysis:{download:"https://www.odwb.be/export.csv"}};
+const draft=contactPublisher(french,{issue:"units",evidence:["preview_dataset returned the CSV unit column."]});
+assert.equal(draft.draft.language,"fr");assert.match(draft.draft.body,/Fichier: https:\/\/www\.odwb\.be\/export\.csv/);assert.doesNotMatch(draft.draft.body,/limit=20/);assert.equal(draft.sent,false);
+assert.equal(contactPublisher({...french,languages:[]},{issue:"question"}).draft.language,"fr");
+assert.equal(contactPublisher(french,{issue:"question",language:"en"}).draft.language,"en");
+assert.match(contactPublisher(french,{issue:"access",evidence:["Failed https://www.odwb.be/api/records?limit=20"]}).draft.body,/limit=20/);
+assert.doesNotMatch(contactPublisher(french,{issue:"question"}).draft.body,/Fichier:/,"do not imply a particular file was checked without evidence");
 // no declared address: no mailto, no guessed address, the web contact instead
 const noMail=contactPublisher({...g,contact:{email:"not an address",url:"https://example.be/contact"}},{issue:"question"});
 assert.equal(noMail.channel,"web");assert.equal(noMail.mailto,undefined);assert.equal(noMail.contact.email,null);assert.match(noMail.how_to_send,/example\.be\/contact/);
