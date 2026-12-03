@@ -277,7 +277,13 @@ export async function searchDatasets(reader,args){
   // A query word that no returned record matches (e.g. "batteries" in "solar panels photovoltaic batteries") is named, so the caller
   // does not read the results as covering it. Pinned sources are matched by need, not by word, so only scored results count here.
   const shownIdx=new Set(),shownIds=new Set(results.map(r=>r.id));for(const s of scored)if(shownIds.has(s.d.id))shownIdx.add(s.idx);
-  const absent=tokens.filter((t,i)=>![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!pinned.some(d=>{const words=new Set(tokenize(d.t+" "+d.s+" "+d.p,{cap:60}));return groups[i].some(w=>words.has(w))}));
+  const pinnedWords=new Set(pinned.flatMap(d=>tokenize(d.t+" "+d.s+" "+d.p,{cap:60})));
+  // A named authoritative register is a semantic match, even if its displayed
+  // title uses another language. Count only terms explicitly evidenced by the
+  // matched authority's vocabulary, not arbitrary unmatched query qualifiers.
+  const authorityWords=pinned.length?new Set(authority.when.flat()):new Set();
+  const authorityMatch=t=>[...authorityWords].some(w=>t===w||(t.length>=5&&w.length>=5&&(t.startsWith(w)||w.startsWith(t))));
+  const absent=tokens.filter((t,i)=>![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
   return{query:q,scope,candidates_considered:counts.size,
     ...(live?{related_tool:{name:live[1],why:live[2]}}:{}),
