@@ -52,8 +52,14 @@ assert.deepEqual(m.places[0].pop.series.find(r=>r[0]===2024),[2024,37210]);
 const rk=await S({rank_by:"income_per_inhabitant",within:"Limburg",limit:3});
 assert.equal(rk.within,"Provincie Limburg / Province de Limbourg");assert.equal(rk.municipalities_compared,Object.values(P.places).filter(p=>p.prov==="70000").length);
 assert.ok(rk.results[0].value>=rk.results[1].value);
-const has=(await S({places:["Hasselt"],topic:"income",with_context:false})).places[0].income;
+const has=(await S({places:["Hasselt"],topic:"income",income_year:2023,with_context:false})).places[0].income;
 assert.equal(has.average_net_taxable_income_per_inhabitant_eur,26226,"(2,127,572,222 + 221,885,020) / (80,828 + 8,757)");
+const latestIncome=await S({places:["Belgium","Hasselt"],topic:"income",with_context:false});
+assert.equal(latestIncome.places[0].income.income_year,2024);
+assert.equal(latestIncome.places[0].income.average_net_taxable_income_per_inhabitant_eur,24246);
+assert.equal(latestIncome.places[1].income.average_net_taxable_income_per_inhabitant_eur,27192);
+assert.equal(rk.reference,"income year 2024");
+assert.deepEqual(T.BE.income.find(r=>r[0]===2024),[2024,6856941,11825551,286717565381,65321680551]);
 for(const [bad,re] of [[{places:["Leuvn"]},/Did you mean: Leuven/],[{places:["Leuven"],year:2010},/available for 2019/],[{rank_by:"wealth"},/rank_by must be/],[{rank_by:"population",within:"Leuven"},/within must be/],[{topic:"weather"},/topic must be/]])
   assert.match((await S(bad)).error,re,JSON.stringify(bad));
 for(const [bad,re] of [
