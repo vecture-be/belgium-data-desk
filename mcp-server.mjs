@@ -282,6 +282,10 @@ export async function searchDatasets(reader,args){
   // title uses another language. Count only terms explicitly evidenced by the
   // matched authority's vocabulary, not arbitrary unmatched query qualifiers.
   const authorityWords=pinned.length?new Set(authority.when.flat()):new Set();
+  if(pinned.length){
+    const normalized=" "+norm(intentQuery).replace(/[^a-z0-9]+/g," ").trim()+" ";
+    for(const alias of authority.aliases||[])if(normalized.includes(" "+norm(alias).replace(/[^a-z0-9]+/g," ").trim()+" "))for(const t of tokenize(alias))authorityWords.add(t);
+  }
   const authorityMatch=t=>[...authorityWords].some(w=>t===w||(t.length>=5&&w.length>=5&&(t.startsWith(w)||w.startsWith(t))));
   const absent=tokens.filter((t,i)=>![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
