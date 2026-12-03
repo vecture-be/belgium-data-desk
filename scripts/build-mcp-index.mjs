@@ -103,7 +103,7 @@ export function toDocs(it,relay){
   const termsText=lic.id==="other"&&lic.raw&&!/^https?:\/\//i.test(lic.raw)&&lic.raw.length>60;
   const licLabel=termsText?"Publisher's own terms (see source)":lic.label||"";
   const light={id:it.id,t:clean(it.title),p:canonicalPublisher(it.provider),k:it.dataKind||"dataset",tp:(!it.curated&&it.topic==="environment"&&enviOverride(it))||it.topic||topicOf(it),f:formats,l:licLabel,lf:lic.family||"unknown",
-    u:validUpdated(it.dataProcessedAt)||validUpdated(it.updatedAt),tier:it.tier||"",sid:it.seriesId||"",s:cutText(desc,160),w:httpsLink(it.officialUrl||""),...(it.curated?{c:1}:{}),
+    u:validUpdated(it.dataProcessedAt)||validUpdated(it.updatedAt),tier:it.tier||"",sid:it.seriesId||"",s:cutText(desc,160),w:httpsLink(it.officialUrl||""),...(it.curated?{c:1}:{}),...(it.licenceConflict?{lc:1}:{}),...(it.licenseSuggestion?{ls:it.licenseSuggestion}:{}),
     // search filters: years the data covers (declared), languages, and access other than public
     ...(period?{y:period}:{}),...(it.languages?.length?{lg:it.languages.slice(0,4)}:{}),...(it.accessRights&&it.accessRights!=="PUBLIC"?{ar:it.accessRights}:{})};
   const seen=new Set();
@@ -146,7 +146,7 @@ export function catalogueNameFor(name,names){
 }
 /**
  * Hand-reviewed assets carry no licence of their own. Take it from a catalogue record of the SAME publisher that links the same page or file,
- * else from what that publisher states on nearly all its records (>= 90 % of >= 20 records). A record of another catalogue that happens to
+ * else retain what the publisher states on nearly all records (>= 90 % of >= 20 records) as a suggestion, not a licence. A record of another catalogue that happens to
  * link the page (a geo.be record of a Statbel table said "open-data") is not evidence of the publisher's licence.
  */
 export function inheritCuratedLicences(items){
@@ -166,12 +166,15 @@ export function inheritCuratedLicences(items){
     if(!x.curated||x.license)return x;
     const pub=catalogueNameFor(x.provider,names);
     const sameUrl=[x.officialUrl,...(x.distributions||[]).map(d=>d?.url)].map(key).filter(Boolean).flatMap(k=>byUrl.get(k)||[]);
-    const m=sameUrl.find(r=>pub&&r.provider===pub);
+    const matches=sameUrl.filter(r=>pub&&r.provider===pub);
+    const labels=new Set(matches.map(r=>normalizeLicense(r.licenseUri||r.license).label));
+    if(labels.size>1||matches.some(r=>r.licenceConflict))return{...x,licenceConflict:[...new Set(matches.flatMap(r=>r.licenceConflict||[(normalizeLicense(r.licenseUri||r.license).label||r.license)+" ("+r.id+")"]))]};
+    const m=matches[0];
     if(m)return{...x,license:m.license||"",licenseUri:m.licenseUri||"",licenseFamily:m.licenseFamily||"",licenseFrom:m.id};
     if(pub&&byPublisher.has(pub)){
       const [lab,recs]=[...byPublisher.get(pub)].sort((a,b)=>b[1].length-a[1].length)[0];
       const n=total.get(pub)||0;
-      if(recs.length>=20&&recs.length>=0.9*n){const r=recs[0];return{...x,license:r.license||lab,licenseUri:r.licenseUri||"",licenseFamily:r.licenseFamily||"",licenseFrom:"publisher:"+pub,licenseShare:Math.round(100*recs.length/n)}}
+      if(recs.length>=20&&recs.length>=0.9*n)return{...x,licenseSuggestion:{label:lab,publisher:pub,share_pct:Math.round(100*recs.length/n),records:recs.length,records_checked:n}};
     }
     return x;
   });
