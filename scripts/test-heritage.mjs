@@ -22,22 +22,26 @@ assert.equal(designationView({layer:"ps_bes_monument",p:{naam:"X",url:"javascrip
 // ---- a synthetic Mercator
 const json=o=>new Response(JSON.stringify(o),{headers:{"content-type":"application/json"}});
 const F=(layer,id,p)=>({type:"Feature",id:layer+"."+id,properties:p});
-function mercator({answer,downSecond=false}){
+function mercator({answer,downSecond=false,coverage="inside",downLegal=false}){
   const calls=[];
   return{calls,fetchImpl:async url=>{
     const u=new URL(url),p=Object.fromEntries(u.searchParams);calls.push(p);
+    if(u.pathname==="/VRBG2025/wfs"){
+      if(coverage==="down")return new Response("busy",{status:503});
+      return json({type:"FeatureCollection",features:coverage==="inside"?[{properties:{NISCODE:"31005"}}]:[]});
+    }
     assert.equal(u.pathname,"/raadpleegdienstenmercatorpubliek/wfs");
     const types=p.typeNames.match(/\(([^)]+)\)/g).map(s=>s.slice(1,-1)),cql=p.cql_filter.split(/;(?!POINT)/);   // EWKT "SRID=31370;POINT" carries a ; of its own
     assert.equal(types.length,cql.length,"one filter per layer");
     assert.equal(p.propertyName.match(/\(/g).length,types.length,"one property list per layer");
     for(const c of cql)assert.match(c,/SRID=31370;POINT\(\d+\.\d\d \d+\.\d\d\)/,"the point carries its SRID (layers are in Lambert 72 and 2008)");
-    if(types.includes("ps:ps_bes_monument")&&types.includes("ps:ps_vast_be"))return json({type:"FeatureCollection",features:answer.legal});
+    if(types.includes("ps:ps_bes_monument")&&types.includes("ps:ps_vast_be"))return downLegal?new Response("busy",{status:503}):json({type:"FeatureCollection",features:answer.legal});
     if(downSecond)return new Response("busy",{status:503});
     assert.match(cql[0],/^DWITHIN\(geom,SRID=31370;POINT\([^)]+\),15,meters\)$/);
     return json({type:"FeatureCollection",features:answer.extra});
   }};
 }
-const run=async(answer,opts={},args={latitude:51.2087,longitude:3.2246})=>{const m=mercator({answer,...opts});const client=makeDovClient({fetchImpl:m.fetchImpl,hosts:HERITAGE_HOSTS,maxRequests:6});
+const run=async(answer,opts={},args={latitude:51.2087,longitude:3.2246})=>{const m=mercator({answer,...opts});const client=makeDovClient({fetchImpl:m.fetchImpl,hosts:[...HERITAGE_HOSTS,"geo.api.vlaanderen.be"],maxRequests:6});
   const out=await heritageAtLocation(client,args,{});return{out,calls:m.calls,used:client.used}};
 
 // Bruges' Markt: protected monument + townscape + fixed inventory + archaeology zone + UNESCO; one monument nearby, one duplicate row
@@ -53,7 +57,7 @@ const MARKT={legal:[
   F("ps_bes_monument",1,{aanduid_id:11464,naam:"Neogotisch administratiegebouw"}),F("ps_bes_monument",2,{aanduid_id:999,naam:"Provinciaal Hof"})]};
 let {out,calls,used}=await run(MARKT);
 assert.deepEqual(checkAnswer(out),[]);
-assert.equal(calls.length,2,"all legal layers in one request, the rest in a second");assert.ok(used<=6);
+assert.equal(calls.length,3,"one boundary check, then all legal layers in one request and the rest in a second");assert.ok(used<=6);
 assert.deepEqual(out.designations.map(d=>d.kind),["protected_monument","protected_townscape","unesco_core","fixed_built_heritage","fixed_archaeological_zone"],"strongest first, duplicates folded");
 assert.equal(out.protected,true);assert.equal(out.legal_effects,true);
 assert.match(out.designations[0].means,/^Legally protected/);
@@ -75,7 +79,9 @@ assert.match(out.key_facts.join(" "),/no archaeology is expected, so no archaeol
 ({out}=await run({legal:[],extra:[F("lu_wet_bk_el_pub",1,{erfgoed_id:5,naam:"Burgerhuis"})]}));
 assert.equal(out.protected,false);assert.equal(out.legal_effects,false);
 assert.match(out.key_facts[0],/is not in any protected or fixed heritage designation/);
-assert.match(out.key_facts.join(" "),/scientific inventory of built heritage \('Burgerhuis'\): recorded for its heritage value, without legal effect/);
+assert.match(out.key_facts.join(" "),/Scientific inventory of built heritage within 15 m \(e.g. 'Burgerhuis'\): recorded for its heritage value, without legal effect/);
+assert.match(out.scientific_inventory_note,/not an exact intersection test/);
+assert.doesNotMatch(out.key_facts.join(" "),/On the scientific inventory/);
 
 // the second request fails: the legal answer stands, the gap is named
 ({out}=await run(MARKT,{downSecond:true}));
@@ -83,11 +89,16 @@ assert.equal(out.complete,false);assert.equal(out.designations.length,5);
 assert.match(out.key_facts.join(" "),/Not checked: the scientific inventory/);
 
 // the first request fails: no answer that could read as "not heritage"
-{const client=makeDovClient({fetchImpl:async()=>new Response("busy",{status:503}),hosts:HERITAGE_HOSTS,maxRequests:6});
- const o=await heritageAtLocation(client,{latitude:51.2087,longitude:3.2246},{});assert.match(o.error,/did not answer.*try again in a minute/);}
+{const {out:o}=await run(MARKT,{downLegal:true});assert.match(o.error,/did not answer.*try again in a minute/);}
+for(const coverage of ["outside","down"]){
+ const {out:o,calls:requests}=await run(MARKT,{coverage},{latitude:51.35,longitude:2.9});
+ assert.match(o.error,coverage==="outside"?/outside the Flemish Region/:/boundary could not be checked/);
+ assert.equal(requests.length,1,"do not query Mercator when coverage is unverified");
+ assert.equal(o.protected,undefined);
+}
 
 // outside the Flemish box
-{const client=makeDovClient({fetchImpl:async()=>{throw new Error("no call expected")},hosts:HERITAGE_HOSTS,maxRequests:6});
+{const client=makeDovClient({fetchImpl:async()=>{throw new Error("no call expected")},hosts:[...HERITAGE_HOSTS,"geo.api.vlaanderen.be"],maxRequests:6});
  const o=await heritageAtLocation(client,{latitude:50.4669,longitude:4.8675},{});assert.match(o.error,/outside the Flemish Region/);}
 
 console.log("heritage: all tests passed");
