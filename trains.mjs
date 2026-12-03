@@ -372,7 +372,9 @@ export async function trainPunctuality(client,args){
   const station=typeof args?.station==="string"?args.station.trim().slice(0,80):"";
   const from=typeof args?.from_station==="string"?args.from_station.trim().slice(0,80):"",to=typeof args?.to_station==="string"?args.to_station.trim().slice(0,80):"";
   if(!!from!==!!to)return{error:"Give both from_station and to_station for trains between two stations (e.g. 'Leuven' and 'Brussel-Centraal')."};
-  const hasPlace=!!(args?.address||args?.latitude!=null||args?.x_lambert72!=null);
+  const hasPlace=!!(args?.address||args?.latitude!=null||args?.longitude!=null||args?.x_lambert72!=null||args?.y_lambert72!=null);
+  if([!!from,!!tn,!!ic,!!station,hasPlace].filter(Boolean).length>1)return{error:"Choose one mode: station, location, train_number, ic_line, or from_station/to_station."};
+  if(month&&(from||tn))return{error:"month is supported for national, station and IC-line statistics only; individual train and journey data are for yesterday."};
   let out,mode,loc=null;
   if(from&&to){mode="journey";out=await journeyAnswer(client,from,to)}
   else if(tn){mode="train";out=await trainAnswer(client,tn);

@@ -26,30 +26,38 @@ function latestHalf(a,type){const h=a?.half?.[type]?.at(-1);return h?clean({peri
 
 async function rank(P,assets,{within="Belgium",type="house",order="highest",limit=10,year,min_sales=MIN_SALES}){
   const area=resolvePlace(P,within,{preferArea:true});if(area.error)return{error:area.error};
+  if(!["country","region","province"].includes(area.type))return{error:"within must be Belgium, a region or a province."};
   const nis=Object.entries(P.data.places).filter(([,p])=>area.type==="country"||(area.type==="region"?p.region===area.key:p.prov===area.key)).map(([k])=>k);
   const shards=new Set(nis.map(k=>P.data.places[k].prov||P.data.places[k].region)),data={};
-  for(const s of shards)Object.assign(data,await assets.json("/statbel/immo-m-"+s+"-v1.json")||{});
-  const rows=nis.map(k=>({k,f:figures(data[k],type,year)})).filter(x=>x.f?.median_eur&&x.f.sales>=min_sales);
+  for(const s of shards){const shard=await assets.json("/statbel/immo-m-"+s+"-v1.json");if(!shard)return{error:"A required Statbel municipal table is unavailable; ranking cannot be completed."};Object.assign(data,shard)}
+  const candidates=nis.map(k=>({k,f:figures(data[k],type,year)}));
+  const rows=candidates.filter(x=>x.f?.median_eur!=null&&x.f.sales>=min_sales);
+  const low=candidates.filter(x=>x.f?.sales!=null&&x.f.sales<min_sales).length;
+  const unavailable=nis.length-rows.length-low;
   rows.sort((a,b)=>order==="lowest"?a.f.median_eur-b.f.median_eur:b.f.median_eur-a.f.median_eur);
-  const skipped=nis.length-rows.length,y=rows[0]?.f.year;
+  const skipped=nis.length-rows.length,y=year;
   const top=rows.slice(0,Math.min(25,Math.max(1,limit))).map((x,i)=>clean({rank:i+1,municipality:label(P,{type:"municipality",key:x.k}),nis_code:x.k,median_eur:x.f.median_eur,sales:x.f.sales,median_change_5y_pct:x.f.median_change_5y_pct}));
   return{within:label(P,area),type:TYPE_LABEL[type],year:y,order:order==="lowest"?"lowest first":"highest first",municipalities_compared:rows.length,
-    ...(skipped?{left_out:skipped+(skipped===1?" municipality":" municipalities")+" with fewer than "+min_sales+" "+TYPE_LABEL[type]+" sold in "+y+" (a median of so few sales is not comparable)"}:{}),ranking:top};
+    ...(skipped?{left_out:skipped+" municipalities in "+y+": "+low+" below "+min_sales+" sales; "+unavailable+" without a published median or sales count",excluded_low_sales:low,excluded_unavailable:unavailable}:{}),ranking:top};
 }
 
 export async function realEstatePrices(client,args={},{assets}={}){
   const P=await places(assets);if(!P)return{error:"The Statbel tables could not be read; try again shortly."};
   const meta=(await assets.json("/statbel/immo-areas-v1.json"))?.meta;
+  if(!meta?.years?.length)return{error:"The Statbel real-estate metadata is unavailable."};
+  if(args.rank_by&&args.rank_by!=="median_price")return{error:"rank_by must be median_price."};
+  if(args.rank_by&&((Array.isArray(args.places)&&args.places.length)||(!Array.isArray(args.places)&&args.places)))return{error:"Use places for a comparison or rank_by with within for a ranking, not both."};
+  if(!args.rank_by&&args.within)return{error:"within requires rank_by; use places for a comparison."};
   const types=args.type&&args.type!=="all"?[args.type]:["house","apartment"];
   if(args.type&&!["all",...Object.keys(TYPE_LABEL)].includes(args.type))return{error:"type must be all, house, h23, h4 or apartment."};
   const year=args.year!=null?Number(args.year):undefined;
-  if(year!==undefined&&(year<meta.years[0]||year>meta.years[1]))return{error:"year must be between "+meta.years[0]+" and "+meta.years[1]+"."};
+  if(year!==undefined&&(!Number.isInteger(year)||year<meta.years[0]||year>meta.years[1]))return{error:"year must be between "+meta.years[0]+" and "+meta.years[1]+"."};
   const prov=provenance(meta);
   if(args.rank_by==="median_price"){
-    const r=await rank(P,assets,{within:args.within||"Belgium",type:types[0],order:args.order,limit:args.limit??10,year,min_sales:args.min_sales??MIN_SALES});if(r.error)return r;
+    const r=await rank(P,assets,{within:args.within||"Belgium",type:types[0],order:args.order,limit:args.limit??10,year:year??meta.years[1],min_sales:args.min_sales??MIN_SALES});if(r.error)return r;
     const first=r.ranking[0];
-    return clean({key_facts:[first?(r.order==="lowest first"?"Lowest":"Highest")+" median price for "+r.type+" in "+r.within+" in "+r.year+": "+first.municipality+", "+eur(first.median_eur)+" ("+salesWord(first.sales)+").":"No municipality in "+r.within+" had enough sales to rank.",
-      ...(r.left_out?["Left out: "+r.left_out+"."]:[])],...r,definitions:DEF,provenance:prov});
+    return {...clean({key_facts:[first?(r.order==="lowest first"?"Lowest":"Highest")+" median price for "+r.type+" in "+r.within+" in "+r.year+": "+first.municipality+", "+eur(first.median_eur)+" ("+salesWord(first.sales)+").":"No municipality in "+r.within+" had an eligible published median for "+r.year+".",
+      ...(r.left_out?["Left out: "+r.left_out+"."]:[])],...r,definitions:DEF,provenance:prov}),ranking:r.ranking};
   }
   const names=(Array.isArray(args.places)?args.places:args.places?[args.places]:["Belgium"]).slice(0,6);
   const out=[],facts=[],seen=new Set();

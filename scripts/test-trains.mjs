@@ -174,6 +174,11 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   assert.equal(out.outbound.trains_list[0].on_time,false);assert.equal(out.outbound.trains_list[1].on_time,true);
 }
 { // journey inputs
+  assert.match((await run({station:"Gent-Sint-Pieters",address:"Grote Markt 1, 3000 Leuven"})).error,/Choose one mode/);
+  assert.match((await run({longitude:4.4025})).error,/both latitude and longitude/);
+  assert.match((await run({from_station:"Leuven",to_station:"Groot",month:"2025-01"})).error,/yesterday/);
+  assert.match((await run({train_number:"2112",month:"2025-01"})).error,/yesterday/);
+
   assert.match((await run({from_station:"Leuven"})).error,/both from_station and to_station/);
   assert.match((await run({from_station:"Leuven",to_station:"Louvain"})).error,/the same station \(Leuven\)/);
   assert.match((await run({from_station:"Leuven",to_station:"Atlantis"})).error,/^to_station: No passenger station called 'Atlantis'/);
