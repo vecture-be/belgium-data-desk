@@ -1,7 +1,7 @@
 // Offline tests for the DOV subsurface tools (dov.mjs): coordinates, id parsing, XML layers, upstream guards and the two tool answers,
 // against recorded-shape fixtures. scripts/live-dov.mjs runs the same questions against the real services.
 import assert from "node:assert/strict";
-import { _dov, columnFromBands, getSubsurfaceRecord, isbt, makeDovClient, operatorName, parseRecordId, sbtClass, subsurfaceAtLocation, summariseLevels, wgs84ToLambert72, xmlLayers } from "../dov.mjs";
+import { _dov, columnFromBands, getSubsurfaceRecord, isbt, makeDovClient, operatorName, recordFacts, parseRecordId, sbtClass, subsurfaceAtLocation, summariseLevels, wgs84ToLambert72, xmlLayers } from "../dov.mjs";
 import { searchSubsurface, isDate, fullDate } from "../dov-search.mjs";
 import { handleMcp } from "../mcp-server.mjs";
 
@@ -265,6 +265,23 @@ assert.equal(ws.searchParams.get("cql_filter"),"gekoppeld_aan='|filter:1978-0063
 assert.equal(f.regime,"freatisch");assert.equal(f.water_levels.latest.level_m_taw,25.43);assert.equal(f.reference_point.height_m_taw,30.12);
 assert.match((await getSubsurfaceRecord(makeDovClient({fetchImpl:fakeFetch}),{id:"boring/2000-999999"})).error,/No public DOV borehole/);
 assert.match((await getSubsurfaceRecord(makeDovClient({fetchImpl:fakeFetch}),{id:"https://evil.example/x"})).error,/Pass an id/);
+
+// HTTP 200 without a feature or export record is not evidence of existence.
+const emptyExport=async url=>new Response(JSON.stringify(new URL(url).pathname.includes("/geoserver/wfs")?{type:"FeatureCollection",features:[]}:{}));
+for(const [id,re] of [["filter/0000-000000",/No public DOV groundwater screen/],["sondering/0000-000000",/No public DOV cone penetration test/]]){
+  assert.match((await getSubsurfaceRecord(makeDovClient({fetchImpl:emptyExport}),{id})).error,re);
+  assert.match((await getSubsurfaceRecord(makeDovClient({fetchImpl:async()=>new Response("",{status:503})}),{id})).error,/could not verify/);
+}
+const metadataOnly=async url=>{
+  const u=new URL(url),layer=u.searchParams.get("typeNames");
+  return new Response(JSON.stringify(u.pathname.includes("/geoserver/wfs")?{type:"FeatureCollection",features:layer==="gw_meetnetten:grondwaterlocaties"?[{properties:{GW_ID:"known",filternummer:"1"}}]:[]} : {}));
+};
+const noLevels=await getSubsurfaceRecord(makeDovClient({fetchImpl:metadataOnly}),{id:"filter/1978-006372"});
+assert.equal(noLevels.well,"known");assert.match(noLevels.key_facts[0],/no water-level measurements returned/);
+const nitrateFacts=values=>recordFacts({id:"filter/test",kind:"groundwater screen",groundwater_quality:{trends:{"Nitraat (NO3)":{values}}}}).join(" ");
+assert.match(nitrateFacts([{date:"2026-01-01",value:5,below_detection_limit:true}]),/Nitrate <5 mg\/l.*no quantified concentration/);
+assert.match(nitrateFacts([{date:"2026-01-01",value:10},{date:"2026-02-01",value:100,below_detection_limit:true}]),/indeterminate.*highest quantified concentration 10 mg\/l/);
+assert.match(nitrateFacts([{date:"2026-01-01",value:50}]),/at the 50 mg\/l standard/);
 
 // ---------- upstream guards ----------
 const c=makeDovClient({fetchImpl:fakeFetch});
