@@ -208,13 +208,15 @@ async function labour(client){
   if(r.error)return{error:"be.STAT could not be read: "+r.error};
   const facts=(r.json?.facts||[]).filter(f=>f.Gender==null);
   const qkey=q=>{const m=String(q).match(/^(\d)\w* quarter (\d{4})/);return m?Number(m[2])*10+Number(m[1]):0};
-  const quarters=[...new Set(facts.map(f=>f.Quarter))].sort((a,b)=>qkey(a)-qkey(b));
+  const quarters=[...new Set(facts.map(f=>f.Quarter).filter(q=>qkey(q)>0))].sort((a,b)=>qkey(a)-qkey(b));
+  if(!quarters.length)return{error:"be.STAT returned no quarterly Labour Force Survey observations."};
+  const rate=v=>{const n=num(v);return n!=null&&n>=0&&n<=1?round(100*n,1):null};
   const name=f=>f.Region||"Belgium";
   const latest=quarters.at(-1);
-  const rows=facts.filter(f=>f.Quarter===latest).map(f=>({area:name(f),employment_rate_pct:round(100*f["Employment rate"],1),unemployment_rate_pct:round(100*f["Unemployment rate"],1),activity_rate_pct:round(100*f["Activity rate"],1)}));
-  const trend=facts.map(f=>({area:name(f),quarter:f.Quarter,unemployment_rate_pct:round(100*f["Unemployment rate"],1)})).sort((a,b)=>a.area.localeCompare(b.area)||qkey(a.quarter)-qkey(b.quarter));
+  const rows=facts.filter(f=>f.Quarter===latest).map(f=>({area:name(f),employment_rate_pct:rate(f["Employment rate"]),unemployment_rate_pct:rate(f["Unemployment rate"]),activity_rate_pct:rate(f["Activity rate"])}));
+  const trend=facts.map(f=>({area:name(f),quarter:f.Quarter,unemployment_rate_pct:rate(f["Unemployment rate"])})).filter(x=>qkey(x.quarter)>0&&x.unemployment_rate_pct!=null).sort((a,b)=>a.area.localeCompare(b.area)||qkey(a.quarter)-qkey(b.quarter));
   return{latest_quarter:latest,by_area:rows.sort((a,b)=>a.area.localeCompare(b.area)),unemployment_trend:trend,
-    definition:"Labour Force Survey (ILO definitions), as published by Statbel: employment rate of people aged 20–64, unemployment rate of the labour force aged 15–74, activity rate of people aged 15–64 (Statbel's standard indicators). These differ from registered jobseekers (VDAB, Le Forem, Actiris) and RVA/ONEM benefit counts."};
+    age_group:"15–64",definition:"This be.STAT quarterly view reports the employment, unemployment and activity rates for ages 15–64. Employment and activity use the working-age population as denominator; unemployment uses the labour force. The separate headline employment rate for ages 20–64 in Statbel news releases is not this series. These differ from registered jobseekers (VDAB, Le Forem, Actiris) and RVA/ONEM benefit counts."};
 }
 
 /** NIS code or municipality name -> identifiers and headline figures, for other tools' answers. Null when unknown. */
@@ -272,8 +274,9 @@ export async function belgianStatistics(client,args,{assets}={}){
     const selected=requested.length?l.by_area.filter(x=>wanted.has(x.area)):l.by_area;
     if(!selected.length)return{error:"Requested region is not present in Statbel's latest Labour Force Survey table."};
     const be=selected.find(x=>x.area==="Belgium");
-    const facts=requested.length?selected.map(x=>x.area+": unemployment "+x.unemployment_rate_pct+" %, employment rate "+x.employment_rate_pct+" % in the "+l.latest_quarter+"."):
-      [(be?"Belgium: unemployment "+be.unemployment_rate_pct+" %, employment rate "+be.employment_rate_pct+" % in the "+l.latest_quarter+"; ":"")+selected.filter(x=>x.area!=="Belgium").map(x=>x.area+" "+x.unemployment_rate_pct+" %").join(", ")+" unemployment."];
+    const showRate=v=>v==null?"not published":v+" %";
+    const facts=(requested.length||!be?selected:[be]).map(x=>x.area+": unemployment "+showRate(x.unemployment_rate_pct)+", employment rate "+showRate(x.employment_rate_pct)+" in the "+l.latest_quarter+" (ages 15–64).");
+    if(!requested.length&&be&&selected.length>1)facts.push("Regional unemployment (ages 15–64): "+selected.filter(x=>x.area!=="Belgium").map(x=>x.area+" "+showRate(x.unemployment_rate_pct)).join(", ")+".");
     return clean({key_facts:facts,topic,...l,by_area:selected,
       unemployment_trend:requested.length?l.unemployment_trend.filter(x=>wanted.has(x.area)):l.unemployment_trend,
       geography:"ILO Labour Force Survey rates are published at Belgium and region level, not municipality or province level.",provenance:provenance(["labour"])})}
