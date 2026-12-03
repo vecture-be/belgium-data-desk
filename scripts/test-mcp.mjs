@@ -240,20 +240,27 @@ assert.equal(authoritiesFor(["nitraat","oppervlaktewater","landbouwgebied"]).len
 assert.equal(authoritiesFor(["nitrates","eaux","surface","agricole"]).length,0,"the same source-selection guard applies in French");
 assert.equal(authoritiesFor(["landbouwgebruikspercelen"])[0].need,"agricultural parcels","parcel searches still pin the agricultural register");
 assert.equal(authoritiesFor(["bike"]).length,0,"two-part needs need both parts");
+assert.match(authoritiesFor(["annuaire","ecoles","fase"])[0].need,/FASE/);
+assert.ok(!authoritiesFor(["fase","eter","correspondance"]).some(a=>a.need.includes("FASE")));
 assert.equal(authoritiesFor(["energy"]).length,0,"one word cannot satisfy both groups of a two-part need");
-for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length,a.need);for(const id of a.ids)assert.match(id,/^curated:/,a.need)}
+for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length,a.need);for(const id of a.ids)assert.match(id,/^(curated|harvest):/,a.need)}
 {
   const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
   const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
   const pinItems=[
     {id:"curated:statbel-pop-residence-2026",title:"Population by place of residence",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,tier:"download",distributions:[d("CSV","https://statbel.example/r.csv")]},
-    {id:"national:p1",title:"City population by municipality and district",provider:"City of Somewhere",description:"population municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",tier:"ready",distributions:[d("CSV","https://city.example/p.csv")]}
+    {id:"national:p1",title:"City population by municipality and district",provider:"City of Somewhere",description:"population municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",tier:"ready",distributions:[d("CSV","https://city.example/p.csv")]},
+    {id:"curated:kbo-open-full-active",title:"Complete active-entity Open Data file",provider:"FPS Economy",dataKind:"dataset",topic:"economy",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:2,ranges:pb.ranges,pins:{"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active")}});
   const call=mcpCall(dirEnv(pdir));
   const ps=(await call("search_datasets",{query:"population by municipality"})).structuredContent;
   assert.equal(ps.results[0].id,"curated:statbel-pop-residence-2026");assert.equal(ps.results[0].authoritative_source,true);
+  const kbo=(await call("search_datasets",{query:"banque carrefour des entreprises"})).structuredContent;
+  assert.equal(kbo.results[0].id,"curated:kbo-open-full-active");assert.ok(!kbo.words_not_matched?.includes("carrefour"));
+  const qual=(await call("search_datasets",{query:"entreprises chocolat"})).structuredContent;
+  assert.ok(qual.words_not_matched?.includes("chocolat"),"unverified qualifiers remain unmatched");
   assert.match(ps.guidance.authoritative_source,/Statbel/);assert.match(ps.guidance.caveat,/2025/);
   assert.equal(ps.results.filter(r=>r.id==="curated:statbel-pop-residence-2026").length,1,"a pinned record is not repeated");
   assert.equal((await call("search_datasets",{query:"population by municipality",scope:"maps"})).structuredContent.guidance,undefined,"no pinning outside dataset scope");
