@@ -113,7 +113,7 @@ async function alaroAt(client,lat,lon,t){
   // values come back without layer names, one feature per layer in request order: trusted only when the count matches
   if(f.length!==LAYERS.length)return{error:"KMI answered "+f.length+" values for "+LAYERS.length+" forecast fields"};
   const v=f.map(x=>num(Object.values(x.properties||{})[0]));
-  return{t,tK:v[0],tmaxK:v[1],tminK:v[2],acc:v[3],u:v[4],w:v[5],gu:v[6],gv:v[7],cloud:v[8],rh:v[9],snow:(v[10]??0)+(v[11]??0)};
+  return{t,tK:v[0],tmaxK:v[1],tminK:v[2],acc:v[3],u:v[4],w:v[5],gu:v[6],gv:v[7],cloud:v[8],rh:v[9],snow:v[10]!=null&&v[11]!=null?v[10]+v[11]:null};
 }
 /** At most n requests at a time: KMI's server refuses connections from a client that opens many at once. */
 async function inBatches(items,n,fn){const out=[];for(let i=0;i<items.length;i+=n)out.push(...await Promise.all(items.slice(i,i+n).map(fn)));return out}
@@ -121,13 +121,34 @@ const C=k=>k==null||k<150||k>350?null:k-273.15;
 const speed=(u,v)=>u==null||v==null?null:Math.hypot(u,v);
 const fromDeg=(u,v)=>u==null||v==null||(u===0&&v===0)?null:(270-Math.atan2(v,u)*180/Math.PI+360)%360;
 
-function summarise(steps,from,to){
-  const s=steps.filter(x=>x.t>from&&x.t<=to);if(!s.length)return null;
-  const temps=s.flatMap(x=>[x.temp_c,x.hour_max_c,x.hour_min_c]).filter(v=>v!=null);
-  const rain=s.reduce((n,x)=>n+(x.precip_mm??0),0),snow=s.reduce((n,x)=>n+(x.snow_mm??0),0),gust=Math.max(...s.map(x=>x.gust_kmh??0));
-  return clean({from_utc:iso(from),to_utc:iso(to),temp_min_c:temps.length?round(Math.min(...temps),1):null,temp_max_c:temps.length?round(Math.max(...temps),1):null,
-    precip_mm:round(rain,1),snow_water_mm:snow>=0.1?round(snow,1):null,max_gust_kmh:gust||null,complete:s.at(-1).t>=to?null:false});
+// A difference of cumulative values covers the actual interval between the
+// two readings, not necessarily one nominal sample step. Never allocate an
+// interval that straddles a summary boundary or treat a missing value as zero.
+function accumulationCoverage(steps,from,to,field){
+  let hours=0,total=0;
+  for(const x of steps){
+    const start=Date.parse(x.precip_since_utc);
+    if(start>=from&&x.t<=to&&x.t>start&&Number.isFinite(x[field])){
+      hours+=(x.t-start)/HOUR_MS;total+=x[field];
+    }
+  }
+  return{hours,total:hours?round(total,1):null,complete:hours===(to-from)/HOUR_MS};
 }
+function summarise(steps,from,to,expectedSamples){
+  const s=steps.filter(x=>x.t>from&&x.t<=to);if(!s.length)return null;
+  const temps=s.flatMap(x=>[x.temp_c,x.hour_max_c,x.hour_min_c]).filter(Number.isFinite);
+  const tempSamples=s.filter(x=>[x.temp_c,x.hour_max_c,x.hour_min_c].some(Number.isFinite)).length;
+  const rain=accumulationCoverage(s,from,to,"precip_mm"),snow=accumulationCoverage(s,from,to,"snow_mm"),gust=Math.max(...s.map(x=>x.gust_kmh??0));
+  return clean({from_utc:iso(from),to_utc:iso(to),temp_min_c:temps.length?round(Math.min(...temps),1):null,temp_max_c:temps.length?round(Math.max(...temps),1):null,
+    forecast_samples:s.length,expected_samples:expectedSamples,temperature_samples:tempSamples,
+    precip_mm:rain.complete?rain.total:null,precip_available_mm:rain.complete?null:rain.total,
+    precip_coverage_hours:rain.hours,precip_complete:rain.complete,
+    snow_water_mm:snow.complete&&snow.total>=0.1?snow.total:null,snow_coverage_hours:snow.hours,
+    max_gust_kmh:gust||null,complete:tempSamples===expectedSamples&&rain.complete?null:false});
+}
+const temperatureFact=s=>s.temp_min_c!=null&&s.temp_max_c!=null?s.temp_min_c+" to "+s.temp_max_c+" °C":"temperature unavailable";
+const rainFact=s=>s.precip_complete?s.precip_mm+" mm of precipitation":
+  s.precip_coverage_hours?s.precip_available_mm+" mm of precipitation over "+s.precip_coverage_hours+" of 24 h (full-window total unavailable)":"precipitation unavailable";
 
 export async function weather(client,args,{assets}={}){
   const w=await resolveLocation(client,args,{area:"belgium"});if(w.error)return{error:w.error,...(w.location?{location:w.location}:{})};
@@ -152,15 +173,16 @@ export async function weather(client,args,{assets}={}){
   // ---- observed now and last 24 h at the nearest synoptic station that reports
   let station=null,now_=null,last24=null;
   for(const s of synNear){
-    const rows=(obs.rows||[]).filter(r=>r.code===s.code).map(r=>({...r,t:Date.parse(r.timestamp)})).sort((a,b)=>a.t-b.t);
-    const latest=[...rows].reverse().find(r=>r.temp!=null);
+    const rows=(obs.rows||[]).filter(r=>r.code===s.code).map(r=>({...r,t:Date.parse(r.timestamp)})).filter(r=>Number.isFinite(r.t)&&r.t<=now).sort((a,b)=>a.t-b.t);
+    const latest=[...rows].reverse().find(r=>num(r.temp)!=null);
     if(!latest||now-latest.t>3*HOUR_MS)continue;
     station=s;
     const ms=r=>r.wind_speed==null?null:r.wind_speed_unit===3||r.wind_speed_unit===4?r.wind_speed*0.514444:r.wind_speed;  // knots -> m/s
     now_=clean({time_utc:iso(latest.t),time_local:local(latest.t),temp_c:round(latest.temp,1),humidity_pct:round(latest.humidity_relative,0),
       wind_kmh:kmh(ms(latest)),wind_from:compass(latest.wind_direction),wind_direction_deg:round(latest.wind_direction,0),gust_kmh:latest.wind_peak_speed!=null?kmh(latest.wind_peak_speed):null,
       pressure_hpa_sea_level:round(latest.pressure,1),cloud_cover_oktas:latest.cloudiness,sky:OKTAS(latest.cloudiness),age_minutes:Math.round((now-latest.t)/60000)});
-    const day=rows.filter(r=>r.t>latest.t-24*HOUR_MS&&r.temp!=null);
+    const day=rows.filter(r=>r.t>latest.t-24*HOUR_MS&&num(r.temp)!=null);
+    const tempHours=new Set(day.map(r=>Math.floor(r.t/HOUR_MS))).size;
     // precipitation: non-overlapping reported periods ending at the latest report, adding up to exactly 24 h
     // (Belgian stations send 12-hour totals at 06 and 18 UTC and 6-hour totals at 00 and 12 UTC, so a 24-hour window usually ends at
     // 06 or 18 UTC: the newest end point that adds up is used)
@@ -172,14 +194,28 @@ export async function weather(client,args,{assets}={}){
       if(ok){total=round(sum,1);end=last.t;break}
     }
     last24=clean({temp_min_c:day.length?round(Math.min(...day.map(r=>r.temp)),1):null,temp_max_c:day.length?round(Math.max(...day.map(r=>r.temp)),1):null,
-      basis:"hourly readings",precip_mm:total,precip_period:end?"24 h to "+local(end)+" Brussels time":null,max_gust_kmh:Math.max(0,...day.map(r=>r.wind_peak_speed??0))?kmh(Math.max(...day.map(r=>r.wind_peak_speed??0))):null});
+      basis:"hourly readings",temperature_samples:tempHours,expected_hourly_samples:24,temperature_complete:tempHours===24,precip_mm:total,precip_period:end?"24 h to "+local(end)+" Brussels time":null,max_gust_kmh:Math.max(0,...day.map(r=>r.wind_peak_speed??0))?kmh(Math.max(...day.map(r=>r.wind_peak_speed??0))):null});
     break;
   }
   // ---- last 7 days at the nearest automatic weather station (daily rows dated by their day; values summed/extremes of 10-min data)
-  const days=(daily?.rows||[]).map(r=>({...r,date:String(r.timestamp).slice(0,10)})).filter(r=>r.date<new Date(now).toISOString().slice(0,10)).sort((a,b)=>a.date<b.date?-1:1).slice(-7);
+  const firstDate=new Date(now-7*DAY*1000).toISOString().slice(0,10),lastDate=new Date(now-DAY*1000).toISOString().slice(0,10);
+  const byDate=new Map(),conflicts=new Set(),dailyValues=r=>JSON.stringify([r.precip_quantity,r.temp_max,r.temp_min,r.sun_duration,r.wind_gusts_speed]);
+  for(const r of daily?.rows||[]){
+    const date=String(r.timestamp).slice(0,10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<firstDate||date>lastDate)continue;
+    if(byDate.has(date)&&dailyValues(byDate.get(date))!==dailyValues(r))conflicts.add(date);
+    else if(!byDate.has(date))byDate.set(date,{...r,date});
+  }
+  for(const date of conflicts)byDate.delete(date);
+  const days=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date));
+  const rainDays=days.filter(r=>num(r.precip_quantity)!=null&&num(r.precip_quantity)>=0);
+  const rainTotal=rainDays.length?round(rainDays.reduce((n,r)=>n+num(r.precip_quantity),0),1):null;
+  const rainy=rainDays.filter(r=>num(r.precip_quantity)>=1).length,rainComplete=rainDays.length===7;
   const week=awsNear&&days.length?clean({station:awsNear.name,station_code:awsNear.code,distance_km:round(awsNear.d,1),
-    days:days.map(r=>clean({date:r.date,precip_mm:round(r.precip_quantity,1),temp_max_c:round(r.temp_max,1),temp_min_c:round(r.temp_min,1),sunshine_h:r.sun_duration!=null?round(r.sun_duration/60,1):null,max_gust_kmh:r.wind_gusts_speed!=null?kmh(r.wind_gusts_speed):null})),
-    total_precip_mm:round(days.reduce((n,r)=>n+(r.precip_quantity??0),0),1),days_with_rain:days.filter(r=>(r.precip_quantity??0)>=1).length,
+    period_from:firstDate,period_to:lastDate,days_reported:days.length,expected_days:7,precip_days:rainDays.length,precip_complete:rainComplete,
+    days:days.map(r=>clean({date:r.date,precip_mm:num(r.precip_quantity)>=0&&num(r.precip_quantity)!=null?round(r.precip_quantity,1):null,temp_max_c:round(r.temp_max,1),temp_min_c:round(r.temp_min,1),sunshine_h:r.sun_duration!=null?round(r.sun_duration/60,1):null,max_gust_kmh:r.wind_gusts_speed!=null?kmh(r.wind_gusts_speed):null})),
+    total_precip_mm:rainComplete?rainTotal:null,days_with_rain:rainComplete?rainy:null,
+    observed_precip_mm:rainComplete?null:rainTotal,observed_days_with_rain:rainComplete?null:rainy,
     warmest:days.reduce((a,r)=>r.temp_max!=null&&(a==null||r.temp_max>a.temp_max)?r:a,null)?.date,coldest:days.reduce((a,r)=>r.temp_min!=null&&(a==null||r.temp_min<a.temp_min)?r:a,null)?.date}):null;
 
   // ---- forecast at the point
@@ -187,9 +223,9 @@ export async function weather(client,args,{assets}={}){
   const fsteps=ok.map((x,i)=>{const prev=i?ok[i-1]:null;
     return clean({t:x.t,time_utc:iso(x.t),time_local:local(x.t,{day:true}),temp_c:C(x.tK)!=null?round(C(x.tK),1):null,hour_max_c:C(x.tmaxK)!=null?round(C(x.tmaxK),1):null,hour_min_c:C(x.tminK)!=null?round(C(x.tminK),1):null,
       precip_mm:prev&&x.acc!=null&&prev.acc!=null?round(Math.max(0,(x.acc-prev.acc)*1000),1):null,precip_since_utc:prev?iso(prev.t):null,
-      snow_mm:prev?round(Math.max(0,(x.snow-prev.snow)*1000),1):null,
+      snow_mm:prev&&x.snow!=null&&prev.snow!=null?round(Math.max(0,(x.snow-prev.snow)*1000),1):null,
       wind_kmh:kmh(speed(x.u,x.w)),wind_from:compass(fromDeg(x.u,x.w)),gust_kmh:kmh(speed(x.gu,x.gv)),cloud_cover_pct:x.cloud!=null?Math.round(x.cloud*100):null,humidity_pct:x.rh!=null?Math.round(x.rh):null})});
-  const next24=fsteps.length?summarise(fsteps,h0,h0+24*HOUR_MS):null,after=fsteps.length?summarise(fsteps,h0+24*HOUR_MS,h0+48*HOUR_MS):null;
+  const next24=fsteps.length?summarise(fsteps,h0,h0+24*HOUR_MS,FC_STEPS.filter(h=>h>0&&h<=24).length):null,after=fsteps.length?summarise(fsteps,h0+24*HOUR_MS,h0+48*HOUR_MS,FC_STEPS.filter(h=>h>24&&h<=48).length):null;
   const firstRain=fsteps.find(x=>(x.precip_mm??0)>=0.5);
   const fcErr=fc.find(x=>x.error)?.error||run.error;
 
@@ -217,14 +253,20 @@ export async function weather(client,args,{assets}={}){
   if(now_)facts.push("NOW (measured at KMI station "+station.name+", "+round(station.d,1)+" km away, "+now_.time_local+" Brussels time): "+[now_.temp_c+" °C",now_.sky,
     now_.wind_kmh!=null?"wind "+(now_.wind_from?now_.wind_from+" ":"")+now_.wind_kmh+" km/h"+(now_.gust_kmh!=null?" with gusts to "+now_.gust_kmh+" km/h":""):null,
     now_.humidity_pct!=null?"humidity "+now_.humidity_pct+" %":null].filter(Boolean).join(", ")+".");
-  if(last24)facts.push("LAST 24 HOURS at "+station.name+": "+last24.temp_min_c+" to "+last24.temp_max_c+" °C"+(last24.precip_mm!=null?", "+last24.precip_mm+" mm of precipitation in the "+last24.precip_period:"")+".");
-  if(next24)facts.push("FORECAST next 24 hours at this point (KMI ALARO model, run "+iso(run.start)+"): "+next24.temp_min_c+" to "+next24.temp_max_c+" °C, "+next24.precip_mm+" mm of precipitation"+(next24.snow_water_mm?" (of which "+next24.snow_water_mm+" mm as snow, water equivalent)":"")+(next24.max_gust_kmh?", gusts up to "+next24.max_gust_kmh+" km/h":"")+".");
-  if(after)facts.push("FORECAST the 24 hours after (to "+local(Date.parse(after.to_utc),{day:true})+"): "+after.temp_min_c+" to "+after.temp_max_c+" °C, "+after.precip_mm+" mm"+(after.max_gust_kmh?", gusts up to "+after.max_gust_kmh+" km/h":"")+(after.complete===false?" (the model run ends earlier)":"")+".");
+  if(last24)facts.push("LAST 24 HOURS at "+station.name+": "+temperatureFact(last24)+(last24.temperature_complete?"":" (range across "+last24.temperature_samples+" of 24 hourly readings)")+(last24.precip_mm!=null?", "+last24.precip_mm+" mm of precipitation in the "+last24.precip_period:"")+".");
+  if(next24)facts.push("FORECAST next 24 hours at this point (KMI ALARO model, run "+iso(run.start)+"): "+temperatureFact(next24)+", "+rainFact(next24)+(next24.snow_water_mm?" (of which "+next24.snow_water_mm+" mm as snow, water equivalent)":"")+(next24.max_gust_kmh?", gusts up to "+next24.max_gust_kmh+" km/h":"")+(next24.complete===false?" (incomplete forecast samples or precipitation coverage)":"")+".");
+  if(after)facts.push("FORECAST the 24 hours after (to "+local(Date.parse(after.to_utc),{day:true})+"): "+temperatureFact(after)+", "+rainFact(after)+(after.max_gust_kmh?", gusts up to "+after.max_gust_kmh+" km/h":"")+(after.complete===false?" (incomplete forecast samples or precipitation coverage)":"")+".");
   // "no rain expected" only when the forecast really covers the next 24 hours; a forecast with gaps must not read as dry weather
-  const covered=fsteps.length>=2&&fsteps.at(-1).t>=h0+24*HOUR_MS&&ok.length===fc.length;
+  const covered=fsteps.length>=2&&fsteps[0].t===h0&&fsteps.at(-1).t>=h0+24*HOUR_MS&&ok.length===fc.length&&fsteps.slice(1).every(x=>Number.isFinite(x.precip_mm));
   if(!fsteps.length||fsteps.length<2)facts.push("The KMI forecast could not be read just now"+(fcErr?" ("+fcErr+")":"")+"; only observations are given.");
-  else if(firstRain||covered)facts.push(firstRain?"First rain of 0.5 mm or more expected in the 3-hour period ending "+firstRain.time_local+" (Brussels time) ("+firstRain.precip_mm+" mm).":"No period with 0.5 mm of rain or more in the forecast (to "+fsteps.at(-1).time_local+").");
-  if(week)facts.push("LAST 7 DAYS at KMI station "+week.station+" ("+week.distance_km+" km): "+week.total_precip_mm+" mm of rain on "+week.days_with_rain+" days with 1 mm or more; warmest day "+week.warmest+", coldest night "+week.coldest+".");
+  else if(firstRain){
+    const earlierCovered=accumulationCoverage(fsteps,h0,firstRain.t,"precip_mm").complete;
+    facts.push((earlierCovered?"First rain of 0.5 mm or more expected in the ":"Rain of 0.5 mm or more indicated in the ")+(firstRain.t-Date.parse(firstRain.precip_since_utc))/HOUR_MS+"-hour period ending "+firstRain.time_local+" (Brussels time) ("+firstRain.precip_mm+" mm)"+(earlierCovered?".":"; earlier missing intervals are unknown."));
+  }else if(covered)facts.push("No period with 0.5 mm of rain or more in the forecast (to "+fsteps.at(-1).time_local+").");
+  if(week)facts.push("LAST 7 DAYS at KMI station "+week.station+" ("+week.distance_km+" km): "+(week.precip_complete?
+    week.total_precip_mm+" mm of rain on "+week.days_with_rain+" days with 1 mm or more":week.precip_days?
+    week.observed_precip_mm+" mm on "+week.precip_days+" of 7 days with precipitation data; full-week rainfall unavailable":"no precipitation observations; full-week rainfall unavailable")+
+    (week.warmest?"; warmest reported day "+week.warmest:"")+(week.coldest?", coldest reported night "+week.coldest:"")+".");
 
   const d=new Date().toISOString().slice(0,10);
   return clean({key_facts:facts,
@@ -234,7 +276,7 @@ export async function weather(client,args,{assets}={}){
     last_7_days:week,
     forecast:fsteps.length?clean({model:"ALARO (KMI's limited-area model), deterministic single run: no probabilities",run_utc:iso(run.start),run_ends_utc:iso(run.end),
       next_24h:next24,following_24h:after,steps:fsteps.map(({t,...x})=>x),
-      sampling:"Values at the listed times; precipitation is the total since the previous listed time (exact); temperature extremes come from the samples and the model's max/min over the hour before each, so short peaks between samples can be missed."}):{error:fcErr||"no forecast steps"},
+      sampling:"Values at the listed times; precipitation is the accumulation difference since the previous listed time when both values are available; temperature extremes come from the samples and the model's max/min over the hour before each, so short peaks between samples can be missed."}):{error:fcErr||"no forecast steps"},
     note:"Observations are from the nearest station that reported, not from the address itself; elevation and coast or city effects can make the address differ. Times are given in UTC and Brussels time.",
     provenance:{source:"Royal Meteorological Institute of Belgium (KMI/IRM), open data; warnings via EUMETNET – MeteoAlarm",licence:"CC BY 4.0 (warnings: MeteoAlarm terms, equivalent to CC BY 4.0)",
       datasets:["synoptic observations (synop)","automatic weather stations, daily (aws_1day)","ALARO forecast model","KMI warnings in the MeteoAlarm Belgium feed"],
