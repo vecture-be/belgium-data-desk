@@ -224,6 +224,7 @@ export function connections(rows,A,B){
     const planned=(arr-dep)/60e3,dd=a.delay_dep??null,da=b.delay_arr??null;
     const nextDay=String(a.planned_date_dep||"").slice(0,10)>String(a.datdep||"").slice(0,10);   // left after midnight on a train of the previous service day
     out.push({train_no:a.train_no,relation:a.relation,direction:a.relation_direction,operator:a.train_serv,dep:hm(a.planned_time_dep)+(nextDay?" (after midnight)":""),arr:hm(b.planned_time_arr),
+      planned_departure_local:String(a.planned_date_dep).slice(0,10)+"T"+a.planned_time_dep,planned_arrival_local:String(b.planned_date_arr).slice(0,10)+"T"+b.planned_time_arr,
       dep_delay_s:dd,arr_delay_s:da,planned_min:planned,actual_min:dd!=null&&da!=null?planned+(da-dd)/60:null,t:dep});
   }
   return out.sort((x,y)=>x.t-y.t);
@@ -261,7 +262,7 @@ async function journeyAnswer(client,from,to){
   const facts=[];
   if(go.length){
     facts.push(nA+" → "+nB+" yesterday ("+weekday(day)+"): "+go.length+" direct train"+(go.length>1?"s":"")+" stopped at both; "+(S.measured?S.on_time+" of "+S.measured+" ("+S.on_time_pct+" %) arrived at "+nB+" less than 6 minutes late, average arrival delay "+S.average_arrival_delay_min+" min"+(S.late_15_plus?", "+S.late_15_plus+" at least 15 minutes late":""):"no arrival times recorded")+".");
-    facts.push("Journey time "+nA+" → "+nB+": "+S.scheduled_minutes_median+" min scheduled (median; fastest "+S.scheduled_minutes_fastest+" min)"+(S.actual_minutes_median!=null?", "+S.actual_minutes_median+" min as actually run (median)":"")+"; first departure "+S.first_departure+", last "+S.last_departure+".");
+    facts.push("Journey time "+nA+" → "+nB+": "+S.scheduled_minutes_median+" min scheduled (median; fastest "+S.scheduled_minutes_fastest+" min)"+(S.actual_minutes_median!=null?", "+S.actual_minutes_median+" min as actually run (median)":"")+"; first scheduled departure "+S.first_departure+", last "+S.last_departure+".");
     const worst=go.filter(x=>x.arr_delay_s>=ON_TIME_S).sort((x,y)=>y.arr_delay_s-x.arr_delay_s).slice(0,3);
     if(worst.length)facts.push("Most delayed on arrival at "+nB+": "+worst.map(x=>"train "+x.train_no+" ("+fmtRel(x.direction)+", "+x.dep+" from "+nA+") "+mins(x.arr_delay_s)+" min late").join("; ")+".");
     if(S.by_period)facts.push("By time of day: "+S.by_period.map(p=>p.period+" "+p.on_time_pct+" % of "+p.trains).join(", ")+".");
@@ -273,9 +274,18 @@ async function journeyAnswer(client,from,to){
   if(a.note||b.note)facts.push([a.note,b.note].filter(Boolean).join(" "));
   facts.push("Only trains that ran are in Infrabel's data: a cancelled train leaves no trace there, so these shares are of trains that ran. Direct trains only (no changes); on time = arriving less than 6 minutes late.");
   const list=x=>x.slice(0,40).map(j=>clean({train_no:j.train_no,line:j.relation,direction:fmtRel(j.direction),operator:j.operator,departs:j.dep,arrives:j.arr,
+    planned_departure_local:j.planned_departure_local,planned_arrival_local:j.planned_arrival_local,
     departure_delay_min:mins(j.dep_delay_s),arrival_delay_min:mins(j.arr_delay_s),on_time:j.arr_delay_s!=null?j.arr_delay_s<ON_TIME_S:null,scheduled_min:round(j.planned_min,0),actual_min:j.actual_min!=null?round(j.actual_min,0):null}));
-  return{facts,body:{journey:clean({from:titleCase(A),to:titleCase(B),date:day,from_ptcar_no:a.stop.id,to_ptcar_no:b.stop.id}),
-    outbound:go.length?{...S,trains_list:list(go),list_truncated:go.length>40?true:undefined}:null,return:back.length?{...R,trains_list:list(back),list_truncated:back.length>40?true:undefined}:null,
+  // Keep the existing readable preview and supply all rows in a compact,
+  // column-labelled table when it is truncated. No extra upstream request or
+  // pagination across a rolling yesterday dataset is needed.
+  const leg=(x,s)=>x.length?{...s,trains_list:list(x),list_returned:Math.min(40,x.length),list_truncated:x.length>40,
+    ...(x.length>40?{all_trains:{columns:["train_no","line","direction","operator","planned_departure_local","planned_arrival_local","departure_delay_seconds","arrival_delay_seconds"],
+      rows:x.map(j=>[j.train_no,j.relation??null,j.direction?fmtRel(j.direction):null,j.operator??null,j.planned_departure_local,j.planned_arrival_local,j.dep_delay_s,j.arr_delay_s]),
+      row_count:x.length,note:"Complete list of matched trains in this direction; null delay means not measured. On time is arrival_delay_seconds < 360. Times are scheduled Brussels wall-clock date-times; delays are signed seconds, not timestamps."}}:{})}:null;
+  return{facts,body:{journey:clean({from:titleCase(A),to:titleCase(B),date:day,from_ptcar_no:a.stop.id,to_ptcar_no:b.stop.id,
+      time_basis:"Europe/Brussels local scheduled times; date is the service day. A train may arrive after midnight on the following calendar day."}),
+    outbound:leg(go,S),return:leg(back,R),
     stations_month:{month:latest.month,[titleCase(A)]:pct(a.stop.pct),[titleCase(B)]:pct(b.stop.pct)},
     major_incidents:inc.rows?.length?inc.rows.map(incidentView):null}};
 }
@@ -391,7 +401,7 @@ export async function trainPunctuality(client,args){
     definitions:{on_time:"Arriving less than 6 minutes late (5 min 59 s), Infrabel's definition.",cancelled_trains:"Not in punctuality percentages; the national figure 'with cancellations' counts them as late.",
       where_measured:"National and IC figures: at the destination, and at the first Brussels North-South junction station for trains through Brussels. Station figures: at that stop. Yesterday's data: every point a train passed.",
       yesterday:"Infrabel publishes yesterday's trains train by train, overwritten every morning; earlier days only as monthly files.",
-      journey:"Between two stations: every train that stopped at the first and later at the second yesterday (passing without a stop does not count); on time is judged on arrival at the second.",
+      journey:"Between two stations: every train that stopped at the first and later at the second yesterday (passing without a stop does not count); on time is judged on arrival at the second. departs and arrives are scheduled local times, not observed times. If trains_list is truncated, all_trains supplies the full matched table.",
       major_incidents:"Infrabel's monthly list of the incidents that cost the most punctuality, with the delay minutes and cancelled trains each caused."},
     provenance:{source:"Infrabel open data (Belgian rail infrastructure manager)",licence:"CC0 1.0",url:"https://opendata.infrabel.be",
       citation:"Infrabel, punctuality open data (opendata.infrabel.be), CC0, retrieved "+d+"."}});

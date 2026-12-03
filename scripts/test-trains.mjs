@@ -42,7 +42,7 @@ const PAIR=[
   R("400","S1: GROOT -> LEUVEN","GROOT",{dep:"17:00",dd:0}),R("400","S1: GROOT -> LEUVEN","LEUVEN",{arr:"17:30",da:30}),
   R("500","IC 01: X -> Y","LEUVEN",{arr:"23:48",da:0,dep:"23:50",dd:0}),R("500","IC 01: X -> Y","GROOT",{arr:"00:20",da:1000,arrDate:"2026-11-15"}),
   R("800","L: LEUVEN -> Z","LEUVEN",{dep:"09:00",dd:0})];
-function infrabel({train="local"}={}){
+function infrabel({train="local",pair=PAIR}={}){
   return async url=>{
     const u=new URL(url),ds=u.pathname.split("/datasets/")[1].split("/")[0],p=Object.fromEntries(u.searchParams),isExport=u.pathname.endsWith("/exports/json");
     if(ds==="maandelijkse-stiptheid-per-stopplaats"){
@@ -65,7 +65,7 @@ function infrabel({train="local"}={}){
       return recs([...inc].sort((a,b)=>b.month.localeCompare(a.month)||b.min_delay-a.min_delay));
     }
     if(ds==="ruwe-gegevens-van-stiptheid-d-1"){
-      if(isExport){assert.equal(p.where,'ptcar_lg_nm_nl in ("LEUVEN","GROOT")');return json(PAIR)}
+      if(isExport){assert.equal(p.where,'ptcar_lg_nm_nl in ("LEUVEN","GROOT")');return json(pair)}
       if(p.where?.startsWith("train_no")){
         if(train==="abroad")return recs([
           {datdep:"2026-11-14",relation:"IC 16-1",relation_direction:"IC 16-1: BRUSSEL-ZUID -> LUXEMBOURG",train_serv:"SNCB/NMBS",ptcar_lg_nm_nl:"BRUSSEL-ZUID",planned_date_dep:"2026-11-14",planned_time_dep:"12:03:00",delay_dep:30},
@@ -172,6 +172,20 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   assert.match(out.key_facts.find(f=>f.startsWith("Major incidents")),/2026-10-07 Damage rolling stock at Leuven \(line 36\): 3,594 delay minutes, 134 trains cancelled/);
   assert.match(out.key_facts.at(-1),/cancelled train leaves no trace/);
   assert.equal(out.outbound.trains_list[0].on_time,false);assert.equal(out.outbound.trains_list[1].on_time,true);
+}
+{ // A busy corridor must not silently lose later trains; compact table has all matched rows.
+  const pair=Array.from({length:61},(_,i)=>[
+    R(String(1000+i),"S1: LEUVEN -> GROOT","LEUVEN",{dep:"08:00",dd:0}),
+    R(String(1000+i),"S1: LEUVEN -> GROOT","GROOT",{arr:"08:30",da:i%2?360:0})
+  ]).flat().concat(PAIR.filter(r=>r.train_no==="500"));
+  const out=await run({from_station:"Leuven",to_station:"Groot"},{pair});
+  const leg=out.outbound,t=leg.all_trains;
+  assert.equal(leg.trains,62);assert.equal(leg.list_returned,40);assert.equal(leg.list_truncated,true);
+  assert.equal(t.row_count,62);assert.equal(t.rows.length,62);assert.equal(new Set(t.rows.map(r=>r[0])).size,62);
+  assert.equal(t.rows.filter(r=>r[7]!=null&&r[7]<360).length,leg.on_time);
+  assert.equal(t.rows.at(-1)[0],"500");assert.equal(t.rows.at(-1)[5],"2026-11-15T00:20:00");
+  assert.equal(leg.trains_list[0].planned_departure_local,"2026-11-14T08:00:00");
+  assert.match(out.definitions.journey,/scheduled local times/);
 }
 { // journey inputs
   assert.match((await run({station:"Gent-Sint-Pieters",address:"Grote Markt 1, 3000 Leuven"})).error,/Choose one mode/);
