@@ -233,7 +233,7 @@ assert.match((await searchSubsurface(makeDovClient({fetchImpl:fakeFetch}),{recor
 assert.equal((await _dov.verifyDovCoverage(makeDovClient({fetchImpl:fakeFetch}),{input:"address",x:173358.14,y:174387.29})),null,"valid Flemish building remains allowed");
 seen.length=0; // the following malformed-coordinate cases must be rejected without any upstream calls
 assert.match((await subsurfaceAtLocation(makeDovClient({fetchImpl:fakeFetch}),{latitude:48.85,longitude:2.35})).error,/outside Belgium/);
-assert.match((await subsurfaceAtLocation(makeDovClient({fetchImpl:fakeFetch}),{x_lambert72:"1 1)) OR (1=1",y_lambert72:5})).error,/Give an address/);
+assert.match((await subsurfaceAtLocation(makeDovClient({fetchImpl:fakeFetch}),{x_lambert72:"1 1)) OR (1=1",y_lambert72:5})).error,/Give both x_lambert72 and y_lambert72 as valid coordinates/);
 assert.equal(seen.length,0,"rejected inputs make no upstream request");
 seen.length=0;
 const brussels={latitude:50.8466,longitude:4.3528};
