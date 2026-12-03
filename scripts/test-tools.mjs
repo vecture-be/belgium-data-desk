@@ -19,6 +19,21 @@ const assets={json:async p=>{try{return JSON.parse(fs.readFileSync(path.join(pub
 const env={ASSETS:{fetch:async r=>{try{return new Response(fs.readFileSync(path.join(pub,new URL(r.url).pathname)))}catch{return new Response("",{status:404})}}}};
 
 const listed=(await (await handleMcp(new Request("https://x.test/mcp",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/list"})}),env,{})).json()).result.tools;
+// Archived recordings predate the new coverage request. Only supplement the exact
+// known fixture points with an explicitly synthetic boundary response; do not
+// modify the recorded upstream responses. New recordings take precedence.
+function fixtureReplay(tool,fx){
+  const replay=replayFetch(fx);
+  const known={heritage_at_location:["70079.03 211646.43","31005"],zoning_at_location:["174803.87 173560.34","24062"]}[tool.name];
+  return async (url,init)=>{
+    const u=new URL(url);
+    if(known&&u.hostname==="geo.api.vlaanderen.be"&&u.pathname==="/VRBG2025/wfs"&&u.searchParams.get("typeNames")==="VRBG2025:Refgem"&&u.searchParams.get("cql_filter")==="INTERSECTS(SHAPE,POINT("+known[0]+"))"&&!fx.calls.some(c=>c.url===String(url))){
+      return new Response(JSON.stringify({type:"FeatureCollection",features:[{properties:{NISCODE:known[1]}}]}));
+    }
+    return replay(url,init);
+  };
+}
+
 const report=[];
 for(const tool of LIVE_TOOLS){
   const where="tool "+tool.name;
@@ -26,7 +41,7 @@ for(const tool of LIVE_TOOLS){
   const fx=readFixture(tool.name);
   assert.ok(fx,where+": no fixture; record one with: npm run tool:record -- "+tool.name);
   assert.deepEqual(checkArgs(tool.inputSchema,fx.args),[],where+": fixture arguments no longer fit the schema; record again");
-  const client=makeDovClient({fetchImpl:replayFetch(fx),hosts:tool.hosts,maxRequests:tool.maxRequests});
+  const client=makeDovClient({fetchImpl:fixtureReplay(tool,fx),hosts:tool.hosts,maxRequests:tool.maxRequests});
   const t0=performance.now();
   const out=await atTime(fx.recordedAt,()=>tool.run(client,fx.args,{assets}));
   const ms=performance.now()-t0;
@@ -38,7 +53,7 @@ for(const tool of LIVE_TOOLS){
   // call: the dispatcher must supply the shared static-asset reader as context.
   const req=new Request("https://x.test/mcp",{method:"POST",headers:{"content-type":"application/json"},
     body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:tool.name,arguments:fx.args}})});
-  const response=await atTime(fx.recordedAt,()=>handleMcp(req,env,{dov:{fetchImpl:replayFetch(fx)}}));
+  const response=await atTime(fx.recordedAt,()=>handleMcp(req,env,{dov:{fetchImpl:fixtureReplay(tool,fx)}}));
   assert.equal(response.status,200,where+": MCP HTTP status");
   const rpc=(await response.json()).result;
   assert.equal(rpc?.isError,false,where+": MCP replay failed: "+JSON.stringify(rpc?.content));
