@@ -2,7 +2,7 @@
 // 1 January for each year from FIRST_YEAR, and fiscal income per municipality, all on the 2025 municipality boundaries (565 NIS codes).
 // Run by hand when Statbel publishes a new year (population in spring, income in autumn), then commit public/statbel/:
 //   node scripts/build-statbel.mjs
-// Source files are Statbel open data (CC BY 4.0), downloaded once into .cache/statbel. Older years use pre-2025 NIS codes; they are
+// Source files are Statbel open data (CC BY 4.0); historical population ZIPs are cached, the rolling income ZIP is always fetched anew. Older years use pre-2025 NIS codes; they are
 // mapped onto the merged 2025 municipalities with a mapping derived from the 2024 and 2025 files and checked against both totals.
 import fs from "node:fs";
 import path from "node:path";
@@ -18,7 +18,7 @@ const INC_URL="https://statbel.fgov.be/sites/default/files/files/opendata/arbeid
 const UA="Belgium-Data-Desk/1.0 (+https://data.vecture.be)";
 
 async function download(url,file){
-  const f=path.join(CACHE,file);if(fs.existsSync(f))return fs.readFileSync(f);
+  const f=path.join(CACHE,file);if(file!=="income.zip"&&fs.existsSync(f))return fs.readFileSync(f);
   const r=await fetch(url,{headers:{"user-agent":UA}});if(!r.ok)throw new Error(url+" -> HTTP "+r.status);
   const b=Buffer.from(await r.arrayBuffer());fs.mkdirSync(CACHE,{recursive:true});fs.writeFileSync(f,b);return b;
 }

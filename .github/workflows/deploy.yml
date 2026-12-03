@@ -35,6 +35,11 @@ jobs:
       - run: npm ci
       - run: npm test
 
+      - name: Refresh and validate latest independently anchored fiscal income release
+        run: |
+          node scripts/refresh-statbel-income.mjs
+          node scripts/data-sanity.mjs
+
       - name: Catalogue cache key (one harvest per ISO week and harvester version)
         id: key
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
