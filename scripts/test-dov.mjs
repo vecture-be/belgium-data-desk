@@ -54,6 +54,27 @@ for(const addr of ["Korenmarkt 10, 9000 Gent","Gent","Bruxelles"]){
   assert.equal(result.loc?.municipality,"Brussel");
 }
 
+// Postal code and house number alone do not prove the street and locality.
+for(const [addr,hit] of [
+  ["Grote Markt 1, 3000 Gent",geoHit("1","Leuven","Grote Markt","Grote Markt 1, 3000 Leuven")],
+  ["Korenmarkt 10, 9000 Gent",geoHit("10","Gent","Vrijdagmarkt","Vrijdagmarkt 10, 9000 Gent")],
+  ["Korenmarkt 99 9000 Gent",geoHit("10","Gent","Korenmarkt","Korenmarkt 10, 9000 Gent")],
+  ["Korenmarkt 99 Gent",geoHit("10","Gent","Korenmarkt","Korenmarkt 10, 9000 Gent")]
+]){
+  const client=makeDovClient({fetchImpl:async()=>geocodeResponse(hit),hosts:["geo.api.vlaanderen.be"],maxRequests:2});
+  assert.match((await _dov.resolveLocation(client,{address:addr})).error,/resolver/);
+}
+for(const addr of ["Korenmarkt 10 9000 Gent","Korenmarkt 10, 9000 Gand"]){
+ const client=makeDovClient({fetchImpl:async()=>geocodeResponse(geoHit("10","Gent","Korenmarkt","Korenmarkt 10, 9000 Gent")),hosts:["geo.api.vlaanderen.be"],maxRequests:2});
+ assert.ok((await _dov.resolveLocation(client,{address:addr})).loc);
+}
+// Federal fallback must independently validate the street, locality, and identity.
+const bestHit={status:"current",houseNumber:"1",hasPostalInfo:{postCode:"4000",name:{fr:"Liège"}},hasStreetName:{name:{fr:"Place Saint-Lambert"}},hasMunicipality:{name:{fr:"Liège",nl:"Luik"},nisCode:"62063"},addressPosition:{lambert72:{x:235267.5,y:148934.59},wgs84:{lat:50.644814,long:5.574376}}};
+const federal=items=>makeDovClient({hosts:["geo.api.vlaanderen.be","best.pr.fedservices.be"],maxRequests:2,fetchImpl:async url=>new Response(JSON.stringify(new URL(url).hostname==="geo.api.vlaanderen.be"?{LocationResult:[]}:{items}),{headers:{"content-type":"application/json"}})});
+assert.equal((await _dov.resolveLocation(federal([bestHit]),{address:"Place Saint-Lambert 1, 4000 Luik"},{area:"belgium"})).loc.nis_code,"62063");
+for(const addr of ["Place Saint-Lambert 1, 4000 Namur","Rue de Fer 1, 4000 Liège","Place Saint-Lambert 2, 4000 Liège"])
+ assert.ok((await _dov.resolveLocation(federal([bestHit]),{address:addr},{area:"belgium"})).error);
+assert.ok((await _dov.resolveLocation(federal([bestHit,{...bestHit,addressPosition:{...bestHit.addressPosition,lambert72:{x:235280,y:148940}}}]),{address:"Place Saint-Lambert 1, 4000 Liège"},{area:"belgium"})).error,"distinct exact matches are ambiguous");
 // Competing location representations and partial coordinate pairs must fail before any geocoding.
 for(const [args,re] of [
   [{address:"Grote Markt 1, 3000 Leuven",latitude:51.2194,longitude:4.4025},/only one location representation/],
