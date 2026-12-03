@@ -159,6 +159,26 @@ assert.equal(aq.nearest_stations[0].station,"NEAR - stale station");assert.match
 assert.ok(aq.key_facts.some(f=>/^Nearest station measuring now: FAR - station .* The nearer station NEAR - stale station has no current values\.$/.test(f)));
 assert.ok(aq.last_24h.above_who_24h.includes("fine particulate matter (PM2.5)"),"21.7 > 15");
 assert.ok(!aq.key_facts.some(f=>/^This hour.*WHO/.test(f)),"hourly values are never compared with annual standards");
+// Missing and invalid concentrations are not zeros or guideline exceedances;
+// mixed or stale layer timestamps cannot describe a common current hour.
+const partialWms=async u=>{
+ const body=await wms(u).json(),L=u.searchParams.get("query_layers").split(",");
+ for(let i=0;i<L.length;i++){
+   const l=L[i],p=body.features[i].properties;
+   if(l==="rio:no2_hmean")p.timestamp=new Date(now-3600e3).toISOString();
+   if(l==="rio:pm25_hmean"){p.value=null;delete p.timestamp}
+   if(l==="rio:pm10_hmean")p.timestamp=new Date(now-7200e3).toISOString();
+   if(l==="rio:pm25_24hmean")p.value=9999;
+   if(l==="rioifdm:pm25_anmean_2025_atmostreet_vl")p.GRAY_INDEX=-9999;
+   if(l==="forecast:belaqi_d2")p.GRAY_INDEX=5.5;
+ }
+ return new Response(JSON.stringify(body),{status:200});
+};
+const mixed=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",partialWms],[u=>u.pathname.endsWith("/stations"),SOS_ST],[u=>u.pathname.endsWith("/timeseries"),sos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
+assert.equal(mixed.complete,false);assert.equal(mixed.now.pm25_ugm3,undefined);assert.equal(mixed.now.hour_utc,undefined);
+assert.match(mixed.key_facts[0],/not necessarily current/);assert.doesNotMatch(mixed.key_facts.join(" "),/undefined|NaN|PM2\.5 9999/);
+assert.ok(!mixed.last_24h.above_who_24h?.includes("fine particulate matter (PM2.5)"));
+assert.ok(!mixed.forecast_belaqi[2].belaqi);assert.ok(mixed.missing_or_not_current.includes("BelAQI forecast"));
 // a mismatched multi-layer answer (fewer values than layers) is refused, not misread
 const short=fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",new Response(JSON.stringify({features:[{properties:{GRAY_INDEX:5}}]}),{status:200})]]);
 const aq2=await airQuality(makeDovClient({fetchImpl:short}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
