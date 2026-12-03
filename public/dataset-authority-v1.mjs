@@ -8,6 +8,14 @@ export const AUTHORITY_VERSION="1";
 
 export const AUTHORITIES=[
   {
+    need:"personal taxable income statistics",
+    when:[["fiscal","fiscale","fiscaux","tax","taxable","belasting","belastbaar","imposable","impot"],["income","incomes","inkomen","inkomens","revenu","revenus","einkommen"]],
+    unless:["cadastre","kadaster","cadastral","parcel","perceel","percelen","parcelles","vennootschap","corporate"],
+    ids:["curated:statbel-fiscal-income-municipality"],
+    why:"Statbel publishes the official personal income-tax statistics by municipality of residence.",
+    caveat:"The 2024 income year was published on 19 November 2026; this is taxable income, not disposable income or the assessment year."
+  },
+  {
     need:"population counts",
     when:[["population","bevolking","inwoners","habitants","inhabitants","residents","demografie","demographie","demography"]],
     ids:["curated:statbel-pop-residence-2026","curated:statbel-pop-sector-2025-new","curated:statbel-refnis-2025"],
