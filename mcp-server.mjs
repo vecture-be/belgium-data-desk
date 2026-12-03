@@ -268,21 +268,22 @@ export async function searchDatasets(reader,args){
     // Unless the user names the place, a city or province publication is a worse answer than national or regional coverage of the same subject.
     const local=!pubHits&&LOCAL_PUBLISHER.test(d.p)?LOCAL_PENALTY:0;
     const coveredWords=tokens.filter((t,i)=>own[i].has(idx)||related[i].has(idx));
-    scored.push({d,idx,...(coveredWords.length<tokens.length?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
+    const exactTitle=tokenize(d.t,{cap:40}).join(" ")===tokens.join(" ");
+    scored.push({d,idx,exactTitle,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
   }
-  scored.sort((x,y)=>y.score-x.score);
+  scored.sort((x,y)=>Number(y.exactTitle)-Number(x.exactTitle)||y.score-x.score);
   const results=[...pinned.map(d=>({...summary(d),authoritative_source:true})),...collapseCollections(scored)].slice(0,limit);
   const live=ROUTING.find(([re])=>tokens.some(t=>re.test(t)));
   // A query word that no returned record matches (e.g. "batteries" in "solar panels photovoltaic batteries") is named, so the caller
   // does not read the results as covering it. Pinned sources are matched by need, not by word, so only scored results count here.
   const shownIdx=new Set(),shownIds=new Set(results.map(r=>r.id));for(const s of scored)if(shownIds.has(s.d.id))shownIdx.add(s.idx);
-  const absent=tokens.filter((t,i)=>![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!pinned.some(d=>tokenize(d.t+" "+d.s,{cap:40}).includes(t)));
+  const absent=tokens.filter((t,i)=>![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!pinned.some(d=>{const words=new Set(tokenize(d.t+" "+d.s+" "+d.p,{cap:60}));return groups[i].some(w=>words.has(w))}));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
   return{query:q,scope,candidates_considered:counts.size,
     ...(live?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.caveat?{caveat:authority.caveat}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
-      (absent.length>nowhere.length?"No result shown matches "+absent.filter(w=>!nowhere.includes(w)).map(w=>"'"+w+"'").join(", ")+"; search for it on its own to see those records. ":"")+"These results cover the other words only."}:{}),
+      (absent.length>nowhere.length?"No result shown matches "+absent.filter(w=>!nowhere.includes(w)).map(w=>"'"+w+"'").join(", ")+"; search for it on its own to see those records. ":"")+(results.length?(pinned.length?"Authoritative guidance is selected by topic; unmatched qualifiers are not established by these results.":"These results cover the other matched words only."):"No matching results were found.")}:{}),
     ...(results.some(r=>r.matches_only)?{partial_matches:"Results with matches_only match only those words of the query, not all of it (e.g. 'home' without 'battery'); they are listed because few records match every word."}:{}),
     ...(facets?{filters:{...(year?{covers_year:year}:{}),...(lang?{language:lang}:{})},filter_note:"Only records whose period"+(lang?" or language":"")+" is known can match"+(year?"; the period is the one the publisher declares, or the dates read from the file":"")+". Records that state neither are left out, not judged."}:{}),
     ...(skipped&&results.length<limit?{note_partial:"Fewer results than asked: some candidates were not scored to stay within the service budget. A shorter or more specific query finds them."}:{}),results,note:TRUST_NOTE};
