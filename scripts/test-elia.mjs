@@ -23,7 +23,7 @@ const quarters=(from,to)=>{const o=[];for(let t=from;t<to;t+=Q)o.push(t);return 
 const isoZ=t=>new Date(t).toISOString().replace(".000Z","+00:00");
 const hourUtc=t=>new Date(t).getUTCHours()+new Date(t).getUTCMinutes()/60;
 
-function elia({down=[]}={}){
+function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false}={}){
   const calls=[];
   const fetchImpl=async url=>{
     const u=new URL(url),parts=u.pathname.split("/").filter(Boolean),ds=parts[parts.indexOf("datasets")+1],p=Object.fromEntries(u.searchParams),records=u.pathname.endsWith("/records");
@@ -37,8 +37,9 @@ function elia({down=[]}={}){
         return out(quarters(from,to).map(t=>({datetime:isoZ(t),measured:t<=at("2026-11-16T14:00:00Z")?(t===at("2026-11-16T11:00:00Z")?11000:10000):null,
           mostrecentforecast:t===at("2026-11-17T10:30:00Z")?12500:9000,mostrecentconfidence10:t===at("2026-11-17T10:30:00Z")?12000:8500,mostrecentconfidence90:t===at("2026-11-17T10:30:00Z")?13000:9500})));
       case"ods001":   // a past summer day: 8,000 MW, 9,000 at 10:00Z
-        return out(quarters(from,to).map(t=>({datetime:isoZ(t),totalload:t===at("2026-06-21T10:00:00Z")?9000:8000,mostrecentforecast:8000})));
+        return out(quarters(from,to).slice(omitLoad).map(t=>({datetime:isoZ(t),totalload:t===at("2026-06-21T10:00:00Z")?9000:8000,mostrecentforecast:8000})));
       case"ods210":case"ods209":case"ods032":{   // solar: the Belgian total, and regional rows that must never be summed in
+        if(emptySolar)return out([]);
         const belgiumOnly=/region = "Belgium"/.test(p.where)&&(ds==="ods032"||/gridconnectiontype = "Total"/.test(p.where));
         const rows=[];
         for(const t of quarters(from,to)){
@@ -66,7 +67,8 @@ function elia({down=[]}={}){
         return out(quarters(from,Math.min(to,at("2026-11-16T14:15:00Z"))).map(t=>({datetime:isoZ(t),qualitystatus:"NotValidated",systemimbalance:t===at("2026-11-16T14:00:00Z")?-150:20,
           imbalanceprice:t===at("2026-11-16T03:15:00Z")?-40:t===at("2026-11-16T12:30:00Z")?300:t===at("2026-11-16T14:00:00Z")?250:100})));
       case"ods134":
-        return out(quarters(from,to).map((t,i)=>({datetime:isoZ(t),systemimbalance:10,imbalanceprice:i>=40&&i<45?-10:50})));
+        {const data=quarters(from,to).map((t,i)=>({datetime:isoZ(t),systemimbalance:10,imbalanceprice:i>=40&&i<45?-10:50}));
+        return out(partialImbalance?[...data.slice(0,6),data[0],{...data[0],datetime:isoZ(from+1000)}]:data);}
       case"ods201":
         return out(from<at("2026-07-01T00:00:00Z")
           ?[{fueltypepublication:"Solar",mw:160000},{fueltypepublication:"Natural Gas",mw:40000}]
@@ -145,5 +147,40 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.match((await run({date:"2026-02-30"})).out.error,/^date: give a day as YYYY-MM-DD/);
   assert.match((await run({date:"2014-12-31"})).out.error,/starts on 1 January 2015/);
   assert.match((await run({date:"2026-11-27"})).out.error,/at most 10 days ahead/);
+}
+
+{ // A partial archive cannot support a full-day average or assertion about all negative intervals.
+  const {out}=await run({date:"2026-06-21"},{partialImbalance:true,omitLoad:4});
+  assert.equal(out.load.quarter_hours,92);
+  assert.equal(out.load.expected_quarter_hours,96);
+  assert.equal(out.load.complete,false);
+  assert.equal(out.imbalance.quarter_hours,6,"duplicates and off-grid rows do not inflate coverage");
+  assert.equal(out.imbalance.expected_quarter_hours,96);
+  assert.equal(out.imbalance.complete,false);
+  assert.equal(out.complete,false);
+  assert.match(out.key_facts.join(" "),/6 of 96 quarter-hours only \(not a full-day average\)/);
+  assert.match(out.key_facts.join(" "),/no observed quarter-hour below zero \(missing intervals unknown\)/);
+  assert.match(out.key_facts.join(" "),/Partial energy coverage: load 92\/96/);
+  assert.doesNotMatch(out.key_facts[0],/together .* % of consumption/);
+}
+{ // DST completeness is based on the actual local day, not the minimum possible day length.
+  const spring=(await run({date:"2026-03-29"})).out;
+  const fall=(await run({date:"2026-10-25"})).out;
+  assert.equal(spring.load.quarter_hours,92);
+  assert.equal(spring.load.expected_quarter_hours,92);
+  assert.equal(spring.load.complete,true);
+  assert.equal(fall.load.quarter_hours,100);
+  assert.equal(fall.load.expected_quarter_hours,100);
+  assert.equal(fall.load.complete,true);
+  const partial=(await run({date:"2026-10-25"},{omitLoad:4})).out;
+  assert.equal(partial.load.quarter_hours,96);
+  assert.equal(partial.load.expected_quarter_hours,100);
+  assert.equal(partial.load.complete,false);
+}
+{ // Solar within its horizon but not published is not a horizon rejection.
+  const {out}=await run({date:"2026-11-26"},{emptySolar:true});
+  assert.equal(out.complete,false);
+  assert.match(out.key_facts.join(" "),/No forecast observations were returned for solar .*within the advertised horizon/);
+  assert.doesNotMatch(out.key_facts.find(f=>f.startsWith("Elia does not forecast")),/solar/);
 }
 console.log(JSON.stringify({ok:true,tests:"electricity_grid: Brussels days, now, flows, imbalance, mix, CO2, past, forecast horizons, partial answers"}));

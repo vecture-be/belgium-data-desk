@@ -99,15 +99,30 @@ async function windSeries(client,from,to,{history}){
   return{rows:[...q.values()].sort((a,b)=>a.t-b.t).map(e=>({t:e.t,measured:e.mcount?e.measured:null,offshore:e.mcount?e.offshore:null,forecast:e.forecast,offshoreForecast:e.offshoreForecast,capacity:e.capacity||null}))};
 }
 const best=x=>x.measured??x.forecast;
+const QUARTER_MS=15*60e3;
+// UTC interval identities are unique even during the repeated local DST hour.
+// A duplicate cannot stand in for a missing slot; ignore invalid/off-grid rows.
+function quarterRows(rows,from,to,time,value){
+  const slots=new Map(),conflicts=new Set();
+  for(const row of rows){
+    const t=time(row),v=value(row);
+    if(!Number.isFinite(t)||t<from||t>=to||(t-from)%QUARTER_MS!==0||!Number.isFinite(v))continue;
+    if(slots.has(t)&&value(slots.get(t))!==v)conflicts.add(t);
+    else if(!slots.has(t))slots.set(t,row);
+  }
+  for(const t of conflicts)slots.delete(t);
+  return [...slots.entries()].sort((a,b)=>a[0]-b[0]).map(([,row])=>row);
+}
+const expectedQuarters=(from,to)=>(to-from)/QUARTER_MS;
 
 /** One Brussels day from a series: energy, peak, and how much of it is measured rather than forecast. */
 function daySummary(rows,from,to){
-  const d=rows.filter(x=>x.t>=from&&x.t<to&&best(x)!=null);
+  const d=quarterRows(rows,from,to,x=>x.t,best),expected=expectedQuarters(from,to);
   if(!d.length)return null;
   const peak=d.reduce((a,b)=>best(b)>best(a)?b:a);
   const measured=d.filter(x=>x.measured!=null);
   return{gwh:gwh(sumOf(d.map(x=>({v:best(x)})),"v")),peak_mw:round(best(peak),0),peak_time:localHM(peak.t),peak_range_mw:peak.measured==null&&peak.lo!=null?[round(peak.lo,0),round(peak.hi,0)]:null,
-    quarter_hours:d.length,measured_quarter_hours:measured.length,measured_until:measured.length?localHM(measured.at(-1).t+15*60e3):null,complete:d.length>=92};
+    quarter_hours:d.length,expected_quarter_hours:expected,measured_quarter_hours:measured.length,measured_until:measured.length?localHM(measured.at(-1).t+QUARTER_MS):null,complete:d.length===expected};
 }
 
 // ---------- the answer ----------
@@ -172,11 +187,11 @@ async function co2Of(client,from,to){
     cleanest_hour:{start:localHM(Date.parse(lo.datetime)),consumption_based_g_per_kwh:round(lo.consumption,0)},dirtiest_hour:{start:localHM(Date.parse(hi.datetime)),consumption_based_g_per_kwh:round(hi.consumption,0)},
     note:"Average of Elia's hourly values (not weighted by consumption)."};
 }
-function imbalanceStats(rows){
-  const v=rows.filter(x=>Number.isFinite(x.imbalanceprice));
+function imbalanceStats(rows,from,to){
+  const v=quarterRows(rows,from,to,x=>Date.parse(x.datetime),x=>x.imbalanceprice),expected=expectedQuarters(from,to);
   if(!v.length)return null;
   const prices=v.map(x=>x.imbalanceprice),lo=v.reduce((a,b)=>b.imbalanceprice<a.imbalanceprice?b:a),hi=v.reduce((a,b)=>b.imbalanceprice>a.imbalanceprice?b:a);
-  return{quarter_hours:v.length,average_eur_mwh:round(prices.reduce((a,b)=>a+b,0)/v.length,1),lowest:{eur_mwh:round(lo.imbalanceprice,1),start:localHM(Date.parse(lo.datetime))},
+  return{quarter_hours:v.length,expected_quarter_hours:expected,complete:v.length===expected,average_eur_mwh:round(prices.reduce((a,b)=>a+b,0)/v.length,1),lowest:{eur_mwh:round(lo.imbalanceprice,1),start:localHM(Date.parse(lo.datetime))},
     highest:{eur_mwh:round(hi.imbalanceprice,1),start:localHM(Date.parse(hi.datetime))},negative_quarter_hours:v.filter(x=>x.imbalanceprice<0).length};
 }
 const eur=v=>(v<0?"-€":"€")+nf(Math.abs(v));
@@ -236,25 +251,29 @@ async function todayAnswer(client,today,now){
   const td=clean({load:daySummary(L,t0,t1),solar:daySummary(S,t0,t1),wind:daySummary(W,t0,t1)}),tm=clean({load:daySummary(L,t1,t2),solar:daySummary(S,t1,t2),wind:daySummary(W,t1,t2)});
   out.today=td;out.tomorrow=tm;
   if(td.load){
-    const share=td.solar&&td.wind?pctOf(td.solar.gwh+td.wind.gwh,td.load.gwh):null;
+    const share=td.load.complete&&td.solar?.complete&&td.wind?.complete?pctOf(td.solar.gwh+td.wind.gwh,td.load.gwh):null;
     facts.push("Today as a whole (measured until "+(td.load.measured_until||"now")+", then Elia's forecast): peak load about "+nf(td.load.peak_mw)+" MW at "+td.load.peak_time+", consumption about "+
-      td.load.gwh+" GWh"+(td.solar&&td.wind?"; solar about "+td.solar.gwh+" GWh and wind "+td.wind.gwh+" GWh, together "+share+" % of it":"")+".");
+      td.load.gwh+" GWh"+(td.solar&&td.wind?"; solar about "+td.solar.gwh+" GWh and wind "+td.wind.gwh+" GWh"+(share!=null?", together "+share+" % of it":""):"")+".");
   }
   if(tm.load||tm.solar||tm.wind){
     const L2=tm.load;
     facts.push("Tomorrow ("+dayLabel(addDays(today,1)).replace(/ \d{4}$/,"")+", Elia's forecast): "+[L2&&"peak load "+nf(L2.peak_mw)+" MW around "+L2.peak_time+(L2.peak_range_mw?" (80 % range "+nf(L2.peak_range_mw[0])+"–"+nf(L2.peak_range_mw[1])+" MW)":""),
       tm.solar&&"solar "+tm.solar.gwh+" GWh",tm.wind&&"wind "+tm.wind.gwh+" GWh"].filter(Boolean).join(", ")+".");
   }
+  const incompleteToday=[["today",td],["tomorrow",tm]].flatMap(([label,day])=>["load","solar","wind"].filter(k=>!day[k]?.complete).map(k=>label+" "+k+" "+(day[k]?.quarter_hours??0)+"/"+expectedQuarters(label==="today"?t0:t1,label==="today"?t1:t2)));
+  if(incompleteToday.length)facts.push("Partial energy coverage: "+incompleteToday.join(", ")+" quarter-hours; reported energies are sums over available intervals, not full-day totals.");
   // imbalance price
   if(imb.rows?.length){
-    const v=imb.rows.filter(x=>Number.isFinite(x.imbalanceprice)),last=v.at(-1),st=imbalanceStats(v);
+    const end=Math.min(t1,Math.floor(now/QUARTER_MS)*QUARTER_MS);
+    const v=quarterRows(imb.rows,t0,end,x=>Date.parse(x.datetime),x=>x.imbalanceprice),last=v.at(-1),st=imbalanceStats(v,t0,end);
     if(last){
       const s=last.systemimbalance,t=Date.parse(last.datetime);
       out.imbalance=clean({last_quarter_hour:clean({start:localHM(t),start_utc:iso(t),price_eur_mwh:round(last.imbalanceprice,2),system_imbalance_mw:round(s,0),
         state:s>0?"surplus":s<0?"shortage":"balanced",quality:last.qualitystatus}),today_so_far:st});
       facts.push("Imbalance price for "+localHM(t)+"–"+localHM(t+15*60e3)+": "+eur(last.imbalanceprice)+"/MWh (system "+(s>0?"in surplus by "+nf(s):s<0?"short by "+nf(-s):"balanced")+" MW, "+
         "Elia's quality flag: "+String(last.qualitystatus||"none").replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase()+"); today so far average "+eur(st.average_eur_mwh)+", lowest "+eur(st.lowest.eur_mwh)+" at "+st.lowest.start+", highest "+
-        eur(st.highest.eur_mwh)+" at "+st.highest.start+(st.negative_quarter_hours?", "+st.negative_quarter_hours+(st.negative_quarter_hours===1?" quarter-hour":" quarter-hours")+" below zero":"")+".");
+        eur(st.highest.eur_mwh)+" at "+st.highest.start+(st.negative_quarter_hours?", "+st.negative_quarter_hours+(st.negative_quarter_hours===1?" quarter-hour":" quarter-hours")+" below zero":"")+
+        (st.complete?"":" (only "+st.quarter_hours+" of "+st.expected_quarter_hours+" completed quarter-hours available)")+".");
     }
   }
   if(mix.by_fuel){out.generation_mix_yesterday={date:yesterday,...mix};facts.push(mixFact("yesterday ("+shortDay(yesterday)+")",mix))}
@@ -263,7 +282,7 @@ async function todayAnswer(client,today,now){
   facts.push(NO_DAY_AHEAD);
   facts.push(CAVEAT);
   const ds=["ods002","ods210","ods086","ods160","ods162","ods201","ods192"];
-  return clean({key_facts:facts.slice(0,10),...out,complete:failed.length?false:null,definitions:DEFINITIONS,provenance:provenance(ds,today)});
+  return clean({key_facts:facts.slice(0,10),...out,complete:failed.length||incompleteToday.length?false:null,definitions:DEFINITIONS,provenance:provenance(ds,today)});
 }
 
 async function pastAnswer(client,day,today){
@@ -278,24 +297,27 @@ async function pastAnswer(client,day,today){
   const facts=[],out={mode:"past_day",date:day,timezone:TZ};
   const failed=[load.error&&"load",solar.error&&"solar",wind.error&&"wind",flows.error&&"cross-border flows",imb.error&&"imbalance prices",mix.error&&"generation mix",co2.error&&"CO2 intensity"].filter(Boolean);
   const Ld=daySummary((load.rows||[]).map(x=>({...x,forecast:null})),f,t),Sd=daySummary((solar.rows||[]).map(x=>({...x,forecast:null})),f,t),Wd=daySummary((wind.rows||[]).map(x=>({...x,forecast:null})),f,t);
-  const strip=s=>s&&clean({gwh:s.gwh,peak_mw:s.peak_mw,peak_time:s.peak_time,quarter_hours:s.quarter_hours,complete:s.complete});
+  const strip=s=>s&&clean({gwh:s.gwh,peak_mw:s.peak_mw,peak_time:s.peak_time,quarter_hours:s.quarter_hours,expected_quarter_hours:s.expected_quarter_hours,complete:s.complete});
   out.load=strip(Ld);out.solar=strip(Sd);out.wind=strip(Wd);
   if(Wd){const off=(wind.rows||[]).filter(x=>x.t>=f&&x.t<t&&x.offshore!=null);out.wind.offshore_gwh=gwh(sumOf(off,"offshore"))}
   if(Ld){
-    const share=Sd&&Wd?pctOf(Sd.gwh+Wd.gwh,Ld.gwh):null;
+    const share=Ld.complete&&Sd?.complete&&Wd?.complete?pctOf(Sd.gwh+Wd.gwh,Ld.gwh):null;
     facts.push(dayLabel(day)+" (Brussels time, Elia's measurements): consumption (total load) "+Ld.gwh+" GWh, peak "+nf(Ld.peak_mw)+" MW at "+Ld.peak_time+
       (Sd||Wd?"; "+[Sd&&"solar "+Sd.gwh+" GWh (peak "+nf(Sd.peak_mw)+" MW at "+Sd.peak_time+")",Wd&&"wind "+Wd.gwh+" GWh ("+out.wind.offshore_gwh+" offshore)"].filter(Boolean).join(", ")+(share!=null?", together "+share+" % of consumption":""):"")+
-      (Ld.complete?"":" (the day is incomplete in Elia's data: "+Ld.quarter_hours+" quarter-hours)")+".");
+      ".");
   }
   if(!has("solar"))facts.push("Solar estimates in Elia's open data start in October 2020, so there is none for "+day+".");
+  const incomplete=[["load",Ld],["solar",Sd],["wind",Wd]].filter(([k,v])=>has(k)&&!v?.complete).map(([k,v])=>k+" "+(v?.quarter_hours??0)+"/"+expectedQuarters(f,t));
+  if(incomplete.length)facts.push("Partial energy coverage: "+incomplete.join(", ")+" quarter-hours; reported energies are sums over available intervals, not full-day totals.");
   if(flows.rows?.length){
     const borders=flows.rows.filter(x=>Number.isFinite(x.mw)).map(x=>({name:BORDER[x.controlarea]||x.controlarea,v:x.mw*0.25/1000})),net=sumOf(borders,"v");
     out.cross_border=clean({net_export_gwh:round(net,1),borders:borders.map(b=>({border:b.name.replace(/^the /,""),net_flow_gwh:round(b.v,1),direction:b.v>0?"export":"import"}))});
     facts.push(flowsFact("Over the day, ",borders,net,"GWh",true));
   }
-  const st=imb.rows?imbalanceStats(imb.rows):null;
-  if(st){out.imbalance=st;facts.push("Imbalance price that day: average "+eur(st.average_eur_mwh)+"/MWh, lowest "+eur(st.lowest.eur_mwh)+" at "+st.lowest.start+", highest "+eur(st.highest.eur_mwh)+" at "+st.highest.start+
-    (st.negative_quarter_hours?"; "+st.negative_quarter_hours+" of "+st.quarter_hours+" quarter-hours below zero":"; no quarter-hour below zero")+".")}
+  const st=imb.rows?imbalanceStats(imb.rows,f,t):null;
+  if(st){out.imbalance=st;facts.push((st.complete?"Imbalance price that day: average ":"Imbalance prices available for "+st.quarter_hours+" of "+st.expected_quarter_hours+" quarter-hours only (not a full-day average): average ")+eur(st.average_eur_mwh)+"/MWh, lowest "+eur(st.lowest.eur_mwh)+" at "+st.lowest.start+", highest "+eur(st.highest.eur_mwh)+" at "+st.highest.start+
+    (st.negative_quarter_hours?"; "+st.negative_quarter_hours+" of "+st.quarter_hours+" quarter-hours below zero":st.complete?"; no quarter-hour below zero":"; no observed quarter-hour below zero (missing intervals unknown)")+".")}
+  else if(has("imbalance")&&!imb.error)facts.push("No imbalance-price observations were returned for "+day+"; full-day price statistics are unavailable.");
   else if(!has("imbalance"))facts.push("Elia's current imbalance-price series starts on 22 May 2024; older prices sit in a separate archive this tool does not read, so none for "+day+".");
   if(mix.by_fuel){out.generation_mix={...mix};facts.push(mixFact("that day",mix))}
   else if(!mix.error){
@@ -308,7 +330,8 @@ async function pastAnswer(client,day,today){
   if(failed.length)facts.push("Incomplete: Elia did not answer for "+failed.join(", ")+" just now; ask again in a minute for those.");
   facts.push(CAVEAT);
   const ds=["ods001",day<SOLAR_SPLIT?"ods032":"ods209","ods031","ods026","ods134","ods201","ods192"];
-  return clean({key_facts:facts.slice(0,10),...out,complete:failed.length?false:null,definitions:DEFINITIONS,provenance:provenance(ds,today)});
+  const partial=!!incomplete.length||(has("imbalance")&&!st?.complete)||(has("co2")&&(!co2.hours||co2.hours<co2.hours_in_day));
+  return clean({key_facts:facts.slice(0,10),...out,complete:failed.length||partial?false:null,definitions:DEFINITIONS,provenance:provenance(ds,today)});
 }
 
 async function futureAnswer(client,day,today){
@@ -323,11 +346,16 @@ async function futureAnswer(client,day,today){
   out.load=Ld;out.solar=Sd;out.wind=Wd;
   const parts=[Ld&&"peak load "+nf(Ld.peak_mw)+" MW around "+Ld.peak_time+(Ld.peak_range_mw?" (80 % range "+nf(Ld.peak_range_mw[0])+"–"+nf(Ld.peak_range_mw[1])+" MW)":"")+", consumption about "+Ld.gwh+" GWh",
     Sd&&"solar about "+Sd.gwh+" GWh (peak "+nf(Sd.peak_mw)+" MW at "+Sd.peak_time+")",Wd&&"wind about "+Wd.gwh+" GWh"].filter(Boolean);
-  if(parts.length)facts.push(dayLabel(day)+", Elia's forecast ("+ahead+" day"+(ahead>1?"s":"")+" ahead): "+parts.join("; ")+(Ld&&Sd&&Wd?"; solar and wind together about "+pctOf(Sd.gwh+Wd.gwh,Ld.gwh)+" % of consumption":"")+".");
-  const missing=[!Ld&&!load.error&&"load (up to "+HORIZON.load+" days ahead)",!Sd&&!solar.error&&"solar (up to "+HORIZON.solar+" days)",!Wd&&!wind.error&&"wind (up to "+HORIZON.wind+" days)"].filter(Boolean);
-  if(missing.length)facts.push("Elia does not forecast "+missing.join(", ")+" for "+day+".");
+  if(parts.length)facts.push(dayLabel(day)+", Elia's forecast ("+ahead+" day"+(ahead>1?"s":"")+" ahead): "+parts.join("; ")+(Ld?.complete&&Sd?.complete&&Wd?.complete?"; solar and wind together about "+pctOf(Sd.gwh+Wd.gwh,Ld.gwh)+" % of consumption":"")+".");
+  const sources=[["load",Ld,load],["solar",Sd,solar],["wind",Wd,wind]];
+  const beyond=sources.filter(([k])=>ahead>HORIZON[k]).map(([k])=>k+" (up to "+HORIZON[k]+(k==="load"?" days ahead":" days")+")");
+  if(beyond.length)facts.push("Elia does not forecast "+beyond.join(", ")+" for "+day+".");
+  const missing=sources.filter(([k,v,r])=>ahead<=HORIZON[k]&&!v&&!r.error).map(([k])=>k);
+  if(missing.length)facts.push("No forecast observations were returned for "+missing.join(", ")+" on "+day+" (within the advertised horizon).");
+  const partial=sources.filter(([k,v])=>ahead<=HORIZON[k]&&v&&!v.complete).map(([k,v])=>k+" "+v.quarter_hours+"/"+v.expected_quarter_hours);
+  if(partial.length)facts.push("Partial forecast coverage: "+partial.join(", ")+" quarter-hours; reported energies are sums over available intervals, not full-day totals.");
   facts.push("Forecasts change: Elia updates them several times a day, and the further ahead, the wider the range.");
   if(failed.length)facts.push("Incomplete: Elia did not answer for "+failed.join(", ")+" just now; ask again in a minute for those.");
   facts.push(NO_DAY_AHEAD);
-  return clean({key_facts:facts,...out,complete:failed.length?false:null,definitions:DEFINITIONS,provenance:provenance(["ods001","ods210","ods086"],today)});
+  return clean({key_facts:facts,...out,complete:failed.length||missing.length||partial.length?false:null,definitions:DEFINITIONS,provenance:provenance(["ods001","ods210","ods086"],today)});
 }
