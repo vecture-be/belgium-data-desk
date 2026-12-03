@@ -127,7 +127,7 @@ assert.match(lb.key_facts[0],/^Belgium: unemployment 6.1 %/);
 assert.equal(lb.age_group,"15–64");assert.match(lb.key_facts[0],/ages 15–64/);assert.match(lb.definition,/headline employment rate for ages 20–64/);
 const missingLab={facts:[{Region:null,Quarter:"2nd quarter 2026",Gender:null,"Employment rate":null,"Unemployment rate":null,"Activity rate":0.716}]};
 const missing=await belgianStatistics(makeDovClient({fetchImpl:fake([[u=>u.hostname==="bestat.statbel.fgov.be",JSON.stringify(missingLab)]])}),{topic:"labour"},{assets});
-assert.equal(missing.by_area[0].employment_rate_pct,undefined);assert.equal(missing.by_area[0].unemployment_rate_pct,undefined);assert.match(missing.key_facts[0],/unemployment not published, employment rate not published/);
+assert.equal(missing.by_area[0].employment_rate_pct,null);assert.equal(missing.by_area[0].unemployment_rate_pct,null);assert.match(missing.key_facts[0],/unemployment not published, employment rate not published/);
 const emptyLab=await belgianStatistics(makeDovClient({fetchImpl:fake([[u=>u.hostname==="bestat.statbel.fgov.be",JSON.stringify({facts:[]})]])}),{topic:"labour"},{assets});
 assert.match(emptyLab.error,/no quarterly Labour Force Survey observations/);
 
