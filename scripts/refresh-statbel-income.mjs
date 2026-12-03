@@ -76,6 +76,13 @@ async function main(){
   out.places.meta.income.source_sha256=createHash("sha256").update(bytes).digest("hex");
   out.places.meta.income.validation_source=SOURCE;
   console.log("Validated "+year+" income for "+Object.keys(out.muni).length+" municipalities; national row "+JSON.stringify(out.totals.BE.income.at(-1)));
+  // Emit compact, independently validated public aggregates for snapshot review.
+  if(process.argv.includes("--emit-rows")){
+    console.log("INCOME_META "+JSON.stringify(out.places.meta.income));
+    for(const [nis,m] of Object.entries(out.muni))console.log("INCOME_MUNI "+JSON.stringify([nis,...m.income.at(-1)]));
+    for(const [key,t] of Object.entries(out.totals))console.log("INCOME_AREA "+JSON.stringify([key,...t.income.at(-1)]));
+    for(const r of out.rank.rows)console.log("INCOME_RANK "+JSON.stringify([r[0],r[out.rank.fields.indexOf("income_per_inhabitant")],r[out.rank.fields.indexOf("income_per_declaration")]]));
+  }
   if(process.argv.includes("--check-only"))return;
   const write=(f,v)=>fs.writeFileSync(path.join(dir,f),JSON.stringify(v));
   for(const f of fs.readdirSync(dir).filter(f=>/^m-\d+-v1\.json$/.test(f))){
