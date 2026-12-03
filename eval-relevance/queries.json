@@ -319,5 +319,76 @@
     "best": "correspondance",
     "required_top1": "correspondance",
     "heldout": true
+  },
+  {
+    "q": "qualité de l’air par commune",
+    "expect": "IRCEL|CELINE|qualité de l.air",
+    "best": "IRCEL",
+    "heldout": true
+  },
+  {
+    "q": "air quality by municipality",
+    "expect": "IRCEL|CELINE|air quality",
+    "best": "IRCEL",
+    "heldout": true
+  },
+  {
+    "q": "Where can I find train punctuality figures for Belgium?",
+    "expect": "punctuality|ponctualité|stiptheid",
+    "best": "Infrabel",
+    "heldout": true
+  },
+  {
+    "q": "statistiques de ponctualité des trains SNCB",
+    "expect": "ponctualité|punctuality|stiptheid",
+    "best": "Infrabel",
+    "heldout": true
+  },
+  {
+    "q": "registre des entreprises numéro BCE",
+    "expect": "enterprise|entreprise|crossroads",
+    "best": "FPS Economy",
+    "heldout": true
+  },
+  {
+    "q": "Where can I download Belgian company annual accounts?",
+    "expect": "filing|accounting|annual.account",
+    "best": "National Bank",
+    "heldout": true
+  },
+  {
+    "q": "revenu imposable des habitants par commune",
+    "expect": "revenu|income|fiscal",
+    "best": "Fiscal statistics on income",
+    "heldout": true
+  },
+  {
+    "q": "données des stations météo belges",
+    "expect": "weather|météo|observation",
+    "best": "Royal Meteorological Institute",
+    "heldout": true
+  },
+  {
+    "q": "carte des risques d'inondation en Flandre",
+    "expect": "overstrom|flood|inond",
+    "best": "Flanders Environment Agency",
+    "heldout": true
+  },
+  {
+    "q": "Belgian cycling traffic counts",
+    "expect": "bicycle|cycling|fiets",
+    "best": "bicycle counts|bicycle counter",
+    "heldout": true
+  },
+  {
+    "q": "annuaire des écoles FASE en Wallonie",
+    "expect": "FASE",
+    "best": "Fichier signalétique des établissements",
+    "heldout": true
+  },
+  {
+    "q": "prix de vente des maisons par commune",
+    "expect": "prix.*maison|house.*price",
+    "heldout": true
   }
 ]
