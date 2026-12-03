@@ -325,7 +325,7 @@ function analysisFor(x,origin,id,dialect=null,card=null){
   const relayUrl=relayFile?origin+"/api/dataset-file/"+relayFile.r:null;
   const hosts=[...new Set([host(f.u),relayUrl&&host(origin)].filter(Boolean))];
   const src=relayUrl||f.u,delim=dialect?.delimiter,dec=dialect?.decimal==="comma";
-  return{whole_file:"preview_dataset and the dataset card read only the start of the file. For counts, sums or min/max over all rows, download the file and analyse it locally (Python, R, DuckDB or a spreadsheet), or open web_sql, which runs SQL over the whole file in the browser.",
+  return{whole_file:(card?.file?.url===f.u&&card.file.rows_exact?"The recorded dataset card read the whole file at its profiling date; its row count is exact for that version. ":"The dataset card may cover only a bounded sample. ")+"preview_dataset reads a bounded portion, and whole_file_read indicates whether that read was complete. For fresh counts, sums or min/max over all rows, download the file and analyse it locally (Python, R, DuckDB or a spreadsheet), or open web_sql, which runs SQL over the whole file in the browser.",
     download:f.u,...(relayUrl?{download_via_relay:relayUrl,relay_note:"The same file through "+host(origin)+" (CSV/TSV up to 8 MiB), for sandboxes that cannot reach the publisher's server."}:{}),
     web_sql:origin+"/?dataset="+encodeURIComponent(id),
     hosts_to_allow:hosts,sandbox_note:"In a sandbox with a network allowlist the download fails unless "+(hosts.length>1?"one of these domains is":"this domain is")+" allowed: "+hosts.join(", ")+". Say so to the user rather than reporting the file as broken.",
@@ -347,7 +347,7 @@ export async function getDataset(reader,args){
     ...(!cols.length?{columns:"The publisher declares no column list."+(canPreview?" preview_dataset reads the real columns from the file.":"")}:!x.cols?.length||x.cm?{columns:"Read from the file by the weekly check (the publisher declares none)."}:{}),
     ...(!x.pr?{link_check:"No conclusive weekly link-check result is recorded: the last check of its files was inconclusive (timeout, rate limit or the publisher blocking the checker) or its formats are not checked. This is not a sign of a broken link."+(canPreview?" preview_dataset reads the file live.":"")}:{}),
     ...((x.files||[]).some(f=>!f.s)?{size_bytes:"Null where the publisher declares no file size."}:{}),
-    units:"Units are only known when the publisher states them in the description or column names; do not assume one."
+    units:"Check the publisher description, column names and any unit-of-measure column in the file; units may differ by row. Do not assume one."
   };
   const cycle=updateCycle(x.fq),source=x.url||d.w||null;
   // Fields the publisher's own record leaves empty: named as gaps in the source, with the page where the publisher may say more.
@@ -406,7 +406,7 @@ export async function previewDataset(reader,args,previewFile){
   const latest=new Map(),today=new Date().toISOString().slice(0,10);
   const onRow=(values,headers)=>{for(let i=0;i<values.length&&i<headers.length;i++){const v=String(values[i]??"").trim();
     const m=/^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/.exec(v)||((m2)=>m2&&[m2[0],m2[3],m2[2],m2[1]])(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s|$)/.exec(v));
-    if(!m||+m[1]<1900||+m[2]<1||+m[2]>12||+m[3]<1||+m[3]>31)continue;const iso=m[1]+"-"+m[2]+"-"+m[3];if(iso>today)continue;
+    if(!m||+m[1]<1900||+m[2]<1||+m[2]>12||+m[3]<1||+m[3]>31)continue;const iso=m[1]+"-"+m[2]+"-"+m[3],date=new Date(iso+"T00:00:00Z");if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==iso||iso>today)continue;
     if(!latest.has(headers[i])||latest.get(headers[i])<iso)latest.set(headers[i],iso)}};
   let parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow});
   // Very wide GeoJSON columns can make the first CSV record longer than 64 KiB.
@@ -438,9 +438,10 @@ export async function previewDataset(reader,args,previewFile){
     ...(daysAfter>30?{data_newer_than_catalogue_date:true,note:"The file holds dates up to "+newest[1]+" ("+newest[0]+"), later than the catalogue record's date "+catalogueDate+": the dates describe different things and do not establish when the file changed."}:{})}:null;
   // Measures only: identifiers, codes, years and flags have no unit.
   const numeric=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).filter((h,i)=>/^(integer|number)$/.test(parsed.types[i]||"")&&!/(^|[_\s-])(id|code|nis|refnis|ins|postcode|zip|jaar|year|annee|indicator|flag|nr|nummer|number)([_\s-]|$)/i.test(String(h).trim()));
+  const unitColumns=parsed.headers.filter(h=>/^(unit|units|unit of measure|unit of measurement|unite|unites|unite de mesure|eenheid|eenheden|meeteenheid|masseinheit|uom)$/.test(String(h).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[_-]+/g," ").trim()));
   const out={...base,file:{format:file.f,url:file.u,size_bytes:got.totalBytes||file.s||null},delimiter:DELIMITER_NAMES[delimiter]||delimiter,encoding,
     ...(commaDecimals?{decimal_separator:"comma"}:{}),...(freshness?{freshness}:{}),
-    ...(numeric.length?{units:"Units are not part of the file. Numeric columns ("+numeric.slice(0,6).join(", ")+(numeric.length>6?", ...":"")+") have the unit the publisher states on the landing page or in the column name, if any; if none is stated, say the unit is not declared rather than guessing."}:{}),
+    ...(unitColumns.length?{unit_columns:unitColumns,units:"The file contains possible unit-of-measure columns ("+unitColumns.join(", ")+"). Check their values for each measure and row before comparing or aggregating; do not assume a uniform unit."}:numeric.length?{units:"No dedicated unit-of-measure column was recognized. Numeric columns ("+numeric.slice(0,6).join(", ")+(numeric.length>6?", ...":"")+") may have units in their column names, data values or publisher metadata; if none is stated, say the unit is not declared rather than guessing."}:{}),
     columns:cols.map((h,i)=>({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
     rows:sample,rows_read:parsed.rowCount,whole_file_read:!truncated,
     ...(truncated?{analysis:analysisFor(x,reader.origin,d.id,{delimiter,decimal:commaDecimals?"comma":"point"})}:{}),
@@ -457,7 +458,7 @@ export async function catalogueOverview(reader){
   const cards=await reader.json("/cards/summary.json"),checks=await reader.json("/catalogue-sanity.json");
   return{...rest,...(cards?{dataset_cards:cards}:{}),
     // record-level problems the publishers own, counted across the catalogue (scripts/catalogue-sanity.mjs)
-    ...(checks?{catalogue_checks:{checked:checks.checked,all_gates_passed:checks.gates.every(g=>g.ok),issues:Object.fromEntries(Object.entries(checks.notes).map(([k,v])=>[k,{records:v.count,pct:v.pct}]))}}:{}),note:TRUST_NOTE};
+    ...(checks?{catalogue_checks:{checked:checks.checked,records_checked:checks.counts?.records??null,denominator_note:"Issue percentages are calculated over raw national and harvested source records before index merging and curated additions, not the searchable catalogue total.",all_gates_passed:checks.gates.every(g=>g.ok),issues:Object.fromEntries(Object.entries(checks.notes).map(([k,v])=>[k,{records:v.count,pct:v.pct}]))}}:{}),note:TRUST_NOTE};
 }
 
 /** The dataset card (scripts/dataset-card.mjs) for a record, trimmed for an MCP answer: facts with evidence first. */
