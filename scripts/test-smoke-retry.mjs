@@ -1,6 +1,6 @@
 // The smoke test waits out a deploy that is still rolling out, and nothing else.
 import assert from "node:assert/strict";
-import { callThroughRollout, isRolloutMiss } from "./smoke-retry.mjs";
+import { callThroughRollout, isRolloutMiss, isPreviewPublisherTimeout, callPreviewWithFallback } from "./smoke-retry.mjs";
 
 const unknown={status:200,body:{jsonrpc:"2.0",id:1,error:{code:-32602,message:"Unknown tool 'electricity_grid'. Available: search_datasets."}}};
 const ok={status:200,body:{jsonrpc:"2.0",id:1,result:{content:[{type:"text",text:"{}"}]}}};
@@ -28,3 +28,15 @@ assert.equal(isRolloutMiss({status:200,body:{error:{code:-32603,message:"Interna
   const call=seq([ok]);await callThroughRollout(call,"electricity_grid",listed,quiet);assert.equal(call.count(),1);
 }
 console.log(JSON.stringify({ok:true,tests:"smoke test waits out a rolling deploy, and only that"}));
+
+const timeout={status:200,body:{result:{isError:true,content:[{type:"text",text:JSON.stringify({error:"The publisher's file could not be read: Publisher fetch timed out."})}]}}};
+const bad={status:200,body:{result:{isError:true,content:[{type:"text",text:JSON.stringify({error:"The publisher answered with a web page instead of a CSV file."})}]}}};
+assert.equal(isPreviewPublisherTimeout(timeout),true);
+assert.equal(isPreviewPublisherTimeout(bad),false);
+assert.equal(isPreviewPublisherTimeout({status:502,body:timeout.body}),false);
+assert.equal(isPreviewPublisherTimeout({status:200,body:{error:{message:"Publisher fetch timed out"}}}),false);
+for(const [answers,expected,count] of [[[timeout,ok],ok,2],[[timeout,timeout],timeout,2],[[bad,ok],bad,1],[[ok],ok,1]]){
+  const c=seq(answers),ids=[];
+  const r=await callPreviewWithFallback(id=>{ids.push(id);return c()},["walloon","infrabel"],{log:()=>{}});
+  assert.equal(r,expected);assert.equal(c.count(),count);assert.deepEqual(ids,["walloon","infrabel"].slice(0,count));
+}
