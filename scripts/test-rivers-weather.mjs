@@ -264,21 +264,21 @@ const FEED=[cap({id:"old",code:"BE004",area:"Brabant",level:2,colour:"yellow",ty
   cap({id:"green",code:"BE004",area:"Brabant",level:1,colour:"Green",type:"Snow-ice",onsetH:-2,expiresH:10}),               // green: issued, not a warning
   cap({id:"coast",code:"BE801",area:"Coastal zone",level:2,colour:"yellow",type:"Wind",onsetH:-1,expiresH:6}),
   cap({id:"cancel",code:"BE004",area:"Brabant",level:4,colour:"red",type:"Rain",onsetH:-1,expiresH:6,msgType:"Cancel"})];
-function kmi({failSteps=new Set(),knots=false,feed=FEED,feedDown=false}={}){
+function kmi({failSteps=new Set(),missingRainSteps=new Set(),missingDaily=new Set(),nullDailyRain=new Set(),missingSynHours=new Set(),knots=false,feed=FEED,feedDown=false}={}){
   const run0=Date.parse("2026-11-15T06:00:00Z"),acc=h=>h<=6?0:(h-6)*0.0005;   // 0.5 mm per hour after 6 h, in metres
   return async url=>{
     const u=new URL(url),p=Object.fromEntries([...u.searchParams].map(([k,v])=>[k.toLowerCase(),v]));
     if(u.pathname.endsWith("/alaro/2_m_temperature/wms"))return new Response('<Layer><Dimension name="time" default="2026-11-15T06:00:00Z" units="ISO8601">2026-11-15T06:00:00.000Z/2026-11-17T18:00:00.000Z/PT1H</Dimension></Layer>',{headers:{"content-type":"text/xml"}});
     if(p.typenames==="synop:synop_station")return json(feat([{code:6447,name:"UCCLE",altitude:100,lon:4.358,lat:50.797},{code:6451,name:"ZAVENTEM",lon:4.47,lat:50.9}]));
     if(p.typenames==="aws:aws_station")return json(feat([{code:6447,name:"UCCLE",lon:4.358,lat:50.797}]));
-    if(p.typenames==="synop:synop_data"){assert.match(p.cql_filter,/^code IN \(6447,6451\) AND timestamp >= '\d{4}-\d\d-\d\dT\d\d:00:00Z'$/);return json(feat([...synRows(6447,{knots}),...synRows(6451)]))}
-    if(p.typenames==="aws:aws_1day")return json(feat([1,2,3,4,5,6,7,8].map(d=>({code:6447,timestamp:new Date(T-d*864e5).toISOString().slice(0,10)+"T00:00:00Z",precip_quantity:d===2?6.5:0,temp_max:10+d,temp_min:d-3,sun_duration:120,wind_gusts_speed:10}))));
+    if(p.typenames==="synop:synop_data"){assert.match(p.cql_filter,/^code IN \(6447,6451\) AND timestamp >= '\d{4}-\d\d-\d\dT\d\d:00:00Z'$/);return json(feat([...synRows(6447,{knots}),...synRows(6451)].filter(r=>!missingSynHours.has((Math.floor(T/36e5)*36e5-Date.parse(r.timestamp))/36e5))))}
+    if(p.typenames==="aws:aws_1day")return json(feat([1,2,3,4,5,6,7,8].filter(d=>!missingDaily.has(d)).map(d=>({code:6447,timestamp:new Date(T-d*864e5).toISOString().slice(0,10)+"T00:00:00Z",precip_quantity:nullDailyRain.has(d)?null:d===2?6.5:0,temp_max:10+d,temp_min:d-3,sun_duration:120,wind_gusts_speed:10}))));
     if(u.pathname.endsWith("/alaro/wms")&&p.request==="GetFeatureInfo"){
       const t=Date.parse(p.time),h=(t-run0)/36e5;
       if(failSteps.has(h))return new Response("",{status:503});
       // the accumulation dips by a hair at one step (interpolation): must not become negative rain
       const a=h===13?acc(9.99):acc(h);
-      const vals=[275.15+h/10,275.25+h/10,275.05+h/10,a,-5,0,-12,-5,0.75,88,0,0];
+      const vals=[275.15+h/10,275.25+h/10,275.05+h/10,missingRainSteps.has(h)?null:a,-5,0,-12,-5,0.75,88,0,0];
       return json({type:"FeatureCollection",features:vals.map(v=>({type:"Feature",properties:{x:v}}))});
     }
     if(u.hostname==="geo.api.vlaanderen.be")return json({LocationResult:[]});
@@ -311,8 +311,9 @@ const wx=(args,opts)=>atTime(NOW,()=>weather(makeDovClient({fetchImpl:kmi(opts),
   assert.equal(s[1].cloud_cover_pct,75);
   assert.equal(s[2].precip_mm,0,"an accumulation that dips (interpolation) is 0 mm, not negative");
   assert.equal(out.forecast.next_24h.precip_mm,12,"24 h of 0.5 mm/h");
+  assert.equal(out.forecast.next_24h.precip_complete,true);assert.equal(out.forecast.next_24h.precip_coverage_hours,24);
   assert.match(out.key_facts.join(" "),/First rain of 0\.5 mm or more expected/);
-  assert.equal(out.last_7_days.total_precip_mm,6.5);assert.equal(out.last_7_days.days.length,7);
+  assert.equal(out.last_7_days.total_precip_mm,6.5);assert.equal(out.last_7_days.days.length,7);assert.equal(out.last_7_days.precip_complete,true);
   assert.ok(out.key_facts.every(f=>f.length<=600));
 }
 { // warning areas: NIS codes to KMI's provinces; Brussels and both Brabants share BE004; coastal municipalities add the coastal zone
@@ -346,5 +347,23 @@ const wx=(args,opts)=>atTime(NOW,()=>weather(makeDovClient({fetchImpl:kmi(opts),
 { // a forecast with failed steps never claims "no rain"
   const out=await wx({latitude:50.80,longitude:4.36},{failSteps:new Set([7.5+0.5,10,13,16,19,22,25,28,31,43,55].map(x=>x))});
   assert.doesNotMatch(out.key_facts.join(" "),/No period with 0\.5 mm/);
+}
+{ // Missing a model sample does not make the next interval three hours long.
+  const out=await wx({latitude:50.80,longitude:4.36},{failSteps:new Set([10])});
+  assert.equal(out.forecast.next_24h.complete,false);
+  assert.equal(out.forecast.next_24h.precip_coverage_hours,24,"valid cumulative endpoints cover the wider interval");
+  assert.match(out.key_facts.join(" "),/First rain of 0\.5 mm or more expected in the 6-hour period/);
+}
+{ // Null rain is not zero; missing daily and hourly readings are not full windows.
+  const out=await wx({latitude:50.80,longitude:4.36},{missingRainSteps:new Set([10]),missingDaily:new Set([2]),nullDailyRain:new Set([3]),missingSynHours:new Set([1,2])});
+  assert.equal(out.forecast.next_24h.precip_complete,false);
+  assert.equal(out.forecast.next_24h.precip_coverage_hours,18);
+  assert.equal(out.forecast.next_24h.precip_mm,undefined);
+  assert.equal(out.last_7_days.days_reported,6);assert.equal(out.last_7_days.precip_days,5);
+  assert.equal(out.last_7_days.total_precip_mm,undefined);assert.equal(out.last_7_days.observed_precip_mm,0);
+  assert.equal(out.observed.last_24h.temperature_samples,22);assert.equal(out.observed.last_24h.temperature_complete,false);
+  assert.match(out.key_facts.join(" "),/full-window total unavailable/);
+  assert.match(out.key_facts.join(" "),/full-week rainfall unavailable/);
+  assert.doesNotMatch(out.key_facts.join(" "),/No period with 0\.5 mm|undefined/);
 }
 console.log(JSON.stringify({ok:true,tests:"river_levels and weather edge cases"}));
