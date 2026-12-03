@@ -14,3 +14,22 @@ export async function callThroughRollout(call,name,listed,{waits=[5000,5000,5000
   }
   return r;
 }
+
+// A publisher timeout is not evidence that the worker failed to deploy. Prove
+// the preview route using a second independent publisher, without masking
+// malformed responses, unsupported formats, or internal worker errors.
+export function isPreviewPublisherTimeout(r){
+  if(r?.status!==200||r.body?.error||r.body?.result?.isError!==true)return false;
+  let p;try{p=JSON.parse(r.body.result.content[0].text)}catch{return false}
+  return /^The publisher's file could not be read: Publisher fetch timed out\.?$/i.test(String(p?.error||""));
+}
+export async function callPreviewWithFallback(call,ids,{log=console.log}={}){
+  if(!ids.length)throw Error("No preview smoke fixtures configured");
+  let r;
+  for(let i=0;i<ids.length;i++){
+    r=await call(ids[i]);
+    if(!isPreviewPublisherTimeout(r))return r;
+    if(i+1<ids.length)log("WARN preview_dataset: publisher timeout for "+ids[i]+"; testing independent publisher "+ids[i+1]);
+  }
+  return r; // Both time out: retain the failure, do not claim a successful preview.
+}
