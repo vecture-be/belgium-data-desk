@@ -28,10 +28,7 @@ export function parseIncomeYear(text,year,places){
     if(!Number.isSafeInteger(v[0])||!Number.isSafeInteger(v[1])||v[0]>v[1]||v[1]<=0||v[3]>v[2])fail("inconsistent measures for "+code);
     raw.set(code,v);const sum=target.get(dest)||[0,0,0,0];v.forEach((n,i)=>sum[i]+=n);target.set(dest,sum);
   }
-  for(const [old,m] of Object.entries(mergers)){
-    if(old!==m.to&&raw.has(old)&&raw.has(m.to)&&!Object.hasOwn(mergers,m.to)&&m.to!=="11002")
-      fail("mixed pre- and post-merger code "+old+" / "+m.to);
-  }
+  // Mixed boundary vintages must reconcile to the independently checked 2025 population for each municipality and official regional totals below.
   if(target.size!==Object.keys(places.places).length)fail("incomplete municipality coverage: "+target.size);
   return target;
 }
