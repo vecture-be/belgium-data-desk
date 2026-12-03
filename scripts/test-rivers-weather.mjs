@@ -110,6 +110,7 @@ const river=(args,opts)=>atTime(NOW,()=>{const client=makeDovClient({fetchImpl:k
   assert.ok(f.reaches.watch&&!f.reaches.pre_alarm&&!f.reaches.alarm,"watch reached, pre-alarm and alarm not");
   assert.equal(f.reaches.watch.first_reached_utc,"2026-11-17T09:40Z","the first 15-minute value at or above 26.15 m (44 h ahead: 26.1508 m)");
   assert.equal(f.model_minus_measured_now_cm,0);
+  assert.equal(f.measured_reference.time_utc,g.latest.time_utc,"history and station list can publish different latest timestamps");
   assert.equal(f.catchment_rain_forecast_mm,39.3,"rain still to fall: end of the run minus the value now (hindcast rain excluded)");
   assert.match(out.key_facts[0],/FORECAST: VMM forecast \(run [^)]+\): reaches the watch level \(26\.15 m\) at 17 Nov, 10:40, peak 26\.27 m at 17 Nov, \d\d:\d\d; 39\.3 mm of rain forecast over the catchment/);
   assert.ok(out.key_facts[0].length<=600);

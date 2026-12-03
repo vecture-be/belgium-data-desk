@@ -277,7 +277,7 @@ function view(s,dist,hist,st,lt,crue,fcx){
   const infocrue=s.provider==="spw"&&crue?clean({basin_no:s.basin,code:num(crue.value),label:num(crue.value)===0?"no flood warning for this basin":num(crue.value)>0?"flood warning level "+num(crue.value)+" for this basin":"not determined",time_utc:utc(crue.time)}):null;
   // the publisher's own level forecast (VMM, HIC): tidal gauges forecast the tide itself
   const fcl=fcx?.by?.[s.station_no];
-  const levelForecast=fcl?forecastOf(fcl,fcx.values||{},{now:Date.now(),measured:L.abs,measuredTime:s.time,datum:s.datum,thresholds:thrAbs,tidal:tidal||fcl.level?.param==="W_voorspeld",provider:s.provider}):null;
+  const levelForecast=fcl?forecastOf(fcl,fcx.values||{},{now:Date.now(),measured:L.abs,measuredTime:time,datum:s.datum,thresholds:thrAbs,tidal:tidal||fcl.level?.param==="W_voorspeld",provider:s.provider}):null;
   // usual range: whichever convention the provider uses, the 10th and 90th percentile bound the level of 80 % of the time
   let usual=null;
   if(lt){
