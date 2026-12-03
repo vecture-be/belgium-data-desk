@@ -201,6 +201,25 @@ function collapseCollections(scored){
 export async function searchDatasets(reader,args){
   const q=String(args?.query||"").slice(0,200),scope=["datasets","maps","publications","research","metadata","all"].includes(args?.scope)?args.scope:"datasets";
   const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(q),tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
+  const topics=["geology","water","energy","transport","health","population","economy","environment","agriculture","education","government","places","other"];
+  if(args?.topic!=null&&!topics.includes(args.topic))return{error:"topic must be one of: "+topics.join(", ")+"."};
+  const year=Number.isInteger(Number(args?.covers_year))&&Number(args.covers_year)>1000?Number(args.covers_year):null;
+  const lang=["nl","fr","en","de"].includes(args?.language)?args.language:null;
+  const filterReasons=d=>[
+    args?.topic&&d.tp!==args.topic?"topic":null,
+    args?.open_licence_only&&!isOpen(d)?"no verified open licence":null,
+    !coversYear(d,year)?"requested coverage year not established":null,
+    !inLanguage(d,lang)?"requested language not established":null
+  ].filter(Boolean);
+  // A pasted catalogue identifier is a lookup, not a bag of unrelated keywords.
+  if(/^(national|curated|harvest):\S+$/.test(q.trim())){
+    const rec=await loadRecord(reader,q.trim());
+    if(rec.error)return{query:q,scope,candidates_considered:0,results:[],lookup_note:rec.error,note:TRUST_NOTE};
+    const d=rec.d,reasons=filterReasons(d);
+    if(scope!=="all"&&scope!==(SCOPE_OF_KIND[d.k]||"datasets"))reasons.push("outside requested scope");
+    return{query:q,scope,candidates_considered:1,results:reasons.length?[]:[{...summary(d),match_basis:"exact_id"}],
+      ...(reasons.length?{excluded_exact_record:{id:d.id,title:d.t,reasons},lookup_note:"The identifier exists but was excluded by your filters."}:{}),note:TRUST_NOTE};
+  }
   if(!tokens.length)return{error:"Query has no searchable words."};
   const manifest=await reader.json("/mcp/manifest.json");
   if(!manifest)return{error:"Index not available."};
@@ -230,8 +249,6 @@ export async function searchDatasets(reader,args){
   });
   // Candidates: most concepts covered, then highest weighted match, then catalogue rank (a smaller index is a better-evidenced record).
   // Period and language filters apply to every candidate (one small facet file), not just to the few documents read below.
-  const year=Number.isInteger(Number(args?.covers_year))&&Number(args.covers_year)>1000?Number(args.covers_year):null;
-  const lang=["nl","fr","en","de"].includes(args?.language)?args.language:null;
   const facets=year||lang?await reader.json("/mcp/f.json"):null;
   const LANG_BIT={nl:1,fr:2,en:4,de:8};
   const passes=idx=>!facets||((!year||(Array.isArray(facets.y?.[idx])&&facets.y[idx][0]<=year&&year<=facets.y[idx][1]))&&(!lang||((facets.lg?.[idx]||0)&LANG_BIT[lang])));
@@ -243,10 +260,15 @@ export async function searchDatasets(reader,args){
     return docChunks.get(chunk)[idx%DOC_CHUNK];
   };
   // For a common need (population, enterprise register, air quality...) the hand-reviewed authoritative source goes first, with the reason.
-  const keep=d=>d&&!(args?.topic&&d.tp!==args.topic)&&!(args?.open_licence_only&&!isOpen(d))&&coversYear(d,year)&&inLanguage(d,lang);
+  const keep=d=>d&&filterReasons(d).length===0;
   const authority=(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}))[0]:null;
-  const pinned=[];
-  if(authority)for(const id of authority.ids){const idx=manifest.pins?.[id];if(idx===undefined)continue;const d=await docAt(idx);if(keep(d))pinned.push(d)}
+  const pinned=[],excluded=[];
+  if(authority)for(const id of authority.ids){
+    const idx=manifest.pins?.[id];if(idx===undefined)continue;
+    const d=await docAt(idx);if(!d)continue;
+    const reasons=filterReasons(d);
+    if(!reasons.length)pinned.push(d);else excluded.push({id:d.id,title:d.t,reasons});
+  }
   // "dienstregeling De Lijn": the pinned source the user names (in its title or publisher) goes first.
   const names=d=>tokenize(d.t+" "+d.p,{cap:40}).filter(w=>tokens.includes(w)).length;
   pinned.sort((a,b)=>names(b)-names(a));
@@ -291,7 +313,8 @@ export async function searchDatasets(reader,args){
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
   return{query:q,scope,candidates_considered:counts.size,
     ...(live?{related_tool:{name:live[1],why:live[2]}}:{}),
-    ...(pinned.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.caveat?{caveat:authority.caveat}:{})}}:{}),
+    ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.caveat?{caveat:authority.caveat}:{}),
+      ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
       (absent.length>nowhere.length?"No result shown matches "+absent.filter(w=>!nowhere.includes(w)).map(w=>"'"+w+"'").join(", ")+"; search for it on its own to see those records. ":"")+(results.length?(pinned.length?"Authoritative sources are selected by topic, not necessarily every literal query word. Unmatched terms describe lexical/alias coverage; any additional requested qualifier is not established by those sources.":"These results cover the other matched words only."):"No matching results were found.")}:{}),
     ...(results.some(r=>r.matches_only)?{partial_matches:"Results with matches_only match only those words of the query, not all of it (e.g. 'home' without 'battery'); they are listed because few records match every word."}:{}),

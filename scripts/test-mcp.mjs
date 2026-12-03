@@ -260,6 +260,18 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(ps.results[0].id,"curated:statbel-pop-residence-2026");assert.equal(ps.results[0].authoritative_source,true);
   const kbo=(await call("search_datasets",{query:"banque carrefour des entreprises"})).structuredContent;
   assert.equal(kbo.results[0].id,"curated:kbo-open-full-active");assert.ok(!kbo.words_not_matched?.includes("carrefour"));
+  const filteredKbo=(await call("search_datasets",{query:"banque carrefour des entreprises",open_licence_only:true})).structuredContent;
+  assert.ok(!filteredKbo.results.some(x=>x.id==="curated:kbo-open-full-active"));
+  assert.equal(filteredKbo.guidance.excluded_sources[0].id,"curated:kbo-open-full-active");
+  assert.deepEqual(filteredKbo.guidance.excluded_sources[0].reasons,["no verified open licence"]);
+  assert.match(filteredKbo.guidance.filter_note,/not substitutes/);
+  const exact=(await call("search_datasets",{query:"national:p1"})).structuredContent;
+  assert.equal(exact.results.length,1);assert.equal(exact.results[0].id,"national:p1");assert.equal(exact.results[0].match_basis,"exact_id");
+  const filteredId=(await call("search_datasets",{query:"national:p1",topic:"economy"})).structuredContent;
+  assert.deepEqual(filteredId.results,[]);assert.deepEqual(filteredId.excluded_exact_record.reasons,["topic"]);
+  const unknownId=(await call("search_datasets",{query:"national:missing"})).structuredContent;
+  assert.deepEqual(unknownId.results,[]);assert.match(unknownId.lookup_note,/Unknown dataset id/);
+  assert.match((await call("search_datasets",{query:"population",topic:"not-a-topic"})).structuredContent.error,/topic must be one of/);
   const qual=(await call("search_datasets",{query:"entreprises chocolat"})).structuredContent;
   assert.ok(qual.words_not_matched?.includes("chocolat"),"unverified qualifiers remain unmatched");
   for(const query of ["qualité de l’air par commune","qualité de l'air par commune","air quality by municipality","luchtkwaliteit per gemeente"]){
