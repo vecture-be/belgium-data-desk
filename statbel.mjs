@@ -235,6 +235,26 @@ export async function municipalitySummary(assets,nisOrName){
 export async function belgianStatistics(client,args,{assets}={}){
   const a={...(args||{})},topic=a.topic||"profile";
   if(!["profile","population","income","prices","labour"].includes(topic))return{error:"topic must be profile, population, income, prices or labour."};
+  // Validate selectors before any upstream call or mode dispatch, so a valid
+  // answer cannot silently answer a different question.
+  const hasPlaces=Array.isArray(a.places)?a.places.length>0:!!a.places;
+  const rankSelectors=a.within!=null||a.order!=null||a.limit!=null;
+  if(topic==="prices"||topic==="labour"){
+    if(a.year!=null||a.income_year!=null)return{error:"topic '"+topic+"' supports the latest published period only; year and income_year do not apply."};
+    if(topic==="prices"){
+      if(a.rank_by||rankSelectors)return{error:"CPI is national only; ranking selectors do not apply to prices."};
+      if(hasPlaces&&(!Array.isArray(a.places)||a.places.some(p=>!["belgium","belgie","belgique","be","01000"].includes(fold(p)))))return{error:"Statbel CPI is national only; local or regional CPI is not available here. Use Belgium or omit places."};
+    }else if(rankSelectors)return{error:"Labour Force Survey rates cannot be ranked by municipality; within, order and limit do not apply."};
+  }else{
+    if(a.rank_by&&!Object.hasOwn(RANK,a.rank_by))return{error:"rank_by must be one of: "+Object.keys(RANK).join(", ")+"."};
+    if(a.rank_by&&hasPlaces)return{error:"Use places for a comparison or rank_by for a ranking, not both."};
+    const rankingMode=!!a.rank_by||(!hasPlaces&&topic!=="profile");
+    if(rankSelectors&&!rankingMode)return{error:"within, order and limit require a ranking; use places for a comparison."};
+    const incomeRank=a.rank_by?/income/.test(a.rank_by):topic==="income";
+    if(a.rank_by&&topic!=="profile"&&(topic==="income")!==incomeRank)return{error:"topic and rank_by refer to different indicators."};
+    if((rankingMode?incomeRank:topic==="income")&&a.year!=null)return{error:"year selects population data; use income_year for income."};
+    if((rankingMode?!incomeRank:topic==="population")&&a.income_year!=null)return{error:"income_year selects income data; use year for population."};
+  }
   if(topic==="prices"){const p=await prices(client);return p.error?p:clean({key_facts:["Inflation "+p.inflation_pct+" % in "+p.latest_month+" (CPI "+p.cpi.value+", base "+p.cpi.base+"); health index "+p.health_index+", smoothed health index "+p.smoothed_health_index+"."],topic,...p,provenance:provenance(["prices"],{file:SOURCES.prices.file})})}
   if(topic==="labour"){
     // Statbel's Labour Force Survey has no municipality/province observations. Never silently substitute a

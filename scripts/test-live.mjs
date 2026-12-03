@@ -66,6 +66,19 @@ const historicRank=await S({rank_by:"population_growth_pct",year:2020,limit:3});
 assert.equal(historicRank.reference,"change from 1 January 2019 to 1 January 2020");
 assert.equal(historicRank.results.length,3);
 // no places: 'population' ranks Belgium's municipalities by population, 'income' by income per inhabitant, the default profile is Belgium's
+// Selector combinations must not silently switch subject, location or period.
+for(const [args,expected] of [
+  [{topic:"prices",places:["Gent"]},/CPI is national only/],
+  [{topic:"prices",year:2023},/latest published period only/],
+  [{topic:"income",rank_by:"population"},/different indicators/],
+  [{topic:"population",rank_by:"income_per_inhabitant"},/different indicators/],
+  [{places:["Gent"],rank_by:"population",within:"Limburg"},/not both/],
+  [{places:["Gent"],within:"Limburg"},/require a ranking/],
+  [{topic:"population",places:["Gent"],income_year:2023},/use year/],
+  [{topic:"income",places:["Gent"],year:2025},/use income_year/],
+  [{topic:"labour",year:2025},/latest published period only/],
+  [{topic:"labour",within:"Limburg"},/cannot be ranked/]
+])assert.match((await S(args)).error,expected,JSON.stringify(args));
 const natPop=await S({topic:"population"});assert.equal(natPop.topic,"ranking");assert.match(natPop.defaulted_to,/by population/);assert.equal(natPop.results[0].municipality.split(" / ")[0],"Antwerpen");
 assert.ok(natPop.results[0].value>=natPop.results[1].value);
 assert.match((await S({topic:"income"})).defaulted_to,/income per inhabitant/);
