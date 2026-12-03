@@ -406,8 +406,8 @@ export function keyFacts(r){
   else if(b&&!b.error)f.push("No borehole within "+r.radius_m+" m; the modelled column is the best estimate.");
   const w=nb.groundwater_wells;if(w?.count)f.push(w.count+" groundwater monitoring screen(s) within "+r.radius_m+" m (nearest "+w.nearest[0].distance_m+" m, "+(w.nearest[0].aquifer||"aquifer unknown")+").");
   else if(w&&!w.error)f.push("No groundwater monitoring screen within "+r.radius_m+" m.");
-  const s=r.groundwater_status_nearest;if(s?.level_class)f.push("Shallow groundwater now: "+s.level_class+", "+s.trend+" (status well "+s.well+", "+Math.round(s.distance_m/100)/10+" km away, "+s.date+").");
-  const p=nb.groundwater_permits;if(p?.count)f.push(p.count+" groundwater abstraction permit(s) (pumping wells) within "+p.radius_m+" m"+(p.nearest?.[0]?.distance_m!=null?"; nearest "+p.nearest[0].distance_m+" m away"+(p.nearest[0].depth_m!=null?", licensed to "+p.nearest[0].depth_m+" m deep":""):"")+"; licensed for "+fmtM3(p.licensed_m3_per_year)+" a year in total"+(p.by_aquifer?.[0]?", mostly from "+p.by_aquifer[0].aquifer:"")+".");
+  const s=r.groundwater_status_nearest;if(s?.level_class)f.push( "Latest published shallow groundwater status: "+s.level_class+", "+s.trend+" (status well "+s.well+", "+Math.round(s.distance_m/100)/10+" km away, "+s.date+").");
+  const p=nb.groundwater_permits;if(p?.count)f.push(p.count+" groundwater abstraction permit records within "+p.radius_m+" m"+(p.nearest?.[0]?.distance_m!=null?"; nearest "+p.nearest[0].distance_m+" m away"+(p.nearest[0].depth_m!=null?", licensed to "+p.nearest[0].depth_m+" m deep":""):"")+(p.aggregation_complete?"; licensed for "+fmtM3(p.licensed_m3_per_year)+" a year in total"+(p.by_aquifer?.[0]?", mostly from "+p.by_aquifer[0].aquifer:"")+".":". "+p.aggregation_note));
   else if(p&&!p.error)f.push("No groundwater abstraction permit (pumping well) within "+p.radius_m+" m.");
   const sp=nb.soil_profiles;if(sp?.count)f.push(sp.count+" described soil profile(s) within "+sp.radius_m+" m (nearest "+sp.nearest[0].distance_m+" m).");
   return f;
@@ -428,19 +428,38 @@ const PERMIT_PROPS=["vergunning","exploitant_naam","exploitant_KBOnr","vlaremrub
 export const permitView=(p,d,compact=false)=>clean({distance_m:d==null?null:Math.round(d),operator:operatorName(p)||"not named (private person or unregistered operator)",sector:p.IIOA_nacebelcode&&!/^0000/.test(p.IIOA_nacebelcode)?p.IIOA_nacebelcode.replace(/^\d+:\s*/,""):null,
   licensed_m3_per_year:num(p.vergund_jaardebiet),licensed_m3_per_day:num(p.vergund_dagdebiet),aquifer:p.aquifer_HCOVv2_vergunning,depth_m:num(p.vergunde_diepte_m),wells:num(p.vergund_aantal_putten),
   ...(compact?{}:{class:p.inrichtingsklasse,valid:p.van_datum_termijn?p.van_datum_termijn+" to "+(p.tot_datum_termijn||"open-ended"):null,vlarem_heading:p.vlaremrubriek}),url:p.vergunning});
+// Multiple VLAREM rows can share a permit URI, and their legal volume grain
+// is not established by this WFS. Do not silently sum or deduplicate them.
+export function permitAggregate(rows,matched,maxAquifers=8){
+  const ids=new Map();
+  for(const p of rows){const id=permkeyOf(p.vergunning);if(id)ids.set(id,(ids.get(id)||0)+1)}
+  const identified=[...ids.values()].reduce((a,b)=>a+b,0);
+  const repeated=[...ids.values()].filter(n=>n>1).length;
+  const missingVolume=rows.filter(p=>num(p.vergund_jaardebiet)===null||num(p.vergund_jaardebiet)<0).length;
+  const reasons=[];
+  if(rows.length!==matched)reasons.push("not all matching records were retrieved");
+  if(identified!==rows.length)reasons.push("some records lack a permit identity");
+  if(repeated)reasons.push(repeated+" permit identifiers repeat across source rows; volume additivity is unverified");
+  if(missingVolume)reasons.push(missingVolume+" rows lack a valid annual volume");
+  const evidence={source_rows:rows.length,distinct_permit_ids:ids.size,repeated_permit_ids:repeated};
+  if(reasons.length)return{...evidence,aggregation_complete:false,aggregation_note:"Licensed volume total withheld: "+reasons.join("; ")+"."};
+  const agg=new Map();let total=0;
+  for(const p of rows){const v=num(p.vergund_jaardebiet);total+=v;const k=p.aquifer_HCOVv2_vergunning||"unknown";const a=agg.get(k)||{aquifer:k,permits:0,licensed_m3_per_year:0};a.permits++;a.licensed_m3_per_year+=v;agg.set(k,a)}
+  return{...evidence,aggregation_complete:true,licensed_m3_per_year:Math.round(total),
+    by_aquifer:[...agg.values()].sort((a,b)=>b.licensed_m3_per_year-a.licensed_m3_per_year).slice(0,maxAquifers).map(a=>({...a,licensed_m3_per_year:Math.round(a.licensed_m3_per_year)})),
+    aggregation_note:"Sum of published annual maxima for distinct permit identifiers; not actual abstraction."};
+}
 async function permitsNear(client,x,y,radius,used){
   const r=await wfsQuery(client,"gw_vergunningen:huidige_verg",{props:PERMIT_PROPS,cql:`DWITHIN(geom,POINT(${x} ${y}),${radius},meters)`,count:MAX_POINTS,ttl:DAY});
   if(r.error)return{error:r.error};
   used.add("Grondwatervergunningen (huidige)");
   const rows=r.rows.map(p=>({p,d:Math.hypot(p.installatie_X_mL72-x,p.installatie_Y_mL72-y)})).sort((a,b)=>a.d-b.d);
-  const agg=new Map();let total=0;
-  for(const {p} of rows){const v=num(p.vergund_jaardebiet)||0;total+=v;const k=p.aquifer_HCOVv2_vergunning||"unknown";const a=agg.get(k)||{aquifer:k,permits:0,licensed_m3_per_year:0};a.permits++;a.licensed_m3_per_year+=v;agg.set(k,a)}
+  const summary=permitAggregate(r.rows,r.matched,6);
   const nearest=rows.slice(0,3),shown=new Set(nearest.map(o=>o.p.vergunning));
   const largest=rows.filter(o=>!shown.has(o.p.vergunning)&&num(o.p.vergund_jaardebiet)).sort((a,b)=>b.p.vergund_jaardebiet-a.p.vergund_jaardebiet).slice(0,DEEPEST);
-  return clean({radius_m:radius,count:r.matched,licensed_m3_per_year:Math.round(total),
-    by_aquifer:[...agg.values()].sort((a,b)=>b.licensed_m3_per_year-a.licensed_m3_per_year).slice(0,6).map(a=>({...a,licensed_m3_per_year:Math.round(a.licensed_m3_per_year)})),
+  return clean({radius_m:radius,count:r.matched,...summary,
     nearest:nearest.map(o=>permitView(o.p,o.d,true)),largest_others:largest.map(o=>permitView(o.p,o.d,true)),
-    note:"Current permits for pumping groundwater (licensed maxima, not measured abstraction). Names of private persons are withheld."+(r.matched>r.rows.length?" Totals cover the first "+r.rows.length+" of "+r.matched+" permits.":"")});
+    note:"Current permits for pumping groundwater (licensed maxima, not measured abstraction). Names of private persons are withheld."});
 }
 
 // ---------- soil profiles (bodemlocaties) ----------
