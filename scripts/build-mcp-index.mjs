@@ -190,6 +190,12 @@ export function columnTokens(cols){
   return tokenize(names.join(" "),{cap:24});
 }
 
+// Topic totals must use exactly the same scope as search and catalogue counts.
+export function datasetTopicCounts(built){
+  const [start,end]=built.ranges.datasets||[0,0],topics={};
+  for(const d of built.docs.slice(start,end)){const key=Object.hasOwn(TOPIC_LABELS,d.tp)?d.tp:"other";topics[key]=(topics[key]||0)+1}
+  return topics;
+}
 export function buildIndex(rawItems,{relay=null}={}){
   const items=markSameTitle(inheritCuratedLicences(rawItems));
   const ranked=items.slice().sort((a,b)=>rankOf(b)-rankOf(a)||String(a.title).localeCompare(String(b.title)));
@@ -285,11 +291,11 @@ async function main(){
   copyLicences(items);
   const {RELAY_INDEX}=await import("../relay-index.mjs");
   const built=buildIndex(items,{relay:RELAY_INDEX});
-  const counts=scopeCounts(items),topics={};
-  for(const d of built.docs)if((d.k||"dataset")==="dataset")topics[d.tp]=(topics[d.tp]||0)+1;
+  const counts=scopeCounts(items),topics=datasetTopicCounts(built);
   const indexJson=fs.existsSync(idx)?JSON.parse(fs.readFileSync(idx,"utf8")):{};
   const meta={server:"belgium-open-data",catalogue_built:hv.generatedAt||indexJson.generatedAt||null,records:built.docs.length,curated_records:curated.length,ranges:built.ranges,
     scopes:Object.fromEntries(SCOPES.map(s=>[s.id,{label:s.label,hint:s.hint,count:counts[s.id]||0}])),
+    dataset_topics_scope:"datasets",
     dataset_topics:Object.fromEntries(Object.entries(topics).sort((a,b)=>b[1]-a[1]).map(([id,n])=>[id,{label:TOPIC_LABELS[id],count:n}])),
     links_last_checked:indexJson.linkHealth?.at||hv.linkHealth?.at||null,
     // positions of the records search pins for common needs (public/dataset-authority-v1.mjs), so pinning costs no id-shard reads

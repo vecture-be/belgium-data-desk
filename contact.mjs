@@ -27,7 +27,7 @@ const T={
 const CHECK_FIRST={
   stale:"Run preview_dataset first. If the file holds recent dates (its freshness block), the data is current and only the catalogue date is old: report 'metadata' instead, quoting the latest date in the file.",
   access:"Run preview_dataset first: it reads the file live from the publisher. If it works, the link is fine and the problem is elsewhere (a client, a proxy or a different file).",
-  units:"Check the description in get_dataset and the landing page first: units are often stated there rather than in the file.",
+  units:"Check get_dataset, the landing page and preview_dataset for unit columns or row-specific units before reporting an omission.",
   values:"Quote the exact rows and columns from preview_dataset; a value that looks wrong may be a code or use a comma decimal separator.",
   schema:"Compare preview_dataset's columns with the card's column changes in get_dataset before reporting.",
   metadata:"Name the field that is wrong or missing (for example the update date, the update cycle or the column list) and what the file shows instead.",
@@ -43,6 +43,13 @@ const text=(s,max)=>String(s??"").replace(/\r\n?/g,"\n").replace(/[^\S\n]+/g," "
 /** The publisher's language from the record: Flemish bodies in Dutch, Walloon ones in French, otherwise Dutch for .vlaanderen.be etc. */
 export function languageFor(g){
   const geo=String(g?.geography||"").toLowerCase(),mail=String(g?.contact?.email||"").toLowerCase(),pub=String(g?.publisher||"").toLowerCase();
+  const declared=[...new Set((Array.isArray(g?.languages)?g.languages:[]).map(x=>String(x).toLowerCase().split(/[-_]/)[0]).filter(x=>LANGS.includes(x)))];
+  if(declared.length===1)return declared[0];
+  const host=u=>{try{return new URL(u).hostname.toLowerCase()}catch{return""}};
+  const hosts=[host(g?.landing_page),...(g?.files||[]).map(f=>host(f.url))];
+  if(/ostbelgien|german-speaking|deutschsprachig/.test(geo+" "+pub)||hosts.some(h=>/(^|\.)ostbelgien\.be$/.test(h)))return"de";
+  if(hosts.some(h=>/(^|\.)(odwb\.be|wallonie\.be|cfwb\.be|fw-b\.be)$/.test(h)))return"fr";
+  if(hosts.some(h=>/(^|\.)vlaanderen\.be$/.test(h)))return"nl";
   if(/vlaanderen|flanders|flandre/.test(geo)||/\.vlaanderen\.be$|\.gent$|\.brugge\.be$|antwerpen\.be$/.test(mail)||/flemish|vlaams|vlaamse/.test(pub))return"nl";
   if(/wallon|wallonia|wallonie/.test(geo)||/wallonie\.be$|\.wallonie\.be$/.test(mail)||/walloon|wallon/.test(pub))return"fr";
   if(/ostbelgien|german-speaking|deutschsprachig/.test(geo+" "+pub))return"de";
@@ -53,10 +60,16 @@ export function languageFor(g){
 /** A draft message (subject + plain-text body) for one dataset record (the get_dataset answer) and one issue. */
 export function draftMessage(g,{issue,details="",evidence=[],language}){
   const lang=LANGS.includes(language)?language:languageFor(g),t=T[lang];
-  const file=(g.files||[])[0]?.url||"";
+  // A contact draft must not assert that a different distribution was checked.
+  const files=(g.files||[]).filter(f=>typeof f.url==="string"&&/^https?:\/\//i.test(f.url));
+  const evidenceText=[details,...(Array.isArray(evidence)?evidence:[evidence])].join("\n");
+  const explicit=files.filter(f=>evidenceText.includes(f.url));
+  const previewMention=/\bpreview_dataset\b/i.test(evidenceText);
+  const preferred=files.find(f=>f.url===g.analysis?.download);
+  const chosen=explicit.length?explicit:previewMention&&preferred?[preferred]:files.length===1?files:[];
   const ev=(Array.isArray(evidence)?evidence:[evidence]).map(e=>oneLine(e,300)).filter(Boolean).slice(0,5);
   const lines=[t.hello,"",t.intro,"",
-    t.dataset+": "+oneLine(g.title,200),t.id+": "+g.id,...(g.landing_page?[t.page+": "+g.landing_page]:[]),...(file?[t.file+": "+file]:[]),
+    t.dataset+": "+oneLine(g.title,200),t.id+": "+g.id,...(g.landing_page?[t.page+": "+g.landing_page]:[]),...chosen.map(f=>t.file+": "+f.url),
     t.issue+": "+ISSUES[issue][lang],
     ...(details?["",t.details+":",text(details,1500)]:[]),
     ...(ev.length?["",t.evidence+":",...ev.map(e=>"- "+e)]:[]),
