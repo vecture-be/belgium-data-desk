@@ -15,6 +15,7 @@ import { normalizeLicense } from "../public/dataset-licence-v1.mjs";
 import { annotateItems, loadProbes } from "./apply-link-health.mjs";
 import { inferPublishers } from "./national-dcat.mjs";
 import { AUTHORITIES } from "../public/dataset-authority-v1.mjs";
+import { distributionKind } from "./distribution-kind.mjs";
 import { DETAIL_CHUNK, DOC_CHUNK, idShard, prefixKey, tokenShard, tokenize } from "../mcp-server.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url)),pub=path.resolve(__dirname,"../public");
@@ -55,7 +56,7 @@ export function curatedToItems(assets,sources){
     const item={id:"curated:"+a.id,title:a.title,provider:s.org||s.name||a.product||"",description:[a.kind,a.grain,a.caveat].filter(Boolean).join(". "),dataKind:"dataset",
       license:"",officialUrl:a.evidence?.[0]||s.url||"",updatedAt:"",frequency:/^[a-z]+$/i.test(a.cadence||"")?String(a.cadence).toUpperCase():"",
       formats:[...new Set((a.distributions||[]).map(d=>d[1]).filter(Boolean))].slice(0,5),themes:s.topics||[],fields:(a.schema||[]).map(f=>({name:f[0]})),curated:true,
-      distributions:(a.distributions||[]).filter(d=>/^https:/i.test(d[4]||"")).map(d=>({name:d[0],format:d[1],url:d[4]})),tier:"download",
+      distributions:(a.distributions||[]).filter(d=>/^https:/i.test(d[4]||"")).map(d=>({name:d[0],format:d[1],url:d[4],access:d[3]})),tier:"download",
       temporal:curatedPeriod(a)};
     // The source's topic list covers everything that publisher does (Statbel: population, economy, mobility...); judge the asset by its own title first.
     const own=topicOf({...item,themes:[]});
@@ -109,7 +110,8 @@ export function toDocs(it,relay){
   const seen=new Set();
   const files=(it.distributions||[]).filter(d=>d?.url&&/^https:/i.test(d.url)&&!seen.has(d.url)&&seen.add(d.url)).slice(0,4).map(d=>{
     const r=relayIdFor(d.url);
-    return{f:formatLabel(d.format||""),u:d.url,...(d.byteSize?{s:d.byteSize}:{}),...(relay&&relay[r]?{r}:{})};
+    const kind=distributionKind({...d,format:formatLabel(d.format||"")},!!it.curated);
+    return{f:formatLabel(d.format||""),u:d.url,a:kind,...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(relay&&relay[r]&&["download","declared_download"].includes(kind)?{r}:{})};
   });
   const detail={fq:cleanFrequency(it.frequency),g:cityGeography(it.provider,it.geoCoverage),url:httpsLink(it.officialUrl||""),ce:it.contactEmail||"",cu:it.contactUrl||"",d:cutText(desc,600),
     ...(termsText?{lt:cutText(lic.raw,400)}:{}),
