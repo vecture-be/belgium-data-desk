@@ -136,7 +136,7 @@ function provenance(datasets,{geocoded=false}={}){
 // as 'street number, postcode municipality'. Used where the Flemish geolocation service has no match (Wallonia).
 const BEST="https://best.pr.fedservices.be/api/opendata/best/v1/belgianAddress/v2/addresses";
 export function splitAddress(s){
-  const m=String(s).match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s*,\s*(?:(\d{4})\s+)?([^,]+?)\s*$/);
+  const m=String(s).match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s*,\s*(?:(\d{4})\s+)?([^,]+?)\s*$/)||String(s).match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s+(\d{4})\s+([^,]+?)\s*$/);
   return m?{street:m[1],number:m[2],postcode:m[3]||null,municipality:m[4]}:null;
 }
 // An upstream top-ranked fuzzy result is NOT evidence that it is the requested place.
@@ -145,25 +145,39 @@ export function splitAddress(s){
 const geoFold=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const houseFold=s=>String(s??"").toLowerCase().replace(/[\s.]/g,"");
 const CITY_ALIASES={brussels:"Brussel",bruges:"Brugge",ghent:"Gent",louvain:"Leuven",antwerp:"Antwerpen",ostend:"Oostende"};
+// Explicit city-name equivalences, not edit distance. A postal locality is
+// also accepted when the official address explicitly names it.
+const CITY_GROUPS=[["Brussel","Bruxelles","Brussels"],["Gent","Gand","Ghent"],["Antwerpen","Anvers","Antwerp"],["Leuven","Louvain"],["Brugge","Bruges"],["Oostende","Ostende","Ostend"],["Luik","Liège","Lüttich"],["Namen","Namur"],["Bergen","Mons"],["Aarlen","Arlon"],["Doornik","Tournai"],["Kortrijk","Courtrai"],["Mechelen","Malines"],["Ieper","Ypres"],["Oudenaarde","Audenarde"],["Ronse","Renaix"],["Edingen","Enghien"],["Moeskroen","Mouscron"],["Sint-Gillis","Saint-Gilles"],["Elsene","Ixelles"],["Schaarbeek","Schaerbeek"],["Ukkel","Uccle"]];
+const cityKey=s=>{const q=geoFold(s);return CITY_GROUPS.find(g=>g.some(v=>geoFold(v)===q))?.map(geoFold)[0]||q};
+const matchesName=(expected,names,key=geoFold)=>!!key(expected)&&names.some(n=>!!key(n)&&key(n)===key(expected));
+const namesOf=v=>typeof v==="string"?[v]:Object.values(v||{}).filter(x=>typeof x==="string");
 export function geocodeMatchError(address,hit){
   const p=splitAddress(address);
   if(p){
-    if(houseFold(hit.Housenumber)!==houseFold(p.number))
+    const formatted=splitAddress(hit.FormattedAddress||"");
+    if(houseFold(hit.Housenumber??formatted?.number)!==houseFold(p.number))
       return "The address resolver matched house number "+(hit.Housenumber??"(none)")+" instead of "+p.number+". No location-based answer was produced; verify the address or pass coordinates.";
-    if(p.postcode&&!String(hit.FormattedAddress||"").split(/[^0-9]+/).includes(p.postcode))
+    if(p.postcode&&String(formatted?.postcode||hit.Postcode||hit.Zipcode||"")!==p.postcode)
       return "The address resolver did not confirm postcode "+p.postcode+". No location-based answer was produced; verify the address or pass coordinates.";
+    if(!matchesName(p.street,[hit.Thoroughfarename,formatted?.street]))return "The address resolver did not confirm street '"+p.street+"'. Verify the address or pass coordinates.";
+    if(!matchesName(p.municipality,[hit.Municipality,formatted?.municipality],cityKey))return "The address resolver did not confirm locality '"+p.municipality+"'. Verify the address or pass coordinates.";
   }else if(!/[0-9,]/.test(address)){
     const q=geoFold(address),names=[hit.Municipality,hit.Thoroughfarename,hit.FormattedAddress].map(geoFold);
-    if(!names.includes(q))return "The place '"+address+"' did not match the returned municipality or street ('"+(hit.FormattedAddress||"unknown")+"'). Supply a full address or coordinates.";
-  }
+    if(!names.includes(q)&&!matchesName(address,[hit.Municipality,hit.FormattedAddress],cityKey))return "The place '"+address+"' did not match the returned municipality or street ('"+(hit.FormattedAddress||"unknown")+"'). Supply a full address or coordinates.";
+  }else return "The address resolver cannot verify this address format. Use street and house number, followed by postcode and municipality, or pass coordinates.";
   return null;
 }
 async function bestGeocode(client,address){
   const p=splitAddress(address);if(!p)return null;
   const q=new URLSearchParams({streetName:p.street,houseNumber:p.number});if(p.postcode)q.set("postCode",p.postcode);else q.set("municipalityName",p.municipality);
   const r=await getJson(client,BEST+"?"+q,{maxBytes:256*1024,ttl:7*DAY});
-  const exact=r.json?.items?.filter(i=>houseFold(i.houseNumber)===houseFold(p.number)&&(!p.postcode||String(i.hasPostalInfo?.postCode||"")===p.postcode))||[];
-  const it=exact.find(i=>i.status==="current")||exact[0];
+  const exact=r.json?.items?.filter(i=>houseFold(i.houseNumber)===houseFold(p.number)&&(!p.postcode||String(i.hasPostalInfo?.postCode||"")===p.postcode)
+    &&matchesName(p.street,namesOf(i.hasStreetName?.name))
+    &&matchesName(p.municipality,[...namesOf(i.hasMunicipality?.name),...namesOf(i.hasPostalInfo?.name),...namesOf(i.hasPostalInfo?.postalName)],cityKey))||[];
+  const current=exact.filter(i=>i.status==="current"||!i.status);
+  const positions=new Set(current.map(i=>JSON.stringify(i.addressPosition?.lambert72)));
+  if(positions.size!==1)return null; // no verified location, or several distinct addresses
+  const it=current[0];
   const pos=it?.addressPosition;if(!pos?.lambert72)return null;
   const m=it.hasMunicipality||{};
   return{x:round(pos.lambert72.x),y:round(pos.lambert72.y),latitude:round(pos.wgs84?.lat,6),longitude:round(pos.wgs84?.long,6),input:"address",
