@@ -64,7 +64,11 @@ async function features(client,queries,{count=60}={}){
   const r=await getJson(client,MERCATOR+"?"+q,{maxBytes:512*1024,ttl:DAY});
   if(r.error)return r;
   if(!Array.isArray(r.json?.features))return{error:"Mercator answered without features"};
-  return{rows:r.json.features.map(f=>({layer:String(f.id||"").replace(/\.[^.]*$/,""),p:f.properties||{}}))};
+  const matched=r.json.numberMatched??r.json.totalFeatures;
+  const knownMatched=typeof matched==="number"&&Number.isSafeInteger(matched)&&matched>=0?matched:null;
+  const n=r.json.features.length;
+  return{rows:r.json.features.map(f=>({layer:String(f.id||"").replace(/\.[^.]*$/,""),p:f.properties||{}})),
+    coverage:{source_limit:count,source_returned:n,source_matched:knownMatched,source_may_be_truncated:knownMatched!=null?knownMatched>n:n>=count}};
 }
 
 const placeText=s=>s?cut(s,240):null;
@@ -116,24 +120,26 @@ export async function heritageAtLocation(client,args,{assets}={}){
   const designations=[],seen=new Set();
   for(const row of legal.rows){const v=designationView(row);if(!v)continue;const k=v.kind+"|"+(v.id??v.name);if(seen.has(k))continue;seen.add(k);designations.push(v)}
   designations.sort((a,b)=>DESIGNATIONS.findIndex(d=>d[1]===a.kind)-DESIGNATIONS.findIndex(d=>d[1]===b.kind));
-  let inventory=[],notes=[],nearby=[];
+  let inventory=[],notes=[],nearby=[],counts=null;
   if(!extra.error){
     const atIds=new Set(designations.filter(d=>d.kind==="protected_monument").map(d=>d.id));
-    inventory=extra.rows.filter(r=>r.layer==="lu_wet_bk_el_pub").map(r=>clean({name:r.p.naam||null,id:r.p.erfgoed_id??null,address:placeText(r.p.locatie),
-      condition:r.p.b_toestand||null,url:/^https:\/\//.test(r.p.url||"")?r.p.url:null})).slice(0,8);
-    notes=extra.rows.filter(r=>r.layer==="am_archnts").map(r=>archNoteView(r.p)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,6);
+    const inv=new Map();for(const r of extra.rows.filter(r=>r.layer==="lu_wet_bk_el_pub")){const k=r.p.erfgoed_id??r.p.naam??inv.size;if(!inv.has(k))inv.set(k,clean({name:r.p.naam||null,id:r.p.erfgoed_id??null,address:placeText(r.p.locatie),condition:r.p.b_toestand||null,url:/^https:\/\//.test(r.p.url||"")?r.p.url:null,spatial_relationship:"within_15m_not_exact_intersection"}))}
+    inventory=[...inv.values()].slice(0,8);
+    const allNotes=extra.rows.filter(r=>r.layer==="am_archnts").map(r=>archNoteView(r.p)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));notes=allNotes.slice(0,6);
     const nm=new Map();
     for(const r of extra.rows)if(r.layer==="ps_bes_monument"&&!atIds.has(r.p.aanduid_id)&&!nm.has(r.p.aanduid_id))
       nm.set(r.p.aanduid_id,clean({name:r.p.naam||null,id:r.p.aanduid_id??null,address:placeText(r.p.locatie),url:/^https:\/\//.test(r.p.url||"")?r.p.url:null}));
     nearby=[...nm.values()].slice(0,8);
+    const section=(matched,shown,limit)=>({observed_records:matched,shown_records:shown,display_limit:limit,display_truncated:matched>shown});
+    counts={scientific_inventory:section(inv.size,inventory.length,8),archaeology_notes:section(allNotes.length,notes.length,6),nearby_protected_monuments:section(nm.size,nearby.length,8)};
   }
   const prot=designations.filter(d=>PROTECTED.has(d.kind));
   const legalEffect=designations.filter(d=>d.kind!=="no_archaeology_expected"&&d.kind!=="unesco_buffer");
   const where=loc.matched_address||loc.address||("The point "+(loc.latitude!=null?loc.latitude.toFixed(5)+", "+loc.longitude.toFixed(5):"given"));
   const facts=[];
   if(prot.length)facts.push(where+" lies in "+prot.map(d=>d.status.replace(/ \(.*$/,"").toLowerCase()+" '"+d.name+"'"+(d.since?" (since "+d.since+")":"")).join(" and ")+": legally protected heritage, so works need the heritage agency's permission or advice.");
-  else if(legalEffect.length)facts.push(where+" is not in protected heritage, but in "+legalEffect.map(d=>d.status.replace(/ \(.*$/,"").toLowerCase()+" '"+d.name+"'").join(" and ")+", which has legal effects for permits.");
-  else facts.push(where+" is not in any protected or fixed heritage designation of the Flemish heritage agency.");
+  else if(legalEffect.length)facts.push(where+(legal.coverage.source_may_be_truncated?" has the following recorded designations: ":" is not in protected heritage, but in ")+legalEffect.map(d=>d.status.replace(/ \(.*$/,"").toLowerCase()+" '"+d.name+"'").join(" and ")+", which has legal effects for permits.");
+  else facts.push(legal.coverage.source_may_be_truncated?where+": the bounded legal-layer response did not establish absence of protected or fixed heritage.":where+" is not in any protected or fixed heritage designation of the Flemish heritage agency.");
   const fixedBe=designations.find(d=>d.kind==="fixed_built_heritage");
   if(fixedBe&&prot.length)facts.push("It is also on the fixed inventory of built heritage ('"+fixedBe.name+"').");
   const az=designations.find(d=>d.kind==="fixed_archaeological_zone"),gga=designations.find(d=>d.kind==="no_archaeology_expected");
@@ -142,19 +148,24 @@ export async function heritageAtLocation(client,args,{assets}={}){
   const unesco=designations.find(d=>d.kind==="unesco_core")||designations.find(d=>d.kind==="unesco_buffer");
   if(unesco)facts.push("UNESCO World Heritage: "+unesco.status.replace("UNESCO World Heritage ","")+" of '"+unesco.name+"'.");
   if(inventory.length&&!legalEffect.length)facts.push("Scientific inventory of built heritage within "+INVENTORY_M+" m (e.g. '"+inventory[0].name+"'): recorded for its heritage value, without legal effect. Proximity does not establish that the point is in the inventory object.");
-  if(nearby.length)facts.push(nearby.length+" protected monument"+(nearby.length>1?"s":"")+" within "+NEARBY_M+" m but not at this point: "+nearby.slice(0,3).map(n=>"'"+n.name+"'").join(", ")+(nearby.length>3?" and more":"")+"; check whether the designation reaches your building or parcel.");
+  if(nearby.length)facts.push(nearby.length+" shown protected monument"+(nearby.length>1?"s":"")+" within "+NEARBY_M+" m"+(legal.coverage.source_may_be_truncated?" (not among the returned exact-point designations)":" but not at this point")+": "+nearby.slice(0,3).map(n=>"'"+n.name+"'").join(", ")+(nearby.length>3?" and more":"")+"; check whether the designation reaches your building or parcel.");
+  if(legal.coverage.source_may_be_truncated)facts.push("Legal designation results may be truncated by the source limit; absence of an unreturned designation is not established.");
+  if(extra.coverage?.source_may_be_truncated)facts.push("The combined proximity/archaeology response may be truncated at "+extra.coverage.source_limit+" source features; section counts are observed lower bounds, not complete totals.");
+  if(counts&&Object.values(counts).some(s=>s.display_truncated))facts.push("Some sections show a bounded sample; see result_coverage.sections for observed and shown counts.");
   if(extra.error)facts.push("Not checked: the scientific inventory, archaeology notes and nearby monuments, because that request did not answer; call again in a minute.");
   return clean({
     key_facts:facts,
     location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),
     place,
-    protected:prot.length>0,
-    legal_effects:legalEffect.length>0,
+    protected:prot.length?true:legal.coverage.source_may_be_truncated?null:false,
+    legal_effects:legalEffect.length?true:legal.coverage.source_may_be_truncated?null:false,
     designations,
     scientific_inventory:inventory,
     scientific_inventory_note:inventory.length?"Inventory objects within "+INVENTORY_M+" m; not an exact intersection test. Up to 8 objects are shown.":null,
     archaeology_notes:notes,
     nearby_protected_monuments:nearby,
+    result_coverage:{legal:legal.coverage,combined_extra:extra.coverage,sections:counts},
+    ...(legal.coverage.source_may_be_truncated||extra.coverage?.source_may_be_truncated||counts&&Object.values(counts).some(s=>s.display_truncated)?{complete:false}:{}),
     ...(extra.error?{complete:false,retry:{after_seconds:60,missing:["scientific_inventory","archaeology_notes","nearby_protected_monuments"]}}:{}),
     note:"Checked at one point (the address point or the coordinates given). Designations follow parcels and buildings, so one covering only part of a large parcel or the building next door is not found here: see nearby_protected_monuments and the inventory links. Municipal areas where no archaeology is expected are not in the public service. What a designation means for a specific project is decided in the permit procedure; the protection decision itself (url) is the legal text.",
     provenance:{source:"Agentschap Onroerend Erfgoed (Flemish heritage agency): designations, scientific inventory and archaeology notes, via Mercator (Departement Omgeving)",

@@ -83,6 +83,22 @@ assert.match(out.key_facts.join(" "),/Scientific inventory of built heritage wit
 assert.match(out.scientific_inventory_note,/not an exact intersection test/);
 assert.doesNotMatch(out.key_facts.join(" "),/On the scientific inventory/);
 
+assert.equal(out.scientific_inventory[0].spatial_relationship,"within_15m_not_exact_intersection");
+// A shared source cap and a per-section display cap are distinct.
+const many=Array.from({length:40},(_,i)=>F("lu_wet_bk_el_pub",i,{erfgoed_id:i+1,naam:"Inventory "+i}));
+({out}=await run({legal:[],extra:many}));
+assert.equal(out.complete,false);assert.equal(out.result_coverage.combined_extra.source_may_be_truncated,true);
+assert.equal(out.result_coverage.sections.scientific_inventory.observed_records,40);
+assert.equal(out.result_coverage.sections.scientific_inventory.shown_records,8);
+assert.equal(out.result_coverage.sections.scientific_inventory.display_truncated,true);
+assert.match(out.key_facts.join(" "),/observed lower bounds/);
+({out}=await run({legal:[],extra:many.slice(0,9)}));
+assert.equal(out.result_coverage.combined_extra.source_may_be_truncated,false);
+assert.equal(out.result_coverage.sections.scientific_inventory.display_truncated,true);
+const cappedLegal=Array.from({length:60},(_,i)=>F("ps_unesco_buffer",i,{aanduid_id:i+1,naam:"Buffer "+i}));
+({out}=await run({legal:cappedLegal,extra:[]}));
+assert.equal(out.complete,false);assert.equal(out.protected,undefined);assert.equal(out.legal_effects,undefined);
+assert.match(out.key_facts.join(" "),/did not establish absence/);
 // the second request fails: the legal answer stands, the gap is named
 ({out}=await run(MARKT,{downSecond:true}));
 assert.equal(out.complete,false);assert.equal(out.designations.length,5);
