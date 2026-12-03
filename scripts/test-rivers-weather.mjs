@@ -363,6 +363,7 @@ const wx=(args,opts)=>atTime(NOW,()=>weather(makeDovClient({fetchImpl:kmi(opts),
   assert.equal(out.last_7_days.total_precip_mm,undefined);assert.equal(out.last_7_days.observed_precip_mm,0);
   assert.equal(out.observed.last_24h.temperature_samples,22);assert.equal(out.observed.last_24h.temperature_complete,false);
   assert.match(out.key_facts.join(" "),/full-window total unavailable/);
+  assert.match(out.key_facts.join(" "),/earlier missing intervals are unknown/);
   assert.match(out.key_facts.join(" "),/full-week rainfall unavailable/);
   assert.doesNotMatch(out.key_facts.join(" "),/No period with 0\.5 mm|undefined/);
 }
