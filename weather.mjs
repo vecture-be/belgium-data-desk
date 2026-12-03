@@ -259,7 +259,10 @@ export async function weather(client,args,{assets}={}){
   // "no rain expected" only when the forecast really covers the next 24 hours; a forecast with gaps must not read as dry weather
   const covered=fsteps.length>=2&&fsteps[0].t===h0&&fsteps.at(-1).t>=h0+24*HOUR_MS&&ok.length===fc.length&&fsteps.slice(1).every(x=>Number.isFinite(x.precip_mm));
   if(!fsteps.length||fsteps.length<2)facts.push("The KMI forecast could not be read just now"+(fcErr?" ("+fcErr+")":"")+"; only observations are given.");
-  else if(firstRain||covered)facts.push(firstRain?"First rain of 0.5 mm or more expected in the "+(firstRain.t-Date.parse(firstRain.precip_since_utc))/HOUR_MS+"-hour period ending "+firstRain.time_local+" (Brussels time) ("+firstRain.precip_mm+" mm).":"No period with 0.5 mm of rain or more in the forecast (to "+fsteps.at(-1).time_local+").");
+  else if(firstRain){
+    const earlierCovered=accumulationCoverage(fsteps,h0,firstRain.t,"precip_mm").complete;
+    facts.push((earlierCovered?"First rain of 0.5 mm or more expected in the ":"Rain of 0.5 mm or more indicated in the ")+(firstRain.t-Date.parse(firstRain.precip_since_utc))/HOUR_MS+"-hour period ending "+firstRain.time_local+" (Brussels time) ("+firstRain.precip_mm+" mm)"+(earlierCovered?".":"; earlier missing intervals are unknown."));
+  }else if(covered)facts.push("No period with 0.5 mm of rain or more in the forecast (to "+fsteps.at(-1).time_local+").");
   if(week)facts.push("LAST 7 DAYS at KMI station "+week.station+" ("+week.distance_km+" km): "+(week.precip_complete?
     week.total_precip_mm+" mm of rain on "+week.days_with_rain+" days with 1 mm or more":week.precip_days?
     week.observed_precip_mm+" mm on "+week.precip_days+" of 7 days with precipitation data; full-week rainfall unavailable":"no precipitation observations; full-week rainfall unavailable")+
