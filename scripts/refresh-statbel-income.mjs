@@ -65,7 +65,15 @@ async function main(){
   const year=Number(process.env.STATBEL_INCOME_YEAR||2024);
   const dir=path.join(path.dirname(fileURLToPath(import.meta.url)),"../public/statbel");
   const files=loadStatbel();
-  if(files.places.meta.income.years[1]===year){console.log("Income already at "+year);return}
+  if(files.places.meta.income.years[1]===year){
+    const anchors=ANCHORS[year];if(!anchors)fail("no independent anchors for current snapshot");
+    for(const [key,[declarations,income,taxes]] of Object.entries(anchors)){
+      const s=files.totals[key]?.income?.find(r=>r[0]===year);
+      if(!s||s[1]!==declarations||Math.abs(s[3]-income)>565||Math.abs(s[4]-taxes)>565)fail("committed snapshot anchor mismatch "+key);
+    }
+    const check=checkStatbel(files);if(check.errors.length)fail("committed snapshot sanity failed: "+JSON.stringify(check.errors.slice(0,10)));
+    console.log("Validated committed income "+year+" for "+Object.keys(files.muni).length+" municipalities; national row "+JSON.stringify(files.totals.BE.income.at(-1)));return;
+  }
   if(!ANCHORS[year])fail("no independently verified national/regional anchors for "+year);
   // Never reuse the old indefinite .cache/statbel/income.zip.
   const r=await fetch(URL,{headers:{"user-agent":"Belgium-Data-Desk/1.0 (+https://data.vecture.be)"},signal:AbortSignal.timeout(60000)});
@@ -76,13 +84,6 @@ async function main(){
   out.places.meta.income.source_sha256=createHash("sha256").update(bytes).digest("hex");
   out.places.meta.income.validation_source=SOURCE;
   console.log("Validated "+year+" income for "+Object.keys(out.muni).length+" municipalities; national row "+JSON.stringify(out.totals.BE.income.at(-1)));
-  // Emit compact, independently validated public aggregates for snapshot review.
-  if(process.argv.includes("--emit-rows")){
-    console.log("INCOME_META "+JSON.stringify(out.places.meta.income));
-    for(const [nis,m] of Object.entries(out.muni))console.log("INCOME_MUNI "+JSON.stringify([nis,...m.income.at(-1)]));
-    for(const [key,t] of Object.entries(out.totals))console.log("INCOME_AREA "+JSON.stringify([key,...t.income.at(-1)]));
-    for(const r of out.rank.rows)console.log("INCOME_RANK "+JSON.stringify([r[0],r[out.rank.fields.indexOf("income_per_inhabitant")],r[out.rank.fields.indexOf("income_per_declaration")]]));
-  }
   if(process.argv.includes("--check-only"))return;
   const write=(f,v)=>fs.writeFileSync(path.join(dir,f),JSON.stringify(v));
   for(const f of fs.readdirSync(dir).filter(f=>/^m-\d+-v1\.json$/.test(f))){
