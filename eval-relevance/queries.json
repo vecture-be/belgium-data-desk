@@ -283,5 +283,27 @@
   {
     "q": "prix immobilier commune",
     "expect": "immobili|real estate|vastgoed"
+  },
+  {
+    "q": "Wegenregister",
+    "scope": "maps",
+    "expect": "Wegenregister",
+    "best": "^Wegenregister \\|",
+    "required_top1": "^Wegenregister \\|",
+    "heldout": true
+  },
+  {
+    "q": "fiscale inkomens 2024 per gemeente",
+    "expect": "Fiscal statistics on income",
+    "best": "Fiscal statistics on income",
+    "required_top1": "Fiscal statistics on income by municipality",
+    "heldout": true
+  },
+  {
+    "q": "revenus imposables 2024 par commune",
+    "expect": "Fiscal statistics on income",
+    "best": "Fiscal statistics on income",
+    "required_top1": "Fiscal statistics on income by municipality",
+    "heldout": true
   }
 ]
