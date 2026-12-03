@@ -272,7 +272,7 @@ export async function searchDatasets(reader,args){
     scored.push({d,idx,exactTitle,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
   }
   scored.sort((x,y)=>Number(y.exactTitle)-Number(x.exactTitle)||y.score-x.score);
-  const results=[...pinned.map(d=>({...summary(d),authoritative_source:true})),...collapseCollections(scored)].slice(0,limit);
+  const results=[...pinned.map(d=>({...summary(d),authoritative_source:true,match_basis:"authoritative_curated"})),...collapseCollections(scored)].slice(0,limit);
   const live=ROUTING.find(([re])=>tokens.some(t=>re.test(t)));
   // A query word that no returned record matches (e.g. "batteries" in "solar panels photovoltaic batteries") is named, so the caller
   // does not read the results as covering it. Pinned sources are matched by need, not by word, so only scored results count here.
@@ -293,7 +293,7 @@ export async function searchDatasets(reader,args){
     ...(live?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.caveat?{caveat:authority.caveat}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
-      (absent.length>nowhere.length?"No result shown matches "+absent.filter(w=>!nowhere.includes(w)).map(w=>"'"+w+"'").join(", ")+"; search for it on its own to see those records. ":"")+(results.length?(pinned.length?"Authoritative guidance is selected by topic; unmatched qualifiers are not established by these results.":"These results cover the other matched words only."):"No matching results were found.")}:{}),
+      (absent.length>nowhere.length?"No result shown matches "+absent.filter(w=>!nowhere.includes(w)).map(w=>"'"+w+"'").join(", ")+"; search for it on its own to see those records. ":"")+(results.length?(pinned.length?"Authoritative sources are selected by topic, not necessarily every literal query word. Unmatched terms describe lexical/alias coverage; any additional requested qualifier is not established by those sources.":"These results cover the other matched words only."):"No matching results were found.")}:{}),
     ...(results.some(r=>r.matches_only)?{partial_matches:"Results with matches_only match only those words of the query, not all of it (e.g. 'home' without 'battery'); they are listed because few records match every word."}:{}),
     ...(facets?{filters:{...(year?{covers_year:year}:{}),...(lang?{language:lang}:{})},filter_note:"Only records whose period"+(lang?" or language":"")+" is known can match"+(year?"; the period is the one the publisher declares, or the dates read from the file":"")+". Records that state neither are left out, not judged."}:{}),
     ...(skipped&&results.length<limit?{note_partial:"Fewer results than asked: some candidates were not scored to stay within the service budget. A shorter or more specific query finds them."}:{}),results,note:TRUST_NOTE};

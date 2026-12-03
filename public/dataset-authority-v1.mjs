@@ -48,6 +48,7 @@ export const AUTHORITIES=[
   },
   {
     need:"air quality measurements",
+    aliases:["qualité de l’air","air quality","luchtkwaliteit","qualité de l air"],
     when:[["air","lucht","luchtkwaliteit","pm10","pm25","ozone","ozon","no2","fijnstof","pollution","vervuiling"]],
     ids:["curated:ircel-pm10-station","curated:ircel-rio-commune","curated:ircel-atmostreet"],
     why:"IRCEL-CELINE, the interregional environment cell of the three regions, publishes Belgium's official air-quality measurements and models.",
