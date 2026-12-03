@@ -678,11 +678,10 @@ async function filterRecord(client,key){
     groundwaterQuality(client,key)
   ]);
   const p=meta.rows?.[0];
-  if(!p&&data.error)return{error:data.status===404?"No public DOV groundwater screen filter/"+key+".":"DOV could not return filter/"+key+": "+(meta.error||data.error)};
-  const fm=data.json?.filtermeting?.[0];
+  const fm=data.json?.filtermeting?.[0],f=data.json?.filter?.[0];
+  if(!p&&!Object.keys(f||{}).length&&!Object.keys(fm||{}).length)return{error:meta.error||(data.error&&data.status!==404)?"DOV could not verify filter/"+key+": "+(meta.error||data.error):"No public DOV groundwater screen filter/"+key+"."};
   const levels=fm?summariseLevels(fm.peilmetingOrWaarnemingOrOnderkantPeilbuis):null;
   const ref=(fm?.referentiepunt||[]).filter(r=>r?.datum).sort((a,b)=>String(b.datum).localeCompare(String(a.datum)))[0];
-  const f=data.json?.filter?.[0];
   return clean({id:"filter/"+key,kind:"groundwater screen",well:p?.GW_ID||f?.grondwaterlocatie,screen:p?.filternummer||f?.identificatie,
     x_lambert72:num(p?.X_mL72),y_lambert72:num(p?.Y_mL72),ground_level_m_taw:num(p?.Z_mTAW),
     screen_bottom_m:num(p?.onderkant_filter_m),screen_length_m:num(p?.lengte_filter_m),aquifer:p?.Aquifer_HCOVv2,groundwater_body:p?.grondwaterlichaam,
@@ -730,8 +729,8 @@ async function cptRecord(client,key){
     getJson(client,EXPORT+"/json/sondering/"+key,{maxBytes:3<<20,ttl:DAY})
   ]);
   const p=meta.rows?.[0];
-  if(!p&&data.error)return{error:data.status===404?"No public DOV cone penetration test sondering/"+key+".":"DOV could not return sondering/"+key+": "+(meta.error||data.error)};
   const s=data.json?.sondering?.[0],md=s?.sondeonderzoek?.penetratietest?.meetdata||[];
+  if(!p&&!Object.keys(s||{}).length)return{error:meta.error||(data.error&&data.status!==404)?"DOV could not verify sondering/"+key+": "+(meta.error||data.error):"No public DOV cone penetration test sondering/"+key+"."};
   // Per metre: maximum and mean cone resistance qc (MPa) and, when measured, mean sleeve friction fs; a compact profile instead of every reading.
   const profile=cptProfile(md);
   const sbt=profile.some(r=>r.soil_behaviour);
@@ -741,7 +740,7 @@ async function cptRecord(client,key){
     profile_error:data.error||null,diagram:p?.weerstandsdiagram,url:uri,
     note:"qc is cone resistance in MPa and fs sleeve friction in kPa (DOV's units), depth in metres below ground. "+(sbt
       ?"soil_behaviour is the Robertson (2010) soil behaviour type from the median index Isbt per metre (qc used for qt, no pore-pressure correction): it describes how the soil behaves under the cone, not a laboratory soil classification."
-      :"This CPT has no sleeve friction, so no soil behaviour type can be derived; read it with nearby boreholes."),
+      :!profile.length?"No usable CPT profile was returned; soil behaviour cannot be derived.":"No soil behaviour type could be derived from the returned measurements; read them with nearby boreholes."),
     provenance:provenance(["Sonderingen"])});
 }
 
@@ -789,9 +788,15 @@ export function recordFacts(r){
         f.push("The latest reading is "+Math.abs(d)+" m "+(d<0?"below":"above")+" the average of the yearly means since "+w.yearly_means[0].year+" ("+round(avg,2)+" m TAW; yearly means ranged "+Math.min(...ys)+"–"+Math.max(...ys)+"); record low "+w.lowest.level_m_taw+" ("+w.lowest.date+"), record high "+w.highest.level_m_taw+" ("+w.highest.date+"). Levels vary with the season.")}
     }
     const q=r.groundwater_quality,no3=q?.trends?.["Nitraat (NO3)"]?.values;
-    if(no3?.length){const last=no3.at(-1),max=no3.reduce((m,v)=>v.value>m.value?v:m);
-      f.push("Nitrate "+last.value+" mg/l on "+last.date+" ("+(last.below_detection_limit?"below the detection limit":last.value>50?"above":"below")+" the 50 mg/l standard); highest "+max.value+" mg/l in "+max.date.slice(0,4)+" over "+no3.length+" samples.")}
-    else if(q?.latest_sample)f.push("Latest groundwater sample "+q.latest_sample.date+".");
+    const numeric=(no3||[]).filter(v=>Number.isFinite(v.value));
+    if(numeric.length){
+      const last=numeric.at(-1),measured=numeric.filter(v=>!v.below_detection_limit);
+      const max=measured.reduce((m,v)=>!m||v.value>m.value?v:m,null);
+      const censored=numeric.length-measured.length;
+      const comparison=last.below_detection_limit?(last.value<=50?"below the 50 mg/l standard":"comparison with the 50 mg/l standard is indeterminate"):last.value>50?"above the 50 mg/l standard":last.value===50?"at the 50 mg/l standard":"below the 50 mg/l standard";
+      f.push("Nitrate "+(last.below_detection_limit?"<":"")+last.value+" mg/l on "+last.date+" ("+(last.below_detection_limit?"reporting limit; ":"")+comparison+"); "+(max?"highest quantified concentration "+max.value+" mg/l in "+max.date.slice(0,4):"no quantified concentration")+" over "+numeric.length+" reported samples"+(censored?" ("+censored+" below detection limit)":"")+".");
+    }else if(q?.latest_sample)f.push("Latest groundwater sample "+q.latest_sample.date+".");
+    if(!f.length)f.push("Groundwater screen "+r.id+": "+(w?.error?"water-level data unavailable.":"no water-level measurements returned."));
   }else if(r.kind==="cone penetration test"){
     f.push("CPT "+(r.name||r.id)+(r.depth_m!=null?" to "+r.depth_m+" m":"")+(r.date?", "+r.date:"")+(r.method?" ("+r.method+")":"")+".");
     const rows=r.profile_per_metre||[];
