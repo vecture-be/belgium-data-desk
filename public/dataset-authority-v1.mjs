@@ -32,6 +32,7 @@ export const AUTHORITIES=[
   },
   {
     need:"enterprise register (enterprise numbers)",
+    aliases:["banque carrefour des entreprises","crossroads bank for enterprises","kruispuntbank van ondernemingen"],
     when:[["enterprise","enterprises","company","companies","onderneming","ondernemingen","entreprise","entreprises","kbo","bce","crossroads","kruispuntbank","ondernemingsnummer","vkbo","vat","btw","tva","btwnummer"]],
     unless:["account","accounts","jaarrekening","jaarrekeningen","balance","bilan","comptes","survival","survivals","statistics","statistiek","statistieken","statistiques","declarations","aangiften"],
     ids:["curated:kbo-open-full-active","curated:kbo-open-delta","curated:vkbo-ogc"],
