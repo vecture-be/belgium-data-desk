@@ -3,7 +3,7 @@
 // out, placeholder dates are dropped, permit applicants are never passed on, and a service that answers only in part.
 import assert from "node:assert/strict";
 import { makeDovClient } from "../dov.mjs";
-import { ZONING_HOSTS, zoningAtLocation, rankZones, zoneView, PHASES } from "../zoning.mjs";
+import { ZONING_HOSTS, zoningAtLocation, rankZones, zoneView, PHASES, planEffect } from "../zoning.mjs";
 import { checkAnswer } from "../lib/tool-contract.mjs";
 
 // ---- ranking and phases
@@ -15,8 +15,18 @@ assert.equal(zoneView(Z("BPA","x","1900-01-01")).published,undefined,"1900-01-01
 assert.equal(zoneView(Z("GWP","x","1977-04-20",{categorie:"WON"})).category,"housing");
 assert.equal(zoneView(Z("GWP","x","1977-04-20",{categorie:"ZZZ"})).category,undefined,"an unknown category is not guessed");
 assert.equal(zoneView(Z("GWP","x","1977-04-20",{svidlink:"http://insecure"})).rules,undefined,"only https links");
-assert.equal(PHASES.VV[0],"draft");assert.equal(PHASES.DV[0],"in_force");assert.equal(PHASES.NA[0],"unclear");
+assert.equal(PHASES.VV[0],"draft");assert.equal(PHASES.DV[0],"unclear");assert.equal(PHASES.NA[0],"unclear");
 
+// Legal effect: definitive adoption is not commencement. The RUP rule is
+// specifically 14 days after Gazette publication, not a universal rule for regulations.
+assert.equal(planEffect(Z("gemRUP","x",null,"DV"),"2026-12-03").state,"unclear");
+assert.equal(planEffect(Z("gemRUP","x","2026-11-20","DV"),"2026-12-03").state,"pending");
+assert.equal(planEffect(Z("gemRUP","x","2026-11-20","DV"),"2026-12-04").state,"in_force");
+assert.equal(planEffect(Z("proRUP","x","2026-02-31","DV"),"2026-12-03").state,"unclear");
+assert.equal(planEffect(Z("gewRUP","x","2027-01-01","BG"),"2026-12-03").state,"pending");
+assert.equal(planEffect(Z("gemSVO","x","2020-01-01","DV"),"2026-12-03").state,"unclear");
+assert.equal(planEffect(Z("gemSVO","x","2020-01-01","ADV"),"2026-12-03").state,"draft");
+assert.deepEqual(rankZones([Z("gemRUP","unpublished",null,"DV"),Z("BPA","older","1980-01-01")]).map(z=>z.plan),["older","unpublished"]);
 // ---- a synthetic Mercator
 const json=o=>new Response(JSON.stringify(o),{headers:{"content-type":"application/json"}});
 const F=(layer,i,p)=>({type:"Feature",id:layer+"."+i,properties:p});
@@ -71,7 +81,8 @@ assert.deepEqual(out.regulations.municipal_and_provincial.map(r=>r.name),["Stede
 assert.equal(out.regulations.regional_count,1);assert.equal(out.regulations.repealed_left_out,1);
 assert.match(out.key_facts.join(" "),/An expropriation plan covers this point/);
 assert.match(out.key_facts.join(" "),/1 plan or regulation still in procedure covers this point, e.g. 'RUP Kernversterking'/);
-assert.match(out.key_facts.join(" "),/2 municipal or provincial regulations apply here/);
+assert.equal(out.regulations.municipal_and_provincial_in_force_count,0);assert.equal(out.regulations.municipal_and_provincial_uncertain_count,2);assert.ok(out.regulations.municipal_and_provincial.every(r=>!r.in_force));
+assert.match(out.key_facts.join(" "),/2 municipal or provincial regulation record\(s\).*2 with unverified or pending effect/);
 assert.equal(out.permit_applications.count,2,"one project listed once");
 assert.deepEqual(out.permit_applications.newest.map(p=>[p.project,p.status,p.subdivision??false]),[["2023000001","refused (Weigering)",true],["2018001699","permit granted (Vergunning)",false]]);
 assert.ok(!JSON.stringify(out).includes("Peeters")&&!JSON.stringify(out).includes("Bouwbedrijf"),"no applicant in the answer");
