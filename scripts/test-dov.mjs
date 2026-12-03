@@ -1,7 +1,7 @@
 // Offline tests for the DOV subsurface tools (dov.mjs): coordinates, id parsing, XML layers, upstream guards and the two tool answers,
 // against recorded-shape fixtures. scripts/live-dov.mjs runs the same questions against the real services.
 import assert from "node:assert/strict";
-import { _dov, columnFromBands, getSubsurfaceRecord, isbt, makeDovClient, operatorName, recordFacts, parseRecordId, sbtClass, subsurfaceAtLocation, summariseLevels, wgs84ToLambert72, xmlLayers } from "../dov.mjs";
+import { _dov, columnFromBands, getSubsurfaceRecord, isbt, makeDovClient, operatorName, permitAggregate, recordFacts, parseRecordId, sbtClass, subsurfaceAtLocation, summariseLevels, wgs84ToLambert72, xmlLayers } from "../dov.mjs";
 import { searchSubsurface, isDate, fullDate } from "../dov-search.mjs";
 import { handleMcp } from "../mcp-server.mjs";
 
@@ -311,6 +311,17 @@ assert.match((await call("get_subsurface_record",{id:"filter/1978-006372"},{fetc
 assert.match((await call("get_subsurface_record",{id:"filter/1978-006372"},null)).structuredContent.error,/not available/);
 
 // ---------- permits, soil profiles, key facts ----------
+// Multiple regulatory entries with the same legal identifier are not known to be additive.
+const permit=(id,v)=>({vergunning:"https://www.dov.vlaanderen.be/data/vergunning/"+id,vergund_jaardebiet:v,aquifer_HCOVv2_vergunning:"A0100"});
+const p1=permit("2023-071719",3203428),p2=permit("2023-071719",3203428);
+const ambiguous=permitAggregate([p1,p2],2);
+assert.equal(ambiguous.aggregation_complete,false);assert.equal(ambiguous.distinct_permit_ids,1);assert.equal(ambiguous.repeated_permit_ids,1);
+assert.equal(ambiguous.licensed_m3_per_year,undefined);assert.match(ambiguous.aggregation_note,/additivity is unverified/);
+assert.equal(permitAggregate([p1],2).aggregation_complete,false,"partial responses cannot support a full sum");
+assert.equal(permitAggregate([permit("2023-071720",null)],1).aggregation_complete,false,"missing volume is not zero");
+assert.equal(permitAggregate([{vergund_jaardebiet:50}],1).aggregation_complete,false,"identity is required");
+assert.equal(permitAggregate([p1,permit("2023-071720",100)],2).licensed_m3_per_year,3203528);
+
 assert.equal(operatorName({exploitant_naam:"Janssens Jan"}),null,"private persons are not named");
 assert.equal(operatorName({exploitant_naam:"Janssens Jan",exploitant_KBOnr:"0123456789"}),"Janssens Jan","a KBO-registered enterprise is named");
 assert.equal(operatorName({exploitant_naam:"Gemeente Zandhoven"}),"Gemeente Zandhoven");assert.equal(operatorName({exploitant_naam:"FINGO - FREDERICKX"}),"FINGO - FREDERICKX");
@@ -322,7 +333,7 @@ assert.equal(gp.nearest[0].operator,"not named (private person or unregistered o
 assert.ok(!JSON.stringify(L2).includes("Janssens"),"a private name never appears anywhere in the answer");
 assert.equal(L2.nearby.soil_profiles.nearest[0].id,"bodemlocatie/1964-007478");
 // the nearest pumping well's distance is in the key fact, not only in the nearby block
-assert.ok(L2.key_facts.some(f=>new RegExp("^3 groundwater abstraction permit\\(s\\) \\(pumping wells\\) within 1000 m; nearest "+gp.nearest[0].distance_m+" m away.*; licensed for 2\\.43 million m³ a year in total, mostly from A0620").test(f)),JSON.stringify(L2.key_facts));
+assert.ok(L2.key_facts.some(f=>new RegExp("^3 groundwater abstraction permit records within 1000 m; nearest "+gp.nearest[0].distance_m+" m away.*; licensed for 2\\.43 million m³ a year in total, mostly from A0620").test(f)),JSON.stringify(L2.key_facts));
 assert.ok(L2.key_facts.some(f=>/^Modelled column \(3D model, not observed\): Lid van Dilsen/.test(f)));
 assert.ok(L2.key_facts.includes("Not in a drinking-water protection zone."));
 // soil profile: horizons in order with Munsell colour assembled, lab values matched to the horizon by depth, other profiles at the same
