@@ -37,21 +37,25 @@ const PERMITS=[
   F("lu_omv_gd_v2",1,{projectnummer:"2018001699",project_type_code:"OMV2017_AANVRAAG",omschrijving_projecttype:"Aanvraag omgevingsproject",handeling_omschrijving:"Bouwen of herbouwen",aanvrager:"Jan Peeters",datum_indiening:"2018-01-15",huidige_toestand:"Vergunning",datum_huidige_toestand:"2018-05-18",vvo_huidige_toestand:"Leuven",project_link:"https://omgevingsloket.omgeving.vlaanderen.be?project=2018001699"}),
   F("lu_omv_vk_v2",1,{projectnummer:"2023000001",project_type_code:"OMV2017_VK_NIEUW",omschrijving_projecttype:"Aanvraag nieuwe verkaveling",aanvrager:"Bouwbedrijf NV",datum_indiening:"2023-02-01",huidige_toestand:"Weigering"}),
   F("lu_omv_gd_v2",2,{projectnummer:"2018001699",datum_indiening:"2018-01-15"})];
-function mercator({downPermits=false}={}){
+function mercator({downPermits=false,coverage="inside",downPlans=false}={}){
   return async url=>{
     const u=new URL(url),p=Object.fromEntries(u.searchParams);
+    if(u.pathname==="/VRBG2025/wfs"){
+      if(coverage==="down")return new Response("busy",{status:503});
+      return json({type:"FeatureCollection",features:coverage==="inside"?[{properties:{NISCODE:"24062"}}]:[]});
+    }
     assert.equal(u.pathname,"/raadpleegdienstenmercatorpubliek/wfs");
     const types=p.typeNames.match(/\(([^)]+)\)/g).map(s=>s.slice(1,-1)),cql=p.cql_filter.split(/;(?!POINT)/);
     assert.equal(types.length,cql.length);
     for(const c of cql)assert.match(c,/SRID=31370;POINT\(\d+\.\d\d \d+\.\d\d\)/,"the point carries its SRID (the plan layers are in Lambert 2008)");
     assert.ok(!/aanvrager/.test(p.propertyName),"the applicant is never asked for");
-    if(types.includes("lu:lu_si_gv")){assert.match(cql[0],/^INTERSECTS\(geometrie,/);return json({type:"FeatureCollection",features:PLANS})}
+    if(types.includes("lu:lu_si_gv")){assert.match(cql[0],/^INTERSECTS\(geometrie,/);return downPlans?new Response("busy",{status:503}):json({type:"FeatureCollection",features:PLANS})}
     if(downPermits)return new Response("busy",{status:503});
     assert.match(cql[0],/^DWITHIN\(geom,/);
     return json({type:"FeatureCollection",features:PERMITS});
   };
 }
-const run=async(opts={},args={x_lambert72:176100.5,y_lambert72:173900.25})=>{const client=makeDovClient({fetchImpl:mercator(opts),hosts:ZONING_HOSTS,maxRequests:6});
+const run=async(opts={},args={x_lambert72:176100.5,y_lambert72:173900.25})=>{const client=makeDovClient({fetchImpl:mercator(opts),hosts:[...ZONING_HOSTS,"geo.api.vlaanderen.be"],maxRequests:6});
   return{out:await zoningAtLocation(client,args,{}),used:client.used}};
 
 let {out,used}=await run();
@@ -79,10 +83,16 @@ assert.equal(out.complete,false);assert.equal(out.applies.plan,"GGR-K4 Tienseste
 assert.match(out.key_facts.at(-1),/Not checked: permit applications/);
 
 // plans do not answer: no answer that could read as "no zoning"
-{const client=makeDovClient({fetchImpl:async()=>new Response("busy",{status:503}),hosts:ZONING_HOSTS,maxRequests:6});
- const o=await zoningAtLocation(client,{x_lambert72:176100,y_lambert72:173900},{});assert.match(o.error,/did not answer.*try again in a minute/);}
+{const {out:o}=await run({downPlans:true});assert.match(o.error,/did not answer.*try again in a minute/);}
+for(const coverage of ["outside","down"]){
+ const {out:o,used}=await run({coverage},{latitude:51.35,longitude:2.9});
+ assert.match(o.error,coverage==="outside"?/outside the Flemish Region/:/boundary could not be checked/);
+ assert.equal(used,1,"do not query Mercator when coverage is unverified");
+ assert.equal(o.applies,undefined);
+ assert.equal(o.permit_applications,undefined);
+}
 // outside the Flemish box
-{const client=makeDovClient({fetchImpl:async()=>{throw new Error("no call expected")},hosts:ZONING_HOSTS,maxRequests:6});
+{const client=makeDovClient({fetchImpl:async()=>{throw new Error("no call expected")},hosts:[...ZONING_HOSTS,"geo.api.vlaanderen.be"],maxRequests:6});
  const o=await zoningAtLocation(client,{latitude:50.4669,longitude:4.8675},{});assert.match(o.error,/outside the Flemish Region/);}
 
 console.log("zoning: all tests passed");

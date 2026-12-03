@@ -17,7 +17,7 @@
 //   found, so protected monuments within 30 m are listed separately as nearby.
 import { _dov } from "./dov.mjs";
 import { placeContext } from "./place.mjs";
-const {getJson,resolveLocation,clean,cut,DAY}=_dov;
+const {getJson,resolveLocation,verifyDovCoverage,clean,cut,DAY}=_dov;
 
 export const MERCATOR="https://www.mercator.vlaanderen.be/raadpleegdienstenmercatorpubliek/wfs";
 export const HERITAGE_HOSTS=Object.freeze(["www.mercator.vlaanderen.be"]);
@@ -91,7 +91,17 @@ export function outsideFlanders(place){
 export async function heritageAtLocation(client,args,{assets}={}){
   const w=await resolveLocation(client,args);
   if(w.error)return{error:w.error.replace("which is the area DOV covers","which the Flemish heritage register covers"),...(w.location?{location:w.location}:{})};
-  const loc=w.loc,at="INTERSECTS(geom,"+pt(loc)+")",near=m=>"DWITHIN(geom,"+pt(loc)+","+m+",meters)";
+  const loc=w.loc;
+  // Bounding boxes and optional nearest-address context cannot establish territorial coverage.
+  // Never interpret an empty map response as a legal negative outside the verified region.
+  const coverage=await verifyDovCoverage(client,loc);
+  if(coverage){
+    const error=coverage.error.includes("could not be checked")
+      ?"The Flemish municipality boundary could not be checked; heritage designations were not assessed."
+      :"The location is outside the Flemish Region, which the Flemish heritage designations cover.";
+    return{error,location:{latitude:loc.latitude,longitude:loc.longitude}};
+  }
+  const at="INTERSECTS(geom,"+pt(loc)+")",near=m=>"DWITHIN(geom,"+pt(loc)+","+m+",meters)";
   const [legal,extra,place]=await Promise.all([
     features(client,DESIGNATIONS.map(([layer])=>({layer,props:DESIGNATION_PROPS,cql:at}))),
     features(client,[
@@ -131,7 +141,7 @@ export async function heritageAtLocation(client,args,{assets}={}){
   else if(gga)facts.push("Archaeology: in an area where no archaeology is expected, so no archaeology note is needed.");
   const unesco=designations.find(d=>d.kind==="unesco_core")||designations.find(d=>d.kind==="unesco_buffer");
   if(unesco)facts.push("UNESCO World Heritage: "+unesco.status.replace("UNESCO World Heritage ","")+" of '"+unesco.name+"'.");
-  if(inventory.length&&!legalEffect.length)facts.push("On the scientific inventory of built heritage ('"+inventory[0].name+"'): recorded for its heritage value, without legal effect.");
+  if(inventory.length&&!legalEffect.length)facts.push("Scientific inventory of built heritage within "+INVENTORY_M+" m (e.g. '"+inventory[0].name+"'): recorded for its heritage value, without legal effect. Proximity does not establish that the point is in the inventory object.");
   if(nearby.length)facts.push(nearby.length+" protected monument"+(nearby.length>1?"s":"")+" within "+NEARBY_M+" m but not at this point: "+nearby.slice(0,3).map(n=>"'"+n.name+"'").join(", ")+(nearby.length>3?" and more":"")+"; check whether the designation reaches your building or parcel.");
   if(extra.error)facts.push("Not checked: the scientific inventory, archaeology notes and nearby monuments, because that request did not answer; call again in a minute.");
   return clean({
@@ -142,6 +152,7 @@ export async function heritageAtLocation(client,args,{assets}={}){
     legal_effects:legalEffect.length>0,
     designations,
     scientific_inventory:inventory,
+    scientific_inventory_note:inventory.length?"Inventory objects within "+INVENTORY_M+" m; not an exact intersection test. Up to 8 objects are shown.":null,
     archaeology_notes:notes,
     nearby_protected_monuments:nearby,
     ...(extra.error?{complete:false,retry:{after_seconds:60,missing:["scientific_inventory","archaeology_notes","nearby_protected_monuments"]}}:{}),

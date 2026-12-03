@@ -19,7 +19,7 @@
 import { _dov } from "./dov.mjs";
 import { placeContext } from "./place.mjs";
 import { outsideFlanders } from "./heritage.mjs";
-const {getJson,resolveLocation,clean,cut,DAY,HOUR}=_dov;
+const {getJson,resolveLocation,verifyDovCoverage,clean,cut,DAY,HOUR}=_dov;
 
 export const MERCATOR="https://www.mercator.vlaanderen.be/raadpleegdienstenmercatorpubliek/wfs";
 export const ZONING_HOSTS=Object.freeze(["www.mercator.vlaanderen.be"]);
@@ -73,7 +73,17 @@ const permitView=p=>clean({project:p.projectnummer||null,type:p.omschrijving_pro
 export async function zoningAtLocation(client,args,{assets}={}){
   const w=await resolveLocation(client,args);
   if(w.error)return{error:w.error.replace("which is the area DOV covers","which the Flemish spatial plans cover"),...(w.location?{location:w.location}:{})};
-  const loc=w.loc,at="INTERSECTS(geometrie,"+pt(loc)+")",atGeom="DWITHIN(geom,"+pt(loc)+",2,meters)";
+  const loc=w.loc;
+  // Bounding boxes and optional nearest-address context cannot establish territorial coverage.
+  // Never interpret an empty map response as a legal negative outside the verified region.
+  const coverage=await verifyDovCoverage(client,loc);
+  if(coverage){
+    const error=coverage.error.includes("could not be checked")
+      ?"The Flemish municipality boundary could not be checked; spatial plans were not assessed."
+      :"The location is outside the Flemish Region, which the Flemish spatial plans cover.";
+    return{error,location:{latitude:loc.latitude,longitude:loc.longitude}};
+  }
+  const at="INTERSECTS(geometrie,"+pt(loc)+")",atGeom="DWITHIN(geom,"+pt(loc)+",2,meters)";
   const ZP="dossiertype,algplanid,naam,fase,svnaam,categorie,legende,label,dgnr,svidlink,fichelink,d_bs";
   const [plans,permits,place]=await Promise.all([
     features(client,[{layer:"lu:lu_si_gv",props:ZP,cql:at},{layer:"lu:lu_si_ov",props:"dossiertype,algplanid,naam,fase,svnaam,legende,fichelink,d_bs",cql:at},
