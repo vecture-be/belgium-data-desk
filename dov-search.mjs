@@ -5,7 +5,7 @@
 // Every filter is built from validated numbers, dates, enumerations and codes; no caller text reaches a CQL filter. A municipality is
 // matched with its official 2025 boundary (Digitaal Vlaanderen VRBG2025, generalised to 100 m), sent to DOV as the spatial filter:
 // DOV's own municipality labels are missing on many records and still use pre-merger names.
-import { _dov, GEO_ORIGIN } from "./dov.mjs";
+import { _dov, GEO_ORIGIN, permitAggregate } from "./dov.mjs";
 import { municipalitySummary } from "./statbel.mjs";
 const {wfsQuery,getJson,resolveLocation,verifyDovCoverage,codeList,clean,num,round,provenance,byDistance,present,NEARBY,PERMIT_PROPS,permitView,SOIL_LOC_PROPS,soilLocView,fmtM3,DAY,HOUR,MAX_POINTS}=_dov;
 
@@ -158,19 +158,21 @@ export async function searchSubsurface(client,args,{assets}={}){
     matched=r.matched;
     rows=r.rows.map(p=>pt?{distance_m:Math.round(Math.hypot(p[xf]-pt.x,p[yf]-pt.y)),...T.map(p)}:T.map(p));
   }
-  // Permits: the licensed total and its split by aquifer are the useful summary (fetched when the set is small enough to add up).
+  // Match the exact result query, including any sort-field availability filter.
   let summary=null;
-  if(type==="groundwater_permits"&&matched>0&&matched<=MAX_POINTS){
-    const all=await wfsQuery(client,T.layer,{props:["vergund_jaardebiet","aquifer_HCOVv2_vergunning"],cql:parts.filter(p=>!/ IS NOT NULL$/.test(p)).join(" AND ")||"INCLUDE",count:MAX_POINTS,ttl:6*HOUR});
-    if(!all.error){
-      const agg=new Map();let total=0;
-      for(const p of all.rows){const v=num(p.vergund_jaardebiet)||0;total+=v;const k=p.aquifer_HCOVv2_vergunning||"unknown";const x=agg.get(k)||{aquifer:k,permits:0,licensed_m3_per_year:0};x.permits++;x.licensed_m3_per_year+=v;agg.set(k,x)}
-      summary={licensed_m3_per_year:Math.round(total),by_aquifer:[...agg.values()].sort((x,y)=>y.licensed_m3_per_year-x.licensed_m3_per_year).slice(0,8).map(x=>({...x,licensed_m3_per_year:Math.round(x.licensed_m3_per_year)}))};
+  if(type==="groundwater_permits"&&matched>0){
+    if(matched>MAX_POINTS)summary={aggregation_complete:false,aggregation_note:"Licensed volume total withheld: too many matching source records to check additivity."};
+    else{
+      const all=await wfsQuery(client,T.layer,{props:["vergunning","vergund_jaardebiet","aquifer_HCOVv2_vergunning"],cql,count:MAX_POINTS,ttl:6*HOUR});
+      if(all.error)summary={aggregation_complete:false,aggregation_note:"Licensed volume total withheld: full result query unavailable."};
+      else if(all.matched!==matched)summary={aggregation_complete:false,aggregation_note:"Licensed volume total withheld: matching count changed between queries."};
+      else summary=permitAggregate(all.rows,all.matched);
     }
   }
   const where=area.municipality?"in "+area.municipality:area.radius_m?"within "+area.radius_m+" m":"in Flanders";
-  const facts=[matched+" "+type.replace(/_/g," ")+" "+where+(Object.keys(applied).length?" matching "+Object.entries(applied).map(([k,v])=>k+"="+v).join(", "):"")+"; showing "+rows.length+" by "+sort.replace(/_/g," ")+"."];
-  if(summary)facts.push("Licensed abstraction "+where+": "+fmtM3(summary.licensed_m3_per_year)+" a year"+(summary.by_aquifer[0]?", mostly from "+summary.by_aquifer[0].aquifer:"")+".");
+  const facts=[matched+" "+(type==="groundwater_permits"?"groundwater permit records":type.replace(/_/g," "))+" "+where+(Object.keys(applied).length?" matching "+Object.entries(applied).map(([k,v])=>k+"="+v).join(", "):"")+"; showing "+rows.length+" by "+sort.replace(/_/g," ")+"."];
+  if(summary?.aggregation_complete)facts.push("Licensed abstraction "+where+": "+fmtM3(summary.licensed_m3_per_year)+" a year"+(summary.by_aquifer[0]?", mostly from "+summary.by_aquifer[0].aquifer:"")+".");
+  else if(summary)facts.push(summary.aggregation_note);
   return clean({key_facts:facts,record_type:type,area,filters:applied,sort,count:matched,results:rows,summary,
     note:(sort==="nearest"&&matched>MAX_POINTS?"Nearest among the first "+MAX_POINTS+" of "+matched+"; use a smaller radius_m. ":"")+
       "count is every matching DOV record in the area. Use get_subsurface_record with a result id for details; the DOV page of any id is https://www.dov.vlaanderen.be/data/<id>."+
