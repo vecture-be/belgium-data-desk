@@ -23,7 +23,7 @@ const quarters=(from,to)=>{const o=[];for(let t=from;t<to;t+=Q)o.push(t);return 
 const isoZ=t=>new Date(t).toISOString().replace(".000Z","+00:00");
 const hourUtc=t=>new Date(t).getUTCHours()+new Date(t).getUTCMinutes()/60;
 
-function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false}={}){
+function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,partialMix=false,mixedCO2=false}={}){
   const calls=[];
   const fetchImpl=async url=>{
     const u=new URL(url),parts=u.pathname.split("/").filter(Boolean),ds=parts[parts.indexOf("datasets")+1],p=Object.fromEntries(u.searchParams),records=u.pathname.endsWith("/records");
@@ -69,13 +69,24 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false}={}){
       case"ods134":
         {const data=quarters(from,to).map((t,i)=>({datetime:isoZ(t),systemimbalance:10,imbalanceprice:i>=40&&i<45?-10:50}));
         return out(partialImbalance?[...data.slice(0,6),data[0],{...data[0],datetime:isoZ(from+1000)}]:data);}
-      case"ods201":
-        return out(from<at("2026-07-01T00:00:00Z")
-          ?[{fueltypepublication:"Solar",mw:160000},{fueltypepublication:"Natural Gas",mw:40000}]
-          :[{fueltypepublication:"Nuclear",mw:200000},{fueltypepublication:"Natural Gas",mw:40000},{fueltypepublication:"Wind Offshore",mw:80000},{fueltypepublication:"Solar",mw:0},{fueltypepublication:"Other",mw:20000}]);
+      case"ods201":{
+        if(!from)return out([{first:"2020-01-01"}]);
+        const values=from<at("2026-07-01T00:00:00Z")
+          ?{Solar:160000,"Natural Gas":40000}
+          :{Nuclear:200000,"Natural Gas":40000,"Wind Offshore":80000,Other:20000};
+        const fuels=["Nuclear","Natural Gas","Wind Offshore","Wind Onshore","Solar","Water","Biofuels","Energy Storage","Other Fossil Fuels","Other"];
+        const slots=quarters(from,to),rows=fuels.flatMap(f=>slots.map(t=>({datetime:isoZ(t),fueltypepublication:f,mw:(values[f]||0)/slots.length,n:1,rows_count:1})));
+        if(partialMix){
+          // A duplicate must not fill a missing interval; an incomplete grouped source row is not a zero.
+          const nuclear=rows.filter(x=>x.fueltypepublication==="Nuclear");
+          return out([...rows.filter(x=>x.fueltypepublication!=="Solar"&&x!==nuclear[0]&&x!==nuclear[1]),nuclear[2],{...nuclear[1],n:1,rows_count:2}]);
+        }
+        return out(rows);
+      }
       case"ods192":{   // hourly; yesterday published only to 18:00 UTC (20 of 24 hours), as Elia does
         const end=from<at("2026-07-01T00:00:00Z")?to:at("2026-11-15T19:00:00Z"),rows=[];
         for(let t=from;t<end;t+=36e5)rows.push({datetime:isoZ(t),production:100,consumption:t===at("2026-11-15T17:00:00Z")?80:120});
+        if(mixedCO2&&rows.length>3){rows[0].production=null;rows[1].consumption=null;rows.push({...rows[2],production:999});}
         return out(rows);
       }
     }
@@ -107,9 +118,9 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   // yesterday's mix: shares of the total, zero rows left out; CO2 says it covers 20 of 24 hours
   assert.equal(out.generation_mix_yesterday.total_gwh,85);
   assert.deepEqual(out.generation_mix_yesterday.by_fuel.map(f=>[f.fuel,f.gwh,f.share_pct]),[["nuclear",50,58.8],["offshore wind",20,23.5],["natural gas",10,11.8],["other",5,5.9]]);
-  assert.match(out.key_facts.find(f=>f.startsWith("CO2")),/average of the 20 of 24 hourly values published so far\): 100 g CO2eq\/kWh for electricity produced in Belgium, 118 g for electricity consumed in Belgium \(imports counted\); cleanest hour from 18:00 \(80 g\)\./);
+  assert.match(out.key_facts.find(f=>f.startsWith("CO2")),/partial hourly averages\): production 100 g CO2eq\/kWh \(20\/24 hours\); consumption 118 g CO2eq\/kWh \(20\/24 hours; imports counted\); cleanest observed hour from 18:00 \(80 g\)\./);
   assert.ok(out.key_facts.some(f=>/no day-ahead electricity market price \(EPEX SPOT\)/.test(f)),"what Elia does not publish is said");
-  assert.equal(out.complete,undefined);assert.equal(out.provenance.licence,"CC BY 4.0");assert.match(out.provenance.citation,/^Elia Transmission Belgium SA, Elia Open Data \(ods002, /);
+  assert.equal(out.complete,false);assert.equal(out.provenance.licence,"CC BY 4.0");assert.match(out.provenance.citation,/^Elia Transmission Belgium SA, Elia Open Data \(ods002, /);
 }
 { // a service that does not answer is named, and the answer is marked partial
   const {out}=await run({},{down:["ods160"]});
@@ -182,5 +193,19 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.equal(out.complete,false);
   assert.match(out.key_facts.join(" "),/No forecast observations were returned for solar .*within the advertised horizon/);
   assert.doesNotMatch(out.key_facts.find(f=>f.startsWith("Elia does not forecast")),/solar/);
+}
+{ // Partial generation and independent CO2 coverage: no inferred zero, duplicate or unqualified daily total.
+  const {out}=await run({date:"2026-06-21"},{partialMix:true,mixedCO2:true});
+  assert.equal(out.generation_mix.interval_coverage_complete,false);
+  assert.equal(out.generation_mix.total_gwh,undefined);
+  assert.equal(out.generation_mix.fuel_coverage.find(x=>x.elia_fuel_type==="Solar").quarter_hours,0);
+  assert.equal(out.generation_mix.fuel_coverage.find(x=>x.elia_fuel_type==="Nuclear").quarter_hours,94);
+  assert.ok(out.generation_mix.by_fuel.every(x=>x.share_pct===undefined));
+  assert.match(out.key_facts.join(" "),/full-day total and fuel shares withheld/);
+  assert.equal(out.co2_intensity.production_hours,22);
+  assert.equal(out.co2_intensity.consumption_hours,23);
+  assert.equal(out.co2_intensity.production_based_g_per_kwh,100);
+  assert.equal(out.co2_intensity.complete,false);
+  assert.equal(out.complete,false);
 }
 console.log(JSON.stringify({ok:true,tests:"electricity_grid: Brussels days, now, flows, imbalance, mix, CO2, past, forecast horizons, partial answers"}));
