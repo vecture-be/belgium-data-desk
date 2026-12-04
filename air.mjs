@@ -45,8 +45,9 @@ async function nearestStations(client,lat,lon){
   const near=JSON.stringify({center:{type:"Point",coordinates:[lon,lat]},radius:30});
   const r=await getJson(client,SOS+"/stations?"+new URLSearchParams({near}),{maxBytes:256*1024,ttl:DAY});
   if(r.error)return{error:r.error};
-  const st=(r.json||[]).map(s=>({id:s.properties?.id,label:s.properties?.label,d:haversine(lat,lon,s.geometry?.coordinates?.[1],s.geometry?.coordinates?.[0])}))
-    .filter(s=>s.id&&Number.isFinite(s.d)).sort((a,b)=>a.d-b.d).slice(0,3);
+  const candidates=(r.json||[]).map(s=>({id:s.properties?.id,label:s.properties?.label,d:haversine(lat,lon,s.geometry?.coordinates?.[1],s.geometry?.coordinates?.[0])}))
+    .filter(s=>s.id&&Number.isFinite(s.d)).sort((a,b)=>a.d-b.d);
+  const st=candidates.slice(0,3);
   const out=await Promise.all(st.map(async s=>{
     const t=await getJson(client,SOS+"/timeseries?"+new URLSearchParams({station:String(s.id),expanded:"true"}),{maxBytes:256*1024,ttl:15*60});
     const now=Date.now(),vals={};
@@ -60,7 +61,7 @@ async function nearestStations(client,lat,lon){
     }
     return clean({station:s.label,distance_km:round(s.d/1000,1),latest:Object.keys(vals).length?vals:null,error:t.error||null});
   }));
-  return{stations:out};
+  return{stations:out,candidate_count:candidates.length,checked_count:out.length,search_radius_km:30};
 }
 
 export async function airQuality(client,args,{assets}={}){
@@ -113,8 +114,11 @@ export async function airQuality(client,args,{assets}={}){
   const fresh=(stations?.stations||[]).map(s=>({...s,now:Object.entries(s.latest||{}).filter(([,v])=>!v.stale)})).find(s=>s.now.length);
   if(fresh){
     const uniform=new Set(fresh.now.map(([,v])=>v.measured)).size===1;
-    facts.push("Nearest station measuring now: "+fresh.station+" ("+fresh.distance_km+" km): "+fresh.now.map(([k,v])=>labels[k]+" "+v.value+(uniform?"":" at "+v.measured)).join(", ")+" µg/m³"+(uniform?" at "+fresh.now[0][1].measured:"")+"."+
-      (stations.stations[0].station!==fresh.station?" The nearer station "+stations.stations[0].station+" has no current values.":""));
+    facts.push("Nearest reporting station among "+stations.checked_count+" checked: "+fresh.station+" ("+fresh.distance_km+" km): "+fresh.now.map(([k,v])=>labels[k]+" "+v.value+(uniform?"":" at "+v.measured)).join(", ")+" µg/m³"+(uniform?" at "+fresh.now[0][1].measured:"")+"."+
+      (stations.stations[0].station!==fresh.station?" The nearer station "+stations.stations[0].station+" "+(stations.stations[0].error?"could not be checked.":"has no current values."):""));
+  }
+  if(stations?.candidate_count>stations?.checked_count){
+    facts.push("Station lookup checked the "+stations.checked_count+" closest of "+stations.candidate_count+" candidates within "+stations.search_radius_km+" km; other stations were not checked.");
   }
   const missing=[];
   if(valid.length!==hourly.length||!isCurrent)missing.push("current hourly model");
@@ -126,6 +130,7 @@ export async function airQuality(client,args,{assets}={}){
   if(!facts.length)return{error:"IRCEL returned no usable observations."};
   return clean({key_facts:facts,complete:missing.length?false:null,missing_or_not_current:missing.length?missing:null,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
     now:current,last_24h:last24,forecast_belaqi:forecast,annual_street_level:streetOut,annual_background:annualOut,nearest_stations:stations?.stations||(stations?.error?{error:stations.error}:null),
+    station_search:stations?.stations?{candidate_count:stations.candidate_count,checked_count:stations.checked_count,search_radius_km:stations.search_radius_km,all_candidates_checked:stations.checked_count===stations.candidate_count}:null,
     standards,
     note:"Modelled values (RIO, ATMO-Street) are interpolations of the measuring network; station values are measurements at that station. Hourly values are not comparable with annual standards. Times are UTC.",
     provenance:{source:"IRCEL-CELINE (Belgian Interregional Environment Agency)",licence:"CC BY 4.0",datasets:["RIO interpolated hourly, 24-hour and annual means","BelAQI forecast","ATMO-Street annual means (Flanders)","SOS measurements"],
