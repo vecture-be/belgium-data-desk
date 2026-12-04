@@ -140,7 +140,7 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
 }
 { // before the series start: said, not invented
   const {out}=await run({date:"2016-01-10"});
-  assert.ok(out.key_facts.some(f=>/^Solar estimates in Elia's open data start in October 2020/.test(f)));
+  assert.ok(out.key_facts.some(f=>/^Solar estimates in Elia's open data dedicated solar series start in October 2020/.test(f)));
   assert.ok(out.key_facts.some(f=>/current imbalance-price series starts on 22 May 2024/.test(f)));
   assert.ok(out.key_facts.some(f=>/CO2 intensity series starts in October 2024/.test(f)));
   assert.equal(out.solar,undefined);
