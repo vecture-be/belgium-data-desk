@@ -178,7 +178,7 @@ async function mixOf(client,from,to){
   const coverage=fuels.map(k=>{
     const rows=quarterRows(groups.get(k)||[],from,to,x=>Date.parse(x.datetime),
       x=>Number.isFinite(x.n)&&x.n>0&&x.n===x.rows_count?x.mw:null);
-    return{elia_fuel_type:k,quarter_hours:rows.length,expected_quarter_hours:expected,observed_gwh:gwh(sumOf(rows,"mw")),mw:sumOf(rows,"mw")};
+    return{elia_fuel_type:k,quarter_hours:rows.length,expected_quarter_hours:expected,...(rows.length?{observed_gwh:gwh(sumOf(rows,"mw"))}:{}),mw:sumOf(rows,"mw")};
   });
   const observed=coverage.filter(x=>x.quarter_hours>0);
   if(!observed.length)return{none:true};
