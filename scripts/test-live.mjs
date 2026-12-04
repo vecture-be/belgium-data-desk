@@ -164,7 +164,14 @@ assert.deepEqual(aq.annual_street_level.no2,{ugm3:21.3,times_who_2021:2.1,above_
 assert.equal(aq.place.nis_code,"24062");
 // stations sorted by real distance; a stale nearest station is named but the key fact uses the nearest one measuring now
 assert.equal(aq.nearest_stations[0].station,"NEAR - stale station");assert.match(aq.nearest_stations[0].latest.no2.stale,/h old/);
-assert.ok(aq.key_facts.some(f=>/^Nearest station measuring now: FAR - station .* The nearer station NEAR - stale station has no current values\.$/.test(f)));
+assert.ok(aq.key_facts.some(f=>/^Nearest reporting station among 2 checked: FAR - station .* The nearer station NEAR - stale station has no current values\.$/.test(f)));
+assert.deepEqual(aq.station_search,{candidate_count:2,checked_count:2,search_radius_km:30,all_candidates_checked:true});
+// A fourth candidate is not checked: the bounded search must not claim global coverage.
+const fourStations=JSON.stringify([1,2,3,4].map((id,i)=>({properties:{id,label:"station "+id},geometry:{coordinates:[4.701+i*0.01,50.881]}})));
+const four=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),fourStations],[u=>u.pathname.endsWith("/timeseries"),sos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
+assert.equal(four.nearest_stations.length,3);
+assert.deepEqual(four.station_search,{candidate_count:4,checked_count:3,search_radius_km:30,all_candidates_checked:false});
+assert.ok(four.key_facts.some(f=>f.includes("3 closest of 4 candidates")));
 assert.ok(aq.last_24h.above_who_24h.includes("fine particulate matter (PM2.5)"),"21.7 > 15");
 assert.ok(!aq.key_facts.some(f=>/^This hour.*WHO/.test(f)),"hourly values are never compared with annual standards");
 // Missing and invalid concentrations are not zeros or guideline exceedances;
