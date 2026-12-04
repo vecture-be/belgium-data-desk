@@ -1,3 +1,4 @@
+import { pointScopeLabel } from "../lib/tool-kit.mjs";
 // Offline tests for belgian_statistics, air_quality and flood_risk (statbel.mjs, air.mjs, flood.mjs, place.mjs). Statistics run on the
 // committed Statbel tables; upstream services are faked with answers shaped like the real ones (scripts/live-dov.mjs checks the real ones).
 import assert from "node:assert/strict";
@@ -210,11 +211,17 @@ const aq2=await airQuality(makeDovClient({fetchImpl:short}),{address:"Grote Mark
 assert.match(aq2.error,/did not answer/,"every multi-layer answer was short: refused, nothing misread");
 
 // ---------- flood_risk ----------
+assert.equal(pointScopeLabel({precision:"municipality",matched_address:"Gent"}),'The approximate municipality-level point returned for "Gent"');
+assert.equal(pointScopeLabel({precision:"street",matched_address:"Grote Markt"}),'The approximate street-level point returned for "Grote Markt"');
+assert.equal(pointScopeLabel({precision:"building",matched_address:"Grote Markt 1"}),null);
 const ident=u=>{const svc=u.pathname.split("/")[5];const code={overstromingsgevoelige_gebieden_fluviaal:3,overstromingsgevoelige_gebieden_pluviaal:null,overstromingsgevoelige_gebieden_vanuit_de_zee:1}[svc];
   return new Response(JSON.stringify({results:code==null?[]:[{attributes:{gridcode:String(code)}},{attributes:{gridcode:"2"}}]}),{status:200})};
 const fl=await floodRisk(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="inspirepub.waterinfo.be",ident],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
 assert.deepEqual(Object.fromEntries(Object.entries(fl.maps).map(([k,v])=>[k,v.class])),{river:"D",rain:"A",sea:"C"},"no feature = A; overlapping polygons: the highest class");
 assert.equal(fl.highest_class,"D");assert.match(fl.key_facts[0],/class D \(medium chance of flooding\) from rivers/);
+const municipalGeo=JSON.stringify({LocationResult:[{Municipality:"Leuven",FormattedAddress:"Leuven",LocationType:"basisregisters_gemeente",Location:{Lat_WGS84:50.879379,Lon_WGS84:4.700655,X_Lambert72:173358.14,Y_Lambert72:174387.29}}]});
+const municipalFlood=await floodRisk(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),municipalGeo],[u=>u.hostname==="inspirepub.waterinfo.be",ident],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Leuven"},{assets});
+assert.match(municipalFlood.key_facts[0],/^The approximate municipality-level point returned for "Leuven":/);
 assert.match((await floodRisk(makeDovClient({fetchImpl:fake([])}),{latitude:50.6326,longitude:5.5797},{assets})).error,/outside the Flemish Region, which these maps cover/);
 // a map that times out is asked once more; the error names VMM (not DOV) and the answer says how to retry
 const timeout=()=>{const e=new Error("timed out");e.name="TimeoutError";throw e};
