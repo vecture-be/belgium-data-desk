@@ -41,6 +41,14 @@ assert.equal(queryHistorical(data,{dataset:"television_registrations",year_from:
 
 // Property sales: values as printed, checked across editions and currencies.
 const prop=a=>queryHistorical(data,{dataset:"property_sales",...a}).rows;
+for(const [scope,label] of [["building_land","building land"],["industrial_land","industrial land"],["farmland","farmland"],["pasture","pasture"]]){
+  const result=queryHistorical(data,{dataset:"property_sales",scope,year_from:1998,year_to:1999});
+  for(const metric of ["area_are","average_price_bef_per_m2","average_price_eur_per_m2"]){
+    const rows=result.rows.filter(r=>r.metric===metric);assert.ok(rows.length,scope+" "+metric);
+    assert.ok(rows.every(r=>r.unit.includes("of "+label)),scope+" unit");
+  }
+  assert.ok(asCsv(result).includes("are (100 m²) of "+label+" sold"));
+}
 const h75=prop({scope:"houses",metric:"average_price_1000_bef",year_from:1975,year_to:1975})[0];
 assert.equal(h75.value,758);assert.deepEqual(h75.corroborated_by,["1988","1995","1998","2001","2004"]); // last two in euro, after conversion
 assert.equal(prop({scope:"houses",metric:"average_price_eur",year_from:2004,year_to:2004})[0].value,101300);

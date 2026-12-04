@@ -1,3 +1,4 @@
+import { pointScopeLabel } from "./lib/tool-kit.mjs";
 // zoning_at_location: what the spatial plans say about an address or point in Flanders: the land-use zone that applies (regional
 // zoning map, general and special plans of development, municipal, provincial and regional spatial implementation plans), overlays,
 // building-line and expropriation plans, the urban-development regulations, plans still in procedure (with their public inquiry), and
@@ -133,7 +134,7 @@ export async function zoningAtLocation(client,args,{assets}={}){
     const all=[...m.values()].sort((a,b)=>String(b.submitted||"").localeCompare(String(a.submitted||"")));
     permitCount=all.length;permitList=all.slice(0,8);
   }
-  const where=loc.matched_address||("The point "+(loc.latitude!=null?loc.latitude.toFixed(5)+", "+loc.longitude.toFixed(5):"given"));
+  const where=pointScopeLabel(loc)||loc.matched_address||("The point "+(loc.latitude!=null?loc.latitude.toFixed(5)+", "+loc.longitude.toFixed(5):"given"));
   const facts=[];
   if(applies)facts.push(where+" lies in '"+applies.zone+"'"+(applies.code?" ("+applies.code+")":"")+(applies.category?", a "+applies.category+" zone,":"")+" of the "+applies.plan_type+" '"+applies.plan+"'"+(applies.published?" (published "+applies.published+")":"")+": this is the highest-ranked zone with recorded in-force evidence; check the plan rules and any later decisions before relying on it.");
   else facts.push(where+": no land-use zone with sufficient in-force evidence was found at this point; this does not establish that no legally applicable plan exists.");

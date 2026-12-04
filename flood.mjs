@@ -1,3 +1,4 @@
+import { pointScopeLabel } from "./lib/tool-kit.mjs";
 // flood_risk: is a place in Flanders flood-prone, by the maps the law uses. VMM's 'overstromingsgevoelige gebieden' (fluvial, pluvial
 // and from the sea) are the maps behind the flood information that must be given when a property in Flanders is sold or let, and
 // behind the water test for permits. Each map classes a location A-D; the class is read here with one ArcGIS 'identify' per map.
@@ -65,9 +66,9 @@ export async function floodRisk(client,args,{assets}={}){
   const prone=Object.entries(maps).filter(([,m])=>m.class&&m.class!=="A");
   // Only claim what was checked: a map whose service did not answer rules nothing out.
   const failed=MAPS.filter(([k])=>maps[k].error),checked=MAPS.filter(([k])=>!maps[k].error);
-  facts.push(prone.length?"Flood-prone by the official VMM maps: "+prone.map(([,m])=>"class "+m.class+" ("+m.meaning+") "+m.flooding).join("; ")+"."
+  facts.push((pointScopeLabel(loc)?pointScopeLabel(loc)+": ":"")+(prone.length?"Flood-prone by the official VMM maps: "+prone.map(([,m])=>"class "+m.class+" ("+m.meaning+") "+m.flooding).join("; ")+"."
     :!failed.length?"Not flood-prone on any of the three official VMM maps (class A: no flooding modelled from rivers, rain or the sea)."
-    :"Not flood-prone on the VMM map"+(checked.length>1?"s":"")+" that answered (class A, no flooding modelled "+checked.map(([,,d])=>d).join(" or ")+").");
+    :"Not flood-prone on the VMM map"+(checked.length>1?"s":"")+" that answered (class A, no flooding modelled "+checked.map(([,,d])=>d).join(" or ")+")."));
   if(failed.length)facts.push("Not checked: flooding "+failed.map(([,,d])=>d).join(" and ")+", because that map service did not answer"+(retried?" (asked twice)":"")+"; it is not ruled out. Call flood_risk again in a minute for the missing map.");
   facts.push("These are the maps used for the legally required flood information when property in Flanders is sold or let, and for the water test; the official per-parcel (P) and per-building (G) scores are derived from them on waterinfo.vlaanderen.be.");
   return clean({key_facts:facts,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,

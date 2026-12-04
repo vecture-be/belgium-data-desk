@@ -7,6 +7,20 @@ export function mergeData(main, extra) {
     rows:[...main.rows,...extra.rows], extra_versions:{...(main.extra_versions||{}),[Object.keys(extra.datasets)[0]]:extra.version}};
 }
 
+// Property categories share metric keys but not land-use semantics.
+function observationUnit(d,r){
+  if(r.dataset==="property_sales"||r.dataset==="property_sales_regional"){
+    const land={building_land:"building land",industrial_land:"industrial land",farmland:"farmland",pasture:"pasture"}[r.scope];
+    if(r.metric==="sales")return "count of properties sold";
+    if(land){
+      if(r.metric==="area_are")return "are (100 m²) of "+land+" sold";
+      if(r.metric==="average_price_bef_per_m2")return "Belgian francs per m² of "+land;
+      if(r.metric==="average_price_eur_per_m2")return "euro per m² of "+land;
+    }
+  }
+  return d.metrics[r.metric];
+}
+
 export function queryHistorical(data, args={}) {
   const {dataset,year_from=1800,year_to=2026,scope,metric,area}=args;
   if (!Object.hasOwn(data.datasets,dataset||"")) return {error:"Choose one of: "+[...new Set([...Object.keys(data.datasets),...Object.keys(EXTRA_FILES)])].join(", ")+"."};
@@ -19,7 +33,7 @@ export function queryHistorical(data, args={}) {
     return {error:d.areas?"Unknown area. Use a NIS code: "+Object.entries(d.areas).slice(0,6).map(([k,v])=>k+" "+v.name_nl).join(", ")+", …":"This dataset has no areas."};
   const rows=data.rows.filter(r=>r.dataset===dataset&&r.year>=year_from&&r.year<=year_to&&
     (scope===undefined||r.scope===scope)&&(metric===undefined||r.metric===metric)&&(area===undefined||r.area===area))
-    .map(r=>({...r,unit:d.metrics[r.metric],...(r.area?{area_name:d.areas[r.area].name_nl}:{})}));
+    .map(r=>({...r,unit:observationUnit(d,r),...(r.area?{area_name:d.areas[r.area].name_nl}:{})}));
   const sources=Object.fromEntries([...new Set(rows.map(r=>r.source))].map(id=>[id,data.sources[id]]));
   return {dataset,title:d.title,version:data.extra_versions?.[dataset]||data.version,status:data.status,rows,sources,
     notes:d.notes,review_note:data.review_note,rights_note:data.rights_note,attribution:data.attribution,licence:data.licence};

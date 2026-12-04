@@ -1,3 +1,4 @@
+import { pointScopeLabel } from "./lib/tool-kit.mjs";
 // heritage_at_location: which heritage designations apply at an address or point in Flanders, and what each one means for works and
 // permits, from the Flemish heritage agency (Agentschap Onroerend Erfgoed), read through Mercator, the public map service of the
 // Flemish Department of Environment. The agency's own geoserver says "not for public purposes, use Mercator".
@@ -135,7 +136,7 @@ export async function heritageAtLocation(client,args,{assets}={}){
   }
   const prot=designations.filter(d=>PROTECTED.has(d.kind));
   const legalEffect=designations.filter(d=>d.kind!=="no_archaeology_expected"&&d.kind!=="unesco_buffer");
-  const where=loc.matched_address||loc.address||("The point "+(loc.latitude!=null?loc.latitude.toFixed(5)+", "+loc.longitude.toFixed(5):"given"));
+  const where=pointScopeLabel(loc)||loc.matched_address||loc.address||("The point "+(loc.latitude!=null?loc.latitude.toFixed(5)+", "+loc.longitude.toFixed(5):"given"));
   const facts=[];
   if(prot.length)facts.push(where+" lies in "+prot.map(d=>d.status.replace(/ \(.*$/,"").toLowerCase()+" '"+d.name+"'"+(d.since?" (since "+d.since+")":"")).join(" and ")+": legally protected heritage, so works need the heritage agency's permission or advice.");
   else if(legalEffect.length)facts.push(where+(legal.coverage.source_may_be_truncated?" has the following recorded designations: ":" is not in protected heritage, but in ")+legalEffect.map(d=>d.status.replace(/ \(.*$/,"").toLowerCase()+" '"+d.name+"'").join(" and ")+", which has legal effects for permits.");

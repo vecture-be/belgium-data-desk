@@ -157,6 +157,7 @@ async function stationAnswer(client,args,loc){
   if(last12.length>=6)facts.push("Over the last "+last12.length+" months: "+pct(pctOf(reg12,tel12))+" % on time; best month "+monthName(best.month)+" ("+best.on_time_pct+" %), worst "+monthName(worstM.month)+" ("+worstM.on_time_pct+" %).");
   // international trains (Eurostar, ICE, TGV...) can dominate a bad day at a few stations: give the SNCB share beside the total
   const sncb=yesterday?.by_operator?.["SNCB/NMBS"],intl=yesterday&&sncb&&sncb.arrivals<arr;
+  if(args.month&&(yesterday||inc.rows?.length))facts.push("The following recent observations and incidents are current context, not part of the requested historical month.");
   if(yesterday)facts.push("Yesterday ("+weekday(day)+"): "+nf(ontime)+" of "+nf(arr)+" measured arrivals on time ("+yesterday.on_time_pct+" %"+(intl?"; SNCB trains only: "+sncb.on_time_pct+" % of "+nf(sncb.arrivals):"")+"); "+band.late_6_to_15+" arrived 6 to 15 minutes late and "+band.late_15_plus+" at least 15 minutes late; average delay "+yesterday.average_delay_min+" min.");
   if(yesterday?.late_trains?.length)facts.push("Most delayed arrivals there yesterday: "+yesterday.late_trains.slice(0,3).map(t=>"train "+t.train_no+" ("+fmtRel(t.relation)+", due "+t.planned_arrival+") "+t.delay_min+" min late").join("; ")+".");
   if(inc.rows?.length)facts.push("Major incidents Infrabel recorded at "+titleCase(st.nl)+" in the last 13 months: "+inc.rows.slice(0,3).map(fmtIncident).join("; ")+".");
@@ -311,8 +312,11 @@ async function icAnswer(client,ic,month){
     ods(client,"nationale-stiptheid-per-maand",{select:"maand,regelmaat,tel",order_by:"maand desc",limit:"13",...(month?{where:"maand <= date'"+month+"-01'"}:{})})
   ]);
   if(rel.error)return{error:rel.error};
+  if(!rel.rows.length&&month)return{error:"Infrabel has no IC punctuality for "+ic+" at or before "+monthName(month)+". Check the line without a month for available data."};
   if(!rel.rows.length)return{error:"Infrabel publishes no punctuality for "+ic+". IC relations run from IC 01 to IC 35; give it as 'IC 01' or 'IC 16-1'."};
-  const latest=monthOf(rel.rows[0].maand),cur=rel.rows.filter(r=>monthOf(r.maand)===latest);
+  const latest=monthOf(rel.rows[0].maand);
+  if(month&&latest!==month)return{error:"Infrabel has no IC punctuality for "+ic+" in "+monthName(month)+". Most recent available month at or before the request: "+monthName(latest)+"."};
+  const cur=rel.rows.filter(r=>monthOf(r.maand)===latest);
   const nat0=(nat.rows||[]).find(r=>monthOf(r.maand)===latest);
   const dirs=cur.map(r=>clean({relation:r.relatie,towards:titleCase(r.op_stat),on_time_pct:pct(num(r.regelmaat)),trains:num(r.tel),delay_minutes_total:num(r.min_rt)}));
   const tel=cur.reduce((n,r)=>n+num(r.tel),0),reg=cur.reduce((n,r)=>n+num(r.reg),0);
@@ -346,6 +350,7 @@ async function nationalAnswer(client,month){
   ]);
   if(nat.error||!nat.rows.length)return{error:nat.error||"Infrabel published no national punctuality"+(month?" for "+month:"")};
   const n0=nat.rows[0],m=monthOf(n0.maand);
+  if(month&&m!==month)return{error:"Infrabel has no national punctuality for "+monthName(month)+". Most recent available month at or before the request: "+monthName(m)+"."};
   const c0=(canc.rows||[]).find(r=>String(r.maand2).slice(0,7)===m);
   const ty=(types.rows||[]).filter(r=>monthOf(r.maand)===m);
   const ca=(causes.rows||[]).filter(r=>String(r.jaar_maand).slice(0,7)===m).sort((a,b)=>b.stiptheidsverlies-a.stiptheidsverlies);

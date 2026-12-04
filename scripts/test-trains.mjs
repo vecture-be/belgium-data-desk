@@ -131,6 +131,14 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   assert.match((await run({ic_line:"ICE"})).error,/IC 01/);
   assert.match((await run({ic_line:"IC 99"})).error,/no punctuality for IC 99/);
 }
+{ // An explicit month must never silently become an earlier published month.
+  for(const month of ["2026-11","2027-01"]){
+    assert.match((await run({month})).error,/no national punctuality.*October 2026/);
+    assert.match((await run({ic_line:"IC 01",month})).error,/no IC punctuality.*October 2026/);
+  }
+  assert.equal((await run({month:"2026-10"})).month,"2026-10");
+  assert.equal((await run({ic_line:"IC 01",month:"2026-10"})).month,"2026-10");
+}
 { // IC line: per direction, ordered moments, national context
   const out=await run({ic_line:"ic1"});
   assert.match(out.key_facts[0],/^IC 01 in October 2026: 86\.7 % of 1,500 trains arrived less than 6 minutes late \(national figure 91\.2 %\); towards Oostende 88 %, towards Eupen 84 %\.$/);
