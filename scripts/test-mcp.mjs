@@ -248,6 +248,10 @@ assert.equal(authoritiesFor(["bike"]).length,0,"two-part needs need both parts")
 assert.match(authoritiesFor(["annuaire","ecoles","fase"])[0].need,/FASE/);
 assert.ok(!authoritiesFor(["fase","eter","correspondance"]).some(a=>a.need.includes("FASE")));
 assert.equal(authoritiesFor(["energy"]).length,0,"one word cannot satisfy both groups of a two-part need");
+for(const words of [["child","poverty","i02"],["children","poverty"],["child","health"]])assert.ok(!authoritiesFor(words).some(a=>a.need==="childcare"),words.join(" "));
+assert.equal(authoritiesFor(["childcare","capacity"])[0]?.need,"childcare");
+assert.equal(authoritiesFor(["kinderopvangplaatsen","gemeente"])[0]?.need,"childcare");
+
 for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length,a.need);for(const id of a.ids)assert.match(id,/^(curated|harvest|national):/,a.need)}
 {
   const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
@@ -256,14 +260,22 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"curated:statbel-pop-residence-2026",title:"Population by place of residence",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,tier:"download",distributions:[d("CSV","https://statbel.example/r.csv")]},
     {id:"national:p1",title:"City population by municipality and district",provider:"City of Somewhere",description:"population municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",tier:"ready",distributions:[d("CSV","https://city.example/p.csv")]},
     {id:"curated:kbo-open-full-active",title:"Complete active-entity Open Data file",provider:"FPS Economy",dataKind:"dataset",topic:"economy",curated:true,tier:"download",distributions:[]},
+    {id:"national:indicator-poverty",title:"Child poverty (i02)",provider:"Federal Planning Bureau",dataKind:"dataset",topic:"economy",tier:"download",distributions:[]},
+    {id:"curated:opgroeien-childcare-capacity-2026",title:"Childcare places and locations",provider:"Opgroeien",dataKind:"dataset",topic:"education",curated:true,tier:"download",distributions:[]},
     {id:"national:NodeID4027",title:"Monthly evolution of bankruptcies according to NACE",provider:"Statbel",dataKind:"dataset",topic:"economy",license:"CC BY",tier:"ready",distributions:[]},
     {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
   const call=mcpCall(dirEnv(pdir));
   const ps=(await call("search_datasets",{query:"population by municipality"})).structuredContent;
   assert.equal(ps.results[0].id,"curated:statbel-pop-residence-2026");assert.equal(ps.results[0].authoritative_source,true);
+  const poverty=(await call("search_datasets",{query:"Child poverty (i02)",limit:1})).structuredContent;
+  assert.equal(poverty.results[0].id,"national:indicator-poverty");assert.equal(poverty.guidance,undefined);
+  const cityExact=(await call("search_datasets",{query:"City population by municipality and district",limit:1})).structuredContent;
+  assert.equal(cityExact.results[0].id,"national:p1");assert.equal(cityExact.guidance,undefined);
+  const childcare=(await call("search_datasets",{query:"childcare capacity",limit:1})).structuredContent;
+  assert.equal(childcare.results[0].id,"curated:opgroeien-childcare-capacity-2026");assert.equal(childcare.results[0].authoritative_source,true);
   const kbo=(await call("search_datasets",{query:"banque carrefour des entreprises"})).structuredContent;
   assert.equal(kbo.results[0].id,"curated:kbo-open-full-active");assert.ok(!kbo.words_not_matched?.includes("carrefour"));
   for(const query of ["faillissementen per gemeente sector ondernemingen","faillissements par commune secteur","business bankruptcies by municipality and industry"]){
