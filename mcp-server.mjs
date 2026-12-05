@@ -4,7 +4,7 @@
 
 import { expandWord } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor } from "./public/dataset-authority-v1.mjs";
-import { detectDelimiter, encodingFor, parseDelimitedText } from "./scripts/tabular-profile.mjs";
+import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
 import { toMcpTool } from "./lib/tool-contract.mjs";
@@ -387,7 +387,7 @@ function analysisFor(x,origin,id,dialect=null,card=null){
 export async function getDataset(reader,args){
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,auth=AUTHORITIES.find(a=>a.ids.includes(d.id)),card=rec.quarantine?null:await cardFor(reader,d.id);
-  const canPreview=previewable(x).length>0,cols=x.cols?.length?x.cols:(card?.columns||[]).map(c=>c.name).filter(Boolean);
+  const canPreview=previewable(x).length>0,cols=(x.cols?.length?x.cols:(card?.columns||[]).map(c=>c.name).filter(Boolean)).filter(c=>!binaryHeader(c));
   // Say why a field is empty, so an empty value is not read as "no columns" or "link broken".
   const fieldNotes={
     updated:"Date the publisher last changed the catalogue record, not necessarily when the data was refreshed; files are often replaced without touching the record."+(canPreview?" preview_dataset compares it with dates in the file.":""),
@@ -461,6 +461,7 @@ export async function previewDataset(reader,args,previewFile){
   let got=await previewFile(file.r,PREVIEW_BYTES);
   if(got.error)return{...base,file:{format:file.f,url:file.u},error:"The publisher's file could not be read: "+got.error};
   let bytes=got.bytes;
+  const kind=binaryPayloadKind(bytes);if(kind)return{...base,file:{format:file.f,url:file.u},error:"The publisher returned "+kind+" instead of delimited CSV/TSV; no rows were parsed. Open the publisher landing page for the actual format."};
   let {encoding,skip}=encodingFor(bytes);
   let text=new TextDecoder(encoding).decode(bytes.subarray(skip));
   let truncated=got.truncated;
@@ -485,7 +486,9 @@ export async function previewDataset(reader,args,previewFile){
   if(truncated&&!parsed.rowCount&&parsed.headers.length){
     const more=await previewFile(file.r,PREVIEW_BYTES*4);
     if(!more.error&&more.bytes.length>got.bytes.length){
-      got=more;bytes=got.bytes;({encoding,skip}=encodingFor(bytes));
+      got=more;bytes=got.bytes;
+      const kind=binaryPayloadKind(bytes);if(kind)return{...base,file:{format:file.f,url:file.u},error:"The publisher returned "+kind+" instead of delimited CSV/TSV; no rows were parsed."};
+      ({encoding,skip}=encodingFor(bytes));
       text=new TextDecoder(encoding).decode(bytes.subarray(skip));truncated=got.truncated;
       if(truncated){const end=text.lastIndexOf("\n");if(end>0)text=text.slice(0,end)}
       delimiter=detectDelimiter(text,{url:file.u,format:file.f});
@@ -572,7 +575,7 @@ export function trustSummary(d,x,card,measuredPeriod){
 
 async function cardFor(reader,id){
   const c=(await reader.json("/cards/"+idShard(id)+".json"))?.[id];
-  if(!c)return null;
+  if(!c||(c.columns||[]).some(col=>binaryHeader(col.name)))return null;
   return{profiled_at:c.profiled_at,facts:c.facts,...(c.disagreements?.length?{disagreements:c.disagreements}:{}),...(c.repairs?{repairs:c.repairs}:{}),freshness:c.freshness,...(c.last_change_seen?{last_change_seen:c.last_change_seen}:{}),coverage:c.coverage,quality:c.quality,schema:c.schema,
     file:c.file,columns:(c.columns||[]).slice(0,25),
     note:(c.file?.rows_exact
