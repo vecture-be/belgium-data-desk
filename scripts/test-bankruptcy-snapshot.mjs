@@ -6,7 +6,8 @@ import tool,{bankruptcyEvidence,decodeBankruptcyArea} from "../tools/bankruptcy-
 const root=new URL("../public/structured-data/bankruptcy/",import.meta.url);
 const read=name=>JSON.parse(fs.readFileSync(new URL(name,root),"utf8"));
 const m=read("manifest.json"),lock=JSON.parse(fs.readFileSync(new URL("../research/bankruptcy/source-lock-v1.json",import.meta.url),"utf8"));
-for(const k of Object.keys(lock))assert.deepEqual(m[k],lock[k],k);
+for(const k of Object.keys(lock))if(k!=="areas")assert.deepEqual(m[k],lock[k],k);
+assert.equal(Object.keys(m.areas).length,lock.areas);
 assert.equal(Object.keys(m.areas).length,621);
 assert.equal(m.comparison.shared_keys,204488);
 assert.equal(m.comparison.xlsx_only,0);assert.equal(m.comparison.zip_only,0);assert.equal(m.comparison.different_measure_rows,0);
