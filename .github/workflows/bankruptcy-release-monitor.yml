@@ -1,0 +1,53 @@
+name: Bankruptcy release monitor
+on:
+  schedule:
+    - cron: '17 7 * * 2'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/monitor-bankruptcy-release.py'
+      - 'scripts/test-bankruptcy-release-monitor.py'
+      - '.github/workflows/bankruptcy-release-monitor.yml'
+permissions:
+  contents: read
+concurrency:
+  group: bankruptcy-monitor-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1
+      - run: python scripts/test-bankruptcy-release-monitor.py
+      - name: Compare official releases with published snapshot
+        run: python scripts/monitor-bankruptcy-release.py --out .cache/bankruptcy-release-monitor/report.json
+      - name: Review summary
+        if: always()
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          p=Path('.cache/bankruptcy-release-monitor/report.json')
+          if not p.exists():
+              print('No source comparison report was produced.')
+          else:
+              r=json.loads(p.read_bytes())
+              print('## Bankruptcy release monitor')
+              print('Status:',r['status'])
+              print('Published version:',r.get('reviewed_version'))
+              print('Latest independent month:',r.get('independent_view',{}).get('latest_month'))
+              print('Matched independent counts:',r.get('validation',{}).get('matches'))
+              print('No automatic publication or source-lock changes.')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bankruptcy-release-review
+          path: .cache/bankruptcy-release-monitor/report.json
+          retention-days: 90
+          if-no-files-found: warn
