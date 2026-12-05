@@ -32,6 +32,38 @@ export function normalizeSearchIntent(q){
 // A search whose words ask for figures or conditions, not files, is pointed at the live tool that answers it. The words come from
 // each tool's `routing` in tools/; a query word may match only one tool (scripts/test-tools.mjs checks that).
 const LOCAL_PUBLISHER=/\b(city of|stad|ville de|gemeente|commune|province|provincie)\b/i;
+// Historical analytical access is distinct from catalogue ranking. Match only
+// specific series, not generic "historical data" or a modern price request.
+export function historicalQueryHint(query,{scope="datasets",topic=null,year=null,lang=null}={}){
+  if(!["datasets","all"].includes(scope)||lang)return null;
+  const q=String(query??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const dates=[...q.matchAll(/\b(?:18|19|20)\d{2}\b/g)].map(m=>Number(m[0]));
+  if(year)dates.push(year);
+  const historic=/\b(historic\w*|historis\w*|ancien\w*|archive\w*|vroeger\w*)\b/.test(q)||dates.some(y=>y<=2006);
+  if(!historic)return null;
+  const overlaps=(first,last)=> (!year||year>=first&&year<=last)&&(!dates.length||Math.min(...dates)<=last&&Math.max(...dates)>=first);
+  const selectedYears=ys=>ys.some(y=>(!year||y===year)&&(!dates.length||y>=Math.min(...dates)&&y<=Math.max(...dates)));
+  const allowed=t=>!topic||topic===t;
+  if(allowed("transport")&&selectedYears([1965,1970,1975,1980,1985,1990,1995,1997,1998,1999,2000,2002,2003,2004,2005,2006])&&
+    (/\b(inland (?:waterway|navigation|freight)|binnenscheepvaart|binnenvaart|navigation interieure|transport fluvial)\b/.test(q))&&
+    /\b(freight|goods|cargo|tonne\w*|goederen\w*|vracht\w*|marchandise\w*|fret|transport)\b/.test(q))
+    return {name:"historical_statistics",dataset:"inland_navigation",why:"Digitized Statbel inland freight observations exist for selected years 1965–2006, not a continuous series. Query historical_statistics with dataset inland_navigation; definitions change over time."};
+  if((allowed("population")||allowed("other"))&&overlaps(1973,1986)&&
+    /\b(television|tv|televisie|televisietoestel\w*|televisionstoestel\w*)\b/.test(q)&&
+    /\b(registr\w*|licen[cs]\w*|vergunning\w*|toestel\w*|redevance\w*|enregistrement\w*)\b/.test(q))
+    return {name:"historical_statistics",dataset:"television_registrations",why:"Digitized national television registration/licence totals cover 1973–1986. Query historical_statistics with dataset television_registrations; the definition changes in 1977."};
+  if(allowed("economy")&&overlaps(1975,2004)&&
+    ((/\b(property|real estate|houses?|apartments?|farmland|pasture|vastgoed|woonhuizen|huizen|appartementen|bouwgrond\w*|landbouwgrond\w*|immobilier|immobiliers|maisons|appartements|terrains)\b/.test(q)&&
+    /\b(sales?|sold|price\w*|transaction\w*|verko\w*|prijs\w*|vente\w*|prix|vendu\w*)\b/.test(q))||/\b(vastgoedverkopen|vastgoedtransacties|huizenprijzen|woningprijzen|vastgoedprijzen|woningverkopen)\b/.test(q))){
+    const regional=/\b(region\w*|provinc\w*|district\w*|arrondissement\w*|gewest\w*)\b/.test(q);
+    // The regional PDF preview covers only selected years. Do not promise
+    // municipality-level data or present modern median prices as historic.
+    if(/\b(municipalit\w*|gemeent\w*|commune\w*)\b/.test(q)||regional&&!selectedYears([1983,1995,1996,1997,1998,1999,2000]))return null;
+    return {name:"historical_statistics",dataset:regional?"property_sales_regional":"property_sales",why:regional?"Digitized regional/provincial/arrondissement property counts and proceeds cover selected years only (1983 and 1995–2000); use historical_statistics with property_sales_regional and a REFNIS area.":"Digitized national property sales, proceeds and average prices cover selected observations 1975–2004. Use historical_statistics with property_sales; these are printed edition values, not modern median prices."};
+  }
+  return null;
+}
+
 
 const STOP=new Set(["the","de","het","een","van","voor","en","et","du","des","le","la","les","of","and","for","in","op","au","aux","par","sur","per","by","a","an","to","with","dans","om","te","is","are"]);
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
@@ -308,6 +340,7 @@ export async function searchDatasets(reader,args){
   const results=[...pinned.map(d=>({...summary(d),authoritative_source:true,match_basis:"authoritative_curated"})),...collapseCollections(scored)].slice(0,limit);
   const live=ROUTING.find(([re])=>tokens.some(t=>re.test(t)));
   const namedStructured=results[0]&&tokenize(results[0].title,{cap:40}).join(" ")===normalizedTitle?structuredHint(results[0].id):null;
+  const historic=historicalQueryHint(q,{scope,topic:args?.topic,year,lang});
   // A query word that no returned record matches (e.g. "batteries" in "solar panels photovoltaic batteries") is named, so the caller
   // does not read the results as covering it. Pinned sources are matched by need, not by word, so only scored results count here.
   const shownIdx=new Set(),shownIds=new Set(results.map(r=>r.id));for(const s of scored)if(shownIds.has(s.d.id))shownIdx.add(s.idx);
@@ -324,7 +357,7 @@ export async function searchDatasets(reader,args){
   const absent=tokens.filter((t,i)=>![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
   return{query:q,scope,candidates_considered:counts.size,
-    ...(namedStructured?{related_tool:namedStructured}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
+    ...(namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.caveat?{caveat:authority.caveat}:{}),
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
