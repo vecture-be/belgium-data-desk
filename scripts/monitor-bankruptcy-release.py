@@ -187,10 +187,10 @@ def monitor(lock,snapshot):
         report["changes"]=diff_totals(old,xt,lock["last_month"])
         if report["validation"]["status"]!="matched":
             report["status"]=report["validation"]["status"]
-        elif latest<lock["last_month"] or min(k[0] for k in xt)>lock["first_month"]:
+        elif latest<lock["last_month"] or not {k[0] for k in old}.issubset({k[0] for k in xt}) or min(k[0] for k in xt)>lock["first_month"]:
             report["status"]="coverage_regression"
         elif not any(report["changes"][k] for k in ("added","removed","changed")):
-            report["status"]="repackaged_review_required"
+            report["status"]="aggregate_unchanged_review_required"
         else:
             report["status"]="new_release_review_required"
         # Candidate evidence is intentionally nonpublishing, even when matched.
