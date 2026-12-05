@@ -17,14 +17,14 @@ const arg=(name,def)=>{const i=process.argv.indexOf("--"+name);return path.resol
 const probeFile=arg("probe",path.join(root,".cache/link-probe.jsonl")),prevFile=arg("previous",path.join(root,".cache/link-probe-prev.jsonl"));
 const fullFile=arg("full",path.join(root,".cache/full-check.jsonl"));
 
-export function loadProfiles(file){
+export function loadProfiles(file,{includeRejected=false}={}){
   const byUrl=new Map();
   if(!fs.existsSync(file))return byUrl;
   for(const line of fs.readFileSync(file,"utf8").split("\n")){
     let r;try{r=JSON.parse(line)}catch{continue}
     // A successfully parsed header-only file is a real zero-row observation.
     // Keep only exact empty profiles: zero rows in a partial sample proves nothing.
-    if(r?.url&&invalidTabularProfile(r)){byUrl.delete(r.url);continue}
+    if(r?.url&&invalidTabularProfile(r)){if(includeRejected)byUrl.set(r.url,r);else byUrl.delete(r.url);continue}
     if(r?.url&&r.profile&&!r.profile.error&&(r.profile.rows>0||(r.profile.rows===0&&r.profile.rows_exact===true)))byUrl.set(r.url,r);
   }
   return byUrl;
@@ -109,7 +109,7 @@ export function mergeFull(probe,full){
 }
 
 function main(){
-  const full=loadProfiles(fullFile),current=mergeFull(loadProfiles(probeFile),full);
+  const full=loadProfiles(fullFile,{includeRejected:true}),current=mergeFull(loadProfiles(probeFile),full);
   if(!current.size){console.log("[cards] no column profiles in "+probeFile+" or "+fullFile+"; nothing to build");return}
   const records=loadRecords(),cards=buildCards(records,current,loadProfiles(prevFile));
   fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
