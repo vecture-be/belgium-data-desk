@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PILOT = ROOT / "research/pdf-pilots/property-sales-regional"
 OUT = ROOT / "public/historical-data/observations-regional-v1.json"
-VERSION = "2026-12-02.1"
+VERSION = "2026-12-05.1"
 
 spec = importlib.util.spec_from_file_location("regional", ROOT / "scripts/pdf-family-regional.py")
 REG = importlib.util.module_from_spec(spec)
@@ -110,6 +110,8 @@ def build():
                 "Normal sales, public and private combined (Statbel tables 1+3 for buildings, 2+4 for land). villas = "
                 "'herenhuizen en -woningen' + 'villa's'. Areas use NIS codes; provinces before 1995 include Brabant (20000), "
                 "split from 1995 into Vlaams-Brabant (20001) and Waals-Brabant (20002).",
+                "Correction 2026-12-05: Verviers is REFNIS 63000 and Waremme/Borgworm is 64000. Earlier releases "
+                "transposed these identifiers; the original extracted numerical values are unchanged.",
                 "No averages are published here: the regional tables print totals only. Divide proceeds by sales for a "
                 "nominal average, which mixes property types and sizes.",
                 "check = agreed: the Dutch and French editions both passed and agree; check = checked: one edition passed "
