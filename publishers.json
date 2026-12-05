@@ -1,16 +1,16 @@
 {
- "generated": "2026-11-28",
+ "generated": "2026-12-05",
  "totals": {
-  "files": 3385,
-  "ok": 2917,
-  "gone": 39,
+  "files": 3393,
+  "ok": 2928,
+  "gone": 40,
   "not_a_table": 61,
-  "empty": 27,
+  "empty": 25,
   "cloud_refused": 271,
   "access_denied": 5,
-  "unreachable": 19,
-  "too_large": 46,
-  "cadence_not_met": 6
+  "unreachable": 13,
+  "too_large": 50,
+  "cadence_not_met": 4
  },
  "publishers": [
   {
@@ -70,29 +70,23 @@
   },
   {
    "publisher": "City of Ghent",
-   "files": 322,
+   "files": 323,
    "ok": 313,
    "problems": {
     "gone": 3,
     "not_a_table": 0,
-    "empty": 4
+    "empty": 3
    },
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 0,
+    "unreachable": 2,
     "too_large": 2
    },
    "cadence_not_met": 0,
    "with_duplicate_rows": 1,
    "last_modified_sent": 0,
    "examples": [
-    {
-     "id": "harvest:city-of-ghent:gent-kunst-op-straat",
-     "title": "Kunst op straat - Gent",
-     "url": "https://data.stad.gent/explore/dataset/gent-kunst-op-straat/download/?format=csv",
-     "problem": "empty"
-    },
     {
      "id": "harvest:city-of-ghent:taxistandplaatsen-gent",
      "title": "Standplaatsen Taxi's Gent",
@@ -112,15 +106,21 @@
      "problem": "empty"
     },
     {
-     "id": "national:geluidsbelastingskaart-industrie-gent-kopie",
-     "title": "Geluidsbelastingskaart Industrie (Lden) Gent (2021)",
-     "url": "https://data.stad.gent/api/v2/catalog/datasets/geluidsbelastingskaart-industrie-gent-kopie/exports/csv",
+     "id": "national:geluidsbelastingskaart-industrie-lden-gent-2021-kopie",
+     "title": "Geluidsbelastingskaart Industrie (nacht) Gent (2021)",
+     "url": "https://data.stad.gent/api/v2/catalog/datasets/geluidsbelastingskaart-industrie-lden-gent-2021-kopie/exports/csv",
+     "problem": "gone"
+    },
+    {
+     "id": "national:geluidsbelastingskaart-industrie-lden-gent-2021-kopie0",
+     "title": "Geluidsbelastingskaart Totaal (Lden) Gent (2021)",
+     "url": "https://data.stad.gent/api/v2/catalog/datasets/geluidsbelastingskaart-industrie-lden-gent-2021-kopie0/exports/csv",
      "problem": "gone"
     }
    ],
    "refused_hosts": [],
-   "readable_pct": 97.8,
-   "judged": 320,
+   "readable_pct": 98.1,
+   "judged": 319,
    "last_modified_sent_pct": 0
   },
   {
@@ -264,7 +264,7 @@
   {
    "publisher": "IWEPS WalStat",
    "files": 148,
-   "ok": 147,
+   "ok": 148,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -273,7 +273,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 1,
+    "unreachable": 0,
     "too_large": 0
    },
    "cadence_not_met": 0,
@@ -282,7 +282,7 @@
    "examples": [],
    "refused_hosts": [],
    "readable_pct": 100,
-   "judged": 147,
+   "judged": 148,
    "last_modified_sent_pct": 0
   },
   {
@@ -374,7 +374,7 @@
   {
    "publisher": "Elia",
    "files": 110,
-   "ok": 84,
+   "ok": 87,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -383,8 +383,8 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 7,
-    "too_large": 17
+    "unreachable": 0,
+    "too_large": 21
    },
    "cadence_not_met": 0,
    "with_duplicate_rows": 0,
@@ -404,8 +404,8 @@
     }
    ],
    "refused_hosts": [],
-   "readable_pct": 97.7,
-   "judged": 86,
+   "readable_pct": 97.8,
+   "judged": 89,
    "last_modified_sent_pct": 0
   },
   {
@@ -448,7 +448,7 @@
     "too_large": 0
    },
    "cadence_not_met": 0,
-   "with_duplicate_rows": 1,
+   "with_duplicate_rows": 2,
    "last_modified_sent": 0,
    "examples": [],
    "refused_hosts": [],
@@ -459,11 +459,11 @@
   {
    "publisher": "SPW ARNE",
    "files": 84,
-   "ok": 79,
+   "ok": 80,
    "problems": {
     "gone": 2,
     "not_a_table": 0,
-    "empty": 2
+    "empty": 1
    },
    "not_checked": {
     "cloud_refused": 0,
@@ -482,12 +482,6 @@
      "problem": "empty"
     },
     {
-     "id": "harvest:open-data-wallonie-bruxelles:perimetres-des-conseils-cynegetiques-wallonie",
-     "title": "Périmètres des conseils cynégétiques - wallonie",
-     "url": "https://www.odwb.be/explore/dataset/perimetres-des-conseils-cynegetiques-wallonie/download/?format=csv",
-     "problem": "empty"
-    },
-    {
      "id": "national:https://www.odwb.be/explore/dataset/fiches-de-caracterisation-des-masses-d-eau-souterraines/",
      "title": "Fiches de caractérisation des masses d’eau souterraines",
      "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/fiches-de-caracterisation-des-masses-d-eau-souterraines/exports/csv?use_labels=true#",
@@ -501,7 +495,7 @@
     }
    ],
    "refused_hosts": [],
-   "readable_pct": 95.2,
+   "readable_pct": 96.4,
    "judged": 83,
    "last_modified_sent_pct": 0
   },
@@ -557,8 +551,8 @@
   },
   {
    "publisher": "Fédération Wallonie-Bruxelles",
-   "files": 63,
-   "ok": 63,
+   "files": 64,
+   "ok": 64,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -576,7 +570,7 @@
    "examples": [],
    "refused_hosts": [],
    "readable_pct": 100,
-   "judged": 63,
+   "judged": 64,
    "last_modified_sent_pct": 0
   },
   {
@@ -622,8 +616,8 @@
   },
   {
    "publisher": "Ville de Verviers",
-   "files": 41,
-   "ok": 41,
+   "files": 43,
+   "ok": 43,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -641,7 +635,7 @@
    "examples": [],
    "refused_hosts": [],
    "readable_pct": 100,
-   "judged": 41,
+   "judged": 43,
    "last_modified_sent_pct": 0
   },
   {
@@ -762,8 +756,8 @@
   },
   {
    "publisher": "Fluvius",
-   "files": 28,
-   "ok": 24,
+   "files": 29,
+   "ok": 25,
    "problems": {
     "gone": 4,
     "not_a_table": 0,
@@ -805,8 +799,8 @@
     }
    ],
    "refused_hosts": [],
-   "readable_pct": 85.7,
-   "judged": 28,
+   "readable_pct": 86.2,
+   "judged": 29,
    "last_modified_sent_pct": 0
   },
   {
@@ -853,9 +847,9 @@
    "last_modified_sent_pct": 0
   },
   {
-   "publisher": "IDELUX",
-   "files": 26,
-   "ok": 26,
+   "publisher": "Open Data Wallonie-Bruxelles",
+   "files": 27,
+   "ok": 27,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -873,11 +867,11 @@
    "examples": [],
    "refused_hosts": [],
    "readable_pct": 100,
-   "judged": 26,
+   "judged": 27,
    "last_modified_sent_pct": 0
   },
   {
-   "publisher": "Open Data Wallonie-Bruxelles",
+   "publisher": "IDELUX",
    "files": 26,
    "ok": 26,
    "problems": {
@@ -1104,26 +1098,10 @@
     "unreachable": 1,
     "too_large": 0
    },
-   "cadence_not_met": 3,
+   "cadence_not_met": 1,
    "with_duplicate_rows": 0,
    "last_modified_sent": 1,
    "examples": [
-    {
-     "id": "national:e051ccfe-b1f2-42f6-aa49-2c61ba0a4be4",
-     "title": "Straatkolken langs de genummerde wegen in beheer van AWV",
-     "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Straatkolken&SERVICE=WFS&VERSION=2.0.0&REQUEST=getFeature&outputFormat=CSV&Count=10",
-     "problem": "cadence_not_met",
-     "latest_data_point": "2017-01-30",
-     "declared": "DAILY"
-    },
-    {
-     "id": "national:74376e19-c48a-4d09-b31a-b498ccd5d7a8",
-     "title": "Verkeersborden.Vlaanderen_Borden",
-     "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Verkeersborden.Vlaanderen_Borden&SERVICE=WFS&VERSION=2.0.0&REQUEST=getFeature&outputFormat=CSV&Count=10",
-     "problem": "cadence_not_met",
-     "latest_data_point": "2008",
-     "declared": "DAILY"
-    },
     {
      "id": "national:e161b4b9-b951-4694-8561-3ea2d5539f74",
      "title": "Werf - Innames",
@@ -1940,15 +1918,15 @@
    "last_modified_sent": 0,
    "examples": [
     {
-     "id": "national:755c76a0-ec9b-47b0-a487-89a68386247f",
-     "title": "Bedrijfseconomische resultaten van de Vlaamse landbouwbedrijven: resultatenrekening volledig bedrijf",
-     "url": "https://landbouwcijfers.vlaanderen.be/resultatenrekening-volledig-bedrijf",
-     "problem": "not_a_table"
-    },
-    {
      "id": "national:c21c0168-7810-4c42-81f6-a8695673da7c",
      "title": "Aan­deel recht­streek­se steun in de op­brengst en het inkomen",
      "url": "https://landbouwcijfers.vlaanderen.be/bedrijfseconomische-resultaten-bedrijfstakken",
+     "problem": "not_a_table"
+    },
+    {
+     "id": "national:755c76a0-ec9b-47b0-a487-89a68386247f",
+     "title": "Bedrijfseconomische resultaten van de Vlaamse landbouwbedrijven: resultatenrekening volledig bedrijf",
+     "url": "https://landbouwcijfers.vlaanderen.be/resultatenrekening-volledig-bedrijf",
      "problem": "not_a_table"
     },
     {
@@ -3913,6 +3891,61 @@
    "last_modified_sent_pct": null
   },
   {
+   "publisher": "French community",
+   "files": 1,
+   "ok": 0,
+   "problems": {
+    "gone": 1,
+    "not_a_table": 0,
+    "empty": 0
+   },
+   "not_checked": {
+    "cloud_refused": 0,
+    "access_denied": 0,
+    "unreachable": 0,
+    "too_large": 0
+   },
+   "cadence_not_met": 0,
+   "with_duplicate_rows": 0,
+   "last_modified_sent": 0,
+   "examples": [
+    {
+     "id": "national:https://www.odwb.be/explore/dataset/liste-des-operateurs-labellises-evras-et-reconnus-comme-operateurs-de-formation-evras/",
+     "title": "Liste des opérateurs labellisés EVRAS et reconnus comme opérateurs de formation EVRAS",
+     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/liste-des-operateurs-labellises-evras-et-reconnus-comme-operateurs-de-formation-evras/exports/csv?use_labels=true#",
+     "problem": "gone"
+    }
+   ],
+   "refused_hosts": [],
+   "readable_pct": null,
+   "judged": 1,
+   "last_modified_sent_pct": null
+  },
+  {
+   "publisher": "GAL Meuse@Campagne",
+   "files": 1,
+   "ok": 1,
+   "problems": {
+    "gone": 0,
+    "not_a_table": 0,
+    "empty": 0
+   },
+   "not_checked": {
+    "cloud_refused": 0,
+    "access_denied": 0,
+    "unreachable": 0,
+    "too_large": 0
+   },
+   "cadence_not_met": 0,
+   "with_duplicate_rows": 0,
+   "last_modified_sent": 0,
+   "examples": [],
+   "refused_hosts": [],
+   "readable_pct": null,
+   "judged": 1,
+   "last_modified_sent_pct": 0
+  },
+  {
    "publisher": "Hasselt University",
    "files": 1,
    "ok": 0,
@@ -4463,7 +4496,7 @@
    "last_modified_sent_pct": 100
   },
   {
-   "publisher": "RESA",
+   "publisher": "resa",
    "files": 1,
    "ok": 1,
    "problems": {
@@ -4877,26 +4910,6 @@
  ],
  "cadence_not_met": [
   {
-   "id": "national:e051ccfe-b1f2-42f6-aa49-2c61ba0a4be4",
-   "title": "Straatkolken langs de genummerde wegen in beheer van AWV",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Straatkolken&SERVICE=WFS&VERSION=2.0.0&REQUEST=getFeature&outputFormat=CSV&Count=10",
-   "declared": "DAILY",
-   "latest_data_point": "2017-01-30",
-   "column": "Opnamedatum",
-   "latest_data_age_days": 3589
-  },
-  {
-   "id": "national:74376e19-c48a-4d09-b31a-b498ccd5d7a8",
-   "title": "Verkeersborden.Vlaanderen_Borden",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Verkeersborden.Vlaanderen_Borden&SERVICE=WFS&VERSION=2.0.0&REQUEST=getFeature&outputFormat=CSV&Count=10",
-   "declared": "DAILY",
-   "latest_data_point": "2008",
-   "column": "fabricage_jaar",
-   "latest_data_age_days": 6541
-  },
-  {
    "id": "national:e161b4b9-b951-4694-8561-3ea2d5539f74",
    "title": "Werf - Innames",
    "publisher": "Agentschap Wegen en Verkeer",
@@ -4904,7 +4917,7 @@
    "declared": "CONT",
    "latest_data_point": "2017",
    "column": "Uitvoer_van_jaar",
-   "latest_data_age_days": 3254
+   "latest_data_age_days": 3261
   },
   {
    "id": "national:https://www.odwb.be/explore/dataset/belaqi-qualite-air-issep/",
@@ -4914,7 +4927,7 @@
    "declared": "CONT",
    "latest_data_point": "2026-10-22",
    "column": "Heure de la mesure AQI",
-   "latest_data_age_days": 37
+   "latest_data_age_days": 44
   },
   {
    "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi02_dossier_v1",
@@ -4924,7 +4937,7 @@
    "declared": "DAILY",
    "latest_data_point": "2024",
    "column": "JAAR",
-   "latest_data_age_days": 697
+   "latest_data_age_days": 704
   },
   {
    "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/az01_product_bedrag_v1",
@@ -4934,7 +4947,7 @@
    "declared": "MONTHLY",
    "latest_data_point": "2021",
    "column": "JAAR",
-   "latest_data_age_days": 1793
+   "latest_data_age_days": 1800
   }
  ],
  "broken": [
@@ -5044,13 +5057,6 @@
    "problem": "empty"
   },
   {
-   "id": "harvest:open-data-wallonie-bruxelles:perimetres-des-conseils-cynegetiques-wallonie",
-   "title": "Périmètres des conseils cynégétiques - wallonie",
-   "publisher": "SPW ARNE",
-   "url": "https://www.odwb.be/explore/dataset/perimetres-des-conseils-cynegetiques-wallonie/download/?format=csv",
-   "problem": "empty"
-  },
-  {
    "id": "harvest:open-data-wallonie-bruxelles:schema_creches_thuin",
    "title": "Schema_Crèches_Thuin",
    "publisher": "Ville de Thuin",
@@ -5097,13 +5103,6 @@
    "title": "Inventaire des sentiers",
    "publisher": "Ville de Mons",
    "url": "https://www.odwb.be/explore/dataset/inventaire-des-sentiers-a-mons/download/?format=csv",
-   "problem": "empty"
-  },
-  {
-   "id": "harvest:city-of-ghent:gent-kunst-op-straat",
-   "title": "Kunst op straat - Gent",
-   "publisher": "City of Ghent",
-   "url": "https://data.stad.gent/explore/dataset/gent-kunst-op-straat/download/?format=csv",
    "problem": "empty"
   },
   {
@@ -5324,13 +5323,6 @@
    "problem": "gone"
   },
   {
-   "id": "national:e1413037-9b9b-47de-ab89-282fe8003a8d",
-   "title": "Bevolkingsvooruitzichten",
-   "publisher": "Departement Kanselarij en Buitenlandse Zaken",
-   "url": "https://www.statistiekvlaanderen.be/sites/default/files/docs/vooruitzichten_personen_ABB.csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:324819c2-0e02-438f-a002-2e359776068b",
    "title": "Fietstellingen AWV",
    "publisher": "Agentschap Wegen en Verkeer",
@@ -5342,6 +5334,13 @@
    "title": "Vergunde voertuigen Individueel bezoldigd personenvervoer",
    "publisher": "transportdata.be",
    "url": "https://www.vlaanderen.be/taxi/vergunning-individueel-bezoldigd-personenvervoer-taxivergunning",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:e1413037-9b9b-47de-ab89-282fe8003a8d",
+   "title": "Bevolkingsvooruitzichten",
+   "publisher": "Departement Kanselarij en Buitenlandse Zaken",
+   "url": "https://www.statistiekvlaanderen.be/sites/default/files/docs/vooruitzichten_personen_ABB.csv",
    "problem": "not_a_table"
   },
   {
@@ -5454,6 +5453,13 @@
    "title": "Fiches de caractérisation des masses d’eau souterraines",
    "publisher": "SPW ARNE",
    "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/fiches-de-caracterisation-des-masses-d-eau-souterraines/exports/csv?use_labels=true#",
+   "problem": "gone"
+  },
+  {
+   "id": "national:https://www.odwb.be/explore/dataset/liste-des-operateurs-labellises-evras-et-reconnus-comme-operateurs-de-formation-evras/",
+   "title": "Liste des opérateurs labellisés EVRAS et reconnus comme opérateurs de formation EVRAS",
+   "publisher": "French community",
+   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/liste-des-operateurs-labellises-evras-et-reconnus-comme-operateurs-de-formation-evras/exports/csv?use_labels=true#",
    "problem": "gone"
   },
   {
@@ -5590,13 +5596,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:geluidsbelastingskaart-industrie-gent-kopie",
-   "title": "Geluidsbelastingskaart Industrie (Lden) Gent (2021)",
-   "publisher": "City of Ghent",
-   "url": "https://data.stad.gent/api/v2/catalog/datasets/geluidsbelastingskaart-industrie-gent-kopie/exports/csv",
-   "problem": "gone"
-  },
-  {
    "id": "national:geluidsbelastingskaart-industrie-lden-gent-2021-kopie",
    "title": "Geluidsbelastingskaart Industrie (nacht) Gent (2021)",
    "publisher": "City of Ghent",
@@ -5611,17 +5610,24 @@
    "problem": "gone"
   },
   {
-   "id": "national:755c76a0-ec9b-47b0-a487-89a68386247f",
-   "title": "Bedrijfseconomische resultaten van de Vlaamse landbouwbedrijven: resultatenrekening volledig bedrijf",
-   "publisher": "Agentschap Landbouw en Visserij",
-   "url": "https://landbouwcijfers.vlaanderen.be/resultatenrekening-volledig-bedrijf",
-   "problem": "not_a_table"
+   "id": "national:geluidsbelastingskaart-industrie-gent-kopie",
+   "title": "Geluidsbelastingskaart Industrie (Lden) Gent (2021)",
+   "publisher": "City of Ghent",
+   "url": "https://data.stad.gent/api/v2/catalog/datasets/geluidsbelastingskaart-industrie-gent-kopie/exports/csv",
+   "problem": "gone"
   },
   {
    "id": "national:c21c0168-7810-4c42-81f6-a8695673da7c",
    "title": "Aan­deel recht­streek­se steun in de op­brengst en het inkomen",
    "publisher": "Agentschap Landbouw en Visserij",
    "url": "https://landbouwcijfers.vlaanderen.be/bedrijfseconomische-resultaten-bedrijfstakken",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:755c76a0-ec9b-47b0-a487-89a68386247f",
+   "title": "Bedrijfseconomische resultaten van de Vlaamse landbouwbedrijven: resultatenrekening volledig bedrijf",
+   "publisher": "Agentschap Landbouw en Visserij",
+   "url": "https://landbouwcijfers.vlaanderen.be/resultatenrekening-volledig-bedrijf",
    "problem": "not_a_table"
   },
   {
@@ -5639,17 +5645,17 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:139daf3e-fece-4450-a6ae-495b75127096",
-   "title": "Gebruik van gewasbeschermingsmiddelen in de Vlaamse landbouw: risico (HRI1)",
-   "publisher": "Agentschap Landbouw en Visserij",
-   "url": "https://landbouwcijfers.vlaanderen.be/landbouw/totale-landbouw/gewasbescherming-risico-hri1",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:336aa8e641a997af1a80f46264f322b621c86ff8",
    "title": "OpenAid.be (Official Aid by the Directorate-general Development Cooperation and Humanitarian Aid)",
    "publisher": "FPS Foreign Affairs",
    "url": "https://openaid.be/nl",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:139daf3e-fece-4450-a6ae-495b75127096",
+   "title": "Gebruik van gewasbeschermingsmiddelen in de Vlaamse landbouw: risico (HRI1)",
+   "publisher": "Agentschap Landbouw en Visserij",
+   "url": "https://landbouwcijfers.vlaanderen.be/landbouw/totale-landbouw/gewasbescherming-risico-hri1",
    "problem": "not_a_table"
   },
   {

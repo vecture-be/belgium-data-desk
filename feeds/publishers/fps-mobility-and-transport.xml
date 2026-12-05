@@ -4,6 +4,7 @@
 <link rel="self" href="https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/fps-mobility-and-transport.xml"/>
 <link href="https://github.com/vecture-be/belgium-data-desk/tree/data-changes"/>
 <id>https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/fps-mobility-and-transport.xml</id>
-<updated>1970-01-01T00:00:00Z</updated>
+<updated>2026-12-05T00:00:00Z</updated>
 <author><name>Belgium Data Desk</name></author>
+<entry><title>Changed: Mandelijkse cijfers over drones (UAS) in Belgïe</title><link href="https://datafiles.mobilit.belgium.be/OPENDATA/DGTA/PBCAA_Drones_OpenData.csv"/><id>urn:bdd:2026-12-05:change::national:52ea177d3f4c8d863597a45384d2f693b5d6cdfg</id><updated>2026-12-05T00:00:00Z</updated><summary>FPS Mobility and Transport: +21 / −20 distinct rows; total_valid_A1_A3_pilot_certificates now 0–27,817 (was 0–27,494); total_registered_operators now 0–50,268 (was 0–49,803)</summary></entry>
 </feed>

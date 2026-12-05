@@ -4,6 +4,7 @@
 <link rel="self" href="https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/direction-des-aines-aviq-da.xml"/>
 <link href="https://github.com/vecture-be/belgium-data-desk/tree/data-changes"/>
 <id>https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/direction-des-aines-aviq-da.xml</id>
-<updated>1970-01-01T00:00:00Z</updated>
+<updated>2026-12-05T00:00:00Z</updated>
 <author><name>Belgium Data Desk</name></author>
+<entry><title>Changed: Etablissements pour ainés (hors territoire de la Communauté germanophone) (ETAB_AINES_31370)</title><link href="https://www.odwb.be/explore/dataset/etab-aines-31370/download/?format=csv"/><id>urn:bdd:2026-12-05:change::harvest:open-data-wallonie-bruxelles:etab-aines-31370</id><updated>2026-12-05T00:00:00Z</updated><summary>Direction des Aînés (AViQ - DA): +850 / −857 distinct rows; date_trans now 2026-11-30 to 2026-11-30 (was 2023-10-13 to 2023-10-13); objectid now 1–850 (was 1–857); inami now 73,000,418–75,606,451 (was 73,000,418–75,605,956)</summary></entry>
 </feed>

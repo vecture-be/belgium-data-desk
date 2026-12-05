@@ -4,6 +4,7 @@
 <link rel="self" href="https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/fps-bosa.xml"/>
 <link href="https://github.com/vecture-be/belgium-data-desk/tree/data-changes"/>
 <id>https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/fps-bosa.xml</id>
-<updated>1970-01-01T00:00:00Z</updated>
+<updated>2026-12-05T00:00:00Z</updated>
 <author><name>Belgium Data Desk</name></author>
+<entry><title>Changed: Federaal register van financiële overdrachten</title><link href="https://dataviz.static.bosa.fgov.be/js/subsides/datas/2023.csv"/><id>urn:bdd:2026-12-05:change::national:fpsbosa-bb-transfers</id><updated>2026-12-05T00:00:00Z</updated><summary>FPS BOSA: +1 / −1 distinct rows</summary></entry>
 </feed>
