@@ -76,6 +76,24 @@ class TestStructuredInspection(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 reconcile.read_annual(file, "immo_national.txt")
 
+    def test_geographic_identity_and_grain(self):
+        areas = {
+            "02000": {"level": "region", "name_nl": "Vlaams Gewest", "name_fr": "Région flamande"},
+            "63000": {"level": "arrondissement", "name_nl": "Arrondissement Verviers", "name_fr": "Arrondissement Verviers"},
+            "64000": {"level": "arrondissement", "name_nl": "Arrondissement Borgworm", "name_fr": "Arrondissement Waremme"},
+        }
+        self.assertEqual(reconcile.rows_for_level([{"area": k} for k in areas], areas, "arrondissement"),
+                         [{"area": "63000"}, {"area": "64000"}])
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "district.zip"
+            with zipfile.ZipFile(file, "w") as z:
+                z.writestr("data.txt", "CD_REFNIS|CD_REFNIS_NL|CD_REFNIS_FR\n63000|ARRONDISSEMENT VERVIERS|ARRONDISSEMENT DE VERVIERS\n64000|ARRONDISSEMENT BORGWORM|ARRONDISSEMENT DE WAREMME\n")
+            result = reconcile.validate_district_labels(file, "data.txt", areas)
+            self.assertEqual((result["matched"], result["different"], result["missing"]), (2, 0, 0))
+            areas["63000"], areas["64000"] = areas["64000"], areas["63000"]
+            result = reconcile.validate_district_labels(file, "data.txt", areas)
+            self.assertEqual(result["different"], 2)
+
     def test_approved_host(self):
         self.assertTrue(pilot.approved("https://statbel.fgov.be/file.zip"))
         self.assertFalse(pilot.approved("https://statbel.fgov.be.evil.example/file.zip"))

@@ -6,6 +6,9 @@ on:
       - 'scripts/test-structured-statbel.py'
       - 'scripts/reconcile-statbel-property.py'
       - '.github/workflows/structured-statbel-pilot.yml'
+      - 'public/historical-data/observations*.json'
+  schedule:
+    - cron: '43 8 * * 2'
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +25,7 @@ jobs:
       - run: python scripts/test-structured-statbel.py
       - name: Inspect official aggregate property distributions
         run: python scripts/inspect-structured-statbel.py --out .cache/structured-statbel/report.json
-      - name: Compare historical house-sale counts with official structured data
+      - name: Reconcile historical transaction counts and geographic identities
         run: python scripts/reconcile-statbel-property.py --out .cache/structured-statbel/reconciliation.json
       - uses: actions/upload-artifact@v4
         if: always()
