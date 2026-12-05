@@ -375,7 +375,7 @@ export function updateCycle(code){
 
 /** How to analyse the whole file: preview and card read only its start. Download links (the publisher's, and the relay for sandboxes
  *  that allow few domains), the in-browser SQL page, and the exact domains a network allowlist needs. */
-function analysisFor(x,origin,id,dialect=null,card=null){
+function analysisFor(x,origin,id,dialect=null,card=null,structured=null){
   const files=x.files||[],downloads=files.filter(y=>!y.fm&&(["download","declared_download"].includes(y.a)||(!y.a&&y.r)));
   // Do not call an access page or API documentation a whole-file download.
   const f=downloads.find(y=>y.r)||downloads.find(y=>/csv|tsv/i.test(y.f||""))||downloads[0];
@@ -384,11 +384,17 @@ function analysisFor(x,origin,id,dialect=null,card=null){
   const relayUrl=relayFile?origin+"/api/dataset-file/"+relayFile.r:null;
   const hosts=[...new Set([host(f.u),relayUrl&&host(origin)].filter(Boolean))];
   const src=relayUrl||f.u,delim=dialect?.delimiter,dec=dialect?.decimal==="comma";
-  return{whole_file:(card?.file?.url===f.u&&card.file.rows_exact?"The recorded dataset card read the whole file at its profiling date; its row count is exact for that version. ":"The dataset card may cover only a bounded sample. ")+"preview_dataset reads a bounded portion, and whole_file_read indicates whether that read was complete. For fresh counts, sums or min/max over all rows, download the file and analyse it locally (Python, R, DuckDB or a spreadsheet), or open web_sql, which runs SQL over the whole file in the browser.",
+  const delimited=/csv|tsv/i.test(relayFile?.f||f.f);
+  const localFormat=String(f.f||"").toUpperCase();
+  const profileNote=card?.file?.url===f.u?(card.file.rows_exact?"The recorded dataset card read the whole file at its profiling date; its row count is exact for that version. ":"The recorded dataset card covers a bounded sample of this distribution. "):"No whole-file profile is available for this distribution. ";
+  const previewNote=previewable(x).length?"preview_dataset reads a bounded portion, and whole_file_read indicates whether that read was complete. ":"preview_dataset is not available for this record. ";
+  const localNote=delimited?"Download the file for fresh whole-file analysis, or try web_sql if the file can be read in the browser (source access and size limits apply).":/XLSX|XLS|ODS/.test(localFormat)?"Download the workbook, identify the correct sheet and inspect its structure before analysing locally. The browser CSV/TSV SQL lab cannot read this workbook directly.":/ZIP/.test(localFormat)?"Download the archive, inspect its members and choose the correct data file before analysis. The browser CSV/TSV SQL lab cannot query this archive directly.":"Download the file and use a format-appropriate local reader; direct browser CSV/TSV SQL analysis is not available for this distribution.";
+  return{whole_file:profileNote+previewNote+localNote,
+    ...(structured?{reviewed_query:{tool:structured.tool,snapshot_version:structured.snapshot_version,note:"For supported measures and periods, use the reviewed query; it answers from a verified snapshot, not the current publisher file."}}:{}),
     download:f.u,download_kind:f.a||"declared_download",...(relayUrl?{download_via_relay:relayUrl,relay_note:"The same file through "+host(origin)+" (CSV/TSV up to 8 MiB), for sandboxes that cannot reach the publisher's server."}:{}),
-    ...(/csv|tsv/i.test(relayFile?.f||f.f)?{web_sql:origin+"/?dataset="+encodeURIComponent(id)}:{}),
+    ...(delimited?{web_sql:origin+"/?dataset="+encodeURIComponent(id)}:{}),
     hosts_to_allow:hosts,sandbox_note:"In a sandbox with a network allowlist the download fails unless "+(hosts.length>1?"one of these domains is":"this domain is")+" allowed: "+hosts.join(", ")+". Say so to the user rather than reporting the file as broken.",
-    ...(/csv|tsv/i.test(relayFile?.f||f.f)?(()=>{
+    ...(delimited?(()=>{
       const rel="read_csv('"+src+"'"+(delim?", delim='"+(delim==="\t"?"\\t":delim)+"'":"")+(dec?", decimal_separator=','":"")+", header=true)";
       // the card's repairs as a query: -999-style codes become NULL, coordinates written wrongly get lat_wgs84/lon_wgs84
       const clean=card?.repairs&&card.file?.url===f.u?repairSelectSql(card,rel):null;
@@ -400,6 +406,7 @@ export async function getDataset(reader,args){
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,auth=AUTHORITIES.find(a=>a.ids.includes(d.id)),card=rec.quarantine?null:await cardFor(reader,d.id);
   const structured=rec.quarantine?null:(d.id===BANKRUPTCY_ID?await bankruptcyEvidence(reader,d.id):await structuredEvidence(reader,d.id));
+  const analysis=analysisFor(x,reader.origin,d.id,null,card,structured);
   const canPreview=previewable(x).length>0,cols=(x.cols?.length?x.cols:(card?.columns||[]).map(c=>c.name).filter(Boolean)).filter(c=>!binaryHeader(c));
   // Say why a field is empty, so an empty value is not read as "no columns" or "link broken".
   const fieldNotes={
@@ -430,7 +437,7 @@ export async function getDataset(reader,args){
     ...(profile?{data_profile:profile}:{}),
     ...about,...(x.pinf?{publisher_inferred:"The catalogue record names no publisher; this one is inferred from the record's "+({kbo:"owner enterprise number",mail:"contact address",domain:"contact e-mail domain",host:"website or file host",slug:"dataset id on the publisher's own portal"}[x.pinf]||x.pinf)+"."}:{}),
     geography:x.g||null,landing_page:x.url||null,contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
-    ...(analysisFor(x,reader.origin,d.id,null,card)?{analysis:analysisFor(x,reader.origin,d.id,null,card)}:{}),
+    ...(analysis?{analysis}:{}),
     ...(auth?{authoritative_source:{need:auth.need,why:auth.why,...(auth.caveat?{caveat:auth.caveat}:{})}}:{}),
     preview_available:canPreview,
     ...(structured?{structured_access:structured}:{}),
