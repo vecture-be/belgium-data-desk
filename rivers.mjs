@@ -317,7 +317,7 @@ function fact(v){
   if(t?.below_watch_cm!=null||t?.below_alarm_cm!=null){
     const rel=(d,n,lv)=>d==null?null:d>0?d+" cm below the "+n+" level ("+lv.toFixed(2)+" m)":Math.abs(d)+" cm ABOVE the "+n+" level ("+lv.toFixed(2)+" m)";
     parts.push([rel(t.below_watch_cm,"watch",t.watch_m_taw),rel(t.below_alarm_cm,"alarm",t.alarm_m_taw)].filter(Boolean).join(" and "));
-  }else if(v.provider!=="SPW")parts.push("no watch or alarm level published for this gauge");
+  }else if(v.provider!=="SPW")parts.push(t?.note||"no watch or alarm level published for this gauge");
   const optional=[];   // dropped first when the sentence gets too long
   if(v.usual_range?.position)optional.push(v.usual_range.position);
   if(v.official_status)optional.push("official alarm status "+v.official_status.label);
@@ -346,7 +346,7 @@ function fact(v){
 
 // A river filter is a waterway identity, not a text search over nearby station names.
 // "Dender" must not include Dendermonde on the Zeeschelde or "Oude Dender".
-export function gaugesForRiver(gauges,river){const name=fold(river);return gauges.filter(g=>fold(g.river)===name)}
+export function gaugesForRiver(gauges,river){const name=fold(river),canonical=name==="zwalm"?"zwalmbeek":name;return gauges.filter(g=>fold(g.river)===canonical)}
 
 export async function riverLevels(client,args,{assets}={}){
   const radius=Math.min(RIVER_LIMITS.radiusKm.max,Math.max(1,num(args?.radius_km)??RIVER_LIMITS.radiusKm.default));
@@ -412,10 +412,15 @@ export async function riverLevels(client,args,{assets}={}){
     s.provider==="spw"&&s.basin?x.status?.by?.[s.basin]?.["00-Statut.InfoCrue.O"]:null,x.fc)});
   const facts=views.map(fact);
   if(mode==="nearest_outside_radius")facts.unshift("No gauge reporting now lies within "+radius+" km; the nearest one is "+views[0].distance_km+" km away.");
-  const watch=views.filter(v=>v.above_threshold&&v.above_threshold!=="none"),fcw=views.filter(v=>v.forecast_status?.highest_code_expected>0||v.level_forecast?.reaches);
-  const noThr=views.filter(v=>!v.thresholds||v.thresholds.below_watch_cm==null&&v.thresholds.below_alarm_cm==null).length;
-  if(views.length>1)facts.push((watch.length?watch.length+" of these "+views.length+" gauges are at or above a published threshold":"None of these "+views.length+" gauges is at or above a published watch or alarm level")+
-    (noThr?" ("+(noThr===views.length?"none of them publishes one":noThr+" of them "+(noThr===1?"publishes":"publish")+" none")+")":"")+(fcw.length?"; a forecast raises the status at "+fcw.map(v=>v.name).join(", "):"")+".");
+  const assessed=views.filter(v=>v.above_threshold!=null),watch=assessed.filter(v=>v.above_threshold!=="none"),fcw=views.filter(v=>v.forecast_status?.highest_code_expected>0||v.level_forecast?.reaches);
+  const unavailable=views.length-assessed.length;
+  if(views.length>1){
+    const comparison=!assessed.length?"Threshold exceedance cannot be evaluated for any of these "+views.length+" gauges":
+      watch.length?watch.length+" of "+assessed.length+" assessed gauges are at or above a published threshold":
+      "None of the "+assessed.length+" assessed gauges is at or above a published watch or alarm level";
+    facts.push(comparison+(unavailable&&assessed.length?"; "+unavailable+" of "+views.length+" gauges could not be assessed":"")+
+      (fcw.length?"; a forecast raises the status at "+fcw.map(v=>v.name).join(", "):"")+".");
+  }
   if(failed.length)facts.push("Incomplete: "+downWhy.replace(/^the/,"The")+"; its gauges are missing from this answer, so ask again in a minute"+(mode==="station"?".":" for the full picture."));
   if(fcFailed.length)facts.push("The "+fcFailed.join(" and ")+" water-level forecast could not be read just now ("+D[provs.find(k=>D[k].fcError)].fcError+"); the levels above are measured only, so ask again in a minute for the forecast.");
   if(detailsFailed.length)facts.push("Incomplete: "+detailsFailed.map(x=>x.provider+" "+x.detail).join(", ")+" could not be read; unavailable trends and statuses are not inferred from the latest gauge reading.");
