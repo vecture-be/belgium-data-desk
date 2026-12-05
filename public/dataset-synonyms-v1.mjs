@@ -29,7 +29,7 @@ export const CONCEPTS=[
   ["tax","belasting","belastingen","impot","impots","fiscal","fiscaal","taxes","fiscalite"],
   ["budget","begroting","begrotingen","budgets","public finance","overheidsfinancien","finances"],
   ["enterprise","enterprises","company","companies","onderneming","ondernemingen","entreprise","entreprises","kbo","bce","crossroads","kruispuntbank","vkbo","ondernemingsnummer","business","businesses","bedrijf","bedrijven","firm","vat","btw","tva","numero"],
-  ["bankruptcy","faillissement","faillissementen","faillite","faillites","insolvency"],
+  ["bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements","insolvency"],
   ["address","adres","adressen","adresse","adresses","locatie","location"],
   ["map","kaart","kaarten","carte","cartes","maps","cartography","geodata","gis","geo","geografisch","geographic","geospatial"],
   ["boundary","boundaries","grenzen","grens","limites","limite","administrative","administratief","administratif"],
