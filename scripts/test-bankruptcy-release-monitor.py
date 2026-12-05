@@ -43,6 +43,20 @@ class MonitorTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 m.parse_view(invalid)
 
+    def test_job_loss_view_and_gate(self):
+        a,last=m.parse_view(view())
+        t=totals(a)
+        payload={"facts":[{"Year":ym[:4],"Month":m.calendar.month_name[int(ym[5:])]+" "+ym[:4],**dict(zip(m.JOB_FIELDS,[2,3,4,9]))} for ym in sorted({k[0] for k in a})]}
+        j,jlast=m.parse_jobs_view(payload)
+        for ym in j:
+            t[ym,"country","01000","ALL"]=[6,2,3,4,9]
+        self.assertEqual(m.validate_release(t,a,last,j,jlast)["matches"],104)
+        bad=dict(t);bad[last,"country","01000","ALL"]=[6,2,3,5,10]
+        self.assertEqual(m.validate_release(bad,a,last,j,jlast)["status"],"anchor_mismatch")
+        self.assertEqual(m.validate_release(t,a,last,j,"2026-09")["status"],"vintage_mismatch")
+        payload["facts"][0]["Total job losses"]=10
+        with self.assertRaises(ValueError):m.parse_jobs_view(payload)
+
     def test_vintages_and_revisions(self):
         a,last=m.parse_view(view())
         t=totals(a)
@@ -72,7 +86,8 @@ class MonitorTests(unittest.TestCase):
             return len(payloads[fmt])
         fake={k:v for k,v in old.items() if k[1] in ("country","region") and k[3]=="ALL" and k[0]>="2025-10"}
         anchors={k:v[0] for k,v in fake.items()}
-        with patch.object(m.audit.pilot,"download",side_effect=download),patch.object(m,"fetch_view",return_value=(anchors,lock["last_month"],"fake")),patch.object(m,"old_totals",return_value=old),patch.object(m,"read_source",return_value=({("f",):(1,2,3,4,9)},old,{"worker_component_differences":0})):
+        jobs={k[0]:v[1:] for k,v in fake.items() if k[1]=="country"}
+        with patch.object(m.audit.pilot,"download",side_effect=download),patch.object(m,"fetch_view",return_value=(anchors,lock["last_month"],"fake")),patch.object(m,"fetch_jobs_view",return_value=(jobs,lock["last_month"],"fake")),patch.object(m,"old_totals",return_value=old),patch.object(m,"read_source",return_value=({("f",):(1,2,3,4,9)},old,{"worker_component_differences":0})):
             report=m.monitor(lock,m.SNAPSHOT)
             self.assertEqual(report["status"],"aggregate_unchanged_review_required")
             self.assertFalse(report["publication_allowed"])
