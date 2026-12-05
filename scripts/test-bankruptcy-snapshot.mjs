@@ -55,8 +55,11 @@ const places=JSON.parse(fs.readFileSync(new URL("../public/statbel/places-v1.jso
 const assets={json:async p=>{try{return p==="/statbel/places-v1.json"?places:read(p.split("/").at(-1))}catch{return null}}};
 const run=args=>tool.run(null,args,{assets});
 const oct=await run({month_from:"2026-10",month_to:"2026-10"});
-assert.deepEqual(oct.rows,[{month:"2026-10",bankruptcies:1130,full_time_workers:1345,part_time_workers:634,self_employed_workers:868,workers_total:2847}]);
+assert.deepEqual(oct.rows,[{month:"2026-10",bankruptcies:1130,full_time_workers:1345,part_time_workers:634,estimated_salaried_employer_losses:868,self_employed_workers:868,workers_total:2847}]);
 assert.equal((await run({month_from:"2026-09",month_to:"2026-09"})).publication_vintages[0].revision_from_initial,25);
+assert.match(oct.methodology.note,/March 2025/);
+assert.match(oct.methodology.legacy_alias.self_employed_workers,/do not add twice/);
+assert.equal(oct.rows[0].estimated_salaried_employer_losses,oct.rows[0].self_employed_workers);
 assert.equal((await run({})).rows.length,262);
 const herstappe=await run({geography_level:"municipality",area:"73028",month_from:"2026-09",month_to:"2026-10"});
 assert.equal(herstappe.coverage_status,"valid_current_municipality_without_source_facts");

@@ -4,6 +4,12 @@ const ROOT="/structured-data/bankruptcy/";
 export const BANKRUPTCY_ID="national:NodeID4027";
 const MAX_RAW=512*1024,MAX_B64=128*1024;
 const LEVELS=["country","region","province","district","municipality"];
+const METHOD_URL="https://statbel.fgov.be/en/news/march-2025-1055-bankruptcies";
+const JOB_LOSS_VIEW="https://bestat.statbel.fgov.be/bestat/crosstable.xhtml?view=43e0ab32-28b0-4aa0-8a9a-b34ea766f509";
+const MEASURE_NOTE="Statbel estimates job losses of salaried employers (employers paying themselves a salary); the legacy source column MS_COUNTOF_SELF_EMPLOYED_WORKERS must not be interpreted as a count of all self-employed workers. Statbel changed the estimation method in the March 2025 release, so employment-loss figures from older publication vintages are not interchangeable. Total job losses include full-time, part-time and estimated salaried-employer losses.";
+const DEFINITIONS={bankruptcies:"Number of bankruptcies",full_time_workers:"Losses of full-time jobs",part_time_workers:"Losses of part-time jobs",estimated_salaried_employer_losses:"Estimated job losses of salaried employers",workers_total:"Total job losses, including estimated salaried-employer losses"};
+const METHOD={note:MEASURE_NOTE,source:METHOD_URL,job_loss_table:JOB_LOSS_VIEW,
+  legacy_alias:{self_employed_workers:"estimated_salaried_employer_losses (same value, deprecated field; do not add twice)"}};
 const SECTORS=["ALL","?",..."ABCDEFGHIJKLMNOPQRSTU"];
 const index=m=>{
   if(typeof m!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(m))return null;
@@ -39,13 +45,13 @@ export async function bankruptcyEvidence(assets,id){
   return {tool:"bankruptcy_statistics",snapshot_version:m.version,inspected_on:m.inspected_on,first_month:m.first_month,last_month:m.last_month,
     source_facts:m.facts,aggregate_keys:m.aggregate_keys,geography_identifiers:Object.keys(m.areas).length,
     geography_levels:m.levels,nace_sections:m.sectors,measures:m.measures,distributions:m.sources,source_comparison:m.comparison,
-    revision_policy:m.revision_policy,anchor_url:m.anchor_url,
+    revision_policy:m.revision_policy,anchor_url:m.anchor_url,measure_definitions:DEFINITIONS,methodology:METHOD,
     note:"Both reviewed distributions have identical fact keys and five measures. Immutable snapshot, not a live check. Recent monthly figures may be revised; absent combinations are not zero."};
 }
 export default defineTool({
   name:"bankruptcy_statistics",
   title:"Belgian bankruptcy and job-loss statistics — reviewed monthly release",
-  description:"Query Statbel's reviewed monthly bankruptcy and associated job-loss counts from January 2005 through the latest reviewed reference month (see get_dataset for actual coverage). Both official XLSX and ZIP editions agree on all source fact keys and five measures. Select one geography level (Belgium, region, province, arrondissement or municipality), a five-digit REFNIS code for subnational queries, and ALL or one NACE Rev.2 section A–U or ? (unknown). Returns exact monthly aggregates, missing months and both distribution hashes. Does not count all business closures, calculate rates, infer zero from absent facts, or splice pre/post-merger municipalities. Current snapshot is immutable; Statbel revises recent months. For later releases check official source.",
+  description:"Query Statbel's reviewed monthly bankruptcy and associated job-loss counts from January 2005 through the latest reviewed reference month (see get_dataset for actual coverage). Both official XLSX and ZIP editions agree on all source fact keys and five measures. Select one geography level (Belgium, region, province, arrondissement or municipality), a five-digit REFNIS code for subnational queries, and ALL or one NACE Rev.2 section A–U or ? (unknown). Returns exact monthly aggregates of published counts, missing months and both distribution hashes. Job-loss estimates include salaried employers, not all self-employed workers; methodology changed in the March 2025 publication. Does not count all business closures, calculate rates, infer zero from absent facts, or splice pre/post-merger municipalities. Current snapshot is immutable; Statbel revises recent months. For later releases check official source.",
   inputSchema:{type:"object",properties:{
     geography_level:{type:"string",enum:LEVELS,description:"Select exactly one geography level; default country."},
     area:{type:"string",pattern:"^[0-9]{5}$",description:"Exact five-digit REFNIS code for chosen level, e.g. 44000 district or 44021 municipality Gent; 01000 country."},
@@ -79,21 +85,21 @@ export default defineTool({
     for(let i=first;i<=last;i++){
       const r=selected.get(i);
       if(!r){missing_months.push(month(i));continue}
-      rows.push({month:month(i),bankruptcies:r[2],full_time_workers:r[3],part_time_workers:r[4],self_employed_workers:r[5],workers_total:r[6]});
+      rows.push({month:month(i),bankruptcies:r[2],full_time_workers:r[3],part_time_workers:r[4],estimated_salaried_employer_losses:r[5],self_employed_workers:r[5],workers_total:r[6]});
     }
     const anchors=level==="country"&&sector==="ALL"?m.anchors.filter(a=>index(a.month)>=first&&index(a.month)<=last):[];
     return{key_facts:[rows.length+" monthly observation(s) in the reviewed snapshot for "+level+" "+area+", NACE "+sector+".",
-      ...(rows.length===1?[rows[0].month+": "+rows[0].bankruptcies+" bankruptcies and "+rows[0].workers_total+" associated worker losses."]:[]),
+      ...(rows.length===1?[rows[0].month+": "+rows[0].bankruptcies+" bankruptcies and "+rows[0].workers_total+" associated job losses (including estimated salaried-employer losses)."]:[]),
       ...(!meta?["This is a valid current municipality identifier, but no fact for it is represented in the reviewed snapshot."]:[]),
       ...(missing_months.length?[missing_months.length+" requested month(s) have no matching published fact; no zero inferred."]:[]),
       "Statbel revises the previous three months with each monthly publication. Snapshot checked "+m.inspected_on+"."],
       geography_level:level,area,...(place?{current_municipality:{name_nl:place.nl,name_fr:place.fr,boundaries:placeIndex.meta.boundaries}}:{}),
       coverage_status:!meta?"valid_current_municipality_without_source_facts":rows.length?"observations_available":"no_matching_observations",
-      nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,
+      nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,measure_definitions:DEFINITIONS,methodology:METHOD,
       ...(anchors.length?{publication_vintages:anchors}:{}),
       provenance:{source:"Statbel monthly bankruptcy statistics, both XLSX and ZIP; aggregated by Vecture BV",licence:m.licence,version:m.version,
         inspected_on:m.inspected_on,review_run:m.review_run,distributions:m.sources,aggregate_sha256:m.aggregate_sha256,...(meta?{area_sha256:meta.sha256}:{}),revision_policy:m.revision_policy,anchor_url:m.anchor_url},
-      note:"Counts are bankruptcies, not all enterprise closures or a rate. Worker figures are the associated losses in the source; total equals full-time, part-time and self-employed components. Do not mix geographical levels or add ALL to its constituent sections. Municipality boundaries and codes are as supplied; no historic boundary harmonisation."};
+      note:"Counts are bankruptcies, not all enterprise closures or a rate. Job-loss figures are the published associated losses, including estimated salaried-employer losses. The deprecated self_employed_workers key is an alias, not a separate component. Do not mix geographical levels or add ALL to its constituent sections. Municipality boundaries and codes are as supplied; no historic boundary harmonisation."};
   },
   examples:[
     {args:{month_from:"2026-10",month_to:"2026-10"},note:"How many bankruptcies and associated job losses in Belgium in October 2026?",replay:true},
