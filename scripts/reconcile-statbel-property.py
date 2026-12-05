@@ -14,6 +14,8 @@ import zipfile
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
+import re
+import unicodedata
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("inspect_pilot", HERE / "inspect-structured-statbel.py")
@@ -82,6 +84,53 @@ def read_annual(path, member, wanted_category=CATEGORY):
                     "category_keys": len(values)}
 
 
+def canonical_label(label):
+    """Accent/punctuation-insensitive comparison of geographical names."""
+    label = unicodedata.normalize("NFKD", label.lower())
+    label = "".join(c for c in label if not unicodedata.combining(c))
+    label = re.sub(r"^arrondissement(?:\\s+d['’]\\s*|\\s+de\\s+|\\s+du\\s+|\\s+)", "", label)
+    return re.sub(r"[^a-z0-9]", "", label)
+
+
+def validate_district_labels(path, member, areas):
+    """Independent label/code check against the actual publisher archive.
+    Report naming discrepancies separately from numerical disagreements."""
+    pilot.validate_archive(path)
+    with zipfile.ZipFile(path) as z:
+        data = z.read(member)
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp1252")
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter="|")
+    required = {"CD_REFNIS", "CD_REFNIS_NL", "CD_REFNIS_FR"}
+    if not required.issubset(reader.fieldnames or []):
+        raise ValueError("district source has no identity columns")
+    observed = {}
+    for i, row in enumerate(reader):
+        if i >= 500000:
+            raise ValueError("row cap exceeded")
+        code = row["CD_REFNIS"]
+        observed.setdefault(code, set()).add((row["CD_REFNIS_NL"], row["CD_REFNIS_FR"]))
+    discrepancies, missing, matches = [], [], []
+    for code, meta in sorted(areas.items()):
+        if meta["level"] != "arrondissement":
+            continue
+        if code not in observed:
+            missing.append(code)
+            continue
+        expected = (canonical_label(meta["name_nl"]), canonical_label(meta["name_fr"]))
+        labels = sorted(observed[code])
+        if any(tuple(map(canonical_label, labels_pair)) == expected for labels_pair in labels):
+            matches.append(code)
+        else:
+            discrepancies.append({"area": code, "pdf_labels": [meta["name_nl"], meta["name_fr"]],
+                                  "structured_labels": labels})
+    return {"matched": len(matches), "different": len(discrepancies), "missing": len(missing),
+            "different_labels": discrepancies, "missing_codes": missing,
+            "note": "Spelling and administrative naming may differ; discrepancies require review, not automatic relabelling."}
+
+
 def rows_for_level(rows, areas, level):
     """Use declared geographical grain, never infer it from numeric code shape."""
     return [r for r in rows if areas.get(r.get("area"), {}).get("level") == level]
@@ -127,7 +176,7 @@ def main():
     # not cover the historical regional/provincial aggregate rows.
     areas = regional["datasets"]["property_sales_regional"]["areas"]
     district_rows = rows_for_level(regional["rows"], areas, "arrondissement")
-    report = {"status": "review_only", "mapping": "Candidate category mappings; annual Y; total surface class. Not yet a verified definition equivalence.", "category_map": CATEGORY_MAP,
+    report = {"dataset_versions": {"national": national["version"], "regional": regional["version"]}, "status": "review_only", "mapping": "Candidate category mappings; annual Y; total surface class. Not yet a verified definition equivalence.", "category_map": CATEGORY_MAP,
               "sources": []}
     with tempfile.TemporaryDirectory() as tmp:
         for key, member, rows, area in [
@@ -143,6 +192,8 @@ def main():
                 result.update(info)
                 result["sha256"] = pilot.hashlib.sha256(target.read_bytes()).hexdigest()
                 result["comparison"] = compare(rows, values, area)
+                if key == "district-zip":
+                    result["geographic_identity_check"] = validate_district_labels(target, member, areas)
                 # Candidate mappings are deliberately kept separate; the historical
                 # categories may not coincide exactly with retrospective Statbel data.
                 result["comparisons_by_scope"] = {"houses": result["comparison"]}
