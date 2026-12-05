@@ -370,6 +370,26 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const bigCsv="a;b\n"+"1;2\n".repeat(40000);
   const big2=(await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(bigCsv,{status:200})})})("preview_dataset",{id:"national:pv"})).structuredContent;
   assert.equal(big2.whole_file_read,false);assert.match(big2.note,/first 64 KiB/);assert.ok(big2.rows_read<40000);
+  // A full live preview can disagree with the previous quality card without
+  // requiring a byte hash, which would be sensitive to publisher row reordering.
+  const cached={profiled_at:"2026-11-28",file:{url:"https://statbel.example/gem.csv",rows:3,rows_exact:true},
+    coverage:{time:{column:"peildatum",from:"2026-10-01",to:"2026-10-01"}}};
+  fs.mkdirSync(path.join(vdir,"cards"),{recursive:true});
+  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
+  const monthlyCsv="peildatum;value\n2026-11;1\n2026-11;2\n";
+  const updated=(await mcpCall(dirEnv(vdir),{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(monthlyCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
+  assert.equal(updated.whole_file_read,true);
+  assert.deepEqual(updated.card_comparison.differences,[
+    {field:"row_count",cached:3,live:2,live_scope:"whole file"},
+    {field:"latest_reporting_month",column:"peildatum",cached:"2026-10",live:"2026-11",live_scope:"whole file"}
+  ]);
+  assert.match(updated.card_comparison.note,/not a content fingerprint comparison/);
+  const {comparePreviewCard}=await import("../mcp-server.mjs");
+  const file={u:cached.file.url};
+  assert.equal(comparePreviewCard(cached,file,3,false,new Map(),new Map([["peildatum","2026-10"]])),null,"equal counts and period do not prove a change");
+  assert.equal(comparePreviewCard(cached,file,1,true,new Map(),new Map([["peildatum","2026-10"]])),null,"partial row count is not comparable");
+  assert.equal(comparePreviewCard(cached,{u:"https://example.be/other.csv"},2,false,new Map(),new Map([["peildatum","2026-11"]])),null,"different distributions are not comparable");
+
 }
 
 // Every pinned id must exist in the real built index (only when public/mcp was built from a harvested catalogue)
