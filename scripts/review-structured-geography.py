@@ -127,8 +127,14 @@ def compare_overlap(old,new):
         result[level]={"old_keys":len(a),"new_keys":len(b),"common_keys":len(common),
                        "old_only":len(a.keys()-common),"new_only":len(b.keys()-common),
                        "different_measure_rows":len(changed),"bankruptcy_count_differences":sum(a[k][0]!=b[k][0] for k in changed),
+                       "different_by_measure":{m:sum(a[k][i]!=b[k][i] for k in changed) for i,m in enumerate(reconcile.MEASURES)},
                        "examples":[{"key":k,"old":a[k],"current":b[k]} for k in changed[:8]]}
-    return {"first_overlap":min(overlap),"last_overlap":max(overlap),"overlap_months":len(overlap),"levels":result}
+    annual={}
+    for year in sorted({m[:4] for m in overlap}):
+        rows=[(old[k],new[k]) for k in old.keys()&new.keys() if k[0] in overlap and k[0].startswith(year+"-") and k[1:]==("country","01000","ALL")]
+        annual[year]={"months":len(rows),"old":[sum(a[i] for a,b in rows) for i in range(len(reconcile.MEASURES))],
+                       "current":[sum(b[i] for a,b in rows) for i in range(len(reconcile.MEASURES))]}
+    return {"first_overlap":min(overlap),"last_overlap":max(overlap),"overlap_months":len(overlap),"levels":result,"national_annual_all_sectors":annual}
 
 def bankruptcy_review(out):
     report={"status":"review_only","publication_allowed":False,"dataset_id":"national:NodeID6211",
@@ -149,6 +155,7 @@ def bankruptcy_review(out):
         monitor=load("monitor","monitor-bankruptcy-release.py")
         lock=json.loads(monitor.LOCK.read_bytes());current=monitor.old_totals(monitor.SNAPSHOT,lock)
         report["current_snapshot_version"]=lock["version"]
+        report["methodology_evidence"]={"publisher_note":"https://statbel.fgov.be/en/news/march-2025-1055-bankruptcies","current_method":"https://statbel.fgov.be/en/themes/enterprises/bankruptcy-statistic/bankruptcies-monthly-basis","note":"Statbel changed its estimated salaried-employer rule in the March 2025 release. Different counts between editions are measured, not automatically assigned to any one cause."}
         report["geography_comparison"]=compare_overlap(totals["zip"],current)
         old_codes={k[2] for k in totals["zip"] if k[1]=="municipality"}
         new_codes={k[2] for k in current if k[1]=="municipality"}
