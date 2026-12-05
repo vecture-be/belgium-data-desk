@@ -21,10 +21,16 @@ pilot = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pilot)
 FIELDS = ("CD_YEAR", "CD_TYPE_NL", "CD_REFNIS", "CD_PERIOD", "CD_CLASS_SURFACE", "MS_TOTAL_TRANSACTIONS")
 CATEGORY = "gewone woonhuizen"
+CATEGORY_MAP = {
+    "houses": CATEGORY,
+    "villas": "villa's bungalows, landhuizen",
+    "apartments": "appartementen, flats, studio's",
+    "building_land": "bouwgronden",
+}
 TOTAL = "totaal / total"
 
 
-def read_annual(path, member):
+def read_annual(path, member, wanted_category=CATEGORY):
     pilot.validate_archive(path)
     with zipfile.ZipFile(path) as z:
         info = z.getinfo(member)
@@ -54,7 +60,7 @@ def read_annual(path, member):
             continue
         category = row["CD_TYPE_NL"].strip().lower()
         categories[category] += 1
-        if category != CATEGORY:
+        if category != wanted_category:
             continue
         year = int(row["CD_YEAR"])
         area = row["CD_REFNIS"]
@@ -71,17 +77,17 @@ def read_annual(path, member):
         values[key] = int(n)
     return values, {"member": member, "encoding": encoding, "rows_read": rows,
                     "annual_category_counts": dict(sorted(categories.items())),
-                    "house_year_min": min(years) if years else None,
-                    "house_year_max": max(years) if years else None,
-                    "house_keys": len(values)}
+                    "category_year_min": min(years) if years else None,
+                    "category_year_max": max(years) if years else None,
+                    "category_keys": len(values)}
 
 
-def compare(rows, values, area=None):
+def compare(rows, values, area=None, scope="houses"):
     matched = []
     differences = []
     missing = []
     for r in rows:
-        if r["scope"] != "houses" or r["metric"] != "sales":
+        if r["scope"] != scope or r["metric"] != "sales":
             continue
         a = area or r["area"]
         key = (r["year"], a)
@@ -108,12 +114,12 @@ def main():
     areas = set(regional["datasets"]["property_sales_regional"]["areas"])
     district_rows = [r for r in regional["rows"] if r.get("area") in areas and
                      r.get("area", "")[-3:] == "000" and r["area"][1] != "0"]
-    report = {"status": "review_only", "mapping": "PDF houses versus structured gewone woonhuizen; annual Y; total surface class. Not yet a verified definition equivalence.",
+    report = {"status": "review_only", "mapping": "Candidate category mappings; annual Y; total surface class. Not yet a verified definition equivalence.", "category_map": CATEGORY_MAP,
               "sources": []}
     with tempfile.TemporaryDirectory() as tmp:
         for key, member, rows, area in [
             ("national-zip", "immo_national.txt", [r for r in national["rows"] if r["dataset"] == "property_sales"], "01000"),
-            ("district-zip", "immo_by_district.txt", district_rows, None),
+            ("district-zip", "immo__by_district.txt", district_rows, None),
         ]:
             target = Path(tmp) / (key + ".zip")
             _, url = pilot.SOURCES[key]
@@ -124,6 +130,19 @@ def main():
                 result.update(info)
                 result["sha256"] = pilot.hashlib.sha256(target.read_bytes()).hexdigest()
                 result["comparison"] = compare(rows, values, area)
+                # Candidate mappings are deliberately kept separate; the historical
+                # categories may not coincide exactly with retrospective Statbel data.
+                result["comparisons_by_scope"] = {"houses": result["comparison"]}
+                for scope, category in CATEGORY_MAP.items():
+                    if scope == "houses":
+                        continue
+                    scoped, scope_info = read_annual(target, member, category)
+                    result["comparisons_by_scope"][scope] = {
+                        **compare(rows, scoped, area, scope),
+                        "source_category": category,
+                        "source_keys": scope_info["category_keys"],
+                    }
+
                 result["status"] = "compared"
             except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
                 result.update({"status": "unavailable", "error": str(exc)[:300]})
