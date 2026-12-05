@@ -73,7 +73,7 @@ export function annotateItems(items,byUrl,columnsByUrl=null,formatEvidence=null)
   let annotated=0;
   const health=Object.fromEntries([...byUrl].map(([u,h])=>[u,h]));
   const tierHealth={...health};
-  for(const [u,e] of formatEvidence||[])tierHealth[u]={...tierHealth[u],ok:true,formatMatch:!e.mismatch};
+  for(const [u,e] of formatEvidence||[])if(tierHealth[u]?.ok)tierHealth[u]={...tierHealth[u],formatMatch:!e.mismatch};
   for(const item of items){
     // a publisher that declares no columns: the ones read from its file, marked as observed (the site and get_dataset say so)
     const dists=item.distributions||[],mismatchSet=new Set(item.formatMismatchUrls||[]);
