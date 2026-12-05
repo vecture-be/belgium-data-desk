@@ -22,10 +22,45 @@ MEASURES=("MS_COUNTOF_BANKRUPTCIES","MS_COUNTOF_FULL_TIME_WORKERS","MS_COUNTOF_P
 KEY=("CD_YEAR","CD_MONTH","CD_MUNTY_REFNIS","CD_NACE_REV2_CLASS","CD_EMPLOYMENT_CLASS","CD_LEGAL_FORM","CD_COMPANY_DURATION")
 PARENTS=("CD_DSTR_REFNIS","CD_PROV_REFNIS","CD_RGN_REFNIS")
 NACE=("TX_NACE_REV2_GROUP","TX_NACE_REV2_DIVISION","TX_NACE_REV2_SECTION")
-ANCHORS={"2026-07":689,"2026-09":1063,"2026-10":1130}
-ANCHOR_URLS={"2026-07":"https://statbel.fgov.be/en/news/july-2026-689-bankruptcies",
-             "2026-09":"https://statbel.fgov.be/en/news/september-2026-1063-bankruptcies",
-             "2026-10":"https://statbel.fgov.be/en/calendar/2026"}
+# Contemporary official be.STAT table, observed 2026-12-05, October release.
+# Historical press releases are separate publication vintages, not current anchors.
+ANCHOR_URL="https://bestat.statbel.fgov.be/bestat/crosstable.xhtml?view=36413eae-d40f-428d-9e7b-dac64f38a39e"
+REVISION_POLICY="https://statbel.fgov.be/en/themes/enterprises/bankruptcy-statistic/bankruptcies-monthly-basis"
+ANCHOR_OBSERVED_ON="2026-12-05"
+ANCHORS=dict(zip(
+    ("2025-10","2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10"),
+    (1103,958,1127,982,965,1213,1054,859,1188,692,490,1088,1130)
+))
+INITIAL_RELEASES={
+    "2026-07":{"value":689,"url":"https://statbel.fgov.be/en/news/july-2026-689-bankruptcies"},
+    "2026-09":{"value":1063,"url":"https://statbel.fgov.be/en/news/september-2026-1063-bankruptcies"},
+    "2026-10":{"value":1130,"url":"https://statbel.fgov.be/en/calendar/2026"}
+}
+
+
+def anchor_evidence(months):
+    return [{"month":ym,"expected":v,"observed":months.get(ym,[None])[0],
+             "matches":months.get(ym,[None])[0]==v,"url":ANCHOR_URL,
+             "anchor_observed_on":ANCHOR_OBSERVED_ON,
+             **({"initial_release":INITIAL_RELEASES[ym],
+                 "revision_from_initial":v-INITIAL_RELEASES[ym]["value"]} if ym in INITIAL_RELEASES else {})}
+            for ym,v in ANCHORS.items()]
+
+
+def publication_gate(report):
+    if set(report["sources"])!={"xlsx","zip"}:
+        return False
+    comparison=report.get("edition_comparison",{})
+    if not comparison or comparison.get("shared_keys",0)<=0 or any(comparison.get(k)!=0 for k in ("xlsx_only","zip_only","different_measure_rows")):
+        return False
+    for v in report["sources"].values():
+        anchors=v.get("anchors",[])
+        if v.get("error") or len(anchors)!=len(ANCHORS) or {a["month"] for a in anchors}!=set(ANCHORS) or not all(a["matches"] for a in anchors):
+            return False
+        if v.get("worker_component_differences")!=0:
+            return False
+    return True
+
 
 
 def integer(value):
@@ -129,8 +164,8 @@ def read_facts(rows,padded=False):
              "municipalities":len(geos),"nace_classes":len(sectors),"months":len(months),
              "worker_component_differences":worker_discrepancies,"worker_difference_examples":worker_examples,
              "monthly_national":dict(sorted(months.items())),
-             "anchors":[{"month":ym,"expected":v,"observed":months.get(ym,[None])[0],
-                         "matches":months.get(ym,[None])[0]==v,"url":ANCHOR_URLS[ym]} for ym,v in ANCHORS.items()],
+             "anchors":anchor_evidence(months),
+             "revision_policy":REVISION_POLICY,
              "partition_checks":"country = regions = districts = municipalities = NACE sections; country = provinces + Brussels",
              "aggregate_keys":len(totals)}
     return facts,totals,summary
@@ -204,7 +239,7 @@ def main():
     # Keep logs short while complete monthly series is retained in artifact.
     short={**report,"sources":{k:{**v,"monthly_national":{m:x for m,x in v.get("monthly_national",{}).items() if m.startswith("2026")}} for k,v in report["sources"].items()}}
     print(json.dumps(short,indent=2,ensure_ascii=False))
-    if "edition_comparison" not in report or not all(a["matches"] for v in report["sources"].values() for a in v.get("anchors",[])):
+    if not publication_gate(report):
         raise SystemExit("Full parity/anchor evidence incomplete; keep review-only.")
 
 if __name__=="__main__":
