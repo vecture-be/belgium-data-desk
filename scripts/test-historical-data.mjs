@@ -82,6 +82,15 @@ for(const r of reg){
 const one=(area,metric)=>queryHistorical(all,{dataset:"property_sales_regional",scope:"houses",area,metric,year_from:1995,year_to:1995}).rows[0].value;
 assert.equal(one("44000","sales"),3813);assert.equal(one("44000","proceeds_1000_bef"),9048822);
 assert.equal(one("41000","sales"),1843);assert.equal(one("40000","proceeds_1000_bef"),23582717);
+ // Independent Statbel structured-district check exposed a key transposition;
+ // sum checks alone cannot detect swapped units in the same province.
+ assert.equal(ds.areas["63000"].name_fr,"Arrondissement Verviers");
+ assert.equal(ds.areas["64000"].name_fr,"Arrondissement Waremme");
+ assert.equal(one("63000","sales"),1462);
+ assert.equal(one("64000","sales"),539);
+ assert.equal(one("63000","proceeds_1000_bef"),3576643);
+ assert.equal(one("64000","proceeds_1000_bef"),1266687);
+
 // Arrondissements add up to their province in the released data where all are present (counts exact).
 const sales=queryHistorical(all,{dataset:"property_sales_regional",scope:"houses",metric:"sales",year_from:1996,year_to:1996}).rows;
 const v=Object.fromEntries(sales.map(r=>[r.area,r.value]));
