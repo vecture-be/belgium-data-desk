@@ -55,6 +55,8 @@ export function annotateItems(items,byUrl,columnsByUrl=null){
       if(d){item.fields=columnsByUrl.get(d.url).map(c=>({name:c.name,label:c.name,type:c.type,description:""}));item.schemaOrigin="observed-file-header";item.fieldsFrom=d.url}
     }
     const probed=(item.distributions||[]).filter(d=>byUrl.has(d.url));
+    const mismatches=probed.filter(d=>byUrl.get(d.url).ok&&byUrl.get(d.url).formatMatch===false).map(d=>d.url);
+    if(mismatches.length)item.formatMismatchUrls=mismatches;else if(probed.length)delete item.formatMismatchUrls;
     if(!probed.length){delete item.probe;item.tier=accessTier(item,{});continue}
     const hs=probed.map(d=>byUrl.get(d.url));
     item.probe={at:hs.map(h=>h.at).sort().pop()||"",n:hs.length,ok:hs.filter(h=>h.ok).length,mm:hs.filter(h=>h.ok&&h.formatMatch===false).length,cors:hs.filter(h=>h.cors).length};
