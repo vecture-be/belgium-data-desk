@@ -19,10 +19,13 @@ const waterwayFixture=[
   {river:"Zeeschelde",name:"Dendermonde tij/Zeeschelde"},
   {river:"Oude Dender",name:"Denderbelle/Pasbeek"},
   {river:"Maasplassen",name:"Rotem/Maasplassen"},
-  {river:"Maas",name:"Sint-Pieter Noord/Maas"}
+  {river:"Maas",name:"Sint-Pieter Noord/Maas"},
+  {river:"Zwalmbeek",name:"Nederzwalm/Zwalmbeek"},
+  {river:"Oude Zwalmbeek",name:"Other gauge"}
 ];
 assert.deepEqual(gaugesForRiver(waterwayFixture,"Dender").map(x=>x.river),["Dender"]);
 assert.deepEqual(gaugesForRiver(waterwayFixture,"Maas").map(x=>x.river),["Maas"]);
+assert.deepEqual(gaugesForRiver(waterwayFixture,"Zwalm").map(x=>x.river),["Zwalmbeek"]);
 assert.equal(gaugesForRiver(waterwayFixture,"Dendermonde").length,0,"station names cannot select a different river");
 
 
@@ -90,6 +93,13 @@ function kiwis({hicDown=false,noForecast=false,fcTimeout=false,historyDown=false
   };
 }
 const river=(args,opts)=>atTime(NOW,()=>{const client=makeDovClient({fetchImpl:kiwis(opts),hosts:[...RIVER_HOSTS,"geo.api.vlaanderen.be","best.pr.fedservices.be"],maxRequests:18});return riverLevels(client,args,{})});
+
+{ // Neither Beek gauge has comparable thresholds (one has a mismatched reference, one has none).
+  const out=await river({river:"Beek",max_stations:2});
+  assert.equal(out.gauges.length,2);
+  assert.ok(out.key_facts.some(f=>f.includes("Threshold exceedance cannot be evaluated for any of these 2 gauges")));
+  assert.ok(out.key_facts.some(f=>f.includes("not compared")));
+}
 
 { // absolute level = reading + gauge zero; thresholds compared in TAW; exceedance percentiles read the right way round; forecast status
   const out=await river({station:"L08_097"});
