@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Compare exact annual house-sale counts with the official structured Statbel series.
+
+Mapping is a candidate: ordinary houses (gewone woonhuizen) versus PDF houses.
+No substitution, interpolation or publishing. Differences remain evidence to review.
+"""
+import argparse
+import csv
+import importlib.util
+import io
+import json
+import tempfile
+import zipfile
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("inspect_pilot", HERE / "inspect-structured-statbel.py")
+pilot = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pilot)
+FIELDS = ("CD_YEAR", "CD_TYPE_NL", "CD_REFNIS", "CD_PERIOD", "CD_CLASS_SURFACE", "MS_TOTAL_TRANSACTIONS")
+CATEGORY = "gewone woonhuizen"
+TOTAL = "totaal / total"
+
+
+def read_annual(path, member):
+    pilot.validate_archive(path)
+    with zipfile.ZipFile(path) as z:
+        info = z.getinfo(member)
+        if info.file_size > pilot.MAX_MEMBER:
+            raise ValueError("text member exceeds bound")
+        data = z.read(info)
+    try:
+        text = data.decode("utf-8-sig")
+        encoding = "utf-8-sig"
+    except UnicodeDecodeError:
+        text = data.decode("cp1252")
+        encoding = "cp1252"
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter="|")
+    if len(set(reader.fieldnames or [])) != len(reader.fieldnames or []) or not set(FIELDS).issubset(reader.fieldnames or []):
+        raise ValueError("unexpected/duplicate source columns")
+    rows = 0
+    values = {}
+    years = set()
+    categories = Counter()
+    for row in reader:
+        rows += 1
+        if rows > 500000:
+            raise ValueError("row cap exceeded")
+        if None in row or any(row.get(k) is None for k in FIELDS):
+            raise ValueError("malformed record")
+        if row["CD_PERIOD"] != "Y" or row["CD_CLASS_SURFACE"].strip().lower() != TOTAL:
+            continue
+        category = row["CD_TYPE_NL"].strip().lower()
+        categories[category] += 1
+        if category != CATEGORY:
+            continue
+        year = int(row["CD_YEAR"])
+        area = row["CD_REFNIS"]
+        years.add(year)
+        v = row["MS_TOTAL_TRANSACTIONS"].strip()
+        if not v:
+            continue
+        n = Decimal(v)
+        if not n.is_finite() or n < 0 or n != n.to_integral_value():
+            raise ValueError("non-integer transaction count")
+        key = (year, area)
+        if key in values:
+            raise ValueError(f"duplicate annual category/area key: {key}")
+        values[key] = int(n)
+    return values, {"member": member, "encoding": encoding, "rows_read": rows,
+                    "annual_category_counts": dict(sorted(categories.items())),
+                    "house_year_min": min(years) if years else None,
+                    "house_year_max": max(years) if years else None,
+                    "house_keys": len(values)}
+
+
+def compare(rows, values, area=None):
+    matched = []
+    differences = []
+    missing = []
+    for r in rows:
+        if r["scope"] != "houses" or r["metric"] != "sales":
+            continue
+        a = area or r["area"]
+        key = (r["year"], a)
+        if key not in values:
+            missing.append({"year": key[0], "area": key[1]})
+            continue
+        item = {"year": key[0], "area": key[1], "pdf": r["value"], "structured": values[key],
+                "difference": values[key] - r["value"]}
+        (matched if item["difference"] == 0 else differences).append(item)
+    return {"exact_matches": len(matched), "differences": len(differences), "not_in_source": len(missing),
+            "matching_examples": matched[:10], "different_examples": differences[:15],
+            "missing_examples": missing[:10]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    base = HERE.parent / "public" / "historical-data"
+    national = json.loads((base / "observations-v1.json").read_text(encoding="utf-8"))
+    regional = json.loads((base / "observations-regional-v1.json").read_text(encoding="utf-8"))
+    # Compare only the district-level NIS areas; the district distribution does
+    # not cover the historical regional/provincial aggregate rows.
+    areas = set(regional["datasets"]["property_sales_regional"]["areas"])
+    district_rows = [r for r in regional["rows"] if r.get("area") in areas and
+                     r.get("area", "")[-3:] == "000" and r["area"][1] != "0"]
+    report = {"status": "review_only", "mapping": "PDF houses versus structured gewone woonhuizen; annual Y; total surface class. Not yet a verified definition equivalence.",
+              "sources": []}
+    with tempfile.TemporaryDirectory() as tmp:
+        for key, member, rows, area in [
+            ("national-zip", "immo_national.txt", [r for r in national["rows"] if r["dataset"] == "property_sales"], "01000"),
+            ("district-zip", "immo_by_district.txt", district_rows, None),
+        ]:
+            target = Path(tmp) / (key + ".zip")
+            _, url = pilot.SOURCES[key]
+            result = {"source": key, "url": url, "publication_allowed": False}
+            try:
+                pilot.download(url, target)
+                values, info = read_annual(target, member)
+                result.update(info)
+                result["sha256"] = pilot.hashlib.sha256(target.read_bytes()).hexdigest()
+                result["comparison"] = compare(rows, values, area)
+                result["status"] = "compared"
+            except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+                result.update({"status": "unavailable", "error": str(exc)[:300]})
+            report["sources"].append(result)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    if not any(r["status"] == "compared" for r in report["sources"]):
+        raise SystemExit("No comparable source could be read")
+
+
+if __name__ == "__main__":
+    main()
