@@ -1,0 +1,44 @@
+name: Structured geography edition review
+on:
+  pull_request:
+    paths:
+      - 'scripts/review-structured-geography.py'
+      - 'scripts/test-structured-geography.py'
+      - '.github/workflows/structured-geography-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  property:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1
+      - run: python scripts/test-structured-geography.py
+      - run: python scripts/review-structured-geography.py property --out .cache/geography/property
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: property-geography-review
+          path: .cache/geography/property/
+          retention-days: 30
+  bankruptcy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1
+      - run: python scripts/review-structured-geography.py bankruptcy --out .cache/geography/bankruptcy
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bankruptcy-geography-review
+          path: .cache/geography/bankruptcy/
+          retention-days: 30
