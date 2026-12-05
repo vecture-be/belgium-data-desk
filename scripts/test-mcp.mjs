@@ -236,7 +236,8 @@ assert.ok(expandWord("solar").includes("photovoltaic")&&!expandWord("solar").inc
 // Authoritative sources: matching rules, and an index fixture where a weaker keyword match must not outrank the pinned source
 assert.equal(authoritiesFor(["population","municipality"])[0].need,"population counts");
 assert.equal(authoritiesFor(["btw","nummer"])[0].need,"enterprise register (enterprise numbers)");
-for(const words of [["faillissementen","gemeente","sector","ondernemingen"],["faillissements","commune","secteur"],["business","bankruptcies","municipality","industry"]])assert.ok(!authoritiesFor(words).some(a=>/enterprise register|municipality codes/.test(a.need)),words.join(" "));
+for(const words of [["faillissementen","gemeente","sector","ondernemingen"],["faillissements","commune","secteur"],["business","bankruptcies","municipality","industry"]])assert.equal(authoritiesFor(words)[0]?.ids[0],"national:NodeID4027",words.join(" "));
+assert.ok(!authoritiesFor(["weekly","bankruptcies","sector"]).some(a=>a.need==="business bankruptcy statistics"));
 assert.equal(authoritiesFor(["fietsongevallen","gemeente"])[0]?.need,"road traffic accidents");
 assert.equal(authoritiesFor(["annual","accounts","companies"])[0].need,"company annual accounts","'unless' keeps KBO out of annual-account queries");
 assert.equal(authoritiesFor(["bike","counts"])[0].need,"bicycle counts");
@@ -247,7 +248,7 @@ assert.equal(authoritiesFor(["bike"]).length,0,"two-part needs need both parts")
 assert.match(authoritiesFor(["annuaire","ecoles","fase"])[0].need,/FASE/);
 assert.ok(!authoritiesFor(["fase","eter","correspondance"]).some(a=>a.need.includes("FASE")));
 assert.equal(authoritiesFor(["energy"]).length,0,"one word cannot satisfy both groups of a two-part need");
-for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length,a.need);for(const id of a.ids)assert.match(id,/^(curated|harvest):/,a.need)}
+for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length,a.need);for(const id of a.ids)assert.match(id,/^(curated|harvest|national):/,a.need)}
 {
   const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
   const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
@@ -255,15 +256,21 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"curated:statbel-pop-residence-2026",title:"Population by place of residence",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,tier:"download",distributions:[d("CSV","https://statbel.example/r.csv")]},
     {id:"national:p1",title:"City population by municipality and district",provider:"City of Somewhere",description:"population municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",tier:"ready",distributions:[d("CSV","https://city.example/p.csv")]},
     {id:"curated:kbo-open-full-active",title:"Complete active-entity Open Data file",provider:"FPS Economy",dataKind:"dataset",topic:"economy",curated:true,tier:"download",distributions:[]},
+    {id:"national:NodeID4027",title:"Monthly evolution of bankruptcies according to NACE",provider:"Statbel",dataKind:"dataset",topic:"economy",license:"CC BY",tier:"ready",distributions:[]},
     {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027")}});
   const call=mcpCall(dirEnv(pdir));
   const ps=(await call("search_datasets",{query:"population by municipality"})).structuredContent;
   assert.equal(ps.results[0].id,"curated:statbel-pop-residence-2026");assert.equal(ps.results[0].authoritative_source,true);
   const kbo=(await call("search_datasets",{query:"banque carrefour des entreprises"})).structuredContent;
   assert.equal(kbo.results[0].id,"curated:kbo-open-full-active");assert.ok(!kbo.words_not_matched?.includes("carrefour"));
+  for(const query of ["faillissementen per gemeente sector ondernemingen","faillissements par commune secteur","business bankruptcies by municipality and industry"]){
+    const answer=(await call("search_datasets",{query,limit:1})).structuredContent;
+    assert.equal(answer.results[0].id,"national:NodeID4027",query);
+    assert.equal(answer.results[0].authoritative_source,true);
+  }
   const filteredKbo=(await call("search_datasets",{query:"banque carrefour des entreprises",open_licence_only:true})).structuredContent;
   assert.ok(!filteredKbo.results.some(x=>x.id==="curated:kbo-open-full-active"));
   assert.equal(filteredKbo.guidance.excluded_sources[0].id,"curated:kbo-open-full-active");

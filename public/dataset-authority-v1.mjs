@@ -2,11 +2,19 @@
 // Search pins these above keyword matches when every "when" group is matched by a different query word. Words are lower-case and
 // accent-free; a query word matches a listed word exactly or, from 5 letters, as a prefix either way ("ongeval" ~ "ongevallen").
 // Keep entries factual and about the source (who publishes it, what it is the reference for); caveats name the traps people fall into.
-// Every id must exist among the curated atlas assets (scripts/test-mcp.mjs checks this against the built index).
+// Every id must exist in the built catalogue (explicitly reviewed authoritative mapping) (scripts/test-mcp.mjs checks this against the built index).
 
 export const AUTHORITY_VERSION="1";
 
 export const AUTHORITIES=[
+  {
+    need:"business bankruptcy statistics",
+    when:[["bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements","konkurse"],["nace","sector","sectors","sectoren","secteur","secteurs","industry","industries","gemeente","gemeenten","commune","communes","municipality","municipalities","monthly","maandelijks","mensuel","mensuelle","statistics","statistiek","statistieken","statistiques"]],
+    unless:["weekly","week","wekelijks","hebdomadaire","hebdomadaires","procedure","rechtbank","tribunal","court"],
+    ids:["national:NodeID4027"],
+    why:"Statbel publishes monthly bankruptcy statistics by NACE, including geographical breakdowns; the current extract uses the new municipality codes.",
+    caveat:"Bankruptcy counts are not counts of all business closures or active enterprises. Check the reference period, municipality boundaries and the NACE classification before comparing."
+  },
   {
     need:"French Community school establishment and site directory (FASE)",
     when:[["fase"],["school","schools","ecole","ecoles","enseignement","education","etablissement","etablissements","annuaire","directory","scholen","onderwijs"]],
