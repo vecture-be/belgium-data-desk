@@ -197,11 +197,25 @@ export function datasetTopicCounts(built){
   for(const d of built.docs.slice(start,end)){const key=Object.hasOwn(TOPIC_LABELS,d.tp)?d.tp:"other";topics[key]=(topics[key]||0)+1}
   return topics;
 }
-export function buildIndex(rawItems,{relay=null}={}){
+// Source-edition coverage is separate from the publisher-declared catalogue period.
+export function reviewedCoverage(manifest){
+  const out={};
+  for(const [id,d] of Object.entries(manifest?.datasets||{})){
+    const editions={};
+    for(const [edition,source] of Object.entries(d.sources||{})){
+      const a=source.observed_first_year,b=source.observed_last_year;
+      if(Number.isInteger(a)&&Number.isInteger(b)&&a<=b)editions[edition]=[a,b];
+    }
+    if(Object.keys(editions).length)out[id]=editions;
+  }
+  return out;
+}
+export function buildIndex(rawItems,{relay=null,observedCoverage={}}={}){
   const items=markSameTitle(inheritCuratedLicences(rawItems));
   const ranked=items.slice().sort((a,b)=>rankOf(b)-rankOf(a)||String(a.title).localeCompare(String(b.title)));
   const built=ranked.map(it=>toDocs(it,relay)),docs=built.map(b=>b.light),details=built.map(b=>b.detail),postings=new Map(),ids=new Map();
   docs.forEach((d,i)=>{
+    if(Object.hasOwn(observedCoverage,d.id))d.oy=observedCoverage[d.id];
     ids.set(d.id,i);for(const alias of ranked[i].aliases||[])if(!ids.has(alias))ids.set(alias,i);
     const toks=new Set([...tokenize(d.t,{cap:30}),...tokenize(d.p,{cap:6}),...tokenize(details[i].d.slice(0,240),{cap:20}),...tokenize(TOPIC_LABELS[d.tp]||"",{cap:4}),...columnTokens(details[i].cols)]);
     for(const t of [...toks]){const pk=prefixKey(t);if(pk)toks.add(pk)}
@@ -220,7 +234,7 @@ export function buildIndex(rawItems,{relay=null}={}){
  * One small file lets search filter every candidate before it picks which documents to read.
  */
 export const LANG_BITS={nl:1,fr:2,en:4,de:8};
-export const facetsOf=docs=>({y:docs.map(d=>d.y||0),lg:docs.map(d=>(d.lg||[]).reduce((b,l)=>b|(LANG_BITS[l]||0),0))});
+export const facetsOf=docs=>({y:docs.map(d=>d.y||0),oy:Object.fromEntries(docs.flatMap((d,i)=>d.oy?[[i,d.oy]]:[])),lg:docs.map(d=>(d.lg||[]).reduce((b,l)=>b|(LANG_BITS[l]||0),0))});
 function writeJson(file,obj){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(obj))}
 
 export function writeIndex(outDir,{docs,details,postings,ids},meta){
@@ -294,7 +308,9 @@ async function main(){
   groupPortalCopies(items);
   copyLicences(items);
   const {RELAY_INDEX}=await import("../relay-index.mjs");
-  const built=buildIndex(items,{relay:RELAY_INDEX});
+  const reviewedPath=path.join(pub,"structured-data/property-counts/manifest.json");
+  const observedCoverage=fs.existsSync(reviewedPath)?reviewedCoverage(JSON.parse(fs.readFileSync(reviewedPath,"utf8"))):{};
+  const built=buildIndex(items,{relay:RELAY_INDEX,observedCoverage});
   const counts=scopeCounts(items),topics=datasetTopicCounts(built);
   const indexJson=fs.existsSync(idx)?JSON.parse(fs.readFileSync(idx,"utf8")):{};
   const meta={server:"belgium-open-data",catalogue_built:hv.generatedAt||indexJson.generatedAt||null,records:built.docs.length,curated_records:curated.length,ranges:built.ranges,
