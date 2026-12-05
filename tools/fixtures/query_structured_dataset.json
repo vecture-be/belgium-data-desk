@@ -1,0 +1,13 @@
+{
+  "tool": "query_structured_dataset",
+  "args": {
+    "dataset_id": "national:NodeID671",
+    "edition": "xlsx",
+    "scope": "houses",
+    "year_from": 1973,
+    "year_to": 1973,
+    "period": "Y"
+  },
+  "recordedAt": "2026-12-05T13:17:29.000Z",
+  "calls": []
+}

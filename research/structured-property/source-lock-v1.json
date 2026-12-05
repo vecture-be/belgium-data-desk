@@ -1,0 +1,113 @@
+{
+  "version": "2026-12-05.1",
+  "inspected_on": "2026-12-05",
+  "review_run": 47524131882,
+  "source_pairs": [
+    {
+      "dataset_id": "national:NodeID671",
+      "name": "national",
+      "sources": {
+        "xlsx": {
+          "url": "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20-%20Belgi%C3%AB/immo_national.xlsx",
+          "source_sha256": "0f9e041fe8b6448ed355b8ec5d37080b1ea6d4f64057633cced7f2de2196a002",
+          "normalized_sha256": "0292ed34a2218930c15095058ad1301c7a311d5fe1bbdef2a1ea51024cc76916",
+          "rows": 1239,
+          "encoding": "workbook XML",
+          "member": "immo_national"
+        },
+        "zip": {
+          "url": "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20-%20Belgi%C3%AB/immo_national.zip",
+          "source_sha256": "bbbc85649f7bacbf35ea1d785e8a618ff2be7817e6734518b0389692eb05fe36",
+          "normalized_sha256": "72fc631b22ea8f16ccaafccfc453576d196c7d1c2a8e6c3ccb8a22cf9d05be2f",
+          "rows": 1239,
+          "encoding": "cp1252",
+          "member": "immo_national.txt"
+        }
+      },
+      "comparison": {
+        "common_keys": 1239,
+        "xlsx_only": 0,
+        "zip_only": 0,
+        "exact_rows": 12,
+        "rounding_only_rows": 1014,
+        "different_rows": 213,
+        "differences_by_column": {
+          "MS_TOTAL_PRICE": {
+            "different_cells": 213,
+            "max_absolute_numeric_difference": "0.39"
+          }
+        },
+        "numeric_tolerance": "max(0.00001, 1e-12 * max(abs(values))); exact transaction counts; exact text/keys"
+      }
+    },
+    {
+      "dataset_id": "national:NodeID674",
+      "name": "district",
+      "sources": {
+        "xlsx": {
+          "url": "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20per%20arrondissement/immo_by_district.xlsx",
+          "source_sha256": "6ad76e69ab7101bcf8c447f077d053b5f467a1f8bd31ecfae8f2502e3085fa6e",
+          "normalized_sha256": "26eb10062a47e3e17e8af8b24f4c630138a237f04defc4e658661d99058aa611",
+          "rows": 52695,
+          "encoding": "workbook XML",
+          "member": "immo_by_district"
+        },
+        "zip": {
+          "url": "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20per%20arrondissement/immo_by_district.zip",
+          "source_sha256": "c5a28bb7bbc5cf38ff6467bb08b71ba980e63016f1c694e8b149f6c9e4ee0425",
+          "normalized_sha256": "2fb135a607c02ff5bd8076761eaefecca9381c574b4870d61432b6dd38bd0e27",
+          "rows": 52824,
+          "encoding": "cp1252",
+          "member": "immo__by_district.txt"
+        }
+      },
+      "comparison": {
+        "common_keys": 52695,
+        "xlsx_only": 0,
+        "zip_only": 129,
+        "exact_rows": 9651,
+        "rounding_only_rows": 40320,
+        "different_rows": 2724,
+        "differences_by_column": {
+          "MS_TOTAL_TRANSACTIONS": {
+            "different_cells": 2585,
+            "max_absolute_numeric_difference": "924"
+          },
+          "MS_TOTAL_PRICE": {
+            "different_cells": 2707,
+            "max_absolute_numeric_difference": "194999287.0"
+          },
+          "MS_MEAN_PRICE": {
+            "different_cells": 2680,
+            "max_absolute_numeric_difference": "88443.5087767"
+          },
+          "MS_P10": {
+            "different_cells": 1117,
+            "max_absolute_numeric_difference": "75000"
+          },
+          "MS_P75": {
+            "different_cells": 1345,
+            "max_absolute_numeric_difference": "150000"
+          },
+          "MS_P50": {
+            "different_cells": 1494,
+            "max_absolute_numeric_difference": "32500"
+          },
+          "MS_P25": {
+            "different_cells": 1314,
+            "max_absolute_numeric_difference": "60000"
+          },
+          "MS_P90": {
+            "different_cells": 1139,
+            "max_absolute_numeric_difference": "375000"
+          },
+          "MS_TOTAL_SURFACE": {
+            "different_cells": 1889,
+            "max_absolute_numeric_difference": "308122.61"
+          }
+        },
+        "numeric_tolerance": "max(0.00001, 1e-12 * max(abs(values))); exact transaction counts; exact text/keys"
+      }
+    }
+  ]
+}

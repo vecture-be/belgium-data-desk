@@ -1,0 +1,33 @@
+name: Verified structured property snapshot
+on:
+  pull_request:
+    paths:
+      - 'scripts/build-structured-property.py'
+      - 'research/structured-property/**'
+      - 'public/structured-data/property-counts/**'
+      - '.github/workflows/structured-property-snapshot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1
+      - run: python scripts/normalize-structured-statbel.py --out .cache/structured-property/normalized
+      - name: Reproduce reviewed snapshot
+        run: |
+          python scripts/build-structured-property.py --normalized .cache/structured-property/normalized --out .cache/structured-property/snapshot
+          diff -rq public/structured-data/property-counts .cache/structured-property/snapshot
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verified-structured-property
+          path: .cache/structured-property/snapshot/
+          retention-days: 14
+          if-no-files-found: warn

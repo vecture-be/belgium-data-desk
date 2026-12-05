@@ -15,6 +15,7 @@ import electricityGrid from "./electricity-grid.mjs";
 import heritageAtLocation from "./heritage-at-location.mjs";
 import zoningAtLocation from "./zoning-at-location.mjs";
 import historicalStatistics from "./historical-statistics.mjs";
+import queryStructuredDataset from "./query-structured-dataset.mjs";
 // local_decisions (./local-decisions.mjs) is built and tested but not listed: Lokaal Beslist answers requests from Cloudflare's network
 // with a bot check ("Making sure you're not a bot!"). List it again once Lokaal Beslist lets this service through.
 
@@ -32,7 +33,8 @@ export const LIVE_TOOLS=Object.freeze([
   weather,
   trainPunctuality,
   electricityGrid,
-  historicalStatistics
+  historicalStatistics,
+  queryStructuredDataset
 ]);
 
 const byName=new Map();
