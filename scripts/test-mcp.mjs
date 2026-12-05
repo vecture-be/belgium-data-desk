@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIndex, inheritCuratedLicences, writeIndex } from "./build-mcp-index.mjs";
-import { handleMcp, idShard, prefixKey, publicOrigin, tokenize, tokenShard, withPrecision, normalizeSearchIntent, mcpTrafficClass } from "../mcp-server.mjs";
+import { handleMcp, idShard, prefixKey, publicOrigin, tokenize, tokenShard, withPrecision, normalizeSearchIntent, historicalQueryHint, mcpTrafficClass } from "../mcp-server.mjs";
 import worker, { makePreviewFile } from "../worker.mjs";
 import { AUTHORITIES, authoritiesFor } from "../public/dataset-authority-v1.mjs";
 import { expandWord } from "../public/dataset-synonyms-v1.mjs";
@@ -290,6 +290,22 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(structured.results[0].structured_query.name,"query_structured_dataset");
     assert.equal(structured.related_tool.name,"query_structured_dataset");
   }
+  for(const [query,dataset] of [
+    ["historical inland navigation freight 1965 2006","inland_navigation"],
+    ["television registrations 1973 1986","television_registrations"],
+    ["historische vastgoedverkopen 1980","property_sales"],
+    ["ventes de biens immobiliers par arrondissement 1995","property_sales_regional"]
+  ]){
+    const r=(await call("search_datasets",{query})).structuredContent;
+    assert.equal(r.related_tool?.name,"historical_statistics",query);
+    assert.equal(r.related_tool?.dataset,dataset,query);
+  }
+  for(const query of ["historical population 1900 1950","historical television registrations 1900 1950","television sales 2026","house prices 2026","historical property sales municipality 1980","historical electricity consumption 1990"]){
+    assert.equal(historicalQueryHint(query),null,query);
+  }
+  assert.equal(historicalQueryHint("historical inland navigation freight",{topic:"health"}),null);
+  assert.equal(historicalQueryHint("television registrations 1973",{scope:"publications"}),null);
+  assert.equal(historicalQueryHint("television registrations 1973",{lang:"fr"}),null);
   const structuredPreview=(await call("preview_dataset",{id:"national:NodeID674"})).structuredContent;
   assert.match(structuredPreview.error,/query_structured_dataset/);
   assert.equal(structuredPreview.related_tool.name,"query_structured_dataset");
