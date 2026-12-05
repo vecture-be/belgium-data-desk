@@ -1,3 +1,4 @@
+import { binaryPayloadKind, bufferedInitialChunks, encodingFor } from "./tabular-content-v1.mjs";
 import { relayIdForUrl } from "./dataset-relay-id-v1.mjs";
 const fmt=v=>String(v??"").toLowerCase();
 const clean=v=>String(v??"").trim();
@@ -22,13 +23,6 @@ export function tabularDistributionsForAsset(asset,{languages=preferredLanguages
 }
 export function tabularDistributionForAsset(asset,options){
   return tabularDistributionsForAsset(asset,options)[0]||null;
-}
-function encodingFor(bytes){
-  if(bytes[0]===0xef&&bytes[1]===0xbb&&bytes[2]===0xbf)return{encoding:"utf-8",skip:3};
-  if(bytes[0]===0xff&&bytes[1]===0xfe)return{encoding:"utf-16le",skip:2};
-  if(bytes[0]===0xfe&&bytes[1]===0xff)return{encoding:"utf-16be",skip:2};
-  try{new TextDecoder("utf-8",{fatal:true}).decode(bytes.slice(0,Math.min(bytes.length,65536)));return{encoding:"utf-8",skip:0}}
-  catch{return{encoding:"windows-1252",skip:0}}
 }
 function firstLogicalLine(text){
   let quoted=false,out="";
@@ -187,17 +181,18 @@ export async function inspectTabularInBrowser(asset,{
     if(!r.body)throw new Error("Publisher response has no readable body.");
     const contentRange=r.headers?.get?.("content-range")||"",rangeTotal=Number(contentRange.match(/\/(\d+)$/)?.[1])||0,reportedBytes=Number(r.headers?.get?.("x-bdd-upstream-size"))||rangeTotal||Number(r.headers?.get?.("content-length"))||null,partialResponse=r.status===206;
     const reader=r.body.getReader();let first=true,decoder=null,encoding="utf-8",delimiter=",",a=null,bytesRead=0,truncated=false;
-    while(true){
-      const {done,value}=await reader.read();if(done)break;if(!value?.length)continue;
+    for await(const value of bufferedInitialChunks(reader,{minBytes:Math.min(4096,maxBytes)})){
       let chunk=value;
       if(bytesRead+chunk.length>maxBytes){
         const keep=Math.max(0,maxBytes-bytesRead);chunk=chunk.slice(0,keep);truncated=true;
       }
       bytesRead+=chunk.length;
       if(first){
+        const kind=binaryPayloadKind(chunk);if(kind){await reader.cancel().catch(()=>{});throw new Error("Publisher returned "+kind+" instead of CSV/TSV; no rows were parsed.")}
         first=false;
         const e=encodingFor(chunk);encoding=e.encoding;decoder=new TextDecoder(encoding);chunk=chunk.slice(e.skip);
         const initial=decoder.decode(chunk,{stream:true});
+        if(/^\s*<(?:!doctype|html)\b/i.test(initial)){await reader.cancel().catch(()=>{});throw new Error("Publisher returned HTML instead of CSV/TSV; no rows were parsed.")}
         delimiter=detectDelimiter(initial,{url,format:d[1]||""});a=accumulator(delimiter,{sampleRows:maxRows,profileColumns,maxDistinctPerField,businessKey,maxKeyDistinct});a.push(initial);
       }else a.push(decoder.decode(chunk,{stream:true}));
       if(truncated){await reader.cancel().catch(()=>{});break}

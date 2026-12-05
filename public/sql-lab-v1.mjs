@@ -1,3 +1,4 @@
+import { binaryPayloadKind } from "./tabular-content-v1.mjs";
 import { relayIdForUrl } from "./dataset-relay-id-v1.mjs";
 import { idShard } from "./dataset-card-panel-v3.mjs";
 import { repairSelectSql } from "./data-repair-v1.mjs";
@@ -161,9 +162,15 @@ async function describeTable(name){
   const r=await queryWithTimeout("DESCRIBE SELECT * FROM "+qid(name));
   return resultRows(r).rows.map(x=>({name:valueText(x.column_name),type:valueText(x.column_type)}));
 }
+/** Signature guard, not a proof of CSV validity; DuckDB still validates parsing. */
+export function assertDelimitedBytes(bytes){
+  const kind=binaryPayloadKind(bytes);
+  if(kind)throw Object.assign(new Error(kind+" content cannot be loaded as CSV/TSV. Select the actual format or convert the file first."),{code:"TABULAR_FORMAT_MISMATCH"});
+}
 async function registerLocalFile(file){
   await ensureEngine();
   const format=formatFrom(file.name);if(!format)throw new Error(file.name+": unsupported format. Use CSV, TSV, JSON/JSONL or Parquet.");
+  if(["csv","tsv"].includes(format))assertDelimitedBytes(new Uint8Array(await file.slice(0,4096).arrayBuffer()));
   const table=uniqueTable(safeTableName(file.name)),ext=file.name.split(".").pop()||format,vfs="local_"+(++fileSeq)+"."+ext.replace(/[^a-z0-9]/gi,"");
   setEngineStatus("ingesting "+file.name,"busy");
   await db.registerFileHandle(vfs,file,duckdb.DuckDBDataProtocol.BROWSER_FILEREADER,true);
@@ -183,6 +190,7 @@ async function fetchCompleteRelayBuffer(url,format){
   const contentRange=r.headers.get("content-range")||"",rangeTotal=Number(contentRange.match(/\/(\d+)$/)?.[1])||0,contentLength=Number(r.headers.get("content-length"))||0,reported=Number(r.headers.get("x-bdd-upstream-size"))||rangeTotal||(r.status===200?contentLength:0);
   if(reported>RELAY_SQL_MAX_BYTES)throw Object.assign(new Error("Publisher file is "+formatBytes(reported)+"; relay-backed SQL is limited to complete files up to "+formatBytes(RELAY_SQL_MAX_BYTES)+". Download/drop it for full SQL."),{code:"RELAY_TOO_LARGE"});
   const bytes=new Uint8Array(await r.arrayBuffer());
+  assertDelimitedBytes(bytes);
   const complete=(reported>0?bytes.byteLength>=reported:(r.status===200&&bytes.byteLength<RELAY_SQL_MAX_BYTES));
   if(!complete)throw Object.assign(new Error("Relay returned only a bounded prefix. SQL Lab will not register a partial file as a complete table."),{code:"RELAY_PARTIAL"});
   return{id,bytes,size:reported||bytes.byteLength};

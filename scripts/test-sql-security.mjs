@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cleanReadOnlySql, safeRemoteHttpUrl, safeCsvCellValue } from "../public/sql-lab-v1.mjs";
+import { cleanReadOnlySql, safeRemoteHttpUrl, safeCsvCellValue, assertDelimitedBytes } from "../public/sql-lab-v1.mjs";
 
 const ok=[
   "SELECT 42 AS answer",
@@ -54,5 +54,8 @@ assert.equal(safeCsvCellValue("@SUM(A1:A2)"),"'@SUM(A1:A2)");
 assert.equal(safeCsvCellValue("-1+2"),"'-1+2");
 assert.equal(safeCsvCellValue(-42),"-42");
 assert.equal(safeCsvCellValue("normal"),"normal");
+assert.throws(()=>assertDelimitedBytes(Uint8Array.of(80,75,3,4,0)),e=>e.code==="TABULAR_FORMAT_MISMATCH");
+assert.doesNotThrow(()=>assertDelimitedBytes(new TextEncoder().encode("PK;name\n1;Liège\n")));
+
 
 console.log(JSON.stringify({ok:true,allowed:ok.length,blocked:blocked.length,urlGuard:true,csvFormulaGuard:true}));
