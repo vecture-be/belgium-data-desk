@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildIndex, inheritCuratedLicences, writeIndex } from "./build-mcp-index.mjs";
+import { buildIndex, inheritCuratedLicences, reviewedCoverage, writeIndex } from "./build-mcp-index.mjs";
 import { handleMcp, idShard, prefixKey, publicOrigin, tokenize, tokenShard, withPrecision, normalizeSearchIntent, historicalQueryHint, mcpTrafficClass } from "../mcp-server.mjs";
 import worker, { makePreviewFile } from "../worker.mjs";
 import { AUTHORITIES, authoritiesFor } from "../public/dataset-authority-v1.mjs";
@@ -151,6 +151,32 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
  assert.deepEqual((await req({query:"special reference",open_licence_only:true})).results.map(x=>x.id),["national:confirmed"]);
  assert.equal((await req({query:"special reference"})).results.find(x=>x.id==="national:conflict").licence_conflict,true);
  fs.rmSync(cdir,{recursive:true,force:true});
+}
+
+// Reviewed ZIP extends district coverage into 2018; the declared catalogue period must remain intact.
+{
+  const cdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-reviewed-coverage-"));
+  try{
+    const manifest=JSON.parse(fs.readFileSync(new URL("../public/structured-data/property-counts/manifest.json",import.meta.url),"utf8"));
+    const coverage=reviewedCoverage(manifest);
+    const district="national:NodeID674",national="national:NodeID671";
+    const mk=(id,title)=>({id,title,provider:"Statbel",dataKind:"dataset",topic:"economy",license:"CC BY",tier:"ready",
+      temporal:{start:"1973-01-01",end:"2017-12-31"},distributions:[d("ZIP","https://statbel.example/"+id+".zip")]});
+    const b=buildIndex([mk(district,"Sales of real estate by district"),mk(national,"Sales of real estate Belgium")],{observedCoverage:coverage});
+    writeIndex(path.join(cdir,"mcp"),b,{records:2,ranges:b.ranges});
+    const ce={ASSETS:{fetch:async req=>{const p=path.join(cdir,new URL(req.url).pathname);return fs.existsSync(p)?new Response(fs.readFileSync(p)):new Response("",{status:404})}}};
+    const req=async args=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"search_datasets",arguments:args}})}),ce)).json()).result.structuredContent;
+    for(const query of [district,"sales real estate district"]){
+      const res=await req({query,covers_year:2018});
+      assert.deepEqual(res.results.map(x=>x.id),[district]);
+      assert.deepEqual(res.results[0].covers_years,[1973,2017]);
+      assert.deepEqual(res.results[0].reviewed_distribution_years,{xlsx:[1973,2017],zip:[1973,2018]});
+      assert.match(res.results[0].reviewed_coverage_note,/not a guarantee/);
+      assert.equal((await req({query,covers_year:2019})).results.length,0);
+    }
+    assert.equal((await req({query:national,covers_year:2018})).results.length,0);
+    assert.equal((await req({query:district,covers_year:2017})).results.length,1);
+  }finally{fs.rmSync(cdir,{recursive:true,force:true})}
 }
 
 const s5=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"air quality"}})).body.result.structuredContent;
