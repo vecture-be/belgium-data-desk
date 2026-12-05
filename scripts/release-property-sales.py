@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PILOT = ROOT / "research/pdf-pilots/property-sales"
 PREVIEW = ROOT / "public/historical-data/observations-v1.json"
-VERSION = "2026-12-01.1"
+VERSION = "2026-12-05.2"
 BEF_PER_EUR = 40.3399
 BASE = "https://doc.statbel.fgov.be/publications/S440.A1/S440.A1N_Verkoop_immo_{}.pdf"
 EDITIONS = {  # edition -> (catalogue id, sha256 of the downloaded PDF)
@@ -231,7 +231,7 @@ DATASET = {
         "houses = 'woonhuizen n.e.g.' (workers', employees' and town houses); villas = 'herenhuizen en villa's'; apartments; building_land = 'bouwgronden'. Definitions follow each edition.",
         "Normal sales, public and private, registered through notarial deeds. Prices exclude registration duties and notary costs.",
         "Values up to 1998 are in Belgian francs as printed; from 1999 in euro as printed. 1 EUR = 40.3399 BEF (fixed). Average prices are unadjusted for inflation and for changes in the mix of properties sold.",
-        "Every released value passed three checks: the printed average follows from printed totals, all editions that print the year agree, and BEF and EUR editions agree after conversion. corroborated_by lists other editions printing the same figures.",
+        "For the four transcribed/text-layer categories, the printed average must follow from printed totals; passing editions must agree when multiple are available, and cross-currency checks apply where both BEF and EUR are printed. corroborated_by lists corroborating editions; single-edition observations are possible.",
         "Withheld because the printed average does not follow from the printed totals: houses 1989 and 1992 (1992 printed as 2,188 thousand BEF in two editions; totals and the printed index imply about 2,118) and building land 1986. The 1988 edition repeats the 1987 house average for 1988; the 1995 edition's consistent row is used instead.",
         "1986 and 1997–1998 come from one edition each; later Statbel revisions are not reflected.",
     ],
@@ -267,6 +267,15 @@ def build():
         ]
     data["datasets"]["property_sales"] = dataset
     data["version"] = VERSION
+    data["attribution"] = "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted and field labels translated by Vecture BV; not an official Statbel distribution or endorsement."
+    data["rights_note"] = "Statbel's current archive catalogue and CC BY 4.0 policy are cited as reuse evidence. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text."
+    data["review_note"] = "Mixed extraction methods: selected values transcribed or extracted from PDF text and checked against source pages, plus automatic OCR values released under cross-PDF consensus checks. No independent human review. Unresolved observations are withheld."
+    metadata = {k: data[k] for k in ("version", "status", "review_note", "rights_note", "attribution", "licence", "licence_evidence")}
+    data["dataset_metadata"] = {
+        "inland_navigation": {**metadata, "review_note": "Selected aggregate figures visually checked against original PDF pages by AI-assisted review. No independent human review. Unresolved fields and OCR-only values are excluded; further revisions are possible."},
+        "television_registrations": {**metadata, "review_note": "Selected aggregate figures visually checked against original PDF pages by AI-assisted review. No independent human review. Unresolved fields and OCR-only values are excluded; further revisions are possible."},
+        "property_sales": {**metadata, "review_note": "Mixed national property series: houses, villas, apartments and building land are transcribed or text-layer extracted and checked; five additional categories use automatic extraction without hand transcription, requiring at least two agreeing PDFs and row arithmetic checks. No independent human review. See each row's method and agreeing_pdfs; single-edition observations are possible in the first four categories."},
+    }
     return data, report
 
 
