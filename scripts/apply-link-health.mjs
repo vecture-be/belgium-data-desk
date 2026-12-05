@@ -43,24 +43,61 @@ export function loadColumns(files){
   return byUrl;
 }
 
+/** Latest positive format observation per distribution, independent of the
+ * link-check summary. Timeouts and refusals do not establish file format. */
+export function loadFormatEvidence(files){
+  const byUrl=new Map();
+  for(const file of files){
+    if(!file||!fs.existsSync(file))continue;
+    for(const line of fs.readFileSync(file,"utf8").split("\n")){
+      let r;try{r=JSON.parse(line)}catch{continue}
+      const at=r?.checkedAt;if(!r?.url||!Number.isFinite(Date.parse(at)))continue;
+      let mismatch=null;
+      if(invalidTabularProfile(r))mismatch=true;
+      else if(r.full){
+        if(!r.error&&!r.last_error&&r.profile&&!r.profile.error)mismatch=false;
+      }else if(probeIsConclusive(r)){
+        const h=r.ok!==undefined&&"formatMatch" in r?r:interpretProbe(r);
+        if(h.ok&&typeof h.formatMatch==="boolean")mismatch=!h.formatMatch;
+      }
+      if(mismatch===null)continue;
+      const previous=byUrl.get(r.url);
+      if(!previous||Date.parse(at)>Date.parse(previous.at)||(at===previous.at&&mismatch))byUrl.set(r.url,{at,mismatch});
+    }
+  }
+  return byUrl;
+}
+
 /** Adds a compact `probe` summary and an access `tier` to every item that has at least one probed distribution. */
-export function annotateItems(items,byUrl,columnsByUrl=null){
+export function annotateItems(items,byUrl,columnsByUrl=null,formatEvidence=null){
   let annotated=0;
   const health=Object.fromEntries([...byUrl].map(([u,h])=>[u,h]));
+  const tierHealth={...health};
+  for(const [u,e] of formatEvidence||[])if(tierHealth[u]?.ok)tierHealth[u]={...tierHealth[u],formatMatch:!e.mismatch};
   for(const item of items){
     // a publisher that declares no columns: the ones read from its file, marked as observed (the site and get_dataset say so)
-    if((item.fields||[]).some(f=>binaryHeader(f.name||f.label))){delete item.fields;delete item.schemaOrigin;delete item.fieldsFrom}
+    const dists=item.distributions||[],mismatchSet=new Set(item.formatMismatchUrls||[]);
+    for(const d of dists){
+      const evidence=formatEvidence?.get(d.url),probe=byUrl.get(d.url);
+      const mismatch=evidence?evidence.mismatch:probe?.ok&&typeof probe.formatMatch==="boolean"?!probe.formatMatch:null;
+      if(mismatch===true)mismatchSet.add(d.url);else if(mismatch===false)mismatchSet.delete(d.url);
+    }
+    const mismatches=dists.filter(d=>mismatchSet.has(d.url)).map(d=>d.url);
+    if(mismatches.length)item.formatMismatchUrls=mismatches;else delete item.formatMismatchUrls;
+    const observedSource=item.fieldsFrom||item.tabularProfile?.sourceUrl;
+    if((item.fields||[]).some(f=>binaryHeader(f.name||f.label))||
+       (item.schemaOrigin==="observed-file-header"&&mismatchSet.has(observedSource))){
+      delete item.fields;delete item.schemaOrigin;delete item.fieldsFrom;
+    }
     if(columnsByUrl&&!(item.fields||[]).length){
-      const d=(item.distributions||[]).find(d=>columnsByUrl.has(d.url));
+      const d=(item.distributions||[]).find(d=>!mismatchSet.has(d.url)&&columnsByUrl.has(d.url));
       if(d){item.fields=columnsByUrl.get(d.url).map(c=>({name:c.name,label:c.name,type:c.type,description:""}));item.schemaOrigin="observed-file-header";item.fieldsFrom=d.url}
     }
     const probed=(item.distributions||[]).filter(d=>byUrl.has(d.url));
-    const mismatches=probed.filter(d=>byUrl.get(d.url).ok&&byUrl.get(d.url).formatMatch===false).map(d=>d.url);
-    if(mismatches.length)item.formatMismatchUrls=mismatches;else if(probed.length)delete item.formatMismatchUrls;
-    if(!probed.length){delete item.probe;item.tier=accessTier(item,{});continue}
+    if(!probed.length){delete item.probe;item.tier=accessTier(item,tierHealth);continue}
     const hs=probed.map(d=>byUrl.get(d.url));
     item.probe={at:hs.map(h=>h.at).sort().pop()||"",n:hs.length,ok:hs.filter(h=>h.ok).length,mm:hs.filter(h=>h.ok&&h.formatMatch===false).length,cors:hs.filter(h=>h.cors).length};
-    item.tier=accessTier(item,health);
+    item.tier=accessTier(item,tierHealth);
     // event streams: did each declared LDES endpoint answer as a stream (LDES/TREE vocabulary), answer otherwise, or not at all?
     const streams=probed.filter(d=>d.format==="LDES").map(d=>{const h=byUrl.get(d.url);
       return{url:d.url,at:h.at,result:h.ok?(h.formatMatch?"stream":"not_a_stream"):"unreachable",...(h.status?{status:h.status}:{}),...(h.error?{error:h.error}:{})}});
@@ -75,7 +112,8 @@ function main(){
   const args=process.argv.slice(2),i=args.indexOf("--probe");
   const file=path.resolve(i>=0?args[i+1]:path.join(__dirname,"../.cache/link-probe.jsonl"));
   const {byUrl,at}=loadProbes(file);
-  const columns=loadColumns([file,path.join(path.dirname(file),"full-check.jsonl")]);
+  const files=[file,path.join(path.dirname(file),"full-check.jsonl")];
+  const columns=loadColumns(files),formatEvidence=loadFormatEvidence(files);
   if(!byUrl.size)console.log("[link-health] no probe file at "+file+"; only grouping copies of portal datasets");
   const manifestPath=path.join(pub,"catalogue-manifest.json"),manifest=fs.existsSync(manifestPath)?JSON.parse(fs.readFileSync(manifestPath,"utf8")):{files:{}};
   let total=0;
@@ -84,7 +122,7 @@ function main(){
   const index=fs.existsSync(indexPath)?JSON.parse(fs.readFileSync(indexPath,"utf8")):null;
   const pages=(index?.chunks||[]).map(c=>({c,fp:path.join(pub,c.file),page:JSON.parse(fs.readFileSync(path.join(pub,c.file),"utf8"))}));
   const hv=fs.existsSync(hvPath)?JSON.parse(fs.readFileSync(hvPath,"utf8")):null;
-  if(byUrl.size){for(const p of pages)total+=annotateItems(p.page.items||[],byUrl,columns);if(hv)total+=annotateItems(hv.items||[],byUrl,columns)}
+  if(byUrl.size||formatEvidence.size){for(const p of pages)total+=annotateItems(p.page.items||[],byUrl,columns,formatEvidence);if(hv)total+=annotateItems(hv.items||[],byUrl,columns,formatEvidence)}
   const grouped=groupPortalCopies([...pages.flatMap(p=>p.page.items||[]),...(hv?.items||[])]);
   for(const {c,fp,page} of pages){const body=JSON.stringify(page)+"\n";fs.writeFileSync(fp,body);c.bytes=Buffer.byteLength(body);c.sha256=sha(body)}
   if(index){

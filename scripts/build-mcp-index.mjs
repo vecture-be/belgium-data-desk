@@ -12,7 +12,7 @@ import { mergeDiscoveredAssets } from "../public/dataset-discovery-v1.mjs";
 import { SCOPES, enviOverride, scopeCounts, scopeOf, TOPIC_LABELS, topicOf } from "../public/dataset-taxonomy-v1.mjs";
 import { canonicalPublisher, cityGeography, cleanFrequency, cleanPeriod, cutText, groupPortalCopies, htmlToText, httpsLink, unifyPublisherNames, validUpdated } from "./metadata-clean.mjs";
 import { normalizeLicense } from "../public/dataset-licence-v1.mjs";
-import { annotateItems, loadProbes } from "./apply-link-health.mjs";
+import { annotateItems, loadProbes, loadFormatEvidence } from "./apply-link-health.mjs";
 import { inferPublishers } from "./national-dcat.mjs";
 import { AUTHORITIES } from "../public/dataset-authority-v1.mjs";
 import { distributionKind } from "./distribution-kind.mjs";
@@ -274,9 +274,12 @@ async function main(){
   const curated=await loadCuratedItems();
   // the weekly link check covers hand-reviewed links too (scripts/probe-links.mjs); a probe never demotes them except to "broken"
   const probeFile=path.resolve(pub,"../.cache/link-probe.jsonl");
-  if(fs.existsSync(probeFile)){
-    const {byUrl}=loadProbes(probeFile);
-    for(const it of curated){const was=it.tier;annotateItems([it],byUrl);if(it.tier!=="broken"&&it.tier!=="ready")it.tier=was}
+  const fullFile=path.resolve(pub,"../.cache/full-check.jsonl");
+  if(fs.existsSync(probeFile)||fs.existsSync(fullFile)){
+    const {byUrl}=loadProbes(probeFile),formatEvidence=loadFormatEvidence([probeFile,fullFile]);
+    const before=new Map(curated.map(it=>[it.id,it.tier]));
+    annotateItems(curated,byUrl,null,formatEvidence);
+    for(const it of curated)if(it.tier!=="broken"&&it.tier!=="ready"&&!it.formatMismatchUrls?.length)it.tier=before.get(it.id);
   }
   items.push(...curated);
   // one spelling per publisher across all sources (national, portals, curated)
