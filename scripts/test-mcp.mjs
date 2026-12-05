@@ -262,6 +262,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"curated:kbo-open-full-active",title:"Complete active-entity Open Data file",provider:"FPS Economy",dataKind:"dataset",topic:"economy",curated:true,tier:"download",distributions:[]},
     {id:"national:indicator-poverty",title:"Child poverty (i02)",provider:"Federal Planning Bureau",dataKind:"dataset",topic:"economy",tier:"download",distributions:[]},
     {id:"curated:opgroeien-childcare-capacity-2026",title:"Childcare places and locations",provider:"Opgroeien",dataKind:"dataset",topic:"education",curated:true,tier:"download",distributions:[]},
+    {id:"national:NodeID674",title:"Sales of real estate by district according to the nature of the property in the land register",provider:"Statbel",dataKind:"dataset",topic:"economy",license:"CC BY",tier:"ready",distributions:[d("XLSX","https://statbel.example/property.xlsx")]},
     {id:"national:NodeID4027",title:"Monthly evolution of bankruptcies according to NACE",provider:"Statbel",dataKind:"dataset",topic:"economy",license:"CC BY",tier:"ready",distributions:[]},
     {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
@@ -283,6 +284,16 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(answer.results[0].id,"national:NodeID4027",query);
     assert.equal(answer.results[0].authoritative_source,true);
   }
+  for(const query of ["national:NodeID674","Sales of real estate by district according to the nature of the property in the land register"]){
+    const structured=(await call("search_datasets",{query,limit:1})).structuredContent;
+    assert.equal(structured.results[0].id,"national:NodeID674");
+    assert.equal(structured.results[0].structured_query.name,"query_structured_dataset");
+    assert.equal(structured.related_tool.name,"query_structured_dataset");
+  }
+  const structuredPreview=(await call("preview_dataset",{id:"national:NodeID674"})).structuredContent;
+  assert.match(structuredPreview.error,/query_structured_dataset/);
+  assert.equal(structuredPreview.related_tool.name,"query_structured_dataset");
+  assert.equal((await call("search_datasets",{query:"national:NodeID674",topic:"population"})).structuredContent.related_tool,undefined);
   const filteredKbo=(await call("search_datasets",{query:"banque carrefour des entreprises",open_licence_only:true})).structuredContent;
   assert.ok(!filteredKbo.results.some(x=>x.id==="curated:kbo-open-full-active"));
   assert.equal(filteredKbo.guidance.excluded_sources[0].id,"curated:kbo-open-full-active");
