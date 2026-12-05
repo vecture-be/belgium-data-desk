@@ -37,6 +37,14 @@ for(const [key,meta] of Object.entries(m.areas)){
 assert.deepEqual(levelCounts,{country:1,district:43,municipality:564,province:10,region:3});
 assert.equal(count,331696);assert.equal(months.size,262);
 for(const a of m.anchors)assert.equal(months.get(a.month),a.expected);
+const official=JSON.parse(fs.readFileSync(new URL("../research/bankruptcy/official-regional-anchors-v1.json",import.meta.url),"utf8"));
+assert.equal(official.months.length,13);
+const regionTotals=new Map(allRows.filter(r=>r[1]==="region"&&r[3]==="ALL").map(r=>[r[0]+":"+r[2],r[4]]));
+for(const [area,series] of Object.entries(official.regions)){
+  assert.equal(series.length,13);
+  for(let i=0;i<series.length;i++)assert.equal(regionTotals.get(official.months[i]+":"+area),series[i],"regional official anchor "+area+" "+official.months[i]);
+}
+
 assert.deepEqual(fs.readdirSync(root).sort(),[...files.keys(),"manifest.json"].sort());
 // Rebuild the exact original aggregate artifact, including ordering and full measures.
 allRows.sort((a,b)=>{for(let i=0;i<4;i++){if(a[i]<b[i])return -1;if(a[i]>b[i])return 1}return 0});
@@ -58,4 +66,4 @@ await assert.rejects(decodeBankruptcyArea(payload,{...meta,sha256:"0".repeat(64)
 await assert.rejects(decodeBankruptcyArea(payload,{...meta,raw_bytes:2},261),/size/);
 await assert.rejects(decodeBankruptcyArea("x".repeat(150000),meta,261),/bounds/);
 const ev=await bankruptcyEvidence(assets,"national:NodeID4027");assert.equal(ev.source_facts,204488);assert.equal(ev.geography_identifiers,621);
-console.log("Bankruptcy snapshot: every aggregate reconstructed byte-for-byte; 621 geography IDs, 331696 aggregates, 13 independent anchors, strict input and decompression bounds.");
+console.log("Bankruptcy snapshot: every aggregate reconstructed byte-for-byte; 621 geography IDs, 331696 aggregates, 52 independent national/regional anchors, strict input and decompression bounds.");
