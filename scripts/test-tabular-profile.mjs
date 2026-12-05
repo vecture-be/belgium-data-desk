@@ -50,6 +50,12 @@ assert.equal(exact.rowCountKind,"exact");
 assert.deepEqual(exact.fields.map(x=>x.name),["operator_id","name","pap_code"]);
 assert.equal(exact.previewRows.length,3);
 assert.equal(exact.delimiter,"semicolon");
+const {binaryPayloadKind}=await import("./tabular-profile.mjs");
+for(const [bytes,kind] of [[Buffer.from([80,75,3,4,0]),"ZIP/XLSX"],[Buffer.from("%PDF-1.7"),"PDF"],[Buffer.from("PAR1"),"Parquet"],[Buffer.from([0,2,3]),"binary/control-byte content"]])assert.equal(binaryPayloadKind(bytes),kind);
+assert.equal(binaryPayloadKind(Buffer.concat([Buffer.from([255,254]),Buffer.from("a;b\n1;2\n","utf16le")])),null);
+assert.equal(binaryPayloadKind(Buffer.from("PK;name\n1;Liège\n")),null);
+await assert.rejects(profileDelimitedDistribution({format:"CSV",url:"https://example.org/binary.csv"},{fetchImpl:async()=>new Response(new ReadableStream({start(c){c.enqueue(Uint8Array.from([80]));c.enqueue(Uint8Array.from([75,3,4,0]));c.close()}}),{headers:{"content-type":"text/csv"}})}),/non-delimited payload: ZIP\/XLSX/);
+
 
 const redirected=await profileDelimitedDistribution({format:"CSV",url:"https://example.org/redirect.csv"},{fetchImpl:mockFetch,maxBytes:1024*1024});
 assert.equal(redirected.rowCount,3);
