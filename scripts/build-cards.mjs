@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCard } from "./dataset-card.mjs";
-import { pickTabularDistribution } from "./tabular-profile.mjs";
+import { pickTabularDistribution, invalidTabularProfile } from "./tabular-profile.mjs";
 import { idShard } from "../mcp-server.mjs";
 import { buildScorecards } from "./health.mjs";
 import { facetsOf } from "./build-mcp-index.mjs";
@@ -24,6 +24,7 @@ export function loadProfiles(file){
     let r;try{r=JSON.parse(line)}catch{continue}
     // A successfully parsed header-only file is a real zero-row observation.
     // Keep only exact empty profiles: zero rows in a partial sample proves nothing.
+    if(r?.url&&invalidTabularProfile(r)){byUrl.delete(r.url);continue}
     if(r?.url&&r.profile&&!r.profile.error&&(r.profile.rows>0||(r.profile.rows===0&&r.profile.rows_exact===true)))byUrl.set(r.url,r);
   }
   return byUrl;
@@ -103,7 +104,7 @@ function backfillIndex(cards){
 /** Whole-file profiles win over the probe's partial read of the same URL. */
 export function mergeFull(probe,full){
   const out=new Map(probe);
-  for(const [url,r] of full)if(r.profile?.rows_exact)out.set(url,r);
+  for(const [url,r] of full)if(invalidTabularProfile(r))out.delete(url);else if(r.profile?.rows_exact)out.set(url,r);
   return out;
 }
 
