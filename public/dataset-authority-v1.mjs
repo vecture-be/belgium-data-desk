@@ -182,6 +182,7 @@ export const AUTHORITIES=[
   {
     need:"childcare",
     when:[["childcare","kinderopvang","creche","creches","opvang","daycare"]],
+    completeTerms:true,
     ids:["curated:opgroeien-childcare-capacity-2026","curated:opgroeien-childcare-coverage-2026"],
     why:"Agentschap Opgroeien licenses childcare in Flanders and publishes capacity and coverage per municipality.",
     caveat:"Covers Flanders and Dutch-speaking Brussels; ONE publishes for French-speaking Wallonia and Brussels."
@@ -206,7 +207,7 @@ export function authoritiesFor(queryWords,{max=1}={}){
     if((a.unless||[]).some(u=>words.some(w=>close(w,u))))continue;
     const used=new Set();let ok=true;
     for(const group of a.when){
-      const w=words.find(x=>!used.has(x)&&group.some(g=>!g.includes(" ")&&close(x,g)));
+      const w=words.find(x=>!used.has(x)&&group.some(g=>!g.includes(" ")&&(a.completeTerms?(x===g||(g.length>=5&&x.startsWith(g))):close(x,g))));
       if(!w){ok=false;break}
       used.add(w);
     }

@@ -294,6 +294,13 @@ export async function searchDatasets(reader,args){
     scored.push({d,idx,exactTitle,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
   }
   scored.sort((x,y)=>Number(y.exactTitle)-Number(x.exactTitle)||y.score-x.score);
+  // A complete, normalized title is stronger evidence of the user's target than
+  // a broad authority rule. Avoid substituting a generic source for a named
+  // dataset (e.g. "Child poverty (i02)" must not become childcare capacity).
+  const normalizedTitle=tokenize(intentQuery,{cap:40}).join(" ");
+  const exactPinned=pinned.some(d=>tokenize(d.t,{cap:40}).join(" ")===normalizedTitle);
+  const exactRecord=scored.some(s=>s.exactTitle);
+  if(exactRecord&&!exactPinned){pinned.length=0;excluded.length=0}
   const results=[...pinned.map(d=>({...summary(d),authoritative_source:true,match_basis:"authoritative_curated"})),...collapseCollections(scored)].slice(0,limit);
   const live=ROUTING.find(([re])=>tokens.some(t=>re.test(t)));
   // A query word that no returned record matches (e.g. "batteries" in "solar panels photovoltaic batteries") is named, so the caller
