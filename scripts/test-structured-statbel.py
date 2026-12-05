@@ -13,6 +13,10 @@ spec.loader.exec_module(pilot)
 reconcile_spec = importlib.util.spec_from_file_location("reconcile", Path(__file__).with_name("reconcile-statbel-property.py"))
 reconcile = importlib.util.module_from_spec(reconcile_spec)
 reconcile_spec.loader.exec_module(reconcile)
+normalize_spec = importlib.util.spec_from_file_location("normalize", Path(__file__).with_name("normalize-structured-statbel.py"))
+normalize = importlib.util.module_from_spec(normalize_spec)
+normalize_spec.loader.exec_module(normalize)
+
 
 
 
@@ -93,6 +97,58 @@ class TestStructuredInspection(unittest.TestCase):
             areas["63000"], areas["64000"] = areas["64000"], areas["63000"]
             result = reconcile.validate_district_labels(file, "data.txt", areas)
             self.assertEqual(result["different"], 2)
+
+    def test_normalize_xlsx_and_zip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            xlsx, zpath = root / "table.xlsx", root / "table.zip"
+            header = ("code", "label", "count", "mean")
+            wb = Workbook()
+            ws = wb.active
+            ws.title = "Data"
+            ws.append(header)
+            ws.append(["01000", "Liège|Belgique", 3, 10.123456789])
+            ws.append(["02000", "Two\nlines", 7, None])
+            ws.cell(50, 80).number_format = "0.00"  # formatting is not a record
+            wb.save(xlsx)
+            wb.close()
+            with zipfile.ZipFile(zpath, "w") as z:
+                z.writestr("data.txt", 'code|label|count|mean\n01000|"Liège|Belgique"|3|10.123457\n02000|"Two\nlines"|7|\n')
+            h, left, stats = normalize.table(normalize.xlsx_rows(xlsx, "Data"), header, ("code",), padded=True)
+            _, right, _ = normalize.table(normalize.zip_rows(zpath, "data.txt", "utf-8", "|"), header, ("code",))
+            self.assertEqual(len(left), 2)
+            self.assertEqual(left[("01000",)][0], "01000")
+            self.assertEqual(right[("02000",)][1], "Two\nlines")
+            self.assertGreater(stats["blank_records_skipped"], 0)
+            report = normalize.compare_tables(h, left, right, {"count","mean"}, {"count"})
+            self.assertEqual((report["exact_rows"], report["rounding_only_rows"], report["different_rows"]), (1, 1, 0))
+            right[("01000",)][2] = "4"
+            report = normalize.compare_tables(h, left, right, {"count","mean"}, {"count"})
+            self.assertEqual(report["different_rows"], 1)
+            out = root / "normalized.csv"
+            normalize.write_csv(out, h, left)
+            self.assertIn("01000", out.read_text())
+
+    def test_normalize_rejects_bad_schema_key_formula(self):
+        header = ("key", "value")
+        for rows, error in [
+            ([["key","key"], ["a","1"]], "header"),
+            ([list(header), ["a","1"], ["a","2"]], "duplicate"),
+            ([list(header), ["a"]], "ragged"),
+            ([list(header), ["a","1","unexpected"]], "outside"),
+        ]:
+            with self.assertRaisesRegex(ValueError, error):
+                normalize.table(rows, header, ("key",), padded=error=="outside")
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "formula.xlsx"
+            wb = Workbook()
+            ws = wb.active
+            ws.append(header)
+            ws.append(["a", "=1+2"])
+            wb.save(file)
+            wb.close()
+            with self.assertRaisesRegex(ValueError, "formula"):
+                list(normalize.xlsx_rows(file, ws.title))
 
     def test_approved_host(self):
         self.assertTrue(pilot.approved("https://statbel.fgov.be/file.zip"))

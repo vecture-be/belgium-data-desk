@@ -5,6 +5,7 @@ on:
       - 'scripts/inspect-structured-statbel.py'
       - 'scripts/test-structured-statbel.py'
       - 'scripts/reconcile-statbel-property.py'
+      - 'scripts/normalize-structured-statbel.py'
       - '.github/workflows/structured-statbel-pilot.yml'
       - 'public/historical-data/observations*.json'
   schedule:
@@ -27,10 +28,15 @@ jobs:
         run: python scripts/inspect-structured-statbel.py --out .cache/structured-statbel/report.json
       - name: Reconcile historical transaction counts and geographic identities
         run: python scripts/reconcile-statbel-property.py --out .cache/structured-statbel/reconciliation.json
+      - name: Normalize complete structured tables and compare source editions
+        run: python scripts/normalize-structured-statbel.py --out .cache/structured-statbel/normalized
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: structured-statbel-review
-          path: .cache/structured-statbel/*.json
+          path: |
+            .cache/structured-statbel/*.json
+            .cache/structured-statbel/normalized/*.json
+            .cache/structured-statbel/normalized/*.csv
           retention-days: 14
           if-no-files-found: warn
