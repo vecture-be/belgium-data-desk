@@ -7,7 +7,7 @@ import { AUTHORITIES, authoritiesFor } from "./public/dataset-authority-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
-import { structuredEvidence } from "./tools/query-structured-dataset.mjs";
+import { structuredEvidence, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
 import { toMcpTool } from "./lib/tool-contract.mjs";
 import { ISSUE_IDS, LANGS, contactPublisher } from "./contact.mjs";
 import { feedbackConfig, reportDataIssue } from "./feedback.mjs";
@@ -175,10 +175,11 @@ const TRUST_NOTE="Evidence, not correctness: tier 'ready' means a file link answ
 const SCOPE_OF_KIND={"map-service":"maps",publication:"publications",research:"research","metadata-only":"metadata"};
 const isOpen=doc=>!doc.lc&&(doc.lf==="open"||doc.lf==="open-sharealike");
 const NOT_DECLARED="not declared by the publisher";
+const structuredHint=id=>STRUCTURED_IDS.includes(id)?{name:"query_structured_dataset",why:"Reviewed historical transaction counts are directly queryable by explicit XLSX/ZIP edition. Use get_dataset for observed coverage and source comparison."}:null;
 const summary=d=>({id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,
   ...(d.ld?{latest_data:d.ld}:{}),...(d.dg?{disagreements:d.dg,disagreements_note:"Data checks to review: "+d.dg+(d.dg>1?" points":" point")+"; get_dataset lists them."}:{}),
   ...(d.y?{covers_years:d.y,...(d.ym?{covers_years_from:"read from the file"}:{})}:{}),...(d.lg?{languages:d.lg}:{}),...(d.ar?{access_rights:d.ar}:{}),
-  hand_reviewed:!!d.c,landing_page:d.w||null,snippet:d.s||""});
+  ...(structuredHint(d.id)?{structured_query:structuredHint(d.id)}:{}),hand_reviewed:!!d.c,landing_page:d.w||null,snippet:d.s||""});
 /** Search filters on the period a record covers and its language. Records that declare neither are left out when the filter is set. */
 export const coversYear=(d,year)=>!year||(Array.isArray(d?.y)&&d.y[0]<=year&&year<=d.y[1]);
 export const inLanguage=(d,lang)=>!lang||(d?.lg||[]).includes(lang);
@@ -219,6 +220,7 @@ export async function searchDatasets(reader,args){
     const d=rec.d,reasons=filterReasons(d);
     if(scope!=="all"&&scope!==(SCOPE_OF_KIND[d.k]||"datasets"))reasons.push("outside requested scope");
     return{query:q,scope,candidates_considered:1,results:reasons.length?[]:[{...summary(d),match_basis:"exact_id"}],
+      ...(!reasons.length&&structuredHint(d.id)?{related_tool:structuredHint(d.id)}:{}),
       ...(reasons.length?{excluded_exact_record:{id:d.id,title:d.t,reasons},lookup_note:"The identifier exists but was excluded by your filters."}:{}),note:TRUST_NOTE};
   }
   if(!tokens.length)return{error:"Query has no searchable words."};
@@ -304,6 +306,7 @@ export async function searchDatasets(reader,args){
   if(exactRecord&&!exactPinned){pinned.length=0;excluded.length=0}
   const results=[...pinned.map(d=>({...summary(d),authoritative_source:true,match_basis:"authoritative_curated"})),...collapseCollections(scored)].slice(0,limit);
   const live=ROUTING.find(([re])=>tokens.some(t=>re.test(t)));
+  const namedStructured=results[0]&&tokenize(results[0].title,{cap:40}).join(" ")===normalizedTitle?structuredHint(results[0].id):null;
   // A query word that no returned record matches (e.g. "batteries" in "solar panels photovoltaic batteries") is named, so the caller
   // does not read the results as covering it. Pinned sources are matched by need, not by word, so only scored results count here.
   const shownIdx=new Set(),shownIds=new Set(results.map(r=>r.id));for(const s of scored)if(shownIds.has(s.d.id))shownIdx.add(s.idx);
@@ -320,7 +323,7 @@ export async function searchDatasets(reader,args){
   const absent=tokens.filter((t,i)=>![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
   return{query:q,scope,candidates_considered:counts.size,
-    ...(live?{related_tool:{name:live[1],why:live[2]}}:{}),
+    ...(namedStructured?{related_tool:namedStructured}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.caveat?{caveat:authority.caveat}:{}),
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
@@ -466,6 +469,7 @@ export async function previewDataset(reader,args,previewFile){
   const base={id:d.id,title:d.t,publisher:d.p,landing_page:x.url||null};
   if(rec.quarantine)return{...base,error:rec.quarantine};
   if(!files.length&&(x.files||[]).some(f=>f.fm))return{...base,error:"No verified CSV/TSV preview is available: a file check detected a format mismatch. Open the publisher landing page for the actual format."};
+  if(!files.length&&structuredHint(d.id))return{...base,error:"No CSV/TSV preview is available. Use query_structured_dataset for reviewed historical transaction counts; choose xlsx, zip or compare explicitly. Use get_dataset for the source coverage.",related_tool:structuredHint(d.id)};
   if(!files.length)return{...base,error:"No previewable CSV/TSV file for this dataset (formats listed: "+((d.f||[]).join(", ")||"none")+"). Open the landing page or the web app link to inspect it.",web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)};
   if(!previewFile)return{...base,error:"File preview is not available on this server."};
   const file=files[0];
