@@ -605,8 +605,8 @@
   "readings": 2,
   "checked_readings": 1,
   "values": {
-   "sales": 67,
-   "proceeds": 74329
+   "sales": 120,
+   "proceeds": 188235
   },
   "sources": [
    {
@@ -635,8 +635,8 @@
   "readings": 2,
   "checked_readings": 1,
   "values": {
-   "sales": 120,
-   "proceeds": 188235
+   "sales": 67,
+   "proceeds": 74329
   },
   "sources": [
    {
@@ -5447,9 +5447,9 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 336,
-   "proceeds": 247351,
-   "area_are": 4776
+   "sales": 1033,
+   "proceeds": 973245,
+   "area_are": 16606
   },
   "sources": [
    {
@@ -5490,9 +5490,9 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 1033,
-   "proceeds": 973245,
-   "area_are": 16606
+   "sales": 336,
+   "proceeds": 247351,
+   "area_are": 4776
   },
   "sources": [
    {
@@ -7669,8 +7669,8 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 539,
-   "proceeds": 1266687
+   "sales": 1462,
+   "proceeds": 3576643
   },
   "sources": [
    {
@@ -7711,8 +7711,8 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 1462,
-   "proceeds": 3576643
+   "sales": 539,
+   "proceeds": 1266687
   },
   "sources": [
    {
@@ -12649,9 +12649,9 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 399,
-   "proceeds": 264710,
-   "area_are": 5825
+   "sales": 1060,
+   "proceeds": 925959,
+   "area_are": 15148
   },
   "sources": [
    {
@@ -12692,9 +12692,9 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 1060,
-   "proceeds": 925959,
-   "area_are": 15148
+   "sales": 399,
+   "proceeds": 264710,
+   "area_are": 5825
   },
   "sources": [
    {
@@ -14996,8 +14996,8 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 595,
-   "proceeds": 1451032
+   "sales": 1611,
+   "proceeds": 4304327
   },
   "sources": [
    {
@@ -15038,8 +15038,8 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 1611,
-   "proceeds": 4304327
+   "sales": 595,
+   "proceeds": 1451032
   },
   "sources": [
    {
@@ -16818,8 +16818,8 @@
   "readings": 2,
   "checked_readings": 1,
   "values": {
-   "sales": 16,
-   "proceeds": 80455
+   "sales": 87,
+   "proceeds": 673315
   },
   "sources": [
    {
@@ -16850,8 +16850,8 @@
   "readings": 2,
   "checked_readings": 1,
   "values": {
-   "sales": 87,
-   "proceeds": 673315
+   "sales": 16,
+   "proceeds": 80455
   },
   "sources": [
    {
@@ -19816,9 +19816,9 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 442,
-   "proceeds": 343008,
-   "area_are": 7082
+   "sales": 1144,
+   "proceeds": 1078640,
+   "area_are": 16059
   },
   "sources": [
    {
@@ -19859,9 +19859,9 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 1144,
-   "proceeds": 1078640,
-   "area_are": 16059
+   "sales": 442,
+   "proceeds": 343008,
+   "area_are": 7082
   },
   "sources": [
    {
@@ -22031,8 +22031,8 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 615,
-   "proceeds": 1595090
+   "sales": 1632,
+   "proceeds": 4612257
   },
   "sources": [
    {
@@ -22073,8 +22073,8 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 1632,
-   "proceeds": 4612257
+   "sales": 615,
+   "proceeds": 1595090
   },
   "sources": [
    {
@@ -25603,8 +25603,8 @@
   "readings": 2,
   "checked_readings": 1,
   "values": {
-   "sales": 81,
-   "proceeds": 254075
+   "sales": 247,
+   "proceeds": 715300
   },
   "sources": [
    {
@@ -25633,8 +25633,8 @@
   "readings": 2,
   "checked_readings": 1,
   "values": {
-   "sales": 247,
-   "proceeds": 715300
+   "sales": 81,
+   "proceeds": 254075
   },
   "sources": [
    {
@@ -27685,9 +27685,9 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 396,
-   "proceeds": 291374,
-   "area_are": 5582
+   "sales": 933,
+   "proceeds": 935070,
+   "area_are": 13069
   },
   "sources": [
    {
@@ -27728,9 +27728,9 @@
   "readings": 2,
   "checked_readings": 2,
   "values": {
-   "sales": 933,
-   "proceeds": 935070,
-   "area_are": 13069
+   "sales": 396,
+   "proceeds": 291374,
+   "area_are": 5582
   },
   "sources": [
    {
@@ -32906,9 +32906,9 @@
   "readings": 2,
   "checked_readings": 1,
   "values": {
-   "sales": 457,
-   "proceeds": 400571,
-   "area_are": 6845
+   "sales": 1009,
+   "proceeds": 1242302,
+   "area_are": 17137
   },
   "sources": [
    {
@@ -32937,9 +32937,9 @@
   "readings": 2,
   "checked_readings": 1,
   "values": {
-   "sales": 1009,
-   "proceeds": 1242302,
-   "area_are": 17137
+   "sales": 457,
+   "proceeds": 400571,
+   "area_are": 6845
   },
   "sources": [
    {
