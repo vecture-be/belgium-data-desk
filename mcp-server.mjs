@@ -329,6 +329,18 @@ async function loadRecord(reader,rawId){
   const [light,detail]=await Promise.all([reader.json("/mcp/d/"+Math.floor(idx/DOC_CHUNK)+".json"),reader.json("/mcp/x/"+Math.floor(idx/DETAIL_CHUNK)+".json")]);
   const d=light?.[idx%DOC_CHUNK],x=detail?.[idx%DETAIL_CHUNK];
   if(!d||!x)return{error:"The record for '"+id.slice(0,80)+"' could not be read from the index; try again shortly."};
+  // Known semantic source mismatch (issue #199): a PFAS record links to ammonia CSVs.
+  // Keep the landing page and publisher metadata discoverable, but never serve those
+  // distributions or their derived columns/cards as PFAS. A corrected source record
+  // with no offending distributions automatically leaves quarantine.
+  const pfasRecord="national:87d9fa1f-59f8-4276-8a98-940f36f189d9";
+  const bad=(id===pfasRecord||d.id===pfasRecord)&&(x.files||[]).some(f=>{
+    try{const u=new URL(f.u);return /(^|\.)vmm\.(?:vlaanderen\.be|be)$/i.test(u.hostname)&&/\/indicator-concentratie-ammoniak\/nh3-/i.test(u.pathname)}catch{return false}
+  });
+  if(bad){
+    const warning="The indexed PFAS record links to ammonia (NH3) files, not PFAS measurements. Distributions, previews and derived file statistics are quarantined pending source correction (issue #199). Consult the publisher's PFAS landing page.";
+    return{d:{...d,tier:"metadata"},x:{...x,files:[],cols:[],cm:0,pr:null,d:[x.d,warning].filter(Boolean).join(" ")},quarantine:warning};
+  }
   return{d,x};
 }
 // Files preview_dataset can read: CSV/TSV distributions that the harvest put in the catalogue relay index.
@@ -374,7 +386,7 @@ function analysisFor(x,origin,id,dialect=null,card=null){
 
 export async function getDataset(reader,args){
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
-  const {d,x}=rec,auth=AUTHORITIES.find(a=>a.ids.includes(d.id)),card=await cardFor(reader,d.id);
+  const {d,x}=rec,auth=AUTHORITIES.find(a=>a.ids.includes(d.id)),card=rec.quarantine?null:await cardFor(reader,d.id);
   const canPreview=previewable(x).length>0,cols=x.cols?.length?x.cols:(card?.columns||[]).map(c=>c.name).filter(Boolean);
   // Say why a field is empty, so an empty value is not read as "no columns" or "link broken".
   const fieldNotes={
@@ -408,7 +420,7 @@ export async function getDataset(reader,args){
     ...(analysisFor(x,reader.origin,d.id,null,card)?{analysis:analysisFor(x,reader.origin,d.id,null,card)}:{}),
     ...(auth?{authoritative_source:{need:auth.need,why:auth.why,...(auth.caveat?{caveat:auth.caveat}:{})}}:{}),
     preview_available:canPreview,
-    web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id),
+    ...(rec.quarantine?{data_quality_warning:rec.quarantine}:{web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)}),
     link_check:x.pr?{checked_on:x.pr.at,files_checked:x.pr.n,files_ok:x.pr.ok,format_mismatches:x.pr.mm}:null,field_notes:fieldNotes,
     // LDES endpoints: "stream" = answered with LDES/TREE vocabulary when checked; not a statement about history completeness
     ...(x.sc?{stream_check:x.sc.map(s=>({endpoint:s.url,checked_on:s.at,result:s.result,...(s.status?{http_status:s.status}:{}),...(s.error?{error:s.error}:{})}))}:{}),
@@ -424,6 +436,7 @@ export async function previewDataset(reader,args,previewFile){
   const {d,x}=rec,rows=Math.min(MAX_PREVIEW_ROWS,Math.max(1,Number(args?.rows)||10));
   const files=previewable(x);
   const base={id:d.id,title:d.t,publisher:d.p,landing_page:x.url||null};
+  if(rec.quarantine)return{...base,error:rec.quarantine};
   if(!files.length)return{...base,error:"No previewable CSV/TSV file for this dataset (formats listed: "+((d.f||[]).join(", ")||"none")+"). Open the landing page or the web app link to inspect it.",web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)};
   if(!previewFile)return{...base,error:"File preview is not available on this server."};
   const file=files[0];
