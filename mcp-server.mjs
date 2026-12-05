@@ -430,6 +430,24 @@ export async function getDataset(reader,args){
 
 const cut=s=>{const t=String(s??"");return t.length>MAX_CELL_CHARS?t.slice(0,MAX_CELL_CHARS-1)+"…":t};
 const DELIMITER_NAMES={",":"comma",";":"semicolon","\t":"tab","|":"pipe"};
+/** Compare observed preview evidence with the cached card of the same distribution. */
+export function comparePreviewCard(card,file,rowCount,truncated,latest,latestMonth){
+  if(!card?.file||card.file.url!==file.u)return null;
+  const differences=[];
+  if(!truncated&&card.file.rows_exact&&Number.isInteger(card.file.rows)&&card.file.rows!==rowCount)
+    differences.push({field:"row_count",cached:card.file.rows,live:rowCount,live_scope:"whole file"});
+  const period=card.coverage?.time,col=period?.column,previous=period?.to;
+  if(col&&typeof previous==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(previous)){
+    const day=latest.get(col),month=latestMonth.get(col);
+    if(day&&day>previous)
+      differences.push({field:"latest_reporting_date",column:col,cached:previous,live:day,live_scope:truncated?"rows read":"whole file"});
+    else if(!day&&month&&month>previous.slice(0,7))
+      differences.push({field:"latest_reporting_month",column:col,cached:previous.slice(0,7),live:month,live_scope:truncated?"rows read":"whole file"});
+  }
+  return differences.length?{status:"difference_detected",card_profiled_at:card.profiled_at,differences,
+    note:"The live preview disagrees with the cached card for this distribution. Treat cached statistics as historical; this is row-count/reporting-period evidence, not a content fingerprint comparison."}:null;
+}
+
 /** First rows of a dataset's CSV/TSV file, read through the catalogue relay (only pre-indexed publisher URLs; never a caller-supplied URL). */
 export async function previewDataset(reader,args,previewFile){
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
@@ -451,8 +469,12 @@ export async function previewDataset(reader,args,previewFile){
   let delimiter=detectDelimiter(text,{url:file.u,format:file.f});
   // Latest date per column over every row read (ISO or dd/mm/yyyy, never later than today): files are often refreshed without the
   // catalogue record changing, and a date in the data later than the record's date shows it.
-  const latest=new Map(),today=new Date().toISOString().slice(0,10);
+  const latest=new Map(),latestMonth=new Map(),today=new Date().toISOString().slice(0,10);
   const onRow=(values,headers)=>{for(let i=0;i<values.length&&i<headers.length;i++){const v=String(values[i]??"").trim();
+    // A publisher may report a month rather than a day (e.g. Fluvius peildatum).
+    // Keep that precision separately; never fabricate an observation on the first day.
+    const month=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(v);
+    if(month&&+month[1]>=1900&&v<=today.slice(0,7)&&(!latestMonth.has(headers[i])||latestMonth.get(headers[i])<v))latestMonth.set(headers[i],v);
     const m=/^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/.exec(v)||((m2)=>m2&&[m2[0],m2[3],m2[2],m2[1]])(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s|$)/.exec(v));
     if(!m||+m[1]<1900||+m[2]<1||+m[2]>12||+m[3]<1||+m[3]>31)continue;const iso=m[1]+"-"+m[2]+"-"+m[3],date=new Date(iso+"T00:00:00Z");if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==iso||iso>today)continue;
     if(!latest.has(headers[i])||latest.get(headers[i])<iso)latest.set(headers[i],iso)}};
@@ -467,6 +489,7 @@ export async function previewDataset(reader,args,previewFile){
       text=new TextDecoder(encoding).decode(bytes.subarray(skip));truncated=got.truncated;
       if(truncated){const end=text.lastIndexOf("\n");if(end>0)text=text.slice(0,end)}
       delimiter=detectDelimiter(text,{url:file.u,format:file.f});
+      latest.clear();latestMonth.clear();
       parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow});
     }
   }
@@ -484,11 +507,17 @@ export async function previewDataset(reader,args,previewFile){
   const catalogueDate=d.u||null,daysAfter=newest&&catalogueDate?Math.round((Date.parse(newest[1])-Date.parse(catalogueDate))/864e5):null;
   const freshness=newest?{latest_date_in_rows_read:newest[1],column:newest[0],catalogue_updated:catalogueDate,
     ...(daysAfter>30?{data_newer_than_catalogue_date:true,note:"The file holds dates up to "+newest[1]+" ("+newest[0]+"), later than the catalogue record's date "+catalogueDate+": the dates describe different things and do not establish when the file changed."}:{})}:null;
+  // Compare only like-for-like distributions. A changed row count or a later date
+  // is evidence of disagreement with the cached card, not a byte/content hash.
+  // An equal row count and reporting period do not prove the file is unchanged.
+  const card=await cardFor(reader,d.id).catch(()=>null);
+  const cardComparison=comparePreviewCard(card,file,parsed.rowCount,truncated,latest,latestMonth);
   // Measures only: identifiers, codes, years and flags have no unit.
   const numeric=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).filter((h,i)=>/^(integer|number)$/.test(parsed.types[i]||"")&&!/(^|[_\s-])(id|code|nis|refnis|ins|postcode|zip|jaar|year|annee|indicator|flag|nr|nummer|number)([_\s-]|$)/i.test(String(h).trim()));
   const unitColumns=parsed.headers.filter(h=>/^(unit|units|unit of measure|unit of measurement|unite|unites|unite de mesure|eenheid|eenheden|meeteenheid|masseinheit|uom)$/.test(String(h).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[_-]+/g," ").trim()));
   const out={...base,file:{format:file.f,url:file.u,size_bytes:got.totalBytes||file.s||null},delimiter:DELIMITER_NAMES[delimiter]||delimiter,encoding,
     ...(commaDecimals?{decimal_separator:"comma"}:{}),...(freshness?{freshness}:{}),
+    ...(cardComparison?{card_comparison:cardComparison}:{}),
     ...(unitColumns.length?{unit_columns:unitColumns,units:"The file contains possible unit-of-measure columns ("+unitColumns.join(", ")+"). Check their values for each measure and row before comparing or aggregating; do not assume a uniform unit."}:numeric.length?{units:"No dedicated unit-of-measure column was recognized. Numeric columns ("+numeric.slice(0,6).join(", ")+(numeric.length>6?", ...":"")+") may have units in their column names, data values or publisher metadata; if none is stated, say the unit is not declared rather than guessing."}:{}),
     columns:cols.map((h,i)=>({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
     rows:sample,rows_read:parsed.rowCount,whole_file_read:!truncated,
