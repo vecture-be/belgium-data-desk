@@ -393,6 +393,15 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     const b=buildIndex([{...base,id,title:"Concentratie PFAS",officialUrl:"https://vmm.vlaanderen.be/pfas"},{...base,id:ammonia,title:"Concentratie ammoniak"}]);
     writeIndex(path.join(qdir,"mcp"),b,{records:2,ranges:b.ranges});
     const call=mcpCall(dirEnv(qdir),{previewFile:async()=>{throw new Error("quarantined file must not be fetched")}});
+    const light=b.docs.find(x=>x.id===id),detail=b.details[b.docs.indexOf(light)];
+    assert.equal(light.tier,"metadata");assert.match(light.qw,/ammonia/);
+    assert.deepEqual(light.f,[]);assert.deepEqual(detail.files,[]);assert.deepEqual(detail.cols,[]);
+    for(const query of [id,"Concentratie PFAS"]){
+      const res=(await call("search_datasets",{query})).structuredContent;
+      const found=res.results.find(x=>x.id===id);
+      assert.equal(found.access_tier,"metadata");assert.match(found.data_quality_warning,/ammonia/);
+      assert.deepEqual(found.formats,[]);
+    }
     const q=(await call("get_dataset",{id})).structuredContent;
     assert.match(q.data_quality_warning,/ammonia/);
     assert.deepEqual(q.files,[]);assert.deepEqual(q.columns,[]);assert.equal(q.card,undefined);
@@ -401,6 +410,20 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.match((await call("preview_dataset",{id})).structuredContent.error,/quarantined/);
     const control=(await call("get_dataset",{id:ammonia})).structuredContent;
     assert.equal(control.data_quality_warning,undefined);assert.equal(control.files[0].url,bad);
+    const controlSearch=(await call("search_datasets",{query:ammonia})).structuredContent.results[0];
+    assert.equal(controlSearch.access_tier,"ready");assert.equal(controlSearch.data_quality_warning,undefined);
+    // Corrected publisher distribution must not remain quarantined.
+    const corrected="https://vmm.vlaanderen.be/pfas/measurements.csv";
+    const fixed=buildIndex([{...base,id,title:"Concentratie PFAS",distributions:[d("CSV",corrected)]}]);
+    assert.equal(fixed.docs[0].tier,"ready");assert.equal(fixed.docs[0].qw,undefined);
+    assert.equal(fixed.details[0].files[0].u,corrected);
+    // A pre-fix index is still safe when opened by ID.
+    const legacy={...b,docs:b.docs.map(x=>x.id===id?{...x,qw:undefined,tier:"ready",f:["CSV"]}:x),
+      details:b.details.map((x,i)=>b.docs[i].id===id?{...x,files:[{u:bad,f:"CSV"}],cols:["NH3"]}:x)};
+    writeIndex(path.join(qdir,"mcp"),legacy,{records:2,ranges:b.ranges});
+    const oldCall=mcpCall(dirEnv(qdir));
+    const old=(await oldCall("get_dataset",{id})).structuredContent;
+    assert.match(old.data_quality_warning,/ammonia/);assert.deepEqual(old.files,[]);
     fs.rmSync(qdir,{recursive:true,force:true});
   }
   // preview_dataset through the real worker preview path: catalogue relay id only, Belgian CSV dialect, bounded read
