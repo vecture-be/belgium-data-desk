@@ -26,6 +26,8 @@ reconcile=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reconcile)
 audit=reconcile.audit
 VIEW="https://bestat.statbel.fgov.be/bestat/api/views/36413eae-d40f-428d-9e7b-dac64f38a39e/result/JSON"
+JOBS_VIEW="https://bestat.statbel.fgov.be/bestat/api/views/43e0ab32-28b0-4aa0-8a9a-b34ea766f509/result/JSON"
+JOB_FIELDS=("Losses of full-time jobs","Losses of part-time jobs","Job losses of salaried employers","Total job losses")
 LOCK=ROOT/"research/bankruptcy/source-lock-v1.json"
 SNAPSHOT=ROOT/"public/structured-data/bankruptcy"
 AREAS={None:("country","01000"),"Flanders region":("region","02000"),
@@ -77,17 +79,71 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         raise ValueError("independent view redirect rejected")
 
-def fetch_view():
+def parse_jobs_view(payload):
+    rows=payload.get("facts") if isinstance(payload,dict) else None
+    if not isinstance(rows,list) or len(rows)!=13:
+        raise ValueError("job-loss view must contain 13 monthly facts")
+    values={}
+    for row in rows:
+        if not isinstance(row,dict) or set(row)!={"Year","Month",*JOB_FIELDS}:
+            raise ValueError("unexpected job-loss schema")
+        label=row["Month"]
+        parts=label.split(" ") if isinstance(label,str) else []
+        if len(parts)!=2 or parts[0] not in MONTHS or parts[1]!=row["Year"] or not re.fullmatch(r"\d{4}",parts[1]):
+            raise ValueError("invalid job-loss reference month")
+        ym=f"{parts[1]}-{MONTHS[parts[0]]:02d}"
+        v=[row[k] for k in JOB_FIELDS]
+        if any(type(x) not in (int,float) or not 0<=x<=2**53-1 or int(x)!=x for x in v):
+            raise ValueError("invalid job-loss counts")
+        if sum(v[:3])!=v[3] or ym in values:
+            raise ValueError("inconsistent or duplicate job-loss fact")
+        values[ym]=list(map(int,v))
+    months=sorted(values)
+    if [month_index(m) for m in months]!=list(range(month_index(months[0]),month_index(months[0])+13)):
+        raise ValueError("job-loss view must cover 13 contiguous months")
+    return values,months[-1]
+
+def fetch_json(url):
+    if url not in (VIEW,JOBS_VIEW):
+        raise ValueError("unapproved independent view")
     opener=urllib.request.build_opener(NoRedirect())
-    req=urllib.request.Request(VIEW,headers={"Accept":"application/json","User-Agent":"Belgium-Data-Desk-QA/1.0 (+https://data.vecture.be)","Cache-Control":"no-cache"})
+    req=urllib.request.Request(url,headers={"Accept":"application/json","User-Agent":"Belgium-Data-Desk-QA/1.0 (+https://data.vecture.be)","Cache-Control":"no-cache"})
     with opener.open(req,timeout=30) as resp:
-        if resp.geturl()!=VIEW:
+        if resp.geturl()!=url:
             raise ValueError("unexpected independent view URL")
         raw=resp.read(MAX_VIEW_BYTES+1)
     if len(raw)>MAX_VIEW_BYTES:
         raise ValueError("independent view size cap exceeded")
-    values,latest=parse_view(json.loads(raw))
-    return values,latest,hashlib.sha256(raw).hexdigest()
+    return json.loads(raw),hashlib.sha256(raw).hexdigest()
+
+def fetch_view():
+    data,digest=fetch_json(VIEW)
+    values,latest=parse_view(data)
+    return values,latest,digest
+
+def fetch_jobs_view():
+    data,digest=fetch_json(JOBS_VIEW)
+    values,latest=parse_jobs_view(data)
+    return values,latest,digest
+
+def validate_job_anchors(totals,anchors,latest):
+    last=max(k[0] for k in totals)
+    if last!=latest:
+        return {"status":"vintage_mismatch","file_latest":last,"view_latest":latest,"matches":0,"checks":[]}
+    checks=[]
+    for ym,expected in sorted(anchors.items()):
+        observed=totals.get((ym,"country","01000","ALL"),[None]*5)[1:]
+        for field,e,o in zip(JOB_FIELDS,expected,observed):
+            checks.append({"month":ym,"measure":field,"expected":e,"observed":o,"matches":e==o})
+    n=sum(x["matches"] for x in checks)
+    return {"status":"matched" if len(checks)==52 and n==52 else "anchor_mismatch","file_latest":last,"view_latest":latest,"matches":n,"checks":checks}
+
+def validate_release(totals,anchors,latest,jobs,job_latest):
+    counts=validate_anchors(totals,anchors,latest)
+    losses=validate_job_anchors(totals,jobs,job_latest)
+    status="matched" if counts["status"]==losses["status"]=="matched" else "vintage_mismatch" if "vintage_mismatch" in (counts["status"],losses["status"]) else "anchor_mismatch"
+    return {"status":status,"matches":counts["matches"]+losses["matches"],"bankruptcies":counts,"job_losses":losses}
+
 
 def old_totals(snapshot,lock):
     m=json.loads((snapshot/"manifest.json").read_bytes())
@@ -170,9 +226,11 @@ def monitor(lock,snapshot):
             paths[kind]=path
         anchors,latest,sha=fetch_view()
         report["independent_view"]={"url":VIEW,"latest_month":latest,"sha256":sha}
+        jobs,job_latest,job_sha=fetch_jobs_view()
+        report["independent_job_loss_view"]={"url":JOBS_VIEW,"latest_month":job_latest,"sha256":job_sha}
         old=old_totals(snapshot,lock)
         if not any(s["changed"] for s in report["sources"].values()):
-            report["validation"]=validate_anchors(old,anchors,latest)
+            report["validation"]=validate_release(old,anchors,latest,jobs,job_latest)
             report["status"]="unchanged_verified" if report["validation"]["status"]=="matched" else report["validation"]["status"]
             return report
         x,xt,xs=read_source("xlsx",paths["xlsx"])
@@ -183,7 +241,7 @@ def monitor(lock,snapshot):
         if any(comparison[k] for k in ("xlsx_only","zip_only","different_measure_rows")) or xt!=zt or xs["worker_component_differences"] or zs["worker_component_differences"]:
             report["status"]="edition_mismatch"
             return report
-        report["validation"]=validate_anchors(xt,anchors,latest)
+        report["validation"]=validate_release(xt,anchors,latest,jobs,job_latest)
         report["changes"]=diff_totals(old,xt,lock["last_month"])
         if report["validation"]["status"]!="matched":
             report["status"]=report["validation"]["status"]
