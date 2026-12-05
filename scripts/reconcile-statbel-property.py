@@ -82,24 +82,38 @@ def read_annual(path, member, wanted_category=CATEGORY):
                     "category_keys": len(values)}
 
 
+def rows_for_level(rows, areas, level):
+    """Use declared geographical grain, never infer it from numeric code shape."""
+    return [r for r in rows if areas.get(r.get("area"), {}).get("level") == level]
+
+
 def compare(rows, values, area=None, scope="houses"):
     matched = []
     differences = []
     missing = []
+    seen = set()
     for r in rows:
         if r["scope"] != scope or r["metric"] != "sales":
             continue
         a = area or r["area"]
         key = (r["year"], a)
+        if key in seen:
+            raise ValueError(f"duplicate PDF observation for comparison: {scope} {key}")
+        seen.add(key)
         if key not in values:
             missing.append({"year": key[0], "area": key[1]})
             continue
         item = {"year": key[0], "area": key[1], "pdf": r["value"], "structured": values[key],
                 "difference": values[key] - r["value"]}
         (matched if item["difference"] == 0 else differences).append(item)
+    comparable = len(matched) + len(differences)
     return {"exact_matches": len(matched), "differences": len(differences), "not_in_source": len(missing),
+            "pdf_observations": len(seen), "comparable_observations": comparable,
+            "exact_match_pct": round(100 * len(matched) / comparable, 2) if comparable else None,
+            "within_one_transaction": sum(abs(r["difference"]) <= 1 for r in matched + differences),
             "matching_examples": matched[:10], "different_examples": differences[:15],
-            "missing_examples": missing[:10]}
+            "missing_examples": missing[:10],
+            "all_differences": differences}
 
 
 def main():
@@ -111,9 +125,8 @@ def main():
     regional = json.loads((base / "observations-regional-v1.json").read_text(encoding="utf-8"))
     # Compare only the district-level NIS areas; the district distribution does
     # not cover the historical regional/provincial aggregate rows.
-    areas = set(regional["datasets"]["property_sales_regional"]["areas"])
-    district_rows = [r for r in regional["rows"] if r.get("area") in areas and
-                     r.get("area", "")[-3:] == "000" and r["area"][1] != "0"]
+    areas = regional["datasets"]["property_sales_regional"]["areas"]
+    district_rows = rows_for_level(regional["rows"], areas, "arrondissement")
     report = {"status": "review_only", "mapping": "Candidate category mappings; annual Y; total surface class. Not yet a verified definition equivalence.", "category_map": CATEGORY_MAP,
               "sources": []}
     with tempfile.TemporaryDirectory() as tmp:
