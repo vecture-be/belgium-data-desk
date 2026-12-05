@@ -1,0 +1,30 @@
+name: Structured Statbel inspection pilot
+on:
+  pull_request:
+    paths:
+      - 'scripts/inspect-structured-statbel.py'
+      - 'scripts/test-structured-statbel.py'
+      - '.github/workflows/structured-statbel-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1
+      - run: python scripts/test-structured-statbel.py
+      - name: Inspect official aggregate property distributions
+        run: python scripts/inspect-structured-statbel.py --out .cache/structured-statbel/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: structured-statbel-review
+          path: .cache/structured-statbel/report.json
+          retention-days: 14
+          if-no-files-found: warn
