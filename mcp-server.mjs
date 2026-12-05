@@ -218,7 +218,7 @@ const SCOPE_OF_KIND={"map-service":"maps",publication:"publications",research:"r
 const isOpen=doc=>!doc.lc&&(doc.lf==="open"||doc.lf==="open-sharealike");
 const NOT_DECLARED="not declared by the publisher";
 const structuredHint=id=>id===BANKRUPTCY_ID?{name:"bankruptcy_statistics",why:"Reviewed monthly bankruptcy and worker-loss counts are directly queryable by REFNIS geography and NACE section; use get_dataset for source coverage and revision evidence."}:STRUCTURED_IDS.includes(id)?{name:"query_structured_dataset",why:"Reviewed historical transaction counts are directly queryable by explicit XLSX/ZIP edition. Use get_dataset for observed coverage and source comparison."}:null;
-const summary=d=>({id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,
+const summary=d=>({id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,...(d.qw?{data_quality_warning:d.qw}:{}),
   ...(d.ld?{latest_data:d.ld}:{}),...(d.dg?{disagreements:d.dg,disagreements_note:"Data checks to review: "+d.dg+(d.dg>1?" points":" point")+"; get_dataset lists them."}:{}),
   ...(d.y?{covers_years:d.y,...(d.ym?{covers_years_from:"read from the file"}:{})}:{}),...(d.oy?{reviewed_distribution_years:d.oy,reviewed_coverage_note:"Observed year bounds per reviewed edition; not a guarantee of every category, area or period. The publisher-declared period is retained separately."}:{}),...(d.lg?{languages:d.lg}:{}),...(d.ar?{access_rights:d.ar}:{}),
   ...(structuredHint(d.id)?{structured_query:structuredHint(d.id)}:{}),hand_reviewed:!!d.c,landing_page:d.w||null,snippet:d.s||""});
@@ -382,6 +382,16 @@ export async function searchDatasets(reader,args){
     ...(skipped&&results.length<limit?{note_partial:"Fewer results than asked: some candidates were not scored to stay within the service budget. A shorter or more specific query finds them."}:{}),results,note:TRUST_NOTE};
 }
 
+// Known semantic source mismatch (issue #199). Shared with the index builder
+// so search results, derived cards and exact lookups obey the same decision.
+export function semanticQuarantine(id,urls){
+  if(id!=="national:87d9fa1f-59f8-4276-8a98-940f36f189d9")return null;
+  const bad=(urls||[]).some(url=>{
+    try{const u=new URL(url);return /(^|\.)vmm\.(?:vlaanderen\.be|be)$/i.test(u.hostname)&&/\/indicator-concentratie-ammoniak\/nh3-/i.test(u.pathname)}catch{return false}
+  });
+  return bad?"The indexed PFAS record links to ammonia (NH3) files, not PFAS measurements. Distributions, previews and derived file statistics are quarantined pending source correction (issue #199). Consult the publisher's PFAS landing page.":null;
+}
+
 async function loadRecord(reader,rawId){
   const id=String(rawId||"").slice(0,300);if(!id)return{error:"id is required: pass a dataset id from search_datasets."};
   const shard=await reader.json("/mcp/i/"+idShard(id)+".json")||{},idx=shard[id];
@@ -389,17 +399,11 @@ async function loadRecord(reader,rawId){
   const [light,detail]=await Promise.all([reader.json("/mcp/d/"+Math.floor(idx/DOC_CHUNK)+".json"),reader.json("/mcp/x/"+Math.floor(idx/DETAIL_CHUNK)+".json")]);
   const d=light?.[idx%DOC_CHUNK],x=detail?.[idx%DETAIL_CHUNK];
   if(!d||!x)return{error:"The record for '"+id.slice(0,80)+"' could not be read from the index; try again shortly."};
-  // Known semantic source mismatch (issue #199): a PFAS record links to ammonia CSVs.
-  // Keep the landing page and publisher metadata discoverable, but never serve those
-  // distributions or their derived columns/cards as PFAS. A corrected source record
-  // with no offending distributions automatically leaves quarantine.
-  const pfasRecord="national:87d9fa1f-59f8-4276-8a98-940f36f189d9";
-  const bad=(id===pfasRecord||d.id===pfasRecord)&&(x.files||[]).some(f=>{
-    try{const u=new URL(f.u);return /(^|\.)vmm\.(?:vlaanderen\.be|be)$/i.test(u.hostname)&&/\/indicator-concentratie-ammoniak\/nh3-/i.test(u.pathname)}catch{return false}
-  });
-  if(bad){
-    const warning="The indexed PFAS record links to ammonia (NH3) files, not PFAS measurements. Distributions, previews and derived file statistics are quarantined pending source correction (issue #199). Consult the publisher's PFAS landing page.";
-    return{d:{...d,tier:"metadata"},x:{...x,files:[],cols:[],cm:0,pr:null,d:[x.d,warning].filter(Boolean).join(" ")},quarantine:warning};
+  // Legacy indexes may still carry offending links; retain a runtime guard.
+  const urls=(x.files||[]).map(f=>f.u);
+  const warning=d.qw||semanticQuarantine(d.id,urls)||semanticQuarantine(id,urls);
+  if(warning){
+    return{d:{...d,tier:"metadata",f:[],qw:warning},x:{...x,files:[],cols:[],cm:0,pr:null,d:[x.d,warning].filter(Boolean).join(" ")},quarantine:warning};
   }
   return{d,x};
 }
