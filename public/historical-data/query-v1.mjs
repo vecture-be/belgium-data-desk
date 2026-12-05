@@ -2,9 +2,27 @@
 // Large datasets live in their own file; callers load and merge them on demand.
 export const EXTRA_FILES={property_sales_regional:"observations-regional-v1.json"};
 
+const METADATA_FIELDS=["version","status","review_note","rights_note","attribution","licence","licence_evidence"];
+function metadataOf(data){
+  return Object.fromEntries(METADATA_FIELDS.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]));
+}
+function metadataByDataset(data){
+  return Object.fromEntries(Object.keys(data.datasets).map(id=>[id,data.dataset_metadata?.[id]||metadataOf(data)]));
+}
 export function mergeData(main, extra) {
+  // Source identifiers are shared by rows; silently overwriting one with a
+  // different source would corrupt provenance, even if the value is correct.
+  for(const id of Object.keys(extra.sources)){
+    if(Object.hasOwn(main.sources,id)&&JSON.stringify(main.sources[id])!==JSON.stringify(extra.sources[id]))
+      throw new Error("Conflicting historical source identifier: "+id);
+  }
+  for(const id of Object.keys(extra.datasets)){
+    if(Object.hasOwn(main.datasets,id))throw new Error("Duplicate historical dataset: "+id);
+  }
   return {...main, datasets:{...main.datasets,...extra.datasets}, sources:{...main.sources,...extra.sources},
-    rows:[...main.rows,...extra.rows], extra_versions:{...(main.extra_versions||{}),[Object.keys(extra.datasets)[0]]:extra.version}};
+    rows:[...main.rows,...extra.rows],
+    dataset_metadata:{...metadataByDataset(main),...metadataByDataset(extra)},
+    extra_versions:{...(main.extra_versions||{}),...Object.fromEntries(Object.keys(extra.datasets).map(id=>[id,extra.dataset_metadata?.[id]?.version||extra.version]))}};
 }
 
 // Property categories share metric keys but not land-use semantics.
@@ -35,8 +53,8 @@ export function queryHistorical(data, args={}) {
     (scope===undefined||r.scope===scope)&&(metric===undefined||r.metric===metric)&&(area===undefined||r.area===area))
     .map(r=>({...r,unit:observationUnit(d,r),...(r.area?{area_name:d.areas[r.area].name_nl}:{})}));
   const sources=Object.fromEntries([...new Set(rows.map(r=>r.source))].map(id=>[id,data.sources[id]]));
-  return {dataset,title:d.title,version:data.extra_versions?.[dataset]||data.version,status:data.status,rows,sources,
-    notes:d.notes,review_note:data.review_note,rights_note:data.rights_note,attribution:data.attribution,licence:data.licence};
+  const meta=data.dataset_metadata?.[dataset]||metadataOf(data);
+  return {dataset,title:d.title,...meta,rows,sources,notes:d.notes};
 }
 
 function extraction(r) {
