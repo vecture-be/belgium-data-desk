@@ -50,6 +50,48 @@ async function fetchSafe(url,{fetchImpl=fetch,signal,headers={},maxRedirects=4}=
   }
   throw new Error("too many redirects");
 }
+/** Reject positively identified binary formats before any delimited parsing.
+ * MIME alone is not reliable. UTF-16 BOMs are supported; UTF-32 is not.
+ * This is a conservative rejection test, not proof that remaining bytes are CSV. */
+export function binaryPayloadKind(bytes){
+  const starts=(...signature)=>signature.every((v,i)=>bytes[i]===v);
+  if(starts(0x50,0x4b,3,4)||starts(0x50,0x4b,5,6)||starts(0x50,0x4b,7,8))return"ZIP/XLSX";
+  if(starts(0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1))return"OLE/XLS";
+  if(starts(0x25,0x50,0x44,0x46,0x2d))return"PDF";
+  if(starts(0x50,0x41,0x52,0x31))return"Parquet";
+  if(starts(0x1f,0x8b,8))return"gzip";
+  if(starts(0x89,0x50,0x4e,0x47,13,10,26,10))return"PNG";
+  if(starts(0xff,0xfe,0,0)||starts(0,0,0xfe,0xff))return"unsupported UTF-32";
+  const {encoding,skip}=encodingFor(bytes),sample=new TextDecoder(encoding).decode(bytes.subarray(skip,Math.min(bytes.length,4096)),{stream:true});
+  if(/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(sample))return"binary/control-byte content";
+  return null;
+}
+export function binaryHeader(name){
+  return /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(String(name??""));
+}
+/** Identify contaminated legacy profiles, without discarding valid historical
+ * profiles after ordinary network failures. */
+export function invalidTabularProfile(r){
+  return !!(r?.error?.startsWith("non-delimited payload:")||
+    (r?.formatMatch===false&&["zip/xlsx","ole/xls","parquet","pdf","binary"].includes(r.sniff))||
+    (r?.profile?.columns||[]).some(c=>binaryHeader(c.name)));
+}
+/** Coalesce a small initial prefix so magic bytes, BOM and header delimiters
+ * are not interpreted differently when network chunks split them. */
+export async function* bufferedInitialChunks(reader,{minBytes=4096,onChunk=()=>{}}={}){
+  let pending=[],size=0,started=false;
+  const joined=()=>{if(pending.length===1)return pending[0];const b=new Uint8Array(size);let offset=0;for(const p of pending){b.set(p,offset);offset+=p.length}return b};
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done){if(pending.length)yield joined();return}
+    if(!value?.length)continue;
+    onChunk();
+    if(started){yield value;continue}
+    pending.push(value);size+=value.length;
+    if(size>=minBytes){const b=joined();pending=[];started=true;yield b}
+  }
+}
+
 export function encodingFor(bytes){
   if(bytes[0]===0xef&&bytes[1]===0xbb&&bytes[2]===0xbf)return{encoding:"utf-8",skip:3};
   if(bytes[0]===0xff&&bytes[1]===0xfe)return{encoding:"utf-16le",skip:2};
@@ -164,14 +206,14 @@ export async function profileDelimitedDistribution(distribution,{
     if(!r.body)throw new Error("response has no body");
     const contentType=r.headers?.get?.("content-type")||"",contentLength=Number(r.headers?.get?.("content-length"))||null;
     const reader=r.body.getReader();let first=true,decoder=null,enc="utf-8",skip=0,delim=null,a=null,bytesRead=0,truncated=false;
-    while(true){
-      const {done,value}=await reader.read();if(done)break;if(!value?.length)continue;
+    for await(const value of bufferedInitialChunks(reader,{minBytes:Math.min(4096,maxBytes)})){
       let chunk=value;
       if(bytesRead+chunk.length>maxBytes){
         const keep=Math.max(0,maxBytes-bytesRead);chunk=chunk.slice(0,keep);truncated=true;
       }
       bytesRead+=chunk.length;
       if(first){
+        const kind=binaryPayloadKind(chunk);if(kind){await reader.cancel().catch(()=>{});throw new Error("non-delimited payload: "+kind)}
         first=false;const e=encodingFor(chunk);enc=e.encoding;skip=e.skip;decoder=new TextDecoder(enc);chunk=chunk.slice(skip);
         const initial=decoder.decode(chunk,{stream:true});
         if(/^\s*<(?:!doctype|html)\b/i.test(initial)&&!/csv|tab-separated|text\/plain/i.test(contentType))throw new Error("distribution returned HTML instead of a tabular file");
@@ -225,7 +267,7 @@ async function mapLimit(xs,n,fn){
   await Promise.all(Array.from({length:Math.min(n,xs.length)},worker));return out;
 }
 export function reusePreviousTabularProfiles(payload,previous){
-  const prior=new Map((previous?.items||[]).filter(x=>x?.tabularProfile?.status==="ok").map(x=>[String(x.datasetId||x.id),x]));
+  const prior=new Map((previous?.items||[]).filter(x=>x?.tabularProfile?.status==="ok"&&!(x.tabularProfile.fields||[]).some(f=>binaryHeader(f.name))).map(x=>[String(x.datasetId||x.id),x]));
   let reused=0;
   const items=(payload?.items||[]).map(item=>{
     if(item.tabularProfile?.status==="ok")return item;
