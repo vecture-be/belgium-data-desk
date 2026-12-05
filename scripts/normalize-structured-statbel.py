@@ -34,7 +34,7 @@ EXACT_NUMERIC = {"MS_TOTAL_TRANSACTIONS"}
 NUMERIC = set(EXPECTED_COLUMNS[8:])
 PAIRS = {
     "national": ("immo_national", "immo_national.txt", "cp1252"),
-    "district": ("immo_by_district", "immo__by_district.txt", "utf-8-sig"),
+    "district": ("immo_by_district", "immo__by_district.txt", "cp1252"),  # full-file decoding, not the ASCII prefix
 }
 
 
@@ -135,6 +135,7 @@ def compare_tables(header, left, right, numeric_columns=(), exact_numeric=()):
     exact_cells = rounded_cells = mismatch_cells = 0
     exact_rows = rounded_rows = mismatch_rows = 0
     examples = []
+    by_column = {}
     for key in sorted(common):
         has_rounding = has_mismatch = False
         for col, a, b in zip(header, left[key], right[key]):
@@ -161,6 +162,16 @@ def compare_tables(header, left, right, numeric_columns=(), exact_numeric=()):
             else:
                 mismatch_cells += 1
                 has_mismatch = True
+                stats = by_column.setdefault(col, {"different_cells": 0, "max_absolute_numeric_difference": None})
+                stats["different_cells"] += 1
+                if col in numeric_columns and a and b:
+                    try:
+                        delta = abs(Decimal(a) - Decimal(b))
+                        if delta.is_finite():
+                            old = stats["max_absolute_numeric_difference"]
+                            stats["max_absolute_numeric_difference"] = str(max(Decimal(old) if old is not None else Decimal(0), delta))
+                    except InvalidOperation:
+                        pass
                 if len(examples) < 25:
                     examples.append({"key": key, "column": col, "xlsx": a, "zip": b})
         if has_mismatch:
@@ -173,7 +184,7 @@ def compare_tables(header, left, right, numeric_columns=(), exact_numeric=()):
             "exact_rows": exact_rows, "rounding_only_rows": rounded_rows, "different_rows": mismatch_rows,
             "exact_cells": exact_cells, "rounding_only_cells": rounded_cells, "different_cells": mismatch_cells,
             "xlsx_only_examples": left_only[:10], "zip_only_examples": right_only[:10],
-            "difference_examples": examples,
+            "difference_examples": examples, "differences_by_column": by_column,
             "numeric_tolerance": "max(0.00001, 1e-12 * max(abs(values))); exact transaction counts; exact text/keys",
             "note": "Numeric equivalence is not a claim that different encodings have identical bytes."}
 
@@ -201,6 +212,7 @@ def main():
                     entry["sources"][fmt] = {"url": url, "sha256": pilot.hashlib.sha256(path.read_bytes()).hexdigest(),
                         "rows": len(records), "columns": header, "key_columns": KEY_COLUMNS, **stats,
                         "worksheet_or_member": sheet if fmt=="xlsx" else member,
+                        "encoding": "workbook XML" if fmt=="xlsx" else encoding,
                         "output_file": out.name, "output": output}
                 entry["comparison"] = compare_tables(header, tables["xlsx"], tables["zip"], NUMERIC, EXACT_NUMERIC)
                 entry["status"] = "compared"
