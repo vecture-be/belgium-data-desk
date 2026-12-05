@@ -1,0 +1,9 @@
+{
+  "tool": "bankruptcy_statistics",
+  "args": {
+    "month_from": "2026-10",
+    "month_to": "2026-10"
+  },
+  "recordedAt": "2026-12-05T19:34:37.000Z",
+  "calls": []
+}
