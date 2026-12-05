@@ -367,7 +367,7 @@ function analysisFor(x,origin,id,dialect=null,card=null){
   const files=x.files||[],downloads=files.filter(y=>!y.fm&&(["download","declared_download"].includes(y.a)||(!y.a&&y.r)));
   // Do not call an access page or API documentation a whole-file download.
   const f=downloads.find(y=>y.r)||downloads.find(y=>/csv|tsv/i.test(y.f||""))||downloads[0];
-  if(!f)return files.length?{access_note:"No direct whole-file download has been identified. Open the publisher's access page or service, and follow its terms; an API or registration page is not the data file.",access_links:files.map(y=>({url:y.u,kind:y.a||"unknown",...(y.fm?{format_warning:"Last link check found a format mismatch; do not parse as declared."}:{}),...(y.ac?{conditions:y.ac}:{})}))}:null;
+  if(!f)return files.length?{access_note:"No direct whole-file download has been identified. Open the publisher's access page or service, and follow its terms; an API or registration page is not the data file.",access_links:files.map(y=>({url:y.u,kind:y.a||"unknown",...(y.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:{}),...(y.ac?{conditions:y.ac}:{})}))}:null;
   const relayFile=downloads.find(y=>y.r),host=u=>{try{return new URL(u).hostname}catch{return null}};
   const relayUrl=relayFile?origin+"/api/dataset-file/"+relayFile.r:null;
   const hosts=[...new Set([host(f.u),relayUrl&&host(origin)].filter(Boolean))];
@@ -424,7 +424,7 @@ export async function getDataset(reader,args){
     link_check:x.pr?{checked_on:x.pr.at,files_checked:x.pr.n,files_ok:x.pr.ok,format_mismatches:x.pr.mm}:null,field_notes:fieldNotes,
     // LDES endpoints: "stream" = answered with LDES/TREE vocabulary when checked; not a statement about history completeness
     ...(x.sc?{stream_check:x.sc.map(s=>({endpoint:s.url,checked_on:s.at,result:s.result,...(s.status?{http_status:s.status}:{}),...(s.error?{error:s.error}:{})}))}:{}),
-    files:(x.files||[]).map(f=>({format:f.f,url:f.u,size_bytes:f.s||null,access_kind:f.a||"unknown",...(f.fm?{format_warning:"Last link check found a format mismatch; do not parse as declared."}:{}),...(f.ac?{access_conditions:f.ac}:{})})),...(card?{card}:{}),
+    files:(x.files||[]).map(f=>({format:f.f,url:f.u,size_bytes:f.s||null,access_kind:f.a||"unknown",...(f.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:{}),...(f.ac?{access_conditions:f.ac}:{})})),...(card?{card}:{}),
     trust:trustSummary(d,x,card,measuredPeriod),note:TRUST_NOTE};
 }
 
@@ -455,7 +455,7 @@ export async function previewDataset(reader,args,previewFile){
   const files=previewable(x);
   const base={id:d.id,title:d.t,publisher:d.p,landing_page:x.url||null};
   if(rec.quarantine)return{...base,error:rec.quarantine};
-  if(!files.length&&(x.files||[]).some(f=>f.fm))return{...base,error:"No verified CSV/TSV preview is available: the last link check detected a format mismatch. Open the publisher landing page for the actual format."};
+  if(!files.length&&(x.files||[]).some(f=>f.fm))return{...base,error:"No verified CSV/TSV preview is available: a file check detected a format mismatch. Open the publisher landing page for the actual format."};
   if(!files.length)return{...base,error:"No previewable CSV/TSV file for this dataset (formats listed: "+((d.f||[]).join(", ")||"none")+"). Open the landing page or the web app link to inspect it.",web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)};
   if(!previewFile)return{...base,error:"File preview is not available on this server."};
   const file=files[0];
