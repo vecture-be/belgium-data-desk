@@ -371,6 +371,18 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   // a web page instead of CSV, an unknown id, an id outside the relay index: actionable errors, no crash
   const ph=await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response("<!doctype html><p>moved",{headers:{"content-type":"text/html"}})})})("preview_dataset",{id:"national:pv"});
   assert.equal(ph.isError,true);assert.match(ph.structuredContent.error,/web page instead of a CSV/);
+  const zip=await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(Uint8Array.from([80,75,3,4,0,0,10,44]),{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"});
+  assert.equal(zip.isError,true);assert.match(zip.structuredContent.error,/ZIP\/XLSX instead of delimited CSV/);
+  const mismatchDir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-format-mismatch-"));
+  const mismatch=buildIndex([{...pv[0],formatMismatchUrls:[pv[0].distributions[0].url]}],{relay:{[rid]:{}}});
+  writeIndex(path.join(mismatchDir,"mcp"),mismatch,{records:1,ranges:mismatch.ranges});
+  const mismatchCall=mcpCall(dirEnv(mismatchDir),{previewFile:async()=>{throw Error("known mismatch must not be fetched")}});
+  const metadata=(await mismatchCall("get_dataset",{id:"national:pv"})).structuredContent;
+  assert.equal(metadata.preview_available,false);assert.equal(metadata.analysis.download,undefined);
+  assert.match(metadata.files[0].format_warning,/format mismatch/);
+  assert.match((await mismatchCall("preview_dataset",{id:"national:pv"})).structuredContent.error,/format mismatch/);
+  fs.rmSync(mismatchDir,{recursive:true,force:true});
+
   assert.match((await vcall("preview_dataset",{id:"nope"})).structuredContent.error,/Unknown dataset id/);
   assert.match((await makePreviewFile({},{index:{}})("f_"+"1".repeat(32),1024)).error,/not in the catalogue relay index/);
   // a large file is cut at the budget and labelled as partial

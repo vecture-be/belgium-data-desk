@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { accessTier, interpretProbe, probeIsConclusive } from "./curate.mjs";
 import { groupPortalCopies } from "./metadata-clean.mjs";
+import { binaryHeader, invalidTabularProfile } from "./tabular-profile.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url)),pub=path.resolve(__dirname,"../public");
 
@@ -34,6 +35,7 @@ export function loadColumns(files){
     if(!file||!fs.existsSync(file))continue;
     for(const line of fs.readFileSync(file,"utf8").split("\n")){
       if(!line.trim())continue;let r;try{r=JSON.parse(line)}catch{continue}
+      if(r?.url&&invalidTabularProfile(r)){byUrl.delete(r.url);continue}
       const cols=r?.profile&&!r.profile.error&&r.profile.rows>0?(r.profile.columns||[]).map(c=>({name:String(c.name||"").trim(),type:c.type||""})).filter(c=>c.name).slice(0,80):[];
       if(r?.url&&cols.length)byUrl.set(r.url,cols);
     }
@@ -47,11 +49,14 @@ export function annotateItems(items,byUrl,columnsByUrl=null){
   const health=Object.fromEntries([...byUrl].map(([u,h])=>[u,h]));
   for(const item of items){
     // a publisher that declares no columns: the ones read from its file, marked as observed (the site and get_dataset say so)
+    if((item.fields||[]).some(f=>binaryHeader(f.name||f.label))){delete item.fields;delete item.schemaOrigin;delete item.fieldsFrom}
     if(columnsByUrl&&!(item.fields||[]).length){
       const d=(item.distributions||[]).find(d=>columnsByUrl.has(d.url));
       if(d){item.fields=columnsByUrl.get(d.url).map(c=>({name:c.name,label:c.name,type:c.type,description:""}));item.schemaOrigin="observed-file-header";item.fieldsFrom=d.url}
     }
     const probed=(item.distributions||[]).filter(d=>byUrl.has(d.url));
+    const mismatches=probed.filter(d=>byUrl.get(d.url).ok&&byUrl.get(d.url).formatMatch===false).map(d=>d.url);
+    if(mismatches.length)item.formatMismatchUrls=mismatches;else if(probed.length)delete item.formatMismatchUrls;
     if(!probed.length){delete item.probe;item.tier=accessTier(item,{});continue}
     const hs=probed.map(d=>byUrl.get(d.url));
     item.probe={at:hs.map(h=>h.at).sort().pop()||"",n:hs.length,ok:hs.filter(h=>h.ok).length,mm:hs.filter(h=>h.ok&&h.formatMatch===false).length,cors:hs.filter(h=>h.cors).length};

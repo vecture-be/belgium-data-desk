@@ -75,6 +75,21 @@ try{
   assert.equal(cappedStream.too_large,true,"a file without Content-Length is cut off at the cap too");
   const ok=await checkFile({url:base+"/stream.csv",fmt:"CSV"});assert.equal(ok.profile.rows,300000);
   assert.equal((await checkFile({url:base+"/page.csv",fmt:"CSV"})).error,"html instead of a table");
+  // An upstream CSV label and MIME do not make a ZIP workbook a table.
+  const binary=Uint8Array.from([0x50,0x4b,3,4,0,0,0,0,10,44,10]);
+  const chunked=chunks=>async()=>new Response(new ReadableStream({start(controller){for(const chunk of chunks)controller.enqueue(chunk);controller.close()}}),{headers:{"content-type":"text/csv"}});
+  const bad=await checkFile({url:base+"/bad.csv",fmt:"CSV"},{fetchImpl:chunked([binary.slice(0,1),binary.slice(1,3),binary.slice(3)])});
+  assert.equal(bad.error,"non-delimited payload: ZIP/XLSX");assert.equal(bad.profile,undefined);
+  const old={...first,url:bad.url,profile:{...first.profile,columns:[{name:"PK\u0003\u0004"}]}};
+  const corrected=await checkFile({url:bad.url,fmt:"CSV"},{fetchImpl:chunked([Buffer.from("a;b\n1;2\n")]),previous:old,prevRows:[]});
+  assert.equal(corrected.profile.rows,1);assert.equal(corrected.content_changed_at,null);assert.equal(corrected.change,undefined);
+  assert.equal(mergeRuns(new Map([[bad.url,old]]),[new Map([[bad.url,bad]])]).get(bad.url).profile,undefined);
+  assert.equal(mergeFull(new Map([[bad.url,first]]),new Map([[bad.url,bad]])).has(bad.url),false);
+  assert.equal(mergeFull(new Map(),new Map([[bad.url,old]])).has(bad.url),false);
+  const utf16=Buffer.concat([Buffer.from([255,254]),Buffer.from("nom;valeur\nLiège;1\n","utf16le")]);
+  const good=await checkFile({url:base+"/utf16.csv",fmt:"CSV"},{fetchImpl:chunked([utf16.slice(0,1),utf16.slice(1,3),utf16.slice(3)])});
+  assert.equal(good.profile.rows,1);assert.equal(good.profile.columns[0].name,"nom");
+
   // a chunk boundary inside "è" must not switch the file to windows-1252 (it did: "LiÃ¨ge", and a false change of every such row)
   const b=Buffer.from(accented);
   assert.equal(encodingFor(b.subarray(0,b.indexOf(0xc3)+1)).encoding,"utf-8","a sample cut inside a character is still UTF-8");

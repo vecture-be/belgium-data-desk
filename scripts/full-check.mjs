@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { encodingFor, detectDelimiter, pickTabularDistribution, safePublicUrl } from "./tabular-profile.mjs";
+import { encodingFor, detectDelimiter, pickTabularDistribution, safePublicUrl, binaryPayloadKind, bufferedInitialChunks, invalidTabularProfile } from "./tabular-profile.mjs";
 import { createColumnProfiler, setNisReference } from "./dataset-card.mjs";
 import { loadRecords } from "./build-cards.mjs";
 import { describeChange, diffSorted, readRowPack, rowKey, writeRowPack } from "./row-diff.mjs";
@@ -55,6 +55,7 @@ export function inShard(url,shard){
 export const ROWS=Symbol("rowHashes");
 export async function checkFile(w,{previous=null,prevRows=null,maxBytes=100*1024*1024,fetchImpl=fetch,timeoutMs=FILE_TIMEOUT_MS,idleMs=IDLE_TIMEOUT_MS}={}){
   const t0=Date.now(),r={url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov,full:true};
+  if(invalidTabularProfile(previous)){previous=null;prevRows=null}
   // No conditional request: ETag and Last-Modified are often missing, regenerated per request or left stale, so they are what this
   // check tests (headerCheck), not something it relies on. Every file is downloaded and compared by content hash.
   const headers={"user-agent":UA,accept:"text/csv,text/tab-separated-values,text/plain;q=0.9,*/*;q=0.2","cache-control":"no-cache"};
@@ -75,13 +76,13 @@ export async function checkFile(w,{previous=null,prevRows=null,maxBytes=100*1024
     if(declared&&declared>maxBytes){try{await res.body?.cancel()}catch{}r.too_large=true;r.total=declared;return finish(r,t0)}
     const reader=res.body.getReader(),sha=createHash("sha256");
     let n=0,decoder=null,profiler=null;
-    for(;;){
-      const {done,value}=await reader.read();if(done)break;if(!value?.length)continue;
-      arm();n+=value.length;
+    for await(const value of bufferedInitialChunks(reader,{onChunk:arm,minBytes:Math.min(4096,maxBytes)})){
+      n+=value.length;
       if(n>maxBytes){try{await reader.cancel()}catch{}r.too_large=true;r.total=declared;r.bytes=n;return finish(r,t0)}
       sha.update(value);
       let chunk=value;
       if(!decoder){
+        const kind=binaryPayloadKind(chunk);if(kind){try{await reader.cancel()}catch{}r.error="non-delimited payload: "+kind;return finish(r,t0)}
         const {encoding,skip}=encodingFor(chunk);decoder=new TextDecoder(encoding);chunk=chunk.subarray(skip);
         const text=decoder.decode(chunk,{stream:true});
         if(/^\s*<(?:!doctype|html)\b/i.test(text)){try{await reader.cancel()}catch{}r.error="html instead of a table";return finish(r,t0)}
@@ -171,9 +172,10 @@ function loadItems(){return loadRecords().map(r=>({...r,provider:r.publisher}))}
  *  (with last_error), so one bad week does not drop a card. Profiles older than maxAgeDays are dropped. */
 export function mergeRuns(previous,runs,{now=Date.now(),maxAgeDays=56}={}){
   const out=new Map();
-  for(const [url,r] of previous)if(r.profile&&now-Date.parse(r.checkedAt||0)<maxAgeDays*86400000)out.set(url,r);
+  for(const [url,r] of previous)if(r.profile&&!invalidTabularProfile(r)&&now-Date.parse(r.checkedAt||0)<maxAgeDays*86400000)out.set(url,r);
   for(const run of runs)for(const [url,r] of run){
     const old=out.get(url);
+    if(invalidTabularProfile(r)){const {profile,sha256,header_check,change,...rest}=r;out.set(url,{...rest,error:r.error||"non-delimited payload: contaminated profile"});continue}
     if(r.profile||!old?.profile)out.set(url,r);
     else out.set(url,{...old,last_error:r.too_large?"too_large":r.error||"no profile",last_attempt:r.checkedAt});
   }

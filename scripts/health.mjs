@@ -1,3 +1,4 @@
+import { invalidTabularProfile } from "./tabular-profile.mjs";
 // Data health per publisher, from the full-file check (scripts/full-check.mjs): what is wrong with the files themselves, kept apart
 // from what could not be checked from our servers.
 //
@@ -12,6 +13,7 @@ const hostOf=u=>{try{return new URL(u).host}catch{return"?"}};
 /** One of: ok | gone | not_a_table | empty (publisher problems) | cloud_refused | access_denied | unreachable | too_large (not checked). */
 export function classify(r,refusedHosts=new Set()){
   const err=r.last_error||r.error;
+  if(invalidTabularProfile(r))return"not_a_table";
   if(!err&&r.too_large)return"too_large";
   if(!err&&r.profile)return r.profile.rows===0?"empty":"ok";
   if(r.too_large||err==="too_large")return"too_large";
@@ -56,7 +58,7 @@ export function buildScorecards(checks,records,{now=new Date().toISOString()}={}
       last_modified_sent_pct:p.ok?Math.round(p.last_modified_sent/p.ok*1000)/10:null};
   }).sort((a,b)=>b.files-a.files||a.publisher.localeCompare(b.publisher));
   return{generated:now.slice(0,10),totals,publishers,cadence_not_met:mismatches,broken,
-    note:"Counts per publisher's main CSV/TSV file per dataset. Only gone links, web pages served as tables and empty files count as problems; files that could not be checked from our servers (hosts refusing cloud access, timeouts, server errors, 401/403, over 100 MB) are not counted against anyone."};
+    note:"Counts per publisher's main CSV/TSV file per dataset. Only gone links, web pages or binary payloads served as tables and empty files count as problems; files that could not be checked from our servers (hosts refusing cloud access, timeouts, server errors, 401/403, over 100 MB) are not counted against anyone."};
 }
 
 const fmt=n=>n==null?"–":Number(n).toLocaleString("en-GB");
@@ -65,10 +67,10 @@ export function renderScorecards(sc){
   const t=sc.totals,lines=[
     "# Publisher scorecards","",
     "From the weekly full-file check of each dataset's main CSV/TSV file ("+sc.generated+"). "+sc.note,"",
-    "Totals: "+fmt(t.files)+" files, "+fmt(t.ok)+" readable; problems: "+fmt(t.gone)+" gone, "+fmt(t.not_a_table)+" web page instead of a table, "+fmt(t.empty)+" empty; "+
+    "Totals: "+fmt(t.files)+" files, "+fmt(t.ok)+" readable; problems: "+fmt(t.gone)+" gone, "+fmt(t.not_a_table)+" non-tabular response, "+fmt(t.empty)+" empty; "+
       "not checked: "+fmt(t.cloud_refused)+" host refuses cloud access, "+fmt(t.access_denied)+" access denied, "+fmt(t.unreachable)+" unreachable this run, "+fmt(t.too_large)+" over 100 MB; "+
       fmt(t.cadence_not_met)+" do not meet the update cadence they declare (their latest reporting date lies more than three declared cycles back; check the reporting lag). One-off, yearly and undeclared datasets are never judged.","",
-    "| Publisher | Files | Readable | Gone | Web page | Empty | Declared cadence not met | Not checked | Last-Modified sent |",
+    "| Publisher | Files | Readable | Gone | Non-tabular | Empty | Declared cadence not met | Not checked | Last-Modified sent |",
     "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"];
   for(const p of sc.publishers){
     const nc=NOT_CHECKED.reduce((s,k)=>s+p.not_checked[k],0);

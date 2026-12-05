@@ -1,3 +1,4 @@
+import { invalidTabularProfile } from "./tabular-profile.mjs";
 // Public change log of the full-file check: which Belgian open datasets changed since the previous check, and how.
 //   node scripts/change-log.mjs --checks .cache/full-check.jsonl --since <ISO start of this run> --dir <data-changes checkout>
 // Writes <dir>/changes/<YYYY-MM-DD>.json (every change seen in this run) and <dir>/README.md (latest run plus history). Only
@@ -23,7 +24,7 @@ export function refusedHosts(records){
 export function buildChangeLog(records,{since,titles=new Map(),date=new Date().toISOString()}={}){
   const t0=Date.parse(since);
   const thisRun=records.filter(r=>Date.parse(r.checkedAt||0)>=t0);
-  const profiled=thisRun.filter(r=>r.profile);
+  const profiled=thisRun.filter(r=>r.profile&&!invalidTabularProfile(r));
   const count=(list,f)=>{const m={};for(const r of list)for(const k of [].concat(f(r)).filter(Boolean))m[k]=(m[k]||0)+1;return m};
   const changed=profiled.filter(r=>r.change&&Date.parse(r.change.seen_at||0)>=t0).map(r=>{
     const t=titles.get(r.ds)||{};
