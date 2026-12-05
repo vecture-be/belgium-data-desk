@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import http from "node:http";
-import { annotateItems, loadProbes } from "./apply-link-health.mjs";
+import { annotateItems, loadProbes, loadFormatEvidence } from "./apply-link-health.mjs";
 import { createHostGate, runProbes } from "./probe-links.mjs";
 
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"lh-")),file=path.join(dir,"p.jsonl");
@@ -51,6 +51,39 @@ assert.equal(by[4].tier,"download");assert.equal(by[4].probe,undefined,"unprobed
 assert.equal(by[5].tier,"service");
 assert.equal(by[6].tier,"ready","one working file is enough");assert.equal(by[6].probe.n,2);assert.equal(by[6].probe.ok,1);
 annotateItems(items,byUrl);assert.equal(by[1].probe.n,1,"idempotent");
+// File format and link availability are independent; compare positive evidence by time.
+{
+  const url="https://a.example/indicator.csv", recovered="https://a.example/recovered.csv",
+        gone="https://a.example/gone-now.csv", unseen="https://a.example/unprobed.csv";
+  const probePath=path.join(dir,"format-probe.jsonl"),fullPath=path.join(dir,"format-full.jsonl");
+  const write=(file,rows)=>fs.writeFileSync(file,rows.map(r=>JSON.stringify(r)).join("\n")+"\n");
+  write(probePath,[
+    {url,fmt:"CSV",status:200,sniff:"delimited",checkedAt:"2026-11-29T01:00:00Z"},
+    {url:recovered,fmt:"CSV",status:200,sniff:"delimited",checkedAt:"2026-12-05T05:00:00Z"},
+    {url:gone,fmt:"CSV",status:404,checkedAt:"2026-12-05T05:00:00Z"},
+  ]);
+  write(fullPath,[
+    {url,fmt:"CSV",full:true,checkedAt:"2026-12-05T02:00:00Z",profile:{rows:49,columns:[{name:"PK\u0003\u0004"}]}},
+    {url:recovered,fmt:"CSV",full:true,checkedAt:"2026-12-05T02:00:00Z",error:"non-delimited payload: ZIP/XLSX"},
+    {url:gone,fmt:"CSV",full:true,checkedAt:"2026-12-04T02:00:00Z",profile:{rows:2,columns:[{name:"year"}]}},
+    {url:unseen,fmt:"CSV",full:true,checkedAt:"2026-12-05T02:00:00Z",error:"non-delimited payload: ZIP/XLSX"},
+    {url,fmt:"CSV",full:true,checkedAt:"2026-12-05T06:00:00Z",error:"timeout"},
+  ]);
+  const evidence=loadFormatEvidence([probePath,fullPath]);
+  assert.equal(evidence.get(url).mismatch,true);
+  assert.equal(evidence.get(recovered).mismatch,false);
+  assert.equal(evidence.get(unseen).mismatch,true);
+  const items=[{id:"bad",distributions:[d(url)],fields:[{name:"old"}],schemaOrigin:"observed-file-header",fieldsFrom:url},
+    {id:"recovered",distributions:[d(recovered)],formatMismatchUrls:[recovered]},
+    {id:"gone",distributions:[d(gone)]},{id:"unseen",distributions:[d(unseen)]}];
+  annotateItems(items,loadProbes(probePath).byUrl,new Map(),evidence);
+  assert.deepEqual(items[0].formatMismatchUrls,[url]);assert.equal(items[0].fields,undefined);
+  assert.equal(items[0].probe.mm,0,"original link probe history stays intact");
+  assert.notEqual(items[0].tier,"ready");
+  assert.equal(items[1].formatMismatchUrls,undefined);assert.equal(items[1].tier,"ready");
+  assert.equal(items[2].tier,"broken","older good format does not revive a gone link");
+  assert.deepEqual(items[3].formatMismatchUrls,[unseen]);assert.equal(items[3].probe,undefined);
+}
 console.log("link health tests passed");
 // LDES endpoints: answered with stream vocabulary, answered otherwise, gone, or (timeout) no claim at all
 {
