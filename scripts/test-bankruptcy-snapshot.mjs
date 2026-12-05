@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {createHash} from "node:crypto";
+import {gunzipSync} from "node:zlib";
+import tool,{bankruptcyEvidence,decodeBankruptcyArea} from "../tools/bankruptcy-statistics.mjs";
+const root=new URL("../public/structured-data/bankruptcy/",import.meta.url);
+const read=name=>JSON.parse(fs.readFileSync(new URL(name,root),"utf8"));
+const m=read("manifest.json"),lock=JSON.parse(fs.readFileSync(new URL("../research/bankruptcy/source-lock-v1.json",import.meta.url),"utf8"));
+for(const k of Object.keys(lock))if(k!=="areas")assert.deepEqual(m[k],lock[k],k);
+assert.equal(Object.keys(m.areas).length,lock.areas);
+assert.equal(Object.keys(m.areas).length,621);
+assert.equal(m.comparison.shared_keys,204488);
+assert.equal(m.comparison.xlsx_only,0);assert.equal(m.comparison.zip_only,0);assert.equal(m.comparison.different_measure_rows,0);
+assert.equal(m.anchors.length,13);assert.ok(m.anchors.every(a=>a.matches));
+const files=new Map(),levelCounts={},months=new Map(),allRows=[];
+let count=0;
+for(const [key,meta] of Object.entries(m.areas)){
+  const [level,area]=key.split(":");
+  assert.equal(meta.file,level+"-"+area.slice(0,2)+".json");
+  if(!files.has(meta.file))files.set(meta.file,read(meta.file));
+  const b64=files.get(meta.file)[area];
+  const raw=gunzipSync(Buffer.from(b64,"base64"),{maxOutputLength:512*1024});
+  assert.equal(raw.length,meta.raw_bytes);
+  assert.equal(createHash("sha256").update(raw).digest("hex"),meta.sha256);
+  const rows=JSON.parse(raw);
+  assert.equal(rows.length,meta.rows);count+=rows.length;
+  levelCounts[level]=(levelCounts[level]??0)+1;
+  let previous=-1;
+  for(const r of rows){
+    assert.equal(r.length,7);assert.ok(r.every(v=>Number.isSafeInteger(v)&&v>=0));
+    assert.ok(r[0]<=261&&r[1]<m.sectors.length&&r[2]>0);assert.equal(r[3]+r[4]+r[5],r[6]);
+    const k=r[0]*m.sectors.length+r[1];assert.ok(k>previous);previous=k;
+    const yr=2005+Math.floor(r[0]/12),mo=String(r[0]%12+1).padStart(2,"0");
+    allRows.push([yr+"-"+mo,level,area,m.sectors[r[1]],...r.slice(2)]);
+    if(level==="country"&&m.sectors[r[1]]==="ALL")months.set(yr+"-"+mo,r[2]);
+  }
+}
+assert.deepEqual(levelCounts,{country:1,district:43,municipality:564,province:10,region:3});
+assert.equal(count,331696);assert.equal(months.size,262);
+for(const a of m.anchors)assert.equal(months.get(a.month),a.expected);
+const official=JSON.parse(fs.readFileSync(new URL("../research/bankruptcy/official-regional-anchors-v1.json",import.meta.url),"utf8"));
+assert.equal(official.months.length,13);
+const regionTotals=new Map(allRows.filter(r=>r[1]==="region"&&r[3]==="ALL").map(r=>[r[0]+":"+r[2],r[4]]));
+for(const [area,series] of Object.entries(official.regions)){
+  assert.equal(series.length,13);
+  for(let i=0;i<series.length;i++)assert.equal(regionTotals.get(official.months[i]+":"+area),series[i],"regional official anchor "+area+" "+official.months[i]);
+}
+
+assert.deepEqual(fs.readdirSync(root).sort(),[...files.keys(),"manifest.json"].sort());
+// Rebuild the exact original aggregate artifact, including ordering and full measures.
+allRows.sort((a,b)=>{for(let i=0;i<4;i++){if(a[i]<b[i])return -1;if(a[i]>b[i])return 1}return 0});
+const reconstructed=JSON.stringify({grain:["month","geography_level","area","nace_section"],measures:m.measures,rows:allRows})+"\n";
+assert.equal(createHash("sha256").update(reconstructed).digest("hex"),lock.aggregate_sha256);
+const assets={json:async p=>{try{return read(p.split("/").at(-1))}catch{return null}}};
+const run=args=>tool.run(null,args,{assets});
+const oct=await run({month_from:"2026-10",month_to:"2026-10"});
+assert.deepEqual(oct.rows,[{month:"2026-10",bankruptcies:1130,full_time_workers:1345,part_time_workers:634,self_employed_workers:868,workers_total:2847}]);
+assert.equal((await run({month_from:"2026-09",month_to:"2026-09"})).publication_vintages[0].revision_from_initial,25);
+assert.equal((await run({})).rows.length,262);
+const local={geography_level:"municipality",area:"44021",nace_section:"I",month_from:"2026-01",month_to:"2026-10"};
+const gent=await run(local);assert.equal(gent.rows.length,9);assert.deepEqual(gent.missing_months,["2026-08"]);assert.equal(gent.rows.at(-1).bankruptcies,2);
+assert.equal((await run({...local,geography_level:"district",area:"44000",month_from:"2026-10"})).rows[0].bankruptcies,8);
+assert.equal((await run({...local,geography_level:"region",area:"02000",nace_section:"ALL",month_from:"2026-10"})).rows[0].bankruptcies,660);
+for(const args of [{...local,area:"44000"},{...local,area:"../xx"},{...local,nace_section:"Z"},{...local,month_to:"2026-11"},{...local,month_from:"2026-1"},{...local,month_from:"2026-10",month_to:"2026-09"}])assert.ok((await run(args)).error);
+const meta=m.areas["country:01000"],payload=files.get(meta.file)["01000"];
+await assert.rejects(decodeBankruptcyArea(payload,{...meta,sha256:"0".repeat(64)},261),/integrity/);
+await assert.rejects(decodeBankruptcyArea(payload,{...meta,raw_bytes:2},261),/size/);
+await assert.rejects(decodeBankruptcyArea("x".repeat(150000),meta,261),/bounds/);
+const ev=await bankruptcyEvidence(assets,"national:NodeID4027");assert.equal(ev.source_facts,204488);assert.equal(ev.geography_identifiers,621);
+console.log("Bankruptcy snapshot: every aggregate reconstructed byte-for-byte; 621 geography IDs, 331696 aggregates, 52 independent national/regional anchors, strict input and decompression bounds.");

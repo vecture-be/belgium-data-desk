@@ -1,0 +1,24 @@
+{
+  "version": "2026-12-05.1",
+  "inspected_on": "2026-12-05",
+  "review_run": 47560083709,
+  "dataset_id": "national:NodeID4027",
+  "sources": {
+    "xlsx": {
+      "sha256": "349d1f7c37254ff08310e50125b3ea924a1a34f6175e8084df1484836cbb932a",
+      "url": "https://statbel.fgov.be/sites/default/files/files/opendata/BRI_Nace/TF_BANKRUPTCIES%282025%29.xlsx"
+    },
+    "zip": {
+      "sha256": "0aa783e84ef34bf13c6d839a72f131362eaee0b966331d7fe47ffd8066a9a1f0",
+      "url": "https://statbel.fgov.be/sites/default/files/files/opendata/BRI_Nace/TF_BANKRUPTCIES%282025%29.zip"
+    }
+  },
+  "aggregate_sha256": "f4471e41fe917f802c314f6d3fd16a64b77980cf2a31ea6e4aef9771d89100f7",
+  "facts": 204488,
+  "aggregate_keys": 331696,
+  "areas": 621,
+  "first_month": "2005-01",
+  "last_month": "2026-10",
+  "anchor_url": "https://bestat.statbel.fgov.be/bestat/crosstable.xhtml?view=36413eae-d40f-428d-9e7b-dac64f38a39e",
+  "revision_policy": "https://statbel.fgov.be/en/themes/enterprises/bankruptcy-statistic/bankruptcies-monthly-basis"
+}
