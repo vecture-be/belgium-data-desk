@@ -304,6 +304,9 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(historicalQueryHint(query),null,query);
   }
   assert.equal(historicalQueryHint("historical inland navigation freight",{topic:"health"}),null);
+  assert.equal(historicalQueryHint("historical inland navigation freight 1966"),null);
+  assert.equal(historicalQueryHint("property sales by arrondissement 1980"),null);
+  assert.equal(historicalQueryHint("television registrations 1973 1986",{year:2020}),null);
   assert.equal(historicalQueryHint("television registrations 1973",{scope:"publications"}),null);
   assert.equal(historicalQueryHint("television registrations 1973",{lang:"fr"}),null);
   const structuredPreview=(await call("preview_dataset",{id:"national:NodeID674"})).structuredContent;
