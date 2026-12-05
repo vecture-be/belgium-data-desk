@@ -47,6 +47,8 @@ assert.equal(tokenShard("~bevolk"),"be");assert.equal(idShard("national:x").leng
  assert.equal(distributionKind({format:"CSV",url:csv},true),"download");
  assert.equal(distributionKind({format:"WFS CSV",url:wfs},true),"download");
  assert.equal(distributionKind({format:"JSON",url:bounded}),"service");
+  assert.equal(distributionKind({format:"JSON",url:"https://geo.example.be/collections/pfas/queryables?f=json"}),"service");
+  assert.equal(distributionKind({format:"JSON Schema",url:"https://geo.example.be/schema.json"}),"service");
  const {index}=buildRelayIndex([{id:"curated:restricted",distributions:[["Complete CSV","bulk file","daily","registration + terms",kbo]]},{id:"real",distributions:[{name:"CSV",format:"CSV",url:csv}]}]);
  assert.ok(!index[relayId(kbo)]);assert.ok(index[relayId(csv)]);
 }
@@ -234,6 +236,8 @@ assert.ok(expandWord("solar").includes("photovoltaic")&&!expandWord("solar").inc
 // Authoritative sources: matching rules, and an index fixture where a weaker keyword match must not outrank the pinned source
 assert.equal(authoritiesFor(["population","municipality"])[0].need,"population counts");
 assert.equal(authoritiesFor(["btw","nummer"])[0].need,"enterprise register (enterprise numbers)");
+for(const words of [["faillissementen","gemeente","sector","ondernemingen"],["faillissements","commune","secteur"],["business","bankruptcies","municipality","industry"]])assert.ok(!authoritiesFor(words).some(a=>/enterprise register|municipality codes/.test(a.need)),words.join(" "));
+assert.equal(authoritiesFor(["fietsongevallen","gemeente"])[0]?.need,"road traffic accidents");
 assert.equal(authoritiesFor(["annual","accounts","companies"])[0].need,"company annual accounts","'unless' keeps KBO out of annual-account queries");
 assert.equal(authoritiesFor(["bike","counts"])[0].need,"bicycle counts");
 assert.equal(authoritiesFor(["nitraat","oppervlaktewater","landbouwgebied"]).length,0,"a nitrate-water-quality query must not pin agricultural parcels");
