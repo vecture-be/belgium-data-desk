@@ -134,7 +134,7 @@ ARRONDISSEMENTS = {
     45: ("Oudenaarde", "Audenarde"), 46: ("Sint-Niklaas", "Saint-Nicolas"),
     51: ("Aat", "Ath"), 52: ("Charleroi", "Charleroi"), 53: ("Bergen", "Mons"), 54: ("Moeskroen", "Mouscron"),
     55: ("Zinnik", "Soignies"), 56: ("Thuin", "Thuin"), 57: ("Doornik", "Tournai"),
-    61: ("Hoei", "Huy"), 62: ("Luik", "Liège"), 63: ("Borgworm", "Waremme"), 64: ("Verviers", "Verviers"),
+    61: ("Hoei", "Huy"), 62: ("Luik", "Liège"), 63: ("Verviers", "Verviers"), 64: ("Borgworm", "Waremme"),
     71: ("Hasselt", "Hasselt"), 72: ("Maaseik", "Maaseik"), 73: ("Tongeren", "Tongres"),
     81: ("Aarlen", "Arlon"), 82: ("Bastenaken", "Bastogne"), 83: ("Marche-en-Famenne", "Marche-en-Famenne"),
     84: ("Neufchâteau", "Neufchâteau"), 85: ("Virton", "Virton"),

@@ -52,3 +52,21 @@ illegible or failed a sum are withheld (see regional-candidates.json, status
   with count / total / average rows, blanks instead of dashes). Not parsed yet.
 - Part B (per municipality) is not processed.
 - Averages are not published: the tables print totals only.
+
+## Geographic identity correction (2026-12-05)
+
+A comparison with Statbel's independent structured district file
+(`national:NodeID674`, workflow run
+https://github.com/vecture-be/belgium-data-desk/actions/runs/47522223592)
+exposed a transposition of two REFNIS codes in the extraction mapping:
+63000 is Verviers and 64000 is Waremme/Borgworm, not the reverse.
+The same numerical values reconciled after exchanging their identifiers
+(e.g. 1995 house sales: Verviers 1,462, Waremme 539). Provincial totals
+could not detect this error because both belong to the same province.
+
+Release 2026-12-05.1 corrects the lookup, 46 staged candidate identities
+and 54 published observation identifiers, retaining the numerical readings
+and source evidence. No other discrepancies were substituted from the
+retrospective structured series. Official identity reference:
+https://statbel.fgov.be/nl/open-data/refnis-code-0 and
+https://walstat.iweps.be/walstat-fiche-entite.php?entite_id=63000.
