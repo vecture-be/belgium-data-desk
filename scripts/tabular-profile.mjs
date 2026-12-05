@@ -73,7 +73,7 @@ export function binaryHeader(name){
  * profiles after ordinary network failures. */
 export function invalidTabularProfile(r){
   return !!(r?.error?.startsWith("non-delimited payload:")||
-    (r?.formatMatch===false&&["zip/xlsx","ole/xls","parquet","pdf","binary"].includes(r.sniff))||
+    ((r?.formatMatch===false||/^(CSV|TSV)$/i.test(r?.fmt||""))&&["zip/xlsx","ole/xls","parquet","pdf","binary"].includes(r.sniff))||
     (r?.profile?.columns||[]).some(c=>binaryHeader(c.name)));
 }
 /** Coalesce a small initial prefix so magic bytes, BOM and header delimiters
