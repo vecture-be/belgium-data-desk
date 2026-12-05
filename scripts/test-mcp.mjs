@@ -293,6 +293,16 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const structuredPreview=(await call("preview_dataset",{id:"national:NodeID674"})).structuredContent;
   assert.match(structuredPreview.error,/query_structured_dataset/);
   assert.equal(structuredPreview.related_tool.name,"query_structured_dataset");
+  const workbook=(await call("get_dataset",{id:"national:NodeID674"})).structuredContent;
+  assert.equal(workbook.preview_available,false);
+  assert.equal(workbook.analysis.web_sql,undefined);
+  assert.equal(workbook.analysis.duckdb,undefined);
+  assert.match(workbook.analysis.whole_file,/cannot read this workbook directly/);
+  assert.match(workbook.analysis.whole_file,/preview_dataset is not available/);
+  const delimited=(await call("get_dataset",{id:"national:p1"})).structuredContent;
+  assert.ok(delimited.analysis.web_sql);
+  assert.match(delimited.analysis.whole_file,/source access and size limits apply/);
+
   assert.equal((await call("search_datasets",{query:"national:NodeID674",topic:"population"})).structuredContent.related_tool,undefined);
   const filteredKbo=(await call("search_datasets",{query:"banque carrefour des entreprises",open_licence_only:true})).structuredContent;
   assert.ok(!filteredKbo.results.some(x=>x.id==="curated:kbo-open-full-active"));

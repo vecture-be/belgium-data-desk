@@ -45,7 +45,7 @@ export async function bankruptcyEvidence(assets,id){
 export default defineTool({
   name:"bankruptcy_statistics",
   title:"Belgian bankruptcy and job-loss statistics — reviewed monthly release",
-  description:"Query Statbel's reviewed monthly bankruptcy and associated job-loss counts from January 2005 through October 2026. Both official XLSX and ZIP editions agree on all source fact keys and five measures. Select one geography level (Belgium, region, province, arrondissement or municipality), a five-digit REFNIS code for subnational queries, and ALL or one NACE Rev.2 section A–U or ? (unknown). Returns exact monthly aggregates, missing months and both distribution hashes. Does not count all business closures, calculate rates, infer zero from absent facts, or splice pre/post-merger municipalities. Current snapshot is immutable; Statbel revises recent months. For later releases check official source.",
+  description:"Query Statbel's reviewed monthly bankruptcy and associated job-loss counts from January 2005 through the latest reviewed reference month (see get_dataset for actual coverage). Both official XLSX and ZIP editions agree on all source fact keys and five measures. Select one geography level (Belgium, region, province, arrondissement or municipality), a five-digit REFNIS code for subnational queries, and ALL or one NACE Rev.2 section A–U or ? (unknown). Returns exact monthly aggregates, missing months and both distribution hashes. Does not count all business closures, calculate rates, infer zero from absent facts, or splice pre/post-merger municipalities. Current snapshot is immutable; Statbel revises recent months. For later releases check official source.",
   inputSchema:{type:"object",properties:{
     geography_level:{type:"string",enum:LEVELS,description:"Select exactly one geography level; default country."},
     area:{type:"string",pattern:"^[0-9]{5}$",description:"Exact five-digit REFNIS code for chosen level, e.g. 44000 district or 44021 municipality Gent; 01000 country."},
@@ -59,14 +59,21 @@ export default defineTool({
     const m=await assets.json(ROOT+"manifest.json");
     if(m?.dataset_id!==BANKRUPTCY_ID||m.codec!=="gzip-json-v1")return{error:"Reviewed bankruptcy snapshot unavailable."};
     const level=args.geography_level??"country",area=args.area??(level==="country"?"01000":null),sector=args.nace_section??"ALL";
-    if(!LEVELS.includes(level)||typeof area!=="string"||!/^\d{5}$/.test(area)||!Object.hasOwn(m.areas,level+":"+area))return{error:"Choose an available REFNIS code at the specified geography level. For municipality identifiers, use belgian_statistics; the archive uses publisher-supplied geographic codes, not inferred historical boundaries."};
+    if(!LEVELS.includes(level)||typeof area!=="string"||!/^\d{5}$/.test(area))return{error:"Choose a five-digit REFNIS code at the specified geography level."};
     if(!SECTORS.includes(sector))return{error:"Choose ALL or one valid NACE section."};
     const first=index(args.month_from??m.first_month),last=index(args.month_to??m.last_month),max=index(m.last_month);
     if(first===null||last===null||first<0||last>max||first>last)return{error:"Choose an inclusive month range within "+m.first_month+" to "+m.last_month+". No later observations are in this reviewed snapshot."};
-    const meta=m.areas[level+":"+area],filename=level+"-"+area.slice(0,2)+".json";
-    if(meta.file!==filename)return{error:"Reviewed geography index is inconsistent."};
-    const shard=await assets.json(ROOT+filename);
-    let records;try{records=await decodeBankruptcyArea(shard?.[area],meta,max)}catch{return{error:"Reviewed bankruptcy aggregate could not be verified; no counts returned."}}
+    const meta=Object.hasOwn(m.areas,level+":"+area)?m.areas[level+":"+area]:null;
+    const placeIndex=level==="municipality"?await assets.json("/statbel/places-v1.json"):null;
+    const place=placeIndex?.places&&Object.hasOwn(placeIndex.places,area)?placeIndex.places[area]:null;
+    if(!meta&&!place)return{error:"No matching geography identifier at this level in the reviewed snapshot. For municipality identifiers, use belgian_statistics; no historical boundary mapping is inferred."};
+    const filename=level+"-"+area.slice(0,2)+".json";
+    let records=[];
+    if(meta){
+      if(meta.file!==filename)return{error:"Reviewed geography index is inconsistent."};
+      const shard=await assets.json(ROOT+filename);
+      try{records=await decodeBankruptcyArea(shard?.[area],meta,max)}catch{return{error:"Reviewed bankruptcy aggregate could not be verified; no counts returned."}}
+    }
     const selected=new Map(records.filter(r=>r[1]===SECTORS.indexOf(sector)&&r[0]>=first&&r[0]<=last).map(r=>[r[0],r]));
     const rows=[],missing_months=[];
     for(let i=first;i<=last;i++){
@@ -77,12 +84,15 @@ export default defineTool({
     const anchors=level==="country"&&sector==="ALL"?m.anchors.filter(a=>index(a.month)>=first&&index(a.month)<=last):[];
     return{key_facts:[rows.length+" monthly observation(s) in the reviewed snapshot for "+level+" "+area+", NACE "+sector+".",
       ...(rows.length===1?[rows[0].month+": "+rows[0].bankruptcies+" bankruptcies and "+rows[0].workers_total+" associated worker losses."]:[]),
+      ...(!meta?["This is a valid current municipality identifier, but no fact for it is represented in the reviewed snapshot."]:[]),
       ...(missing_months.length?[missing_months.length+" requested month(s) have no matching published fact; no zero inferred."]:[]),
       "Statbel revises the previous three months with each monthly publication. Snapshot checked "+m.inspected_on+"."],
-      geography_level:level,area,nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,
+      geography_level:level,area,...(place?{current_municipality:{name_nl:place.nl,name_fr:place.fr,boundaries:placeIndex.meta.boundaries}}:{}),
+      coverage_status:!meta?"valid_current_municipality_without_source_facts":rows.length?"observations_available":"no_matching_observations",
+      nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,
       ...(anchors.length?{publication_vintages:anchors}:{}),
       provenance:{source:"Statbel monthly bankruptcy statistics, both XLSX and ZIP; aggregated by Vecture BV",licence:m.licence,version:m.version,
-        inspected_on:m.inspected_on,review_run:m.review_run,distributions:m.sources,aggregate_sha256:m.aggregate_sha256,area_sha256:meta.sha256,revision_policy:m.revision_policy,anchor_url:m.anchor_url},
+        inspected_on:m.inspected_on,review_run:m.review_run,distributions:m.sources,aggregate_sha256:m.aggregate_sha256,...(meta?{area_sha256:meta.sha256}:{}),revision_policy:m.revision_policy,anchor_url:m.anchor_url},
       note:"Counts are bankruptcies, not all enterprise closures or a rate. Worker figures are the associated losses in the source; total equals full-time, part-time and self-employed components. Do not mix geographical levels or add ALL to its constituent sections. Municipality boundaries and codes are as supplied; no historic boundary harmonisation."};
   },
   examples:[
