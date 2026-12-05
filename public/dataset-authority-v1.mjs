@@ -34,7 +34,7 @@ export const AUTHORITIES=[
     need:"enterprise register (enterprise numbers)",
     aliases:["banque carrefour des entreprises","crossroads bank for enterprises","kruispuntbank van ondernemingen"],
     when:[["enterprise","enterprises","company","companies","onderneming","ondernemingen","entreprise","entreprises","kbo","bce","crossroads","kruispuntbank","ondernemingsnummer","vkbo","vat","btw","tva","btwnummer"]],
-    unless:["account","accounts","jaarrekening","jaarrekeningen","balance","bilan","comptes","survival","survivals","statistics","statistiek","statistieken","statistiques","declarations","aangiften"],
+    unless:["account","accounts","jaarrekening","jaarrekeningen","balance","bilan","comptes","survival","survivals","statistics","statistiek","statistieken","statistiques","declarations","aangiften","bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements"],
     ids:["curated:kbo-open-full-active","curated:kbo-open-delta","curated:vkbo-ogc"],
     why:"The Crossroads Bank for Enterprises (KBO/BCE), kept by FPS Economy, is the legal register of every enterprise number; its open-data file is the full extract of active entities, with daily change files.",
     caveat:"A Belgian VAT number is BE followed by the 10-digit enterprise number, so the KBO answers VAT-number questions too. The open-data download requires a free registration with FPS Economy; VKBO is Digitaal Vlaanderen's enriched copy."
@@ -84,7 +84,7 @@ export const AUTHORITIES=[
   },
   {
     need:"road traffic accidents",
-    when:[["accident","accidents","ongeval","ongevallen","verkeersongevallen","verkeersdoden","verkeersslachtoffers","collision","collisions","fatalities","casualties"]],
+    when:[["accident","accidents","ongeval","ongevallen","verkeersongevallen","fietsongeval","fietsongevallen","verkeersdoden","verkeersslachtoffers","collision","collisions","fatalities","casualties"]],
     ids:["curated:statbel-road-accidents-2025","curated:statbel-accidents-geolocated-2017-2024"],
     why:"Statbel compiles the official road-accident statistics from police accident reports.",
     caveat:"Only accidents with casualties that the police recorded are included; damage-only accidents are not."
@@ -106,6 +106,7 @@ export const AUTHORITIES=[
   {
     need:"municipality codes and boundaries",
     when:[["refnis","nis","niscode","ins","boundaries","boundary","grenzen","limites","sector","sectors","sectoren","secteurs","territorial"]],
+    unless:["bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements"],
     ids:["curated:statbel-refnis-2025","curated:statbel-sector-geom-2026","curated:ngi-territorial-divisions"],
     why:"Statbel maintains the REFNIS (NIS/INS) codes and statistical sectors; the National Geographic Institute publishes the official administrative boundaries.",
     caveat:"Municipal mergers on 1 January 2025 changed codes and boundaries; data published before then uses the old codes."
