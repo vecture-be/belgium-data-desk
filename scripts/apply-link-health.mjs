@@ -72,6 +72,8 @@ export function loadFormatEvidence(files){
 export function annotateItems(items,byUrl,columnsByUrl=null,formatEvidence=null){
   let annotated=0;
   const health=Object.fromEntries([...byUrl].map(([u,h])=>[u,h]));
+  const tierHealth={...health};
+  for(const [u,e] of formatEvidence||[])tierHealth[u]={...tierHealth[u],ok:true,formatMatch:!e.mismatch};
   for(const item of items){
     // a publisher that declares no columns: the ones read from its file, marked as observed (the site and get_dataset say so)
     const dists=item.distributions||[],mismatchSet=new Set(item.formatMismatchUrls||[]);
@@ -92,10 +94,10 @@ export function annotateItems(items,byUrl,columnsByUrl=null,formatEvidence=null)
       if(d){item.fields=columnsByUrl.get(d.url).map(c=>({name:c.name,label:c.name,type:c.type,description:""}));item.schemaOrigin="observed-file-header";item.fieldsFrom=d.url}
     }
     const probed=(item.distributions||[]).filter(d=>byUrl.has(d.url));
-    if(!probed.length){delete item.probe;item.tier=accessTier(item,{});continue}
+    if(!probed.length){delete item.probe;item.tier=accessTier(item,tierHealth);continue}
     const hs=probed.map(d=>byUrl.get(d.url));
     item.probe={at:hs.map(h=>h.at).sort().pop()||"",n:hs.length,ok:hs.filter(h=>h.ok).length,mm:hs.filter(h=>h.ok&&h.formatMatch===false).length,cors:hs.filter(h=>h.cors).length};
-    item.tier=accessTier(item,health);
+    item.tier=accessTier(item,tierHealth);
     // event streams: did each declared LDES endpoint answer as a stream (LDES/TREE vocabulary), answer otherwise, or not at all?
     const streams=probed.filter(d=>d.format==="LDES").map(d=>{const h=byUrl.get(d.url);
       return{url:d.url,at:h.at,result:h.ok?(h.formatMatch?"stream":"not_a_stream"):"unreachable",...(h.status?{status:h.status}:{}),...(h.error?{error:h.error}:{})}});
