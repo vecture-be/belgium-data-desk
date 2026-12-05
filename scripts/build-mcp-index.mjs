@@ -234,7 +234,10 @@ export function buildIndex(rawItems,{relay=null,observedCoverage={}}={}){
  * One small file lets search filter every candidate before it picks which documents to read.
  */
 export const LANG_BITS={nl:1,fr:2,en:4,de:8};
-export const facetsOf=docs=>({y:docs.map(d=>d.y||0),oy:Object.fromEntries(docs.flatMap((d,i)=>d.oy?[[i,d.oy]]:[])),lg:docs.map(d=>(d.lg||[]).reduce((b,l)=>b|(LANG_BITS[l]||0),0))});
+export const facetsOf=docs=>{
+  const oy=Object.fromEntries(docs.flatMap((d,i)=>d.oy?[[i,d.oy]]:[]));
+  return {y:docs.map(d=>d.y||0),...(Object.keys(oy).length?{oy}:{}),lg:docs.map(d=>(d.lg||[]).reduce((b,l)=>b|(LANG_BITS[l]||0),0))};
+};
 function writeJson(file,obj){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(obj))}
 
 export function writeIndex(outDir,{docs,details,postings,ids},meta){
