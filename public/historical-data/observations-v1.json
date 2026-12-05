@@ -1,11 +1,11 @@
 {
-  "version": "2026-12-01.1",
+  "version": "2026-12-05.2",
   "status": "source_checked_preview",
-  "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Transcribed selected values and translated field labels by Vecture BV; not an official Statbel distribution or endorsement.",
+  "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted and field labels translated by Vecture BV; not an official Statbel distribution or endorsement.",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
   "licence_evidence": "https://statbel.fgov.be/en/cc-40",
-  "rights_note": "The current archive DCAT distribution metadata declares CC BY 4.0 for each of the four PDFs. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text.",
-  "review_note": "Selected aggregate figures visually checked against original PDF pages by AI-assisted review. No independent human review. Unresolved fields and OCR-only values are excluded; further revisions are possible.",
+  "rights_note": "Statbel's current archive catalogue and CC BY 4.0 policy are cited as reuse evidence. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text.",
+  "review_note": "Mixed extraction methods: selected values transcribed or extracted from PDF text and checked against source pages, plus automatic OCR values released under cross-PDF consensus checks. No independent human review. Unresolved observations are withheld.",
   "sources": {
     "navigation2000": {
       "edition": 2000,
@@ -639,7 +639,7 @@
         "houses = 'woonhuizen n.e.g.' (workers', employees' and town houses); villas = 'herenhuizen en villa's'; apartments; building_land = 'bouwgronden'. Definitions follow each edition.",
         "Normal sales, public and private, registered through notarial deeds. Prices exclude registration duties and notary costs.",
         "Values up to 1998 are in Belgian francs as printed; from 1999 in euro as printed. 1 EUR = 40.3399 BEF (fixed). Average prices are unadjusted for inflation and for changes in the mix of properties sold.",
-        "Every released value passed three checks: the printed average follows from printed totals, all editions that print the year agree, and BEF and EUR editions agree after conversion. corroborated_by lists other editions printing the same figures.",
+        "For the four transcribed/text-layer categories, the printed average must follow from printed totals; passing editions must agree when multiple are available, and cross-currency checks apply where both BEF and EUR are printed. corroborated_by lists corroborating editions; single-edition observations are possible.",
         "Withheld because the printed average does not follow from the printed totals: houses 1989 and 1992 (1992 printed as 2,188 thousand BEF in two editions; totals and the printed index imply about 2,118) and building land 1986. The 1988 edition repeats the 1987 house average for 1988; the 1995 edition's consistent row is used instead.",
         "1986 and 1997–1998 come from one edition each; later Statbel revisions are not reflected.",
         "Rows with method = automatic (commercial_buildings, industrial_buildings, industrial_land, farmland, pasture) were extracted without hand transcription from all Dutch and French editions: each value passed the row checks and was read identically from at least two independent PDFs (agreeing_pdfs), or by a clear majority outvoting a misreading. The same procedure reproduced every hand-verified value it recovered for the other four groups with no mismatch."
@@ -13413,5 +13413,34 @@
       "method": "automatic",
       "agreeing_pdfs": 2
     }
-  ]
+  ],
+  "dataset_metadata": {
+    "inland_navigation": {
+      "version": "2026-12-05.2",
+      "status": "source_checked_preview",
+      "review_note": "Selected aggregate figures visually checked against original PDF pages by AI-assisted review. No independent human review. Unresolved fields and OCR-only values are excluded; further revisions are possible.",
+      "rights_note": "Statbel's current archive catalogue and CC BY 4.0 policy are cited as reuse evidence. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text.",
+      "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted and field labels translated by Vecture BV; not an official Statbel distribution or endorsement.",
+      "licence": "https://creativecommons.org/licenses/by/4.0/",
+      "licence_evidence": "https://statbel.fgov.be/en/cc-40"
+    },
+    "television_registrations": {
+      "version": "2026-12-05.2",
+      "status": "source_checked_preview",
+      "review_note": "Selected aggregate figures visually checked against original PDF pages by AI-assisted review. No independent human review. Unresolved fields and OCR-only values are excluded; further revisions are possible.",
+      "rights_note": "Statbel's current archive catalogue and CC BY 4.0 policy are cited as reuse evidence. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text.",
+      "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted and field labels translated by Vecture BV; not an official Statbel distribution or endorsement.",
+      "licence": "https://creativecommons.org/licenses/by/4.0/",
+      "licence_evidence": "https://statbel.fgov.be/en/cc-40"
+    },
+    "property_sales": {
+      "version": "2026-12-05.2",
+      "status": "source_checked_preview",
+      "review_note": "Mixed national property series: houses, villas, apartments and building land are transcribed or text-layer extracted and checked; five additional categories use automatic extraction without hand transcription, requiring at least two agreeing PDFs and row arithmetic checks. No independent human review. See each row's method and agreeing_pdfs; single-edition observations are possible in the first four categories.",
+      "rights_note": "Statbel's current archive catalogue and CC BY 4.0 policy are cited as reuse evidence. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text.",
+      "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted and field labels translated by Vecture BV; not an official Statbel distribution or endorsement.",
+      "licence": "https://creativecommons.org/licenses/by/4.0/",
+      "licence_evidence": "https://statbel.fgov.be/en/cc-40"
+    }
+  }
 }

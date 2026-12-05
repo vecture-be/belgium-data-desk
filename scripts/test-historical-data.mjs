@@ -74,9 +74,21 @@ const regionalQuery=queryHistorical(all,{dataset:"property_sales_regional",scope
 assert.equal(regionalQuery.version,regional.version);
 for(const field of ["review_note","rights_note","attribution","licence","licence_evidence","status"]){
   assert.equal(regionalQuery[field],regional[field],field+" must refer to the queried dataset");
-  assert.equal(queryHistorical(all,{dataset:"property_sales"})[field],data[field],"national "+field);
+  assert.equal(queryHistorical(all,{dataset:"property_sales"})[field],data.dataset_metadata.property_sales[field],"national "+field);
 }
 assert.match(regionalQuery.review_note,/OCR without hand transcription/);
+const nationalQuery=queryHistorical(all,{dataset:"property_sales",scope:"pasture",year_from:1998,year_to:1999});
+assert.match(nationalQuery.review_note,/automatic extraction without hand transcription/);
+assert.match(nationalQuery.review_note,/No independent human review/);
+assert.match(nationalQuery.notes.join(" "),/cross-currency checks apply where both/);
+assert.ok(nationalQuery.rows.every(r=>r.method==="automatic"&&r.agreeing_pdfs>=2));
+assert.doesNotMatch(nationalQuery.rights_note,/four PDFs/);
+for(const dataset of ["inland_navigation","television_registrations"]){
+  const r=queryHistorical(all,{dataset});
+  assert.equal(r.review_note,data.dataset_metadata[dataset].review_note);
+  assert.match(r.review_note,/OCR-only values are excluded/);
+}
+
 assert.match(asCsv(regionalQuery),/Values extracted automatically by Vecture BV/);
 assert.throws(()=>mergeData(data,{...regional,sources:{...regional.sources,[Object.keys(data.sources)[0]]:{url:"different"}}}),/Conflicting historical source/);
 assert.throws(()=>mergeData(data,data),/Duplicate historical dataset/);
