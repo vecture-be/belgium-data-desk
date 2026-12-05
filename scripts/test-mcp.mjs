@@ -292,6 +292,25 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.match((await call("get_dataset",{id:"curated:statbel-pop-residence-2026"})).structuredContent.authoritative_source.why,/National Register/);
   assert.match((await call("preview_dataset",{id:"national:p1"})).structuredContent.error,/No previewable CSV/);
 
+  // PFAS quarantine: an indexed ammonia URL must never be exposed as PFAS data.
+  {
+    const id="national:87d9fa1f-59f8-4276-8a98-940f36f189d9", ammonia="national:21d07e5a-e354-47de-bc97-923b20edf0f4";
+    const bad="https://vmm.vlaanderen.be/feiten-cijfers/lucht/overzicht-per-vervuilende-stof/stikstof/indicator-concentratie-ammoniak/nh3-daggemiddelden/@@download/csv";
+    const base={provider:"VMM",dataKind:"dataset",topic:"environment",tier:"ready",formats:["CSV"],distributions:[d("CSV",bad)],fields:[{name:"NH3"}]};
+    const qdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-quarantine-"));
+    const b=buildIndex([{...base,id,title:"Concentratie PFAS",officialUrl:"https://vmm.vlaanderen.be/pfas"},{...base,id:ammonia,title:"Concentratie ammoniak"}]);
+    writeIndex(path.join(qdir,"mcp"),b,{records:2,ranges:b.ranges});
+    const call=mcpCall(dirEnv(qdir),{previewFile:async()=>{throw new Error("quarantined file must not be fetched")}});
+    const q=(await call("get_dataset",{id})).structuredContent;
+    assert.match(q.data_quality_warning,/ammonia/);
+    assert.deepEqual(q.files,[]);assert.deepEqual(q.columns,[]);assert.equal(q.card,undefined);
+    assert.equal(q.preview_available,false);assert.equal(q.analysis,undefined);
+    assert.equal(q.access_tier,"metadata");assert.equal(q.web_url,undefined);
+    assert.match((await call("preview_dataset",{id})).structuredContent.error,/quarantined/);
+    const control=(await call("get_dataset",{id:ammonia})).structuredContent;
+    assert.equal(control.data_quality_warning,undefined);assert.equal(control.files[0].url,bad);
+    fs.rmSync(qdir,{recursive:true,force:true});
+  }
   // preview_dataset through the real worker preview path: catalogue relay id only, Belgian CSV dialect, bounded read
   const pv=[{id:"national:pv",title:"Gemeentelijke cijfers",provider:"Statbel",dataKind:"dataset",topic:"population",tier:"ready",updatedAt:"2019-01-21",frequency:"b6d53d524c494e5a9b37bec45c748bf71265-3958c17a2fbfa500",distributions:[d("CSV","https://statbel.example/gem.csv")]}];
   const {createHash}=await import("node:crypto");
