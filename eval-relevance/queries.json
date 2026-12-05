@@ -390,5 +390,120 @@
     "q": "prix de vente des maisons par commune",
     "expect": "prix.*maison|house.*price",
     "heldout": true
+  },
+  {
+    "q": "sales real estate district",
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "sales real estate district",
+    "covers_year": 1980,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "sales real estate district",
+    "covers_year": 2018,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "ventes immobilières arrondissement",
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "ventes immobilières arrondissement",
+    "covers_year": 1980,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "ventes immobilières arrondissement",
+    "covers_year": 2018,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "verkoop onroerende goederen arrondissement",
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "verkoop onroerende goederen arrondissement",
+    "covers_year": 1980,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "verkoop onroerende goederen arrondissement",
+    "covers_year": 2018,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "ventes de biens immobiliers par arrondissement",
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "ventes de biens immobiliers par arrondissement",
+    "covers_year": 1980,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "ventes de biens immobiliers par arrondissement",
+    "covers_year": 2018,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "verkopen van onroerende goederen per arrondissement",
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "verkopen van onroerende goederen per arrondissement",
+    "covers_year": 1980,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "verkopen van onroerende goederen per arrondissement",
+    "covers_year": 2018,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
   }
 ]

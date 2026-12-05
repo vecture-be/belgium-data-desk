@@ -14,7 +14,7 @@ import { ISSUE_IDS, LANGS, contactPublisher } from "./contact.mjs";
 import { feedbackConfig, reportDataIssue } from "./feedback.mjs";
 import { repairSelectSql } from "./public/data-repair-v1.mjs";
 
-export const MCP_VERSION="0.9.5";
+export const MCP_VERSION="0.9.6";
 const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
 export const DOC_CHUNK=100,DETAIL_CHUNK=50;
 const MAX_LIMIT=20,MAX_QUERY_TOKENS=5,MAX_ASSET_READS=30,MAX_GROUP_WORDS=12,MAX_DOC_CHUNKS=8,CANDIDATE_POOL=60;
@@ -27,7 +27,16 @@ const MAX_PREVIEW_ROWS=20,PREVIEW_BYTES=64*1024,MAX_PREVIEW_COLUMNS=40,MAX_CELL_
 export function normalizeSearchIntent(q){
   const s=String(q??"");
   const m=/^\s*(?:how many\s+(?:people|residents|inhabitants)\s+(?:live|are living|are there|are)\s+in|number of\s+(?:people|residents)\s+(?:living\s+)?in)\s+(.+?)[?.!]*\s*$/i.exec(s);
-  return m?"population "+m[1]:s;
+  if(m)return "population "+m[1];
+  // Translate the compound property-sales subject only with an arrondissement
+  // qualifier. Translating individual words (e.g. "goederen") would match
+  // unrelated acquisitions, goods and inventories.
+  const folded=s.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  if(/\barrondissements?\b/.test(folded)){
+    const translated=folded.replace(/\b(?:verkoop|verkopen)\s+(?:van\s+)?onroerende\s+goederen\b|\bventes?\s+(?:de\s+biens\s+)?immobilier(?:s|e|es)?\b/g,"sales real estate");
+    if(translated!==folded)return translated.replace(/\barrondissements?\b/g,"district");
+  }
+  return s;
 }
 // A search whose words ask for figures or conditions, not files, is pointed at the live tool that answers it. The words come from
 // each tool's `routing` in tools/; a query word may match only one tool (scripts/test-tools.mjs checks that).
@@ -340,7 +349,12 @@ export async function searchDatasets(reader,args){
   if(exactRecord&&!exactPinned){pinned.length=0;excluded.length=0}
   const results=[...pinned.map(d=>({...summary(d),authoritative_source:true,match_basis:"authoritative_curated"})),...collapseCollections(scored)].slice(0,limit);
   const live=ROUTING.find(([re])=>tokens.some(t=>re.test(t)));
-  const namedStructured=results[0]&&tokenize(results[0].title,{cap:40}).join(" ")===normalizedTitle?structuredHint(results[0].id):null;
+  // A district-level sales lookup is not a request for modern municipal
+  // median prices. Offer the reviewed transaction-count tool when the exact
+  // archive is actually the top result. Extra subject qualifiers stay intact.
+  const districtSales=tokens.length===4&&["sales","real","estate","district"].every(t=>tokens.includes(t));
+  const namedStructured=results[0]&&(tokenize(results[0].title,{cap:40}).join(" ")===normalizedTitle||
+    districtSales&&results[0].id==="national:NodeID674")?structuredHint(results[0].id):null;
   const historic=historicalQueryHint(q,{scope,topic:args?.topic,year,lang});
   // A query word that no returned record matches (e.g. "batteries" in "solar panels photovoltaic batteries") is named, so the caller
   // does not read the results as covering it. Pinned sources are matched by need, not by word, so only scored results count here.
@@ -357,7 +371,7 @@ export async function searchDatasets(reader,args){
   const authorityMatch=t=>[...authorityWords].some(w=>t===w||(t.length>=5&&w.length>=5&&(t.startsWith(w)||w.startsWith(t))));
   const absent=tokens.filter((t,i)=>![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
-  return{query:q,scope,candidates_considered:counts.size,
+  return{query:q,scope,candidates_considered:counts.size,...(intentQuery!==q?{normalized_query:intentQuery}:{}),
     ...(namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.caveat?{caveat:authority.caveat}:{}),
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),

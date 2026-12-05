@@ -16,14 +16,16 @@ const queries=JSON.parse(fs.readFileSync(path.resolve(__dirname,"../eval-relevan
 const env={ASSETS:{fetch:async req=>{const f=path.join(pub,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}};
 
 let hits=0,bestHits=0,bestTotal=0;const misses=[],bestMisses=[],rows=[],requiredMisses=[];let maxReads=0;
-for(const {q,expect,best,scope,required_top1} of queries){
+for(const {q,expect,best,scope,required_top1,covers_year,required_id,required_related_tool} of queries){
   let reads=0;const counting={ASSETS:{fetch:async r=>{reads++;return env.ASSETS.fetch(r)}}};
-  const res=(await callTool(counting,"https://eval.local","search_datasets",{query:q,limit:5,...(scope?{scope}:{})})).structuredContent;
+  const res=(await callTool(counting,"https://eval.local","search_datasets",{query:q,limit:5,...(scope?{scope}:{}),...(covers_year!=null?{covers_year}:{})})).structuredContent;
   maxReads=Math.max(maxReads,reads);
   const results=res.results||[];
   const re=new RegExp(expect,"i"),rank=results.findIndex(r=>re.test(r.title+" | "+r.publisher+" | "+r.snippet));
   if(rank>=0)hits++;else misses.push(q);
   if(required_top1&&!new RegExp(required_top1,"i").test((results[0]?.title||"")+" | "+(results[0]?.publisher||"")))requiredMisses.push(q);
+  if(required_id&&!results.slice(0,3).some(r=>r.id===required_id))requiredMisses.push(q+" (required ID "+required_id+" absent from top 3; year "+(covers_year??"any")+")");
+  if(required_related_tool&&res.related_tool?.name!==required_related_tool)requiredMisses.push(q+" (expected related tool "+required_related_tool+"; year "+(covers_year??"any")+")");
   let bestRank=null;
   if(best){
     bestTotal++;
@@ -39,6 +41,6 @@ console.log(summary);
 for(const r of rows)console.log((r.rank?"  ok  #"+r.rank:"  MISS ")+(r.best===""?"        ":r.best==="miss"?"  BEST- ":"  best#"+r.best)+"  "+r.q+"  ->  "+r.top);
 if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"### "+summary+"\n"+(misses.length?"Misses: "+misses.map(m=>"`"+m+"`").join(", ")+"\n":"")+
   (bestMisses.length?"Expert answer not in top 3: "+bestMisses.map(m=>"`"+m+"`").join(", ")+"\n":""));
-if(requiredMisses.length){console.error("required top-one cases failed: "+requiredMisses.join(", "));process.exit(1)}
+if(requiredMisses.length){console.error("required relevance cases failed: "+requiredMisses.join(", "));process.exit(1)}
 if(rate<min){console.error("below threshold "+min);process.exit(1)}
 if(bestRate<minBest){console.error("expert-answer rate below threshold "+minBest);process.exit(1)}

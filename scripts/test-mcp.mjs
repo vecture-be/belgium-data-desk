@@ -15,6 +15,13 @@ assert.equal(normalizeSearchIntent("How many people live in Gent?"),"population 
 assert.equal(normalizeSearchIntent("How many residents are there in Leuven?"),"population Leuven");
 assert.equal(normalizeSearchIntent("number of people living in Brugge"),"population Brugge");
 assert.equal(normalizeSearchIntent("Live train arrivals in Gent"),"Live train arrivals in Gent");
+for(const query of ["ventes immobilières arrondissement","verkoop onroerende goederen arrondissement","ventes de biens immobiliers par arrondissement","verkopen van onroerende goederen per arrondissement"]){
+  assert.deepEqual(tokenize(normalizeSearchIntent(query)),["sales","real","estate","district"]);
+}
+assert.equal(normalizeSearchIntent("vente de biens immobiliers par commune"),"vente de biens immobiliers par commune");
+assert.equal(normalizeSearchIntent("inventaire du patrimoine immobilier par arrondissement"),"inventaire du patrimoine immobilier par arrondissement");
+assert.equal(normalizeSearchIntent("verkoop onroerende goederen"),"verkoop onroerende goederen");
+assert.deepEqual(tokenize(normalizeSearchIntent("ventes immobilières arrondissement Namur")),["sales","real","estate","district","namur"]);
 assert.equal(prefixKey("bevolking"),"~bevolk");assert.equal(prefixKey("gas"),null);
 assert.equal(tokenShard("~bevolk"),"be");assert.equal(idShard("national:x").length,2);
 // a hand-reviewed record without a licence takes the licence of a record of the same publisher that links the same dataset
