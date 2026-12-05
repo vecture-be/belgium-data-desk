@@ -24,6 +24,7 @@ SOURCES = {
     "national-xlsx": ("national:NodeID671", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20-%20Belgi%C3%AB/immo_national.xlsx"),
     "national-zip": ("national:NodeID671", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20-%20Belgi%C3%AB/immo_national.zip"),
     "district-xlsx": ("national:NodeID674", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20per%20arrondissement/immo_by_district.xlsx"),
+    "district-zip": ("national:NodeID674", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20per%20arrondissement/immo_by_district.zip"),
 }
 
 
