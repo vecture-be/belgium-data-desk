@@ -59,6 +59,21 @@ class AuditTests(unittest.TestCase):
         _,_,r=reconcile.read_facts(iter([header,bad]))
         self.assertEqual(r["worker_component_differences"],1)
 
+    def test_vintage_gate(self):
+        months={ym:[v] for ym,v in reconcile.ANCHORS.items()}
+        anchors=reconcile.anchor_evidence(months)
+        self.assertEqual(len(anchors),13)
+        self.assertEqual(next(a for a in anchors if a["month"]=="2026-09")["revision_from_initial"],25)
+        source={"anchors":anchors,"worker_component_differences":0}
+        report={"sources":{"xlsx":source,"zip":source},"edition_comparison":{"shared_keys":100,"xlsx_only":0,"zip_only":0,"different_measure_rows":0}}
+        self.assertTrue(reconcile.publication_gate(report))
+        for change in ({"xlsx_only":1},{"different_measure_rows":1},{"shared_keys":0}):
+            self.assertFalse(reconcile.publication_gate({**report,"edition_comparison":{**report["edition_comparison"],**change}}))
+        self.assertFalse(reconcile.publication_gate({**report,"sources":{"xlsx":source,"zip":{"error":"failed"}}}))
+        self.assertFalse(reconcile.publication_gate({**report,"sources":{"xlsx":source,"zip":{**source,"anchors":anchors[:-1]}}}))
+        months["2026-09"]=[1063]
+        self.assertFalse(next(a for a in reconcile.anchor_evidence(months) if a["month"]=="2026-09")["matches"])
+
     def test_ambiguous_archive(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t)/"sample.zip"
