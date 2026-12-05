@@ -21,6 +21,12 @@ MAX_EXPANDED = 128 * 1024 * 1024
 MAX_MEMBER = 64 * 1024 * 1024
 MAX_MEMBERS = 256
 SOURCES = {
+    "region-xlsx": ("national:NodeID672", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20per%20gewest/immo_by_region.xlsx"),
+    "region-zip": ("national:NodeID672", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20per%20gewest/immo_by_region.zip"),
+    "province-xlsx": ("national:NodeID673", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20provincie/immo_by_province.xlsx"),
+    "province-zip": ("national:NodeID673", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20provincie/immo_by_province.zip"),
+    "municipality-1973-xlsx": ("national:NodeID1568", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20per%20gemeenten%20%281973-1979%29/immo_by_municipality_1970-1979.xlsx"),
+    "municipality-1973-zip": ("national:NodeID1568", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20per%20gemeenten%20%281973-1979%29/immo_by_municipality_1970-1979.zip"),
     "national-xlsx": ("national:NodeID671", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20-%20Belgi%C3%AB/immo_national.xlsx"),
     "national-zip": ("national:NodeID671", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20-%20Belgi%C3%AB/immo_national.zip"),
     "district-xlsx": ("national:NodeID674", "https://statbel.fgov.be/sites/default/files/files/opendata/Verkoop%20van%20onroerende%20goederen%20per%20arrondissement/immo_by_district.xlsx"),
@@ -156,7 +162,7 @@ def main():
     args = parser.parse_args()
     reports = []
     with tempfile.TemporaryDirectory() as tmp:
-        for key in args.source or SOURCES:
+        for key in args.source or ("national-xlsx", "national-zip", "district-xlsx", "district-zip"):
             record_id, url = SOURCES[key]
             row = {"key": key, "dataset_id": record_id, "source_url": url, "publication_allowed": False}
             try:
