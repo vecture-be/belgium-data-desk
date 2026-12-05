@@ -51,14 +51,23 @@ assert.deepEqual(fs.readdirSync(root).sort(),[...files.keys(),"manifest.json"].s
 allRows.sort((a,b)=>{for(let i=0;i<4;i++){if(a[i]<b[i])return -1;if(a[i]>b[i])return 1}return 0});
 const reconstructed=JSON.stringify({grain:["month","geography_level","area","nace_section"],measures:m.measures,rows:allRows})+"\n";
 assert.equal(createHash("sha256").update(reconstructed).digest("hex"),lock.aggregate_sha256);
-const assets={json:async p=>{try{return read(p.split("/").at(-1))}catch{return null}}};
+const places=JSON.parse(fs.readFileSync(new URL("../public/statbel/places-v1.json",import.meta.url),"utf8"));
+const assets={json:async p=>{try{return p==="/statbel/places-v1.json"?places:read(p.split("/").at(-1))}catch{return null}}};
 const run=args=>tool.run(null,args,{assets});
 const oct=await run({month_from:"2026-10",month_to:"2026-10"});
 assert.deepEqual(oct.rows,[{month:"2026-10",bankruptcies:1130,full_time_workers:1345,part_time_workers:634,self_employed_workers:868,workers_total:2847}]);
 assert.equal((await run({month_from:"2026-09",month_to:"2026-09"})).publication_vintages[0].revision_from_initial,25);
 assert.equal((await run({})).rows.length,262);
+const herstappe=await run({geography_level:"municipality",area:"73028",month_from:"2026-09",month_to:"2026-10"});
+assert.equal(herstappe.coverage_status,"valid_current_municipality_without_source_facts");
+assert.deepEqual(herstappe.rows,[]);
+assert.deepEqual(herstappe.missing_months,["2026-09","2026-10"]);
+assert.equal(herstappe.current_municipality.name_nl,"Herstappe");
+assert.equal(herstappe.provenance.area_sha256,undefined);
+assert.ok((await run({geography_level:"municipality",area:"99999"})).error);
+
 const local={geography_level:"municipality",area:"44021",nace_section:"I",month_from:"2026-01",month_to:"2026-10"};
-const gent=await run(local);assert.equal(gent.rows.length,9);assert.deepEqual(gent.missing_months,["2026-08"]);assert.equal(gent.rows.at(-1).bankruptcies,2);
+const gent=await run(local);assert.equal(gent.coverage_status,"observations_available");assert.equal(gent.current_municipality.name_nl,"Gent");assert.equal(gent.rows.length,9);assert.deepEqual(gent.missing_months,["2026-08"]);assert.equal(gent.rows.at(-1).bankruptcies,2);
 assert.equal((await run({...local,geography_level:"district",area:"44000",month_from:"2026-10"})).rows[0].bankruptcies,8);
 assert.equal((await run({...local,geography_level:"region",area:"02000",nace_section:"ALL",month_from:"2026-10"})).rows[0].bankruptcies,660);
 for(const args of [{...local,area:"44000"},{...local,area:"../xx"},{...local,nace_section:"Z"},{...local,month_to:"2026-11"},{...local,month_from:"2026-1"},{...local,month_from:"2026-10",month_to:"2026-09"}])assert.ok((await run(args)).error);
