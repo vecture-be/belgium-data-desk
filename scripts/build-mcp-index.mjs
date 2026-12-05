@@ -16,7 +16,7 @@ import { annotateItems, loadProbes, loadFormatEvidence } from "./apply-link-heal
 import { inferPublishers } from "./national-dcat.mjs";
 import { AUTHORITIES } from "../public/dataset-authority-v1.mjs";
 import { distributionKind } from "./distribution-kind.mjs";
-import { DETAIL_CHUNK, DOC_CHUNK, idShard, prefixKey, tokenShard, tokenize } from "../mcp-server.mjs";
+import { DETAIL_CHUNK, DOC_CHUNK, idShard, prefixKey, tokenShard, tokenize, semanticQuarantine } from "../mcp-server.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url)),pub=path.resolve(__dirname,"../public");
 const clean=s=>String(s??"").replace(/\s+/g," ").trim();
@@ -95,7 +95,13 @@ const TIER_RANK={ready:5,download:4,service:3,document:2,metadata:1,broken:0};
 const SCOPE_ORDER=Object.fromEntries(SCOPES.filter(s=>s.id!=="all").map((s,i)=>[s.id,i]));
 const rankOf=it=>(5-SCOPE_ORDER[scopeOf(it)])*10000+(it.curated?5000:0)+(TIER_RANK[it.tier]??2)*100+(["open","open-sharealike"].includes(it.licenseFamily)?20:0)+((it.fields||[]).length?10:0)+(it.probe?.ok?5:0)+(it.description?2:0)-(it.successor?1:0);   // a superseded model version ranks just below its peers
 
+function quarantineItem(it){
+  const urls=(it.distributions||[]).map(d=>d?.url);
+  const warning=[it.id,...(it.aliases||[])].map(id=>semanticQuarantine(id,urls)).find(Boolean);
+  return warning?{...it,quarantineWarning:warning,distributions:[],fields:[],formats:[],probe:null,streamCheck:null,schemaOrigin:null,tier:"metadata"}:it;
+}
 export function toDocs(it,relay){
+  it=quarantineItem(it);
   // One label per licence: harvested records keep the publisher's spelling ("Modellicentie Gratis Hergebruik", "CC0 1.0"); show the canonical one.
   const norm=normalizeLicense(it.licenseUri||it.license),lic=norm.raw?norm:{label:"",family:it.licenseFamily||"unknown"};
   const desc=htmlToText(it.description),formats=[...new Set((it.formats||[]).map(formatLabel).filter(Boolean))].slice(0,5);
@@ -104,7 +110,7 @@ export function toDocs(it,relay){
   const termsText=lic.id==="other"&&lic.raw&&!/^https?:\/\//i.test(lic.raw)&&lic.raw.length>60;
   const licLabel=termsText?"Publisher's own terms (see source)":lic.label||"";
   const light={id:it.id,t:clean(it.title),p:canonicalPublisher(it.provider),k:it.dataKind||"dataset",tp:(!it.curated&&it.topic==="environment"&&enviOverride(it))||it.topic||topicOf(it),f:formats,l:licLabel,lf:lic.family||"unknown",
-    u:validUpdated(it.dataProcessedAt)||validUpdated(it.updatedAt),tier:it.tier||"",sid:it.seriesId||"",s:cutText(desc,160),w:httpsLink(it.officialUrl||""),...(it.curated?{c:1}:{}),...(it.licenceConflict?{lc:1}:{}),...(it.licenseSuggestion?{ls:it.licenseSuggestion}:{}),
+    u:validUpdated(it.dataProcessedAt)||validUpdated(it.updatedAt),tier:it.tier||"",...(it.quarantineWarning?{qw:it.quarantineWarning}:{}),sid:it.seriesId||"",s:cutText(desc,160),w:httpsLink(it.officialUrl||""),...(it.curated?{c:1}:{}),...(it.licenceConflict?{lc:1}:{}),...(it.licenseSuggestion?{ls:it.licenseSuggestion}:{}),
     // search filters: years the data covers (declared), languages, and access other than public
     ...(period?{y:period}:{}),...(it.languages?.length?{lg:it.languages.slice(0,4)}:{}),...(it.accessRights&&it.accessRights!=="PUBLIC"?{ar:it.accessRights}:{})};
   const seen=new Set();
@@ -211,7 +217,7 @@ export function reviewedCoverage(manifest){
   return out;
 }
 export function buildIndex(rawItems,{relay=null,observedCoverage={}}={}){
-  const items=markSameTitle(inheritCuratedLicences(rawItems));
+  const items=markSameTitle(inheritCuratedLicences(rawItems.map(quarantineItem)));
   const ranked=items.slice().sort((a,b)=>rankOf(b)-rankOf(a)||String(a.title).localeCompare(String(b.title)));
   const built=ranked.map(it=>toDocs(it,relay)),docs=built.map(b=>b.light),details=built.map(b=>b.detail),postings=new Map(),ids=new Map();
   docs.forEach((d,i)=>{
