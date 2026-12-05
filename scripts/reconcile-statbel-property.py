@@ -88,7 +88,7 @@ def canonical_label(label):
     """Accent/punctuation-insensitive comparison of geographical names."""
     label = unicodedata.normalize("NFKD", label.lower())
     label = "".join(c for c in label if not unicodedata.combining(c))
-    label = re.sub(r"^arrondissement(?:\\s+d['’]\\s*|\\s+de\\s+|\\s+du\\s+|\\s+)", "", label)
+    label = re.sub(r"^arrondissement(?:\s+d['’]\s*|\s+de\s+|\s+du\s+|\s+)", "", label)
     return re.sub(r"[^a-z0-9]", "", label)
 
 
