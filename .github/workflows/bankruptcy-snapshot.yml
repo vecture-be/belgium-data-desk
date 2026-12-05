@@ -1,0 +1,61 @@
+name: Reviewed bankruptcy snapshot
+on:
+  pull_request:
+    paths:
+      - 'scripts/build-bankruptcy-snapshot.py'
+      - 'scripts/reconcile-bankruptcy-facts.py'
+      - 'research/bankruptcy/**'
+      - 'public/structured-data/bankruptcy/**'
+      - '.github/workflows/bankruptcy-snapshot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1
+      - run: python scripts/reconcile-bankruptcy-facts.py --out .cache/bankruptcy/facts
+      - name: Reproduce reviewed snapshot
+        run: |
+          python scripts/build-bankruptcy-snapshot.py --source .cache/bankruptcy/facts --out .cache/bankruptcy/snapshot
+          if test -f public/structured-data/bankruptcy/manifest.json; then
+            diff -rq public/structured-data/bankruptcy .cache/bankruptcy/snapshot
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-bankruptcy-snapshot
+          path: .cache/bankruptcy/snapshot/
+          retention-days: 14
+  bootstrap:
+    needs: verify
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        group: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-bankruptcy-snapshot
+          path: snapshot
+      - name: Emit initial reviewed snapshot chunks
+        run: |
+          if test -f public/structured-data/bankruptcy/manifest.json; then exit 0; fi
+          python - <<'PY'
+          import base64, hashlib
+          from pathlib import Path
+          for p in sorted(Path('snapshot').glob('*.json')):
+              if int(hashlib.sha256(p.name.encode()).hexdigest()[:8],16)%8 != ${{ matrix.group }}:
+                  continue
+              b64=base64.b64encode(p.read_bytes()).decode('ascii')
+              chunks=[b64[i:i+20000] for i in range(0,len(b64),20000)]
+              for i,chunk in enumerate(chunks):
+                  print(f'BDD_BANKRUPTCY {p.name} {i} {len(chunks)} {chunk}')
+          PY
