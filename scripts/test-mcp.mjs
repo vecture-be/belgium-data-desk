@@ -116,7 +116,7 @@ assert.equal(note.status,202);
   }finally{console.info=oldInfo}
 }
 const list=await rpc("tools/list");
-assert.deepEqual(list.body.result.tools.map(t=>t.name).sort(),["air_quality","belgian_statistics","catalogue_overview","contact_publisher","electricity_grid","fetch","flood_risk","get_dataset","get_subsurface_record","heritage_at_location","historical_statistics","preview_dataset","query_structured_dataset","real_estate_prices","river_levels","search","search_datasets","search_subsurface","subsurface_at_location","train_punctuality","weather","zoning_at_location"]);
+assert.deepEqual(list.body.result.tools.map(t=>t.name).sort(),["air_quality","bankruptcy_statistics","belgian_statistics","catalogue_overview","contact_publisher","electricity_grid","fetch","flood_risk","get_dataset","get_subsurface_record","heritage_at_location","historical_statistics","preview_dataset","query_structured_dataset","real_estate_prices","river_levels","search","search_datasets","search_subsurface","subsurface_at_location","train_punctuality","weather","zoning_at_location"]);
 // Anthropic directory requirements: every tool has a title, readOnlyHint/destructiveHint annotations and a name of at most 64 characters.
 assert.ok(list.body.result.tools.every(t=>t.title&&t.annotations.title&&t.annotations.readOnlyHint===true&&t.annotations.destructiveHint===false&&t.name.length<=64));
 // only preview_dataset (a publisher's server) and the two DOV tools (DOV's services) reach outside (openWorldHint); the rest answer from the static index
