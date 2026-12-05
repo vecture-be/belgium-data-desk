@@ -1,0 +1,29 @@
+name: Bankruptcy distribution audit
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-bankruptcy-distributions.py'
+      - '.github/workflows/bankruptcy-audit.yml'
+      - 'scripts/test-bankruptcy-audit.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1
+      - run: python scripts/test-bankruptcy-audit.py
+      - run: python scripts/audit-bankruptcy-distributions.py --out .cache/bankruptcy-audit/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bankruptcy-distribution-review
+          path: .cache/bankruptcy-audit/report.json
+          if-no-files-found: warn
+          retention-days: 14
