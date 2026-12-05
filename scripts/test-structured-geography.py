@@ -14,6 +14,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(r["levels"]["municipality"]["old_only"],1)
         self.assertEqual(r["levels"]["municipality"]["bankruptcy_count_differences"],1)
         self.assertEqual(r["levels"]["municipality"]["new_only"],0)
+        self.assertEqual(r["levels"]["municipality"]["different_by_measure"]["MS_COUNTOF_BANKRUPTCIES"],1)
+        self.assertEqual(r["national_annual_all_sectors"]["2024"]["old"],[10,0,0,0,0])
     def test_property_counts_are_not_floats(self):
         h=list(m.normal.EXPECTED_COLUMNS)
         row=["1996","gewone woonhuizen","maisons","01000","BELGIE","BELGIQUE","Y","totaal / total","5"]+[""]*8
