@@ -70,6 +70,17 @@ import {mergeData,EXTRA_FILES} from "../public/historical-data/query-v1.mjs";
 const regional=JSON.parse(fs.readFileSync(new URL("../public/historical-data/"+EXTRA_FILES.property_sales_regional,import.meta.url),"utf8"));
 const all=mergeData(data,regional);
 const reg=regional.rows;
+const regionalQuery=queryHistorical(all,{dataset:"property_sales_regional",scope:"houses",area:"63000",metric:"sales",year_from:1995,year_to:1995});
+assert.equal(regionalQuery.version,regional.version);
+for(const field of ["review_note","rights_note","attribution","licence","licence_evidence","status"]){
+  assert.equal(regionalQuery[field],regional[field],field+" must refer to the queried dataset");
+  assert.equal(queryHistorical(all,{dataset:"property_sales"})[field],data[field],"national "+field);
+}
+assert.match(regionalQuery.review_note,/OCR without hand transcription/);
+assert.match(asCsv(regionalQuery),/Values extracted automatically by Vecture BV/);
+assert.throws(()=>mergeData(data,{...regional,sources:{...regional.sources,[Object.keys(data.sources)[0]]:{url:"different"}}}),/Conflicting historical source/);
+assert.throws(()=>mergeData(data,data),/Duplicate historical dataset/);
+
 assert.equal(reg.length,1901);
 const ds=regional.datasets.property_sales_regional;
 for(const r of reg){
