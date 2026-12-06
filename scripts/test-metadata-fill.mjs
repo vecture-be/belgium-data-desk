@@ -125,10 +125,20 @@ assert.equal(normalizeLicense("https://example.be/2024/").label,"example.be","a 
 for(const [,id,label,family] of LICENSE_RULES)if(label){const n=normalizeLicense(label);assert.equal(n.label,label,"idempotent: "+label);assert.equal(n.family,family,"family kept: "+label)}
 const doc=toDocs({id:"harvest:x:1",title:"t",provider:"p",license:"Modellicentie Gratis Hergebruik",licenseFamily:"open",temporal:{start:"2015-01-01",end:null},languages:["nl"],accessRights:"RESTRICTED",contactName:"Mobiliteitsbedrijf"},null);
 assert.equal(doc.light.l,"Flemish free-reuse model licence v1.0","index shows the canonical label, not the publisher's spelling");
-assert.deepEqual(doc.light.y,[2015,new Date().getUTCFullYear()],"an open-ended period runs to now");
+assert.deepEqual(doc.light.y,[2015,2015],"unknown end does not imply continuous coverage");
+assert.equal(doc.light.yb,"start_only");
+assert.equal(doc.detail.tc.e,null);
 assert.deepEqual(doc.light.lg,["nl"]);assert.equal(doc.light.ar,"RESTRICTED");
 assert.equal(doc.detail.cn,"Mobiliteitsbedrijf");
 assert.equal(periodYears(null),null);
+assert.deepEqual(periodYears({start:"2015-01-01",end:null,ongoing:true}),[2015,new Date().getUTCFullYear()]);
+assert.deepEqual(periodYears({start:null,end:"2019-01-01"}),[2019,2019]);
+assert.equal(periodYears({start:"2020-01-01",end:"2019-01-01"}),null);
+const boundary={id:"partial",y:[2011,2011],yb:"start_only"},sample={id:"sample",y:[2011,2011],yb:"start_only"};
+assert.equal(backfillDocs([boundary,sample],new Map([["partial",{file:{rows_exact:true},coverage:{time:{from:"2017",to:"2020"}}}],["sample",{file:{rows_exact:false},coverage:{time:{from:"2017",to:"2020"}}}]])),1);
+assert.deepEqual(boundary.y,[2011,2011]);assert.deepEqual(boundary.fy,[2017,2020]);
+assert.ok(coversYear(boundary,2019));assert.ok(!coversYear(boundary,2015));assert.ok(!coversYear(sample,2019));
+assert.deepEqual(facetsOf([boundary,sample]).fy,{"0":[2017,2020]});
 
 /* ---------- measured period back into the search documents ---------- */
 const docs=[{id:"a"},{id:"b",y:[2001,2002]},{id:"c"},{id:"e"}];

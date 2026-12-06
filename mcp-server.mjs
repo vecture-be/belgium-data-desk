@@ -218,13 +218,14 @@ const SCOPE_OF_KIND={"map-service":"maps",publication:"publications",research:"r
 const isOpen=doc=>!doc.lc&&(doc.lf==="open"||doc.lf==="open-sharealike");
 const NOT_DECLARED="not declared by the publisher";
 const structuredHint=id=>id===BANKRUPTCY_ID?{name:"bankruptcy_statistics",why:"Reviewed monthly bankruptcy and worker-loss counts are directly queryable by REFNIS geography and NACE section; use get_dataset for source coverage and revision evidence."}:STRUCTURED_IDS.includes(id)?{name:"query_structured_dataset",why:"Reviewed historical transaction counts are directly queryable by explicit XLSX/ZIP edition. Use get_dataset for observed coverage and source comparison."}:null;
+const COVERAGE_BASIS={start_only:"Publisher start boundary only; end unknown, not evidence of later observations.",end_only:"Publisher end boundary only; start unknown, not evidence of earlier observations.",ongoing_description:"Explicit ongoing series in the reviewed description; year bounds are not proof that each year has published observations."};
 const summary=d=>({id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,...(d.qw?{data_quality_warning:d.qw}:{}),
   ...(d.ld?{latest_data:d.ld}:{}),...(d.dg?{disagreements:d.dg,disagreements_note:"Data checks to review: "+d.dg+(d.dg>1?" points":" point")+"; get_dataset lists them."}:{}),
-  ...(d.y?{covers_years:d.y,...(d.ym?{covers_years_from:"read from the file"}:{})}:{}),...(d.oy?{reviewed_distribution_years:d.oy,reviewed_coverage_note:"Observed year bounds per reviewed edition; not a guarantee of every category, area or period. The publisher-declared period is retained separately."}:{}),...(d.lg?{languages:d.lg}:{}),...(d.ar?{access_rights:d.ar}:{}),
+  ...(d.y?{covers_years:d.y,...(d.ym?{covers_years_from:"read from the file"}:{}),...(d.yb?{coverage_basis:d.yb,coverage_note:COVERAGE_BASIS[d.yb]}:{})}:{}),...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Reporting-year bounds from a whole-file profile; not a guarantee of observations for every intervening year."}:{}),...(d.oy?{reviewed_distribution_years:d.oy,reviewed_coverage_note:"Observed year bounds per reviewed edition; not a guarantee of every category, area or period. The publisher-declared period is retained separately."}:{}),...(d.lg?{languages:d.lg}:{}),...(d.ar?{access_rights:d.ar}:{}),
   ...(structuredHint(d.id)?{structured_query:structuredHint(d.id)}:{}),hand_reviewed:!!d.c,landing_page:d.w||null,snippet:d.s||""});
 /** Search filters on the period a record covers and its language. Records that declare neither are left out when the filter is set. */
 const yearInRange=(range,year)=>Array.isArray(range)&&range[0]<=year&&year<=range[1];
-export const coversYear=(d,year)=>!year||yearInRange(d?.y,year)||Object.values(d?.oy||{}).some(r=>yearInRange(r,year));
+export const coversYear=(d,year)=>!year||yearInRange(d?.y,year)||yearInRange(d?.fy,year)||Object.values(d?.oy||{}).some(r=>yearInRange(r,year));
 export const inLanguage=(d,lang)=>!lang||(d?.lg||[]).includes(lang);
 
 async function postings(reader,token,shards){
@@ -297,7 +298,7 @@ export async function searchDatasets(reader,args){
   // Period and language filters apply to every candidate (one small facet file), not just to the few documents read below.
   const facets=year||lang?await reader.json("/mcp/f.json"):null;
   const LANG_BIT={nl:1,fr:2,en:4,de:8};
-  const passes=idx=>!facets||(coversYear({y:facets.y?.[idx],oy:facets.oy?.[idx]},year)&&(!lang||((facets.lg?.[idx]||0)&LANG_BIT[lang])));
+  const passes=idx=>!facets||(coversYear({y:facets.y?.[idx],fy:facets.fy?.[idx],oy:facets.oy?.[idx]},year)&&(!lang||((facets.lg?.[idx]||0)&LANG_BIT[lang])));
   const candidates=[...counts].filter(([idx])=>passes(idx)).sort((x,y)=>covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
   const docChunks=new Map(),scored=[];let skipped=0;
   const docAt=async idx=>{
@@ -380,7 +381,7 @@ export async function searchDatasets(reader,args){
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
       (absent.length>nowhere.length?"No result shown matches "+absent.filter(w=>!nowhere.includes(w)).map(w=>"'"+w+"'").join(", ")+"; search for it on its own to see those records. ":"")+(results.length?(pinned.length?"Authoritative sources are selected by topic, not necessarily every literal query word. Unmatched terms describe lexical/alias coverage; any additional requested qualifier is not established by those sources.":"These results cover the other matched words only."):"No matching results were found.")}:{}),
     ...(results.some(r=>r.matches_only)?{partial_matches:"Results with matches_only match only those words of the query, not all of it (e.g. 'home' without 'battery'); they are listed because few records match every word."}:{}),
-    ...(facets?{filters:{...(year?{covers_year:year}:{}),...(lang?{language:lang}:{})},filter_note:"Only records whose period"+(lang?" or language":"")+" is known can match"+(year?"; the period is the one the publisher declares, or the dates read from the file":"")+". Records that state neither are left out, not judged."}:{}),
+    ...(facets?{filters:{...(year?{covers_year:year}:{}),...(lang?{language:lang}:{})},filter_note:"Only records whose period"+(lang?" or language":"")+" is known can match"+(year?"; year bounds are publisher-declared or observed in reviewed files; an unknown end is not assumed to be current":"")+". Records that state neither are left out, not judged."}:{}),
     ...(skipped&&results.length<limit?{note_partial:"Fewer results than asked: some candidates were not scored to stay within the service budget. A shorter or more specific query finds them."}:{}),results,note:TRUST_NOTE};
 }
 
@@ -476,7 +477,7 @@ export async function getDataset(reader,args){
   const gaps=[!d.l&&"licence",cycle.update_cycle_declared===false&&"update cycle",(!x.cols?.length||x.cm)&&"column list",!x.ce&&!x.cu&&"contact",!d.u&&"update date",!x.tc&&!measuredPeriod&&"period covered"].filter(Boolean);
   // What the data is about in time, language, access and lineage: declared by the publisher, or read from the file (said which).
   const about={
-    ...(x.tc?{period:{from:x.tc.s,to:x.tc.e,source:d.c?"from the hand-reviewed description of this dataset":"declared by the publisher",...(x.tc.pe?{planned_end:x.tc.pe,planned_end_note:"The publisher gives an end date in the future: a validity or planning date, so the period is shown as open-ended."}:{})}}:measuredPeriod?{period:{from:measuredPeriod.from,to:measuredPeriod.to,source:"read from the file (column "+measuredPeriod.column+")"}}:{}),
+    ...(x.tc?{period:{from:x.tc.s,to:x.tc.e,source:d.c?"from the hand-reviewed description of this dataset":"declared by the publisher",...(d.yb?{coverage_basis:d.yb,coverage_note:COVERAGE_BASIS[d.yb]}:{}),...(x.tc.pe?{planned_end:x.tc.pe,planned_end_note:"The publisher gives a future validity or planning date, not evidence of data coverage through that date."}:{})}}:measuredPeriod?{period:{from:measuredPeriod.from,to:measuredPeriod.to,source:"read from the file (column "+measuredPeriod.column+")"}}:{}),
     ...(x.lang?{languages:x.lang}:{}),
     ...(x.ar&&x.ar!=="PUBLIC"?{access_rights:{value:x.ar,note:x.ar==="NON_PUBLIC"?"The publisher marks this dataset as not public: the record describes it, but the data itself is not openly available.":"The publisher restricts access: expect a request, registration or conditions before you get the data."}}:x.ar?{access_rights:{value:x.ar}}:{}),
     ...(x.prov?{lineage:x.prov}:{}),...(x.crs?{coordinate_systems:x.crs}:{}),...(x.res?{spatial_resolution_m:x.res}:{}),
@@ -489,7 +490,7 @@ export async function getDataset(reader,args){
     updated:d.u||null,...cycle,
     ...(gaps.length?{not_declared_by_publisher:{fields:gaps,source_page:source,note:"These are gaps in the publisher's own catalogue record, not faults in this tool. The source page may give them."}}:{}),
     ...(profile?{data_profile:profile}:{}),
-    ...about,...(x.pinf?{publisher_inferred:"The catalogue record names no publisher; this one is inferred from the record's "+({kbo:"owner enterprise number",mail:"contact address",domain:"contact e-mail domain",host:"website or file host",slug:"dataset id on the publisher's own portal"}[x.pinf]||x.pinf)+"."}:{}),
+    ...about,...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Whole-file reporting-year bounds, separate from the publisher-declared boundary."}:{}),...(x.pinf?{publisher_inferred:"The catalogue record names no publisher; this one is inferred from the record's "+({kbo:"owner enterprise number",mail:"contact address",domain:"contact e-mail domain",host:"website or file host",slug:"dataset id on the publisher's own portal"}[x.pinf]||x.pinf)+"."}:{}),
     geography:x.g||null,landing_page:x.url||null,contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
     ...(analysis?{analysis}:{}),
     ...(auth?{authoritative_source:{need:auth.need,why:auth.why,...(auth.caveat?{caveat:auth.caveat}:{})}}:{}),

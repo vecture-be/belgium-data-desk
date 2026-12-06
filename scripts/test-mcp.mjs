@@ -160,6 +160,44 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
  fs.rmSync(cdir,{recursive:true,force:true});
 }
 
+// Unknown ends must behave consistently in exact-ID and keyword search.
+{
+  const cdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-coverage-evidence-"));
+  try{
+    const base={provider:"IWEPS",dataKind:"dataset",topic:"population",tier:"download"};
+    const items=[
+      {...base,id:"national:census",title:"CENSUS 2011 : Taux de chômage administratif",temporal:{start:"2011-01-01",end:null}},
+      {...base,id:"curated:continuing",title:"Continuing employment indicator",curated:true,temporal:{start:"2011-01-01",end:null,ongoing:true}},
+      {...base,id:"national:measured",title:"Measured employment indicator",temporal:{start:"2011-01-01",end:null}},
+      {...base,id:"national:planned",title:"Planning validity indicator",temporal:{start:"2011-01-01",end:"9999-01-01"}}
+    ];
+    const b=buildIndex(items);
+    b.docs[b.ids.get("national:measured")].fy=[2020,2024];
+    writeIndex(path.join(cdir,"mcp"),b,{records:items.length,ranges:b.ranges});
+    const ce={ASSETS:{fetch:async req=>{const p=path.join(cdir,new URL(req.url).pathname);return fs.existsSync(p)?new Response(fs.readFileSync(p)):new Response("",{status:404})}}};
+    const call=async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),ce)).json()).result.structuredContent;
+    const search=async(query,covers_year)=>call("search_datasets",{query,covers_year});
+    const old=await search("national:census",2011);
+    assert.deepEqual(old.results[0].covers_years,[2011,2011]);assert.equal(old.results[0].coverage_basis,"start_only");
+    assert.match(old.results[0].coverage_note,/end unknown/);
+    const excluded=await search("national:census",2024);
+    assert.equal(excluded.results.length,0);assert.deepEqual(excluded.excluded_exact_record.reasons,["requested coverage year not established"]);
+    assert.ok(!(await search("CENSUS 2011",2024)).results.some(r=>r.id==="national:census"));
+    assert.ok((await search("CENSUS 2011",2011)).results.some(r=>r.id==="national:census"));
+    assert.equal((await search("curated:continuing",2024)).results[0].coverage_basis,"ongoing_description");
+    assert.ok((await search("Continuing employment indicator",2024)).results.some(r=>r.id==="curated:continuing"));
+    for(const q of ["national:measured","Measured employment indicator"]){
+      const res=await search(q,2024),r=res.results.find(x=>x.id==="national:measured");
+      assert.deepEqual(r.covers_years,[2011,2011]);assert.deepEqual(r.file_observed_years,[2020,2024]);
+    }
+    assert.equal((await search("national:measured",2015)).results.length,0);
+    assert.equal((await search("national:planned",2024)).results.length,0);
+    const detail=await call("get_dataset",{id:"national:planned"});
+    assert.equal(detail.period.to,null);assert.equal(detail.period.planned_end,"9999-01-01");
+    assert.equal(detail.period.coverage_basis,"start_only");
+  }finally{fs.rmSync(cdir,{recursive:true,force:true})}
+}
+
 // Reviewed ZIP extends district coverage into 2018; the declared catalogue period must remain intact.
 {
   const cdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-reviewed-coverage-"));

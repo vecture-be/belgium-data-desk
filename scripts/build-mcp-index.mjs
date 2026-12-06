@@ -77,18 +77,23 @@ export function curatedPeriod(a){
     if(/\b(through|until|up to|tot en met|jusqu)\b/i.test(s)&&!/\b(from|since|vanaf|depuis)\b/i.test(s))return null;   // an end with no start
     const ys=(s.match(/\b(?:18|19|20)\d{2}\b/g)||[]).map(Number).filter(y=>y<=new Date().getUTCFullYear()+1);if(!ys.length)return null;
     if(/\bscenario|horizon|projection|forecast\b/i.test(s))return null;
-    const lo=Math.min(...ys),hi=Math.max(...ys),open=/\b(since|from|vanaf|sinds|depuis|onwards|ongoing|to date|present|current|latest|live|real-?time)\b|[–-]\s*$/i.test(s);
-    return{start:lo+"-01-01",end:open?null:hi+"-12-31"};
+    const lo=Math.min(...ys),hi=Math.max(...ys);
+    // A finite "from 2005 to 2024" range is not an ongoing assertion.
+    const finite=/\b(?:18|19|20)\d{2}\s*(?:to|through|until|tot(?: en met)?|jusqu.?a|[-–—])\s*(?:18|19|20)\d{2}\b/i.test(s);
+    const open=!finite&&(/\b(since|vanaf|sinds|depuis|onwards|ongoing|to date|present|current|latest|live|real-?time)\b|[–-]\s*$/i.test(s)||ys.length===1&&/\bfrom\b/i.test(s));
+    return{start:lo+"-01-01",end:open?null:hi+"-12-31",...(open?{ongoing:true}:{})};
   };
   return parse(a?.time)||parse(String(a?.title||"").match(/(?:,|—|–|-|\bin\b)\s*((?:\d{1,2} \w+ )?(?:18|19|20)\d{2}(?:\s*[–-]\s*(?:18|19|20)\d{2})?)\s*\)?$/)?.[1])||null;
 }
 
-/** [firstYear, lastYear] of a declared period; an open end means "up to now". */
+/** Only explicitly ongoing periods extend to the present. A single known
+ * boundary supports that boundary year, not every intervening year. */
 export function periodYears(t){
   const y=v=>{const m=String(v||"").match(/^(\d{4})/);return m?Number(m[1]):null};
   const a=y(t?.start),b=y(t?.end);
   if(a==null&&b==null)return null;
-  return[a??b,b??new Date().getUTCFullYear()];
+  if(a!=null&&b!=null&&a>b)return null;
+  return[a??b,b??(t.ongoing===true?Math.max(a,new Date().getUTCFullYear()):a)];
 }
 
 const TIER_RANK={ready:5,download:4,service:3,document:2,metadata:1,broken:0};
@@ -106,13 +111,14 @@ export function toDocs(it,relay){
   const norm=normalizeLicense(it.licenseUri||it.license),lic=norm.raw?norm:{label:"",family:it.licenseFamily||"unknown"};
   const desc=htmlToText(it.description),formats=[...new Set((it.formats||[]).map(formatLabel).filter(Boolean))].slice(0,5);
   const tc=cleanPeriod(it.temporal),period=periodYears(tc);
+  const yearBasis=tc?.ongoing?"ongoing_description":tc?.start&&!tc.end?"start_only":tc?.end&&!tc.start?"end_only":null;
   // a licence written out as a paragraph (geo.be, Metawal: ~220 records) is named as the publisher's own terms; the text stays in the detail
   const termsText=lic.id==="other"&&lic.raw&&!/^https?:\/\//i.test(lic.raw)&&lic.raw.length>60;
   const licLabel=termsText?"Publisher's own terms (see source)":lic.label||"";
   const light={id:it.id,t:clean(it.title),p:canonicalPublisher(it.provider),k:it.dataKind||"dataset",tp:(!it.curated&&it.topic==="environment"&&enviOverride(it))||it.topic||topicOf(it),f:formats,l:licLabel,lf:lic.family||"unknown",
     u:validUpdated(it.dataProcessedAt)||validUpdated(it.updatedAt),tier:it.tier||"",...(it.quarantineWarning?{qw:it.quarantineWarning}:{}),sid:it.seriesId||"",s:cutText(desc,160),w:httpsLink(it.officialUrl||""),...(it.curated?{c:1}:{}),...(it.licenceConflict?{lc:1}:{}),...(it.licenseSuggestion?{ls:it.licenseSuggestion}:{}),
     // search filters: years the data covers (declared), languages, and access other than public
-    ...(period?{y:period}:{}),...(it.languages?.length?{lg:it.languages.slice(0,4)}:{}),...(it.accessRights&&it.accessRights!=="PUBLIC"?{ar:it.accessRights}:{})};
+    ...(period?{y:period,...(yearBasis?{yb:yearBasis}:{})}:{}),...(it.languages?.length?{lg:it.languages.slice(0,4)}:{}),...(it.accessRights&&it.accessRights!=="PUBLIC"?{ar:it.accessRights}:{})};
   const seen=new Set();
   const files=(it.distributions||[]).filter(d=>d?.url&&/^https:/i.test(d.url)&&!seen.has(d.url)&&seen.add(d.url)).slice(0,4).map(d=>{
     const r=relayIdFor(d.url);
@@ -123,7 +129,7 @@ export function toDocs(it,relay){
   const detail={fq:cleanFrequency(it.frequency),g:cityGeography(it.provider,it.geoCoverage),url:httpsLink(it.officialUrl||""),ce:it.contactEmail||"",cu:it.contactUrl||"",d:cutText(desc,600),
     ...(termsText?{lt:cutText(lic.raw,400)}:{}),
     cols:(it.fields||[]).slice(0,30).map(f=>f.name||f.label).filter(Boolean),...(it.schemaOrigin==="observed-file-header"&&(it.fields||[]).length?{cm:1}:{}),...(it.licenseFrom?{lsrc:it.licenseFrom}:{}),...(it.licenceConflict?{lcf:it.licenceConflict}:{}),...(it.licenseShare?{lshare:it.licenseShare}:{}),
-    ...(tc?{tc:{s:tc.start||null,e:tc.end||null,...(tc.plannedEnd?{pe:tc.plannedEnd}:{})}}:{}),...(it.languages?.length?{lang:it.languages}:{}),
+    ...(tc?{tc:{s:tc.start||null,e:tc.end||null,...(tc.plannedEnd?{pe:tc.plannedEnd}:{}),...(tc.ongoing?{o:true}:{})}}:{}),...(it.languages?.length?{lang:it.languages}:{}),
     ...(it.accessRights?{ar:it.accessRights}:{}),...(it.provenance?{prov:cutText(htmlToText(it.provenance),400)}:{}),...(it.crs?.length?{crs:it.crs}:{}),
     ...(it.spatialResolutionM?{res:it.spatialResolutionM}:{}),...(it.hvdCategories?.length?{hvd:it.hvdCategories}:{}),...(it.standards?.length?{std:it.standards.slice(0,4)}:{}),
     ...(it.contactName?{cn:clean(it.contactName).slice(0,120)}:{}),...(it.publisherInferredFrom?{pinf:it.publisherInferredFrom}:{}),
@@ -242,7 +248,8 @@ export function buildIndex(rawItems,{relay=null,observedCoverage={}}={}){
 export const LANG_BITS={nl:1,fr:2,en:4,de:8};
 export const facetsOf=docs=>{
   const oy=Object.fromEntries(docs.flatMap((d,i)=>d.oy?[[i,d.oy]]:[]));
-  return {y:docs.map(d=>d.y||0),...(Object.keys(oy).length?{oy}:{}),lg:docs.map(d=>(d.lg||[]).reduce((b,l)=>b|(LANG_BITS[l]||0),0))};
+  const fy=Object.fromEntries(docs.flatMap((d,i)=>d.fy?[[i,d.fy]]:[]));
+  return {y:docs.map(d=>d.y||0),...(Object.keys(oy).length?{oy}:{}),...(Object.keys(fy).length?{fy}:{}),lg:docs.map(d=>(d.lg||[]).reduce((b,l)=>b|(LANG_BITS[l]||0),0))};
 };
 function writeJson(file,obj){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(obj))}
 
@@ -321,6 +328,14 @@ async function main(){
   const observedCoverage=fs.existsSync(reviewedPath)?reviewedCoverage(JSON.parse(fs.readFileSync(reviewedPath,"utf8"))):{};
   const built=buildIndex(items,{relay:RELAY_INDEX,observedCoverage});
   const counts=scopeCounts(items),topics=datasetTopicCounts(built);
+  // Quantify the changed policy on the actual merged catalogue, before file
+  // evidence is backfilled. Counts are records, not verified observations.
+  const currentYear=new Date().getUTCFullYear(),uncertain=built.docs.filter(d=>d.yb==="start_only");
+  const affected=uncertain.filter(d=>d.y[0]<currentYear);
+  const publisherCounts={};for(const d of affected)publisherCounts[d.p]=(publisherCounts[d.p]||0)+1;
+  console.log("[coverage-audit] "+JSON.stringify({records:built.docs.length,start_only:uncertain.length,
+    end_only:built.docs.filter(d=>d.yb==="end_only").length,explicit_ongoing:built.docs.filter(d=>d.yb==="ongoing_description").length,
+    previously_inferred_current_year:affected.length,top_affected_publishers:Object.entries(publisherCounts).sort((a,b)=>b[1]-a[1]).slice(0,8)}));
   const indexJson=fs.existsSync(idx)?JSON.parse(fs.readFileSync(idx,"utf8")):{};
   const meta={server:"belgium-open-data",catalogue_built:hv.generatedAt||indexJson.generatedAt||null,records:built.docs.length,curated_records:curated.length,ranges:built.ranges,
     scopes:Object.fromEntries(SCOPES.map(s=>[s.id,{label:s.label,hint:s.hint,count:counts[s.id]||0}])),
