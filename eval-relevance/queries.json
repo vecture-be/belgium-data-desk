@@ -700,5 +700,47 @@
     "best": "VAT-registered enterprises by region",
     "required_top1": "VAT-registered enterprises by region",
     "required_id": "curated:statbel-vat-region-sector-2025"
+  },
+  {
+    "q": "geologisch 3D model Vlaanderen",
+    "expect": "G3Dv3\\.1",
+    "best": "G3Dv3\\.1",
+    "required_top1": "G3Dv3\\.1",
+    "required_id": "harvest:dov:series:g3dv3_1"
+  },
+  {
+    "q": "geological 3D model Flanders",
+    "expect": "G3Dv3\\.1",
+    "best": "G3Dv3\\.1",
+    "required_top1": "G3Dv3\\.1",
+    "required_id": "harvest:dov:series:g3dv3_1"
+  },
+  {
+    "q": "modèle géologique 3D Flandre",
+    "expect": "G3Dv3\\.1",
+    "best": "G3Dv3\\.1",
+    "required_top1": "G3Dv3\\.1",
+    "required_id": "harvest:dov:series:g3dv3_1"
+  },
+  {
+    "q": "hydrogeologisch 3D model Vlaanderen",
+    "expect": "H3Dv2\\.1",
+    "best": "H3Dv2\\.1",
+    "required_top1": "H3Dv2\\.1",
+    "required_id": "harvest:dov:series:h3dv2_1"
+  },
+  {
+    "q": "G3Dv3.1",
+    "expect": "G3Dv3\\.1",
+    "best": "G3Dv3\\.1",
+    "required_top1": "G3Dv3\\.1",
+    "required_id": "harvest:dov:series:g3dv3_1"
+  },
+  {
+    "q": "G3Dv3",
+    "expect": "G3Dv3 –",
+    "best": "G3Dv3 –",
+    "required_top1": "G3Dv3 –",
+    "required_id": "harvest:dov:series:g3dv3"
   }
 ]
