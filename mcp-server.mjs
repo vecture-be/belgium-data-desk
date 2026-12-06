@@ -4,6 +4,7 @@
 
 import { expandWord } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, populationDensityIntent, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
+import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
@@ -517,7 +518,7 @@ function analysisFor(x,origin,id,dialect=null,card=null,structured=null){
   const src=relayUrl||f.u,delim=dialect?.delimiter,dec=dialect?.decimal==="comma";
   const delimited=/csv|tsv/i.test(relayFile?.f||f.f);
   const localFormat=String(f.f||"").toUpperCase();
-  const profileNote=card?.file?.url===f.u?(card.file.rows_exact?"The recorded dataset card read the whole file at its profiling date; its row count is exact for that version. ":"The recorded dataset card covers a bounded sample of this distribution. "):"No whole-file profile is available for this distribution. ";
+  const profileNote=card?.file?.url===f.u?(card.validation?.status==="historical_unvalidated"?LEGACY_NOTE+" ":card.file.rows_exact?"The recorded dataset card read the whole file at its profiling date; its row count is exact for that version. ":"The recorded dataset card covers a bounded sample of this distribution. "):"No whole-file profile is available for this distribution. ";
   const previewNote=previewable(x).length?"preview_dataset reads a bounded portion, and whole_file_read indicates whether that read was complete. ":"preview_dataset is not available for this record. ";
   const localNote=delimited?"Download the file for fresh whole-file analysis, or try web_sql if the file can be read in the browser (source access and size limits apply).":/XLSX|XLS|ODS/.test(localFormat)?"Download the workbook, identify the correct sheet and inspect its structure before analysing locally. The browser CSV/TSV SQL lab cannot read this workbook directly.":/ZIP/.test(localFormat)?"Download the archive, inspect its members and choose the correct data file before analysis. The browser CSV/TSV SQL lab cannot query this archive directly.":"Download the file and use a format-appropriate local reader; direct browser CSV/TSV SQL analysis is not available for this distribution.";
   return{whole_file:profileNote+previewNote+localNote,
@@ -559,7 +560,7 @@ export async function getDataset(reader,args){
     ...(x.prov?{lineage:x.prov}:{}),...(x.crs?{coordinate_systems:x.crs}:{}),...(x.res?{spatial_resolution_m:x.res}:{}),
     ...(x.hvd?{eu_high_value_dataset:x.hvd}:{}),...(x.std?{conforms_to:x.std}:{}),...(x.iss?{first_published:x.iss}:{})
   };
-  const profile=card?.file?{rows:card.file.rows,rows_exact:!!card.file.rows_exact,...(card.file.rows_exact?{}:{rows_note:"Rows in the first "+Math.round((card.file.bytes_read||0)/1024)+" KiB read by the weekly check; the whole file has more."}),
+  const profile=card?.validation?.status==="historical_unvalidated"?{profiled_at:card.profiled_at,validation:card.validation,historical_reported_rows:card.file.historical_rows,historical_reported_whole_file:card.file.historical_rows_exact}:card?.file?{validation:card.validation,rows:card.file.rows,rows_exact:!!card.file.rows_exact,...(card.file.rows_exact?{}:{rows_note:"Rows in the first "+Math.round((card.file.bytes_read||0)/1024)+" KiB read by the weekly check; the whole file has more."}),
     ...(card.coverage?.time?{period:{from:card.coverage.time.from,to:card.coverage.time.to,column:card.coverage.time.column}}:{}),profiled_at:card.profiled_at}:null;
   return{id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,hand_reviewed:!!d.c,
     licence:{label:d.l||NOT_DECLARED,family:d.lf||"unknown",...(x.lcf?{conflict:"Copies of this dataset in other catalogues state different licences: "+x.lcf.join("; ")+"."}:{}),...(x.lt?{terms_text:x.lt}:{}),...(d.ls?{suggestion:{...d.ls,note:"Publisher-wide pattern only; verify this dataset’s actual terms before reuse."}}:{}),...(x.lsrc?{source:/^publisher:/.test(x.lsrc)?"The licence "+x.lsrc.slice(10)+" states on "+(x.lshare||90)+" % of its catalogue records; this hand-reviewed record has none of its own.":"The publisher's licence, from the harvested record "+x.lsrc+" of the same dataset."}:{}),...(!d.l&&source?{check:source}:{})},
@@ -584,7 +585,7 @@ const cut=s=>{const t=String(s??"");return t.length>MAX_CELL_CHARS?t.slice(0,MAX
 const DELIMITER_NAMES={",":"comma",";":"semicolon","\t":"tab","|":"pipe"};
 /** Compare observed preview evidence with the cached card of the same distribution. */
 export function comparePreviewCard(card,file,rowCount,truncated,latest,latestMonth){
-  if(!card?.file||card.file.url!==file.u)return null;
+  if(!card?.file||card.file.url!==file.u||card.validation?.status==="historical_unvalidated")return null;
   const differences=[];
   if(!truncated&&card.file.rows_exact&&Number.isInteger(card.file.rows)&&card.file.rows!==rowCount)
     differences.push({field:"row_count",cached:card.file.rows,live:rowCount,live_scope:"whole file"});
@@ -679,7 +680,7 @@ export async function previewDataset(reader,args,previewFile){
     ...(unitColumns.length?{unit_columns:unitColumns,units:"The file contains possible unit-of-measure columns ("+unitColumns.join(", ")+"). Check their values for each measure and row before comparing or aggregating; do not assume a uniform unit."}:numeric.length?{units:"No dedicated unit-of-measure column was recognized. Numeric columns ("+numeric.slice(0,6).join(", ")+(numeric.length>6?", ...":"")+") may have units in their column names, data values or publisher metadata; if none is stated, say the unit is not declared rather than guessing."}:{}),
     columns:cols.map((h,i)=>({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
     rows:sample,rows_read:parsed.rowCount,whole_file_read:!truncated,
-    parse_evidence:{partial_tail_discarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{header_mapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]})),note:"Column names were disambiguated for JSON display; the original headers are preserved here."}:{})},
+    parse_evidence:{profile_version:PROFILE_VERSION,partial_tail_discarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{header_mapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]})),note:"Column names were disambiguated for JSON display; the original headers are preserved here."}:{})},
     ...(truncated?{analysis:analysisFor(x,reader.origin,d.id,{delimiter,decimal:commaDecimals?"comma":"point"})}:{}),
     note:(truncated?"Only the first "+Math.round(bytes.byteLength/1024)+" KiB were read: rows_read counts rows in that part, not in the whole file. ":"")+"Values are shown as published; types are inferred from the rows read."};
   // Keep the answer proportionate: drop sample rows until it fits the text budget.
@@ -706,7 +707,8 @@ const KEY_NAMES={nis_code:"NIS municipality codes",enterprise_number:"enterprise
 export function trustSummary(d,x,card,measuredPeriod){
   const checked=[],stated=[],disagreements=[];
   if(x.pr)checked.push("Links: "+x.pr.ok+" of "+x.pr.n+" answered when checked on "+x.pr.at+(x.pr.mm?"; "+x.pr.mm+" did not contain the declared format":"; the bytes matched the declared format")+".");
-  if(card?.file){
+  if(card?.validation?.status==="historical_unvalidated")checked.push(LEGACY_NOTE+" Historical read dated "+card.profiled_at+".");
+  else if(card?.file){
     const f=card.file;checked.push((f.rows_exact?"Whole file read on ":"First "+Math.round((f.bytes_read||0)/1024)+" KiB read on ")+card.profiled_at+": "+(f.rows_exact?"":"at least ")+Number(f.rows).toLocaleString("en-GB")+(f.rows===1?" row":" rows")+(card.columns?.length?", "+card.columns.length+" columns":"")+".");
     if(measuredPeriod)checked.push("Dates in the file run from "+measuredPeriod.from+" to "+measuredPeriod.to+" (column '"+measuredPeriod.column+"').");
     const fr=card.freshness||{};if(fr.content_unchanged_since&&fr.content_unchanged_since<card.profiled_at)checked.push("Data content unchanged in checks since at least "+fr.content_unchanged_since+".");
@@ -714,7 +716,7 @@ export function trustSummary(d,x,card,measuredPeriod){
     else if(fr.last_change_basis==="file date"&&fr.last_change)checked.push("File Last-Modified: "+fr.last_change+".");
     for(const k of (card.coverage?.keys||[]).slice(0,3))checked.push("Column '"+k.column+"' holds "+(KEY_NAMES[k.kind]||String(k.kind).replace(/_/g," ")+" values")+".");
   }
-  if(x.cm)checked.push("Column names read from the file (the publisher declares none).");
+  if(x.cm)checked.push(card?.validation?.status==="historical_unvalidated"?"Column list from an earlier file inspection; not revalidated.":"Column names read from the file (the publisher declares none).");
   if(d.l)stated.push("Licence: "+d.l+(x.lsrc?" (from another record of the same dataset)":"")+".");
   if(d.u)stated.push("Catalogue last updated: "+d.u+".");
   if(x.fq)stated.push("Update frequency: "+x.fq.toLowerCase().replace(/_/g," ")+".");
@@ -730,11 +732,12 @@ export function trustSummary(d,x,card,measuredPeriod){
 }
 
 async function cardFor(reader,id){
-  const c=(await reader.json("/cards/"+idShard(id)+".json"))?.[id];
+  let c=(await reader.json("/cards/"+idShard(id)+".json"))?.[id];
   if(!c||(c.columns||[]).some(col=>binaryHeader(col.name)))return null;
-  return{profiled_at:c.profiled_at,facts:c.facts,...(c.disagreements?.length?{disagreements:c.disagreements}:{}),...(c.repairs?{repairs:c.repairs}:{}),freshness:c.freshness,...(c.last_change_seen?{last_change_seen:c.last_change_seen}:{}),coverage:c.coverage,quality:c.quality,schema:c.schema,
+  if(!currentProfile(c.file)&&c.validation?.status!=="historical_unvalidated")c=historicalCard(c);
+  return{profiled_at:c.profiled_at,validation:c.validation,historical_profile:c.historical_profile,facts:c.facts,...(c.disagreements?.length?{disagreements:c.disagreements}:{}),...(c.repairs?{repairs:c.repairs}:{}),freshness:c.freshness,...(c.last_change_seen?{last_change_seen:c.last_change_seen}:{}),coverage:c.coverage,quality:c.quality,schema:c.schema,
     file:c.file,columns:(c.columns||[]).slice(0,25),
-    note:(c.file?.rows_exact
+    note:c.validation?.status==="historical_unvalidated"?LEGACY_NOTE:(c.file?.rows_exact
       ?"Computed by code from the whole file ("+Math.round((c.file?.bytes_read||0)/1024)+" KiB) and the catalogue record; change dates are checked against the file's content week over week"
       :"Computed by code from the first "+Math.round((c.file?.bytes_read||0)/1024)+" KiB of the file and the catalogue record; ranges and counts describe the rows read")+". Quote facts with their evidence."};
 }
