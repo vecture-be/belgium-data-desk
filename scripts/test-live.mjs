@@ -106,6 +106,97 @@ for(const selector of [{order:"lowest"},{limit:3},{min_sales:500}])
 
 assert.equal((await realEstatePrices(null,{places:["Zottegem","41081","ZOTTEGEM"],type:"house",year:2025},{assets})).places.length,1);
 
+// Real estate: a requested historical year must never leak a later semester.
+{
+  const args={places:["Belgium","Zottegem"],type:"all"};
+  const old=await realEstatePrices(null,{...args,year:2020},{assets});
+  assert.equal(old.reference_year,2020);
+  assert.ok(old.places.every(p=>!p.latest_half_year&&Object.values(p.by_type).every(f=>f.year===2020)));
+  assert.equal(old.places[1].by_type["houses (all)"].median_eur,241000);
+  assert.doesNotMatch(old.key_facts.join(" "),/first half|second half/);
+  const recent=await realEstatePrices(null,args,{assets});
+  const meta=(await assets.json("/statbel/immo-areas-v1.json")).meta;
+  assert.equal(recent.reference_year,meta.years[1]);
+  if(meta.latest_half_year==="2026-S1"){
+    assert.equal(recent.places[0].latest_half_year.apartments.median_eur,257000);
+    assert.equal(recent.places[1].latest_half_year["houses (all)"].median_eur,310000);
+    assert.match(recent.key_facts.join(" "),/2026 first half \(separate half-year\)/);
+  }
+  const suppressed=await realEstatePrices(null,{places:["Arendonk"],type:"apartment",year:2024},{assets});
+  assert.equal(suppressed.places[0].by_type.apartments.sales,20);
+  assert.equal(suppressed.places[0].by_type.apartments.observation_status,"price not published");
+  assert.doesNotMatch(suppressed.key_facts.join(" "),/too few sales/);
+  assert.match(suppressed.key_facts.join(" "),/valid-price sample size is not supplied/);
+}
+{ // Missing/duplicate/corrupt periods do not fall back to another year or semester.
+  const path="/statbel/immo-m-40000-v1.json",meta=(await assets.json("/statbel/immo-areas-v1.json")).meta,y=meta.years[1],p=meta.latest_half_year;
+  const edited=async mutate=>({json:async url=>{
+    const v=await assets.json(url);if(url!==path)return v;
+    mutate(v["41081"]);return v;
+  }});
+  for(const [mutate,status] of [
+    [a=>{a.annual.apartment=a.annual.apartment.filter(r=>r[0]!==y)},"source observation unavailable"],
+    [a=>{a.annual.apartment.push(a.annual.apartment.find(r=>r[0]===y))},"duplicate source period; price withheld"],
+    [a=>{a.annual.apartment.find(r=>r[0]===y)[2]=999999999},"invalid source price evidence; price withheld"]
+  ]){
+    const out=await realEstatePrices(null,{places:["Zottegem"]},{assets:await edited(mutate)});
+    const f=out.places[0].by_type.apartments;
+    assert.equal(f.year,y);assert.equal(f.observation_status,status);assert.equal(f.median_eur,undefined);
+    assert.equal(out.places[0].by_type["houses (all)"].year,y);
+  }
+  const out=await realEstatePrices(null,{places:["Zottegem"]},{assets:await edited(a=>{a.half.apartment=a.half.apartment.filter(r=>r[0]!==p)})});
+  if(Number(p.slice(0,4))>y){
+    assert.equal(out.places[0].latest_half_year.apartments.observation_status,"source observation unavailable");
+    assert.equal(out.places[0].latest_half_year.apartments.median_eur,undefined);
+  }
+}
+{ // Competition ranks, deterministic display and explicit cutoff ties.
+  const opts={rank_by:"median_price",within:"Limburg",type:"all",year:2025};
+  const out=await realEstatePrices(null,{...opts,limit:3},{assets});
+  assert.deepEqual(out.ranking.map(r=>r.rank),[1,2,2]);
+  assert.equal(out.ranking[1].median_eur,out.ranking[2].median_eur);
+  assert.match(out.type_selection_note,/excluding apartments/);
+  const clipped=await realEstatePrices(null,{...opts,limit:2},{assets});
+  assert.ok(clipped.cutoff_ties_not_shown>=1);
+  assert.match(clipped.key_facts.join(" "),/result limit cuts the tie/);
+  assert.doesNotMatch(clipped.key_facts.join(" "),/undefined/);
+  assert.ok(out.ranking.every(r=>r.comparison_5y_base.year===2020));
+}
+// Snapshot audit: every municipality's published rows use distinct periods,
+// retain nulls, and reconcile available reported counts to national totals.
+// This is an arithmetic check, not an assertion that suppressed counts are zero.
+{
+  const immo=await assets.json("/statbel/immo-areas-v1.json"),municipalities=P.places;
+  const shardKeys=new Set(Object.values(municipalities).map(p=>p.prov||p.region));
+  const seen=new Set(),sums=new Map(),types=["house","h23","h4","apartment"];
+  for(const key of shardKeys){
+    const shard=await assets.json("/statbel/immo-m-"+key+"-v1.json");
+    for(const [id,a] of Object.entries(shard)){
+      assert.ok(municipalities[id]&&!seen.has(id),id);seen.add(id);
+      assert.equal(municipalities[id].prov||municipalities[id].region,key);
+      for(const grain of ["annual","half"])for(const t of types){
+        const periods=new Set();
+        for(const row of a[grain][t]){
+          const [period,n,p25,m,p75]=row;
+          assert.equal(row.length,5);assert.ok(!periods.has(period),id+" "+t+" "+period);periods.add(period);
+          assert.ok(n===null||Number.isSafeInteger(n)&&n>=0);
+          assert.ok([p25,m,p75].every(x=>x===null)||n>=16&&[p25,m,p75].every(x=>Number.isFinite(x)&&x>0)&&p25<=m&&m<=p75,id+" invalid quantiles");
+          const k=JSON.stringify([grain,t,period]);if(n!==null)sums.set(k,(sums.get(k)||0)+n);
+          if(t==="house"){
+            const n23=a[grain].h23.find(r=>r[0]===period)?.[1],n4=a[grain].h4.find(r=>r[0]===period)?.[1];
+            if(n!=null&&n23!=null&&n4!=null)assert.equal(n,n23+n4,id+" "+period);
+          }
+        }
+      }
+    }
+  }
+  assert.equal(seen.size,Object.keys(municipalities).length);
+  for(const grain of ["annual","half"])for(const t of types)for(const [period,n] of immo.areas["01000"][grain][t])
+    assert.equal(sums.get(JSON.stringify([grain,t,period])),n,grain+" "+t+" "+period+" available municipal count sum");
+  if(immo.meta.latest_half_year==="2026-S1")for(const [t,median] of [["h23",285000],["h4",402400],["apartment",257000]])
+    assert.equal(immo.areas["01000"].half[t].find(r=>r[0]==="2026-S1")[3],median,"Statbel 22 Sep 2026 release "+t);
+}
+
 // prices: Statbel's CPI file (a zip), current base = the one with the published inflation rate for the latest month
 function zip(name,text){
   const data=zlib.deflateRawSync(Buffer.from(text)),n=Buffer.from(name);
