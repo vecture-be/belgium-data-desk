@@ -373,6 +373,8 @@ assert.ok(expandWord("solar").includes("photovoltaic")&&!expandWord("solar").inc
 
 // Authoritative sources: matching rules, and an index fixture where a weaker keyword match must not outrank the pinned source
 assert.equal(authoritiesFor(["population","municipality"])[0].need,"population counts");
+for(const words of [["bevolking","gemeente"],["bevolkingsaantal","gemeente"],["population","commune"],["inwoners","gemeente"]])assert.equal(authoritiesFor(words)[0]?.need,"population counts",words.join(" "));
+for(const words of [["bevolkingsdichtheid","gemeente"],["bevolkingsdichtheden","gemeente"],["population","densities"],["densites","population"]])assert.equal(authoritiesFor(words)[0]?.need,"municipal population density",words.join(" "));
 const LOCAL_RATE_ID="harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935",BENEFIT_ID="curated:onem-unemployment-municipality";
 for(const words of [["unemployment","rate","municipality"],["werkloosheidsgraad","gemeente"],["werkloosheidspercentage","gemeente"],["taux","chomage","commune"]])
   assert.equal(authoritiesFor(words)[0]?.ids[0],LOCAL_RATE_ID,words.join(" "));
@@ -454,6 +456,12 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(res.related_tool,undefined);
     assert.equal(res.guidance.measure_status,"requested_rate_not_available");
     assert.match(res.guidance.related_source.role,/compatibility not established/);
+  }
+  for(const query of ["bevolking per gemeente","bevolkingsaantal per gemeente","population par commune","inwoners per gemeente"]){
+    const ans=(await call("search_datasets",{query,limit:3})).structuredContent;
+    assert.equal(ans.results[0].id,"curated:statbel-pop-residence-2026",query);
+    assert.equal(ans.results[0].authoritative_source,true,query);
+    assert.equal(ans.guidance.need,"population counts",query);
   }
   const ps=(await call("search_datasets",{query:"population by municipality"})).structuredContent;
   assert.equal(ps.results[0].id,"curated:statbel-pop-residence-2026");assert.equal(ps.results[0].authoritative_source,true);
