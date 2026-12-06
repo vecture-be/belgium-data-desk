@@ -324,7 +324,9 @@ export function vatStatisticsIntent(queryWords,{referenceYear=null}={}){
   const region=has("region","regions","regionale","regio","regios","gewest","gewesten","gewestelijk","regionaux","regionales","regional","regionals");
   const sector=has("sector","sectors","sectoren","secteur","secteurs","section","sections","sectie","secties","nace","nacebel","nace-bel");
   const finer=has("municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","province","provinces","provincie","provincies","arrondissement","arrondissements","district","districts","city","cities","stad","steden","ville","villes","postcode","postal","street","straat","division","divisions","divisie","subsector","subsectors","subsectoren","sous","class","classes","klasse","klassen","code","codes","detail","detailed","detaille","detaillee");
-  const regional=region&&sector&&!finer&&!legal&&!employer&&!monthly&&classifications.size<=1&&classification!==2008&&(requestedYear==null||requestedYear===2025);
+  const detailedCode=words.some((w,i)=>/^\d{2,4}$/.test(w)&&!["2008","2025"].includes(w)&&["nace","nacebel","nace-bel","bel"].includes(words[i-1]));
+  const otherMeasure=has("rate","rates","percentage","ratio","taux","graad","turnover","revenue","omzet","chiffre","affaires","profit","profits","winst","benefice","employment","employees","jobs","emplois","werknemers","growth","groei","croissance","density","dichtheid","densite");
+  const regional=region&&sector&&!finer&&!detailedCode&&!otherMeasure&&!legal&&!employer&&!monthly&&classifications.size<=1&&classification!==2008&&(requestedYear==null||requestedYear===2025);
   const kind=unsupported?"vatseriesintent":early?"vatmonthlyearlyintent":monthly?(classification===2008||(!requestedYear&&classification!==2025)?"vatmonthlyintent":"vatmonthlynewintent"):
     regional?"vatregionalintent":legal&&!employer?"vatannuallegalintent":employer&&!legal?"vatannualemployerintent":"vatannualintent";
   return {kind,year,classification,monthly,unsupported};
