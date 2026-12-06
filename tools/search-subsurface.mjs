@@ -18,7 +18,7 @@ export default defineTool({
     purpose:{type:"string",enum:["geological","geotechnical","groundwater_abstraction","dewatering","hydrogeological","geothermal","groundwater_monitoring","energy_exploration","contaminated_site_monitoring"],description:"Boreholes: why it was drilled."},
     with_stratigraphy:{type:"boolean",description:"Boreholes: only those with a formal, hydrogeological or Quaternary stratigraphy."},
     cpt_method:{type:"string",enum:["electric","mechanical"],description:"CPTs: electric CPTs also measure sleeve friction."},
-    aquifer:{type:"string",description:"Wells and permits: HCOV code (A0620, or A06 for the whole system) or words from the unit name ('Brussel', 'Krijt')."},
+    aquifer:{type:"string",description:"Wells and permits: exact four-digit HCOV code (A0620), explicit prefix (A06 for the whole system, A062 for a subgroup) or words from the unit name ('Brussel', 'Krijt')."},
     with_quality_data:{type:"boolean",description:"Wells: only screens with groundwater quality samples."},
     with_lab_data:{type:"boolean",description:"Soil profiles: only those with lab samples."},
     min_annual_m3:{type:"number",description:"Permits: minimum licensed annual volume in m³."},
