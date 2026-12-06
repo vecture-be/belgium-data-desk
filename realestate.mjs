@@ -87,7 +87,7 @@ export async function realEstatePrices(client,args={},{assets}={}){
     const r=await rank(P,assets,{within:args.within||"Belgium",type:types[0],order:args.order,limit:args.limit??10,year:referenceYear,min_sales:args.min_sales??MIN_SALES});if(r.error)return r;
     const first=r.ranking[0];
     return {...clean({key_facts:[first?(r.order==="lowest first"?"Lowest":"Highest")+" median price for "+r.type+" in "+r.within+" in "+r.year+": "+first.municipality+", "+eur(first.median_eur)+" ("+salesWord(first.sales)+")"+(r.first_rank_ties>1?"; "+r.first_rank_ties+" municipalities share this rank":"") +".":"No municipality in "+r.within+" had an eligible published median for "+r.year+".",
-      ...(r.left_out?["Left out: "+r.left_out+"."]:[]),...(r.cutoff_ties_not_shown?[r.cutoff_ties+" additional municipalities share the last displayed rank; the result limit cuts the tie."]:[])],...r,...(!args.type||args.type==="all"?{type_selection_note:"Ranking uses all houses (excluding apartments); request apartment for a separate apartment ranking."}:{}),definitions:DEF,provenance:prov}),ranking:r.ranking};
+      ...(r.left_out?["Left out: "+r.left_out+"."]:[]),...(r.cutoff_ties_not_shown?[r.cutoff_ties_not_shown+" additional municipalities share the last displayed rank; the result limit cuts the tie."]:[])],...r,...(!args.type||args.type==="all"?{type_selection_note:"Ranking uses all houses (excluding apartments); request apartment for a separate apartment ranking."}:{}),definitions:DEF,provenance:prov}),ranking:r.ranking};
   }
   const names=(Array.isArray(args.places)?args.places:args.places?[args.places]:["Belgium"]).slice(0,6);
   const out=[],facts=[],seen=new Set();
@@ -111,13 +111,15 @@ export async function realEstatePrices(client,args={},{assets}={}){
     if(r.merged_from)facts.push(String(n)+" merged into "+name+" on 1 January 2025; the figures are for the merged municipality.");
     const small=priced.filter(([,f])=>f.small_sample).map(([t])=>TYPE_LABEL[t]);
     if(small.length)facts.push(name+": the "+small.join(" and ")+" figure has fewer than "+MIN_SALES+" reported transactions, so treat it as indicative.");
+    const smallChange=priced.filter(([,f])=>f.change_small_sample).map(([t])=>TYPE_LABEL[t]);
+    if(smallChange.length)facts.push(name+": the five-year change for "+smallChange.join(" and ")+" compares at least one small reported transaction count.");
   }
   if(!facts.length)return{error:out.map(o=>o.error).filter(Boolean).join(" ")||"No figures found."};
   facts.push("The middle half of transactions with valid prices lies between the published quartiles. Counts include transactions without valid prices. Prices cover resale, exclude new construction and additional fees, and reflect the mix of homes sold.");
   return clean({key_facts:facts,reference_year:referenceYear,places:out,definitions:DEF,boundaries:meta.boundaries,provenance:prov});
 }
-const DEF={median_eur:"The middle sale price: half of the sales of that type in the period were cheaper, half more expensive.",
-  p25_eur:"A quarter of the sales were cheaper than this.",p75_eur:"A quarter of the sales were more expensive than this.",
+const DEF={median_eur:"The median among transactions with valid prices: at least half are at or below it and at least half at or above it.",
+  p25_eur:"First quartile of valid sale prices.",p75_eur:"Third quartile of valid sale prices."
   sales:"Reported transactions of that type in the period (deeds of sale); includes transactions without a valid price. The valid-price denominator is not supplied.",
   price_publication:"Statbel requires at least 16 transactions with valid prices for published price quantiles; the reported count alone cannot establish publication eligibility.",
   market_scope:"Secondary market (resale); new construction is excluded. Prices exclude additional transaction fees.",
