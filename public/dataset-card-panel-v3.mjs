@@ -24,18 +24,25 @@ const n=v=>Number(v).toLocaleString("en-GB");
 // facts the grid above already states: row count, period, join keys, grain
 const inGrid=e=>(e.rows!=null&&e.columns!=null)||(e.from&&e.to&&e.column&&e.min==null)||(e.kind&&KEY_KINDS.has(e.kind))||e.rows_tested!=null;
 export function renderCard(c){
+  if(c.validation?.status==="historical_unvalidated")return '<div class="card-measured"><h4>Historical file inspection</h4><p class="dk-note">'+esc(c.validation.note)+'</p></div>';
   // where the publisher's own metadata and the file disagree: first, on their own, so they are not read past
   const dis=(c.disagreements||[]).map(x=>'<li>'+esc(x.text)+'</li>').join("");
   const facts=(c.facts||[]).filter(x=>!inGrid(x.evidence||{})&&!x.evidence?.disagreement&&!x.evidence?.repair).map(x=>'<li>'+esc(x.text)+'</li>').join("");
   // values written in a wrong form that the desk reads the way they were meant (public/data-repair-v1.mjs)
   const rep=(c.repairs?.summary||[]).map(t=>'<li>'+esc(t)+'</li>').join("");
-  return (dis?'<div class="card-disagree"><h4>Data checks to review</h4><ul class="card-facts">'+dis+'</ul><p class="dk-note">These checks may matter for reuse. Check the reporting period and publisher documentation for your use case.</p></div>':"")+
+  const historical=c.validation?.status==="validated_historical_read"?'<p class="dk-note">'+esc(c.validation.note)+'</p>':"";
+  return historical+(dis?'<div class="card-disagree"><h4>Data checks to review</h4><ul class="card-facts">'+dis+'</ul><p class="dk-note">These checks may matter for reuse. Check the reporting period and publisher documentation for your use case.</p></div>':"")+
     (rep?'<div class="card-repaired"><h4>How the desk reads this file</h4><ul class="card-facts">'+rep+'</ul><p class="dk-note">The publisher\'s file is unchanged. Load it in the SQL Lab to get a <code>_repaired</code> view with these readings applied and a <code>coordinate_repair</code> column per row.</p></div>':"")+
     (facts?'<div class="card-measured"><h4>Measured in the file</h4><ul class="card-facts">'+facts+'</ul></div>':"");
 }
 /** Replaces the catalogue's guesses in the "About this data" grid with what the weekly check measured in the file. */
 function fillGrid(section,c){
   const set=(k,html)=>{const el=section.querySelector('[data-about="'+k+'"]');if(el)el.innerHTML=html};
+  if(c.validation?.status==="historical_unvalidated"){
+    set("when","historical inspection "+esc(c.profiled_at)+"; not revalidated");
+    if(c.file?.historical_rows!=null)set("size",n(c.file.historical_rows)+" <em>historically reported rows; not verified</em>");
+    return;
+  }
   const read=c.file?.rows_exact?"the whole file":"the first "+Math.round((c.file?.bytes_read||0)/1024)+" KB";
   set("when","measured "+esc(c.profiled_at)+" from "+esc(read));
   const g=c.coverage?.grain;
