@@ -15,6 +15,26 @@ const MAPS=[["river","overstromingsgevoelige_gebieden_fluviaal","from rivers and
 const CLASS=[["A","Geen overstroming gemodelleerd","no flooding modelled"],["B","Kleine kans op overstromingen onder klimaatverandering","small chance of flooding under climate change"],
   ["C","Kleine kans op overstromingen","small chance of flooding"],["D","Middelgrote kans op overstromingen","medium chance of flooding"]];
 
+// Only a valid, complete empty identify result establishes no mapped flooding.
+// The official VMM layer 0 renderers use gridcode 0–3. In particular null,
+// blanks, booleans, unexpected layers and fractional codes are not class A.
+export function interpretFloodIdentify(json){
+  if(json?.error)return{error:"VMM's map service answered: "+String(json.error.message||"error").slice(0,80)};
+  if(!Array.isArray(json?.results))return{error:"VMM did not return an identify results array; flood class unknown."};
+  if(json.exceededTransferLimit===true||json.exceededTransferLimit==="true")return{error:"VMM identify results were truncated; flood class unknown."};
+  if(json.results.length===0)return{code:0,evidence:"no_intersection",features:0};
+  const codes=[];
+  for(const row of json.results){
+    if(row?.layerId!==undefined&&row.layerId!==0&&row.layerId!=="0")
+      return{error:"VMM returned an unexpected map layer; flood class unknown."};
+    const v=row?.attributes?.gridcode;
+    if(!(typeof v==="number"&&Number.isInteger(v)&&v>=0&&v<=3)&&!(typeof v==="string"&&/^[0-3]$/.test(v)))
+      return{error:"VMM returned a missing or unrecognised gridcode; flood class unknown."};
+    codes.push(Number(v));
+  }
+  return{code:Math.max(...codes),evidence:"mapped_gridcode",features:codes.length};
+}
+
 // Each map is given 7 s, then asked once more: a slow map costs about 14 s, and the other maps answer meanwhile. Answers that arrive are
 // cached for 7 days by the request address, so calling again for the same place only asks the map that failed.
 const MAP_TIMEOUT_MS=7000;
@@ -23,10 +43,7 @@ async function identify(client,service,x,y,timeoutMs=MAP_TIMEOUT_MS){
     mapExtent:[x-50,y-50,x+50,y+50].join(","),imageDisplay:"100,100,96",returnGeometry:"false",f:"json"});
   const r=await getJson(client,BASE+service+"/MapServer/identify?"+q,{maxBytes:64*1024,ttl:7*DAY,timeoutMs});
   if(r.error)return{error:r.error,...(r.transient?{transient:true}:{})};
-  if(r.json?.error)return{error:"VMM's map service answered: "+String(r.json.error.message||"error").slice(0,80)};
-  // no feature at the point means class A (the maps only contain flood-prone areas); the highest class wins if polygons overlap
-  const codes=(r.json?.results||[]).map(x=>Number(x.attributes?.gridcode)).filter(n=>n>=0&&n<=3);
-  return{code:codes.length?Math.max(...codes):0};
+  return interpretFloodIdentify(r.json);
 }
 
 // The Lambert bounding box is only a quick reject: Brussels and parts of Wallonia are inside it.
@@ -59,8 +76,13 @@ export async function floodRisk(client,args,{assets}={}){
   // A map that timed out or answered 5xx is asked once more (the services are slow under load, rarely down), within the request budget.
   let retried=0;
   await Promise.all(res.map(async(r,i)=>{if(r.error&&r.transient){retried++;const again=await ask(MAPS[i][1]);res[i]=again.error?{...again,retried:true}:again}}));
-  if(res.every(r=>r.error))return{error:"VMM's flood maps did not answer"+(retried?" (asked twice)":"")+"; try again in a minute.",retry_after_seconds:60,location:loc};
-  const maps=Object.fromEntries(MAPS.map(([k,,desc],i)=>{const r=res[i];if(r.error)return[k,{error:r.error+(r.retried?" (asked twice)":"")}];const c=CLASS[r.code];return[k,{class:c[0],label_nl:c[1],meaning:c[2],flooding:desc}]}));
+  if(res.every(r=>r.error)){
+    const allTransient=res.every(r=>r.transient);
+    return{error:allTransient?"VMM's flood maps did not answer after retry.":"No VMM flood map returned a usable classification.",
+      complete:false,map_errors:Object.fromEntries(MAPS.map(([k],i)=>[k,res[i].error])),
+      ...(allTransient?{retry_after_seconds:60}:{}),location:loc};
+  }
+  const maps=Object.fromEntries(MAPS.map(([k,,desc],i)=>{const r=res[i];if(r.error)return[k,{error:r.error+(r.retried?" (asked twice)":"")}];const c=CLASS[r.code];return[k,{class:c[0],label_nl:c[1],meaning:c[2],flooding:desc,evidence:r.evidence,matched_features:r.features}]}));
   const worst=Object.values(maps).filter(m=>m.class).sort((a,b)=>b.class.localeCompare(a.class))[0];
   const facts=[];
   const prone=Object.entries(maps).filter(([,m])=>m.class&&m.class!=="A");
@@ -69,12 +91,19 @@ export async function floodRisk(client,args,{assets}={}){
   facts.push((pointScopeLabel(loc)?pointScopeLabel(loc)+": ":"")+(prone.length?"Flood-prone by the official VMM maps: "+prone.map(([,m])=>"class "+m.class+" ("+m.meaning+") "+m.flooding).join("; ")+"."
     :!failed.length?"Not flood-prone on any of the three official VMM maps (class A: no flooding modelled from rivers, rain or the sea)."
     :"Not flood-prone on the VMM map"+(checked.length>1?"s":"")+" that answered (class A, no flooding modelled "+checked.map(([,,d])=>d).join(" or ")+")."));
-  if(failed.length)facts.push("Not checked: flooding "+failed.map(([,,d])=>d).join(" and ")+", because that map service did not answer"+(retried?" (asked twice)":"")+"; it is not ruled out. Call flood_risk again in a minute for the missing map.");
+  const highestVerified=!failed.length||worst?.class==="D";
+  if(failed.length){
+    facts.push("Not established: flooding "+failed.map(([,,d])=>d).join(" and ")+". The corresponding map did not supply a usable classification; flooding is not ruled out.");
+    facts.push(highestVerified?"Class D is already observed, the highest possible class, but the missing flood mechanisms remain unknown.":"Highest observed class "+worst.class+"; overall point class could be "+(worst.class==="C"?"C or D":worst.class+" through D")+". The missing maps prevent a definitive maximum.");
+  }
   facts.push("These are the maps used for the legally required flood information when property in Flanders is sold or let, and for the water test; the official per-parcel (P) and per-building (G) scores are derived from them on waterinfo.vlaanderen.be.");
   return clean({key_facts:facts,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
-    // the highest class is only known when every map answered, or when one that answered already shows a flood-prone class
-    maps,highest_class:!failed.length||prone.length?worst?.class:undefined,...(failed.length?{complete:false,retry:{after_seconds:60,maps:failed.map(([k])=>k),how:"Call flood_risk again with the same address. The maps that answered are cached for 7 days, so only the missing map is asked again and the call is quick."}}:{}),
-    note:"Classes A-D as published by VMM: A no flooding modelled, B small chance under climate change, C small chance, D medium chance. The maps are modelled on a grid and describe the location, not a building's floor level, defences or insurance. A point on the edge of a zone can differ from the parcel score.",
+    // A partial observation is a lower bound, except D which is the maximum.
+    maps,highest_class:highestVerified?worst?.class:undefined,highest_observed_class:worst?.class,
+    highest_class_verified:highestVerified,highest_class_range:{minimum:worst?.class,maximum:highestVerified?worst?.class:"D"},
+    assessment_scope:"map point only; not an official parcel P-score or building G-score",
+    ...(failed.length?{complete:false,retry:{after_seconds:60,maps:failed.map(([k])=>k),how:"Retry the same location for transient service failures; malformed responses may remain cached. Use the official Waterinfo flood report for a property-level assessment."}}:{}),
+    note:"Classes A-D as published by VMM: A no flooding modelled, B small chance under climate change, C small chance, D medium chance. The maps are modelled on a grid and describe the location, not a building's floor level, defences or insurance. A point on the edge of a zone can differ from the parcel score. Class A is no modelled flooding at the queried point, not proof of no actual flood risk. Point coordinates are rounded to the nearest metre for the map request.",
     provenance:{source:"Vlaamse Milieumaatschappij (VMM), overstromingsgevoelige gebieden (informatieplicht)",licence:"Modellicentie Gratis Hergebruik (Flemish free-reuse model licence)",
       services:MAPS.map(([,s])=>BASE+s+"/MapServer"),citation:"VMM, overstromingsgevoelige gebieden fluviaal, pluviaal en vanuit de zee (informatieplicht), geraadpleegd op "+new Date().toISOString().slice(0,10)+", via waterinfo.be."}});
 }

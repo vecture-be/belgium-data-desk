@@ -138,7 +138,7 @@ console.log(JSON.stringify({ok:true,tools:LIVE_TOOLS.length,replays:report}));
   const fetchImpl=async url=>{if(/fluviaal/.test(url))throw Object.assign(new Error("timeout"),{name:"TimeoutError"});return replay(url)};
   const out=await atTime(fx.recordedAt,()=>flood.run(makeDovClient({fetchImpl,hosts:flood.hosts}),fx.args,{assets}));
   assert.doesNotMatch(out.key_facts[0],/any of the three/,"must not claim all three maps");
-  assert.match(out.key_facts.join(" "),/Not checked: flooding from rivers.*not ruled out/);
+  assert.match(out.key_facts.join(" "),/Not established: flooding from rivers.*not ruled out/);
   assert.equal(out.highest_class,undefined);assert.equal(out.complete,false);
 }
 console.log(JSON.stringify({ok:true,partial_answers:"flood_risk"}));
