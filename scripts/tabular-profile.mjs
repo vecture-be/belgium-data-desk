@@ -1,6 +1,8 @@
 import { binaryPayloadKind, binaryHeader, bufferedInitialChunks, encodingFor } from "../public/tabular-content-v1.mjs";
 export { binaryPayloadKind, binaryHeader, bufferedInitialChunks, encodingFor } from "../public/tabular-content-v1.mjs";
-export const TABULAR_PROFILE_VERSION="1";
+import { detectDelimiter, createDelimitedAccumulator } from "../public/tabular-records-v1.mjs";
+export { detectDelimiter, createDelimitedAccumulator, parseDelimitedText } from "../public/tabular-records-v1.mjs";
+export const TABULAR_PROFILE_VERSION="2";
 const DEFAULT_SAMPLE_ROWS=8,DEFAULT_INFER_ROWS=250;
 const clean=v=>String(v??"").trim();
 const fmt=v=>clean(v).toLowerCase();
@@ -59,98 +61,6 @@ export function invalidTabularProfile(r){
     ((r?.formatMatch===false||/^(CSV|TSV)$/i.test(r?.fmt||""))&&["zip/xlsx","ole/xls","parquet","pdf","binary"].includes(r.sniff))||
     (r?.profile?.columns||[]).some(c=>binaryHeader(c.name)));
 }
-function firstLogicalLine(text){
-  let quoted=false,out="";
-  for(let i=0;i<text.length;i++){
-    const ch=text[i];
-    if(ch==='"'){
-      if(quoted&&text[i+1]==='"'){out+='""';i++;continue}
-      quoted=!quoted;out+=ch;continue;
-    }
-    if(!quoted&&(ch==="\n"||ch==="\r"))break;
-    out+=ch;
-  }
-  return out;
-}
-function countOutsideQuotes(line,delimiter){
-  let q=false,n=0;
-  for(let i=0;i<line.length;i++){
-    const ch=line[i];
-    if(ch==='"'){if(q&&line[i+1]==='"'){i++;continue}q=!q}
-    else if(!q&&ch===delimiter)n++;
-  }return n;
-}
-export function detectDelimiter(text,{url="",format=""}={}){
-  if(/\.tsv(?:$|[?#])/i.test(url)||/\btsv\b|tab[- ]?separated/i.test(format))return"\t";
-  const line=firstLogicalLine(String(text||"")),candidates=[",",";","\t","|"].map(x=>[x,countOutsideQuotes(line,x)]);
-  candidates.sort((a,b)=>b[1]-a[1]);return candidates[0][1]>0?candidates[0][0]:",";
-}
-function uniqueHeaders(raw){
-  const seen=new Map;
-  return raw.map((v,i)=>{const base=clean(v)||"column_"+(i+1),n=(seen.get(base)||0)+1;seen.set(base,n);return n===1?base:base+"_"+n});
-}
-function valueType(v){
-  const s=clean(v);if(!s)return null;
-  if(/^(?:true|false|yes|no|ja|nee)$/i.test(s))return"boolean";
-  if(/^[+-]?\d+$/.test(s))return"integer";
-  if(/^[+-]?(?:\d+[.,]\d+|\d{1,3}(?:[ .]\d{3})+(?:,\d+)?)$/.test(s))return"number";
-  if(/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(s))return s.length>10?"datetime":"date";
-  return"string";
-}
-function mergeType(a,b){
-  if(!a)return b;if(!b||a===b)return a;
-  if((a==="integer"&&b==="number")||(a==="number"&&b==="integer"))return"number";
-  if((a==="date"&&b==="datetime")||(a==="datetime"&&b==="date"))return"datetime";
-  return"string";
-}
-// onRow(values, headers) is called for every data row (after the header), e.g. by scripts/dataset-card.mjs for column statistics.
-// push(text) may be called with consecutive pieces of a file (a streamed download); finish() ends the last row.
-export function createDelimitedAccumulator(delimiter,options){return accumulator(delimiter,options)}
-function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,onRow=null}={}){
-  let cell="",row=[],quoted=false,pendingQuote=false,headers=null,rowCount=0,nonEmptyRows=0;
-  const samples=[],types=[];
-  const finishRow=()=>{
-    const values=[...row,cell];row=[];cell="";
-    if(!values.some(v=>clean(v)))return;
-    nonEmptyRows++;
-    if(!headers){headers=uniqueHeaders(values);return}
-    rowCount++;
-    if(onRow)onRow(values,headers);
-    if(rowCount<=inferRows)values.forEach((v,i)=>types[i]=mergeType(types[i],valueType(v)));
-    if(samples.length<sampleRows){
-      const o={};headers.forEach((h,i)=>o[h]=values[i]??"");samples.push(o);
-    }
-  };
-  const push=text=>{
-    let i=0;
-    if(pendingQuote){
-      if(text[0]==='"'){cell+='"';quoted=true;i=1}else quoted=false;
-      pendingQuote=false;
-    }
-    for(;i<text.length;i++){
-      const ch=text[i];
-      if(quoted){
-        if(ch==='"'){
-          if(i+1<text.length&&text[i+1]==='"'){cell+='"';i++}
-          else if(i===text.length-1)pendingQuote=true;
-          else quoted=false;
-        }else cell+=ch;
-      }else if(ch==='"')quoted=true;
-      else if(ch===delimiter){row.push(cell);cell=""}
-      else if(ch==="\n")finishRow();
-      else if(ch!=="\r")cell+=ch;
-    }
-  };
-  const finish=()=>{
-    if(pendingQuote){pendingQuote=false;quoted=false}
-    if(cell||row.length)finishRow();
-    return{headers:headers||[],rowCount,samples,types:(headers||[]).map((_,i)=>types[i]||"string"),nonEmptyRows};
-  };
-  return{push,finish};
-}
-export function parseDelimitedText(text,{delimiter=detectDelimiter(text),sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,onRow=null}={}){
-  const a=accumulator(delimiter,{sampleRows,inferRows,onRow});a.push(String(text||""));return{delimiter,...a.finish()};
-}
 function delimiterLabel(d){return d==="\t"?"tab":d===";"?"semicolon":d==="|"?"pipe":"comma"}
 
 export async function profileDelimitedDistribution(distribution,{
@@ -161,6 +71,7 @@ export async function profileDelimitedDistribution(distribution,{
   try{
     const r=await fetchSafe(u.href,{fetchImpl,signal:controller.signal,headers:{"user-agent":userAgent,accept:"text/csv,text/tab-separated-values,text/plain;q=0.9,*/*;q=0.2"}});
     if(!r.ok)throw new Error("HTTP "+r.status);
+    if(r.status!==200){await r.body?.cancel().catch(()=>{});throw new Error("unexpected partial HTTP response to full-file request");}
     if(!r.body)throw new Error("response has no body");
     const contentType=r.headers?.get?.("content-type")||"",contentLength=Number(r.headers?.get?.("content-length"))||null;
     const reader=r.body.getReader();let first=true,decoder=null,enc="utf-8",skip=0,delim=null,a=null,bytesRead=0,truncated=false;
@@ -174,14 +85,17 @@ export async function profileDelimitedDistribution(distribution,{
         const kind=binaryPayloadKind(chunk);if(kind){await reader.cancel().catch(()=>{});throw new Error("non-delimited payload: "+kind)}
         first=false;const e=encodingFor(chunk);enc=e.encoding;skip=e.skip;decoder=new TextDecoder(enc);chunk=chunk.slice(skip);
         const initial=decoder.decode(chunk,{stream:true});
-        if(/^\s*<(?:!doctype|html)\b/i.test(initial)&&!/csv|tab-separated|text\/plain/i.test(contentType))throw new Error("distribution returned HTML instead of a tabular file");
-        delim=detectDelimiter(initial,{url:u.href,format:distribution?.format||""});a=accumulator(delim,{sampleRows,inferRows});a.push(initial);
+        if(/^\s*<(?:!doctype|html)\b/i.test(initial))throw new Error("distribution returned HTML instead of a tabular file");
+        delim=detectDelimiter(initial,{url:u.href,format:distribution?.format||""});a=createDelimitedAccumulator(delim,{sampleRows,inferRows});a.push(initial);
       }else a.push(decoder.decode(chunk,{stream:true}));
       if(truncated){await reader.cancel().catch(()=>{});break}
     }
     if(first)throw new Error("empty response");
     a.push(decoder.decode());
-    const parsed=a.finish(),exact=!truncated;
+    const identity=!r.headers.get("content-encoding")||r.headers.get("content-encoding")==="identity";
+    if(!truncated&&identity&&contentLength!==null&&bytesRead!==contentLength)throw new Error("incomplete HTTP body");
+    const parsed=a.finish({complete:!truncated}),exact=!truncated;
+    if(parsed.malformedRows||!parsed.headers.length)throw new Error("malformed delimited records: "+parsed.malformedRows+" invalid records; no exact profile");
     const fields=parsed.headers.map((name,i)=>({name,label:name,type:parsed.types[i]||"string",description:"Observed from downloaded file header; type inferred from sampled values."}));
     return{
       status:"ok",version:TABULAR_PROFILE_VERSION,sourceUrl:u.href,profiledAt:new Date().toISOString(),

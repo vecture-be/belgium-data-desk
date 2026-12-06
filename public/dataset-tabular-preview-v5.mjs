@@ -1,4 +1,5 @@
 import { binaryPayloadKind, bufferedInitialChunks, encodingFor } from "./tabular-content-v1.mjs";
+import { detectDelimiter, createDelimitedAccumulator } from "./tabular-records-v1.mjs";
 import { relayIdForUrl } from "./dataset-relay-id-v1.mjs";
 const fmt=v=>String(v??"").toLowerCase();
 const clean=v=>String(v??"").trim();
@@ -24,54 +25,6 @@ export function tabularDistributionsForAsset(asset,{languages=preferredLanguages
 export function tabularDistributionForAsset(asset,options){
   return tabularDistributionsForAsset(asset,options)[0]||null;
 }
-function firstLogicalLine(text){
-  let quoted=false,out="";
-  for(let i=0;i<text.length;i++){
-    const ch=text[i];
-    if(ch==='"'){
-      if(quoted&&text[i+1]==='"'){out+='""';i++;continue}
-      quoted=!quoted;out+=ch;continue;
-    }
-    if(!quoted&&(ch==="\n"||ch==="\r"))break;
-    out+=ch;
-  }
-  return out;
-}
-function countOutsideQuotes(line,delimiter){
-  let quoted=false,n=0;
-  for(let i=0;i<line.length;i++){
-    const ch=line[i];
-    if(ch==='"'){
-      if(quoted&&line[i+1]==='"'){i++;continue}
-      quoted=!quoted;
-    }else if(!quoted&&ch===delimiter)n++;
-  }
-  return n;
-}
-function detectDelimiter(text,{url="",format=""}={}){
-  if(/\.tsv(?:$|[?#])/i.test(url)||/\btsv\b|tab[- ]?separated/i.test(format))return"\t";
-  const line=firstLogicalLine(String(text||""));
-  const candidates=[",",";","\t","|"].map(d=>[d,countOutsideQuotes(line,d)]).sort((a,b)=>b[1]-a[1]);
-  return candidates[0][1]>0?candidates[0][0]:",";
-}
-function uniqueHeaders(raw){
-  const seen=new Map;
-  return raw.map((v,i)=>{const base=clean(v)||"column_"+(i+1),n=(seen.get(base)||0)+1;seen.set(base,n);return n===1?base:base+"_"+n});
-}
-function valueType(v){
-  const s=clean(v);if(!s)return null;
-  if(/^(?:true|false|yes|no|ja|nee)$/i.test(s))return"boolean";
-  if(/^[+-]?\d+$/.test(s))return"integer";
-  if(/^[+-]?(?:\d+[.,]\d+|\d{1,3}(?:[ .]\d{3})+(?:,\d+)?)$/.test(s))return"number";
-  if(/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(s))return s.length>10?"datetime":"date";
-  return"string";
-}
-function mergeType(a,b){
-  if(!a)return b;if(!b||a===b)return a;
-  if((a==="integer"&&b==="number")||(a==="number"&&b==="integer"))return"number";
-  if((a==="date"&&b==="datetime")||(a==="datetime"&&b==="date"))return"datetime";
-  return"string";
-}
 const numericValue=v=>{
   const s=clean(v).replace(/\s/g,"");if(!s)return null;
   const n=Number(s.includes(",")&&!s.includes(".")?s.replace(",","."):s);
@@ -91,65 +44,33 @@ const profileValue=(p,value,maxDistinct)=>{
   if(/^\d{4}-\d{2}-\d{2}/.test(s)){if(p.minDate===null||s<p.minDate)p.minDate=s;if(p.maxDate===null||s>p.maxDate)p.maxDate=s}
 };
 function accumulator(delimiter,{sampleRows=25,inferRows=250,profileColumns=true,maxDistinctPerField=100000,businessKey=[],maxKeyDistinct=500000}={}){
-  let cell="",row=[],quoted=false,pendingQuote=false,headers=null,rowCount=0,keyIndexes=[],keyMissingFields=[];
-  const samples=[],types=[],profiles=[],keyState={seen:new Map,rows:0,completeRows:0,nullRows:0,duplicateRows:0,duplicateGroups:0,capped:false};
-  const finishRow=()=>{
-    const values=[...row,cell];row=[];cell="";
-    if(!values.some(v=>clean(v)))return;
-    if(!headers){
-      headers=uniqueHeaders(values);
-      if(profileColumns)headers.forEach(()=>profiles.push({seen:new Set,nonEmpty:0,missing:0,duplicates:0,capped:false,minText:null,maxText:null,minNum:null,maxNum:null,minDate:null,maxDate:null}));
-      keyIndexes=(businessKey||[]).map(name=>headers.indexOf(name));keyMissingFields=(businessKey||[]).filter((_,i)=>keyIndexes[i]<0);
-      return;
-    }
-    rowCount++;
-    if(rowCount<=inferRows)headers.forEach((_,i)=>types[i]=mergeType(types[i],valueType(values[i]??"")));
-    if(profileColumns)headers.forEach((_,i)=>profileValue(profiles[i],values[i]??"",maxDistinctPerField));
-    if(samples.length<sampleRows){
-      const o={};headers.forEach((h,i)=>o[h]=values[i]??"");samples.push(o);
-    }
+  const profiles=[],keyState={seen:new Map,rows:0,completeRows:0,nullRows:0,duplicateRows:0,duplicateGroups:0,capped:false};
+  let keyIndexes=[],keyMissingFields=[];
+  const a=createDelimitedAccumulator(delimiter,{sampleRows,inferRows,onHeader(headers,raw){
+    if(profileColumns)headers.forEach(()=>profiles.push({seen:new Set,nonEmpty:0,missing:0,duplicates:0,capped:false,minText:null,maxText:null,minNum:null,maxNum:null,minDate:null,maxDate:null}));
+    keyIndexes=(businessKey||[]).map(name=>headers.indexOf(name));
+    // A duplicated or renamed source header cannot establish a unique business key.
+    keyMissingFields=(businessKey||[]).filter((name,i)=>keyIndexes[i]<0||raw.filter(x=>clean(x)===name).length!==1||raw[keyIndexes[i]]!==name);
+  },onRow(values,headers){
+    if(profileColumns)headers.forEach((_,i)=>profileValue(profiles[i],values[i],maxDistinctPerField));
     if(businessKey?.length&&!keyMissingFields.length){
-      keyState.rows++;const parts=keyIndexes.map(i=>clean(values[i]??""));
+      keyState.rows++;const parts=keyIndexes.map(i=>clean(values[i]));
       if(parts.some(v=>!v)){keyState.nullRows++;return}
-      keyState.completeRows++;const key=JSON.stringify(parts);
-      const count=keyState.seen.get(key);
+      keyState.completeRows++;const key=JSON.stringify(parts),count=keyState.seen.get(key);
       if(count){keyState.seen.set(key,count+1);keyState.duplicateRows++;if(count===1)keyState.duplicateGroups++}
       else if(keyState.seen.size<maxKeyDistinct)keyState.seen.set(key,1);
       else keyState.capped=true;
     }
-  };
-  const push=text=>{
-    let i=0;
-    if(pendingQuote){
-      if(text[0]==='"'){cell+='"';quoted=true;i=1}else quoted=false;
-      pendingQuote=false;
-    }
-    for(;i<text.length;i++){
-      const ch=text[i];
-      if(quoted){
-        if(ch==='"'){
-          if(i+1<text.length&&text[i+1]==='"'){cell+='"';i++}
-          else if(i===text.length-1)pendingQuote=true;
-          else quoted=false;
-        }else cell+=ch;
-      }else if(ch==='"')quoted=true;
-      else if(ch===delimiter){row.push(cell);cell=""}
-      else if(ch==="\n")finishRow();
-      else if(ch!=="\r")cell+=ch;
-    }
-  };
-  const finish=({includePartial=true}={})=>{
-    if(pendingQuote){pendingQuote=false;quoted=false}
-    if(includePartial&&(cell||row.length))finishRow();
-    const finalTypes=(headers||[]).map((_,i)=>types[i]||"string");
-    const columnProfile=(headers||[]).map((name,i)=>{
-      const x=profiles[i];if(!profileColumns||!x)return{name,type:finalTypes[i]};
-      const type=finalTypes[i],min=type==="integer"||type==="number"?x.minNum:type==="date"||type==="datetime"?x.minDate:x.minText,max=type==="integer"||type==="number"?x.maxNum:type==="date"||type==="datetime"?x.maxDate:x.maxText;
+  }});
+  return{push:a.push,finish({complete=true}={}){
+    const parsed=a.finish({complete});
+    const columnProfile=parsed.headers.map((name,i)=>{
+      const x=profiles[i],type=parsed.types[i];if(!profileColumns||!x)return{name,type};
+      const min=type==="integer"||type==="number"?x.minNum:type==="date"||type==="datetime"?x.minDate:x.minText,max=type==="integer"||type==="number"?x.maxNum:type==="date"||type==="datetime"?x.maxDate:x.maxText;
       return{name,type,nonEmpty:x.nonEmpty,missing:x.missing,unique:x.seen.size,uniqueKind:x.capped?"lower-bound":"exact",duplicates:x.duplicates,duplicateKind:x.capped?"lower-bound":"exact",min,max};
     });
-    return{headers:headers||[],rowCount,samples,types:finalTypes,columnProfile,businessKey:businessKey?.length?{fields:[...businessKey],missingFields:keyMissingFields,rows:keyState.rows,completeRows:keyState.completeRows,nullRows:keyState.nullRows,uniqueKeys:keyState.seen.size,duplicateRows:keyState.duplicateRows,duplicateGroups:keyState.duplicateGroups,capped:keyState.capped}:null};
-  };
-  return{push,finish};
+    return{...parsed,columnProfile,businessKey:businessKey?.length?{fields:[...businessKey],missingFields:keyMissingFields,rows:keyState.rows,completeRows:keyState.completeRows,nullRows:keyState.nullRows,uniqueKeys:keyState.seen.size,duplicateRows:keyState.duplicateRows,duplicateGroups:keyState.duplicateGroups,capped:keyState.capped}:null};
+  }};
 }
 const delimiterLabel=d=>d==="\t"?"tab":d===";"?"semicolon":d==="|"?"pipe":"comma";
 
@@ -179,7 +100,14 @@ export async function inspectTabularInBrowser(asset,{
       err.code=transport==="proxy"&&r.status===404?"RELAY_NOT_CATALOGUED":transport==="proxy"&&r.status===429?"RELAY_RATE_LIMITED":transport==="proxy"&&r.status===403?"RELAY_NOT_ALLOWED":"HTTP_ERROR";throw err;
     }
     if(!r.body)throw new Error("Publisher response has no readable body.");
-    const contentRange=r.headers?.get?.("content-range")||"",rangeTotal=Number(contentRange.match(/\/(\d+)$/)?.[1])||0,reportedBytes=Number(r.headers?.get?.("x-bdd-upstream-size"))||rangeTotal||Number(r.headers?.get?.("content-length"))||null,partialResponse=r.status===206;
+    const contentRange=r.headers?.get?.("content-range")||"",partialResponse=r.status===206;
+    const match=/^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(contentRange),rangeLength=match?Number(match[2])+1:null,rangeTotal=match&&match[3]!=="*"?Number(match[3]):null;
+    const identity=!r.headers.get("content-encoding")||r.headers.get("content-encoding")==="identity";
+    if(partialResponse&&(!match||!identity||Number(match[1])!==0||!Number.isSafeInteger(rangeLength)||rangeLength<1||rangeTotal!==null&&(!Number.isSafeInteger(rangeTotal)||rangeTotal<rangeLength))){
+      await r.body.cancel().catch(()=>{});throw new Error("Publisher did not provide a verified initial byte range.");
+    }
+    const declared=identity?Number(r.headers?.get?.("content-length"))||null:null;
+    const reportedBytes=rangeTotal??(partialResponse?null:Number(r.headers?.get?.("x-bdd-upstream-size"))||declared);
     const reader=r.body.getReader();let first=true,decoder=null,encoding="utf-8",delimiter=",",a=null,bytesRead=0,truncated=false;
     for await(const value of bufferedInitialChunks(reader,{minBytes:Math.min(4096,maxBytes)})){
       let chunk=value;
@@ -199,15 +127,21 @@ export async function inspectTabularInBrowser(asset,{
     }
     if(first)throw new Error("Publisher returned an empty file.");
     a.push(decoder.decode());
-    const parsed=a.finish({includePartial:!truncated}),relayCeiling=transport==="proxy"?Number(r.headers?.get?.("x-bdd-range-bytes"))||0:0,
-      // The relay clamps the stream at its ceiling and cleanly ends it. With no known total, reaching the ceiling cannot prove completeness.
-      atRelayCeiling=!reportedBytes&&relayCeiling>0&&bytesRead>=relayCeiling,
-      bounded=truncated||atRelayCeiling||(rangeTotal?bytesRead<rangeTotal:partialResponse)||(reportedBytes?bytesRead<reportedBytes:false);
+    const relayCeiling=transport==="proxy"?Number(r.headers?.get?.("x-bdd-range-bytes"))||0:0;
+    const atRelayCeiling=!reportedBytes&&relayCeiling>0&&bytesRead>=relayCeiling;
+    const bounded=truncated||atRelayCeiling||(partialResponse&&(rangeTotal===null||bytesRead<rangeTotal))||(reportedBytes!==null&&bytesRead<reportedBytes);
+    if(partialResponse&&(bytesRead>rangeLength||!truncated&&!atRelayCeiling&&!(relayCeiling>0&&bytesRead>=relayCeiling)&&bytesRead!==rangeLength))
+      throw new Error("Publisher response length disagrees with its byte range.");
+    if(!partialResponse&&reportedBytes!==null&&bytesRead<reportedBytes&&!truncated&&!(relayCeiling>0&&bytesRead>=relayCeiling))
+      throw new Error("Publisher response ended before its reported size.");
+    const parsed=a.finish({complete:!bounded});
+    if(parsed.malformedRows||!parsed.headers.length)throw new Error("Malformed or incomplete delimited records; analytical profile withheld.");
     return{
       url,format:d[1]||"CSV",encoding,delimiter:delimiterLabel(delimiter),transport,
       bytesRead,reportedBytes,truncated:bounded,rowCount:parsed.rowCount,rowCountKind:bounded?"lower-bound":"exact",
       fields:parsed.columnProfile.map(f=>bounded&&profileColumns?{...f,uniqueKind:"lower-bound",duplicateKind:"lower-bound"}:f),
       rows:parsed.samples,
+      parseEvidence:{partialTailDiscarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{headerMapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]}))}:{})},
       businessKey:parsed.businessKey?{...parsed.businessKey,exact:!bounded&&!parsed.businessKey.capped&&!parsed.businessKey.missingFields.length}:null,
       contentType:r.headers?.get?.("content-type")||"",lastModified:r.headers?.get?.("last-modified")||null
     };

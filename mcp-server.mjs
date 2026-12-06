@@ -619,7 +619,6 @@ export async function previewDataset(reader,args,previewFile){
   let {encoding,skip}=encodingFor(bytes);
   let text=new TextDecoder(encoding).decode(bytes.subarray(skip));
   let truncated=got.truncated;
-  if(truncated){const nl=text.lastIndexOf("\n");if(nl>0)text=text.slice(0,nl)}   // drop the partial last line
   if(/^\s*</.test(text)||/html/i.test(got.contentType||""))return{...base,file:{format:file.f,url:file.u},error:"The publisher answered with a web page instead of a CSV file; the download link may have moved. Check the landing page."};
   let delimiter=detectDelimiter(text,{url:file.u,format:file.f});
   // Latest date per column over every row read (ISO or dd/mm/yyyy, never later than today): files are often refreshed without the
@@ -634,23 +633,24 @@ export async function previewDataset(reader,args,previewFile){
     const m=/^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/.exec(v)||((m2)=>m2&&[m2[0],m2[3],m2[2],m2[1]])(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s|$)/.exec(v));
     if(!m||+m[1]<1900||+m[2]<1||+m[2]>12||+m[3]<1||+m[3]>31)continue;const iso=m[1]+"-"+m[2]+"-"+m[3],date=new Date(iso+"T00:00:00Z");if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==iso||iso>today)continue;
     if(!latest.has(headers[i])||latest.get(headers[i])<iso)latest.set(headers[i],iso)}};
-  let parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow});
+  let parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow,complete:!truncated});
   // Very wide GeoJSON columns can make the first CSV record longer than 64 KiB.
   // Retry only when we read a header but no complete record. Never report zero sample
   // rows as if the underlying dataset were empty.
-  if(truncated&&!parsed.rowCount&&parsed.headers.length){
+  if(truncated&&!parsed.rowCount&&!parsed.malformedRows){
     const more=await previewFile(file.r,PREVIEW_BYTES*4);
     if(!more.error&&more.bytes.length>got.bytes.length){
       got=more;bytes=got.bytes;
       const kind=binaryPayloadKind(bytes);if(kind)return{...base,file:{format:file.f,url:file.u},error:"The publisher returned "+kind+" instead of delimited CSV/TSV; no rows were parsed."};
       ({encoding,skip}=encodingFor(bytes));
       text=new TextDecoder(encoding).decode(bytes.subarray(skip));truncated=got.truncated;
-      if(truncated){const end=text.lastIndexOf("\n");if(end>0)text=text.slice(0,end)}
+      if(/^\s*</.test(text)||/html/i.test(got.contentType||""))return{...base,file:{format:file.f,url:file.u},error:"The publisher answered with a web page instead of a CSV file; check the landing page."};
       delimiter=detectDelimiter(text,{url:file.u,format:file.f});
       latest.clear();latestMonth.clear();
-      parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow});
+      parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow,complete:!truncated});
     }
   }
+  if(parsed.malformedRows)return{...base,file:{format:file.f,url:file.u},error:"Malformed delimited records: "+parsed.malformedRows+" invalid records in the bytes read; preview and row-count claims withheld.",parse_evidence:{malformed_rows:parsed.malformedRows,width_errors:parsed.widthErrors,quote_errors:parsed.quoteErrors},analysis:analysisFor(x,reader.origin,d.id,{delimiter})};
   if(truncated&&!parsed.rowCount)return{...base,file:{format:file.f,url:file.u},
     error:"The first data record exceeds the bounded preview size; no complete row could be read. This does not mean the dataset is empty.",
     columns:parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).map((name,i)=>({name,type:parsed.types[i]||"string"})),
@@ -679,6 +679,7 @@ export async function previewDataset(reader,args,previewFile){
     ...(unitColumns.length?{unit_columns:unitColumns,units:"The file contains possible unit-of-measure columns ("+unitColumns.join(", ")+"). Check their values for each measure and row before comparing or aggregating; do not assume a uniform unit."}:numeric.length?{units:"No dedicated unit-of-measure column was recognized. Numeric columns ("+numeric.slice(0,6).join(", ")+(numeric.length>6?", ...":"")+") may have units in their column names, data values or publisher metadata; if none is stated, say the unit is not declared rather than guessing."}:{}),
     columns:cols.map((h,i)=>({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
     rows:sample,rows_read:parsed.rowCount,whole_file_read:!truncated,
+    parse_evidence:{partial_tail_discarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{header_mapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]})),note:"Column names were disambiguated for JSON display; the original headers are preserved here."}:{})},
     ...(truncated?{analysis:analysisFor(x,reader.origin,d.id,{delimiter,decimal:commaDecimals?"comma":"point"})}:{}),
     note:(truncated?"Only the first "+Math.round(bytes.byteLength/1024)+" KiB were read: rows_read counts rows in that part, not in the whole file. ":"")+"Values are shown as published; types are inferred from the rows read."};
   // Keep the answer proportionate: drop sample rows until it fits the text budget.

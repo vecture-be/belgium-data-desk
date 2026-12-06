@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  detectDelimiter,isTabularDistribution,parseDelimitedText,profileDelimitedDistribution,
+  detectDelimiter,isTabularDistribution,parseDelimitedText,createDelimitedAccumulator,profileDelimitedDistribution,
   profileNationalTabular,reusePreviousTabularProfiles,safePublicUrl
 } from "./tabular-profile.mjs";
 import { thinNationalCatalogue } from "./national-dcat.mjs";
@@ -116,3 +116,36 @@ assert.equal(reused.items[0].tabularProfile.reusedFromSnapshot,true);
 assert.equal(reused.profileSummary.reused,1);
 
 console.log(JSON.stringify({ok:true,exactRows:exact.rowCount,boundedRows:bounded.rowCount,profiled:enriched.profileSummary.succeeded}));
+
+// Exhaustive split positions in a source-shaped record, including CRLF,
+// doubled quotes, embedded line breaks, and EOF without a newline.
+const logical='a;a;a_2;__proto__\r\n1;"first\r\nsecond ""quoted""";3;safe\r\n4;5;6;last';
+const expected=parseDelimitedText(logical,{delimiter:";"});
+assert.deepEqual(expected.headers,["a","a_3","a_2","__proto__"]);
+assert.deepEqual(expected.originalHeaders,["a","a","a_2","__proto__"]);
+assert.equal(expected.samples[0].a_3,'first\r\nsecond "quoted"');
+assert.equal(expected.samples[0].__proto__,"safe");
+assert.equal(expected.rowCount,2);
+assert.equal(expected.malformedRows,0);
+for(let cut=0;cut<=logical.length;cut++){
+  const acc=createDelimitedAccumulator(";");acc.push(logical.slice(0,cut));acc.push("");acc.push(logical.slice(cut));
+  const result=acc.finish();
+  assert.deepEqual(result,(({delimiter,...r})=>r)(expected),"chunk split "+cut);
+}
+const prefix='a;b\n1;ok\n2;"first\nsecond';
+const boundedLogical=parseDelimitedText(prefix,{delimiter:";",complete:false});
+assert.equal(boundedLogical.rowCount,1);assert.equal(boundedLogical.partialTail,true);
+assert.equal(boundedLogical.malformedRows,0);
+assert.equal(parseDelimitedText(prefix,{delimiter:";"}).malformedRows,1);
+for(const bad of ['a;b\n1;2;3\n','a;b\n1\n','a;b\n1;un"quoted\n','a;b\n1;"x"garbage\n']){
+  const result=parseDelimitedText(bad,{delimiter:";"});
+  assert.equal(result.rowCount,0);assert.equal(result.malformedRows,1,bad);
+}
+assert.equal(parseDelimitedText('a;b\n;\n',{delimiter:";"}).rowCount,1,"explicit all-empty fields constitute a record");
+assert.equal(parseDelimitedText('a;b\r1;2\r',{delimiter:";"}).rowCount,1);
+const source={format:"CSV",url:"https://example.org/logical.csv"};
+const partial=await profileDelimitedDistribution(source,{fetchImpl:async()=>new Response(prefix+' continued"\n3;last\n'),maxBytes:prefix.length});
+assert.equal(partial.rowCount,1);assert.equal(partial.rowCountKind,"lower-bound");
+await assert.rejects(profileDelimitedDistribution(source,{fetchImpl:async()=>new Response(prefix)}),/malformed delimited records/);
+await assert.rejects(profileDelimitedDistribution(source,{fetchImpl:async()=>new Response("a;b\n1;2\n",{status:206,headers:{"content-range":"bytes 0-7/200"}})}),/partial HTTP/);
+await assert.rejects(profileDelimitedDistribution(source,{fetchImpl:async()=>new Response("a;b\n1;2\n",{headers:{"content-length":"200"}})}),/incomplete HTTP body/);

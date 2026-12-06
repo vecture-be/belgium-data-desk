@@ -89,3 +89,18 @@ const noCsv={distributions:[["PDF","PDF","","","https://example.org/a.pdf"]]};
 assert.equal(tabularDistributionForAsset(noCsv),null);
 
 console.log(JSON.stringify({ok:true,exactRows:exact.rowCount,boundedRows:bounded.rowCount,columns:exact.fields.length}));
+
+{
+  const header='a;note;date\n1;ok;2025-01-01\n2;"first\nsecond';
+  const p=await inspectTabularInBrowser(asset,{fetchImpl:async()=>makeBoundedResponse(header,10000),maxBytes:1024});
+  assert.equal(p.rowCount,1);assert.equal(p.rowCountKind,"lower-bound");
+  assert.equal(p.parseEvidence.partialTailDiscarded,true);
+  await assert.rejects(inspectTabularInBrowser(asset,{fetchImpl:async()=>makeResponse(header)}),/Malformed or incomplete delimited/);
+  const c=await inspectTabularInBrowser(asset,{fetchImpl:async()=>makeResponse('a;a;a_2;__proto__\n1;2;3;4\n'),businessKey:["a"]});
+  assert.deepEqual(c.rows[0],JSON.parse('{"a":"1","a_3":"2","a_2":"3","__proto__":"4"}'));
+  assert.equal(c.businessKey.exact,false);
+  assert.deepEqual(c.businessKey.missingFields,["a"]);
+  await assert.rejects(inspectTabularInBrowser(asset,{fetchImpl:async()=>new Response(csv,{status:206,headers:{"content-range":"bytes 9-50/100"}})}),/verified initial byte range/);
+  const unknown=await inspectTabularInBrowser(asset,{fetchImpl:async()=>new Response(header,{status:206,headers:{"content-range":"bytes 0-"+(Buffer.byteLength(header)-1)+"/*"}})});
+  assert.equal(unknown.rowCount,1);assert.equal(unknown.rowCountKind,"lower-bound");
+}

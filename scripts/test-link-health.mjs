@@ -163,3 +163,16 @@ function loadProbesFromMemory(rows){
   try{return loadProbes(f).byUrl}finally{fs.rmSync(f,{force:true})}
 }
 console.log("probe-links resilience tests passed");
+
+{
+  const {probe}=await import("./probe-links.mjs");
+  const w={url:"https://example.org/records.csv",fmt:"CSV",ds:"fixture",prov:"fixture"};
+  const body='a;b\n1;ok\n2;"first\nsecond';
+  const p=await probe(w,{fetchImpl:async()=>new Response(body,{status:206,headers:{"content-type":"text/csv","content-range":"bytes 0-"+(Buffer.byteLength(body)-1)+"/*"}})});
+  assert.equal(p.complete,false);
+  assert.equal(p.profile.rows,1);assert.equal(p.profile.rows_exact,false);
+  const wrong=await probe(w,{fetchImpl:async()=>new Response(body,{status:206,headers:{"content-range":"bytes 10-99/100"}})});
+  assert.match(wrong.error,/unverified initial/);assert.equal(wrong.profile,undefined);
+  const full=await probe(w,{fetchImpl:async()=>new Response("a;b\n1;2",{status:200,headers:{"content-type":"text/csv"}})});
+  assert.equal(full.complete,true);assert.equal(full.profile.rows,1);assert.equal(full.profile.rows_exact,true);
+}
