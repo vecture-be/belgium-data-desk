@@ -132,8 +132,7 @@ export function profileColumns(text,{url="",format="",bytesRead=null,totalBytes=
   const delimiter=detectDelimiter(text,{url,format});
   // a bounded read usually ends mid-row: drop the partial last line unless the whole file was read
   const whole=totalBytes!=null&&bytesRead!=null&&bytesRead>=totalBytes;
-  const body=whole?text:text.slice(0,Math.max(text.lastIndexOf("\n"),0));
-  const p=createColumnProfiler(delimiter);p.push(body);return p.finish({exact:whole});
+  const p=createColumnProfiler(delimiter);p.push(text);return p.finish({exact:whole});
 }
 
 /** Streaming column profile for a whole file (scripts/full-check.mjs): push(text) with consecutive decoded pieces, then
@@ -192,13 +191,16 @@ export function createColumnProfiler(delimiter){
     }
   }});
   const self={push:t=>a.push(t),rowHashes:null,finish({exact=true,keepRowHashes=false}={}){
-    const parsed=a.finish();
+    const parsed=a.finish({complete:exact});
+    exact=exact&&!parsed.malformedRows&&parsed.headers.length>0;
     initHeaders(parsed.headers);
     // the distinct row hashes, sorted, for a row-level diff with the next run (scripts/full-check.mjs); none past the cap
     if(keepRowHashes&&exact&&!dupCapped)self.rowHashes=Float64Array.from(seen).sort();
     seen.clear();
     const rowSet=exact?createHash("sha1").update(hdr+"\u0002"+sumHi+"."+sumLo+"."+parsed.rowCount).digest("hex").slice(0,20):null;
     const out=summarise(cols,parsed,exact,coord?{coordinates:{lat_column:coord.latName,lon_column:coord.lonName,...coord.tally.result()}}:null,exact?{duplicate_rows:duplicates,...(dupCapped?{duplicate_rows_lower_bound:true}:{}),row_set:rowSet}:{},delimiter);
+    if(parsed.malformedRows)out.error="malformed delimited records: "+parsed.malformedRows+" invalid records; no exact profile";
+    out.parse_evidence={malformed_rows:parsed.malformedRows,width_errors:parsed.widthErrors,quote_errors:parsed.quoteErrors,partial_tail_discarded:parsed.partialTail};
     const g=grain.finish(out.columns);if(g)out.grain=g;
     return out;
   }};
