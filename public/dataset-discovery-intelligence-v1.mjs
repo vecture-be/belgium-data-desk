@@ -72,10 +72,27 @@ export function inferIdentifierHints(asset){
   if(asset&&typeof asset==="object")ID_HINT_CACHE.set(asset,hits);
   return hits;
 }
+// A missing endpoint is not an explicit ongoing series. Keep boundary
+// evidence separate from a complete declared interval or a reviewed ongoing description.
+function declaredYearEvidence(a){
+  const p=a?.period;if(!p)return null;
+  const now=new Date().getUTCFullYear(),year=v=>{const m=String(v||"").match(/^(\d{4})/);const n=m?Number(m[1]):0;return n>1800?n:null};
+  const start=year(p.start),rawEnd=year(p.end),planned=p.plannedEnd||(rawEnd&&rawEnd>now+1?p.end:null);
+  const end=planned?null:rawEnd;
+  if(start&&start>now+1)return {years:[],label:"not clearly stated",limitation:"future start is not evidence of observed data"};
+  if(start&&end){
+    if(start>end)return {years:[],label:"not clearly stated",limitation:"declared time boundaries conflict"};
+    return {years:start===end?[start]:[start,end]};
+  }
+  if(start&&p.ongoing===true&&!planned)return {years:start===now?[start]:[start,Math.max(start,now)],limitation:"ongoing description; actual observation coverage not verified"};
+  if(start)return {years:[start],label:"Start: "+start+" (end unknown)",limitation:planned?"planning or validity date is not observation coverage":"end of coverage is not declared"};
+  if(end)return {years:[end],label:"End: "+end+" (start unknown)",limitation:"start of coverage is not declared"};
+  return planned?{years:[],label:"not clearly stated",limitation:"planning or validity date is not observation coverage"}:null;
+}
 function yearsFor(a){
   // the period the publisher declares (dct:temporal / ISO extent) beats years guessed from text and processing dates
-  const p=a?.period,y=v=>Number(String(v||"").slice(0,4));
-  if(p&&(y(p.start)>1800||y(p.end)>1800)){const s=y(p.start)>1800?y(p.start):y(p.end),e=y(p.end)>1800?y(p.end):new Date().getFullYear();return s===e?[s]:[s,e]}
+  const bounds=declaredYearEvidence(a);
+  if(bounds)return bounds.years;
   // Otherwise only the title (and a hand-written time field) says what period the data is about. Years in descriptions are often
   // reference or legal years ("CPI base 1920" showed as 1920–1994), and harvested records' time field is a processing timestamp.
   const hay=[a?.title,a?.depth==="modelled"?a?.time:""].filter(Boolean).join(" ");
@@ -121,14 +138,16 @@ function grainFor(a,hints){
 export function inferDatasetBrief(asset){
   if(asset&&typeof asset==="object"&&BRIEF_CACHE.has(asset))return BRIEF_CACHE.get(asset);
   const hints=inferIdentifierHints(asset),years=yearsFor(asset),geography=geographyFor(asset),grain=grainFor(asset,hints);
-  const time=years.length?(years.length===1?String(years[0]):years[0]+"–"+years.at(-1)):"not clearly stated";
+  const declared=declaredYearEvidence(asset);
+  const time=declared?.label||(years.length?(years.length===1?String(years[0]):years[0]+"–"+years.at(-1)):"not clearly stated");
   const uses=[];
   if(geography!=="not clearly stated")uses.push("geographic comparison");
   if(years.length>1)uses.push("time trends");
   if(hints.length)uses.push("linking on "+hints.slice(0,2).map(x=>x.label).join(" / "));
   if(/geometry|geojson|wfs|polygon|coordinates|latitude|longitude/.test(text(asset)))uses.push("mapping");
   const limitations=[];
-  if(!years.length)limitations.push("time coverage is not explicit");
+  if(declared?.limitation)limitations.push(declared.limitation);
+  else if(!years.length)limitations.push("time coverage is not explicit");
   if(grain.includes("not verified"))limitations.push("row grain is not verified");
   if(!hints.length)limitations.push("no recognised Belgian identifier detected");
   const result={
