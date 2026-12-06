@@ -3,7 +3,7 @@
 // state and range, mix shares, partial CO2 days, the forecast horizons, past-tense days and a service that does not answer.
 import assert from "node:assert/strict";
 import { makeDovClient } from "../dov.mjs";
-import { ELIA_HOSTS, electricityGrid, dayStartUtc, localDay, localHM, addDays, co2Stats, currentBorderStats, dailyBorderStats, windRows, windCoverage } from "../elia.mjs";
+import { ELIA_HOSTS, electricityGrid, dayStartUtc, localDay, localHM, addDays, co2Stats, currentBorderStats, dailyBorderStats, windRows, windCoverage, generationMixStats, energyReconciliation } from "../elia.mjs";
 import { atTime } from "../lib/fixtures.mjs";
 import { checkAnswer } from "../lib/tool-contract.mjs";
 
@@ -23,7 +23,7 @@ const quarters=(from,to)=>{const o=[];for(let t=from;t<to;t+=Q)o.push(t);return 
 const isoZ=t=>new Date(t).toISOString().replace(".000Z","+00:00");
 const hourUtc=t=>new Date(t).getUTCHours()+new Date(t).getUTCMinutes()/60;
 
-function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal",partialWind=false}={}){
+function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal",partialWind=false,partialMix=false}={}){
   const calls=[];
   const fetchImpl=async url=>{
     const u=new URL(url),parts=u.pathname.split("/").filter(Boolean),ds=parts[parts.indexOf("datasets")+1],p=Object.fromEntries(u.searchParams),records=u.pathname.endsWith("/records");
@@ -74,10 +74,19 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mod
       case"ods134":
         {const data=quarters(from,to).map((t,i)=>({datetime:isoZ(t),systemimbalance:10,imbalanceprice:i>=40&&i<45?-10:50}));
         return out(partialImbalance?[...data.slice(0,6),data[0],{...data[0],datetime:isoZ(from+1000)}]:data);}
-      case"ods201":
-        return out(from<at("2026-07-01T00:00:00Z")
-          ?[{fueltypepublication:"Solar",mw:160000},{fueltypepublication:"Natural Gas",mw:40000}]
-          :[{fueltypepublication:"Nuclear",mw:200000},{fueltypepublication:"Natural Gas",mw:40000},{fueltypepublication:"Wind Offshore",mw:80000},{fueltypepublication:"Solar",mw:0},{fueltypepublication:"Other",mw:20000}]);
+      case"ods201":{
+        if(!from)return out([{first:"2020-01-01"}]);
+        const values=from<at("2026-07-01T00:00:00Z")?{Solar:160000,"Fossil Gas":40000}:{Nuclear:200000,"Fossil Gas":40000,"Wind Offshore":80000,Other:12000,Waste:8000};
+        const components=[["Nuclear","Nuclear"],["Fossil Gas","Natural Gas"],["Fossil Oil","Other Fossil Fuels"],["Biomass","Biofuels"],["Hydro Run-of-river and poundage","Water"],["Hydro Pumped Storage","Water"],["Solar","Solar"],["Wind Offshore","Wind Offshore"],["Wind Onshore","Wind Onshore"],["Other","Other"],["Waste","Other"],["Energy Storage","Energy Storage"]];
+        const ts=quarters(from,to);
+        const rows=components.flatMap(([e,p])=>ts.map(t=>({datetime:isoZ(t),resolutioncode:"PT15M",fueltypeentsoe:e,fueltypepublication:p,generatedpower:(values[e]||0)/ts.length})));
+        if(partialMix){
+          const pumped=rows.find(x=>x.fueltypeentsoe==="Hydro Pumped Storage");
+          const nuclear=rows.find(x=>x.fueltypeentsoe==="Nuclear");
+          return out([...rows.filter(x=>x!==nuclear&&x!==pumped),{...pumped,generatedpower:null}]);
+        }
+        return out(rows);
+      }
       case"ods192":{   // hourly; yesterday published only to 18:00 UTC (20 of 24 hours), as Elia does
         const end=from<at("2026-07-01T00:00:00Z")?to:at("2026-11-15T19:00:00Z"),rows=[];
         for(let t=from;t<end;t+=36e5)rows.push({datetime:isoZ(t),production:100,consumption:t===at("2026-11-15T17:00:00Z")?80:120});
@@ -114,6 +123,8 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.match(out.key_facts.find(f=>f.startsWith("Imbalance")),/^Imbalance price for 15:00–15:15: €250\/MWh \(system short by 150 MW, Elia's quality flag: not validated\); today so far average €\d+, lowest -€40 at 04:15, highest €300 at 13:30, 1 quarter-hour below zero\.$/);
   // yesterday's mix: shares of the total, zero rows left out; CO2 says it covers 20 of 24 hours
   assert.equal(out.generation_mix_yesterday.total_gwh,85);
+  assert.equal(out.generation_mix_yesterday.interval_coverage_complete,true);
+  assert.equal(out.generation_mix_yesterday.expected_entsoe_components,12);
   assert.deepEqual(out.generation_mix_yesterday.by_fuel.map(f=>[f.fuel,f.gwh,f.share_pct]),[["nuclear",50,58.8],["offshore wind",20,23.5],["natural gas",10,11.8],["other",5,5.9]]);
   assert.match(out.key_facts.find(f=>f.startsWith("CO2")),/incomplete coverage\): 100 g CO2eq\/kWh for electricity produced in Belgium \(20 of 24 hours\); 118 g CO2eq\/kWh for electricity consumed in Belgium \(imports counted\) \(20 of 24 hours\); cleanest observed consumption hour from 18:00 \(80 g\)\./);
   assert.equal(out.co2_intensity_yesterday.production_hours,20);assert.equal(out.co2_intensity_yesterday.consumption_hours,20);
@@ -294,5 +305,45 @@ for(const [date,hours] of [["2026-03-29",23],["2026-10-25",25]]){
   assert.equal(out.complete,false);
   assert.match(out.key_facts.join(" "),/wind 94\/96/);
   assert.doesNotMatch(out.key_facts[0],/together .* % of consumption/);
+}
+{ // Real source grain: two Water and two Other components, not ten interchangeable labels.
+  const f=dayStartUtc("2026-06-21"),t=dayStartUtc("2026-06-22");
+  const parts=[["Nuclear","Nuclear"],["Fossil Gas","Natural Gas"],["Fossil Oil","Other Fossil Fuels"],["Biomass","Biofuels"],["Hydro Run-of-river and poundage","Water"],["Hydro Pumped Storage","Water"],["Solar","Solar"],["Wind Offshore","Wind Offshore"],["Wind Onshore","Wind Onshore"],["Other","Other"],["Waste","Other"],["Energy Storage","Energy Storage"]];
+  const row=(time,[e,p],v)=>({datetime:isoZ(time),resolutioncode:"PT15M",fueltypeentsoe:e,fueltypepublication:p,generatedpower:v});
+  const rows=quarters(f,t).flatMap(h=>parts.map((p,i)=>row(h,p,i===6?0:100)));
+  const full=generationMixStats([...rows,rows[0]],f,t);
+  assert.equal(full.interval_coverage_complete,true);assert.equal(full.total_gwh,26.4);
+  assert.equal(full.component_coverage.find(c=>c.entsoe_fuel_type==="Solar").observed_gwh,0);
+  assert.equal(full.fuel_coverage.find(c=>c.elia_fuel_type==="Water").observed_gwh,4.8);
+  assert.equal(full.fuel_coverage.find(c=>c.elia_fuel_type==="Other").quarter_hours,96);
+  const pumped=rows.find(x=>x.fueltypeentsoe==="Hydro Pumped Storage"),other=rows.find(x=>x.fueltypeentsoe==="Waste");
+  const partial=generationMixStats([...rows.filter(x=>x!==pumped&&x!==other),{...pumped,generatedpower:null},rows[0]],f,t);
+  assert.equal(partial.interval_coverage_complete,false);assert.equal(partial.total_gwh,undefined);
+  assert.equal(partial.component_coverage.find(c=>c.entsoe_fuel_type==="Hydro Pumped Storage").reported_quarter_hours,96);
+  assert.equal(partial.component_coverage.find(c=>c.entsoe_fuel_type==="Hydro Pumped Storage").quarter_hours,95);
+  assert.equal(partial.fuel_coverage.find(c=>c.elia_fuel_type==="Water").quarter_hours,95);
+  assert.equal(partial.fuel_coverage.find(c=>c.elia_fuel_type==="Other").quarter_hours,95);
+  assert.ok(partial.by_fuel.every(x=>x.share_pct===undefined));
+  const conflict=generationMixStats([...rows,{...rows[0],generatedpower:999}],f,t);
+  assert.equal(conflict.component_coverage[0].conflicting_quarter_hours,1);assert.equal(conflict.interval_coverage_complete,false);
+  const wrong=generationMixStats([...rows,{...rows[0],resolutioncode:"PT60M"},{...rows[0],fueltypeentsoe:"Unknown"},{...rows[0],fueltypepublication:"Water"},{...rows[0],datetime:isoZ(f+1000)}],f,t);
+  assert.equal(wrong.unrecognised_or_wrong_resolution_rows,3);assert.equal(wrong.invalid_timestamp_rows,1);assert.equal(wrong.interval_coverage_complete,false);
+  assert.deepEqual(generationMixStats([],f,t),{none:true});
+  for(const [date,count] of [["2026-03-29",92],["2026-10-25",100]]){
+    const from=dayStartUtc(date),to=dayStartUtc(addDays(date,1));
+    const dst=generationMixStats(quarters(from,to).flatMap(h=>parts.map(p=>row(h,p,100))),from,to);
+    assert.equal(dst.expected_quarter_hours,count);assert.equal(dst.interval_coverage_complete,true);
+  }
+  assert.equal(energyReconciliation({complete:true,gwh:40},{complete:true,net_export_gwh:-5},full).load_minus_generation_and_net_imports_gwh,8.6);
+  assert.equal(energyReconciliation({complete:true,gwh:40},{complete:true,net_export_gwh:-5},partial).available,false);
+}
+{
+  const {out}=await run({date:"2026-06-21"},{partialMix:true});
+  assert.equal(out.generation_mix.interval_coverage_complete,false);
+  assert.equal(out.generation_mix.total_gwh,undefined);
+  assert.equal(out.generation_mix.fuel_coverage.find(x=>x.elia_fuel_type==="Water").quarter_hours,95);
+  assert.equal(out.energy_reconciliation.available,false);
+  assert.equal(out.complete,false);
+  assert.match(out.key_facts.join(" "),/full-day total and fuel shares withheld/);
 }
 console.log(JSON.stringify({ok:true,tests:"electricity_grid: Brussels days, now, flows, imbalance, mix, CO2, past, forecast horizons, partial answers"}));
