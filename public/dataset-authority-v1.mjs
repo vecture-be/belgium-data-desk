@@ -98,8 +98,17 @@ export const AUTHORITIES=[
     caveat:"Only accidents with casualties that the police recorded are included; damage-only accidents are not."
   },
   {
+    need:"localised municipal unemployment rates",
+    when:[["unemployment","werkloosheid","chomage"],["rate","rates","taux","graad","percentage"],["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes"]],
+    unless:["administrative","administratief","administratieve","administratif","administrative","benefit","benefits","uitkering","uitkeringen","allocation","allocations","recipients","jobseekers","werkzoekenden"],
+    ids:["harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935"],
+    why:"IWEPS publishes localised unemployment rates calibrated to the Labour Force Survey, by administrative unit including municipalities across Belgium.",
+    caveat:"This is a historical localised estimate series (reviewed publisher-declared coverage 1999–2019), not current municipal LFS survey results. Verify the period in get_dataset. Administrative unemployment rates and benefit counts are distinct indicators. For current national or regional LFS rates, use belgian_statistics with topic labour."
+  },
+  {
     need:"unemployment",
     when:[["unemployment","unemployed","werkloosheid","werklozen","chomage","chomeurs","werkzoekenden","jobseekers"]],
+    unless:["rate","rates","taux","graad","percentage","werkloosheidsgraad","werkloosheidspercentage","administrative","administratief","administratieve","administratif"],
     ids:["curated:onem-unemployment-municipality"],
     why:"RVA/ONEM, the national employment office, publishes monthly counts of people receiving unemployment benefits, down to municipality.",
     caveat:"Benefit recipients are not the ILO unemployment rate (Statbel's Labour Force Survey) and not registered jobseekers (VDAB, Le Forem, Actiris, ADG); the three measures differ."
@@ -201,7 +210,8 @@ const close=(a,b)=>a===b||(a.length>=5&&b.length>=5&&(a.startsWith(b)||b.startsW
 
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
 export function authoritiesFor(queryWords,{max=1}={}){
-  const words=[...new Set(queryWords.map(norm).filter(w=>w.length>=2))];
+  const words=[...new Set(queryWords.map(norm).filter(w=>w.length>=2).flatMap(w=>
+    /^(?:werkloosheidsgraad|werkloosheidspercentage)(?:en)?$/.test(w)?[w,"werkloosheid","graad"]:[w]))];
   const out=[];
   for(const a of AUTHORITIES){
     if((a.unless||[]).some(u=>words.some(w=>close(w,u))))continue;
