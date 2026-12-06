@@ -104,25 +104,25 @@ function uniqueValid(rows,fields,valid){
   }
   return [...by.values()].filter(r=>!duplicates.has(r[0])&&valid(r)).map(r=>obj(fields,r)).sort((a,b)=>a.year-b.year);
 }
-function popFacts(rows,year){
+function popFacts(rows,year,baseline){
   const all=uniqueValid(rows,POP,validPop);if(!all.length)return{error:"no usable population observations"};
   const cur=year!=null?all.find(r=>r.year===year):all.at(-1);if(!cur)return{error:"population is available for "+all[0].year+"–"+all.at(-1).year+"; requested year has no usable observation"};
-  const first=all[0],history=all.filter(r=>r.year<=cur.year);
+  const first=baseline==null?all[0]:all.find(r=>r.year===baseline),history=all.filter(r=>r.year<=cur.year&&(baseline==null||r.year>=baseline));
   return clean({reference_date:cur.year+"-01-01",population:cur.total,men:cur.men,women:cur.women,
     share_0_17_pct:pct(cur.a0_17,cur.total),share_18_64_pct:pct(cur.a18_64,cur.total),share_65_plus_pct:pct(cur.a65,cur.total),share_80_plus_pct:pct(cur.a80,cur.total),
     non_belgian_nationality_pct:pct(cur.non_belgian,cur.total),
-    change_since:cur.year>first.year?{year:first.year,population:first.total,change:cur.total-first.total,change_pct:pct(cur.total-first.total,first.total)}:null,
-    series:history.map(r=>[r.year,r.total]),series_complete:history.length===cur.year-first.year+1});
+    change_since:first&&cur.year>first.year?{year:first.year,population:first.total,change:cur.total-first.total,change_pct:pct(cur.total-first.total,first.total)}:null,
+    series:history.map(r=>[r.year,r.total]),series_complete:history.length===cur.year-(baseline??first.year)+1});
 }
-function incFacts(rows,year){
+function incFacts(rows,year,baseline){
   const all=uniqueValid(rows,INC,validIncome);if(!all.length)return{error:"no usable fiscal income observations"};
   const cur=year!=null?all.find(r=>r.year===year):all.at(-1);if(!cur)return{error:"income is available for "+all[0].year+"–"+all.at(-1).year+"; requested year has no usable observation"};
-  const per=r=>Math.round(r.net_taxable/r.residents),prev=all.find(r=>r.year===cur.year-5),history=all.filter(r=>r.year<=cur.year&&r.year>=cur.year-9);
+  const per=r=>Math.round(r.net_taxable/r.residents),prev=all.find(r=>r.year===cur.year-5),history=all.filter(r=>r.year<=cur.year&&r.year>=Math.max(baseline??all[0].year,cur.year-9));
   return clean({income_year:cur.year,assessment_year:cur.year+1,fiscal_residents:cur.residents,fiscal_residents_reference_date:(cur.year+1)+"-01-01",
     average_net_taxable_income_per_inhabitant_eur:per(cur),average_net_taxable_income_per_declaration_eur:cur.declarations?Math.round(cur.net_taxable/cur.declarations):null,
     declarations:cur.declarations,total_net_taxable_income_eur:cur.net_taxable,taxes_per_inhabitant_eur:Math.round(cur.taxes/cur.residents),
     change_5y:prev?{year:prev.year,per_inhabitant_eur:per(prev),fiscal_residents:prev.residents,change_pct:pct(cur.net_taxable/cur.residents-prev.net_taxable/prev.residents,prev.net_taxable/prev.residents)}:null,
-    series:history.map(r=>[r.year,per(r)]),series_complete:history.length===cur.year-Math.max(all[0].year,cur.year-9)+1});
+    series:history.map(r=>[r.year,per(r)]),series_complete:history.length===cur.year-Math.max(baseline??all[0].year,cur.year-9)+1});
 }
 
 const DEF={
@@ -139,7 +139,7 @@ async function placeFigures(P,assets,r,year,incomeYear){
   const s=await series(P,assets,r);if(!s)return{place:label(P,r),type:r.type,error:"no figures for the requested place"};
   const out={place:label(P,r),type:r.type,...(r.type==="municipality"?{nis_code:r.key,province:P.data.places[r.key].prov_nl,region:P.data.places[r.key].region_nl}:r.type==="country"?{}:{nis_code:r.key}),
     ...(r.merged_from?{note:r.merged_from+" merged into this municipality on 1 January 2025; figures are for the merged municipality."}:{}),...(r.note?{note:r.note}:{}),
-    pop:popFacts(s.pop,year),income:incFacts(s.income,incomeYear)};
+    pop:popFacts(s.pop,year,P.data.meta.population.years[0]),income:incFacts(s.income,incomeYear,P.data.meta.income.years[0])};
   return out;
 }
 async function ranking(P,assets,args){
@@ -172,11 +172,11 @@ async function ranking(P,assets,args){
     }
     rows=[...inArea].map(k=>{
       if(income){
-        const inc=incFacts(data[k]?.income,iy),v=by[1]({income:inc});
+        const inc=incFacts(data[k]?.income,iy,meta.income.years[0]),v=by[1]({income:inc});
         return {k,v,population:inc.fiscal_residents,population_reference_date:inc.fiscal_residents_reference_date,
           fiscal_residents:inc.fiscal_residents,declarations_nonzero:inc.declarations};
       }
-      const pop=popFacts(data[k]?.pop,py),v=by[1]({pop});
+      const pop=popFacts(data[k]?.pop,py,meta.population.years[0]),v=by[1]({pop});
       return {k,v:args.rank_by==="population_growth_pct"&&pop.change_since?.year!==meta.population.years[0]?null:v,population:pop.population,population_reference_date:pop.reference_date};
     }).filter(x=>Number.isFinite(x.v));
   }
@@ -260,7 +260,7 @@ export async function municipalitySummary(assets,nisOrName){
   // a geocoder's municipality name is a municipality, even where the bare name would mean a region or province ("Brussel")
   const q=fold(nisOrName),direct=Object.entries(P.data.places).find(([k,p])=>k===q||fold(p.nl)===q||fold(p.fr)===q)?.[0];
   const r=direct?{type:"municipality",key:direct}:resolvePlace(P,String(nisOrName));if(r.error||r.type!=="municipality")return null;
-  const p=P.data.places[r.key],s=await series(P,assets,r),pop=popFacts(s?.pop,P.data.meta.population.years[1]),inc=incFacts(s?.income,P.data.meta.income.years[1]);
+  const p=P.data.places[r.key],s=await series(P,assets,r),pop=popFacts(s?.pop,P.data.meta.population.years[1],P.data.meta.population.years[0]),inc=incFacts(s?.income,P.data.meta.income.years[1],P.data.meta.income.years[0]);
   return clean({municipality:p.nl===p.fr?p.nl:p.nl+" / "+p.fr,nis_code:r.key,province:p.prov&&p.prov!==p.region?p.prov_nl:null,region:p.region_nl,
     population:pop?.population,population_date:pop?.reference_date,share_65_plus_pct:pop?.share_65_plus_pct,
     income_per_inhabitant_eur:inc?.average_net_taxable_income_per_inhabitant_eur,income_year:inc?.income_year,
