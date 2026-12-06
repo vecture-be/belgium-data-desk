@@ -1,10 +1,11 @@
 // Cautious change labels for the existing weekly full-file changelog.
 // Raw row, column and period comparisons remain authoritative; labels are not publisher releases.
+import { currentProfile } from "../public/profile-evidence-v1.mjs";
 const goodDate=s=>typeof s==='string'&&s.trim()&&Number.isFinite(Date.parse(s));
 
 /** Classify THIS successful observation, not a previously retained last_change_seen. */
 export function classifyVersionChange(check){
-  if(!check?.profile?.rows_exact)return {kind:'not_observed',severity:'none',basis:'No complete successful profile was available.'};
+  if(!currentProfile(check?.profile)||!check.profile.rows_exact)return {kind:'not_observed',severity:'none',basis:'No complete successful profile was available.'};
   const c=check.change,now=check.checkedAt;
   const recent=!!(c?.seen_at&&goodDate(c.seen_at)&&goodDate(now)&&Date.parse(c.seen_at)>=Date.parse(now)-1000);
   if(!recent){
