@@ -8,7 +8,7 @@
 // Profiles come from scripts/probe-links.mjs (weekly, the same request as the link check); cards are built by
 // scripts/build-cards.mjs into public/cards/<shard>.json and returned by the MCP get_dataset tool. Field reference:
 // docs/reference/dataset-cards.md.
-import { PROFILE_VERSION } from "../public/profile-evidence-v1.mjs";
+import { PROFILE_VERSION, FINGERPRINT_VERSION } from "../public/profile-evidence-v1.mjs";
 import { createHash } from "node:crypto";
 import { createDelimitedAccumulator, detectDelimiter, isValidityDateColumn } from "./tabular-profile.mjs";
 import { MERGERS_2025 } from "../public/nis-mergers-2025-v1.mjs";
@@ -139,24 +139,25 @@ export function profileColumns(text,{url="",format="",bytesRead=null,totalBytes=
 /** Streaming column profile for a whole file (scripts/full-check.mjs): push(text) with consecutive decoded pieces, then
  *  finish({exact:true}). Same output as profileColumns, plus duplicate_rows (rows identical to an earlier row). */
 export function createColumnProfiler(delimiter){
-  const cols=[],seen=new Set(),grain=createGrainTracker();let duplicates=0,dupCapped=false,sumHi=0,sumLo=0,hdr="",coord=null;
+  const cols=[],seen=new Set(),grain=createGrainTracker();let duplicates=0,dupCapped=false,sum=0n,hdr="",coord=null;
+  const mask=(1n<<128n)-1n;
   // Keep the schema of a header-only file: a zero-row export can be a serious
   // regression, but an unchanged header must not be misreported as columns removed.
-  const initHeaders=headers=>{
+  const initHeaders=(headers,raw=headers)=>{
     if(cols.length||!headers?.length)return;
-    headers.slice(0,MAX_COLUMNS).forEach(h=>cols.push({name:h,filled:0,distinct:new Map(),capped:false,min:null,max:null,dmin:null,dmax:null,observedMin:null,observedMax:null,pmin:null,pmax:null,periods:0,nums:0,ints:0,dates:0,keySample:[],style:{decimal:0,thousands:0,plain:0,plain1000:0,ambiguous:0,zeros:0},amb:{dmin:null,dmax:null,tmin:null,tmax:null}}));hdr=headers.join("\u0001");
+    headers.slice(0,MAX_COLUMNS).forEach(h=>cols.push({name:h,filled:0,distinct:new Map(),capped:false,min:null,max:null,dmin:null,dmax:null,observedMin:null,observedMax:null,pmin:null,pmax:null,periods:0,nums:0,ints:0,dates:0,keySample:[],style:{decimal:0,thousands:0,plain:0,plain1000:0,ambiguous:0,zeros:0},amb:{dmin:null,dmax:null,tmin:null,tmax:null}}));hdr=createHash("sha256").update(JSON.stringify(raw)).digest("hex");
     const cc=coordinateColumns(headers);if(cc)coord={...cc,tally:coordinateTally()};
   };
-  const a=createDelimitedAccumulator(delimiter,{sampleRows:0,inferRows:250,onRow(values,headers){
+  const a=createDelimitedAccumulator(delimiter,{sampleRows:0,inferRows:250,onHeader:initHeaders,onRow(values,headers){
     initHeaders(headers);
     grain.row(values);
     if(coord)coord.tally.add(values[coord.lat],values[coord.lon]);
-    // a 53-bit hash per row. Duplicate rows: a Set of these (numbers stay small); past MAX_ROW_HASHES the count stops growing and
-    // is reported as a lower bound. False matches are ~1 in 10^4 files at a million rows.
-    const b=createHash("sha1").update(values.join("\u0001")).digest(),h=b.readUInt32BE(0)*2**21+(b.readUInt32BE(4)>>>11);
-    // row-set fingerprint: the sum of row hashes does not depend on row order, so an export that returns the same rows in another
-    // order keeps its fingerprint while its bytes (sha256) change. Two sums of 26/27-bit halves stay exact past a billion rows.
-    sumLo+=h%2**26;sumHi+=Math.floor(h/2**26);
+    // JSON arrays preserve field boundaries, including embedded separators.
+    // Bind identity to the ordered raw header, not its display aliases.
+    const b=createHash("sha256").update(hdr).update(JSON.stringify(values)).digest();
+    const h=b.readBigUInt64BE(0);
+    // Order-independent multiset fingerprint, preserving multiplicity.
+    sum=(sum+((h<<64n)|b.readBigUInt64BE(8)))&mask;
     if(!dupCapped){if(seen.has(h))duplicates++;else{seen.add(h);if(seen.size>=MAX_ROW_HASHES)dupCapped=true}}
     const cells=values.slice(0,cols.length).map(clean);
     const filledCells=cells.reduce((n,v)=>n+(v?1:0),0);
@@ -196,12 +197,16 @@ export function createColumnProfiler(delimiter){
     exact=exact&&!parsed.malformedRows&&parsed.headers.length>0;
     initHeaders(parsed.headers);
     // the distinct row hashes, sorted, for a row-level diff with the next run (scripts/full-check.mjs); none past the cap
-    if(keepRowHashes&&exact&&!dupCapped)self.rowHashes=Float64Array.from(seen).sort();
+    if(keepRowHashes&&exact&&!dupCapped)self.rowHashes=BigUint64Array.from(seen).sort();
     seen.clear();
-    const rowSet=exact?createHash("sha1").update(hdr+"\u0002"+sumHi+"."+sumLo+"."+parsed.rowCount).digest("hex").slice(0,20):null;
+    const rowSet=exact?createHash("sha256").update(JSON.stringify([hdr,sum.toString(16),parsed.rowCount])).digest("hex").slice(0,32):null;
     const out=summarise(cols,parsed,exact,coord?{coordinates:{lat_column:coord.latName,lon_column:coord.lonName,...coord.tally.result()}}:null,exact?{duplicate_rows:duplicates,...(dupCapped?{duplicate_rows_lower_bound:true}:{}),row_set:rowSet}:{},delimiter);
     if(parsed.malformedRows)out.error="malformed delimited records: "+parsed.malformedRows+" invalid records; no exact profile";
     out.profile_version=PROFILE_VERSION;
+    out.fingerprint_version=FINGERPRINT_VERSION;
+    out.source_schema_fingerprint=hdr;
+    // Duplicate counts and row diffs use 64-bit hashes, not stored raw rows.
+    if(exact)out.row_identity="schema-bound SHA-256 truncated to 64 bits";
     out.parse_evidence={malformed_rows:parsed.malformedRows,width_errors:parsed.widthErrors,quote_errors:parsed.quoteErrors,partial_tail_discarded:parsed.partialTail};
     const g=grain.finish(out.columns);if(g)out.grain=g;
     return out;
