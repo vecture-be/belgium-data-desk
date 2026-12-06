@@ -535,6 +535,8 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(vatStatisticsIntent(["VAT","registered","enterprises","NACE","2025","2025"]).year,2025);
   assert.equal(vatStatisticsIntent(["VAT","registered","enterprises","NACE","2008"]).year,null);
   assert.equal(vatStatisticsIntent(["VAT","registered","enterprises","survival"]),null);
+  assert.equal(vatStatisticsIntent(["unit","price","including","VAT"]),null);
+  assert.equal(vatStatisticsIntent(["VAT","unit","number"]),null);
   assert.equal(vatStatisticsIntent(["VAT","registered","enterprises","bankruptcy","rate"]),null);
   const kbo=(await call("search_datasets",{query:"banque carrefour des entreprises"})).structuredContent;
   assert.equal(kbo.results[0].id,"curated:kbo-open-full-active");assert.ok(!kbo.words_not_matched?.includes("carrefour"));
