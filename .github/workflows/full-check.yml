@@ -9,6 +9,11 @@ name: Full-file check
 #   full-check.jsonl.gz     the merged results (also cached for the deploy)
 # The change log (scripts/change-log.mjs) is published to the "data-changes" branch.
 on:
+  # Revalidate after an explicit evidence-version definition change; ordinary
+  # feature changes do not trigger this expensive six-shard job.
+  push:
+    branches: [main]
+    paths: ['public/profile-evidence-v1.mjs']
   schedule:
     - cron: '23 1 * * 6'
   workflow_dispatch:
