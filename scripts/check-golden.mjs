@@ -39,9 +39,9 @@ async function main(){
       const r=await callExpectedDeployment(async()=>{
         const response=await fetch(origin+"/mcp",{method:"POST",headers:{"content-type":"application/json",accept:"application/json, text/event-stream","mcp-protocol-version":"2025-06-18"},
           body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:f.tool,arguments:f.args}})});
-        return {revision:response.headers.get("x-bdd-deployment-revision"),response};
+        return {revision:response.headers.get("x-bdd-deployment-revision"),body:await response.text()};
       },EXPECTED);
-      answer=JSON.parse((await r.response.json()).result.content[0].text);
+      answer=JSON.parse(JSON.parse(r.body).result.content[0].text);
     }catch(e){
       if(/^Deployment revision mismatch:|^Invalid expected deployment revision/.test(e.message))throw e;
       answer={error:"no answer: "+e.message};
