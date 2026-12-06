@@ -42,9 +42,10 @@ const PAIR=[
   R("400","S1: GROOT -> LEUVEN","GROOT",{dep:"17:00",dd:0}),R("400","S1: GROOT -> LEUVEN","LEUVEN",{arr:"17:30",da:30}),
   R("500","IC 01: X -> Y","LEUVEN",{arr:"23:48",da:0,dep:"23:50",dd:0}),R("500","IC 01: X -> Y","GROOT",{arr:"00:20",da:1000,arrDate:"2026-11-15"}),
   R("800","L: LEUVEN -> Z","LEUVEN",{dep:"09:00",dd:0})];
-function infrabel({train="local",pair=PAIR}={}){
+function infrabel({train="local",pair=PAIR,alter=null}={}){
   return async url=>{
     const u=new URL(url),ds=u.pathname.split("/datasets/")[1].split("/")[0],p=Object.fromEntries(u.searchParams),isExport=u.pathname.endsWith("/exports/json");
+    const override=alter?.(ds,p,isExport);if(override)return override;
     if(ds==="maandelijkse-stiptheid-per-stopplaats"){
       if(p.select==="max(datum) as last")return recs([{last:"2026-10-01T00:00:00+00:00"}]);
       if(isExport){
@@ -76,7 +77,7 @@ function infrabel({train="local",pair=PAIR}={}){
           {datdep:"2026-11-14",relation:"IC 16-1",relation_direction:"IC 16-1: BRUSSEL-ZUID -> LUXEMBOURG",train_serv:"SNCB/NMBS",ptcar_lg_nm_nl:"ARLON",planned_date_arr:"2026-11-14",planned_time_arr:"14:30:00",delay_arr:600}]);
         return recs([]);
       }
-      if(p.select?.startsWith("max(datdep)"))return recs([{day:"2026-11-14T00:00:00+00:00",passes:120,arrivals:100,avg_arr:150,departures:110}]);
+      if(p.select?.startsWith("max(datdep)"))return recs([{day:"2026-11-14T00:00:00+00:00",first_day:"2026-11-14T00:00:00+00:00",passes:120,arrivals:100,avg_arr:150,departures:110}]);
       if(p.group_by?.startsWith("train_serv"))return recs([{train_serv:"SNCB/NMBS",band:"[*, 59]",n:60},{train_serv:"SNCB/NMBS",band:"[60, 359]",n:30},{train_serv:"SNCB/NMBS",band:"[360, 899]",n:2},
         {train_serv:"EUROSTAR",band:"[900, *]",n:8}]);
       return recs([{train_no:"9316",relation_direction:"EURST: AMSTERDAM CENTRAAL -> PARIS-NORD",train_serv:"EUROSTAR",planned_time_arr:"09:06:00",delay_arr:19080}]);
@@ -115,6 +116,35 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   assert.match(out.key_facts.find(f=>f.startsWith("Yesterday")),/90 of 100 measured arrivals on time \(90 %; SNCB trains only: 97\.8 % of 92\)/);
   assert.match(out.key_facts.find(f=>f.startsWith("Most delayed")),/train 9316 \(EURST Amsterdam Centraal → Paris-Nord, due 09:06\) 318 min late/);
   assert.match(out.key_facts.at(-1),/not comparable with the national figure/);
+}
+{ // Exact source numerators, missing/duplicate months, and partial daily bands.
+  const history=Array.from({length:13},(_,i)=>({datum:new Date(Date.UTC(2026,9-i,1)).toISOString().slice(0,10),sumoftel:10000,sumofreg:9005,stiptheid:90}));
+  const alterHistory=rows=>(ds,p,isExport)=>ds==="maandelijkse-stiptheid-per-stopplaats"&&!isExport&&p.select?.startsWith("datum,stiptheid")?recs(rows):null;
+  const exact=await run({station:"Leuven"},{alter:alterHistory(history)});
+  assert.equal(exact.rolling_12_months.on_time_trains,108060);
+  assert.equal(exact.rolling_12_months.trains,120000);
+  assert.equal(exact.rolling_12_months.on_time_pct,90.1);
+  assert.equal(exact.last_13_months.at(-1).on_time_trains,9005);
+  assert.equal(exact.yesterday.records_without_measured_arrival,20);
+  assert.equal(exact.yesterday.trains_starting_here,undefined);
+  assert.equal(exact.daily_evidence.complete,true);
+  for(const rows of [history.filter((_,i)=>i!==3),history.map((r,i)=>i===3?{...r,sumofreg:null}:r),history.map((r,i)=>i===3?history[4]:r)]){
+    const out=await run({station:"Leuven"},{alter:alterHistory(rows)});
+    assert.equal(out.rolling_12_months.complete,false);assert.equal(out.rolling_12_months.on_time_pct,undefined);
+    assert.ok(out.rolling_12_months.missing_months.length);
+  }
+  for(const meta of [{day:"2026-11-13",first_day:"2026-11-13"},{day:"2026-11-14",first_day:"2026-11-13"},{arrivals:101},{arrivals:null},{passes:99}]){
+    const out=await run({station:"Leuven"},{alter:(ds,p)=>ds==="ruwe-gegevens-van-stiptheid-d-1"&&p.select?.startsWith("max(datdep)")?recs([{day:"2026-11-14",first_day:"2026-11-14",passes:120,arrivals:100,avg_arr:150,...meta}]):null});
+    assert.equal(out.yesterday,undefined,JSON.stringify(meta));assert.equal(out.daily_evidence.complete,false);
+    assert.match(out.key_facts.join(" "),/punctuality share withheld/);
+  }
+  const badBand=await run({station:"Leuven"},{alter:(ds,p)=>ds==="ruwe-gegevens-van-stiptheid-d-1"&&p.group_by?.startsWith("train_serv")?recs([{train_serv:"SNCB/NMBS",band:"[*, 59]",n:100},{train_serv:"SNCB/NMBS",band:"unknown",n:0}]):null});
+  assert.equal(badBand.yesterday,undefined);
+  const invalidBenchmark=await run({station:"Leuven"},{alter:(ds,p,isExport)=>ds==="maandelijkse-stiptheid-per-stopplaats"&&isExport?json([{ptcar_no:715,installatienaam_nederlands:"LEUVEN",installatienaam_frans:"LOUVAIN",stiptheid:90,sumoftel:1000,sumofreg:900},{ptcar_no:1,installatienaam_nederlands:"GROOT",stiptheid:95,sumoftel:2000,sumofreg:null}]):null});
+  assert.equal(invalidBenchmark.month.benchmark_complete,false);
+  assert.equal(invalidBenchmark.month.all_stops_pct,undefined);
+  assert.equal(invalidBenchmark.month.rank,undefined);
+  assert.equal(invalidBenchmark.month.on_time_pct,90);
 }
 { // a train to Luxembourg: the last Belgian point is not its destination, so no on-time verdict there; a dwell after an early arrival is not lost time
   const out=await run({train_number:"2112"},{train:"abroad"});
