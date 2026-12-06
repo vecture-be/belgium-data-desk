@@ -823,9 +823,19 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
 
   // A full live preview can disagree with the previous quality card without
   // requiring a byte hash, which would be sensitive to publisher row reordering.
-  const cached={profiled_at:"2026-11-28",file:{url:"https://statbel.example/gem.csv",rows:3,rows_exact:true},
+  const cached={profiled_at:"2026-11-28",file:{profile_version:"2",url:"https://statbel.example/gem.csv",rows:3,rows_exact:true},
     coverage:{time:{column:"peildatum",from:"2026-10-01",to:"2026-10-01"}}};
   fs.mkdirSync(path.join(vdir,"cards"),{recursive:true});
+  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
+  const legacy={...cached,file:{...cached.file,profile_version:undefined},facts:[{text:"The file has 3 rows."}]};
+  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":legacy}));
+  const historical=(await mcpCall(dirEnv(vdir))("get_dataset",{id:"national:pv"})).structuredContent;
+  assert.equal(historical.data_profile.validation.status,"historical_unvalidated");
+  assert.equal(historical.data_profile.historical_reported_rows,3);
+  assert.equal(historical.data_profile.rows,undefined);
+  assert.equal(historical.card.coverage.time,null);
+  assert.match(historical.analysis.whole_file,/not been revalidated/);
+  assert.doesNotMatch(historical.trust.checked_by_this_service.join(" "),/Whole file read on/);
   fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
   const monthlyCsv="peildatum;value\n2026-11;1\n2026-11;2\n";
   const updated=(await mcpCall(dirEnv(vdir),{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(monthlyCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
