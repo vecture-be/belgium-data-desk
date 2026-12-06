@@ -574,5 +574,37 @@
     "best": "Sales of real estate by district",
     "required_id": "national:NodeID674",
     "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "historische verkoop woonhuizen arrondissement Gent 1973 2018",
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_top1": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "aantal verkochte appartementen arrondissement Halle-Vilvoorde 2005",
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_top1": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "ventes de maisons arrondissement de Gand 1973 à 2017",
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_top1": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "house transactions in Ghent district 1973-2017",
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_top1": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
   }
 ]
