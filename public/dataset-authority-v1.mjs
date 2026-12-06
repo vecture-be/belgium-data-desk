@@ -144,7 +144,7 @@ export const AUTHORITIES=[
   {
     need:"municipality codes and boundaries",
     when:[["refnis","nis","niscode","ins","boundaries","boundary","grenzen","limites","sector","sectors","sectoren","secteurs","territorial"]],
-    unless:["bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements"],
+    unless:["bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements","density","densite","dichtheid","bevolkingsdichtheid"],
     ids:["curated:statbel-refnis-2025","curated:statbel-sector-geom-2026","curated:ngi-territorial-divisions"],
     why:"Statbel maintains the REFNIS (NIS/INS) codes and statistical sectors; the National Geographic Institute publishes the official administrative boundaries.",
     caveat:"Municipal mergers on 1 January 2025 changed codes and boundaries; data published before then uses the old codes."
