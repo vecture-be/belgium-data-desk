@@ -282,8 +282,8 @@ export async function searchDatasets(reader,args){
   if(args?.topic!=null&&!topics.includes(args.topic))return{error:"topic must be one of: "+topics.join(", ")+"."};
   // Keep the raw word sequence for VAT vintage parsing; tokenize() deduplicates
   // repeated years and could otherwise confuse NACE 2025 with reference year 2025.
-  const vatIntent=vatStatisticsIntent(norm(intentQuery).split(/[^a-z0-9]+/).filter(w=>w&&!STOP.has(w)));
   const explicitYear=Number.isInteger(Number(args?.covers_year))&&Number(args.covers_year)>1000?Number(args.covers_year):null;
+  const vatIntent=vatStatisticsIntent(norm(intentQuery).split(/[^a-z0-9]+/).filter(w=>w&&!STOP.has(w)),{referenceYear:explicitYear});
   if(vatIntent?.year&&explicitYear&&vatIntent.year!==explicitYear)return{error:"The VAT statistics reference year in the query conflicts with covers_year. NACE vintage is not a reference year."};
   const year=explicitYear??vatIntent?.year??null;
   const lang=["nl","fr","en","de"].includes(args?.language)?args.language:null;
