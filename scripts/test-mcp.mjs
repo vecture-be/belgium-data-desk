@@ -241,6 +241,43 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
       assert.equal(res.words_not_matched,undefined,query);
       assert.equal((await req({query,covers_year:2019})).results.length,0);
     }
+    for(const [query,area,category,first,last] of [
+      ["historische verkoop woonhuizen arrondissement Gent 1973 2018","44000","houses",1973,2018],
+      ["aantal verkochte appartementen arrondissement Halle-Vilvoorde 2005","23000","apartments",2005,2005],
+      ["ventes de maisons arrondissement de Gand 1973 à 2017","44000","houses",1973,2017],
+      ["house transactions in Ghent district 1973-2017","44000","houses",1973,2017],
+      ["ventes de terrains à bâtir arrondissement d'Anvers 2001","11000","building_land",2001,2001],
+      ["villa sales in district 44000 1990","44000","villas",1990,1990]
+    ]){
+      const res=await req({query,limit:1});
+      assert.equal(res.results[0]?.id,district,query);
+      assert.equal(res.results[0].match_basis,"reviewed_district_count_intent");
+      assert.equal(res.related_tool.name,"query_structured_dataset",query);
+      assert.equal(res.related_tool.area,area,query);
+      assert.equal(res.related_tool.scope,category,query);
+      assert.equal(res.related_tool.year_from,first,query);
+      assert.equal(res.related_tool.year_to,last,query);
+      assert.equal(res.related_tool.edition,undefined);
+      assert.equal(res.related_tool.period,undefined);
+      assert.match(res.related_tool.why,/observations may be missing/);
+    }
+    const explicit="house transactions in Ghent district 1973-2017";
+    for(const args of [
+      {query:"house prices in Ghent district 1973-2017"},
+      {query:"house transactions in Ghent municipality 1973-2017"},
+      {query:"house transactions in Zottegem district 1973-2017"},
+      {query:"new house transactions in Ghent district 1973-2017"},
+      {query:"house transactions in Ghent district 1973-2017 Q1"},
+      {query:"house transactions in Ghent district 1973-2020"},
+      {query:"house transactions in Ghent district 2017-1973"},
+      {query:explicit,covers_year:2018},
+      {query:explicit,scope:"maps"},
+      {query:explicit,topic:"population"},
+      {query:explicit,language:"fr"}
+    ]){
+      const res=await req(args);
+      assert.notEqual(res.results?.[0]?.match_basis,"reviewed_district_count_intent",JSON.stringify(args));
+    }
     for(const query of ["sales real estate district Zottegem","sales real estate district Gent median prices","sales real estate district Unknown","sales real estate district 2018"]){
       const res=await req({query,covers_year:2018});
       assert.equal(res.results[0]?.reviewed_geography,undefined,query);
