@@ -7,7 +7,7 @@ import { AUTHORITIES, authoritiesFor } from "./public/dataset-authority-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
-import { structuredEvidence, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
+import { structuredEvidence, reviewedDistrictArea, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
 import { bankruptcyEvidence, BANKRUPTCY_ID } from "./tools/bankruptcy-statistics.mjs";
 import { toMcpTool } from "./lib/tool-contract.mjs";
 import { ISSUE_IDS, LANGS, contactPublisher } from "./contact.mjs";
@@ -355,9 +355,23 @@ export async function searchDatasets(reader,args){
   // A district-level sales lookup is not a request for modern municipal
   // median prices. Offer the reviewed transaction-count tool when the exact
   // archive is actually the top result. Extra subject qualifiers stay intact.
-  const districtSales=tokens.length===4&&["sales","real","estate","district"].every(t=>tokens.includes(t));
-  const namedStructured=results[0]&&(tokenize(results[0].title,{cap:40}).join(" ")===normalizedTitle||
+  const fullTokens=tokenize(intentQuery,{cap:40});
+  const districtSales=fullTokens.length===4&&["sales","real","estate","district"].every(t=>fullTokens.includes(t));
+  let namedStructured=results[0]&&(tokenize(results[0].title,{cap:40}).join(" ")===normalizedTitle||
     districtSales&&results[0].id==="national:NodeID674")?structuredHint(results[0].id):null;
+  // Verify a location-qualified query against the archive itself. Do not
+  // strip arbitrary extra subject words or silently reinterpret a municipality.
+  const districtIntent=/^\s*sales\s+(?:of\s+)?real\s+estate\s+(?:(?:by|per|par|in)\s+)?district\s+(?:(?:of|de)\s+|d['’])?(.+?)\s*$/i.exec(intentQuery);
+  if(!namedStructured&&districtIntent&&results[0]?.id==="national:NodeID674"){
+    const label=districtIntent[1].trim();
+    const area=await reviewedDistrictArea(reader,label,year);
+    if(area){
+      namedStructured={...structuredHint(results[0].id),dataset_id:results[0].id,area:area.area,
+        ...(year?{year_from:year,year_to:year}:{}),
+        why:"The reviewed archive contains this historical arrondissement. Choose a property category, edition and period explicitly; the requested year's particular observation may be unavailable."};
+      results[0].reviewed_geography=area;
+    }
+  }
   const historic=historicalQueryHint(q,{scope,topic:args?.topic,year,lang});
   // A query word that no returned record matches (e.g. "batteries" in "solar panels photovoltaic batteries") is named, so the caller
   // does not read the results as covering it. Pinned sources are matched by need, not by word, so only scored results count here.
@@ -372,7 +386,8 @@ export async function searchDatasets(reader,args){
     for(const alias of authority.aliases||[])if(normalized.includes(" "+norm(alias).replace(/[^a-z0-9]+/g," ").trim()+" "))for(const t of tokenize(alias))authorityWords.add(t);
   }
   const authorityMatch=t=>[...authorityWords].some(w=>t===w||(t.length>=5&&w.length>=5&&(t.startsWith(w)||w.startsWith(t))));
-  const absent=tokens.filter((t,i)=>![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
+  const areaWords=new Set(results[0]?.reviewed_geography?tokenize(districtIntent[1],{cap:40}):[]);
+  const absent=tokens.filter((t,i)=>!areaWords.has(t)&&![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
   return{query:q,scope,candidates_considered:counts.size,...(intentQuery!==q?{normalized_query:intentQuery}:{}),
     ...(namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
@@ -380,7 +395,7 @@ export async function searchDatasets(reader,args){
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
       (absent.length>nowhere.length?"No result shown matches "+absent.filter(w=>!nowhere.includes(w)).map(w=>"'"+w+"'").join(", ")+"; search for it on its own to see those records. ":"")+(results.length?(pinned.length?"Authoritative sources are selected by topic, not necessarily every literal query word. Unmatched terms describe lexical/alias coverage; any additional requested qualifier is not established by those sources.":"These results cover the other matched words only."):"No matching results were found.")}:{}),
-    ...(results.some(r=>r.matches_only)?{partial_matches:"Results with matches_only match only those words of the query, not all of it (e.g. 'home' without 'battery'); they are listed because few records match every word."}:{}),
+    ...(results.some(r=>r.matches_only)?{partial_matches:results[0]?.reviewed_geography?"matches_only describes catalogue text matching; reviewed_geography separately verifies the named historical arrondissement in the archive. Other qualifiers are not inferred.":"Results with matches_only match only those words of the query, not all of it (e.g. 'home' without 'battery'); they are listed because few records match every word."}:{}),
     ...(facets?{filters:{...(year?{covers_year:year}:{}),...(lang?{language:lang}:{})},filter_note:"Only records whose period"+(lang?" or language":"")+" is known can match"+(year?"; year bounds are publisher-declared or observed in reviewed files; an unknown end is not assumed to be current":"")+". Records that state neither are left out, not judged."}:{}),
     ...(skipped&&results.length<limit?{note_partial:"Fewer results than asked: some candidates were not scored to stay within the service budget. A shorter or more specific query finds them."}:{}),results,note:TRUST_NOTE};
 }

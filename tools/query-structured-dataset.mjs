@@ -2,6 +2,21 @@
 import {defineTool} from "../lib/tool-contract.mjs";
 const ROOT="/structured-data/property-counts/";
 export const DATASET_IDS=Object.freeze(["national:NodeID671","national:NodeID674"]);
+// Resolve only an exact arrondissement label/code in the reviewed archive.
+// The municipality and the historical arrondissement are not interchangeable.
+const areaLabel=v=>String(v??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/^arrondissement\s+(?:de\s+|d['’])?/,"").replace(/[^a-z0-9]+/g," ").trim();
+const AREA_ALIASES=Object.freeze({ghent:"gent",antwerp:"antwerpen",brussels:"brussel hoofdstad"});
+export async function reviewedDistrictArea(assets,label,year=null){
+  const key=areaLabel(label);if(!key)return null;
+  const manifest=await assets.json(ROOT+"manifest.json"),d=manifest?.datasets?.["national:NodeID674"];
+  if(!d?.areas||year!=null&&(!Number.isInteger(year)||year<manifest.first_year||year>manifest.last_year))return null;
+  const target=Object.hasOwn(AREA_ALIASES,key)?AREA_ALIASES[key]:key;
+  const matches=Object.entries(d.areas).filter(([code,a])=>code===target||[a.name_nl,a.name_fr].some(name=>areaLabel(name)===target));
+  if(matches.length!==1)return null;
+  const [area,meta]=matches[0];
+  return {area,area_name_nl:meta.name_nl,area_name_fr:meta.name_fr,...(year!=null?{year}:{}),
+    note:"Historical arrondissement label/code from the reviewed snapshot; not a municipality or proof of a particular year/period/category observation."};
+}
 export async function structuredEvidence(assets,id){
   if(!DATASET_IDS.includes(id))return null;
   const manifest=await assets.json(ROOT+"manifest.json");

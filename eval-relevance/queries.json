@@ -550,5 +550,29 @@
     "best": "Localized unemployment rates",
     "required_top1": "Localized unemployment rates",
     "required_id": "harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935"
+  },
+  {
+    "q": "verkopen van onroerende goederen per arrondissement Gent",
+    "covers_year": 2018,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "ventes de biens immobiliers par arrondissement de Gand",
+    "covers_year": 2018,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "sales of real estate by district Ghent",
+    "covers_year": 2018,
+    "expect": "Sales of real estate by district",
+    "best": "Sales of real estate by district",
+    "required_id": "national:NodeID674",
+    "required_related_tool": "query_structured_dataset"
   }
 ]
