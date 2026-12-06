@@ -148,18 +148,34 @@ export function makePreviewFile(env={},options={}){
     let upstream;
     try{upstream=(await fetchPublisher(entry,"GET",budget,options.fetchImpl||fetch)).response}
     catch(e){return{error:String(e?.message||"Publisher fetch failed.")}}
-    if(upstream.status>=400)return{error:"the publisher answered HTTP "+upstream.status+"."};
+    if(![200,206].includes(upstream.status)){await upstream.body?.cancel().catch(()=>{});return{error:"the publisher answered HTTP "+upstream.status+"."}}
     const reader=upstream.body?.getReader(),parts=[];let size=0,truncated=false;
-    if(reader)for(;;){
-      const {done,value}=await reader.read();if(done)break;
-      const room=budget-size;
-      if(value.length>=room){parts.push(value.slice(0,room));size+=room;truncated=true;await reader.cancel().catch(()=>{});break}
-      parts.push(value);size+=value.length;
-    }
+    const reject=async error=>{await reader?.cancel().catch(()=>{});return{error}};
+    const identity=!upstream.headers.get("content-encoding")||upstream.headers.get("content-encoding")==="identity";
+    const rawLength=upstream.headers.get("content-length"),declared=rawLength!==null&&/^\d+$/.test(rawLength)&&Number.isSafeInteger(Number(rawLength))?Number(rawLength):null;
+    let total=identity?declared:null,rangeLength=null;
+    if(upstream.status===206){
+      const m=/^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(upstream.headers.get("content-range")||"");
+      if(!m||!identity||Number(m[1])!==0||!Number.isSafeInteger(Number(m[2])))return reject("publisher returned a partial response without a verified initial byte range.");
+      rangeLength=Number(m[2])+1;total=m[3]==="*"?null:Number(m[3]);
+      if(!Number.isSafeInteger(rangeLength)||rangeLength<1||total!==null&&(!Number.isSafeInteger(total)||total<rangeLength)||declared!==null&&declared!==rangeLength)
+        return reject("publisher returned contradictory Content-Range metadata.");
+    }else if(upstream.headers.has("content-range"))return reject("unexpected Content-Range on a whole-response status.");
+    try{
+      if(reader)for(;;){
+        const {done,value}=await reader.read();if(done)break;
+        const room=budget-size;
+        if(value.length>room){if(room>0)parts.push(value.slice(0,room));size+=room;truncated=true;await reader.cancel().catch(()=>{});break}
+        if(value.length){parts.push(value);size+=value.length}
+        // When size equals budget, read once more to distinguish actual EOF
+        // from a longer file; do not retain any extra bytes.
+      }
+    }catch{return reject("publisher response body could not be read completely.")}
+    const expected=rangeLength??(identity?declared:null);
+    if(expected!==null&&(size>expected||!truncated&&size!==expected))return reject("publisher response body length disagrees with its HTTP metadata.");
+    if(upstream.status===206&&(total===null||rangeLength<total))truncated=true;
     const bytes=new Uint8Array(size);let o=0;for(const p of parts){bytes.set(p,o);o+=p.length}
-    const total=Number((upstream.headers.get("content-range")||"").match(/\/(\d+)$/)?.[1])||Number(upstream.headers.get("content-length"))||0;
-    if(total>size)truncated=true;   // a declared size above what was read means there is more file
-    return{bytes,truncated,totalBytes:total||null,contentType:upstream.headers.get("content-type")||""};
+    return{bytes,truncated,totalBytes:total,contentType:upstream.headers.get("content-type")||""};
   };
 }
 
