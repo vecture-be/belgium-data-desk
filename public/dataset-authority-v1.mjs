@@ -287,12 +287,13 @@ export function vatStatisticsIntent(queryWords,{referenceYear=null}={}){
   const words=queryWords.map(norm),has=(...terms)=>terms.some(t=>words.includes(t));
   const compound=has("btwplichtig","btwplichtige","btwplichtigen","btw-plichtig","btw-plichtige","btw-plichtigen");
   const vat=compound||has("vat","btw","tva");
-  const vatUnit=has("unit","units","unite","unites","eenheid","eenheden","plichtigen","assujettis","assujetties");
+  const statCue=has("monthly","annual","yearly","maandelijks","maandelijkse","maandevolutie","jaarlijks","jaarlijkse","mensuel","mensuelle","mensuels","mensuelles","annuel","annuelle","number","count","counts","aantal","nombre","statistics","statistiek","statistieken","statistiques");
+  const vatUnit=has("plichtigen","assujettis","assujetties")||(statCue&&has("unit","units","unite","unites","eenheid","eenheden"));
   const entity=compound||vatUnit||has("enterprise","enterprises","company","companies","onderneming","ondernemingen","ondernemers","entreprise","entreprises");
   const subject=compound||vatUnit||has("registered","subject","plichtig","plichtige","plichtigen","assujetti","assujettie","assujettis","assujetties");
   if(!vat||!entity||!subject)return null;
   const joined=words.join(" ");
-  if(/\b(?:vat|btw|tva|enterprise|company|registration|ondernemings|onderneming|entreprise) (?:number|numbers|nummer|nummers|numero|numeros)\b/.test(joined)||
+  if(/\b(?:vat|btw|tva|enterprise|company|registration|unit|ondernemings|onderneming|entreprise) (?:number|numbers|nummer|nummers|numero|numeros)\b/.test(joined)||
     has("lookup","verify","validation","valider","opzoeken","controleren","vies","btwnummer","ondernemingsnummer","kbo","bce"))return null;
   if(has("bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","survival","survivals","overleving","survie","migration","migrations","migratie","establishment","establishments","vestigingseenheden","etablissements","exempt","exonerees","vrijgesteld"))return null;
   const classifications=new Set(),years=new Set();
