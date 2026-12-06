@@ -7,7 +7,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { lambert72ToWgs84, makeDovClient, splitAddress, wgs84ToLambert72 } from "../dov.mjs";
-import { belgianStatistics, municipalitySummary, unzipFirst } from "../statbel.mjs";
+import { belgianStatistics, municipalitySummary, unzipFirst, parseCpi, parseLabour } from "../statbel.mjs";
 import { airQuality } from "../air.mjs";
 import { floodRisk, interpretFloodIdentify } from "../flood.mjs";
 import { realEstatePrices } from "../realestate.mjs";
@@ -293,15 +293,15 @@ assert.match(pr.definition,/multiplied by 0\.98/);
 // only Statbel's open-data folder may be read on statbel.fgov.be (its web pages sit behind a bot check)
 assert.match((await makeDovClient({fetchImpl:fake([])}).get("https://statbel.fgov.be/en/open-data")).error,/not allowed/);
 // labour: be.STAT quarterly view, both-sexes rows, latest quarter, Belgium total
-const LAB={facts:[{Region:"Flanders region",Quarter:"1st quarter 2026",Gender:null,"Employment rate":0.75,"Unemployment rate":0.041,"Activity rate":0.78},
-  {Region:"Flanders region",Quarter:"2nd quarter 2026",Gender:null,"Employment rate":0.752,"Unemployment rate":0.04,"Activity rate":0.781},
-  {Region:null,Quarter:"2nd quarter 2026",Gender:null,"Employment rate":0.672,"Unemployment rate":0.061,"Activity rate":0.72},
-  {Region:"Flanders region",Quarter:"2nd quarter 2026",Gender:"Males","Employment rate":0.79,"Unemployment rate":0.039,"Activity rate":0.8}]};
+const LAB={facts:[{Region:"Flanders region",Quarter:"1st quarter 2026",Gender:null,"Employment rate":0.715,"Unemployment rate":0.044,"Activity rate":0.748},
+  {Region:"Flanders region",Quarter:"2nd quarter 2026",Gender:null,"Employment rate":0.717,"Unemployment rate":0.04,"Activity rate":0.747},
+  {Region:null,Quarter:"2nd quarter 2026",Gender:null,"Employment rate":0.672,"Unemployment rate":0.061,"Activity rate":0.716},
+  {Region:"Flanders region",Quarter:"2nd quarter 2026",Gender:"Males","Employment rate":0.749,"Unemployment rate":0.041,"Activity rate":0.78}].map(f=>({Belgium:"Belgium",Total:"Total",...f}))};
 const lb=await belgianStatistics(makeDovClient({fetchImpl:fake([[u=>u.hostname==="bestat.statbel.fgov.be",JSON.stringify(LAB)]])}),{topic:"labour"},{assets});
 assert.equal(lb.latest_quarter,"2nd quarter 2026");assert.deepEqual(lb.by_area.map(a=>[a.area,a.unemployment_rate_pct]),[["Belgium",6.1],["Flanders region",4]]);
 assert.match(lb.key_facts[0],/^Belgium: unemployment 6.1 %/);
 assert.equal(lb.age_group,"15–64");assert.match(lb.key_facts[0],/ages 15–64/);assert.match(lb.definition,/headline employment rate for ages 20–64/);
-const missingLab={facts:[{Region:null,Quarter:"2nd quarter 2026",Gender:null,"Employment rate":null,"Unemployment rate":null,"Activity rate":0.716}]};
+const missingLab={facts:[{Belgium:"Belgium",Total:"Total",Region:null,Quarter:"2nd quarter 2026",Gender:null,"Employment rate":null,"Unemployment rate":null,"Activity rate":0.716}]};
 const missing=await belgianStatistics(makeDovClient({fetchImpl:fake([[u=>u.hostname==="bestat.statbel.fgov.be",JSON.stringify(missingLab)]])}),{topic:"labour"},{assets});
 assert.equal(missing.by_area[0].employment_rate_pct,null);assert.equal(missing.by_area[0].unemployment_rate_pct,null);assert.match(missing.key_facts[0],/unemployment not published, employment rate not published/);
 const emptyLab=await belgianStatistics(makeDovClient({fetchImpl:fake([[u=>u.hostname==="bestat.statbel.fgov.be",JSON.stringify({facts:[]})]])}),{topic:"labour"},{assets});
@@ -312,6 +312,70 @@ assert.deepEqual(reg.by_area.map(x=>x.area),["Flanders region"],"a regional labo
 assert.match(reg.key_facts[0],/^Flanders region: unemployment 4 %/);
 assert.match((await S({topic:"labour",places:["Zottegem"]})).error,/not for municipalities or provinces/);
 assert.match((await S({topic:"labour",places:["Limburg"]})).error,/not for municipalities or provinces/);
+
+// Compare with the official 2025-base HTML view, checked 2026-12-06:
+// 86586e27-90ac-47c6-87ce-64b63194e605. These are publisher observations,
+// not a reconstruction of the raw ZIP.
+{
+  const published=[
+    [2025,11,100.67,2.4,100.68,98.16],[2025,12,100.73,2.06,100.82,98.35],
+    [2026,1,101.17,1.1,101.33,98.73],[2026,2,101.72,1.45,101.84,99.14],
+    [2026,3,101.84,1.65,101.63,99.38],[2026,4,103.34,4.01,102.77,99.85],
+    [2026,5,103.26,4.08,102.69,100.19],[2026,6,102.95,3.4,102.59,100.37],
+    [2026,7,103.60,3.56,103.24,100.77],[2026,8,104.01,3.97,103.49,100.94],
+    [2026,9,104.42,4.69,103.76,101.2],[2026,10,105.37,5.26,104.68,101.72],
+    [2026,11,105.79,5.09,105.41,102.25]
+  ];
+  const head=CPI.split("\n")[0],line=([y,m,cpi,i,h,s],base=2025)=>[y,m,cpi,i+"%",1000,h,".",base,103.48,105,s].join("|");
+  const rows=published.map(r=>line(r)),date=new Date("2026-12-06T12:00Z");
+  const parse=r=>parseCpi([head,...r].join("\n"),date);
+  const x=parse([rows.at(-1),...rows.slice(0,-1).reverse(),rows[0]]);
+  assert.equal(x.latest_month,"2026-11");
+  assert.deepEqual(x.cpi,{value:105.79,base:"2025=100"});
+  assert.equal(x.inflation_pct,5.09);
+  assert.equal(x.history_coverage.complete,true);
+  assert.equal(x.last_13_months.length,13);
+  assert.equal(x.inflation_reconciliation,"published rate reconciles with rounded same-base CPI");
+  const missing=parse(rows.filter((_,i)=>i!==3));
+  assert.deepEqual(missing.history_coverage.missing_months,["2026-02"]);
+  assert.equal(missing.history_coverage.complete,false);
+  const duplicate=parse([...rows,line([2026,6,999,3.4,102.59,100.37])]);
+  assert.deepEqual(duplicate.history_coverage.conflicting_months,["2026-06"]);
+  assert.equal(duplicate.last_13_months.length,12);
+  assert.match(parse([...rows,line([2026,11,999,5.09,105.41,102.25])]).error,/conflicting/);
+  assert.match(parse([...rows,line([2026,11,105.79,".",105.41,102.25],2026)]).error,/latest month\/base/);
+  assert.match(parse(rows.map((r,i)=>i===12?line([2026,11,105.79,8,105.41,102.25]):r)).error,/do not reconcile/);
+  assert.match(parseCpi(head.replace("NM_BASE_YR","UNKNOWN")+"\n"+rows.join("\n"),date).error,/header/);
+  const future=parse([...rows,line([2027,1,200,30,200,200])]);
+  assert.equal(future.latest_month,"2026-11");assert.equal(future.source_invalid_rows,1);
+}
+// Exact source dimensions and reconciliation. Missing dimensions must
+// never create a national or combined-sex observation.
+{
+  const date=new Date("2026-12-06T12:00Z"),q="2nd quarter 2026";
+  const mk=(Region,Quarter=q,e=.672,u=.061,a=.716)=>({Belgium:"Belgium",Total:"Total",Region,Quarter,Gender:null,"Employment rate":e,"Unemployment rate":u,"Activity rate":a});
+  const rows=[mk(null),mk("Flanders region",q,.717,.04,.747),mk("Walloon region",q,.62,.08,.674),mk("Brussels-Capital region",q,.594,.127,.681)];
+  const result=parseLabour(rows,date);
+  assert.equal(result.by_area.length,4);
+  assert.equal(result.coverage.filter(x=>x.status==="reported").length,4);
+  assert.equal(result.coverage.filter(x=>x.status==="missing").length,12);
+  const conflict=parseLabour([...rows,mk("Flanders region",q,.6,.1,.667)],date);
+  assert.equal(conflict.by_area.some(x=>x.area==="Flanders region"),false);
+  assert.equal(conflict.coverage.find(x=>x.area==="Flanders region"&&x.quarter===q).status,"conflicting");
+  const bad={...mk(null)};delete bad.Region;
+  const bad2={...mk("Flanders region")};delete bad2.Gender;
+  assert.match(parseLabour([bad,bad2],date).error,/no quarterly/);
+  const inconsistent=parseLabour([...rows,mk("Walloon region",q,.9,.08,.674)],date);
+  assert.equal(inconsistent.by_area.some(x=>x.area==="Walloon region"),false);
+  const future=parseLabour([...rows,mk(null,"1st quarter 2027")],date);
+  assert.equal(future.latest_quarter,q);
+  const next={...mk(null,"3rd quarter 2026"),Gender:"Males"};
+  assert.match(parseLabour([...rows,next],date).error,/Latest Labour Force Survey quarter/);
+  const mixed=await belgianStatistics(makeDovClient({fetchImpl:fake([[u=>u.hostname==="bestat.statbel.fgov.be",JSON.stringify({facts:[rows[0],rows[1]]})]])}),{topic:"labour",places:["Flanders","Wallonia"]},{assets});
+  assert.equal(mixed.coverage_complete,false);
+  assert.ok(mixed.coverage.some(x=>x.area==="Walloon region"&&x.quarter===q&&x.status==="missing"));
+  assert.match(mixed.key_facts.join(" "),/coverage is incomplete/);
+}
 
 // ---------- air_quality ----------
 const geo=JSON.stringify({LocationResult:[{Municipality:"Leuven",Housenumber:"1",FormattedAddress:"Grote Markt 1, 3000 Leuven",Location:{Lat_WGS84:50.879379,Lon_WGS84:4.700655,X_Lambert72:173358.14,Y_Lambert72:174387.29}}]});
