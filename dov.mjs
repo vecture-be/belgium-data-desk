@@ -100,15 +100,30 @@ async function getJson(client,url,opts){
   try{return{json:JSON.parse(r.text)}}catch{return{error:/^\s*</.test(r.text)?svc+" answered with an error page"+title()+" instead of data":svc+" answered with unreadable data"}}
 }
 
-/** WFS GetFeature as JSON with only the named properties; returns {rows, matched} or {error}. */
+// WFS 2.0 distinguishes matched features from the current page (OGC 09-025r2 §7.7.4).
+// "unknown", a malformed count or contradictory metadata cannot establish completeness.
+const featureCount=v=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:
+  typeof v==="string"&&/^\d+$/.test(v)&&Number.isSafeInteger(Number(v))?Number(v):null;
+export function wfsCountEvidence(json){
+  const returned=json.features.length;
+  const primary=Object.hasOwn(json,"numberMatched"),legacy=featureCount(json.totalFeatures);
+  let matched=primary?featureCount(json.numberMatched):legacy;
+  if((primary&&matched!==null&&legacy!==null&&matched!==legacy)||matched!==null&&matched<returned)matched=null;
+  if(Object.hasOwn(json,"numberReturned")&&featureCount(json.numberReturned)!==returned)matched=null;
+  return {matched,returned,complete:matched!==null&&matched===returned};
+}
+export function countEvidence(r){
+  return {count:r.matched,count_known:r.matched!==null,count_lower_bound:r.matched??r.rows.length,
+    retrieved_records:r.rows.length,all_matching_records_retrieved:r.complete};
+}
+/** WFS GetFeature as JSON: matched is null if the upstream total is unknown. */
 export async function wfsQuery(client,typeName,{props,cql,count=50,ttl=HOUR,sortBy=null}){
   const q=new URLSearchParams({service:"WFS",version:"2.0.0",request:"GetFeature",typeNames:typeName,outputFormat:"application/json",srsName:"EPSG:31370",count:String(count),propertyName:props.join(","),cql_filter:cql});
   if(sortBy)q.set("sortBy",sortBy);
   const r=await getJson(client,WFS+"?"+q,{maxBytes:2<<20,ttl});
   if(r.error)return r;
   if(!Array.isArray(r.json?.features))return{error:"DOV answered without features"};
-  const matched=Number(r.json.numberMatched??r.json.totalFeatures);   // GeoServer may say "unknown"
-  return{rows:r.json.features.map(f=>f.properties||{}),matched:Number.isFinite(matched)?matched:r.json.features.length};
+  return{rows:r.json.features.map(f=>f.properties||{}),...wfsCountEvidence(r.json)};
 }
 
 // ---------- small helpers ----------
@@ -277,10 +292,23 @@ const STATUS_SEARCH_M=15000;
 
 // Rank raw rows by distance and map only the few that are returned: a 1 km radius in Antwerp holds ~400 boreholes, and mapping all
 // of them cost more CPU than parsing them.
-const byDistance=(rows,x,y,radius)=>{
-  const out=[];for(const p of rows){const d=Math.hypot(p.X_mL72-x,p.Y_mL72-y);if(d<=radius+1)out.push({p,d})}
+export function recordDistance(p,x,y,xf="X_mL72",yf="Y_mL72"){
+  const px=num(p[xf]),py=num(p[yf]);
+  return px===null||py===null?null:Math.hypot(px-x,py-y);
+}
+export function byDistance(rows,x,y,radius,xf="X_mL72",yf="Y_mL72"){
+  const out=[];for(const p of rows){const d=recordDistance(p,x,y,xf,yf);if(d!==null&&d<=radius+1)out.push({p,d})}
   return out.sort((a,b)=>a.d-b.d);
-};
+}
+function rankEvidence(r,ranked){
+  return {nearest_verified:r.complete&&ranked.length===r.rows.length,
+    distance_ranked_records:ranked.length,unrankable_records:r.rows.length-ranked.length};
+}
+function rankNote(r,ranked){
+  if(r.complete&&ranked.length===r.rows.length)return null;
+  return "Distance rankings cover "+ranked.length+" retrieved records with usable in-area coordinates; "+(r.matched===null?"the total matching count is unknown":r.complete?"some records could not be ranked":"not every matching record was retrieved")+". A closer unranked record may exist; use a smaller radius_m.";
+}
+const countText=r=>r.count_known===false?"At least "+r.count_lower_bound:r.count;
 const present=(r,map)=>({distance_m:Math.round(r.d),...map(r.p)});
 
 // ---------- modelled column: DOV's 3D layer models at one point ----------
@@ -350,33 +378,36 @@ export async function subsurfaceAtLocation(client,args){
       const r=await wfsQuery(client,L.layer,{props:L.props,cql:`INTERSECTS(${L.geom},${pt})`,count:L.many?10:1,ttl:DAY});
       if(r.error)return[L.key,{error:r.error}];
       used.add(L.dataset);
-      const rows=r.rows.map(L.map);return[L.key,L.many?rows:(rows[0]||null)];
+      const rows=r.rows.map(L.map);
+      if(!r.complete&&(L.many||!rows.length))return[L.key,{error:"The map intersection query did not establish complete coverage.",partial_results:rows,...countEvidence(r)}];
+      return[L.key,L.many?rows:(rows[0]||null)];
     })),
     Promise.all(NEARBY.map(async N=>{
       const r=await wfsQuery(client,N.layer,{props:N.props,cql:`DWITHIN(geom,${pt},${radius},meters)`,count:MAX_POINTS,ttl:6*HOUR});
       if(r.error)return[N.key,{error:r.error}];
       used.add(N.dataset);
       const all=byDistance(r.rows,x,y,radius);
-      const out={count:r.matched,nearest:all.slice(0,NEAREST).map(o=>present(o,N.map))};
+      const out={...countEvidence(r),...rankEvidence(r,all),nearest:all.slice(0,NEAREST).map(o=>present(o,N.map))};
       if(N.kind==="boring"){
         const deep=all.slice(NEAREST).filter(o=>o.p.diepte_tot_m>0).sort((a,b)=>b.p.diepte_tot_m-a.p.diepte_tot_m).slice(0,DEEPEST).map(o=>present(o,N.map));
         if(deep.length)out.deepest_others=deep;
         out.with_stratigraphy=all.filter(o=>o.p.formele_stratigrafie===true||o.p.hydrogeologische_stratigrafie===true||o.p.quartaire_stratigrafie===true||o.p.informele_stratigrafie===true).length;
       }
-      if(r.matched>r.rows.length)out.note="Only the "+r.rows.length+" first of "+r.matched+" were ranked by distance; use a smaller radius_m for the true nearest.";
+      const note=rankNote(r,all);if(note)out.note=note;
       return[N.key,out];
     })),
     (async()=>{
       const b=[x-STATUS_SEARCH_M,y-STATUS_SEARCH_M,x+STATUS_SEARCH_M,y+STATUS_SEARCH_M].map(Math.round).join(",");
       const r=await wfsQuery(client,"gw_varia:stand_freatisch",{props:["Putnummer","Filternummer","Filterfiche","Datum","Relatief_percentiel","Trend","Grafiek","X","Y"],cql:`BBOX(geom,${b})`,count:200,ttl:6*HOUR});
       if(r.error)return{error:r.error};
-      const best=r.rows.map(p=>({p,d:Math.hypot(num(p.X)-x,num(p.Y)-y)})).filter(o=>Number.isFinite(o.d)&&o.d<=STATUS_SEARCH_M).sort((a,b)=>a.d-b.d)[0];
+      const ranked=byDistance(r.rows,x,y,STATUS_SEARCH_M,"X","Y"),best=ranked[0];
       used.add("Grondwaterstandindicator freatisch grondwater");
-      if(!best)return null;
+      if(!best)return r.complete&&r.rows.every(p=>recordDistance(p,x,y,"X","Y")!==null)?null:{error:"Groundwater status search is incomplete or coordinates are unavailable; no nearest status well could be established."};
       const p=best.p;
       return clean({well:p.Putnummer,screen:p.Filternummer,id:"filter/"+permkeyOf(p.Filterfiche),distance_m:Math.round(best.d),date:p.Datum,
         level_class:PERCENTILE[p.Relatief_percentiel]||p.Relatief_percentiel,percentile_class:p.Relatief_percentiel,trend:TREND[p.Trend]||p.Trend,graph:p.Grafiek,
-        meaning:"Latest shallow (phreatic) groundwater level at the nearest status well, classed against that well's own measurement history."});
+        nearest_verified:r.complete&&r.rows.every(p=>recordDistance(p,x,y,"X","Y")!==null),
+        meaning:"Latest shallow (phreatic) groundwater level at the closest retrieved status well, classed against that well's own measurement history."});
     })(),
     modelledColumn(client,x,y,used,Math.min(MODEL_DEPTH.max,Math.max(MODEL_DEPTH.min,Math.round(num(args?.max_depth_m)??MODEL_DEPTH.default)))),
     permitsNear(client,x,y,Math.max(radius,WIDE_RADIUS),used),
@@ -416,14 +447,15 @@ export function keyFacts(r){
     const base=mc.geology.find(u=>u.to_m==null);if(base)f.push("Model: "+(base.name||base.unit)+" from about "+base.from_m+" m.");
   }
   if(Array.isArray(at.drinking_water_protection_zone))f.push(at.drinking_water_protection_zone.length?"Inside drinking-water protection zone "+at.drinking_water_protection_zone.map(z=>z.zone+" ("+z.abstraction+")").join(", ")+": extra rules apply to wells, drilling and storage.":"Not in a drinking-water protection zone.");
-  const b=nb.boreholes;if(b?.count)f.push(b.count+" borehole(s) within "+r.radius_m+" m; nearest "+b.nearest[0].distance_m+" m away, "+(b.nearest[0].depth_m??"?")+" m deep"+(b.deepest_others?.[0]?"; deepest nearby "+b.deepest_others[0].depth_m+" m":"")+".");
-  else if(b&&!b.error)f.push("No borehole within "+r.radius_m+" m; the modelled column is the best estimate.");
-  const w=nb.groundwater_wells;if(w?.count)f.push(w.count+" groundwater monitoring screen(s) within "+r.radius_m+" m (nearest "+w.nearest[0].distance_m+" m, "+(w.nearest[0].aquifer||"aquifer unknown")+").");
-  else if(w&&!w.error)f.push("No groundwater monitoring screen within "+r.radius_m+" m.");
-  const s=r.groundwater_status_nearest;if(s?.level_class)f.push( "Latest published shallow groundwater status: "+s.level_class+", "+s.trend+" (status well "+s.well+", "+Math.round(s.distance_m/100)/10+" km away, "+s.date+").");
-  const p=nb.groundwater_permits;if(p?.count)f.push(p.count+" groundwater abstraction permit records within "+p.radius_m+" m"+(p.nearest?.[0]?.distance_m!=null?"; nearest "+p.nearest[0].distance_m+" m away"+(p.nearest[0].depth_m!=null?", licensed to "+p.nearest[0].depth_m+" m deep":""):"")+(p.aggregation_complete?"; licensed for "+fmtM3(p.licensed_m3_per_year)+" a year in total"+(p.by_aquifer?.[0]?", mostly from "+p.by_aquifer[0].aquifer:"")+".":". "+p.aggregation_note));
-  else if(p&&!p.error)f.push("No groundwater abstraction permit (pumping well) within "+p.radius_m+" m.");
-  const sp=nb.soil_profiles;if(sp?.count)f.push(sp.count+" described soil profile(s) within "+sp.radius_m+" m (nearest "+sp.nearest[0].distance_m+" m).");
+  const closest=(v)=>v.nearest_verified===false?"closest retrieved":"nearest";
+  const b=nb.boreholes;if(b?.count||b?.count_known===false)f.push(countText(b)+" borehole(s) within "+r.radius_m+" m"+(b.nearest?.[0]?"; "+closest(b)+" "+b.nearest[0].distance_m+" m away, "+(b.nearest[0].depth_m??"?")+" m deep":"; no rankable distance")+(b.deepest_others?.[0]?"; "+(b.nearest_verified===false?"deepest among retrieved":"deepest nearby")+" "+b.deepest_others[0].depth_m+" m":"")+(b.count_known===false?"; total unknown":"")+".");
+  else if(b&&!b.error&&b.count===0)f.push("No borehole within "+r.radius_m+" m; the modelled column is the best estimate.");
+  const w=nb.groundwater_wells;if(w?.count||w?.count_known===false)f.push(countText(w)+" groundwater monitoring screen(s) within "+r.radius_m+" m"+(w.nearest?.[0]?" ("+closest(w)+" "+w.nearest[0].distance_m+" m, "+(w.nearest[0].aquifer||"aquifer unknown")+")":"; no rankable distance")+(w.count_known===false?"; total unknown":"")+".");
+  else if(w&&!w.error&&w.count===0)f.push("No groundwater monitoring screen within "+r.radius_m+" m.");
+  const s=r.groundwater_status_nearest;if(s?.level_class)f.push( "Latest published shallow groundwater status: "+s.level_class+", "+s.trend+" ("+(s.nearest_verified===false?"closest retrieved ":"nearest ")+"status well "+s.well+", "+Math.round(s.distance_m/100)/10+" km away, "+s.date+").");
+  const p=nb.groundwater_permits;if(p?.count||p?.count_known===false)f.push(countText(p)+" groundwater abstraction permit records within "+p.radius_m+" m"+(p.nearest?.[0]?.distance_m!=null?"; "+closest(p)+" "+p.nearest[0].distance_m+" m away"+(p.nearest[0].depth_m!=null?", licensed to "+p.nearest[0].depth_m+" m deep":""):"")+(p.aggregation_complete?"; licensed for "+fmtM3(p.licensed_m3_per_year)+" a year in total"+(p.by_aquifer?.[0]?", mostly from "+p.by_aquifer[0].aquifer:"")+".":". "+p.aggregation_note));
+  else if(p&&!p.error&&p.count===0)f.push("No groundwater abstraction permit (pumping well) within "+p.radius_m+" m.");
+  const sp=nb.soil_profiles;if(sp?.count||sp?.count_known===false)f.push(countText(sp)+" described soil profile(s) within "+sp.radius_m+" m"+(sp.nearest?.[0]?" ("+closest(sp)+" "+sp.nearest[0].distance_m+" m)":"; no rankable distance")+(sp.count_known===false?"; total unknown":"")+".");
   return f;
 }
 
@@ -451,7 +483,8 @@ export function permitAggregate(rows,matched,maxAquifers=8){
   const repeated=[...ids.values()].filter(n=>n>1).length;
   const missingVolume=rows.filter(p=>num(p.vergund_jaardebiet)===null||num(p.vergund_jaardebiet)<0).length;
   const reasons=[];
-  if(rows.length!==matched)reasons.push("not all matching records were retrieved");
+  if(matched===null)reasons.push("the matching source count is unknown");
+  else if(rows.length!==matched)reasons.push("not all matching records were retrieved");
   if(identified!==rows.length)reasons.push("some records lack a permit identity");
   if(repeated)reasons.push(repeated+" permit identifiers repeat across source rows; volume additivity is unverified");
   if(missingVolume)reasons.push(missingVolume+" rows lack a valid annual volume");
@@ -467,13 +500,13 @@ async function permitsNear(client,x,y,radius,used){
   const r=await wfsQuery(client,"gw_vergunningen:huidige_verg",{props:PERMIT_PROPS,cql:`DWITHIN(geom,POINT(${x} ${y}),${radius},meters)`,count:MAX_POINTS,ttl:DAY});
   if(r.error)return{error:r.error};
   used.add("Grondwatervergunningen (huidige)");
-  const rows=r.rows.map(p=>({p,d:Math.hypot(p.installatie_X_mL72-x,p.installatie_Y_mL72-y)})).sort((a,b)=>a.d-b.d);
+  const rows=byDistance(r.rows,x,y,radius,"installatie_X_mL72","installatie_Y_mL72");
   const summary=permitAggregate(r.rows,r.matched,6);
   const nearest=rows.slice(0,3),shown=new Set(nearest.map(o=>o.p.vergunning));
   const largest=rows.filter(o=>!shown.has(o.p.vergunning)&&num(o.p.vergund_jaardebiet)).sort((a,b)=>b.p.vergund_jaardebiet-a.p.vergund_jaardebiet).slice(0,DEEPEST);
-  return clean({radius_m:radius,count:r.matched,...summary,
+  return {...clean({radius_m:radius,...summary,...rankEvidence(r,rows),
     nearest:nearest.map(o=>permitView(o.p,o.d,true)),largest_others:largest.map(o=>permitView(o.p,o.d,true)),
-    note:"Current permits for pumping groundwater (licensed maxima, not measured abstraction). Names of private persons are withheld."});
+    note:"Current permits for pumping groundwater (licensed maxima, not measured abstraction). Names of private persons are withheld."+(rankNote(r,rows)?" "+rankNote(r,rows):"")}),...countEvidence(r)};
 }
 
 // ---------- soil profiles (bodemlocaties) ----------
@@ -484,12 +517,12 @@ async function soilProfilesNear(client,x,y,radius,used){
   const r=await wfsQuery(client,"bodem:bodemlocaties",{props:SOIL_LOC_PROPS,cql:`DWITHIN(geom,POINT(${x} ${y}),${radius},meters)`,count:MAX_POINTS,ttl:DAY});
   if(r.error)return{error:r.error};
   used.add("Bodemlocaties en bodemobservaties");
-  if(!r.matched)return{radius_m:radius,count:0};
+  if(r.matched===0)return{radius_m:radius,...countEvidence(r),nearest_verified:true};
   const all=byDistance(r.rows,x,y,radius);
   // the richest profile (most observations, usually a soil-survey pit with lab data) is often more useful than the nearest
   const nearest=all.slice(0,2),shown=new Set(nearest.map(o=>o.p.Bodemlocatiefiche));
   const richest=all.filter(o=>!shown.has(o.p.Bodemlocatiefiche)).sort((a,b)=>(b.p.Aantal_observaties||0)-(a.p.Aantal_observaties||0)).slice(0,1);
-  return clean({radius_m:radius,count:r.matched,nearest:nearest.map(o=>soilLocView(o.p,o.d)),most_described_others:richest.map(o=>soilLocView(o.p,o.d))});
+  return {...clean({radius_m:radius,...rankEvidence(r,all),nearest:nearest.map(o=>soilLocView(o.p,o.d)),most_described_others:richest.map(o=>soilLocView(o.p,o.d)),note:rankNote(r,all)}),...countEvidence(r)};
 }
 
 // One soil profile, summarised the way a soil scientist reads it: site (water table, drainage, land use, parent material), classification,

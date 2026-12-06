@@ -1,7 +1,7 @@
 // Offline tests for the DOV subsurface tools (dov.mjs): coordinates, id parsing, XML layers, upstream guards and the two tool answers,
 // against recorded-shape fixtures. scripts/live-dov.mjs runs the same questions against the real services.
 import assert from "node:assert/strict";
-import { _dov, columnFromBands, getSubsurfaceRecord, isbt, makeDovClient, operatorName, permitAggregate, recordFacts, parseRecordId, sbtClass, subsurfaceAtLocation, summariseLevels, wgs84ToLambert72, xmlLayers } from "../dov.mjs";
+import { _dov, wfsCountEvidence, recordDistance, keyFacts, columnFromBands, getSubsurfaceRecord, isbt, makeDovClient, operatorName, permitAggregate, recordFacts, parseRecordId, sbtClass, subsurfaceAtLocation, summariseLevels, wgs84ToLambert72, xmlLayers } from "../dov.mjs";
 import { searchSubsurface, isDate, fullDate } from "../dov-search.mjs";
 import { handleMcp } from "../mcp-server.mjs";
 
@@ -399,5 +399,83 @@ for(const [bad,re] of [[{record_type:"rocks"},/record_type must be/],[{record_ty
   [{record_type:"boreholes",municipality:"Namur"},/could not be verified/],
   [{record_type:"groundwater_permits",sort:"deepest_first"},/sort for groundwater_permits/]])
   assert.match((await S(bad)).error,re,JSON.stringify(bad));
+
+// OGC numberMatched is not numberReturned. Unknown/invalid totals may not
+// become zero, page length, or a full permit-volume sum.
+{
+  const features=[{},{}];
+  for(const meta of [{numberMatched:"unknown"},{numberMatched:null,totalFeatures:2},{numberMatched:-1},{numberMatched:""},{numberMatched:1},{numberMatched:2,totalFeatures:3},{numberMatched:2,numberReturned:1},{numberMatched:2.5},{}, {numberMatched:true}]){
+    assert.deepEqual(wfsCountEvidence({features,...meta}),{matched:null,returned:2,complete:false},JSON.stringify(meta));
+  }
+  assert.deepEqual(wfsCountEvidence({features,totalFeatures:2}),{matched:2,returned:2,complete:true});
+  assert.deepEqual(wfsCountEvidence({features,numberMatched:"4",numberReturned:2}),{matched:4,returned:2,complete:false});
+  assert.deepEqual(wfsCountEvidence({features:[],numberMatched:0}),{matched:0,returned:0,complete:true});
+  assert.equal(permitAggregate([p1],null).aggregation_complete,false);
+  assert.match(permitAggregate([p1],null).aggregation_note,/unknown/);
+  for(const v of [null,undefined,"",false,"bad"])assert.equal(recordDistance({X_mL72:v,Y_mL72:174387},173358,174387),null);
+  assert.equal(recordDistance({X_mL72:"173368,0",Y_mL72:"174387"},173358,174387),10);
+}
+// Simulate the real Ghent failure shape: a truncated outer page omits the
+// actual nearest records. The inner circle is complete and retains filters.
+{
+  const rows=[{...LAYERS["dov-pub:Boringen"][0],X_mL72:173658,Y_mL72:174387,diepte_tot_m:170},
+    {...LAYERS["dov-pub:Boringen"][1],X_mL72:173368,Y_mL72:174387,diepte_tot_m:120}];
+  const innerCalls=[];
+  const fetchFor=({mode="complete",invalid=false,empty=false}={})=>async(url,init)=>{
+    const u=new URL(url),layer=u.searchParams.get("typeNames");
+    if(layer!=="dov-pub:Boringen")return fakeFetch(url,init);
+    const cql=u.searchParams.get("cql_filter"),m=cql.match(/,(\d+),meters\)/),radius=Number(m?.[1]??1000);
+    assert.match(cql,/diepte_tot_m>=100/);
+    innerCalls.push(radius);
+    const page=empty?[]:radius===1000?[rows[0]]:invalid?[{...rows[1],X_mL72:null}]:[...rows].reverse();
+    const meta=mode==="unknown"?{numberMatched:"unknown"}:mode==="partial"?{numberMatched:100}:radius===1000?{numberMatched:4401}:{numberMatched:page.length};
+    return new Response(JSON.stringify({...JSON.parse(fc(page)),...meta,numberReturned:page.length}));
+  };
+  const args={record_type:"boreholes",x_lambert72:173358,y_lambert72:174387,radius_m:1000,limit:1,min_depth_m:100};
+  const verified=await searchSubsurface(makeDovClient({fetchImpl:fetchFor()}),args);
+  assert.equal(verified.count,4401);
+  assert.equal(verified.all_matching_records_retrieved,false);
+  assert.equal(verified.nearest_verified,true);
+  assert.equal(verified.results[0].distance_m,10);
+  assert.equal(verified.results[0].id,"boring/2016-000001");
+  assert.deepEqual(innerCalls,[1000,301]);
+  assert.equal(verified.ranking_radius_m,301);
+  const unknown=await searchSubsurface(makeDovClient({fetchImpl:fetchFor({mode:"unknown"})}),args);
+  assert.equal(unknown.count,null);
+  assert.equal(unknown.count_known,false);
+  assert.equal(unknown.count_lower_bound,1);
+  assert.equal(unknown.nearest_verified,false);
+  assert.match(unknown.key_facts.join(" "),/Total matching count is unknown/);
+  const invalid=await searchSubsurface(makeDovClient({fetchImpl:fetchFor({invalid:true})}),args);
+  assert.equal(invalid.nearest_verified,false);
+  assert.equal(invalid.results[0].distance_m,300);
+  const partial=await searchSubsurface(makeDovClient({fetchImpl:fetchFor({mode:"partial"})}),args);
+  assert.equal(partial.nearest_verified,false);
+  assert.ok(partial.refinement_attempts<=3);
+  const empty=await searchSubsurface(makeDovClient({fetchImpl:fetchFor({mode:"unknown",empty:true})}),args);
+  assert.equal(empty.count,null);
+  assert.equal(empty.count_lower_bound,0);
+  assert.equal(empty.nearest_verified,false);
+  const permitUnknown=await searchSubsurface(makeDovClient({fetchImpl:async(url,init)=>{
+    if(new URL(url).searchParams.get("typeNames")!=="gw_vergunningen:huidige_verg")return fakeFetch(url,init);
+    return new Response(JSON.stringify({...JSON.parse(fc(LAYERS["gw_vergunningen:huidige_verg"])),numberMatched:"unknown"}));
+  }}),{record_type:"groundwater_permits",limit:3});
+  assert.equal(permitUnknown.count,null);
+  assert.equal(permitUnknown.summary.aggregation_complete,false);
+  assert.equal(permitUnknown.summary.licensed_m3_per_year,undefined);
+}
+// No false "no boreholes", "nearest" or "not protected" from missing metadata.
+{
+  const result=await subsurfaceAtLocation(makeDovClient({fetchImpl:async(url,init)=>{
+    const u=new URL(url),layer=u.searchParams.get("typeNames");
+    if(layer==="dov-pub:Boringen"||layer==="gw_bescherming:beschermingszones")return new Response(JSON.stringify({...JSON.parse(fc([])),numberMatched:"unknown"}));
+    return fakeFetch(url,init);
+  }}),{x_lambert72:173358,y_lambert72:174387});
+  assert.equal(result.nearby.boreholes.count,null);
+  assert.equal(result.nearby.boreholes.nearest_verified,false);
+  assert.ok(!result.key_facts.some(f=>/^No borehole|^Not in a drinking/.test(f)));
+  assert.match(result.at_point.drinking_water_protection_zone.error,/complete coverage/);
+  assert.match(keyFacts({radius_m:500,nearby:{boreholes:{count:5,count_known:true,nearest_verified:false,nearest:[{distance_m:283}]}}}).join(" "),/closest retrieved 283/);
+}
 
 console.log(JSON.stringify({ok:true,dov:"coordinates/ids/xml/levels/location/records/permits/soil/search/guards/mcp"}));
