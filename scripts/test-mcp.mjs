@@ -268,6 +268,12 @@ assert.ok(expandWord("solar").includes("photovoltaic")&&!expandWord("solar").inc
 
 // Authoritative sources: matching rules, and an index fixture where a weaker keyword match must not outrank the pinned source
 assert.equal(authoritiesFor(["population","municipality"])[0].need,"population counts");
+const LOCAL_RATE_ID="harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935",BENEFIT_ID="curated:onem-unemployment-municipality";
+for(const words of [["unemployment","rate","municipality"],["werkloosheidsgraad","gemeente"],["werkloosheidspercentage","gemeente"],["taux","chomage","commune"]])
+  assert.equal(authoritiesFor(words)[0]?.ids[0],LOCAL_RATE_ID,words.join(" "));
+assert.equal(authoritiesFor(["unemployment","benefits","municipality"])[0]?.ids[0],BENEFIT_ID);
+for(const words of [["unemployment","rate","Belgium"],["taux","chomage","administratif","commune"],["werkloosheidsgraad","gemeente","administratief"]])
+  assert.ok(!authoritiesFor(words).some(a=>a.ids.includes(LOCAL_RATE_ID)||a.ids.includes(BENEFIT_ID)),words.join(" "));
 assert.equal(authoritiesFor(["btw","nummer"])[0].need,"enterprise register (enterprise numbers)");
 for(const words of [["faillissementen","gemeente","sector","ondernemingen"],["faillissements","commune","secteur"],["business","bankruptcies","municipality","industry"]])assert.equal(authoritiesFor(words)[0]?.ids[0],"national:NodeID4027",words.join(" "));
 assert.ok(!authoritiesFor(["weekly","bankruptcies","sector"]).some(a=>a.need==="business bankruptcy statistics"));
@@ -290,6 +296,8 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
   const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
   const pinItems=[
+    {id:LOCAL_RATE_ID,title:"Localized unemployment rates of 15-64 year olds in the ILO sense - Belgium",provider:"IWEPS",description:"LFS calibrated local rates by municipality",dataKind:"dataset",topic:"economy",temporal:{start:"1999-01-01",end:"2019-01-01"},tier:"download",distributions:[]},
+    {id:BENEFIT_ID,title:"Monthly benefit statistics by status, municipality, arrondissement and province",provider:"ONEM",dataKind:"dataset",topic:"economy",curated:true,tier:"ready",distributions:[]},
     {id:"curated:statbel-pop-residence-2026",title:"Population by place of residence",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,tier:"download",distributions:[d("CSV","https://statbel.example/r.csv")]},
     {id:"national:p1",title:"City population by municipality and district",provider:"City of Somewhere",description:"population municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",tier:"ready",distributions:[d("CSV","https://city.example/p.csv")]},
     {id:"curated:kbo-open-full-active",title:"Complete active-entity Open Data file",provider:"FPS Economy",dataKind:"dataset",topic:"economy",curated:true,tier:"download",distributions:[]},
@@ -300,8 +308,20 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
   const call=mcpCall(dirEnv(pdir));
+  for(const query of ["unemployment rate by municipality Belgium","werkloosheidsgraad per gemeente","taux de chômage par commune"]){
+    const res=(await call("search_datasets",{query,limit:5})).structuredContent;
+    assert.equal(res.results[0].id,LOCAL_RATE_ID,query);
+    assert.match(res.guidance.caveat,/1999–2019/);
+    assert.equal(res.related_tool,undefined);
+    assert.equal(res.results.some(r=>r.id===BENEFIT_ID&&r.authoritative_source),false);
+    const excluded=(await call("search_datasets",{query,covers_year:2024})).structuredContent;
+    assert.ok(!excluded.results.some(r=>r.id===LOCAL_RATE_ID));
+    assert.equal(excluded.guidance.excluded_sources[0].id,LOCAL_RATE_ID);
+    assert.match(excluded.guidance.filter_note,/not substitutes/);
+  }
+  assert.equal((await call("search_datasets",{query:"unemployment benefits municipality"})).structuredContent.results[0].id,BENEFIT_ID);
   const ps=(await call("search_datasets",{query:"population by municipality"})).structuredContent;
   assert.equal(ps.results[0].id,"curated:statbel-pop-residence-2026");assert.equal(ps.results[0].authoritative_source,true);
   const poverty=(await call("search_datasets",{query:"Child poverty (i02)",limit:1})).structuredContent;
