@@ -135,6 +135,18 @@
       {
         "path": "place.nis_code",
         "equals": "24062"
+      },
+      {
+        "path": "highest_class_verified",
+        "equals": true
+      },
+      {
+        "path": "highest_class_range.minimum",
+        "equals": "A"
+      },
+      {
+        "path": "highest_class_range.maximum",
+        "equals": "A"
       }
     ],
     "source": "https://www.waterinfo.be/informatieplicht",
