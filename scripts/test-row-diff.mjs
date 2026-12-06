@@ -20,13 +20,22 @@ assert.deepEqual(diffSorted(new Float64Array([]),new Float64Array([4])),{added:1
 
 // 2. packs: round trip with 53-bit values, carry-over of entries not seen this run, expiry, mismatched pair
 {
-  const big=2**53-1,a=new Float64Array([0,12345,big]).sort(),b=new Float64Array([7]);
+  const big=(1n<<64n)-1n,a=new BigUint64Array([0n,12345n,big]).sort(),b=new BigUint64Array([7n]);
   const prev=new Map([["old",{hashes:b,checkedAt:"2026-11-01T00:00:00Z"}],["stale",{hashes:b,checkedAt:"2026-01-01T00:00:00Z"}]]);
   const n=writeRowPack(tmp,"rows-1",new Map([["k1",{hashes:a,checkedAt:"2026-11-14T00:00:00Z"}]]),prev,{now:Date.parse("2026-11-14T00:00:00Z")});
   assert.equal(n,2,"current + carried-over, the stale one dropped");
   const back=readRowPack(tmp,"rows-1");
-  assert.deepEqual([...back.get("k1").hashes],[0,12345,big],"53-bit hashes survive exactly");
-  assert.deepEqual([...back.get("old").hashes],[7]);assert.equal(back.has("stale"),false);
+  assert.deepEqual([...back.get("k1").hashes],[0n,12345n,big],"64-bit hashes survive exactly");
+  assert.deepEqual([...back.get("old").hashes],[7n]);assert.equal(back.has("stale"),false);
+  const bin=path.join(tmp,"rows-1.bin"),ix=path.join(tmp,"rows-1.json");
+  const original=fs.readFileSync(bin),originalIx=fs.readFileSync(ix);
+  const corrupted=Buffer.from(original);corrupted[0]^=1;fs.writeFileSync(bin,corrupted);
+  assert.equal(readRowPack(tmp,"rows-1").size,0,"same-size altered data rejected");
+  fs.writeFileSync(bin,original);
+  const tampered=JSON.parse(originalIx);tampered.files.k1.checkedAt="2026-11-15T00:00:00Z";fs.writeFileSync(ix,JSON.stringify(tampered));
+  assert.equal(readRowPack(tmp,"rows-1").size,0,"index timestamp is bound to the bytes");
+  fs.writeFileSync(ix,originalIx);
+  assert.equal(readRowPack(tmp,"rows-1").size,2);
   fs.appendFileSync(path.join(tmp,"rows-1.bin"),Buffer.alloc(8));
   assert.equal(readRowPack(tmp,"rows-1").size,0,"index and data of different sizes: no baseline");
   assert.equal(readRowPack(tmp,"missing").size,0);
@@ -96,3 +105,34 @@ console.log(JSON.stringify({ok:true,"row-diff":"diff/pack/change/card/log"}));
   assert.doesNotMatch(md,/No dataset changed since the previous check/);
 }
 console.log(JSON.stringify({ok:true,regression:"initial baseline is not called no changes"}));
+
+{
+  const w={url:"https://example.org/rows.csv",fmt:"CSV",ds:"fixture"};
+  const csv=(header,rows)=>header+"\n"+rows.join("\n")+"\n";
+  const firstText=csv("a;b",["a\u0001b;c"]);
+  const secondText=csv("a;b",["a;b\u0001c"]);
+  const run=async(body,previous=null)=>checkFile(w,{fetchImpl:async()=>new Response(body),previous,prevRows:previous?.[ROWS]});
+  const first=await run(firstText),second=await run(secondText,first);
+  assert.notEqual(first.profile.row_set,second.profile.row_set);
+  assert.deepEqual([second.change.distinct_rows_added,second.change.distinct_rows_removed],[1,1]);
+  const combined=await run(csv("a;b",["a\u0001b;c","a;b\u0001c"]));
+  assert.equal(combined.profile.duplicate_rows,0);
+  assert.equal(combined[ROWS].length,2);
+  const dup=await run(csv("a;b",["a\u0001b;c","a\u0001b;c","a;b\u0001c"]));
+  assert.equal(dup.profile.duplicate_rows,1);
+  assert.notEqual(dup.profile.row_set,combined.profile.row_set);
+  const reordered=await run(csv("a;b",["a;b\u0001c","a\u0001b;c"]),combined);
+  assert.equal(reordered.unchanged,true);
+  const renamed=await run(csv("x;b",["a\u0001b;c"]),first);
+  assert.deepEqual([renamed.change.distinct_rows_added,renamed.change.distinct_rows_removed],[1,1]);
+  assert.deepEqual(renamed.change.columns_added,["x"]);
+  const rawHeader=await run(csv("a ;b",["a\u0001b;c"]),first);
+  assert.notEqual(rawHeader.profile.source_schema_fingerprint,first.profile.source_schema_fingerprint);
+  assert.notEqual(rawHeader.profile.row_set,first.profile.row_set);
+  const old={...first,profile:{...first.profile,fingerprint_version:undefined},change:{seen_at:first.checkedAt}};
+  const reset=await run(firstText,old);
+  assert.equal(reset.baseline_reset.reason,"row_fingerprint_version_changed");
+  assert.equal(reset.change,undefined);
+  assert.equal(reset.content_changed_at,null);
+  assert.equal(reset.header_check.compared_with,undefined);
+}
