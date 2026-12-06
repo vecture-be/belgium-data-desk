@@ -676,5 +676,29 @@
     "best": "Maandevolutie.*NACE 2025",
     "required_top1": "Maandevolutie.*NACE 2025",
     "required_id": "national:NodeID6890"
+  },
+  {
+    "q": "VAT registered enterprises by region and sector 2025",
+    "covers_year": 2025,
+    "expect": "VAT-registered enterprises by region",
+    "best": "VAT-registered enterprises by region",
+    "required_top1": "VAT-registered enterprises by region",
+    "required_id": "curated:statbel-vat-region-sector-2025"
+  },
+  {
+    "q": "btw-plichtige ondernemingen per gewest en sector 2025",
+    "covers_year": 2025,
+    "expect": "VAT-registered enterprises by region",
+    "best": "VAT-registered enterprises by region",
+    "required_top1": "VAT-registered enterprises by region",
+    "required_id": "curated:statbel-vat-region-sector-2025"
+  },
+  {
+    "q": "entreprises assujetties TVA par région et secteur 2025",
+    "covers_year": 2025,
+    "expect": "VAT-registered enterprises by region",
+    "best": "VAT-registered enterprises by region",
+    "required_top1": "VAT-registered enterprises by region",
+    "required_id": "curated:statbel-vat-region-sector-2025"
   }
 ]
