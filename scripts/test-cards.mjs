@@ -73,6 +73,27 @@ console.log(JSON.stringify({ok:true,cards:"profile/keys/freshness/facts/drift",f
   const only="created_at;x\n2024-01-01;1\n2024-02-01;2\n";
   assert.equal(buildCard({id:"u"},profileColumns(only,{bytesRead:only.length,totalBytes:only.length}),{now:"2026-11-10T00:00:00Z",file:{}}).coverage.time,null,"a creation timestamp alone gives no coverage");
 }
+{
+  const {isValidityDateColumn}=await import("./tabular-profile.mjs");
+  for(const name of ["datefin_1","date_de_fin_2","dateDébut","expiry_date","valid_until","expiryDate","date_expiration","vervaldatum","geldig_tot","einddatum","approval_end_date","date_fin_agrement","start_date","end_date"]){
+    assert.equal(isValidityDateColumn(name),true,name);
+  }
+  for(const name of ["date","period_end_date","reporting_period_start","jaar","peildatum","forecast_valid_time","forecast_valid_from","forecast_target_date"]){
+    assert.equal(isValidityDateColumn(name),false,name);
+  }
+  const csv="aa_id;categ_abrege_1;datefin_1;categ_abrege_2;datefin_2\n1;A;2026-12-24;B;2030-01-01\n2;B;2031-06-30;A;2027-01-01\n";
+  const p=profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
+  const card=buildCard({id:"approval",frequency:"MONTHLY"},p,{now:"2026-12-06T00:00:00Z",file:{}});
+  assert.equal(card.coverage.time,null);
+  assert.equal(card.freshness.latest_data_age_days,undefined);
+  assert.equal(card.columns.find(c=>c.name==="datefin_1").to,"2031-06-30","raw column evidence is retained");
+  const actual="reporting_period_end;datefin_1;value\n2025-01-31;2031-06-30;1\n2025-02-28;2031-12-31;2\n";
+  const actualCard=buildCard({id:"actual"},profileColumns(actual,{bytesRead:actual.length,totalBytes:actual.length}),{now:"2026-12-06T00:00:00Z",file:{}});
+  assert.deepEqual(actualCard.coverage.time,{from:"2025-01-31",to:"2025-02-28",column:"reporting_period_end"});
+  const forecast="forecast_valid_time;value\n2026-12-07;1\n2026-12-08;2\n";
+  const fc=buildCard({id:"forecast"},profileColumns(forecast,{bytesRead:forecast.length,totalBytes:forecast.length}),{now:"2026-12-06T00:00:00Z",file:{}});
+  assert.deepEqual(fc.coverage.time,{from:"2026-12-07",to:"2026-12-08",column:"forecast_valid_time"});
+}
 console.log(JSON.stringify({ok:true,coverage:"reporting periods only"}));
 
 // row grain: the label columns that together identify a row, tested on the file
