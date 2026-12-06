@@ -213,7 +213,7 @@ export async function unzipFirst(bytes){
 // reliable time dimension. Keep the highest published base for the latest
 // calendar month; a malformed latest observation cannot select an older one.
 const CPI_COLS=["NM_YR","NM_MTH","NM_BASE_YR","MS_CPI_IDX","MS_CPI_INFL","MS_HLTH_IDX","MS_SMOOTH_IDX","MS_WTHOUT_ENE_IDX","MS_WITHOUT_PTRL_IDX"];
-const decimal=v=>typeof v==="number"&&Number.isFinite(v)?v:typeof v==="string"&&/^-?\d+(?:[.,]\d+)?$/.test(v.trim())?Number(v.trim().replace(",",".")):null;
+const decimal=v=>{const n=typeof v==="number"?v:typeof v==="string"&&/^-?\d+(?:[.,]\d+)?$/.test(v.trim())?Number(v.trim().replace(",",".")):NaN;return Number.isFinite(n)?n:null};
 const positive=v=>{const n=decimal(v);return n!==null&&n>0?n:null};
 const monthLabel=k=>Math.floor(k/12)+"-"+String(k%12+1).padStart(2,"0");
 export function parseCpi(text,now=new Date()){
@@ -272,7 +272,7 @@ async function prices(client){
 // ---------- live: labour market ----------
 const LAB_AREAS=["Belgium","Brussels-Capital region","Flanders region","Walloon region"];
 const LAB_FIELDS=["Employment rate","Unemployment rate","Activity rate"];
-const quarterKey=q=>{const m=String(q).match(/^([1-4])(?:st|nd|rd|th) quarter (\d{4})$/);return m?Number(m[2])*4+Number(m[1])-1:null};
+const quarterKey=q=>{const m=String(q).match(/^([1-4])(?:st|nd|rd|th) quarter (\d{4})$/);if(!m)return null;const k=Number(m[2])*4+Number(m[1])-1;return quarterLabel(k)===q?k:null};
 const quarterLabel=k=>["1st","2nd","3rd","4th"][k%4]+" quarter "+Math.floor(k/4);
 export function parseLabour(facts,now=new Date()){
   if(!Array.isArray(facts))return{error:"be.STAT returned no quarterly Labour Force Survey observations."};
