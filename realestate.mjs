@@ -21,10 +21,10 @@ async function areaFor(P,assets,r){
 const countOk=n=>Number.isSafeInteger(n)&&n>=0;
 const priceOk=n=>typeof n==="number"&&Number.isFinite(n)&&n>0;
 function observation(rows,period){
-  const found=(rows||[]).filter(r=>Array.isArray(r)&&r[0]===period);
+  const found=(Array.isArray(rows)?rows:[]).filter(r=>Array.isArray(r)&&r[0]===period);
   if(found.length!==1)return{observation_status:found.length?"duplicate source period; price withheld":"source observation unavailable"};
   const [,n,p25,median,p75]=found[0],sales=countOk(n)?n:null;
-  if([p25,median,p75].every(v=>v==null))return clean({sales,observation_status:"price not published"});
+  if([p25,median,p75].every(v=>v===null))return clean({sales,observation_status:"price not published"});
   if(![p25,median,p75].every(priceOk)||p25>median||median>p75||sales===null||sales<16)
     return clean({sales,observation_status:"invalid source price evidence; price withheld"});
   return clean({sales,median_eur:median,p25_eur:p25,p75_eur:p75,observation_status:"published",
