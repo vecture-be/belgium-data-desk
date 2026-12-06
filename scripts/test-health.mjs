@@ -6,7 +6,7 @@ import { describeChange } from "./row-diff.mjs";
 import { buildAlerts, feedEntries, renderAtom, slug } from "./change-log.mjs";
 
 const now="2026-11-21T03:00:00Z";
-const prof=(rows,cols=[])=>({rows,rows_exact:true,columns:cols});
+const prof=(rows,cols=[])=>({profile_version:"2",rows,rows_exact:true,columns:cols});
 
 // 1. failure classes: only the publisher's own failures are problems; refusals of cloud access never are
 const refused=new Set(["blocked.be"]);
@@ -96,3 +96,8 @@ assert.match(atom,/<title>⚠ the file is now empty: X<\/title>/);assert.match(a
 assert.equal(slug("Agentschap Wegen en Verkeer"),"agentschap-wegen-en-verkeer");assert.equal(slug("Ville de Liège"),"ville-de-liege");
 
 console.log(JSON.stringify({ok:true,health:"classes/cadence/scorecards/alerts/feeds"}));
+
+assert.equal(classify({profile:{rows:5,rows_exact:true}}),"historical_unvalidated");
+assert.equal(classify({error:"malformed delimited records: 1 invalid records; no exact profile"}),"parse_rejected");
+const migrating=buildScorecards([{ds:"a1",url:"https://alpha.be/old",profile:{rows:10,rows_exact:true,columns:[{name:"datum",from:"2020-01-01",to:"2020-01-01"}]}},{ds:"a2",url:"https://alpha.be/bad",error:"malformed delimited records: 1 invalid records; no exact profile"}],rec,{now});
+assert.equal(migrating.totals.historical_unvalidated,1);assert.equal(migrating.totals.parse_rejected,1);assert.equal(migrating.totals.cadence_not_met,0);assert.equal(migrating.publishers[0].judged,0);
