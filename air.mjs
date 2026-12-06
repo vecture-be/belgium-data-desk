@@ -52,7 +52,7 @@ function utcTimestamp(v,clock){
   const t=typeof v==="number"?v:typeof v==="string"&&/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(v)?Date.parse(v):NaN;
   return Number.isFinite(t)&&t>=0&&t<=clock+5*60e3?t:null;
 }
-const iso=t=>new Date(t).toISOString();
+const iso=t=>new Date(t).toISOString().replace(/:00\.000Z$/,"Z").replace(/\.000Z$/,"Z");
 function referenceYear(v,clock){
   const m=String(v??"").match(/^(\d{4})(?:-12-31(?:T00:00:00(?:\.0+)?Z|Z)?)?$/);
   const y=m?Number(m[1]):null;
@@ -143,7 +143,7 @@ export async function airQuality(client,args,{assets}={}){
     const raw=vals[i],s=ANNUAL[p],v=fmt(raw,p,[s.who_2021,s.eu_now,s.eu_2030]),yr=years[i];
     if(v===null)return[p,null];
     if(!yr)return[p,{ugm3:v,comparison_status:"reference year not established; benchmark comparison withheld"}];
-    return[p,{ugm3:v,times_who_2021:round(raw/s.who_2021,2),above_who_2021:raw>s.who_2021,above_eu_limit_now:raw>s.eu_now,above_eu_limit_2030:raw>s.eu_2030}];
+    return[p,{ugm3:v,times_who_2021:((round(raw/s.who_2021,2)>1)===(raw>s.who_2021)?round(raw/s.who_2021,2):raw/s.who_2021),above_who_2021:raw>s.who_2021,above_eu_limit_now:raw>s.eu_now,above_eu_limit_2030:raw>s.eu_2030}];
   }));
   const commonAnnualYear=years=>years.length===3&&years[0]&&years.every(y=>y===years[0])?years[0]:null;
   const yr=commonAnnualYear(annualYears);
@@ -162,8 +162,10 @@ export async function airQuality(client,args,{assets}={}){
   if(forecast?.[0]?.belaqi)facts.push("BelAQI forecast: today ("+forecast[0].date+") "+forecast[0].belaqi+" ("+forecast[0].label+")"+forecast.slice(1).filter(f=>f.belaqi).map(f=>", "+f.date+" "+f.belaqi+" ("+f.label+")").join("")+" on IRCEL's 1 (excellent) to 10 (horrible) scale.");
   const an=streetOut||annualOut;
   const annualAvailable=annual.filter(p=>an?.[p]);
-  if(annualAvailable.length)facts.push("LONG-TERM (annual mean "+(an.year||"mixed or unknown reference years")+", "+(streetOut?"modelled at street level, so busy roads count":"4 km background, not street level")+"): "+annualAvailable.map(p=>labels[p]+" "+an[p].ugm3+(!an.year?" ("+(an.years_by_pollutant?.[p]||"year unknown")+")":"")).join(", ")+" µg/m³. "+
-    annualAvailable.filter(p=>an[p].times_who_2021!==undefined).map(p=>labels[p]+" "+an[p].times_who_2021+"× the WHO guideline"+(an[p].above_eu_limit_2030?", above the EU 2030 numerical benchmark":"")).join("; ")+".");
+  if(annualAvailable.length){
+    const comparisons=annualAvailable.filter(p=>an[p].times_who_2021!==undefined).map(p=>labels[p]+" "+an[p].times_who_2021+"× the WHO guideline"+(an[p].above_eu_limit_2030?", above the EU 2030 numerical benchmark":""));
+    facts.push("LONG-TERM (annual mean "+(an.year||"mixed or unknown reference years")+", "+(streetOut?"modelled at street level, so busy roads count":"4 km background, not street level")+"): "+annualAvailable.map(p=>labels[p]+" "+an[p].ugm3+(!an.year?" ("+(an.years_by_pollutant?.[p]||"year unknown")+")":"")).join(", ")+" µg/m³."+(comparisons.length?" "+comparisons.join("; ")+".":" Reference years unavailable; benchmark comparisons withheld."));
+  }
   if(dayObs.length)facts.push((dayCurrent?"RECENT 24-HOUR MODEL":"LATEST AVAILABLE 24-HOUR MODEL (not necessarily current)")+": "+dayObs.map(o=>labels[o.p]+" "+o.v+" µg/m³"+(o.time?", window timestamp "+o.time:", window timestamp unknown")+(o.raw>DAILY_WHO[o.p]?", above WHO numerical guideline":"")).join("; ")+". Single rolling-window comparisons do not establish WHO annual exceedance frequency or legal compliance.");
 
   // the nearest station with a current measurement (a nearer one may have been out of service for months)
