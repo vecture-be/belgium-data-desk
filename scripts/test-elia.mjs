@@ -199,7 +199,7 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   const {out}=await run({date:"2026-06-21"},{co2Mode:"productionOnly"});
   const c=out.co2_intensity;
   assert.equal(c.production_hours,24);assert.equal(c.consumption_hours,0);
-  assert.equal(c.consumption_based_g_per_kwh,undefined);
+  assert.equal(c.consumption_based_g_per_kwh,null);
   assert.equal(c.cleanest_hour,undefined);assert.equal(c.dirtiest_hour,undefined);
   assert.match(out.key_facts.find(f=>f.startsWith("CO2")),/0 of 24 hours/);
   assert.doesNotMatch(out.key_facts.find(f=>f.startsWith("CO2")),/cleanest|null g/);
