@@ -90,7 +90,7 @@ export function interpretWarnings(entries,areas,now=Date.now()){
     const onset=dated(en.onset??en.effective??a.sent);
     if(!Number.isFinite(exp)||!Number.isFinite(onset)||exp<=onset){issue("invalid warning validity period");continue}
     const aa=Array.isArray(en.area)?en.area:[],geo=[...new Set(aa.flatMap(x=>Array.isArray(x?.geocode)?x.geocode.map(g=>String(g?.value??"").trim()).filter(Boolean):[]))];
-    const areaKnown=geo.some(g=>knownAreas.has(g));
+    const areaKnown=aa.length>0&&aa.every(x=>Array.isArray(x?.geocode)&&x.geocode.some(g=>knownAreas.has(String(g?.value??"").trim())));
     if(!areaKnown)issue("warning area not mapped");
     if(codes.size&&areaKnown&&!geo.some(g=>codes.has(g)))continue;
     const p=Object.fromEntries((Array.isArray(en.parameter)?en.parameter:[]).filter(x=>x?.valueName).map(x=>[x.valueName,x.value]));
@@ -255,7 +255,7 @@ export async function weather(client,args,{assets}={}){
         sum+=nonnegative(r.precip_quantity);cover+=RANGE_H[r.precip_range];t-=RANGE_H[r.precip_range]*HOUR_MS}
       if(ok){total=round(sum,1);end=last.t;break}
     }
-    last24=clean({temp_min_c:day.length?round(Math.min(...day.map(r=>r.temp)),1):null,temp_max_c:day.length?round(Math.max(...day.map(r=>r.temp)),1):null,
+    last24=clean({temp_min_c:day.length?round(Math.min(...day.map(r=>scalar(r.temp))),1):null,temp_max_c:day.length?round(Math.max(...day.map(r=>scalar(r.temp))),1):null,
       basis:"hourly readings",temperature_samples:tempHours,expected_hourly_samples:24,temperature_complete:tempHours===24,precip_mm:total,precip_period:end?"24 h to "+local(end-10*60000)+" Brussels time":null,precip_report_time_utc:end?iso(end):null,precip_window_from_utc:end?iso(end-24*HOUR_MS-10*60000):null,precip_window_to_utc:end?iso(end-10*60000):null,max_gust_kmh:day.some(r=>nonnegative(r.wind_peak_speed)!==null)?kmh(Math.max(...day.map(r=>nonnegative(r.wind_peak_speed)??0))):null});
     break;
   }
