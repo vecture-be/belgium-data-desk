@@ -57,7 +57,7 @@ async function fetchSafe(url,{fetchImpl=fetch,signal,headers={},maxRedirects=4}=
 /** Identify contaminated legacy profiles, without discarding valid historical
  * profiles after ordinary network failures. */
 export function invalidTabularProfile(r){
-  return !!(r?.error?.startsWith("non-delimited payload:")||
+  return !!(/^(non-delimited payload:|malformed delimited records:)/.test(r?.error||r?.profile?.error||"")||
     ((r?.formatMatch===false||/^(CSV|TSV)$/i.test(r?.fmt||""))&&["zip/xlsx","ole/xls","parquet","pdf","binary"].includes(r.sniff))||
     (r?.profile?.columns||[]).some(c=>binaryHeader(c.name)));
 }
