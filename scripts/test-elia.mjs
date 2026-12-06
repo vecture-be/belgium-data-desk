@@ -58,7 +58,7 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mod
           for(const region of ["Flanders","Wallonia"])for(const gridconnectiontype of ["Elia","DSO"]){
             const affected=partialWind&&region==="Wallonia"&&gridconnectiontype==="DSO";
             if(affected&&t===from+Q)continue;
-            rows.push({datetime:isoZ(t),offshoreonshore:"Onshore",region,gridconnectiontype,[field]:m&&!(affected&&t===from)?(hist?25:200):null,mostrecentforecast:225,monitoredcapacity:932.25});
+            rows.push({datetime:isoZ(t),offshoreonshore:"Onshore",region,gridconnectiontype:hist&&gridconnectiontype==="DSO"?"Dso":gridconnectiontype,[field]:m&&!(affected&&t===from)?(hist?25:200):null,mostrecentforecast:225,monitoredcapacity:932.25});
           }
         }
         return out(rows);
@@ -267,13 +267,13 @@ for(const [date,hours] of [["2026-03-29",23],["2026-10-25",25]]){
   const f=dayStartUtc("2026-06-21"),t=dayStartUtc("2026-06-22");
   const parts=[["Offshore","Federal","Elia"],["Onshore","Flanders","Elia"],["Onshore","Flanders","DSO"],["Onshore","Wallonia","Elia"],["Onshore","Wallonia","DSO"]];
   const row=(time,i,m,forecast)=>({datetime:isoZ(time),offshoreonshore:parts[i][0],region:parts[i][1],gridconnectiontype:parts[i][2],measured:m,mostrecentforecast:forecast,monitoredcapacity:100});
-  const first=parts.map((_,i)=>row(f,i,i===0?0:10,20));
+  const first=parts.map((_,i)=>row(f,i,i===0?0:10,20)).map(x=>({...x,gridconnectiontype:x.gridconnectiontype==="DSO"?"Dso":x.gridconnectiontype}));
   const second=parts.map((_,i)=>row(f+Q,i,i===4?null:10,20));
   const third=parts.slice(0,4).map((_,i)=>row(f+2*Q,i,10,20));
   const fourth=parts.map((_,i)=>row(f+3*Q,i,10,20));
   const fifth=parts.map((_,i)=>row(f+4*Q,i,10,20));
   const invalid={...row(f+4*Q,0,10,20),region:"Unknown"};
-  const result=windRows([...first,first[0],...second,...third,...fourth,row(f+3*Q,0,999,20),...fifth,invalid,row(f+1000,0,999,999),row(t,0,999,999)],f,t,"measured");
+  const result=windRows([...first,first[0],{...first[2],gridconnectiontype:"DSO"},...second,...third,...fourth,row(f+3*Q,0,999,20),...fifth,invalid,row(f+1000,0,999,999),row(t,0,999,999)],f,t,"measured");
   assert.equal(result.length,5);assert.equal(result[0].measured,40);assert.equal(result[0].offshore,0);assert.equal(result[0].forecast,100);assert.equal(result[0].capacity,500);
   assert.equal(result[1].measured,null);assert.equal(result[1].forecast,100);
   assert.equal(result[2].measured,null);assert.equal(result[2].forecast,null);
