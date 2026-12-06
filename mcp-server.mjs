@@ -244,6 +244,37 @@ function collapseCollections(scored){
   return out;
 }
 
+// Route explicit category-specific transaction counts for a verified historical
+// arrondissement. Never discard unknown qualifiers or infer a district from a city.
+export function districtCountIntent(query,coverageYear=null){
+  let q=String(query??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/[?.!]$/,"").trim().replace(/\s+/g," ");
+  // Explicit suffixes only. The caller must choose any omitted period or edition.
+  const editionMatch=/ (xlsx|zip|compare)$/.exec(q);
+  if(editionMatch)q=q.slice(0,editionMatch.index);
+  const periodMatch=/ (q[1-4]|s[12]|y|annual|yearly|jaarlijks|annuel)$/.exec(q);
+  if(periodMatch)q=q.slice(0,periodMatch.index);
+  const period=periodMatch?(/^(q[1-4]|s[12])$/.test(periodMatch[1])?periodMatch[1].toUpperCase():"Y"):null;
+  const dates=/(?: (?:from|van|de|in|en))? ((?:19|20)\d{2})(?:(?: *[-–—] *| (?:to|tot|a|through) | )((?:19|20)\d{2}))?$/.exec(q);
+  const first=dates?Number(dates[1]):coverageYear,last=dates?Number(dates[2]??dates[1]):coverageYear;
+  if(!Number.isInteger(first)||!Number.isInteger(last)||first>last||
+    (coverageYear!=null&&(coverageYear<first||coverageYear>last)))return null;
+  const body=(dates?q.slice(0,dates.index):q).trim().replace(/^(?:historical|historic|historische|historisch|historiques?) /,"");
+  const categories=[
+    ["houses","(?:ordinary houses?|houses?|woonhuizen|huizen|maisons(?: d'habitation)?)"],
+    ["apartments","(?:apartments?|flats?|appartementen|appartements?)"],
+    ["villas","(?:villas?|villa's)"],
+    ["building_land","(?:building land|building plots?|bouwgrond(?:en)?|terrains? a batir)"]
+  ];
+  for(const [scope,category] of categories){
+    const subject="(?:(?:aantal verkochte|verkoop(?: van)?|verkopen(?: van)?|nombre de ventes de|ventes? de|number of sales of|sales of) "+category+"|"+category+" (?:transactions|sales))";
+    const before=new RegExp("^"+subject+" (?:(?:in|per|par|by|dans) )?(?:district|arrondissement) (?:(?:of|de) |d['’])?(.+)$");
+    const after=new RegExp("^"+subject+" (?:(?:in|per|par|by|dans) )?(.+) (?:district|arrondissement)$");
+    const match=before.exec(body)||after.exec(body);
+    if(match)return {scope,label:match[1],year_from:first,year_to:last,...(period?{period}:{}),...(editionMatch?{edition:editionMatch[1]}:{})};
+  }
+  return null;
+}
+
 export async function searchDatasets(reader,args){
   const q=String(args?.query||"").slice(0,200),scope=["datasets","maps","publications","research","metadata","all"].includes(args?.scope)?args.scope:"datasets";
   const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(q),tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
@@ -266,6 +297,26 @@ export async function searchDatasets(reader,args){
     return{query:q,scope,candidates_considered:1,results:reasons.length?[]:[{...summary(d),match_basis:"exact_id"}],
       ...(!reasons.length&&structuredHint(d.id)?{related_tool:structuredHint(d.id)}:{}),
       ...(reasons.length?{excluded_exact_record:{id:d.id,title:d.t,reasons},lookup_note:"The identifier exists but was excluded by your filters."}:{}),note:TRUST_NOTE};
+  }
+  // This is a verified semantic lookup rather than a lexical ranking override.
+  // Both year endpoints and the exact arrondissement must exist in the reviewed
+  // manifest; the catalogue record must still pass all explicit search filters.
+  const countIntent=["datasets","all"].includes(scope)?districtCountIntent(q,year):null;
+  if(countIntent){
+    const area=await reviewedDistrictArea(reader,countIntent.label,countIntent.year_from);
+    const end=area&&await reviewedDistrictArea(reader,countIntent.label,countIntent.year_to);
+    if(area&&end){
+      const id="national:NodeID674",rec=await loadRecord(reader,id);
+      if(!rec.error&&!rec.quarantine&&!filterReasons(rec.d).length&&["datasets","all"].includes(scope)&&!SCOPE_OF_KIND[rec.d.k]){
+        const {scope:category,year_from,year_to,period,edition}=countIntent;
+        const geography={area:area.area,area_name_nl:area.area_name_nl,area_name_fr:area.area_name_fr,note:area.note};
+        return{query:q,scope,candidates_considered:1,
+          related_tool:{...structuredHint(id),dataset_id:id,area:area.area,scope:category,year_from,year_to,...(period?{period}:{}),...(edition?{edition}:{}),
+            why:"The reviewed historical arrondissement archive supports transaction counts for this category and requested year range. "+(!edition?"Choose XLSX, ZIP or compare explicitly. ":"")+(!period?"Choose an annual, half-year or quarterly period explicitly. ":"")+"Individual observations may be missing. Houses means ordinary houses in the historical classification, not all dwellings. Statbel flags figures from 2015 as provisional."},
+          results:[{...summary(rec.d),match_basis:"reviewed_district_count_intent",reviewed_geography:geography}],
+          note:TRUST_NOTE};
+      }
+    }
   }
   if(!tokens.length)return{error:"Query has no searchable words."};
   const manifest=await reader.json("/mcp/manifest.json");
@@ -390,7 +441,7 @@ export async function searchDatasets(reader,args){
   const absent=tokens.filter((t,i)=>!areaWords.has(t)&&![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
   return{query:q,scope,candidates_considered:counts.size,...(intentQuery!==q?{normalized_query:intentQuery}:{}),
-    ...(namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
+    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.caveat?{caveat:authority.caveat}:{}),
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
