@@ -90,18 +90,61 @@ async function solarSeries(client,from,to,day){
   if(r.error)return r;
   return{dataset:ds,rows:r.rows.map(x=>({t:Date.parse(x.datetime),measured:x[field]??x.measured??null,forecast:x.mostrecentforecast??null,capacity:x.monitoredcapacity??null}))};
 }
-/** Wind summed over offshore and the onshore regions and grid connections, per quarter-hour, with the offshore part. */
+// The current ods031/ods086 reporting identities: one offshore and four
+// onshore region × connection components (Elia/DSO). Do not use a partial
+// set as a national sum, or assume a missing component has zero production.
+// https://opendata.elia.be/explore/dataset/ods086/api/
+const WIND_COMPONENTS=["Offshore|Federal|Elia","Onshore|Flanders|Elia","Onshore|Flanders|DSO","Onshore|Wallonia|Elia","Onshore|Wallonia|DSO"];
+const WIND_KEYS=new Set(WIND_COMPONENTS);
+/** Raw quarter-hour component rows, not server-side sums that hide nulls
+ * and duplicate identities. Conflicts invalidate only the affected field. */
+export function windRows(rows,from,to,measure){
+  const slots=new Map(),fields=[measure,"mostrecentforecast","monitoredcapacity"];
+  for(const x of rows){
+    const t=Date.parse(x.datetime);
+    if(!Number.isFinite(t)||t<from||t>=to||(t-from)%QUARTER_MS!==0)continue;
+    const e=slots.get(t)||{t,parts:new Map(),unknown:0};
+    slots.set(t,e);
+    const key=[x.offshoreonshore,x.region,x.gridconnectiontype].join("|");
+    if(!WIND_KEYS.has(key)){e.unknown++;continue}
+    const part=e.parts.get(key)||{values:new Map(),conflicts:new Set()};
+    e.parts.set(key,part);
+    for(const field of fields){
+      const v=x[field];if(!Number.isFinite(v))continue;
+      if(part.values.has(field)&&part.values.get(field)!==v)part.conflicts.add(field);
+      else if(!part.values.has(field))part.values.set(field,v);
+    }
+  }
+  return [...slots.values()].sort((a,b)=>a.t-b.t).map(e=>{
+    const value=(key,field)=>{
+      const p=e.parts.get(key);return p&&!p.conflicts.has(field)?p.values.get(field)??null:null;
+    };
+    const total=field=>{
+      const values=WIND_COMPONENTS.map(key=>value(key,field));
+      return !e.unknown&&values.every(Number.isFinite)?values.reduce((a,b)=>a+b,0):null;
+    };
+    const measured=total(measure),forecast=total("mostrecentforecast"),capacity=total("monitoredcapacity");
+    return {t:e.t,measured,forecast,capacity,offshore:measured!=null?value(WIND_COMPONENTS[0],measure):null,
+      components:Object.fromEntries(WIND_COMPONENTS.map(key=>[key,{measured:value(key,measure),forecast:value(key,"mostrecentforecast")}])) ,unknown_components:e.unknown};
+  });
+}
+export function windCoverage(rows,from,to){
+  const d=rows.filter(x=>x.t>=from&&x.t<to),expected=expectedQuarters(from,to);
+  return {expected_quarter_hours:expected,expected_components:WIND_COMPONENTS.length,
+    complete_measured_quarter_hours:d.filter(x=>Number.isFinite(x.measured)).length,
+    complete_forecast_quarter_hours:d.filter(x=>Number.isFinite(x.forecast)).length,
+    complete_either_quarter_hours:d.filter(x=>Number.isFinite(best(x))).length,
+    unrecognised_component_rows:d.reduce((a,b)=>a+(b.unknown_components||0),0),
+    components:WIND_COMPONENTS.map(key=>({component:key,measured_quarter_hours:d.filter(x=>Number.isFinite(x.components?.[key]?.measured)).length,
+      forecast_quarter_hours:d.filter(x=>Number.isFinite(x.components?.[key]?.forecast)).length})),
+    note:"A national quarter-hour requires all five listed components for the same measure. Forecast may replace an incomplete measured total only as a complete forecast, never a mixture of measured and forecast components. Earlier reporting configurations are not independently established."};
+}
 async function windSeries(client,from,to,{history}){
   const m=history?"measured":"realtime";
-  const r=await ods(client,history?"ods031":"ods086",{select:"datetime,offshoreonshore,sum("+m+") as mw,count("+m+") as n,sum(mostrecentforecast) as f,sum(monitoredcapacity) as cap",
-    group_by:"datetime,offshoreonshore",where:windowWhere(from,to),order_by:"datetime"},{ttl:history&&to<=Date.now()?PAST_TTL:LIVE_TTL});
+  const r=await ods(client,history?"ods031":"ods086",{select:"datetime,offshoreonshore,region,gridconnectiontype,"+m+",mostrecentforecast,monitoredcapacity",
+    where:windowWhere(from,to),order_by:"datetime"},{ttl:history&&to<=Date.now()?PAST_TTL:LIVE_TTL});
   if(r.error)return r;
-  const q=new Map();
-  for(const x of r.rows){const t=Date.parse(x.datetime),e=q.get(t)||{t,measured:0,mcount:0,forecast:0,offshore:0,offshoreForecast:0,capacity:0};
-    const off=/off/i.test(x.offshoreonshore||"");
-    if(x.n>0){e.measured+=x.mw||0;e.mcount+=x.n;if(off)e.offshore+=x.mw||0}
-    e.forecast+=x.f||0;if(off)e.offshoreForecast+=x.f||0;e.capacity+=x.cap||0;q.set(t,e)}
-  return{rows:[...q.values()].sort((a,b)=>a.t-b.t).map(e=>({t:e.t,measured:e.mcount?e.measured:null,offshore:e.mcount?e.offshore:null,forecast:e.forecast,offshoreForecast:e.offshoreForecast,capacity:e.capacity||null}))};
+  return {rows:windRows(r.rows,from,to,m)};
 }
 const best=x=>x.measured??x.forecast;
 const QUARTER_MS=15*60e3;
@@ -332,6 +375,7 @@ async function todayAnswer(client,today,now){
   // today and tomorrow
   const td=clean({load:daySummary(L,t0,t1),solar:daySummary(S,t0,t1),wind:daySummary(W,t0,t1)}),tm=clean({load:daySummary(L,t1,t2),solar:daySummary(S,t1,t2),wind:daySummary(W,t1,t2)});
   out.today=td;out.tomorrow=tm;
+  if(!wind.error)out.wind_component_coverage={today:windCoverage(W,t0,t1),tomorrow:windCoverage(W,t1,t2)};
   if(td.load){
     const share=td.load.complete&&td.solar?.complete&&td.wind?.complete?pctOf(td.solar.gwh+td.wind.gwh,td.load.gwh):null;
     facts.push("Today as a whole (measured until "+(td.load.measured_until||"now")+", then Elia's forecast): peak load about "+nf(td.load.peak_mw)+" MW at "+td.load.peak_time+", consumption about "+
@@ -382,6 +426,7 @@ async function pastAnswer(client,day,today){
   const Ld=daySummary((load.rows||[]).map(x=>({...x,forecast:null})),f,t),Sd=daySummary((solar.rows||[]).map(x=>({...x,forecast:null})),f,t),Wd=daySummary((wind.rows||[]).map(x=>({...x,forecast:null})),f,t);
   const strip=s=>s&&clean({gwh:s.gwh,peak_mw:s.peak_mw,peak_time:s.peak_time,quarter_hours:s.quarter_hours,expected_quarter_hours:s.expected_quarter_hours,complete:s.complete});
   out.load=strip(Ld);out.solar=strip(Sd);out.wind=strip(Wd);
+  if(!wind.error)out.wind_component_coverage=windCoverage(wind.rows||[],f,t);
   if(Wd){const off=(wind.rows||[]).filter(x=>x.t>=f&&x.t<t&&x.offshore!=null);out.wind.offshore_gwh=gwh(sumOf(off,"offshore"))}
   if(Ld){
     const share=Ld.complete&&Sd?.complete&&Wd?.complete?pctOf(Sd.gwh+Wd.gwh,Ld.gwh):null;
@@ -389,6 +434,7 @@ async function pastAnswer(client,day,today){
       (Sd||Wd?"; "+[Sd&&"solar "+Sd.gwh+" GWh (peak "+nf(Sd.peak_mw)+" MW at "+Sd.peak_time+")",Wd&&"wind "+Wd.gwh+" GWh ("+out.wind.offshore_gwh+" offshore)"].filter(Boolean).join(", ")+(share!=null?", together "+share+" % of consumption":""):"")+
       ".");
   }
+  if(day>="2018-01-01"&&day<="2023-12-31")out.wind_source_warning="Elia reports discrepancies between historical offshore upscaled estimates and validated metering, mostly 100–300 MW per quarter-hour in 2018–2023. Treat this as an estimate, not validated metering.";
   if(!has("solar"))facts.push("Elia's dedicated solar-estimate series used here starts in October 2020, so it has no observations for "+day+".");
   const incomplete=[["load",Ld],["solar",Sd],["wind",Wd]].filter(([k,v])=>has(k)&&!v?.complete).map(([k,v])=>k+" "+(v?.quarter_hours??0)+"/"+expectedQuarters(f,t));
   if(incomplete.length)facts.push("Partial energy coverage: "+incomplete.join(", ")+" quarter-hours; reported energies are sums over available intervals, not full-day totals.");
@@ -429,6 +475,7 @@ async function futureAnswer(client,day,today){
   const failed=[load.error&&"load",solar.error&&"solar",wind.error&&"wind"].filter(Boolean);
   const Ld=daySummary(load.rows||[],f,t),Sd=daySummary(solar.rows||[],f,t),Wd=daySummary(wind.rows||[],f,t);
   out.load=Ld;out.solar=Sd;out.wind=Wd;
+  if(ahead<=HORIZON.wind&&!wind.error)out.wind_component_coverage=windCoverage(wind.rows||[],f,t);
   const parts=[Ld&&"peak load "+nf(Ld.peak_mw)+" MW around "+Ld.peak_time+(Ld.peak_range_mw?" (80 % range "+nf(Ld.peak_range_mw[0])+"–"+nf(Ld.peak_range_mw[1])+" MW)":"")+", consumption about "+Ld.gwh+" GWh",
     Sd&&"solar about "+Sd.gwh+" GWh (peak "+nf(Sd.peak_mw)+" MW at "+Sd.peak_time+")",Wd&&"wind about "+Wd.gwh+" GWh"].filter(Boolean);
   if(parts.length)facts.push(dayLabel(day)+", Elia's forecast ("+ahead+" day"+(ahead>1?"s":"")+" ahead): "+parts.join("; ")+(Ld?.complete&&Sd?.complete&&Wd?.complete?"; solar and wind together about "+pctOf(Sd.gwh+Wd.gwh,Ld.gwh)+" % of consumption":"")+".");
