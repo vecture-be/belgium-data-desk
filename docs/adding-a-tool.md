@@ -1,4 +1,6 @@
-# Adding a live answer tool
+# Adding a live answer tool (exceptional releases only)
+
+**Public contract frozen:** see [repository policy](../AGENTS.md) and [the public MCP lock](../mcp-public-contract.lock.json). Do not use the scaffold to publish another tool without explicit prior owner approval. Normal research and improvement work must preserve the existing public declarations. Any approved change requires marketplace impact review, a version bump, a reviewed lock update, and post-deployment checks of both the endpoint and marketplace availability.
 
 A live answer tool answers a question from an official service: "is this address flood-prone", "what is under this place", "how many people live here". You bring the domain knowledge: which service is authoritative, what its fields mean, what an answer must and must not claim. The platform handles the MCP protocol, the tool listing, input limits, upstream safety, caching, search hints and tests.
 
