@@ -9,6 +9,8 @@ const LABELS=["Agriculture, forestry and fishing","Mining and quarrying","Manufa
 const MEASURES=["active","registrations","deregistrations"];
 const VIEWS=["6eb9510f-4607-49a9-a5bf-5b9be683ed52","68a3ad62-18c5-464b-94b6-d7e6ec75cf0c","60ffbb65-18b1-4fa2-858b-1541ae6cb2a2"];
 const ANCHORS=[[1202139,154548,167403,242306],[119189,15289,14028,22759],[104869,14294,17426,17573]];
+// Preserve the reviewed missing-cell positions independently of numeric reconciliation.
+const NULL_MASKS=["B:4|C:4|D:4|E:4|G:4|I:4|J:4|K:4|L:4|M:4|N:4|O:4|P:3|P:4|Q:4|R:4|U:4|V:4|UNKNOWN:4","B:4|C:4|D:4|E:4|G:4|I:4|J:4|K:4|L:4|M:4|N:4|O:4|P:3|P:4|Q:4|R:4|U:4|V:4|UNKNOWN:4","B:4|C:4|D:4|E:4|G:4|I:4|J:4|K:4|L:4|M:4|N:4|O:4|P:3|P:4|Q:4|R:4|U:4|V:4|UNKNOWN:4"];
 const SOURCE="https://statbel.fgov.be/en/themes/enterprises/vat-registered-businesses/vat-registered-enterprises";
 const MISSING="Publisher dot (.) means no numeric observation in this export; preserved as null, not zero. Reconciliation of known counts does not change those markers.";
 const NOTE="Annual VAT units by head-office location, not establishments, all KBO entities or employment. The published all_localities total includes foreign and unknown head offices. NACE-BEL 2025 sections differ from NACE 2008 (including K and N); do not splice vintages. Registrations include first registrations and re-registrations, not exclusively new firms. Deregistrations are VAT events, not bankruptcies. Registration balance is registrations minus deregistrations, not a measure of stock growth in a sector or region. No municipal, legal-form, employer-class or historical breakdown is provided by this snapshot.";
@@ -28,6 +30,8 @@ export function validateVatSnapshot(s){
       const row=t[k];
       if(!Array.isArray(row)||row.length!==GEOGRAPHIES.length||row.some(v=>v!==null&&!validCount(v))||!validCount(row[5])||knownSum(row.slice(0,5))!==row[5])return false;
     }
+    const nullMask=SECTIONS.flatMap(k=>t[k].flatMap((v,j)=>v===null?[k+":"+j]:[])).join("|");
+    if(nullMask!==NULL_MASKS[i])return false;
     for(let j=0;j<GEOGRAPHIES.length;j++){
       if(!validCount(t.ALL[j])||knownSum(SECTIONS.slice(0,-1).map(k=>t[k][j]))!==t.ALL[j])return false;
     }
@@ -69,7 +73,8 @@ export default defineTool({
     if(!validateVatSnapshot(s))return{error:"The reviewed VAT enterprise snapshot could not be verified; no counts returned."};
     const selected=args.nace_section?[args.nace_section]:SECTIONS.slice(0,-1),rows=selected.map(k=>toRow(s,k,col));
     const total=toRow(s,"ALL",col);
-    return {key_facts:[(args.nace_section?rows[0].sector:"All economic activities")+" — "+geography+", 2025: "+(args.nace_section?rows[0]:total).active+" active VAT units at year end, "+(args.nace_section?rows[0]:total).registrations+" registrations and "+(args.nace_section?rows[0]:total).deregistrations+" deregistrations (null means no numeric observation).",
+    const focus=args.nace_section?rows[0]:total,display=v=>v===null?"not reported":String(v);
+    return {key_facts:[focus.sector+" — "+geography+", 2025: active VAT units at year end "+display(focus.active)+"; registrations "+display(focus.registrations)+"; deregistrations "+display(focus.deregistrations)+".",
       "Source uses NACE-BEL 2025 and head-office geography. The all-localities total includes foreign and unknown locations.",
       "Reviewed immutable crosstable snapshot; not a current publisher-file query."],
       dataset_id:VAT_ID,year:s.reference_year,nace_vintage:s.nace_vintage,geography,rows,
