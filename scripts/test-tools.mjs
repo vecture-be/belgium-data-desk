@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LIVE_TOOLS, ROUTING } from "../tools/index.mjs";
+import vatEnterpriseStatistics, {validateVatSnapshot,vatEvidence,VAT_ID} from "../tools/vat-enterprise-statistics.mjs";
 import { makeDovClient } from "../dov.mjs";
 import { checkAnswer, checkArgs, defineTool, toMcpTool } from "../lib/tool-contract.mjs";
 import { atTime, readFixture, replayFetch } from "../lib/fixtures.mjs";
@@ -62,6 +63,45 @@ for(const tool of LIVE_TOOLS){
   if(out.place)assert.deepEqual(rpc.structuredContent.place,out.place,where+": MCP place context");
   if(tool.name==="belgian_statistics")assert.deepEqual(rpc.structuredContent.places,out.places,where+": MCP statistics tables");
   report.push(tool.name+" "+client.used+"/"+tool.maxRequests+" req "+ms.toFixed(1)+" ms");
+}
+
+// Actual reviewed VAT snapshot, not an upstream mock. Enforce grain, published
+// total, NACE 2025 semantics, null-versus-zero and corruption rejection.
+{
+  const path="/structured-data/vat-enterprises/2025.json",s=await assets.json(path);
+  assert.ok(validateVatSnapshot(s),"reviewed crosstables reconcile at all dimensions");
+  const e=await vatEvidence(assets,VAT_ID);
+  assert.equal(e.published_cell_positions,432);
+  assert.equal(Object.values(s.tables).flatMap(t=>Object.values(t).flat()).filter(v=>v===null).length,e.null_cells);
+  assert.equal(await vatEvidence(assets,"curated:statbel-vat-legal-form-2025"),null);
+  const q=(args={},a=assets)=>vatEnterpriseStatistics.run(null,{year:2025,nace_vintage:2025,...args},{assets:a});
+  const all=await q();
+  assert.equal(all.rows.length,23);
+  assert.ok(!all.rows.some(r=>r.nace_section==="ALL"));
+  assert.equal(all.published_total.active,1202139);
+  assert.equal(all.published_total.registrations,119189);
+  assert.equal(all.published_total.deregistrations,104869);
+  assert.equal(all.published_total.registration_balance,14320);
+  assert.equal(all.rows.find(r=>r.nace_section==="N").active,242306);
+  assert.match(all.rows.find(r=>r.nace_section==="N").sector,/Professional/);
+  assert.match(all.rows.find(r=>r.nace_section==="K").sector,/computer programming/);
+  const f=(await q({geography:"flanders",nace_section:"F"})).rows[0];
+  assert.deepEqual([f.active,f.registrations,f.deregistrations,f.registration_balance],[101665,9980,9290,690]);
+  const br=(await q({geography:"brussels",nace_section:"ALL"})).rows[0];
+  assert.deepEqual([br.active,br.registrations,br.deregistrations,br.registration_balance],[125226,14659,11364,3295]);
+  const foreign=(await q({geography:"foreign",nace_section:"ALL"})).rows[0];
+  assert.equal(foreign.active,16826);
+  const unknown=(await q({geography:"unknown",nace_section:"F"})).rows[0];
+  assert.deepEqual([unknown.active,unknown.registrations,unknown.deregistrations,unknown.registration_balance],[1,0,0,0]);
+  const blank=(await q({geography:"unknown",nace_section:"B"})).rows[0];
+  assert.deepEqual([blank.active,blank.registrations,blank.deregistrations,blank.registration_balance],[null,null,null,null]);
+  for(const args of [{year:2024},{nace_vintage:2008},{geography:"Gent"},{nace_section:"43.21"}])assert.ok((await q(args)).error,JSON.stringify(args));
+  for(const mutate of [x=>x.tables.active.F[0]++,x=>delete x.tables.active.UNKNOWN,x=>x.tables.active.B[4]=-1,x=>x.tables.active.B[4]=0,x=>x.reference_year=2026,x=>x.sources.active.view_id="other"]){
+    const broken=structuredClone(s);mutate(broken);
+    assert.equal(validateVatSnapshot(broken),false);
+    assert.match((await q({}, {json:async()=>broken})).error,/could not be verified/);
+  }
+  assert.deepEqual(checkAnswer(all),[]);
 }
 
 // One query word must lead to one tool: every literal word of a tool's routing must not match another tool's routing.

@@ -554,5 +554,34 @@
     ],
     "source": "https://dsi.omgeving.vlaanderen.be/fiche-detail/3a432976-bba0-454a-b8d0-eb4da46b006a",
     "why": "BPA L23 Station (2004) is the detailed plan over the gewestplan at the station."
+  },
+  {
+    "question": "VAT enterprises and movements in Belgian construction in 2025",
+    "tool": "vat_enterprise_statistics",
+    "args": {
+      "year": 2025,
+      "nace_vintage": 2025,
+      "nace_section": "F"
+    },
+    "expect": [
+      {
+        "path": "rows.0.active",
+        "equals": 154548
+      },
+      {
+        "path": "rows.0.registrations",
+        "equals": 15289
+      },
+      {
+        "path": "rows.0.deregistrations",
+        "equals": 14294
+      },
+      {
+        "path": "geography",
+        "equals": "all_localities"
+      }
+    ],
+    "source": "https://statbel.fgov.be/en/themes/enterprises/vat-registered-businesses/vat-registered-enterprises",
+    "why": "Independent published Statbel annual press-release anchors; classification NACE-BEL 2025."
   }
 ]

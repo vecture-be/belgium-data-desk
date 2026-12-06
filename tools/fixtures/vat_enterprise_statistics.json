@@ -1,0 +1,11 @@
+{
+  "tool": "vat_enterprise_statistics",
+  "args": {
+    "year": 2025,
+    "nace_vintage": 2025,
+    "geography": "flanders",
+    "nace_section": "F"
+  },
+  "recordedAt": "2026-12-06T10:45:00.000Z",
+  "calls": []
+}

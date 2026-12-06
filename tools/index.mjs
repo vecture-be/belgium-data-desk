@@ -17,6 +17,7 @@ import zoningAtLocation from "./zoning-at-location.mjs";
 import historicalStatistics from "./historical-statistics.mjs";
 import queryStructuredDataset from "./query-structured-dataset.mjs";
 import bankruptcyStatistics from "./bankruptcy-statistics.mjs";
+import vatEnterpriseStatistics from "./vat-enterprise-statistics.mjs";
 // local_decisions (./local-decisions.mjs) is built and tested but not listed: Lokaal Beslist answers requests from Cloudflare's network
 // with a bot check ("Making sure you're not a bot!"). List it again once Lokaal Beslist lets this service through.
 
@@ -36,7 +37,8 @@ export const LIVE_TOOLS=Object.freeze([
   electricityGrid,
   historicalStatistics,
   queryStructuredDataset,
-  bankruptcyStatistics
+  bankruptcyStatistics,
+  vatEnterpriseStatistics
 ]);
 
 const byName=new Map();
