@@ -9,6 +9,7 @@
 // and left for a bigger machine. Resumable: URLs already in --out are skipped. Runs on CI runners or a laptop, never in the Worker.
 import fs from "node:fs";
 import path from "node:path";
+import { sameProfileVersion } from "../public/profile-evidence-v1.mjs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { encodingFor, detectDelimiter, pickTabularDistribution, safePublicUrl, binaryPayloadKind, bufferedInitialChunks, invalidTabularProfile } from "./tabular-profile.mjs";
@@ -99,6 +100,10 @@ export async function checkFile(w,{previous=null,prevRows=null,maxBytes=100*1024
     r.total=n;r.sha256=sha.digest("hex").slice(0,32);r.profile=profile;
     if(profiler.rowHashes)r[ROWS]=profiler.rowHashes;   // not serialised: written to the row pack by main()
     finish(r,t0);
+    if(previous?.profile&&!sameProfileVersion(previous.profile,r.profile)){
+      r.baseline_reset={reason:"profile_parser_version_changed",previous_version:String(previous.profile.profile_version??"1"),previous_checked_at:previous.checkedAt};
+      previous=null;prevRows=null;
+    }
     Object.assign(r,contentHistory(r,previous));
     r.header_check=headerCheck(r,previous);
     // what changed since the previous run: row diff when both runs kept row hashes; otherwise the last change seen stays
@@ -123,7 +128,7 @@ export function compareContent(cur,prev){
   if(!prev?.sha256)return null;
   if(prev.sha256===cur.sha256)return"same";
   const a=cur.profile?.row_set,b=prev.profile?.row_set;
-  if(!a||!b)return"unknown";   // a run from before row fingerprints: the bytes differ, but whether the rows do is not known
+  if(!a||!b||!sameProfileVersion(cur.profile,prev.profile))return"unknown";   // a run from before row fingerprints: the bytes differ, but whether the rows do is not known
   return a===b?"reordered":"changed";
 }
 export function contentHistory(cur,prev){
@@ -230,7 +235,7 @@ async function main(){
       if(refusedWith){const r={url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov,full:true,error:"host_refused",refused_with:refusedWith,checkedAt:new Date().toISOString()};
         out.write(JSON.stringify(r)+"\n");stats.checked++;stats.failed++;stats.refused[h]=(stats.refused[h]||0)+1;continue}
       active.set(h,(active.get(h)||0)+1);
-      const opts={previous:previous.get(w.url),prevRows:prevPack.get(rowKey(w.url))?.hashes||null,maxBytes};
+      const opts={previous:previous.get(w.url),prevRows:prevPack.get(rowKey(w.url))?.checkedAt===previous.get(w.url)?.checkedAt?prevPack.get(rowKey(w.url))?.hashes||null:null,maxBytes};
       let r=await checkFile(w,opts);
       // a connection that never opened or a DNS hiccup says more about the runner's network than about the publisher: try once more
       if(TRANSIENT.test(r.error||"")){await new Promise(z=>setTimeout(z,RETRY_DELAY_MS));r=await checkFile(w,opts);if(!r.error)r.retried=true}
