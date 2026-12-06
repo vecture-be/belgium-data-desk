@@ -1,3 +1,4 @@
+import { currentProfile } from "../public/profile-evidence-v1.mjs";
 import { invalidTabularProfile } from "./tabular-profile.mjs";
 // Data health per publisher, from the full-file check (scripts/full-check.mjs): what is wrong with the files themselves, kept apart
 // from what could not be checked from our servers.
@@ -13,9 +14,10 @@ const hostOf=u=>{try{return new URL(u).host}catch{return"?"}};
 /** One of: ok | gone | not_a_table | empty (publisher problems) | cloud_refused | access_denied | unreachable | too_large (not checked). */
 export function classify(r,refusedHosts=new Set()){
   const err=r.last_error||r.error;
+  if(/^malformed delimited records:/.test(err||r.profile?.error||""))return"parse_rejected";
   if(invalidTabularProfile(r))return"not_a_table";
   if(!err&&r.too_large)return"too_large";
-  if(!err&&r.profile)return r.profile.rows===0?"empty":"ok";
+  if(!err&&r.profile)return !currentProfile(r.profile)?"historical_unvalidated":r.profile.rows===0?"empty":"ok";
   if(r.too_large||err==="too_large")return"too_large";
   if(/^HTTP 40[4]$|^HTTP 410$/.test(err))return"gone";
   if(/html instead of a table/.test(err))return"not_a_table";
@@ -24,7 +26,7 @@ export function classify(r,refusedHosts=new Set()){
   if(/^HTTP 40[13]$/.test(err))return"access_denied";
   return"unreachable";
 }
-export const PUBLISHER_PROBLEMS=["gone","not_a_table","empty"],NOT_CHECKED=["cloud_refused","access_denied","unreachable","too_large"];
+export const PUBLISHER_PROBLEMS=["gone","not_a_table","empty"],NOT_CHECKED=["cloud_refused","access_denied","unreachable","too_large","historical_unvalidated","parse_rejected"];
 
 /** checks: full-check records (merged); records: published records ({id,title,publisher,frequency}). */
 export function buildScorecards(checks,records,{now=new Date().toISOString()}={}){
@@ -58,7 +60,7 @@ export function buildScorecards(checks,records,{now=new Date().toISOString()}={}
       last_modified_sent_pct:p.ok?Math.round(p.last_modified_sent/p.ok*1000)/10:null};
   }).sort((a,b)=>b.files-a.files||a.publisher.localeCompare(b.publisher));
   return{generated:now.slice(0,10),totals,publishers,cadence_not_met:mismatches,broken,
-    note:"Counts per publisher's main CSV/TSV file per dataset. Only gone links, web pages or binary payloads served as tables and empty files count as problems; files that could not be checked from our servers (hosts refusing cloud access, timeouts, server errors, 401/403, over 100 MB) are not counted against anyone."};
+    note:"Counts per publisher's main CSV/TSV file per dataset. Only gone links, web pages or binary payloads served as tables and empty files count as problems; files that could not be checked from our servers (hosts refusing cloud access, timeouts, server errors, 401/403, over 100 MB), historical profiles awaiting parser revalidation, and tables rejected by strict record validation are not counted against anyone."};
 }
 
 const fmt=n=>n==null?"–":Number(n).toLocaleString("en-GB");
@@ -68,7 +70,7 @@ export function renderScorecards(sc){
     "# Publisher scorecards","",
     "From the weekly full-file check of each dataset's main CSV/TSV file ("+sc.generated+"). "+sc.note,"",
     "Totals: "+fmt(t.files)+" files, "+fmt(t.ok)+" readable; problems: "+fmt(t.gone)+" gone, "+fmt(t.not_a_table)+" non-tabular response, "+fmt(t.empty)+" empty; "+
-      "not checked: "+fmt(t.cloud_refused)+" host refuses cloud access, "+fmt(t.access_denied)+" access denied, "+fmt(t.unreachable)+" unreachable this run, "+fmt(t.too_large)+" over 100 MB; "+
+      "not checked: "+fmt(t.cloud_refused)+" host refuses cloud access, "+fmt(t.access_denied)+" access denied, "+fmt(t.unreachable)+" unreachable this run, "+fmt(t.too_large)+" over 100 MB, "+fmt(t.historical_unvalidated)+" historical profiles awaiting revalidation, "+fmt(t.parse_rejected)+" strict parser rejections; "+
       fmt(t.cadence_not_met)+" do not meet the update cadence they declare (their latest reporting date lies more than three declared cycles back; check the reporting lag). One-off, yearly and undeclared datasets are never judged.","",
     "| Publisher | Files | Readable | Gone | Non-tabular | Empty | Declared cadence not met | Not checked | Last-Modified sent |",
     "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"];
