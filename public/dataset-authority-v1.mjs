@@ -8,6 +8,22 @@ export const AUTHORITY_VERSION="1";
 
 export const AUTHORITIES=[
   {
+    need:"Flemish geological 3D model (G3Dv3.1)",
+    when:[["geologicalmodelintent"]],
+    ids:["harvest:dov:series:g3dv3_1"],
+    suppressRelatedTool:true,
+    why:"DOV identifies G3Dv3.1 as the updated regional geological model released in 2021, superseding G3Dv3.",
+    caveat:"This is the regional G3D model series, not the hydrogeological H3D series or a guarantee that every local geological unit uses the newest dedicated refinement. Source: https://www.dov.vlaanderen.be/page/thema-geologie-2021"
+  },
+  {
+    need:"Flemish hydrogeological 3D model (H3Dv2.1)",
+    when:[["hydrogeologicalmodelintent"]],
+    ids:["harvest:dov:series:h3dv2_1"],
+    suppressRelatedTool:true,
+    why:"DOV identifies H3Dv2.1 as the updated regional hydrogeological model released in 2021, superseding H3Dv2.",
+    caveat:"This is the regional H3D series, not the geological G3D series or a guarantee of current local aquifer refinements. Source: https://www.dov.vlaanderen.be/page/thema-geologie-2021"
+  },
+  {
     need:"business bankruptcy statistics",
     when:[["bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements","konkurse"],["nace","sector","sectors","sectoren","secteur","secteurs","industry","industries","gemeente","gemeenten","commune","communes","municipality","municipalities","monthly","maandelijks","mensuel","mensuelle","statistics","statistiek","statistieken","statistiques"]],
     unless:["weekly","week","wekelijks","hebdomadaire","hebdomadaires","procedure","rechtbank","tribunal","court"],
@@ -332,6 +348,31 @@ export function vatStatisticsIntent(queryWords,{referenceYear=null}={}){
   return {kind,year,classification,monthly,unsupported};
 }
 
+// Match only broad, whole-series discovery, not a local unit/layer question.
+export function regionalModelIntent(queryWords){
+  const words=queryWords.map(norm),has=(...terms)=>terms.some(t=>words.includes(t));
+  const geological=["geological","geologisch","geologische","geologique"];
+  const hydro=["hydrogeological","hydrogeologisch","hydrogeologische","hydrogeologique"];
+  const region=["vlaanderen","vlaamse","flanders","flemish","flandre","flamand","flamande","dov"];
+  const allowed=new Set([...geological,...hydro,...region,"3d","model","models","modele","modeles","ondergrond","subsurface","sous","sol","lagenmodel","layer","current","latest","actueel","actuele","huidig","huidige","nieuwste","recent","recente","actuel","actuelle","dernier","derniere","le","la","de","van","of","the","in","du","des","en","for","pour","welk","welke","which","what","quel","quelle","est","is"]);
+  if(!words.every(w=>allowed.has(w))||!has("3d")||!has("model","models","modele","modeles","lagenmodel")||!has(...region)||has(...geological)===has(...hydro))return null;
+  return has(...hydro)?"hydrogeologicalmodelintent":"geologicalmodelintent";
+}
+
+// Decimal model version suffixes are meaningful identifiers, not words.
+const MODEL_IDS=Object.freeze({
+  "g3dv2":"harvest:dov:series:g3dv2",
+  "g3dv3":"harvest:dov:series:g3dv3",
+  "g3dv3.1":"harvest:dov:series:g3dv3_1",
+  "h3dv2":"harvest:dov:series:h3d",
+  "h3dv2.1":"harvest:dov:series:h3dv2_1"
+});
+export function explicitModelVersion(query){
+  const key=norm(query).trim();
+  if(!/^[gh]3dv\d+(?:\.\d+)?$/.test(key))return null;
+  return {version:key,id:MODEL_IDS[key]??null};
+}
+
 // Split only reviewed compounds that identify distinct analytical measures.
 function authorityWords(queryWords){
   return [...new Set(queryWords.map(norm).filter(w=>w.length>=2).flatMap(w=>{
@@ -353,6 +394,8 @@ export function populationDensityIntent(queryWords){
 export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords)}={}){
   const words=authorityWords(queryWords);
   if(vatIntent)words.push("vatstatisticalintent",vatIntent.kind);
+  const modelIntent=regionalModelIntent(queryWords);
+  if(modelIntent)words.push(modelIntent);
   const out=[];
   for(const a of AUTHORITIES){
     // Exact semantic exclusions must not exclude the shorter parent concept (bevolking).
