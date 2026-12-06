@@ -3,7 +3,7 @@
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
 import { expandWord } from "./public/dataset-synonyms-v1.mjs";
-import { AUTHORITIES, authoritiesFor, populationDensityIntent } from "./public/dataset-authority-v1.mjs";
+import { AUTHORITIES, authoritiesFor, populationDensityIntent, vatStatisticsIntent } from "./public/dataset-authority-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
@@ -280,7 +280,12 @@ export async function searchDatasets(reader,args){
   const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(q),tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
   const topics=["geology","water","energy","transport","health","population","economy","environment","agriculture","education","government","places","other"];
   if(args?.topic!=null&&!topics.includes(args.topic))return{error:"topic must be one of: "+topics.join(", ")+"."};
-  const year=Number.isInteger(Number(args?.covers_year))&&Number(args.covers_year)>1000?Number(args.covers_year):null;
+  // Keep the raw word sequence for VAT vintage parsing; tokenize() deduplicates
+  // repeated years and could otherwise confuse NACE 2025 with reference year 2025.
+  const explicitYear=Number.isInteger(Number(args?.covers_year))&&Number(args.covers_year)>1000?Number(args.covers_year):null;
+  const vatIntent=vatStatisticsIntent(norm(intentQuery).split(/[^a-z0-9]+/).filter(w=>w&&!STOP.has(w)),{referenceYear:explicitYear});
+  if(vatIntent?.year&&explicitYear&&vatIntent.year!==explicitYear)return{error:"The VAT statistics reference year in the query conflicts with covers_year. NACE vintage is not a reference year."};
+  const year=explicitYear??vatIntent?.year??null;
   const lang=["nl","fr","en","de"].includes(args?.language)?args.language:null;
   const filterReasons=d=>[
     args?.topic&&d.tp!==args.topic?"topic":null,
@@ -359,7 +364,7 @@ export async function searchDatasets(reader,args){
   };
   // For a common need (population, enterprise register, air quality...) the hand-reviewed authoritative source goes first, with the reason.
   const keep=d=>d&&filterReasons(d).length===0;
-  const authority=(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}))[0]:null;
+  const authority=(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent})[0]:null;
   const pinned=[],excluded=[];
   if(authority)for(const id of authority.ids){
     const idx=manifest.pins?.[id];if(idx===undefined)continue;
@@ -398,12 +403,12 @@ export async function searchDatasets(reader,args){
   const normalizedTitle=tokenize(intentQuery,{cap:40}).join(" ");
   const exactPinned=pinned.some(d=>tokenize(d.t,{cap:40}).join(" ")===normalizedTitle);
   const exactRecord=scored.some(s=>s.exactTitle);
-  if(exactRecord&&!exactPinned){pinned.length=0;excluded.length=0}
+  if(exactRecord&&!exactPinned&&!vatIntent){pinned.length=0;excluded.length=0}
   const results=[...pinned.map(d=>({...summary(d),...(authority.sourceRole?{source_role:authority.sourceRole,match_basis:"authoritative_component"}:{authoritative_source:true,match_basis:"authoritative_curated"})})),...collapseCollections(scored)].slice(0,limit);
   // No callable tool provides localised municipal unemployment rates. Do not
   // send this specific intent to a national/regional LFS endpoint.
   const densityIntent=populationDensityIntent(tokenize(intentQuery,{cap:40}));
-  const suppressRelated=authority?.suppressRelatedTool||densityIntent;
+  const suppressRelated=authority?.suppressRelatedTool||densityIntent||!!vatIntent;
   const live=authority?.need==="localised municipal unemployment rates"||suppressRelated?null:ROUTING.find(([re])=>tokens.some(t=>re.test(t)));
   // A district-level sales lookup is not a request for modern municipal
   // median prices. Offer the reviewed transaction-count tool when the exact
@@ -443,7 +448,7 @@ export async function searchDatasets(reader,args){
   const absent=tokens.filter((t,i)=>!areaWords.has(t)&&![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
   return{query:q,scope,candidates_considered:counts.size,...(intentQuery!==q?{normalized_query:intentQuery}:{}),
-    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
+    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:vatIntent?.unsupported?{reviewed_query_note:"This VAT statistics query requests multiple reference years or an unsupported classification combination. No reviewed single-edition source establishes that coverage; lexical matches are not substitutes."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.sourceRole?{source_role:authority.sourceRole,measure_status:"requested_rate_not_available"}:{}),...(authority.relatedSource?{related_source:authority.relatedSource}:{}),...(authority.caveat?{caveat:authority.caveat}:{}),
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+

@@ -60,10 +60,59 @@ export const AUTHORITIES=[
     caveat:"Several municipalities merged on 1 January 2025; join on REFNIS (NIS) codes from the code table rather than on names, and check which boundary year a file uses."
   },
   {
+    need:"annual VAT enterprise statistics by legal form",
+    when:[["vatannuallegalintent"]],
+    ids:["curated:statbel-vat-legal-form-2025"],
+    suppressRelatedTool:true,
+    why:"Statbel publishes annual counts of active VAT units, registrations and deregistrations by legal form, economic activity and head-office geography; both NACE-BEL 2008 and 2025 editions are published for 2025.",
+    caveat:"This is the VAT statistical population, not KBO entities or actual establishment locations. Published coverage is 2025; database contents were not independently inspected. The legal-form page has a conflicting employer-class description; the title, file paths and be.STAT dimensions establish the intended subject. Do not mix NACE editions or annual and monthly movements."
+  },
+  {
+    need:"annual VAT enterprise statistics by employer class",
+    when:[["vatannualemployerintent"]],
+    ids:["curated:statbel-vat-employer-class-2025"],
+    suppressRelatedTool:true,
+    why:"Statbel publishes annual VAT enterprise counts by employer class, economic activity and head-office geography; both NACE-BEL 2008 and 2025 editions are published for 2025.",
+    caveat:"Counts describe VAT units, not jobs or establishments. Check the actual geographic grain for the requested employer class; municipal availability is not established for every breakdown. Database contents were not independently inspected."
+  },
+  {
+    need:"annual VAT enterprise statistics",
+    when:[["vatannualintent"]],
+    ids:["curated:statbel-vat-legal-form-2025","curated:statbel-vat-employer-class-2025"],
+    suppressRelatedTool:true,
+    why:"Statbel publishes annual active VAT-unit stock and registrations/deregistrations, with separate legal-form and employer-class datasets for reference year 2025.",
+    caveat:"Active VAT units at year end are not all KBO entities, local establishments or businesses at risk of bankruptcy. Head-office geography and NACE edition must match. These reviewed catalogue entries establish published 2025 coverage, not audited rows or a historical series. Annual and monthly movements are not interchangeable."
+  },
+  {
+    need:"monthly VAT enterprise movements (NACE 2025)",
+    when:[["vatmonthlynewintent"]],
+    ids:["national:NodeID6890"],
+    suppressRelatedTool:true,
+    why:"Statbel's official monthly VAT-unit demographic movements are published 45 days after the reference period; this catalogue edition uses NACE-BEL 2025.",
+    caveat:"The catalogue declares 2025–2026; actual latest month and geographic grain require checking the distribution. Do not equate registrations/deregistrations to bankruptcies or add monthly movements to reproduce the annual stock."
+  },
+  {
+    need:"monthly VAT enterprise movements",
+    when:[["vatmonthlyintent"]],
+    ids:["national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"],
+    suppressRelatedTool:true,
+    why:"Statbel's official monthly VAT-unit statistics page links separately labelled NACE 2008 and NACE 2025 workbooks.",
+    caveat:"The catalogue does not establish a reference period for these files. Choose the correct NACE edition and check the actual months. The DataLab 30-day pilot ended in 2020; its refined successor became official from January 2021."
+  },
+  {
+    need:"historical 30-day VAT enterprise movements (DataLab pilot)",
+    when:[["vatmonthlyearlyintent"]],
+    ids:["national:NodeID2796","national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"],
+    suppressRelatedTool:true,
+    why:"Statbel published a provisional 30-day DataLab series during the Covid-19 period. Its official catalogue archive declares 2019–2020.",
+    caveat:"The publisher explicitly ended the pilot in March 2021; from reference month January 2021 the refined methodology moved to the official monthly series. This is not a current 30-day feed. Actual archive row coverage and NACE edition require inspection. Source: https://statbel.fgov.be/en/themes/datalab/monthly-evolution-vat-registered-enterprises-30-days-activity"
+  },
+  {
     need:"enterprise register (enterprise numbers)",
     aliases:["banque carrefour des entreprises","crossroads bank for enterprises","kruispuntbank van ondernemingen"],
     when:[["enterprise","enterprises","company","companies","onderneming","ondernemingen","entreprise","entreprises","kbo","bce","crossroads","kruispuntbank","ondernemingsnummer","vkbo","vat","btw","tva","btwnummer"]],
     unless:["account","accounts","jaarrekening","jaarrekeningen","balance","bilan","comptes","survival","survivals","statistics","statistiek","statistieken","statistiques","declarations","aangiften","bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements"],
+    unlessExact:["vatstatisticalintent"],
     ids:["curated:kbo-open-full-active","curated:kbo-open-delta","curated:vkbo-ogc"],
     why:"The Crossroads Bank for Enterprises (KBO/BCE), kept by FPS Economy, is the legal register of every enterprise number; its open-data file is the full extract of active entities, with daily change files.",
     caveat:"A Belgian VAT number is BE followed by the 10-digit enterprise number, so the KBO answers VAT-number questions too. The open-data download requires a free registration with FPS Economy; VKBO is Digitaal Vlaanderen's enriched copy."
@@ -231,6 +280,41 @@ export const AUTHORITIES=[
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
 const close=(a,b)=>a===b||(a.length>=5&&b.length>=5&&(a.startsWith(b)||b.startsWith(a)));
 
+// Distinguish an aggregate statistical population from a VAT identifier lookup.
+// Only exact reviewed terms are used here; symmetric prefixes would make
+// "VAT number" indistinguishable from "number of VAT-registered enterprises".
+export function vatStatisticsIntent(queryWords,{referenceYear=null}={}){
+  const words=queryWords.map(norm),has=(...terms)=>terms.some(t=>words.includes(t));
+  const compound=has("btwplichtig","btwplichtige","btwplichtigen","btw-plichtig","btw-plichtige","btw-plichtigen");
+  const vat=compound||has("vat","btw","tva");
+  const statCue=has("monthly","annual","yearly","maandelijks","maandelijkse","maandevolutie","jaarlijks","jaarlijkse","mensuel","mensuelle","mensuels","mensuelles","annuel","annuelle","number","count","counts","aantal","nombre","statistics","statistiek","statistieken","statistiques");
+  const vatUnit=has("plichtigen","assujettis","assujetties")||(statCue&&has("unit","units","unite","unites","eenheid","eenheden"));
+  const entity=compound||vatUnit||has("enterprise","enterprises","company","companies","onderneming","ondernemingen","ondernemers","entreprise","entreprises");
+  const subject=compound||vatUnit||has("registered","subject","plichtig","plichtige","plichtigen","assujetti","assujettie","assujettis","assujetties");
+  if(!vat||!entity||!subject)return null;
+  const joined=words.join(" ");
+  if(/\b(?:vat|btw|tva|enterprise|company|registration|unit|ondernemings|onderneming|entreprise) (?:number|numbers|nummer|nummers|numero|numeros)\b/.test(joined)||
+    has("lookup","verify","validation","valider","opzoeken","controleren","vies","btwnummer","ondernemingsnummer","kbo","bce"))return null;
+  if(has("bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","survival","survivals","overleving","survie","migration","migrations","migratie","establishment","establishments","vestigingseenheden","etablissements","exempt","exonerees","vrijgesteld"))return null;
+  const classifications=new Set(),years=new Set();
+  for(let i=0;i<words.length;i++)if(/^(?:19|20)\d{2}$/.test(words[i])){
+    const n=Number(words[i]);
+    if(["nace","nacebel","nace-bel"].includes(words[i-1])||(words[i-1]==="bel"&&words[i-2]==="nace"))classifications.add(n);
+    else years.add(n);
+  }
+  const classification=classifications.size===1?[...classifications][0]:null;
+  const year=years.size===1?[...years][0]:null;
+  const monthly=has("monthly","maandelijks","maandelijkse","maandevolutie","mensuel","mensuelle","mensuels","mensuelles");
+  const early=monthly&&has("30")&&has("days","dagen","jours");
+  const legal=has("legal","rechtsvorm","rechtsvormen","juridique","juridiques");
+  const employer=has("employer","employment","werknemersklasse","werkgeversklasse","taille","employeur","employeurs","effectif","effectifs");
+  const unsupported=years.size>1||[...classifications].some(n=>![2008,2025].includes(n))||(monthly&&classifications.size>1);
+  const requestedYear=year??referenceYear;
+  const kind=unsupported?"vatseriesintent":early?"vatmonthlyearlyintent":monthly?(classification===2008||(!requestedYear&&classification!==2025)?"vatmonthlyintent":"vatmonthlynewintent"):
+    legal&&!employer?"vatannuallegalintent":employer&&!legal?"vatannualemployerintent":"vatannualintent";
+  return {kind,year,classification,monthly,unsupported};
+}
+
 // Split only reviewed compounds that identify distinct analytical measures.
 function authorityWords(queryWords){
   return [...new Set(queryWords.map(norm).filter(w=>w.length>=2).flatMap(w=>{
@@ -249,8 +333,9 @@ export function populationDensityIntent(queryWords){
 }
 
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
-export function authoritiesFor(queryWords,{max=1}={}){
+export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords)}={}){
   const words=authorityWords(queryWords);
+  if(vatIntent)words.push("vatstatisticalintent",vatIntent.kind);
   const out=[];
   for(const a of AUTHORITIES){
     // Exact semantic exclusions must not exclude the shorter parent concept (bevolking).

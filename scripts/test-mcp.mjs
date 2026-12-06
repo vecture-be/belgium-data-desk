@@ -4,10 +4,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildIndex, inheritCuratedLicences, reviewedCoverage, writeIndex } from "./build-mcp-index.mjs";
+import { buildIndex, inheritCuratedLicences, reviewedCoverage, writeIndex, loadCuratedItems } from "./build-mcp-index.mjs";
 import { handleMcp, idShard, prefixKey, publicOrigin, tokenize, tokenShard, withPrecision, normalizeSearchIntent, historicalQueryHint, mcpTrafficClass } from "../mcp-server.mjs";
 import worker, { makePreviewFile } from "../worker.mjs";
-import { AUTHORITIES, authoritiesFor } from "../public/dataset-authority-v1.mjs";
+import { AUTHORITIES, authoritiesFor, vatStatisticsIntent } from "../public/dataset-authority-v1.mjs";
 import { expandWord } from "../public/dataset-synonyms-v1.mjs";
 
 assert.deepEqual(tokenize("Bevolking per gemeente — population of the Région"),["bevolking","gemeente","population","region"]);
@@ -406,7 +406,22 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
 {
   const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
   const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
+  const vatAssets=(await loadCuratedItems()).filter(a=>a.id==="curated:statbel-vat-legal-form-2025"||a.id==="curated:statbel-vat-employer-class-2025");
+  assert.equal(vatAssets.length,2);
+  for(const a of vatAssets){
+    assert.equal(a.topic,"economy",a.id);
+    assert.deepEqual(a.temporal,{start:"2025-01-01",end:"2025-12-31"});
+    assert.equal(a.distributions.length,2);
+    assert.ok(a.distributions.some(d=>d.url.includes("Nace2008_2025.zip")));
+    assert.ok(a.distributions.some(d=>d.url.includes("Nace2025_2025.zip")));
+  }
   const pinItems=[
+    ...vatAssets,
+    {id:"national:NodeID2796",title:"Datalab - Maandevolutie van de btw-plichtige ondernemingen volgens NACE",provider:"Statbel",dataKind:"dataset",topic:"economy",temporal:{start:"2019-01-01",end:"2020-12-31"},tier:"download",distributions:[]},
+    {id:"national:NodeID6890",title:"Maandevolutie van de btw-plichtige ondernemingen volgens NACE 2025",provider:"Statbel",dataKind:"dataset",topic:"economy",temporal:{start:"2025-01-01",end:"2026-12-31"},tier:"download",distributions:[]},
+    {id:"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e",title:"Statistics on the number of VAT units (monthly)",provider:"Statbel",dataKind:"dataset",topic:"economy",tier:"download",distributions:[]},
+    {id:"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf",title:"Monthly evolution VAT-registered enterprises, 30 days by activity",provider:"Statbel",dataKind:"dataset",topic:"economy",tier:"download",distributions:[]},
+    {id:"national:historic-vat",title:"Enterprises subject to VAT according to legal form",provider:"Statbel",dataKind:"dataset",topic:"economy",temporal:{start:"2024-01-01",end:"2024-12-31"},tier:"download",distributions:[]},
     {id:LOCAL_RATE_ID,title:"Localized unemployment rates of 15-64 year olds in the ILO sense - Belgium",provider:"IWEPS",description:"LFS calibrated local rates by municipality",dataKind:"dataset",topic:"economy",temporal:{start:"1999-01-01",end:"2019-01-01"},tier:"download",distributions:[]},
     {id:BENEFIT_ID,title:"Monthly benefit statistics by status, municipality, arrondissement and province",provider:"ONEM",dataKind:"dataset",topic:"economy",curated:true,tier:"ready",distributions:[]},
     {id:"curated:statbel-pop-residence-2026",title:"Population by place of residence",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,tier:"download",distributions:[d("CSV","https://statbel.example/r.csv")]},
@@ -420,7 +435,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
   const call=mcpCall(dirEnv(pdir));
   for(const query of ["unemployment rate by municipality Belgium","werkloosheidsgraad per gemeente","taux de chômage par commune"]){
     const res=(await call("search_datasets",{query,limit:5})).structuredContent;
@@ -481,6 +496,55 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(cityExact.results[0].id,"national:p1");assert.equal(cityExact.guidance,undefined);
   const childcare=(await call("search_datasets",{query:"childcare capacity",limit:1})).structuredContent;
   assert.equal(childcare.results[0].id,"curated:opgroeien-childcare-capacity-2026");assert.equal(childcare.results[0].authoritative_source,true);
+  const vatLegal="curated:statbel-vat-legal-form-2025",vatEmployer="curated:statbel-vat-employer-class-2025";
+  for(const query of ["VAT registered enterprises 2025","btw-plichtige ondernemingen gemeente 2025","entreprises assujetties TVA commune 2025","number of VAT registered enterprises by municipality","Enterprises subject to VAT according to legal form","VAT registered enterprises legal form NACE 2008 2025","VAT registered enterprises legal form NACE 2025 2025"]){
+    const ans=(await call("search_datasets",{query,covers_year:2025,limit:2})).structuredContent;
+    assert.ok([vatLegal,vatEmployer].includes(ans.results[0]?.id),query);
+    assert.ok(ans.results[0].authoritative_source,query);
+    assert.match(ans.guidance.need,/annual VAT enterprise statistics/);
+    assert.equal(ans.related_tool,undefined);
+    assert.ok(!ans.results.some(r=>r.id==="curated:kbo-open-full-active"));
+  }
+  for(const query of ["Enterprises subject to VAT according to employer class 2025","btw-plichtige ondernemingen werknemersklasse 2025","entreprises assujetties TVA classe employeur 2025"]){
+    const ans=(await call("search_datasets",{query,limit:1})).structuredContent;
+    assert.equal(ans.results[0]?.id,vatEmployer,query);
+  }
+  for(const query of ["monthly evolution VAT registered enterprises 2025","maandevolutie btw-plichtige ondernemingen 2025","évolution mensuelle entreprises assujetties TVA 2025"]){
+    const ans=(await call("search_datasets",{query,covers_year:2025,limit:1})).structuredContent;
+    assert.equal(ans.results[0]?.id,"national:NodeID6890",query);
+  }
+  for(const query of ["monthly VAT registered enterprises","statistics on the number of VAT units monthly","maandevolutie van de btw-plichtigen","évolution mensuelle des assujettis TVA"]){
+    const ans=(await call("search_datasets",{query,covers_year:2025,limit:1})).structuredContent;
+    assert.equal(ans.results[0]?.id,"national:NodeID6890",query);
+  }
+  const oldNace=(await call("search_datasets",{query:"monthly VAT registered enterprises NACE 2008",limit:1})).structuredContent;
+  assert.equal(oldNace.results[0]?.id,"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e");
+  const early=(await call("search_datasets",{query:"monthly VAT registered enterprises 30 days",limit:1})).structuredContent;
+  assert.equal(early.results[0]?.id,"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf");
+  assert.match(early.guidance.caveat,/not a current 30-day feed/);
+  const pilot2020=(await call("search_datasets",{query:"monthly VAT registered enterprises 30 days",covers_year:2020,limit:1})).structuredContent;
+  assert.equal(pilot2020.results[0]?.id,"national:NodeID2796");
+  const pilot2025=(await call("search_datasets",{query:"monthly VAT registered enterprises 30 days",covers_year:2025,limit:2})).structuredContent;
+  assert.ok(!pilot2025.results.some(r=>r.authoritative_source));
+  assert.match(pilot2025.guidance.filter_note,/not substitutes/);
+  const old=(await call("search_datasets",{query:"enterprises subject to VAT according to legal form 2024",limit:5})).structuredContent;
+  assert.ok(!old.results.some(r=>r.id===vatLegal||r.id===vatEmployer));
+  assert.equal(old.guidance.excluded_sources[0].id,vatLegal);
+  const conflict=(await call("search_datasets",{query:"VAT registered enterprises 2025",covers_year:2024})).structuredContent;
+  assert.match(conflict.error,/conflicts/);
+  const multi=(await call("search_datasets",{query:"VAT registered enterprises 2015 2025",limit:2})).structuredContent;
+  assert.match(multi.reviewed_query_note,/multiple reference years/);
+  assert.ok(!multi.results.some(r=>r.authoritative_source&&r.id==="curated:kbo-open-full-active"));
+  for(const query of ["VAT registered enterprise number","VAT number","btw nummer","numéro TVA","banque carrefour des entreprises"]){
+    const ans=(await call("search_datasets",{query,limit:1})).structuredContent;
+    assert.equal(ans.results[0]?.id,"curated:kbo-open-full-active",query);
+  }
+  assert.equal(vatStatisticsIntent(["VAT","registered","enterprises","NACE","2025","2025"]).year,2025);
+  assert.equal(vatStatisticsIntent(["VAT","registered","enterprises","NACE","2008"]).year,null);
+  assert.equal(vatStatisticsIntent(["VAT","registered","enterprises","survival"]),null);
+  assert.equal(vatStatisticsIntent(["unit","price","including","VAT"]),null);
+  assert.equal(vatStatisticsIntent(["VAT","unit","number"]),null);
+  assert.equal(vatStatisticsIntent(["VAT","registered","enterprises","bankruptcy","rate"]),null);
   const kbo=(await call("search_datasets",{query:"banque carrefour des entreprises"})).structuredContent;
   assert.equal(kbo.results[0].id,"curated:kbo-open-full-active");assert.ok(!kbo.words_not_matched?.includes("carrefour"));
   for(const query of ["faillissementen per gemeente sector ondernemingen","faillissements par commune secteur","business bankruptcies by municipality and industry"]){
