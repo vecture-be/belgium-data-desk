@@ -130,7 +130,7 @@ export const AUTHORITIES=[
     need:"unemployment",
     when:[["unemployment","unemployed","werkloosheid","werklozen","chomage","chomeurs","werkzoekenden","jobseekers"]],
     unless:["rate","rates","taux","graad","percentage","administrative","administratief","administratieve","administratif"],
-    unlessExact:["werkloosheidsgraad","werkloosheidsgraadpercentages","werkloosheidspercentage","werkloosheidspercentages"],
+    unlessExact:["werkloosheidsgraad","werkloosheidsgraden","werkloosheidspercentage","werkloosheidspercentages"],
     ids:["curated:onem-unemployment-municipality"],
     why:"RVA/ONEM, the national employment office, publishes monthly counts of people receiving unemployment benefits, down to municipality.",
     caveat:"Benefit recipients are not the ILO unemployment rate (Statbel's Labour Force Survey) and not registered jobseekers (VDAB, Le Forem, Actiris, ADG); the three measures differ."
@@ -234,8 +234,8 @@ const close=(a,b)=>a===b||(a.length>=5&&b.length>=5&&(a.startsWith(b)||b.startsW
 // Split only reviewed compounds that identify distinct analytical measures.
 function authorityWords(queryWords){
   return [...new Set(queryWords.map(norm).filter(w=>w.length>=2).flatMap(w=>{
-    if(/^(?:werkloosheidsgraad|werkloosheidspercentage)(?:en)?$/.test(w))return [w,"werkloosheid","graad"];
-    if(/^(?:faillissementsgraad|faillissementspercentage)(?:en)?$/.test(w))return [w,"faillissementen","graad"];
+    if(/^(?:werkloosheidsgraad|werkloosheidsgraden|werkloosheidspercentages?)$/.test(w))return [w,"werkloosheid","graad"];
+    if(/^(?:faillissementsgraad|faillissementsgraden|faillissementspercentages?)$/.test(w))return [w,"faillissementen","graad"];
     if(/^bevolkingsdichthe(?:id|den)$/.test(w))return [w,"bevolking","dichtheid"];
     if(w==="densities")return [w,"density"];
     if(w==="densites")return [w,"densite"];
