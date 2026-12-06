@@ -514,6 +514,14 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const unit=(await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(unitCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
   assert.deepEqual(unit.unit_columns,["unité"]);assert.match(unit.units,/each measure and row/);assert.equal(unit.rows[0]["unité"],"Pourcentage");assert.equal(unit.rows[1]["unité"],"Nombre");
   assert.equal(unit.freshness.latest_date_in_rows_read,"2026-02-28","invalid calendar dates must not count as freshness evidence");
+  const validityCsv="aa_id;datefin_1;reporting_date\n1;2026-11-30;2025-01-31\n2;2031-06-30;2025-02-28\n";
+  const validPreview=async csv=>(await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(csv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
+  const vp=await validPreview(validityCsv);
+  assert.equal(vp.freshness.column,"reporting_date");assert.equal(vp.freshness.latest_date_in_rows_read,"2025-02-28");
+  assert.equal(vp.rows[1].datefin_1,"2031-06-30","validity dates remain visible as raw values");
+  const noPeriod=await validPreview("aa_id;datefin_1\n1;2026-11-30\n2;2031-06-30\n");
+  assert.equal(noPeriod.freshness,undefined);
+
   // A spatial CSV may have a GeoJSON polygon longer than the normal 64 KiB preview.
   // Retry only that case; an oversized first record must never look like zero data.
   const wideCsv="Key;Geometry\n1;"+"a".repeat(80000)+"\n2;ok\n",ranges=[];

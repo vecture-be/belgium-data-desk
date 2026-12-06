@@ -9,7 +9,7 @@
 // scripts/build-cards.mjs into public/cards/<shard>.json and returned by the MCP get_dataset tool. Field reference:
 // docs/reference/dataset-cards.md.
 import { createHash } from "node:crypto";
-import { createDelimitedAccumulator, detectDelimiter } from "./tabular-profile.mjs";
+import { createDelimitedAccumulator, detectDelimiter, isValidityDateColumn } from "./tabular-profile.mjs";
 import { MERGERS_2025 } from "../public/nis-mergers-2025-v1.mjs";
 import { coordinateColumns, coordinateTally, describeRepairs, isCodeCandidate, isMissingCode } from "../public/data-repair-v1.mjs";
 
@@ -319,7 +319,7 @@ const SUB_ANNUAL=new Set(["1MIN","CONT","DAILY","WEEKLY","WEEKLY_2","BIWEEKLY","
 // road-asset inventories declared "daily" were flagged on their Begindatum / datum_plaatsing columns.
 const NOT_A_FEED_DATE=/begin|start|d[eé]but|plaatsing|inschrijving|inscription|registr|toekenning|attrib|encodage|aanvraag|demande|ingang|geldig|valid|install|aanleg|oprichting/i;
 export function cadenceNotMet(code,dataTo,now=new Date().toISOString(),column=""){
-  if(!SUB_ANNUAL.has(code)||!dataTo||NOT_A_FEED_DATE.test(column||""))return{};
+  if(!SUB_ANNUAL.has(code)||!dataTo||NOT_A_FEED_DATE.test(column||"")||isValidityDateColumn(column))return{};
   const s=String(dataTo),yearOnly=/^\d{4}$/.test(s);
   const end=yearOnly?s+"-12-31":/^\d{4}-\d{2}$/.test(s)?new Date(Date.UTC(+s.slice(0,4),+s.slice(5,7),0)).toISOString().slice(0,10):s.slice(0,10);
   const behind=daysBetween(end,now.slice(0,10));
@@ -367,7 +367,7 @@ const periodRank=name=>PERIOD.test(name)?0:1;
 /** The period the data describes: never a record-keeping timestamp, a birth date or a construction year; reporting-period
  *  names first, then generic dates, best filled first. {from, to, column} or null. */
 export function timeCoverage(profile){
-  const cols=(profile?.columns||[]).filter(c=>c.from&&c.to&&!NOT_PERIOD.test(c.name)).sort((a,b)=>(periodRank(a.name)-periodRank(b.name))||(b.filled_pct-a.filled_pct)||String(a.from).localeCompare(String(b.from)));
+  const cols=(profile?.columns||[]).filter(c=>c.from&&c.to&&!NOT_PERIOD.test(c.name)&&!isValidityDateColumn(c.name)).sort((a,b)=>(periodRank(a.name)-periodRank(b.name))||(b.filled_pct-a.filled_pct)||String(a.from).localeCompare(String(b.from)));
   return cols[0]?{from:cols[0].from,to:cols[0].to,column:cols[0].name}:null;
 }
 
@@ -425,11 +425,11 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   // We cannot correct the publisher; we can say plainly which statement the file supports.
   if(profile.rows_exact&&time){
     const yr=v=>{const m=String(v||"").match(/^(\d{4})/);return m?Number(m[1]):null},from=yr(time.from),to=yr(time.to);
-    const dp=record.declaredPeriod,ds=yr(dp?.s||dp?.start),de=yr(dp?.e||dp?.end)||(ds?new Date(now).getUTCFullYear():null);
-    if(ds&&from&&to&&(to<ds-1||from>de+1))add("The record declares the period "+(dp.s||dp.start)+" to "+(dp.e||dp.end||"now")+", but the dates in the file ('"+time.column+"') run from "+time.from+" to "+time.to+".",
+    const dp=record.declaredPeriod,ds=yr(dp?.s||dp?.start),de=yr(dp?.e||dp?.end);
+    if(from&&to&&((ds&&to<ds-1)||(de&&from>de+1)))add("The record declares the period "+(dp.s||dp.start||"unknown start")+" to "+(dp.e||dp.end||"unknown end")+", but the dates in the file ('"+time.column+"') run from "+time.from+" to "+time.to+".",
       {disagreement:"declared_period_not_in_file",declared:{from:dp.s||dp.start,to:dp.e||dp.end||null},file:{from:time.from,to:time.to},column:time.column});
     const ty=[...new Set((String(record.title||"").match(/\b(?:19|20)\d{2}\b/g)||[]).map(Number))];
-    if(!ds&&ty.length===1&&from&&to&&(ty[0]<from-1||ty[0]>to+1))add("The title names "+ty[0]+", but the dates in the file ('"+time.column+"') run from "+time.from+" to "+time.to+".",
+    if(!ds&&!de&&ty.length===1&&from&&to&&(ty[0]<from-1||ty[0]>to+1))add("The title names "+ty[0]+", but the dates in the file ('"+time.column+"') run from "+time.from+" to "+time.to+".",
       {disagreement:"title_year_not_in_file",title_year:ty[0],file:{from:time.from,to:time.to},column:time.column});
   }
   if(fresh.content_change_seen&&file.content?.changedAfter&&!file.change)add("The file's content changed between "+day(file.content.changedAfter)+" and "+fresh.content_change_seen+".",{after:day(file.content.changedAfter),on_or_before:fresh.content_change_seen});
