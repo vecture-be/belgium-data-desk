@@ -319,5 +319,9 @@ for(const code of [0,1,2,3]){
 const none=await floodWith([{}, {results:[hit(false)]}, {results:[],exceededTransferLimit:true}]);
 assert.equal(none.complete,false);assert.ok(none.error);assert.equal(none.highest_class,undefined);
 assert.deepEqual(Object.keys(none.map_errors),["river","rain","sea"]);
+assert.equal(none.retry_after_seconds,undefined);
+const allDown=await floodRisk(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="inspirepub.waterinfo.be",timeout],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{latitude:50.879,longitude:4.701},{assets});
+assert.match(allDown.error,/did not answer after retry/);
+assert.equal(allDown.retry_after_seconds,60);
 
 console.log(JSON.stringify({ok:true,live:"coordinates/addresses/statbel-tables/statistics/prices/labour/air/flood"}));
