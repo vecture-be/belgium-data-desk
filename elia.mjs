@@ -30,6 +30,11 @@ const FIRST={load:"2015-01-01",wind:"2015-01-01",flows:"2015-01-01",solar:"2020-
 const SOLAR_SPLIT="2026-10-26";   // ods032 up to 25 Oct 2026, ods209 from 26 Oct 2026
 const HORIZON={load:7,wind:6,solar:10};   // forecast days ahead (ods001, ods086, ods210)
 const BORDER={France:"France",Netherlands:"the Netherlands",Germany:"Germany",Luxembourg:"Luxembourg","United Kingdom":"the United Kingdom",UnitedKingdom:"the United Kingdom"};
+// Elia ods026 lists five separate border series in full calendar years
+// 2021–2025. Older reporting footprints are not verified here.
+// https://opendata.elia.be/explore/dataset/ods026/
+const CURRENT_BORDERS=["France","Netherlands","Germany","Luxembourg","United Kingdom"];
+const BORDER_COVERAGE_SINCE="2021-01-01";
 const FUEL_EN={Nuclear:"nuclear","Natural Gas":"natural gas","Wind Offshore":"offshore wind","Wind Onshore":"onshore wind",Solar:"solar",Water:"hydro (incl. pumped storage)",
   Biofuels:"biofuels","Energy Storage":"energy storage","Other Fossil Fuels":"other fossil fuels",Other:"other"};
 
@@ -114,6 +119,60 @@ function quarterRows(rows,from,to,time,value){
   return [...slots.entries()].sort((a,b)=>a[0]-b[0]).map(([,row])=>row);
 }
 const expectedQuarters=(from,to)=>(to-from)/QUARTER_MS;
+const borderName=v=>Object.hasOwn(BORDER,v)?BORDER[v].replace(/^the /,""):null;
+const direction=v=>v>0?"export":v<0?"import":"balanced";
+/** Unique UTC timestamp × border; conflicting duplicates invalidate a slot. */
+export function borderSlots(rows,from,to){
+  const slots=new Map(),conflicts=new Set(),unknown=new Map();
+  for(const x of rows){
+    const t=Date.parse(x.datetime),v=x.physicalflowatborder;
+    if(!Number.isFinite(t)||t<from||t>=to||(t-from)%QUARTER_MS!==0)continue;
+    const name=borderName(x.controlarea);
+    if(!name){unknown.set(t,(unknown.get(t)||0)+1);continue}
+    if(!Number.isFinite(v))continue;
+    if(!slots.has(t))slots.set(t,new Map());
+    const m=slots.get(t),key=t+"|"+name;
+    if(m.has(name)&&m.get(name)!==v)conflicts.add(key);
+    else if(!m.has(name))m.set(name,v);
+  }
+  for(const key of conflicts){const sep=key.indexOf("|");slots.get(Number(key.slice(0,sep)))?.delete(key.slice(sep+1))}
+  return {slots,unknown};
+}
+export function currentBorderStats(rows,from,to){
+  const {slots,unknown}=borderSlots(rows,from,to);
+  const ts=[...slots.keys()].filter(t=>slots.get(t).size).sort((a,b)=>b-a);
+  if(!ts.length)return null;
+  const full=t=>CURRENT_BORDERS.every(b=>slots.get(t).has(b))&&!unknown.has(t);
+  const t=ts.find(full)??ts[0],m=slots.get(t),complete=full(t);
+  const borders=[...m].map(([border,v])=>({border,flow_mw:round(v,0),direction:direction(v)}));
+  const net=round([...m.values()].reduce((a,b)=>a+b,0),0);
+  return {quarter_hour_start:localHM(t),quarter_hour_start_utc:iso(t),complete,
+    expected_borders:CURRENT_BORDERS.length,observed_borders:m.size,missing_borders:CURRENT_BORDERS.filter(b=>!m.has(b)),
+    ...(unknown.has(t)?{unrecognised_border_rows:unknown.get(t)}:{}),
+    ...(complete?{net_export_mw:net}:{observed_net_flow_mw:net}),borders};
+}
+export function dailyBorderStats(rows,from,to,day){
+  const {slots,unknown}=borderSlots(rows,from,to),expected=expectedQuarters(from,to);
+  const observed=new Set([...slots.values()].flatMap(m=>[...m.keys()]));
+  if(!observed.size)return null;
+  const expectedKnown=day>=BORDER_COVERAGE_SINCE;
+  const names=expectedKnown?CURRENT_BORDERS:[...observed].sort();
+  const borders=names.map(border=>{
+    const values=[...slots.values()].filter(m=>m.has(border)).map(m=>m.get(border));
+    const sum=values.reduce((a,b)=>a+b,0)*0.25/1000;
+    return {border,quarter_hours:values.length,expected_quarter_hours:expected,complete:values.length===expected,
+      ...(values.length?{net_flow_gwh:round(sum,1),direction:direction(sum)}:{}),sum};
+  });
+  const complete=expectedKnown&&borders.every(b=>b.complete)&&!unknown.size;
+  const net=round(borders.reduce((a,b)=>a+b.sum,0),1);
+  return {complete,expected_border_set_known:expectedKnown,expected_quarter_hours:expected,
+    ...(expectedKnown?{expected_borders:names.length}:{}),observed_borders:observed.size,
+    ...(unknown.size?{unrecognised_border_rows:[...unknown.values()].reduce((a,b)=>a+b,0)}:{}),
+    ...(complete?{net_export_gwh:net}:{observed_net_flow_gwh:net}),
+    borders:borders.map(({sum,...b})=>b),
+    ...(!expectedKnown?{coverage_note:"Before 2021 the archive's expected reporting footprint is not established here; only observed borders are shown."}:{}),
+    ...(!complete?{note:"Observed sums are not a complete national net position; missing observations are not zero."}:{})};
+}
 
 /** One Brussels day from a series: energy, peak, and how much of it is measured rather than forecast. */
 function daySummary(rows,from,to){
@@ -243,7 +302,7 @@ async function todayAnswer(client,today,now){
   const t0=dayStartUtc(today),t1=dayStartUtc(addDays(today,1)),t2=dayStartUtc(addDays(today,2)),yesterday=addDays(today,-1),y0=dayStartUtc(yesterday);
   const [load,solar,wind,flows,imb,mix,co2]=await Promise.all([
     loadSeries(client,t0,t2,{history:false}),solarSeries(client,t0,t2,today),windSeries(client,t0,t2,{history:false}),
-    ods(client,"ods160",{select:"datetime,controlarea,physicalflowatborder",order_by:"datetime desc",limit:"12"},{records:true}),
+    ods(client,"ods160",{select:"datetime,controlarea,physicalflowatborder",order_by:"datetime desc",limit:"25"},{records:true}),
     ods(client,"ods162",{select:"datetime,qualitystatus,systemimbalance,imbalanceprice",where:windowWhere(t0,t1),order_by:"datetime"}),
     mixOf(client,y0,t0),co2Of(client,y0,t0)]);
   if(load.error&&solar.error&&wind.error)return{error:"Elia Open Data did not answer ("+load.error+"); try again in a minute."};
@@ -263,16 +322,13 @@ async function todayAnswer(client,today,now){
     if(sm!=null&&wm!=null)f+="; solar "+nf(sm)+" MW and wind "+nf(wm)+" MW"+(wr?.offshore!=null?" ("+nf(wr.offshore)+" offshore)":"")+", together "+pctOf(sm+wm,lm)+" % of the load";
     facts.push(f+".");
   }else facts.push("Elia has not published a measurement for today yet (the first quarter-hours after midnight); the figures below are forecasts.");
-  // flows: the latest quarter-hour that has every border
-  if(flows.rows?.length){
-    // the latest quarter-hour for which every border is published (the newest one may still be filling in)
-    const per=new Map();for(const x of flows.rows)if(Number.isFinite(x.physicalflowatborder)){const k=Date.parse(x.datetime);per.set(k,(per.get(k)||0)+1)}
-    const most=Math.max(...per.values()),tmax=Math.max(...[...per].filter(([,n])=>n===most).map(([k])=>k));
-    const cur=flows.rows.filter(x=>Date.parse(x.datetime)===tmax&&Number.isFinite(x.physicalflowatborder));
-    const borders=cur.map(x=>({name:BORDER[x.controlarea]||x.controlarea,v:x.physicalflowatborder})),net=sumOf(borders,"v");
-    out.cross_border=clean({quarter_hour_start:localHM(tmax),net_export_mw:round(net,0),borders:borders.map(b=>({border:b.name.replace(/^the /,""),flow_mw:round(b.v,0),direction:b.v>0?"export":"import"}))});
-    facts.push(flowsFact("Cross-border flows at "+localHM(tmax)+": ",borders,net,"MW"));
-  }
+  const flowEnd=Math.min(t1,Math.floor(now/QUARTER_MS)*QUARTER_MS);
+  const borderNow=currentBorderStats(flows.rows||[],t0,flowEnd);
+  if(borderNow){
+    out.cross_border=borderNow;
+    if(borderNow.complete)facts.push(flowsFact("Cross-border flows at "+borderNow.quarter_hour_start+": ",borderNow.borders.map(b=>({name:BORDER[b.border]||b.border,v:b.flow_mw})),borderNow.net_export_mw,"MW"));
+    else facts.push("Incomplete cross-border flows at "+borderNow.quarter_hour_start+": "+borderNow.observed_borders+" of "+borderNow.expected_borders+" expected borders observed; national net position unavailable.");
+  }else if(!flows.error)facts.push("No valid completed cross-border quarter-hour was returned for today.");
   // today and tomorrow
   const td=clean({load:daySummary(L,t0,t1),solar:daySummary(S,t0,t1),wind:daySummary(W,t0,t1)}),tm=clean({load:daySummary(L,t1,t2),solar:daySummary(S,t1,t2),wind:daySummary(W,t1,t2)});
   out.today=td;out.tomorrow=tm;
@@ -309,7 +365,7 @@ async function todayAnswer(client,today,now){
   facts.push(NO_DAY_AHEAD);
   facts.push(CAVEAT);
   const ds=["ods002","ods210","ods086","ods160","ods162","ods201","ods192"];
-  return clean({key_facts:facts.slice(0,10),...out,complete:failed.length||incompleteToday.length||!co2.complete?false:null,definitions:DEFINITIONS,provenance:provenance(ds,today)});
+  return clean({key_facts:facts.slice(0,10),...out,complete:failed.length||incompleteToday.length||!co2.complete||!borderNow?.complete?false:null,definitions:DEFINITIONS,provenance:provenance(ds,today)});
 }
 
 async function pastAnswer(client,day,today){
@@ -319,7 +375,7 @@ async function pastAnswer(client,day,today){
     loadSeries(client,f,t,{history:true}),has("solar")?solarSeries(client,f,t,day):none,windSeries(client,f,t,{history:true}),
     has("mix")?mixOf(client,f,t):{none:true},has("co2")?co2Of(client,f,t):{none:true},
     has("imbalance")?ods(client,"ods134",{select:"datetime,systemimbalance,imbalanceprice",where:windowWhere(f,t),order_by:"datetime"},{ttl:PAST_TTL}):none,
-    ods(client,"ods026",{select:"controlarea,sum(physicalflowatborder) as mw,count(physicalflowatborder) as n",group_by:"controlarea",where:windowWhere(f,t)},{ttl:PAST_TTL,records:true})]);
+    ods(client,"ods026",{select:"datetime,controlarea,physicalflowatborder",where:windowWhere(f,t),order_by:"datetime"},{ttl:PAST_TTL})]);
   if(load.error&&wind.error)return{error:"Elia Open Data did not answer ("+load.error+"); try again in a minute."};
   const facts=[],out={mode:"past_day",date:day,timezone:TZ};
   const failed=[load.error&&"load",solar.error&&"solar",wind.error&&"wind",flows.error&&"cross-border flows",imb.error&&"imbalance prices",mix.error&&"generation mix",co2.error&&"CO2 intensity"].filter(Boolean);
@@ -333,14 +389,16 @@ async function pastAnswer(client,day,today){
       (Sd||Wd?"; "+[Sd&&"solar "+Sd.gwh+" GWh (peak "+nf(Sd.peak_mw)+" MW at "+Sd.peak_time+")",Wd&&"wind "+Wd.gwh+" GWh ("+out.wind.offshore_gwh+" offshore)"].filter(Boolean).join(", ")+(share!=null?", together "+share+" % of consumption":""):"")+
       ".");
   }
-  if(!has("solar"))facts.push("Solar estimates in Elia's open data start in October 2020, so there is none for "+day+".");
+  if(!has("solar"))facts.push("Elia's dedicated solar-estimate series used here starts in October 2020, so it has no observations for "+day+".");
   const incomplete=[["load",Ld],["solar",Sd],["wind",Wd]].filter(([k,v])=>has(k)&&!v?.complete).map(([k,v])=>k+" "+(v?.quarter_hours??0)+"/"+expectedQuarters(f,t));
   if(incomplete.length)facts.push("Partial energy coverage: "+incomplete.join(", ")+" quarter-hours; reported energies are sums over available intervals, not full-day totals.");
-  if(flows.rows?.length){
-    const borders=flows.rows.filter(x=>Number.isFinite(x.mw)).map(x=>({name:BORDER[x.controlarea]||x.controlarea,v:x.mw*0.25/1000})),net=sumOf(borders,"v");
-    out.cross_border=clean({net_export_gwh:round(net,1),borders:borders.map(b=>({border:b.name.replace(/^the /,""),net_flow_gwh:round(b.v,1),direction:b.v>0?"export":"import"}))});
-    facts.push(flowsFact("Over the day, ",borders,net,"GWh",true));
-  }
+  const borderDay=dailyBorderStats(flows.rows||[],f,t,day);
+  if(borderDay){
+    out.cross_border=borderDay;
+    if(borderDay.complete)facts.push(flowsFact("Over the day, ",borderDay.borders.map(b=>({name:BORDER[b.border]||b.border,v:b.net_flow_gwh})),borderDay.net_export_gwh,"GWh",true));
+    else facts.push("Cross-border coverage incomplete: observed border sums are available, but a full-day national net position is not established."+
+      (borderDay.expected_border_set_known?"":" The historical reporting footprint is not verified for this date."));
+  }else if(!flows.error)facts.push("No valid cross-border flow observations were returned for "+day+".");
   const st=imb.rows?imbalanceStats(imb.rows,f,t):null;
   if(st){out.imbalance=st;facts.push((st.complete?"Imbalance price that day: average ":"Imbalance prices available for "+st.quarter_hours+" of "+st.expected_quarter_hours+" quarter-hours only (not a full-day average): average ")+eur(st.average_eur_mwh)+"/MWh, lowest "+eur(st.lowest.eur_mwh)+" at "+st.lowest.start+", highest "+eur(st.highest.eur_mwh)+" at "+st.highest.start+
     (st.negative_quarter_hours?"; "+st.negative_quarter_hours+" of "+st.quarter_hours+" quarter-hours below zero":st.complete?"; no quarter-hour below zero":"; no observed quarter-hour below zero (missing intervals unknown)")+".")}
@@ -357,7 +415,7 @@ async function pastAnswer(client,day,today){
   if(failed.length)facts.push("Incomplete: Elia did not answer for "+failed.join(", ")+" just now; ask again in a minute for those.");
   facts.push(CAVEAT);
   const ds=["ods001",day<SOLAR_SPLIT?"ods032":"ods209","ods031","ods026","ods134","ods201","ods192"];
-  const partial=!!incomplete.length||(has("imbalance")&&!st?.complete)||(has("co2")&&!co2.complete);
+  const partial=!!incomplete.length||(has("imbalance")&&!st?.complete)||(has("co2")&&!co2.complete)||!borderDay?.complete;
   return clean({key_facts:facts.slice(0,10),...out,complete:failed.length||partial?false:null,definitions:DEFINITIONS,provenance:provenance(ds,today)});
 }
 

@@ -3,7 +3,7 @@
 // state and range, mix shares, partial CO2 days, the forecast horizons, past-tense days and a service that does not answer.
 import assert from "node:assert/strict";
 import { makeDovClient } from "../dov.mjs";
-import { ELIA_HOSTS, electricityGrid, dayStartUtc, localDay, localHM, addDays, co2Stats } from "../elia.mjs";
+import { ELIA_HOSTS, electricityGrid, dayStartUtc, localDay, localHM, addDays, co2Stats, currentBorderStats, dailyBorderStats } from "../elia.mjs";
 import { atTime } from "../lib/fixtures.mjs";
 import { checkAnswer } from "../lib/tool-contract.mjs";
 
@@ -61,8 +61,8 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mod
       case"ods160":   // the newest quarter-hour has only France so far; the one before is complete
         return out([{datetime:"2026-11-16T14:15:00+00:00",controlarea:"France",physicalflowatborder:450},
           ...[["France",500],["Netherlands",-2000],["Germany",-300],["United Kingdom",1000],["Luxembourg",100]].map(([c,v])=>({datetime:"2026-11-16T14:00:00+00:00",controlarea:c,physicalflowatborder:v}))]);
-      case"ods026":   // a past day's flows per border, summed (MW per quarter-hour)
-        return out([{controlarea:"France",mw:-4000,n:96},{controlarea:"Netherlands",mw:8000,n:96}]);
+      case"ods026": // raw per-border quarter-hours; five modern borders, two historical ones
+        return out(quarters(from,to).flatMap(t=>(from<at("2021-01-01T00:00:00Z")?["France","Netherlands"]:["France","Netherlands","Germany","Luxembourg","UnitedKingdom"]).map(c=>({datetime:isoZ(t),controlarea:c,physicalflowatborder:c==="France"?-4000/96:c==="Netherlands"?8000/96:0}))));
       case"ods162":
         return out(quarters(from,Math.min(to,at("2026-11-16T14:15:00Z"))).map(t=>({datetime:isoZ(t),qualitystatus:"NotValidated",systemimbalance:t===at("2026-11-16T14:00:00Z")?-150:20,
           imbalanceprice:t===at("2026-11-16T03:15:00Z")?-40:t===at("2026-11-16T12:30:00Z")?300:t===at("2026-11-16T14:00:00Z")?250:100})));
@@ -134,7 +134,10 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
 }
 { // before the series start: said, not invented
   const {out}=await run({date:"2016-01-10"});
-  assert.ok(out.key_facts.some(f=>/^Solar estimates in Elia's open data start in October 2020/.test(f)));
+  assert.ok(out.key_facts.some(f=>/^Elia's dedicated solar-estimate series used here starts in October 2020/.test(f)));
+  assert.equal(out.cross_border.expected_border_set_known,false);
+  assert.equal(out.cross_border.net_export_gwh,undefined);
+  assert.equal(out.cross_border.observed_net_flow_gwh,1);
   assert.ok(out.key_facts.some(f=>/current imbalance-price series starts on 22 May 2024/.test(f)));
   assert.ok(out.key_facts.some(f=>/CO2 intensity series starts in October 2024/.test(f)));
   assert.equal(out.solar,undefined);
@@ -221,5 +224,37 @@ for(const [date,hours] of [["2026-03-29",23],["2026-10-25",25]]){
   for(let h=f;h<t;h+=36e5)rows.push({datetime:isoZ(h),production:100,consumption:120});
   const c=co2Stats(rows,f,t);
   assert.equal(c.hours_in_day,hours);assert.equal(c.production_hours,hours);assert.equal(c.consumption_hours,hours);assert.equal(c.complete,true);
+}
+{ // Duplicate border identities cannot substitute for missing borders.
+  const f=dayStartUtc("2026-06-21"),t=dayStartUtc("2026-06-22");
+  const names=["France","Netherlands","Germany","Luxembourg","UnitedKingdom"];
+  const row=(time,controlarea,physicalflowatborder)=>({datetime:isoZ(time),controlarea,physicalflowatborder});
+  const all=names.map((n,i)=>row(f,n,i===0?0:100));
+  const recent=[...names.slice(0,4).map(n=>row(f+Q,n,100)),row(f+Q,"France",100)];
+  const current=currentBorderStats([...all,...recent],f,t);
+  assert.equal(current.complete,true);assert.equal(current.quarter_hour_start_utc,new Date(f).toISOString().replace(".000Z","Z"));
+  assert.equal(current.net_export_mw,400);assert.equal(current.borders.find(b=>b.border==="France").direction,"balanced");
+  const partial=currentBorderStats([...recent,row(f+Q,"France",200)],f,t);
+  assert.equal(partial.complete,false);assert.equal(partial.net_export_mw,undefined);
+  assert.equal(partial.observed_borders,3);assert.deepEqual(partial.missing_borders,["France","United Kingdom"]);
+  assert.equal(partial.observed_net_flow_mw,300);
+  const unknown=currentBorderStats([...all,row(f,"Unknown",100)],f,t);
+  assert.equal(unknown.complete,false);assert.equal(unknown.unrecognised_border_rows,1);
+  assert.equal(currentBorderStats([row(f+1000,"France",100)],f,t),null);
+  const rows=quarters(f,t).flatMap(h=>names.map(n=>row(h,n,100)));
+  const cleanDay=dailyBorderStats([...rows,row(f,"United Kingdom",100)],f,t,"2026-06-21");
+  assert.equal(cleanDay.complete,true);assert.equal(cleanDay.net_export_gwh,12);
+  const missing=dailyBorderStats(rows.filter(r=>r.controlarea!=="Germany"),f,t,"2026-06-21");
+  assert.equal(missing.complete,false);assert.equal(missing.net_export_gwh,undefined);
+  assert.equal(missing.observed_net_flow_gwh,9.6);
+  assert.equal(missing.borders.find(b=>b.border==="Germany").quarter_hours,0);
+  assert.equal(missing.borders.find(b=>b.border==="Germany").net_flow_gwh,undefined);
+  const conflict=dailyBorderStats([...rows,row(f,"France",999)],f,t,"2026-06-21");
+  assert.equal(conflict.complete,false);assert.equal(conflict.borders.find(b=>b.border==="France").quarter_hours,95);
+  for(const [date,count] of [["2026-03-29",92],["2026-10-25",100]]){
+    const from=dayStartUtc(date),to=dayStartUtc(addDays(date,1));
+    const dst=dailyBorderStats(quarters(from,to).flatMap(h=>names.map(n=>row(h,n,100))),from,to,date);
+    assert.equal(dst.expected_quarter_hours,count);assert.equal(dst.complete,true);
+  }
 }
 console.log(JSON.stringify({ok:true,tests:"electricity_grid: Brussels days, now, flows, imbalance, mix, CO2, past, forecast horizons, partial answers"}));
