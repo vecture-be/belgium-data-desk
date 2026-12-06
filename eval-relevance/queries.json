@@ -2,12 +2,16 @@
   {
     "q": "population by municipality",
     "expect": "population|bevolking|inwoners",
-    "best": "Population by place of residence|Bevolking naar (woonplaats|verblijfplaats)|Population par lieu de r|Population by statistical sector"
+    "best": "Population by place of residence|Bevolking naar (woonplaats|verblijfplaats)|Population par lieu de r|Population by statistical sector",
+    "required_top1": "Population by place of residence",
+    "required_id": "curated:statbel-pop-residence-2026"
   },
   {
     "q": "bevolking per gemeente",
     "expect": "bevolking|population",
-    "best": "Population by place of residence|Bevolking naar (woonplaats|verblijfplaats)|Population par lieu de r|Population by statistical sector"
+    "best": "Population by place of residence|Bevolking naar (woonplaats|verblijfplaats)|Population par lieu de r|Population by statistical sector",
+    "required_top1": "Population by place of residence",
+    "required_id": "curated:statbel-pop-residence-2026"
   },
   {
     "q": "population par commune",
