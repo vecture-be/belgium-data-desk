@@ -83,7 +83,31 @@ const COMPASS=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W
 const compass=deg=>deg==null?null:COMPASS[Math.round(((deg%360)+360)%360/22.5)%16];
 const kmh=ms=>ms==null?null:Math.round(ms*3.6);
 const OKTAS=o=>o==null?null:o===0?"clear sky":o<=2?"mostly clear":o<=5?"partly cloudy":o<=7?"mostly cloudy":o===8?"overcast":"sky obscured (fog)";
-const RANGE_H={1:6,2:12,3:18,4:24,5:1,6:2,7:3,8:9,9:15};   // SYNOP period code tR -> hours
+// KMI's published SYNOP dictionary documents these period codes.
+const RANGE_H={1:6,2:12,4:24};
+const scalar=v=>(typeof v==="number"||typeof v==="string")?num(v):null;
+const nonnegative=v=>{const n=scalar(v);return n!==null&&n>=0?n:null};
+const bounded=(v,a,b)=>{const n=scalar(v);return n!==null&&n>=a&&n<=b?n:null};
+function observedWind(r){
+  const v=nonnegative(r.wind_speed),unit=scalar(r.wind_speed_unit),d=scalar(r.wind_direction);
+  const ms=v===null?null:unit===0||unit===1?v:unit===3||unit===4?v*0.514444:null;
+  return clean({wind_kmh:kmh(ms),wind_from:d===999?"variable":d===0?"calm":d!==null&&d>0&&d<=360?compass(d):null,
+    wind_direction_deg:d!==null&&d>0&&d<=360?d:null,wind_direction_code:d===999||d===0?d:null,
+    wind_unit_status:v!==null&&ms===null?"unknown source wind-speed unit; speed withheld":null,gust_kmh:kmh(nonnegative(r.wind_peak_speed))});
+}
+const synFields=["temp","temp_min","temp_max","precip_quantity","precip_range","wind_speed","wind_speed_unit","wind_direction","wind_peak_speed","humidity_relative","pressure","cloudiness"];
+function synObservations(rows,code,now){
+  const by=new Map(),conflicts=new Set();
+  for(const row of rows){
+    if(String(row.code)!==String(code))continue;
+    const t=typeof row.timestamp==="string"&&/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(row.timestamp)?Date.parse(row.timestamp):NaN;
+    if(!Number.isFinite(t)||t>now)continue;
+    if(by.has(t)&&synFields.some(f=>scalar(by.get(t)[f])!==scalar(row[f])))conflicts.add(t);
+    else if(!by.has(t))by.set(t,{...row,t});
+  }
+  for(const t of conflicts)by.delete(t);
+  return {rows:[...by.values()].sort((a,b)=>a.t-b.t),conflicting_timestamps:[...conflicts].sort((a,b)=>a-b).map(iso)};
+}
 
 async function wfs(client,ws,type,{cql,props,count=200,ttl}){
   const q=new URLSearchParams({service:"WFS",version:"2.0.0",request:"GetFeature",typenames:ws+":"+type,outputFormat:"application/json",count:String(count)});
@@ -173,28 +197,27 @@ export async function weather(client,args,{assets}={}){
   // ---- observed now and last 24 h at the nearest synoptic station that reports
   let station=null,now_=null,last24=null;
   for(const s of synNear){
-    const rows=(obs.rows||[]).filter(r=>r.code===s.code).map(r=>({...r,t:Date.parse(r.timestamp)})).filter(r=>Number.isFinite(r.t)&&r.t<=now).sort((a,b)=>a.t-b.t);
-    const latest=[...rows].reverse().find(r=>num(r.temp)!=null);
+    const evidence=synObservations(obs.rows||[],s.code,now),rows=evidence.rows;
+    const latest=[...rows].reverse().find(r=>scalar(r.temp)!=null);
     if(!latest||now-latest.t>3*HOUR_MS)continue;
     station=s;
-    const ms=r=>r.wind_speed==null?null:r.wind_speed_unit===3||r.wind_speed_unit===4?r.wind_speed*0.514444:r.wind_speed;  // knots -> m/s
-    now_=clean({time_utc:iso(latest.t),time_local:local(latest.t),temp_c:round(latest.temp,1),humidity_pct:round(latest.humidity_relative,0),
-      wind_kmh:kmh(ms(latest)),wind_from:compass(latest.wind_direction),wind_direction_deg:round(latest.wind_direction,0),gust_kmh:latest.wind_peak_speed!=null?kmh(latest.wind_peak_speed):null,
-      pressure_hpa_sea_level:round(latest.pressure,1),cloud_cover_oktas:latest.cloudiness,sky:OKTAS(latest.cloudiness),age_minutes:Math.round((now-latest.t)/60000)});
-    const day=rows.filter(r=>r.t>latest.t-24*HOUR_MS&&num(r.temp)!=null);
-    const tempHours=new Set(day.map(r=>Math.floor(r.t/HOUR_MS))).size;
+    const oktas=bounded(latest.cloudiness,0,9);
+    now_=clean({time_utc:iso(latest.t),time_local:local(latest.t),temp_c:round(scalar(latest.temp),1),humidity_pct:round(bounded(latest.humidity_relative,0,100),0),
+      ...observedWind(latest),pressure_hpa_sea_level:round(nonnegative(latest.pressure),1),cloud_cover_oktas:oktas,sky:OKTAS(oktas),age_minutes:Math.round((now-latest.t)/60000),conflicting_report_timestamps:evidence.conflicting_timestamps});
+    const day=rows.filter(r=>r.t>latest.t-24*HOUR_MS&&r.t<=latest.t&&scalar(r.temp)!=null);
+    const tempHours=new Set(day.filter(r=>(latest.t-r.t)%HOUR_MS===0).map(r=>r.t)).size;
     // precipitation: non-overlapping reported periods ending at the latest report, adding up to exactly 24 h
     // (Belgian stations send 12-hour totals at 06 and 18 UTC and 6-hour totals at 00 and 12 UTC, so a 24-hour window usually ends at
     // 06 or 18 UTC: the newest end point that adds up is used)
-    const rep=rows.filter(r=>r.precip_quantity!=null&&RANGE_H[r.precip_range]);let total=null,end=null;
+    const rep=rows.filter(r=>nonnegative(r.precip_quantity)!==null&&Object.hasOwn(RANGE_H,r.precip_range));let total=null,end=null;
     for(const last of [...rep].reverse()){
       let t=last.t,cover=0,sum=0,ok=true;
       while(cover<24){const r=rep.find(x=>x.t===t&&RANGE_H[x.precip_range]<=24-cover);if(!r){ok=false;break}
-        sum+=r.precip_quantity;cover+=RANGE_H[r.precip_range];t-=RANGE_H[r.precip_range]*HOUR_MS}
+        sum+=nonnegative(r.precip_quantity);cover+=RANGE_H[r.precip_range];t-=RANGE_H[r.precip_range]*HOUR_MS}
       if(ok){total=round(sum,1);end=last.t;break}
     }
     last24=clean({temp_min_c:day.length?round(Math.min(...day.map(r=>r.temp)),1):null,temp_max_c:day.length?round(Math.max(...day.map(r=>r.temp)),1):null,
-      basis:"hourly readings",temperature_samples:tempHours,expected_hourly_samples:24,temperature_complete:tempHours===24,precip_mm:total,precip_period:end?"24 h to "+local(end)+" Brussels time":null,max_gust_kmh:Math.max(0,...day.map(r=>r.wind_peak_speed??0))?kmh(Math.max(...day.map(r=>r.wind_peak_speed??0))):null});
+      basis:"hourly readings",temperature_samples:tempHours,expected_hourly_samples:24,temperature_complete:tempHours===24,precip_mm:total,precip_period:end?"24 h to "+local(end-10*60000)+" Brussels time":null,precip_report_time_utc:end?iso(end):null,precip_window_from_utc:end?iso(end-24*HOUR_MS-10*60000):null,precip_window_to_utc:end?iso(end-10*60000):null,max_gust_kmh:day.some(r=>nonnegative(r.wind_peak_speed)!==null)?kmh(Math.max(...day.map(r=>nonnegative(r.wind_peak_speed)??0))):null});
     break;
   }
   // ---- last 7 days at the nearest automatic weather station (daily rows dated by their day; values summed/extremes of 10-min data)
