@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { checkFile, contentHistory, createHostGate, headerCheck, inShard, loadWork, mergeRuns } from "./full-check.mjs";
 import { refusedHosts } from "./change-log.mjs";
 import { createColumnProfiler, profileColumns, setNisReference, buildCard } from "./dataset-card.mjs";
-import { mergeFull, backfillDocs } from "./build-cards.mjs";
+import { mergeFull, backfillDocs, buildCards } from "./build-cards.mjs";
 import { renderCard } from "../public/dataset-card-panel-v3.mjs";
 import { trustSummary } from "../mcp-server.mjs";
 import { encodingFor } from "./tabular-profile.mjs";
@@ -249,4 +249,40 @@ console.log(JSON.stringify({ok:true,"full-check":"stream/row-set/headers/history
   const bounded=profileColumns(bad,{bytesRead:bad.length,totalBytes:bad.length+100});
   assert.equal(bounded.rows,1);assert.equal(bounded.rows_exact,false);
   assert.equal(bounded.parse_evidence.partial_tail_discarded,true);
+}
+
+{
+  const w={url:"https://example.org/migration.csv",fmt:"CSV",ds:"migration",prov:"fixture"};
+  const csv="year;value\n2024;1\n2025;2\n";
+  const fresh=await checkFile(w,{fetchImpl:async()=>new Response(csv)});
+  const legacy={...fresh,checkedAt:"2026-12-05T00:00:00Z",sha256:"old-bytes",profile:{...fresh.profile,profile_version:undefined,rows:100},change:{seen_at:"2026-12-05T00:00:00Z",alerts:["rows_dropped"]}};
+  const reset=await checkFile(w,{fetchImpl:async()=>new Response(csv),previous:legacy});
+  assert.equal(reset.profile.profile_version,"2");
+  assert.equal(reset.baseline_reset.reason,"profile_parser_version_changed");
+  assert.equal(reset.change,undefined);
+  assert.equal(reset.content_changed_at,null);
+  assert.equal(reset.header_check.compared_with,undefined);
+  const rec={id:"migration",distributions:[{url:w.url,format:"CSV"}]};
+  const old=buildCards([rec],new Map([[w.url,legacy]]),new Map()).get(rec.id);
+  assert.equal(old.validation.status,"historical_unvalidated");
+  assert.equal(old.file.historical_rows,100);
+  assert.equal(old.file.rows_exact,false);
+  assert.equal(old.coverage.time,null);
+  assert.equal(old.last_change_seen,undefined);
+  assert.match(renderCard(old),/Historical file inspection/);
+  const docs=[{id:rec.id,y:[2020,2026],ym:1,fy:[2020,2026],ld:"2026-01-01",dg:1}];
+  backfillDocs(docs,new Map([[rec.id,old]]));
+  assert.deepEqual(docs,[{id:rec.id}]);
+  const current=buildCards([rec],new Map([[w.url,fresh]]),new Map([[w.url,legacy]])).get(rec.id);
+  assert.equal(current.validation.status,"validated");
+  assert.equal(current.file.rows,2);assert.equal(current.schema.changed_since,undefined);
+  const prefix={...fresh,profile:profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length+100})};
+  assert.equal(mergeFull(new Map([[w.url,prefix]]),new Map([[w.url,legacy]])).get(w.url),prefix);
+  const malformed={url:w.url,error:"malformed delimited records: 1 invalid records; no exact profile",checkedAt:fresh.checkedAt};
+  assert.equal(mergeRuns(new Map([[w.url,legacy]]),[new Map([[w.url,malformed]])]).get(w.url).profile,undefined);
+  assert.equal(mergeFull(new Map([[w.url,malformed]]),new Map([[w.url,legacy]])).has(w.url),false);
+  const failed={...fresh,last_attempt:"2026-12-07T00:00:00Z",last_error:"timeout"};
+  const retained=buildCards([rec],new Map([[w.url,failed]]),new Map()).get(rec.id);
+  assert.equal(retained.validation.status,"validated_historical_read");
+  assert.match(renderCard(retained),/latest attempt failed/);
 }

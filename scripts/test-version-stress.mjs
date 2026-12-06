@@ -109,7 +109,7 @@ const kindCounts={};
 for(let i=0;i<3000;i++){
   const exact=rand()>0.06, prior=rand()>0.1, a=Math.floor(rand()*20),r=Math.floor(rand()*20);
   const at='2026-11-20T12:00:00Z',previous='2026-11-13T12:00:00Z';
-  const check={ds:fake.id,url:base,checkedAt:at,profile:{rows:100+a-r,rows_exact:exact,row_set:'fingerprint',fingerprint:'columns-v2'},sha256:'deadbeef',unchanged:!prior,row_order_unstable:!prior&&rand()>0.5};
+  const check={ds:fake.id,url:base,checkedAt:at,profile:{profile_version:'2',rows:100+a-r,rows_exact:exact,row_set:'fingerprint',fingerprint:'columns-v2'},sha256:'deadbeef',unchanged:!prior,row_order_unstable:!prior&&rand()>0.5};
   if(prior)check.change={seen_at:at,since:previous,rows:{before:100,after:100+a-r},distinct_rows_added:a,distinct_rows_removed:r,
     ...(rand()<0.2?{columns_removed:['nis']}:{}),...(rand()<0.2?{columns_added:['extra']}:{}),
     ...(rand()<0.1?{alerts:['coverage_shrank']}:{}),...(rand()<0.1?{coverage:[{column:'jaar',before:['2023','2024'],after:['2023','2025']}]}:{})};

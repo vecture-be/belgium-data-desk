@@ -66,9 +66,9 @@ try{
 
   // 5. change log of the run: only changes seen in this run, biggest first, titles from the records
   const since=new Date(Date.parse(second.checkedAt)-1000).toISOString();
-  const other={url:"u2",ds:"rec-2",checkedAt:second.checkedAt,profile:{rows:9},header_check:{last_modified:"missing",issues:[],compared_with:"x"},
+  const other={url:"u2",ds:"rec-2",checkedAt:second.checkedAt,profile:{profile_version:"2",rows:9,rows_exact:true},header_check:{last_modified:"missing",issues:[],compared_with:"x"},
     change:{since:"2026-11-07T00:00:00Z",seen_at:second.checkedAt,rows:{before:5,after:9},distinct_rows_added:4,distinct_rows_removed:0}};
-  const oldChange={url:"u3",ds:"rec-3",checkedAt:second.checkedAt,profile:{rows:1},header_check:{last_modified:"plausible",issues:["content_changed_etag_same"]},change:{seen_at:"2026-10-01T00:00:00Z",rows:{before:1,after:1}}};
+  const oldChange={url:"u3",ds:"rec-3",checkedAt:second.checkedAt,profile:{profile_version:"2",rows:1,rows_exact:true},header_check:{last_modified:"plausible",issues:["content_changed_etag_same"]},change:{seen_at:"2026-10-01T00:00:00Z",rows:{before:1,after:1}}};
   const log=buildChangeLog([{...second,header_check:{...second.header_check,compared_with:first.checkedAt}},other,oldChange,{url:"u4",ds:"rec-4",checkedAt:second.checkedAt,error:"HTTP 404"}],
     {since,titles:new Map([["rec-1",{title:"Meetstations",publisher:"VMM"}]]),date:"2026-11-14T03:00:00Z"});
   assert.equal(log.run.files_changed,2,"the change seen in October is not in this run's log");

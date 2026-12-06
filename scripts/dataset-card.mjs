@@ -8,6 +8,7 @@
 // Profiles come from scripts/probe-links.mjs (weekly, the same request as the link check); cards are built by
 // scripts/build-cards.mjs into public/cards/<shard>.json and returned by the MCP get_dataset tool. Field reference:
 // docs/reference/dataset-cards.md.
+import { PROFILE_VERSION } from "../public/profile-evidence-v1.mjs";
 import { createHash } from "node:crypto";
 import { createDelimitedAccumulator, detectDelimiter, isValidityDateColumn } from "./tabular-profile.mjs";
 import { MERGERS_2025 } from "../public/nis-mergers-2025-v1.mjs";
@@ -200,6 +201,7 @@ export function createColumnProfiler(delimiter){
     const rowSet=exact?createHash("sha1").update(hdr+"\u0002"+sumHi+"."+sumLo+"."+parsed.rowCount).digest("hex").slice(0,20):null;
     const out=summarise(cols,parsed,exact,coord?{coordinates:{lat_column:coord.latName,lon_column:coord.lonName,...coord.tally.result()}}:null,exact?{duplicate_rows:duplicates,...(dupCapped?{duplicate_rows_lower_bound:true}:{}),row_set:rowSet}:{},delimiter);
     if(parsed.malformedRows)out.error="malformed delimited records: "+parsed.malformedRows+" invalid records; no exact profile";
+    out.profile_version=PROFILE_VERSION;
     out.parse_evidence={malformed_rows:parsed.malformedRows,width_errors:parsed.widthErrors,quote_errors:parsed.quoteErrors,partial_tail_discarded:parsed.partialTail};
     const g=grain.finish(out.columns);if(g)out.grain=g;
     return out;
@@ -489,7 +491,7 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   }else if(previous?.schema)schema={...schema,stable_since:previous.schema.stable_since||previous.profiled_at};
 
   return{v:CARD_VERSION,id:record.id,...(record.title?{title:record.title,publisher:record.publisher||null,topic:record.topic||null}:{}),...(record.authoritative?{hand_reviewed:true}:{}),profiled_at:now.slice(0,10),
-    file:{url:file.url||null,format:file.format||null,read:profile.rows_exact?"whole file":"first bytes",bytes_read:file.bytesRead??null,total_bytes:file.totalBytes??null,rows:profile.rows,rows_exact:profile.rows_exact,...(file.sha256?{sha256:file.sha256}:{}),...(file.headerCheck?{headers:file.headerCheck}:{})},
+    file:{profile_version:profile.profile_version,url:file.url||null,format:file.format||null,read:profile.rows_exact?"whole file":"first bytes",bytes_read:file.bytesRead??null,total_bytes:file.totalBytes??null,rows:profile.rows,rows_exact:profile.rows_exact,...(file.sha256?{sha256:file.sha256}:{}),...(file.headerCheck?{headers:file.headerCheck}:{})},
     ...(file.change?{last_change_seen:file.change}:{}),
     freshness:fresh,coverage:{time,keys,...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,
     // how the desk reads values the publisher wrote wrongly (public/data-repair-v1.mjs); the file itself is never changed

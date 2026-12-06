@@ -8,7 +8,7 @@ import {idShard} from '../mcp-server.mjs';
 const record={id:'national:belgian-population',title:'Population by municipality',publisher:'Statbel'};
 const url='https://statbel.fgov.be/data.csv';
 const old='2026-11-14T01:00:00Z',now='2026-11-20T01:00:00Z';
-const base={ds:record.id,url,checkedAt:now,sha256:'abc123',profile:{rows:110,rows_exact:true,row_set:'set2',fingerprint:'schema1'}};
+const base={ds:record.id,url,checkedAt:now,sha256:'abc123',profile:{profile_version:'2',rows:110,rows_exact:true,row_set:'set2',fingerprint:'schema1'}};
 const change=(props={})=>({...base,change:{seen_at:now,rows:{before:100,after:110},distinct_rows_added:10,distinct_rows_removed:0,...props}});
 const classify=c=>classifyVersionChange(c);
 assert.equal(classify(change({coverage:[{column:'jaar',before:['2023','2024'],after:['2023','2025']}]})).kind,'append_with_period_extension');
@@ -43,3 +43,5 @@ assert.equal(validWholeFileEvidence({rows_exact:true,rows:0,sha256:'a'.repeat(32
 assert.equal(validWholeFileEvidence({rows_exact:true,rows:-1}),false,'negative rows must be rejected');
 assert.equal(validWholeFileEvidence({rows_exact:true,rows:7,sha256:'not-a-hash'}),false,'malformed claimed hash must be rejected');
 console.log('change classification and lean card contracts: PASS');
+
+assert.equal(classify({...base,profile:{...base.profile,profile_version:undefined}}).kind,'not_observed');

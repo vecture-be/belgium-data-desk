@@ -7,7 +7,8 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { accessTier, interpretProbe, probeIsConclusive } from "./curate.mjs";
 import { groupPortalCopies } from "./metadata-clean.mjs";
-import { binaryHeader, invalidTabularProfile } from "./tabular-profile.mjs";
+import { currentProfile } from "../public/profile-evidence-v1.mjs";
+import { binaryHeader, invalidTabularProfile, malformedTabularProfile } from "./tabular-profile.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url)),pub=path.resolve(__dirname,"../public");
 
@@ -36,7 +37,7 @@ export function loadColumns(files){
     for(const line of fs.readFileSync(file,"utf8").split("\n")){
       if(!line.trim())continue;let r;try{r=JSON.parse(line)}catch{continue}
       if(r?.url&&invalidTabularProfile(r)){byUrl.delete(r.url);continue}
-      const cols=r?.profile&&!r.profile.error&&r.profile.rows>0?(r.profile.columns||[]).map(c=>({name:String(c.name||"").trim(),type:c.type||""})).filter(c=>c.name).slice(0,80):[];
+      const cols=currentProfile(r?.profile)&&!r.last_error&&r.profile.rows>0?(r.profile.columns||[]).map(c=>({name:String(c.name||"").trim(),type:c.type||""})).filter(c=>c.name).slice(0,80):[];
       if(r?.url&&cols.length)byUrl.set(r.url,cols);
     }
   }
@@ -53,6 +54,7 @@ export function loadFormatEvidence(files){
       let r;try{r=JSON.parse(line)}catch{continue}
       const at=r?.checkedAt;if(!r?.url||!Number.isFinite(Date.parse(at)))continue;
       let mismatch=null;
+      if(malformedTabularProfile(r))continue; // a rejected CSV dialect is not evidence of a different file format
       if(invalidTabularProfile(r))mismatch=true;
       else if(r.full){
         if(!r.error&&!r.last_error&&r.profile&&!r.profile.error)mismatch=false;

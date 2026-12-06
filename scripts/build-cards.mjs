@@ -3,6 +3,7 @@
 // Writes public/cards/<shard>.json ({id: card}, sharded like the MCP id index) and public/cards/summary.json. The previous probe,
 // when present, gives schema drift ("columns changed since ..."). Whole-file profiles from scripts/full-check.mjs, when present,
 // replace the probe's first-256-KiB profile of the same file. A no-op without either file, so local builds keep working.
+import { PROFILE_VERSION, currentProfile, sameProfileVersion, historicalCard } from "../public/profile-evidence-v1.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,11 +54,12 @@ export function buildCards(records,current,previous,{now=new Date().toISOString(
     const best=pickTabularDistribution({distributions:dists});
     const d=[best,...dists].find(x=>x&&current.has(x.url));if(!d)continue;
     const p=current.get(d.url),prev=previous.get(d.url);
-    const prevCard=prev?buildCard(rec,prev.profile,{now:prev.checkedAt||now,file:{}}):null;
+    const prevCard=prev?.profile&&currentProfile(p.profile)&&sameProfileVersion(p.profile,prev.profile)?buildCard(rec,prev.profile,{now:prev.checkedAt||now,file:{}}):null;
     const card=buildCard(rec,p.profile,{previous:prevCard,now:p.checkedAt||now,
       file:{url:d.url,format:d.format||p.fmt,bytesRead:p.bytes,totalBytes:p.total,lastModified:p.lastModified,etag:p.etag,sha256:p.sha256,headerCheck:p.header_check,change:p.change||null,
         ...(p.content_since?{content:{since:p.content_since,changedAt:p.content_changed_at,changedAfter:p.changed_after,observedSince:p.observed_since,lastModifiedUsable:p.header_check?.last_modified_usable,rowOrderUnstable:!!p.row_order_unstable}}:{})}});
-    cards.set(rec.id,card);
+    const published=currentProfile(p.profile)?{...card,validation:{status:p.last_error?"validated_historical_read":"validated",profile_version:PROFILE_VERSION,...(p.last_error?{last_attempt:p.last_attempt,last_error:p.last_error,note:"The latest attempt failed; this profile describes the earlier successful read."}:{})}}:historicalCard(card);
+    cards.set(rec.id,published);
   }
   return cards;
 }
@@ -77,7 +79,10 @@ export function headerSummary(cards){
 export function backfillDocs(docs,cards){
   let n=0;
   for(const d of docs){
-    const c=d&&cards.get(d.id);if(!c)continue;
+    if(!d)continue;
+    // Clear earlier derived values before recomputing from validated evidence.
+    delete d.dg;delete d.ld;delete d.fy;if(d.ym){delete d.y;delete d.ym;}
+    const c=cards.get(d.id);if(!c||!currentProfile(c.file)||c.validation?.status==="validated_historical_read")continue;
     // search results carry what we verified: how many publisher statements the file contradicts, and the newest date in it
     if(c.disagreements?.length)d.dg=c.disagreements.length;else delete d.dg;
     if(c.file?.rows_exact&&c.coverage?.time?.to)d.ld=String(c.coverage.time.to).slice(0,10);
@@ -104,13 +109,21 @@ function backfillIndex(cards){
 
 /** Whole-file profiles win over the probe's partial read of the same URL. */
 export function mergeFull(probe,full){
-  const out=new Map(probe);
-  for(const [url,r] of full)if(invalidTabularProfile(r))out.delete(url);else if(r.profile?.rows_exact)out.set(url,r);
+  const out=new Map([...probe].filter(([,r])=>!invalidTabularProfile(r)));
+  for(const [url,r] of full){
+    const p=probe.get(url),pt=Date.parse(p?.checkedAt||0),ft=Date.parse(r.last_attempt||r.checkedAt||0);
+    if(invalidTabularProfile(r)){if(!p||invalidTabularProfile(p)||!currentProfile(p.profile)||!(pt>ft))out.delete(url);continue}
+    if(invalidTabularProfile(p)&&!(ft>pt)){out.delete(url);continue}
+    if(!r.profile?.rows_exact)continue;
+    // A validated prefix is better evidence than an old-parser exact claim.
+    if(currentProfile(p?.profile)&&!currentProfile(r.profile))continue;
+    out.set(url,r);
+  }
   return out;
 }
 
 function main(){
-  const full=loadProfiles(fullFile,{includeRejected:true}),current=mergeFull(loadProfiles(probeFile),full);
+  const full=loadProfiles(fullFile,{includeRejected:true}),current=mergeFull(loadProfiles(probeFile,{includeRejected:true}),full);
   if(!current.size){console.log("[cards] no column profiles in "+probeFile+" or "+fullFile+"; nothing to build");return}
   const records=loadRecords(),cards=buildCards(records,current,loadProfiles(prevFile));
   fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
@@ -121,7 +134,7 @@ function main(){
   const keyKinds={};for(const c of all)for(const k of c.coverage.keys)keyKinds[k.kind]=(keyKinds[k.kind]||0)+1;
   const summary={built:new Date().toISOString().slice(0,10),cards:all.length,
     freshness:{current:count(c=>c.freshness.status==="current"),overdue:count(c=>c.freshness.status==="overdue"),unknown:count(c=>c.freshness.status==="unknown")},
-    whole_file:count(c=>c.file.rows_exact),with_duplicate_rows:count(c=>c.quality.duplicate_rows>0),with_suspect_values:count(c=>c.quality.suspect_values?.length>0),
+    whole_file:count(c=>c.file.rows_exact||c.file.historical_rows_exact),verified_whole_file:count(c=>c.file.rows_exact&&c.validation?.status==="validated"),historical_whole_file:count(c=>c.file.historical_rows_exact||c.file.rows_exact&&c.validation?.status==="validated_historical_read"),profile_validation:{required_version:PROFILE_VERSION,validated:count(c=>c.validation?.status==="validated"),validated_historical_read:count(c=>c.validation?.status==="validated_historical_read"),historical_unvalidated:count(c=>c.validation?.status==="historical_unvalidated")},with_duplicate_rows:count(c=>c.quality.duplicate_rows>0),with_suspect_values:count(c=>c.quality.suspect_values?.length>0),
     // how far the change dates publishers state can be trusted, from whole-file checks
     change_headers:headerSummary(all.filter(c=>c.file.headers)),
     catalogue_date_not_in_file:count(c=>c.freshness.metadata_date_not_reflected_in_file),
