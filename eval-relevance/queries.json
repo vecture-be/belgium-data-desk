@@ -606,5 +606,29 @@
     "required_top1": "Sales of real estate by district",
     "required_id": "national:NodeID674",
     "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "population density by municipality 2026",
+    "covers_year": 2026,
+    "expect": "Population density by municipality",
+    "best": "Population density by municipality",
+    "required_top1": "Population density by municipality",
+    "required_id": "curated:statbel-population-density-municipality"
+  },
+  {
+    "q": "bevolkingsdichtheid per gemeente 2026",
+    "covers_year": 2026,
+    "expect": "Population density by municipality",
+    "best": "Population density by municipality",
+    "required_top1": "Population density by municipality",
+    "required_id": "curated:statbel-population-density-municipality"
+  },
+  {
+    "q": "densité de population par commune 2026",
+    "covers_year": 2026,
+    "expect": "Population density by municipality",
+    "best": "Population density by municipality",
+    "required_top1": "Population density by municipality",
+    "required_id": "curated:statbel-population-density-municipality"
   }
 ]
