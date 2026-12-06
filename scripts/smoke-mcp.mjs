@@ -36,6 +36,7 @@ const CALLS=[
   ["historical_statistics",{dataset:"inland_navigation",year_from:2006,year_to:2006,scope:"total",metric:"goods_1000_t"}],
   ["query_structured_dataset",{dataset_id:"national:NodeID674",edition:"compare",scope:"houses",area:"44000",year_from:2018,year_to:2018,period:"Q1"}],
   ["bankruptcy_statistics",{month_from:"2026-10",month_to:"2026-10"}],
+  ["vat_enterprise_statistics",{year:2025,nace_vintage:2025,geography:"flanders",nace_section:"F"}],
   ["heritage_at_location",{address:"Markt 1, 8000 Brugge"}],
   ["zoning_at_location",{address:"Tiensesteenweg 150, 3001 Leuven"}],
   ["subsurface_at_location",{address:"Grote Markt 1, 3000 Leuven"}],
@@ -64,7 +65,7 @@ for(let [name,args] of CALLS){
   const call=a=>callThroughRollout(()=>rpc("tools/call",{name,arguments:a}),name,names);
   const r=name==="preview_dataset"?await callPreviewWithFallback(id=>call({id,rows:3}),previewIds,{log:m=>{warned++;console.log(m)}}):await call(args);
   const res=r.body?.result,text=res?.content?.[0]?.text||"";let parsed=null;try{parsed=JSON.parse(text)}catch{}
-  const invalid=!parsed||typeof parsed!=="object"||(name==="historical_statistics"&&parsed?.rows?.[0]?.value!==166447)||(name==="bankruptcy_statistics"&&(parsed?.rows?.[0]?.bankruptcies!==1130||parsed?.rows?.[0]?.workers_total!==2847))||(name==="query_structured_dataset"&&(parsed?.rows?.[0]?.status!=="zip_only"||parsed?.rows?.[0]?.zip!==939))||(name==="preview_dataset"&&(!parsed?.rows?.length||!parsed?.columns?.length))||(name==="contact_publisher"&&(parsed?.sent!==false||!parsed?.draft?.body))||(name==="real_estate_prices"&&!parsed?.places?.length);
+  const invalid=!parsed||typeof parsed!=="object"||(name==="vat_enterprise_statistics"&&(parsed?.rows?.[0]?.active!==101665||parsed?.rows?.[0]?.registrations!==9980||parsed?.rows?.[0]?.deregistrations!==9290))||(name==="historical_statistics"&&parsed?.rows?.[0]?.value!==166447)||(name==="bankruptcy_statistics"&&(parsed?.rows?.[0]?.bankruptcies!==1130||parsed?.rows?.[0]?.workers_total!==2847))||(name==="query_structured_dataset"&&(parsed?.rows?.[0]?.status!=="zip_only"||parsed?.rows?.[0]?.zip!==939))||(name==="preview_dataset"&&(!parsed?.rows?.length||!parsed?.columns?.length))||(name==="contact_publisher"&&(parsed?.sent!==false||!parsed?.draft?.body))||(name==="real_estate_prices"&&!parsed?.places?.length);
   const err=r.status!==200||r.body?.error||res?.isError||parsed?.error||invalid;
   if(name==="search_datasets"){const items=parsed?.results||parsed?.items||[];datasetId=items[0]?.id}
   if(name==="search"){fetchId=parsed?.results?.[0]?.id}
