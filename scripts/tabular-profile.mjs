@@ -85,9 +85,15 @@ export function detectDelimiter(text,{url="",format=""}={}){
   const line=firstLogicalLine(String(text||"")),candidates=[",",";","\t","|"].map(x=>[x,countOutsideQuotes(line,x)]);
   candidates.sort((a,b)=>b[1]-a[1]);return candidates[0][1]>0?candidates[0][0]:",";
 }
+// Reserve real names before allocating synthetic names, so a,a,a_2
+// cannot produce two a_2 keys. Preserve the original header for evidence.
 function uniqueHeaders(raw){
-  const seen=new Map;
-  return raw.map((v,i)=>{const base=clean(v)||"column_"+(i+1),n=(seen.get(base)||0)+1;seen.set(base,n);return n===1?base:base+"_"+n});
+  const bases=raw.map((v,i)=>clean(v)||"column_"+(i+1)),reserved=new Set(bases),used=new Set();
+  return bases.map(base=>{
+    let name=base,n=2;
+    if(used.has(name)){do{name=base+"_"+n++}while(used.has(name)||reserved.has(name))}
+    used.add(name);return name;
+  });
 }
 function valueType(v){
   const s=clean(v);if(!s)return null;
@@ -107,49 +113,58 @@ function mergeType(a,b){
 // push(text) may be called with consecutive pieces of a file (a streamed download); finish() ends the last row.
 export function createDelimitedAccumulator(delimiter,options){return accumulator(delimiter,options)}
 function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,onRow=null}={}){
-  let cell="",row=[],quoted=false,pendingQuote=false,headers=null,rowCount=0,nonEmptyRows=0;
+  let cell="",row=[],state="start",skipLF=false,headers=null,rawHeaders=null,rowCount=0,nonEmptyRows=0,malformed=0,widthErrors=0,quoteErrors=0,recordBad=false,recordStarted=false,partialTail=false;
   const samples=[],types=[];
+  const badQuote=()=>{recordBad=true;quoteErrors++};
   const finishRow=()=>{
-    const values=[...row,cell];row=[];cell="";
-    if(!values.some(v=>clean(v)))return;
+    const values=[...row,cell],blank=!recordStarted&&!values.some(v=>clean(v));
+    row=[];cell="";state="start";recordStarted=false;
+    const bad=recordBad;recordBad=false;
+    if(blank&&!bad)return;
     nonEmptyRows++;
-    if(!headers){headers=uniqueHeaders(values);return}
+    if(bad){malformed++;return}
+    if(!headers){
+      // A malformed first nonblank record is not a license to promote a
+      // later data record to the header.
+      if(malformed){malformed++;return}
+      rawHeaders=values;headers=uniqueHeaders(values);return;
+    }
+    if(values.length!==headers.length){malformed++;widthErrors++;return}
     rowCount++;
     if(onRow)onRow(values,headers);
     if(rowCount<=inferRows)values.forEach((v,i)=>types[i]=mergeType(types[i],valueType(v)));
-    if(samples.length<sampleRows){
-      const o={};headers.forEach((h,i)=>o[h]=values[i]??"");samples.push(o);
-    }
+    if(samples.length<sampleRows)samples.push(Object.fromEntries(headers.map((h,i)=>[h,values[i]])));
   };
   const push=text=>{
-    let i=0;
-    if(pendingQuote){
-      if(text[0]==='"'){cell+='"';quoted=true;i=1}else quoted=false;
-      pendingQuote=false;
-    }
-    for(;i<text.length;i++){
+    for(let i=0;i<text.length;i++){
       const ch=text[i];
-      if(quoted){
-        if(ch==='"'){
-          if(i+1<text.length&&text[i+1]==='"'){cell+='"';i++}
-          else if(i===text.length-1)pendingQuote=true;
-          else quoted=false;
-        }else cell+=ch;
-      }else if(ch==='"')quoted=true;
-      else if(ch===delimiter){row.push(cell);cell=""}
-      else if(ch==="\n")finishRow();
-      else if(ch!=="\r")cell+=ch;
+      if(skipLF){skipLF=false;if(ch==="\n")continue}
+      if(state==="quoted"){
+        if(ch==='"')state="afterQuote";else cell+=ch;
+        continue;
+      }
+      if(state==="afterQuote"&&ch==='"'){cell+='"';state="quoted";continue}
+      if(ch===delimiter){row.push(cell);cell="";state="start";recordStarted=true;continue}
+      if(ch==="\r"||ch==="\n"){finishRow();if(ch==="\r")skipLF=true;continue}
+      if(state==="afterQuote"){badQuote();state="plain";cell+=ch;continue}
+      if(ch==='"'&&state==="start"){state="quoted";recordStarted=true;continue}
+      if(ch==='"')badQuote();
+      cell+=ch;state="plain";
     }
   };
-  const finish=()=>{
-    if(pendingQuote){pendingQuote=false;quoted=false}
-    if(cell||row.length)finishRow();
-    return{headers:headers||[],rowCount,samples,types:(headers||[]).map((_,i)=>types[i]||"string"),nonEmptyRows};
+  const finish=({complete=true}={})=>{
+    if(cell||row.length||recordStarted||state!=="start"){
+      if(!complete){partialTail=true}
+      else if(state==="quoted"){badQuote();malformed++}
+      else finishRow();
+    }
+    return{headers:headers||[],originalHeaders:rawHeaders||[],rowCount,samples,types:(headers||[]).map((_,i)=>types[i]||"string"),nonEmptyRows,
+      malformedRows:malformed,widthErrors,quoteErrors,partialTail};
   };
   return{push,finish};
 }
-export function parseDelimitedText(text,{delimiter=detectDelimiter(text),sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,onRow=null}={}){
-  const a=accumulator(delimiter,{sampleRows,inferRows,onRow});a.push(String(text||""));return{delimiter,...a.finish()};
+export function parseDelimitedText(text,{delimiter=detectDelimiter(text),sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,onRow=null,complete=true}={}){
+  const a=accumulator(delimiter,{sampleRows,inferRows,onRow});a.push(String(text||""));return{delimiter,...a.finish({complete})};
 }
 function delimiterLabel(d){return d==="\t"?"tab":d===";"?"semicolon":d==="|"?"pipe":"comma"}
 
@@ -161,6 +176,7 @@ export async function profileDelimitedDistribution(distribution,{
   try{
     const r=await fetchSafe(u.href,{fetchImpl,signal:controller.signal,headers:{"user-agent":userAgent,accept:"text/csv,text/tab-separated-values,text/plain;q=0.9,*/*;q=0.2"}});
     if(!r.ok)throw new Error("HTTP "+r.status);
+    if(r.status!==200){await r.body?.cancel().catch(()=>{});throw new Error("unexpected partial HTTP response to full-file request");}
     if(!r.body)throw new Error("response has no body");
     const contentType=r.headers?.get?.("content-type")||"",contentLength=Number(r.headers?.get?.("content-length"))||null;
     const reader=r.body.getReader();let first=true,decoder=null,enc="utf-8",skip=0,delim=null,a=null,bytesRead=0,truncated=false;
@@ -174,14 +190,17 @@ export async function profileDelimitedDistribution(distribution,{
         const kind=binaryPayloadKind(chunk);if(kind){await reader.cancel().catch(()=>{});throw new Error("non-delimited payload: "+kind)}
         first=false;const e=encodingFor(chunk);enc=e.encoding;skip=e.skip;decoder=new TextDecoder(enc);chunk=chunk.slice(skip);
         const initial=decoder.decode(chunk,{stream:true});
-        if(/^\s*<(?:!doctype|html)\b/i.test(initial)&&!/csv|tab-separated|text\/plain/i.test(contentType))throw new Error("distribution returned HTML instead of a tabular file");
+        if(/^\s*<(?:!doctype|html)\b/i.test(initial))throw new Error("distribution returned HTML instead of a tabular file");
         delim=detectDelimiter(initial,{url:u.href,format:distribution?.format||""});a=accumulator(delim,{sampleRows,inferRows});a.push(initial);
       }else a.push(decoder.decode(chunk,{stream:true}));
       if(truncated){await reader.cancel().catch(()=>{});break}
     }
     if(first)throw new Error("empty response");
     a.push(decoder.decode());
-    const parsed=a.finish(),exact=!truncated;
+    const identity=!r.headers.get("content-encoding")||r.headers.get("content-encoding")==="identity";
+    if(!truncated&&identity&&contentLength!==null&&bytesRead!==contentLength)throw new Error("incomplete HTTP body");
+    const parsed=a.finish({complete:!truncated}),exact=!truncated;
+    if(parsed.malformedRows||!parsed.headers.length)throw new Error("malformed delimited records: "+parsed.malformedRows+" invalid records; no exact profile");
     const fields=parsed.headers.map((name,i)=>({name,label:name,type:parsed.types[i]||"string",description:"Observed from downloaded file header; type inferred from sampled values."}));
     return{
       status:"ok",version:TABULAR_PROFILE_VERSION,sourceUrl:u.href,profiledAt:new Date().toISOString(),
