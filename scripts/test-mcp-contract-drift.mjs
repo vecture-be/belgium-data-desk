@@ -1,5 +1,7 @@
 // Offline unit tests for tool-definition drift and the MCP server's own tools/list.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { MCP_VERSION } from "../mcp-server.mjs";
 import { canonical, compareTools, digest, manifest, sourceToolsList, checkReleaseVersion, liveServerVersion } from "./mcp-contract-drift.mjs";
 
 const tool = (name, description="original") => ({
@@ -38,6 +40,14 @@ const mockInitialize = async (url, options) => {
 assert.equal(await liveServerVersion("https://example.test",mockInitialize),"0.5.1");
 await assert.rejects(()=>liveServerVersion("https://example.test",async()=>Response.json({id:1,result:{}})),/serverInfo.version/);
 const declared = await sourceToolsList();
-assert.ok(declared.length >= 18,"actual MCP server exposes the current tool definitions");
-assert.ok(declared.some(t=>t.name==="belgian_statistics"));
+const lock=JSON.parse(readFileSync(new URL("../mcp-public-contract.lock.json",import.meta.url),"utf8"));
+const server=JSON.parse(readFileSync(new URL("../server.json",import.meta.url),"utf8"));
+assert.equal(declared.length,lock.count,"Public tool count is frozen; explicit owner approval required");
+assert.deepEqual(declared.map(t=>t.name).sort(),[...lock.names].sort(),"Public tool names are frozen");
+assert.equal(digest(declared),lock.sha256,"Public tool declaration drift: do not update the lock without owner approval and marketplace review");
+assert.equal(server.name,lock.server_name,"Registry identity is frozen");
+assert.deepEqual(server.remotes.map(r=>r.url),[lock.endpoint],"Public MCP endpoint is frozen");
+assert.equal(server.version,lock.baseline_version,"Public version changes require an owner-approved release");
+assert.equal(MCP_VERSION,lock.baseline_version,"Runtime version must match the locked release");
+console.log("Public MCP contract lock verified: "+lock.count+" tools, "+lock.sha256);
 console.log("MCP contract-drift tests passed (" + declared.length + " tools)");

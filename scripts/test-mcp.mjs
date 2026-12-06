@@ -422,6 +422,11 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   }
   const pinItems=[
     ...vatAssets,vatRegional,
+    {"id":"harvest:dov:series:g3dv2","title":"G3Dv2 – Geologisch 3D-model van de Vlaamse ondergrond, versie 2","provider":"Databank Ondergrond Vlaanderen (DOV)","dataKind":"dataset","topic":"geology","tier":"download","distributions":[]},
+    {"id":"harvest:dov:series:g3dv3","title":"G3Dv3 – Geologisch 3D-model van de Vlaamse ondergrond, versie 3","provider":"Databank Ondergrond Vlaanderen (DOV)","dataKind":"dataset","topic":"geology","tier":"download","distributions":[]},
+    {"id":"harvest:dov:series:g3dv3_1","title":"G3Dv3.1 – Geologisch 3D-model van de Vlaamse ondergrond, versie 3.1","provider":"Databank Ondergrond Vlaanderen (DOV)","dataKind":"dataset","topic":"geology","tier":"download","distributions":[]},
+    {"id":"harvest:dov:series:h3d","title":"H3Dv2 – Hydrogeologisch 3D-model van de Vlaamse ondergrond, versie 2","provider":"Databank Ondergrond Vlaanderen (DOV)","dataKind":"dataset","topic":"geology","tier":"download","distributions":[]},
+    {"id":"harvest:dov:series:h3dv2_1","title":"H3Dv2.1 – Hydrogeologisch 3D-model van de Vlaamse ondergrond, versie 2.1","provider":"Databank Ondergrond Vlaanderen (DOV)","dataKind":"dataset","topic":"geology","tier":"download","distributions":[]},
     {id:"national:NodeID2796",title:"Datalab - Maandevolutie van de btw-plichtige ondernemingen volgens NACE",provider:"Statbel",dataKind:"dataset",topic:"economy",temporal:{start:"2019-01-01",end:"2020-12-31"},tier:"download",distributions:[]},
     {id:"national:NodeID6890",title:"Maandevolutie van de btw-plichtige ondernemingen volgens NACE 2025",provider:"Statbel",dataKind:"dataset",topic:"economy",temporal:{start:"2025-01-01",end:"2026-12-31"},tier:"download",distributions:[]},
     {id:"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e",title:"Statistics on the number of VAT units (monthly)",provider:"Statbel",dataKind:"dataset",topic:"economy",tier:"download",distributions:[]},
@@ -440,8 +445,36 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
   const call=mcpCall(dirEnv(pdir));
+  for(const [query,id] of [
+    ["geologisch 3D model Vlaanderen","g3dv3_1"],["geological 3D model Flanders","g3dv3_1"],["modèle géologique 3D Flandre","g3dv3_1"],
+    ["hydrogeologisch 3D model Vlaanderen","h3dv2_1"],["hydrogeological 3D model Flanders","h3dv2_1"],["modèle hydrogéologique 3D Flandre","h3dv2_1"]]){
+    const res=(await call("search_datasets",{query,limit:1})).structuredContent;
+    assert.equal(res.results[0]?.id,"harvest:dov:series:"+id,query);
+    assert.equal(res.results[0].authoritative_source,true);
+    assert.equal(res.related_tool,undefined);
+    assert.match(res.guidance.caveat,/regional/);
+  }
+  for(const [query,id] of [["G3Dv2","g3dv2"],["G3Dv3","g3dv3"],["G3Dv3.1","g3dv3_1"],["H3Dv2","h3d"],["H3Dv2.1","h3dv2_1"]]){
+    const res=(await call("search_datasets",{query})).structuredContent;
+    assert.equal(res.results.length,1,query);
+    assert.equal(res.results[0].id,"harvest:dov:series:"+id,query);
+    assert.equal(res.results[0].match_basis,"exact_model_version");
+  }
+  const unknownModel=(await call("search_datasets",{query:"G3Dv9.1"})).structuredContent;
+  assert.deepEqual(unknownModel.results,[]);
+  assert.match(unknownModel.lookup_note,/other versions are not substitutes/);
+  for(const args of [{topic:"population"},{scope:"maps"},{covers_year:2025}]){
+    const res=(await call("search_datasets",{query:"G3Dv3.1",...args})).structuredContent;
+    assert.deepEqual(res.results,[]);
+    assert.equal(res.excluded_exact_record.id,"harvest:dov:series:g3dv3_1");
+  }
+  for(const query of ["geologisch 3D model Vlaanderen klei","geological 3D model Flanders Dinantian","geological hydrogeological 3D model Flanders","geological 3D model Flanders G3Dv3"]){
+    const res=(await call("search_datasets",{query})).structuredContent;
+    assert.ok(!res.results.some(r=>r.authoritative_source&&r.id.startsWith("harvest:dov:series:")),query);
+  }
+
   for(const query of ["unemployment rate by municipality Belgium","werkloosheidsgraad per gemeente","taux de chômage par commune"]){
     const res=(await call("search_datasets",{query,limit:5})).structuredContent;
     assert.equal(res.results[0].id,LOCAL_RATE_ID,query);
