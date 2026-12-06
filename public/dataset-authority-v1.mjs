@@ -54,7 +54,7 @@ export const AUTHORITIES=[
   {
     need:"population counts",
     when:[["population","bevolking","inwoners","habitants","inhabitants","residents","demografie","demographie","demography"]],
-    unless:["density","densite","dichtheid","bevolkingsdichtheid"],
+    unlessExact:["density","densities","densite","densites","dichtheid","bevolkingsdichtheid","bevolkingsdichtheden"],
     ids:["curated:statbel-pop-residence-2026","curated:statbel-pop-sector-2025-new","curated:statbel-refnis-2025"],
     why:"Statbel, the Belgian statistical office, publishes the official population on 1 January from the National Register, by municipality and statistical sector.",
     caveat:"Several municipalities merged on 1 January 2025; join on REFNIS (NIS) codes from the code table rather than on names, and check which boundary year a file uses."
@@ -144,7 +144,8 @@ export const AUTHORITIES=[
   {
     need:"municipality codes and boundaries",
     when:[["refnis","nis","niscode","ins","boundaries","boundary","grenzen","limites","sector","sectors","sectoren","secteurs","territorial"]],
-    unless:["bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements","density","densite","dichtheid","bevolkingsdichtheid"],
+    unless:["bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements"],
+    unlessExact:["density","densities","densite","densites","dichtheid","bevolkingsdichtheid","bevolkingsdichtheden"],
     ids:["curated:statbel-refnis-2025","curated:statbel-sector-geom-2026","curated:ngi-territorial-divisions"],
     why:"Statbel maintains the REFNIS (NIS/INS) codes and statistical sectors; the National Geographic Institute publishes the official administrative boundaries.",
     caveat:"Municipal mergers on 1 January 2025 changed codes and boundaries; data published before then uses the old codes."
@@ -234,7 +235,9 @@ function authorityWords(queryWords){
   return [...new Set(queryWords.map(norm).filter(w=>w.length>=2).flatMap(w=>{
     if(/^(?:werkloosheidsgraad|werkloosheidspercentage)(?:en)?$/.test(w))return [w,"werkloosheid","graad"];
     if(/^(?:faillissementsgraad|faillissementspercentage)(?:en)?$/.test(w))return [w,"faillissementen","graad"];
-    if(/^bevolkingsdichtheid(?:en)?$/.test(w))return [w,"bevolking","dichtheid"];
+    if(/^bevolkingsdichthe(?:id|den)$/.test(w))return [w,"bevolking","dichtheid"];
+    if(w==="densities")return [w,"density"];
+    if(w==="densites")return [w,"densite"];
     return [w];
   }))];
 }
@@ -249,7 +252,8 @@ export function authoritiesFor(queryWords,{max=1}={}){
   const words=authorityWords(queryWords);
   const out=[];
   for(const a of AUTHORITIES){
-    if((a.unless||[]).some(u=>words.some(w=>close(w,u))))continue;
+    // Exact semantic exclusions must not exclude the shorter parent concept (bevolking).
+    if((a.unlessExact||[]).some(u=>words.includes(u))||(a.unless||[]).some(u=>words.some(w=>close(w,u))))continue;
     const used=new Set();let ok=true;
     for(const group of a.when){
       const w=words.find(x=>!used.has(x)&&group.some(g=>!g.includes(" ")&&(a.completeTerms?(x===g||(g.length>=5&&x.startsWith(g))):close(x,g))));
