@@ -283,12 +283,13 @@ const close=(a,b)=>a===b||(a.length>=5&&b.length>=5&&(a.startsWith(b)||b.startsW
 // Distinguish an aggregate statistical population from a VAT identifier lookup.
 // Only exact reviewed terms are used here; symmetric prefixes would make
 // "VAT number" indistinguishable from "number of VAT-registered enterprises".
-export function vatStatisticsIntent(queryWords){
+export function vatStatisticsIntent(queryWords,{referenceYear=null}={}){
   const words=queryWords.map(norm),has=(...terms)=>terms.some(t=>words.includes(t));
   const compound=has("btwplichtig","btwplichtige","btwplichtigen","btw-plichtig","btw-plichtige","btw-plichtigen");
   const vat=compound||has("vat","btw","tva");
-  const entity=has("enterprise","enterprises","company","companies","onderneming","ondernemingen","ondernemers","entreprise","entreprises","units","unites","eenheden","assujettis","btwplichtigen","btw-plichtigen");
-  const subject=compound||has("registered","subject","plichtig","plichtige","plichtigen","assujetti","assujettie","assujettis","assujetties");
+  const vatUnit=has("unit","units","unite","unites","eenheid","eenheden","plichtigen","assujettis","assujetties");
+  const entity=compound||vatUnit||has("enterprise","enterprises","company","companies","onderneming","ondernemingen","ondernemers","entreprise","entreprises");
+  const subject=compound||vatUnit||has("registered","subject","plichtig","plichtige","plichtigen","assujetti","assujettie","assujettis","assujetties");
   if(!vat||!entity||!subject)return null;
   const joined=words.join(" ");
   if(/\b(?:vat|btw|tva|enterprise|company|registration|ondernemings|onderneming|entreprise) (?:number|numbers|nummer|nummers|numero|numeros)\b/.test(joined)||
@@ -307,7 +308,8 @@ export function vatStatisticsIntent(queryWords){
   const legal=has("legal","rechtsvorm","rechtsvormen","juridique","juridiques");
   const employer=has("employer","employment","werknemersklasse","werkgeversklasse","taille","employeur","employeurs","effectif","effectifs");
   const unsupported=years.size>1||[...classifications].some(n=>![2008,2025].includes(n))||(monthly&&classifications.size>1);
-  const kind=unsupported?"vatseriesintent":early?"vatmonthlyearlyintent":monthly?(classification===2008||(!year&&classification!==2025)?"vatmonthlyintent":"vatmonthlynewintent"):
+  const requestedYear=year??referenceYear;
+  const kind=unsupported?"vatseriesintent":early?"vatmonthlyearlyintent":monthly?(classification===2008||(!requestedYear&&classification!==2025)?"vatmonthlyintent":"vatmonthlynewintent"):
     legal&&!employer?"vatannuallegalintent":employer&&!legal?"vatannualemployerintent":"vatannualintent";
   return {kind,year,classification,monthly,unsupported};
 }
