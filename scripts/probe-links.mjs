@@ -99,18 +99,24 @@ export async function probe(w,{fetchImpl=fetch,timeoutMs=20000}={}){
   const want=w.fmt==="CSV"||w.fmt==="TSV"?PROFILE_BYTES:w.fmt==="LDES"?128*1024:SNIFF_BYTES;
   try{
     const res=await fetchImpl(w.probeUrl||w.url,{headers:{range:"bytes=0-"+(want-1),"user-agent":UA,accept:w.fmt==="LDES"?LDES_ACCEPT:"*/*"},redirect:"follow",signal:AbortSignal.timeout(timeoutMs)});
-    r.status=res.status;r.finalHost=new URL(res.url).host;
+    r.status=res.status;r.finalHost=new URL(res.url||w.probeUrl||w.url).host;
     r.ct=(res.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
-    const cr=res.headers.get("content-range"),cl=res.headers.get("content-length");
-    r.total=cr?Number(cr.split("/")[1])||null:(res.status===200&&cl?Number(cl):null);
+    const cr=res.headers.get("content-range"),cl=res.headers.get("content-length"),identity=!res.headers.get("content-encoding")||res.headers.get("content-encoding")==="identity";
+    const m=/^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(cr||""),rangeLength=m?Number(m[2])+1:null,rangeTotal=m&&m[3]!=="*"?Number(m[3]):null;
+    const validRange=!!m&&identity&&Number(m[1])===0&&Number.isSafeInteger(rangeLength)&&rangeLength>0&&(rangeTotal===null||Number.isSafeInteger(rangeTotal)&&rangeTotal>=rangeLength)&&(!cl||Number(cl)===rangeLength);
+    r.total=res.status===206&&validRange?rangeTotal:res.status===200&&identity&&cl?Number(cl):null;
     r.range=res.status===206;r.lastModified=res.headers.get("last-modified")||null;r.cors=res.headers.get("access-control-allow-origin")||null;
     if(!res.ok){
       try{await res.body?.cancel()}catch{}
       r.ms=Date.now()-t0;r.checkedAt=new Date().toISOString();
       return r;
     }
-    const reader=res.body.getReader(),chunks=[];let n=0;
-    while(n<want){const {done,value}=await reader.read();if(done)break;chunks.push(value);n+=value.length}
+    if(res.status===206&&!validRange){await res.body?.cancel().catch(()=>{});r.error="unverified initial Content-Range";r.ms=Date.now()-t0;r.checkedAt=new Date().toISOString();return r}
+    const reader=res.body.getReader(),chunks=[];let n=0,eof=false;
+    while(n<=want){const {done,value}=await reader.read();if(done){eof=true;break}const keep=Math.min(want-n,value.length);if(keep>0)chunks.push(value.subarray(0,keep));n+=value.length;if(n>want)break}
+    const expected=res.status===206?rangeLength:r.total;
+    if(expected!==null&&expected!==undefined&&(n>expected||eof&&n!==expected)){await reader.cancel().catch(()=>{});r.error="incomplete or inconsistent HTTP body";r.ms=Date.now()-t0;r.checkedAt=new Date().toISOString();return r}
+    r.complete=eof&&(res.status===200||res.status===206&&rangeTotal!==null&&rangeLength===rangeTotal);
     try{await reader.cancel()}catch{}
     const buf=Buffer.concat(chunks.map(c=>Buffer.from(c))).subarray(0,want);r.bytes=buf.length;r.sniff=sniff(buf);
     // an LDES endpoint answers with a stream description: LDES or TREE vocabulary (https://w3id.org/ldes, https://w3id.org/tree)
@@ -127,7 +133,7 @@ function profileFile(buf,r,w){
   try{
     const {encoding,skip}=encodingFor(buf),text=new TextDecoder(encoding).decode(buf.subarray(skip));
     // the whole file was read when the server sent less than asked and no larger total
-    const total=r.total||(buf.length<(w.fmt==="CSV"||w.fmt==="TSV"?PROFILE_BYTES:SNIFF_BYTES)?buf.length:null);
+    const total=r.complete?buf.length:null;
     return profileColumns(text,{url:w.url,format:w.fmt,bytesRead:buf.length,totalBytes:total});
   }catch(e){return{error:String(e.message||e).slice(0,120)}}
 }
