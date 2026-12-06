@@ -119,7 +119,11 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
 }
 { // Exact source numerators, missing/duplicate months, and partial daily bands.
   const history=Array.from({length:13},(_,i)=>({datum:new Date(Date.UTC(2026,9-i,1)).toISOString().slice(0,10),sumoftel:10000,sumofreg:9005,stiptheid:90}));
-  const alterHistory=rows=>(ds,p,isExport)=>ds==="maandelijkse-stiptheid-per-stopplaats"&&!isExport&&p.select?.startsWith("datum,stiptheid")?recs(rows):null;
+  const alterHistory=rows=>(ds,p,isExport)=>{
+    if(ds!=="maandelijkse-stiptheid-per-stopplaats")return null;
+    if(isExport)return json([{ptcar_no:715,installatienaam_nederlands:"LEUVEN",installatienaam_frans:"LOUVAIN",stiptheid:90,sumoftel:10000,sumofreg:9005}]);
+    return p.select?.startsWith("datum,stiptheid")?recs(rows):null;
+  };
   const exact=await run({station:"Leuven"},{alter:alterHistory(history)});
   assert.equal(exact.rolling_12_months.on_time_trains,108060);
   assert.equal(exact.rolling_12_months.trains,120000);
@@ -128,6 +132,9 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   assert.equal(exact.yesterday.records_without_measured_arrival,20);
   assert.equal(exact.yesterday.trains_starting_here,undefined);
   assert.equal(exact.daily_evidence.complete,true);
+  const inconsistent=await run({station:"Leuven"},{alter:alterHistory(history.map((r,i)=>i===0?{...r,sumofreg:9004}:r))});
+  assert.equal(inconsistent.rolling_12_months.latest_month_reconciles,false);
+  assert.equal(inconsistent.rolling_12_months.complete,false);
   for(const rows of [history.filter((_,i)=>i!==3),history.map((r,i)=>i===3?{...r,sumofreg:null}:r),history.map((r,i)=>i===3?history[4]:r)]){
     const out=await run({station:"Leuven"},{alter:alterHistory(rows)});
     assert.equal(out.rolling_12_months.complete,false);assert.equal(out.rolling_12_months.on_time_pct,undefined);
