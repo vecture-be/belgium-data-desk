@@ -119,7 +119,7 @@ export async function realEstatePrices(client,args={},{assets}={}){
   return clean({key_facts:facts,reference_year:referenceYear,places:out,definitions:DEF,boundaries:meta.boundaries,provenance:prov});
 }
 const DEF={median_eur:"The median among transactions with valid prices: at least half are at or below it and at least half at or above it.",
-  p25_eur:"First quartile of valid sale prices.",p75_eur:"Third quartile of valid sale prices."
+  p25_eur:"First quartile of valid sale prices.",p75_eur:"Third quartile of valid sale prices.",
   sales:"Reported transactions of that type in the period (deeds of sale); includes transactions without a valid price. The valid-price denominator is not supplied.",
   price_publication:"Statbel requires at least 16 transactions with valid prices for published price quantiles; the reported count alone cannot establish publication eligibility.",
   market_scope:"Secondary market (resale); new construction is excluded. Prices exclude additional transaction fees.",
