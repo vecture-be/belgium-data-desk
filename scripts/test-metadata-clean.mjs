@@ -10,6 +10,8 @@ assert.equal(validUpdated("Invalid Date"),"");assert.equal(validUpdated("1571-01
 assert.equal(validUpdated("2024-03-01T10:00:00Z"),"2024-03-01");assert.equal(validUpdated("2024-13-01"),"");
 assert.deepEqual(cleanPeriod({start:"1974-02-15",end:"9999-01-01"}),{start:"1974-02-15",end:null,plannedEnd:"9999-01-01"},"a far-future end is a validity date");
 assert.deepEqual(cleanPeriod({start:"1771-01-01",end:"1778-12-31"}),{start:"1771-01-01",end:"1778-12-31"},"historic maps keep their period");
+assert.deepEqual(cleanPeriod(cleanPeriod({start:"1974-02-15",end:"9999-01-01"})),{start:"1974-02-15",end:null,plannedEnd:"9999-01-01"},"recleaning retains planned end");
+assert.deepEqual(cleanPeriod({start:"2015-01-01",end:null,ongoing:true}),{start:"2015-01-01",end:null,ongoing:true});
 assert.equal(cleanPeriod({start:(Y+5)+"-01-01",end:null}),null);assert.equal(cleanPeriod(null),null);
 // frequency and leaked ids
 assert.equal(cleanFrequency("b6d53d524c494e5a9b37bec45c748bf71535-3958c17a2fc054a6"),"");
@@ -52,7 +54,7 @@ const doc=toDocs({id:"national:x",title:"T",provider:"City of Namur",geoCoverage
   license:"•The custodian of the resource holds the rights of property (including the rights of reproduction) of the data, and grants a licence."},null);
 assert.equal(doc.light.l,"Publisher's own terms (see source)");assert.match(doc.detail.lt,/^•The custodian/);
 assert.equal(doc.detail.g,"Namur");assert.equal(doc.detail.fq,"");assert.equal(doc.light.u,"");assert.equal(doc.light.w,"https://walstat.iweps.be/a");
-assert.deepEqual(doc.detail.tc,{s:"2012-03-21",e:null,pe:"9999-01-01"});assert.deepEqual(doc.light.y,[2012,Y]);
+assert.deepEqual(doc.detail.tc,{s:"2012-03-21",e:null,pe:"9999-01-01"});assert.deepEqual(doc.light.y,[2012,2012]);assert.equal(doc.light.yb,"start_only");
 assert.ok(doc.detail.d.endsWith("…")&&doc.detail.d.length<=600);assert.ok(doc.light.s.endsWith("…"));
 // measured period only from a whole-file read
 const docs=[{id:"p"}];assert.equal(backfillDocs(docs,new Map([["p",{file:{rows_exact:false},coverage:{time:{from:"2026",to:"2026"}}}]])),0);
@@ -63,6 +65,10 @@ import { catalogueNameFor, curatedPeriod, inheritCuratedLicences } from "./build
 import { detectSeries } from "./curate.mjs";
 const P=a=>{const p=curatedPeriod(a);return p?(p.start||"").slice(0,4)+".."+(p.end?p.end.slice(0,4):"open"):"-"};
 assert.equal(P({time:"reference year 2026"}),"2026..2026");
+assert.equal(P({time:"from 2005 to 2024"}),"2005..2024");
+assert.equal(P({time:"from 2005 through 2024"}),"2005..2024");
+assert.equal(curatedPeriod({time:"since 2015"}).ongoing,true);
+assert.equal(curatedPeriod({time:"from 2005 to 2024"}).ongoing,undefined);
 assert.equal(P({time:"CPI since 1920; health index since 1994; monthly series"}),"1920..open","'since' is open-ended, not 1920-1994");
 assert.equal(P({time:"dataset revision metadata; page shows last revision 2013-05-14"}),"-","a revision date is not coverage");
 assert.equal(P({time:"scenario horizons around 2050 and 2100"}),"-");
