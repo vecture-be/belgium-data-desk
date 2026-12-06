@@ -110,16 +110,20 @@ async function filtersFor(client,type,T,a,applied){
     const field=type==="groundwater_wells"?"Aquifer_HCOVv2":type==="groundwater_permits"?"aquifer_HCOVv2_vergunning":null;
     if(!field)return{error:"aquifer applies to groundwater_wells and groundwater_permits."};
     // an HCOV code (A0620; A06 for the whole system) or words from the unit name ("Brussel", "Krijt"), resolved with DOV's code list
-    const s=String(a.aquifer).trim();let codes;
-    if(/^A\d{2,4}$/i.test(s))codes=[s.toUpperCase().replace(/0+$/,"")||"A"];
+    const s=String(a.aquifer).trim();let codes,matchMode;
+    // HCOV has fixed-width codes; trailing zeroes are part of the identifier.
+    // Only an explicitly abbreviated code requests descendants.
+    if(/^A\d{2,4}$/i.test(s)){codes=[s.toUpperCase()];matchMode=s.length===5?"exact_code":"code_prefix"}
     else{
       const words=s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"").split(/[^a-z0-9]+/).filter(w=>w.length>=3).slice(0,4);
       const list=await codeList(client,"HydrogeologischeStratigrafieDataCodes","AquiferHCOVv2EnumType");
       if(!list)return{error:"DOV's aquifer code list could not be read; pass an HCOV code such as A0620."};
-      codes=[...list].filter(([,n])=>{const t=n.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"");return words.length&&words.every(w=>t.includes(w))}).map(([k])=>k).slice(0,12);
+      codes=[...list].filter(([k,n])=>{if(!/^A\d{4}$/.test(k))return false;const t=n.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"");return words.length&&words.every(w=>t.includes(w))}).map(([k])=>k);
+      if(codes.length>12)return{error:"Aquifer name matches more than 12 codes; use a more specific name or an explicit HCOV prefix."};
+      matchMode="name_exact_codes";
       if(!codes.length)return{error:"No HCOV aquifer unit matches '"+s.slice(0,40)+"'. Use a code such as A0620 (Zand van Brussel) from subsurface_at_location."};
     }
-    c.push("("+codes.map(k=>`${field} LIKE '${k}%'`).join(" OR ")+")");applied.aquifer=codes.join(", ");
+    c.push("("+codes.map(k=>`${field} LIKE '${k}%'`).join(" OR ")+")");applied.aquifer=codes.join(", ");applied.aquifer_match=matchMode;
   }
   return{cql:c};
 }
