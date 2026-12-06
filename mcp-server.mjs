@@ -402,7 +402,8 @@ export async function searchDatasets(reader,args){
   const results=[...pinned.map(d=>({...summary(d),...(authority.sourceRole?{source_role:authority.sourceRole,match_basis:"authoritative_component"}:{authoritative_source:true,match_basis:"authoritative_curated"})})),...collapseCollections(scored)].slice(0,limit);
   // No callable tool provides localised municipal unemployment rates. Do not
   // send this specific intent to a national/regional LFS endpoint.
-  const suppressRelated=authority?.suppressRelatedTool||populationDensityIntent(tokenize(intentQuery,{cap:40}));
+  const densityIntent=populationDensityIntent(tokenize(intentQuery,{cap:40}));
+  const suppressRelated=authority?.suppressRelatedTool||densityIntent;
   const live=authority?.need==="localised municipal unemployment rates"||suppressRelated?null:ROUTING.find(([re])=>tokens.some(t=>re.test(t)));
   // A district-level sales lookup is not a request for modern municipal
   // median prices. Offer the reviewed transaction-count tool when the exact
@@ -442,7 +443,7 @@ export async function searchDatasets(reader,args){
   const absent=tokens.filter((t,i)=>!areaWords.has(t)&&![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
   return{query:q,scope,candidates_considered:counts.size,...(intentQuery!==q?{normalized_query:intentQuery}:{}),
-    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
+    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.sourceRole?{source_role:authority.sourceRole,measure_status:"requested_rate_not_available"}:{}),...(authority.relatedSource?{related_source:authority.relatedSource}:{}),...(authority.caveat?{caveat:authority.caveat}:{}),
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
