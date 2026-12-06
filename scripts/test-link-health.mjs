@@ -176,3 +176,18 @@ console.log("probe-links resilience tests passed");
   const full=await probe(w,{fetchImpl:async()=>new Response("a;b\n1;2",{status:200,headers:{"content-type":"text/csv"}})});
   assert.equal(full.complete,true);assert.equal(full.profile.rows,1);assert.equal(full.profile.rows_exact,true);
 }
+
+{
+  const {loadColumns,loadFormatEvidence}=await import("./apply-link-health.mjs");
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"profile-evidence-")),file=path.join(dir,"profiles.jsonl");
+  const url="https://example.org/legacy.csv",fresh="https://example.org/new.csv",bad="https://example.org/malformed.csv";
+  try{
+    fs.writeFileSync(file,[
+      {url,full:true,checkedAt:"2026-12-05T00:00:00Z",profile:{rows:5,columns:[{name:"old"}]}},
+      {url:fresh,full:true,checkedAt:"2026-12-06T00:00:00Z",profile:{profile_version:"2",rows:5,columns:[{name:"new"}]}},
+      {url:bad,full:true,checkedAt:"2026-12-06T00:00:00Z",error:"malformed delimited records: 1 invalid records; no exact profile"}
+    ].map(r=>JSON.stringify(r)).join("\n"));
+    const cols=loadColumns([file]);assert.equal(cols.has(url),false);assert.equal(cols.get(fresh)[0].name,"new");
+    assert.equal(loadFormatEvidence([file]).has(bad),false);
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+}
