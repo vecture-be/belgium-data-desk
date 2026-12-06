@@ -23,7 +23,7 @@ const quarters=(from,to)=>{const o=[];for(let t=from;t<to;t+=Q)o.push(t);return 
 const isoZ=t=>new Date(t).toISOString().replace(".000Z","+00:00");
 const hourUtc=t=>new Date(t).getUTCHours()+new Date(t).getUTCMinutes()/60;
 
-function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal"}={}){
+function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal",partialWind=false}={}){
   const calls=[];
   const fetchImpl=async url=>{
     const u=new URL(url),parts=u.pathname.split("/").filter(Boolean),ds=parts[parts.indexOf("datasets")+1],p=Object.fromEntries(u.searchParams),records=u.pathname.endsWith("/records");
@@ -55,8 +55,11 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mod
           const m=hist||t<=at("2026-11-16T14:15:00Z");
           const field=hist?"measured":"realtime";
           rows.push({datetime:isoZ(t),offshoreonshore:"Offshore",region:"Federal",gridconnectiontype:"Elia",[field]:m?(hist?200:1000):null,mostrecentforecast:1100,monitoredcapacity:2262});
-          for(const region of ["Flanders","Wallonia"])for(const gridconnectiontype of ["Elia","DSO"])
-            rows.push({datetime:isoZ(t),offshoreonshore:"Onshore",region,gridconnectiontype,[field]:m?(hist?25:200):null,mostrecentforecast:225,monitoredcapacity:932.25});
+          for(const region of ["Flanders","Wallonia"])for(const gridconnectiontype of ["Elia","DSO"]){
+            const affected=partialWind&&region==="Wallonia"&&gridconnectiontype==="DSO";
+            if(affected&&t===from+Q)continue;
+            rows.push({datetime:isoZ(t),offshoreonshore:"Onshore",region,gridconnectiontype,[field]:m&&!(affected&&t===from)?(hist?25:200):null,mostrecentforecast:225,monitoredcapacity:932.25});
+          }
         }
         return out(rows);
       }
@@ -128,6 +131,7 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   const {out,calls}=await run({date:"2026-06-21"});
   assert.deepEqual(checkAnswer(out),[]);
   assert.ok(calls.some(c=>c.ds==="ods032")&&!calls.some(c=>c.ds==="ods209"),"before 26 Oct 2026 solar history is ods032");
+  assert.equal(out.wind_component_coverage.complete_measured_quarter_hours,96);
   assert.equal(out.load.gwh,192.3);assert.equal(out.load.peak_time,"12:00");assert.equal(out.solar.gwh,40);assert.equal(out.wind.gwh,7.2);assert.equal(out.wind.offshore_gwh,4.8);
   assert.match(out.key_facts[0],/^Sunday, 21 June 2026 \(Brussels time, Elia's measurements\): consumption \(total load\) 192\.3 GWh, peak 9,000 MW at 12:00; solar 40 GWh \(peak 4,000 MW at 08:00\), wind 7\.2 GWh \(4\.8 offshore\), together 25 % of consumption\.$/);
   assert.match(out.key_facts[1],/^Over the day, Belgium was a net exporter, 1 GWh \(exporting to the Netherlands 2 GWh, importing from France 1 GWh\)\.$/);
@@ -281,5 +285,14 @@ for(const [date,hours] of [["2026-03-29",23],["2026-10-25",25]]){
   assert.equal(c.unrecognised_component_rows,1);
   assert.equal(c.components.find(x=>x.component==="Onshore|Wallonia|DSO").measured_quarter_hours,3);
   assert.equal(c.components.find(x=>x.component==="Offshore|Federal|Elia").measured_quarter_hours,4);
+}
+{ // Historical energy must never fill a missing measurement with a forecast.
+  const {out}=await run({date:"2026-06-21"},{partialWind:true});
+  assert.equal(out.wind.quarter_hours,94);assert.equal(out.wind.complete,false);
+  assert.equal(out.wind_component_coverage.complete_measured_quarter_hours,94);
+  assert.equal(out.wind_component_coverage.complete_forecast_quarter_hours,95);
+  assert.equal(out.complete,false);
+  assert.match(out.key_facts.join(" "),/wind 94\/96/);
+  assert.doesNotMatch(out.key_facts[0],/together .* % of consumption/);
 }
 console.log(JSON.stringify({ok:true,tests:"electricity_grid: Brussels days, now, flows, imbalance, mix, CO2, past, forecast horizons, partial answers"}));
