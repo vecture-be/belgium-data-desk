@@ -4,7 +4,7 @@
 
 import { expandWord } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor } from "./public/dataset-authority-v1.mjs";
-import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader } from "./scripts/tabular-profile.mjs";
+import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
 import { structuredEvidence, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
@@ -549,7 +549,7 @@ export async function previewDataset(reader,args,previewFile){
   // Latest date per column over every row read (ISO or dd/mm/yyyy, never later than today): files are often refreshed without the
   // catalogue record changing, and a date in the data later than the record's date shows it.
   const latest=new Map(),latestMonth=new Map(),today=new Date().toISOString().slice(0,10);
-  const onRow=(values,headers)=>{for(let i=0;i<values.length&&i<headers.length;i++){const v=String(values[i]??"").trim();
+  const onRow=(values,headers)=>{for(let i=0;i<values.length&&i<headers.length;i++){if(isValidityDateColumn(headers[i]))continue;const v=String(values[i]??"").trim();
     // A publisher may report a month rather than a day (e.g. Fluvius peildatum).
     // Keep that precision separately; never fabricate an observation on the first day.
     const month=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(v);
