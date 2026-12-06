@@ -478,7 +478,7 @@ const wx=(args,opts)=>atTime(NOW,()=>weather(makeDovClient({fetchImpl:kmi(opts),
   assert.equal(unknown.observed.now.wind_kmh,undefined);
   assert.equal(unknown.observed.now.wind_from,"calm");assert.equal(unknown.observed.now.sky,undefined);assert.equal(unknown.observed.now.humidity_pct,undefined);
   assert.match(unknown.observed.now.wind_unit_status,/unknown/);
-  const duplicate=await wx({latitude:50.80,longitude:4.36},{alterSyn:rows=>[...rows,{...rows[0],temp:99}]});
+  const duplicate=await wx({latitude:50.80,longitude:4.36},{alterSyn:rows=>[...rows,{...rows.find(r=>r.code===6447&&Date.parse(r.timestamp)===t0),temp:99}]});
   assert.equal(duplicate.observed.now.time_utc,"2026-11-15T12:00Z");
   assert.deepEqual(duplicate.observed.now.conflicting_report_timestamps,["2026-11-15T13:00Z"]);
   const noRain=await wx({latitude:50.80,longitude:4.36},{alterSyn:rows=>rows.map(r=>({...r,precip_quantity:r.precip_quantity===null?null:-1}))});
