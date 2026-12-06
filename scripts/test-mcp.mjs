@@ -261,13 +261,18 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
       assert.equal(res.related_tool.period,undefined);
       assert.match(res.related_tool.why,/observations may be missing/);
     }
+    const q1=await req({query:"house transactions in Ghent district 2018 Q1 ZIP"});
+    assert.equal(q1.related_tool.area,"44000");assert.equal(q1.related_tool.period,"Q1");assert.equal(q1.related_tool.edition,"zip");
+    assert.equal(q1.related_tool.year_from,2018);assert.equal(q1.related_tool.year_to,2018);
+    const unknown=await req({query:"house transactions in Zottegem district 1973-2017"});
+    assert.match(unknown.reviewed_query_note,/could not be verified/);assert.equal(unknown.related_tool,undefined);
     const explicit="house transactions in Ghent district 1973-2017";
     for(const args of [
       {query:"house prices in Ghent district 1973-2017"},
       {query:"house transactions in Ghent municipality 1973-2017"},
       {query:"house transactions in Zottegem district 1973-2017"},
       {query:"new house transactions in Ghent district 1973-2017"},
-      {query:"house transactions in Ghent district 1973-2017 Q1"},
+      {query:"house transactions in Ghent district 1973-2017 Q5"},
       {query:"house transactions in Ghent district 1973-2020"},
       {query:"house transactions in Ghent district 2017-1973"},
       {query:explicit,covers_year:2018},
