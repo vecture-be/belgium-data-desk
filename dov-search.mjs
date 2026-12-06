@@ -118,7 +118,7 @@ async function filtersFor(client,type,T,a,applied){
       const words=s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"").split(/[^a-z0-9]+/).filter(w=>w.length>=3).slice(0,4);
       const list=await codeList(client,"HydrogeologischeStratigrafieDataCodes","AquiferHCOVv2EnumType");
       if(!list)return{error:"DOV's aquifer code list could not be read; pass an HCOV code such as A0620."};
-      codes=[...list].filter(([k,n])=>/^A\d{4}$/.test(k)&&(()=>{const t=n.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"");return words.length&&words.every(w=>t.includes(w))})()).map(([k])=>k);
+      codes=[...list].filter(([k,n])=>{if(!/^A\d{4}$/.test(k))return false;const t=n.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"");return words.length&&words.every(w=>t.includes(w))}).map(([k])=>k);
       if(codes.length>12)return{error:"Aquifer name matches more than 12 codes; use a more specific name or an explicit HCOV prefix."};
       matchMode="name_exact_codes";
       if(!codes.length)return{error:"No HCOV aquifer unit matches '"+s.slice(0,40)+"'. Use a code such as A0620 (Zand van Brussel) from subsurface_at_location."};
