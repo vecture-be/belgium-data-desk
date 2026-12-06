@@ -151,7 +151,7 @@ const geo=JSON.stringify({LocationResult:[{Municipality:"Leuven",Housenumber:"1"
 const now=Date.now();
 const wms=u=>{const L=u.searchParams.get("query_layers").split(",");
   const props=l=>/_hmean$/.test(l)?{timestamp:"2026-11-06T18:00:00Z",value:{"rio:no2_hmean":29.6,"rio:pm25_hmean":27.5,"rio:pm10_hmean":40.7,"rio:o3_hmean":7.6,"rio:bc_hmean":0.4}[l]}
-    :/_24hmean$/.test(l)?{value:/pm25/.test(l)?21.7:30}:/anmean_be$/.test(l)?{year:"2025-12-31Z",value:{"rio:no2_anmean_be":12.4,"rio:pm25_anmean_be":9.2,"rio:pm10_anmean_be":16.7}[l]}
+    :/_24hmean$/.test(l)?{timestamp:new Date(now-3600e3).toISOString(),value:/pm25/.test(l)?21.7:30}:/anmean_be$/.test(l)?{year:"2025-12-31Z",value:{"rio:no2_anmean_be":12.4,"rio:pm25_anmean_be":9.2,"rio:pm10_anmean_be":16.7}[l]}
     :/atmostreet/.test(l)?{GRAY_INDEX:/no2/.test(l)?21.3:/pm25/.test(l)?10.3:19.6}:/belaqi_d(\d)/.test(l)?{GRAY_INDEX:[6,5,4,5][Number(l.match(/d(\d)/)[1])]}:{};
   return new Response(JSON.stringify({features:L.map(l=>({properties:props(l)}))}),{status:200})};
 const SOS_ST=JSON.stringify([{properties:{id:1,label:"FAR - station"},geometry:{coordinates:[4.515,50.916]}},{properties:{id:2,label:"NEAR - stale station"},geometry:{coordinates:[4.701,50.881]}}]);
@@ -161,7 +161,7 @@ const vrbg=JSON.stringify({features:[{properties:{NISCODE:"24062",NAAM:"Leuven"}
 const airFetch=fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),SOS_ST],[u=>u.pathname.endsWith("/timeseries"),sos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]]);
 const aq=await airQuality(makeDovClient({fetchImpl:airFetch}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
 assert.equal(aq.now.no2_ugm3,29.6);assert.equal(aq.forecast_belaqi[0].label,"poor");assert.equal(aq.forecast_belaqi.length,4);
-assert.deepEqual(aq.annual_street_level.no2,{ugm3:21.3,times_who_2021:2.1,above_eu_limit_now:false,above_eu_limit_2030:true});
+assert.deepEqual(aq.annual_street_level.no2,{ugm3:21.3,times_who_2021:2.13,above_who_2021:true,above_eu_limit_now:false,above_eu_limit_2030:true});
 assert.equal(aq.place.nis_code,"24062");
 // stations sorted by real distance; a stale nearest station is named but the key fact uses the nearest one measuring now
 assert.equal(aq.nearest_stations[0].station,"NEAR - stale station");assert.match(aq.nearest_stations[0].latest.no2.stale,/h old/);
@@ -205,6 +205,56 @@ const bc=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWi
 assert.equal(bc.now.bc_ugm3,0.0196,"positive source black-carbon values must not round to zero");
 assert.equal(bc.now.no2_ugm3,29.6,"named vector layers must be mapped by identity even when returned in reverse order");
 assert.match(bc.key_facts[0],/BC 0\.0196/);
+// Temporal and unit evidence: reproduce publisher timestamps and integer
+// years, with mixed-year, stale-window and threshold-edge controls.
+const edgeWms=async u=>{
+  const body=await wms(u).json(),L=u.searchParams.get("query_layers").split(",");
+  for(let i=0;i<L.length;i++){
+    const l=L[i],p=body.features[i].properties;
+    if(l==="rio:pm25_24hmean"){p.value=15.01;p.timestamp=new Date(now-25*3600e3).toISOString()}
+    if(l==="rio:pm10_24hmean"){p.value=45.01;delete p.timestamp}
+    if(l==="rio:no2_anmean_be"){p.year=2025;p.value=20.01}
+    if(l==="rio:pm25_anmean_be"){p.year=2024;p.value=10.01}
+    if(l==="rio:pm10_anmean_be"){p.year=null;p.value=40.01}
+    if(l.includes("atmostreet"))p.GRAY_INDEX=-9999;
+  }
+  return new Response(JSON.stringify(body));
+};
+const edgeSos=u=>new Response(JSON.stringify([
+  {parameters:{phenomenon:{label:"Nitrogen dioxide"}},uom:"µg/m³",lastValue:{timestamp:now-7*3600e3,value:7}},
+  {parameters:{phenomenon:{label:"Nitrogen dioxide"}},uom:"ng/m³",lastValue:{timestamp:now-3600e3,value:23000}},
+  {parameters:{phenomenon:{label:"Black Carbon"}},uom:"mg/m³",lastValue:{timestamp:now-3600e3,value:0.00042}},
+  {parameters:{phenomenon:{label:"Particulate Matter < 2.5 µm"}},uom:"ppb",lastValue:{timestamp:now-3600e3,value:20}},
+  ...[12,17].map(value=>({parameters:{phenomenon:{label:"Ozone"}},uom:"µg/m³",lastValue:{timestamp:now-3600e3,value}}))
+]));
+const edge=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",edgeWms],[u=>u.pathname.endsWith("/stations"),SOS_ST],[u=>u.pathname.endsWith("/timeseries"),edgeSos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
+assert.equal(edge.last_24h.pm25_ugm3,15.01);
+assert.equal(edge.last_24h.pm10_ugm3,45.01);
+assert.equal(edge.last_24h.window_end_utc,undefined);
+assert.match(edge.last_24h.freshness,/not a current common/);
+assert.match(edge.key_facts.join(" "),/LATEST AVAILABLE 24-HOUR MODEL \(not necessarily current\)/);
+assert.doesNotMatch(edge.key_facts.join(" "),/The last 24 hours are above|undefined|NaN/);
+assert.equal(edge.annual_background.year,undefined);
+assert.deepEqual(edge.annual_background.years_by_pollutant,{no2:"2025",pm25:"2024",pm10:null});
+assert.equal(edge.annual_background.no2.ugm3,20.01);
+assert.equal(edge.annual_background.no2.above_eu_limit_2030,true);
+assert.equal(edge.annual_background.pm25.ugm3,10.01);
+assert.equal(edge.annual_background.pm25.above_eu_limit_2030,true);
+assert.equal(edge.annual_background.pm10.above_eu_limit_now,undefined);
+assert.match(edge.annual_background.pm10.comparison_status,/withheld/);
+const edgeStation=edge.nearest_stations[0];
+assert.equal(edgeStation.latest.no2.value,23);
+assert.equal(edgeStation.latest.no2.unit,"µg/m³");
+assert.equal(edgeStation.latest.no2.stale,undefined);
+assert.equal(edgeStation.latest.bc.value,0.42);
+assert.equal(edgeStation.latest.o3,undefined);
+assert.equal(edgeStation.latest.pm25,undefined);
+assert.deepEqual(edgeStation.conflicting_latest_pollutants,["o3"]);
+assert.deepEqual(edgeStation.unsupported_unit_pollutants,["pm25"]);
+assert.equal(edge.complete,false);
+assert.ok(aq.last_24h.window_end_utc);
+assert.equal(aq.last_24h.freshness,"recent");
+
 // a mismatched multi-layer answer (fewer values than layers) is refused, not misread
 const short=fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",new Response(JSON.stringify({features:[{properties:{GRAY_INDEX:5}}]}),{status:200})]]);
 const aq2=await airQuality(makeDovClient({fetchImpl:short}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
