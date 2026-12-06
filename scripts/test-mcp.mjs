@@ -404,6 +404,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:LOCAL_RATE_ID,title:"Localized unemployment rates of 15-64 year olds in the ILO sense - Belgium",provider:"IWEPS",description:"LFS calibrated local rates by municipality",dataKind:"dataset",topic:"economy",temporal:{start:"1999-01-01",end:"2019-01-01"},tier:"download",distributions:[]},
     {id:BENEFIT_ID,title:"Monthly benefit statistics by status, municipality, arrondissement and province",provider:"ONEM",dataKind:"dataset",topic:"economy",curated:true,tier:"ready",distributions:[]},
     {id:"curated:statbel-pop-residence-2026",title:"Population by place of residence",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,tier:"download",distributions:[d("CSV","https://statbel.example/r.csv")]},
+    {id:"curated:statbel-population-density-municipality",title:"Population density by municipality — 1992–2026",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,temporal:{start:"1992-01-01",end:"2026-12-31"},tier:"download",distributions:[d("XLSX","https://statbel.example/density.xlsx")]},
     {id:"national:p1",title:"City population by municipality and district",provider:"City of Somewhere",description:"population municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",tier:"ready",distributions:[d("CSV","https://city.example/p.csv")]},
     {id:"curated:kbo-open-full-active",title:"Complete active-entity Open Data file",provider:"FPS Economy",dataKind:"dataset",topic:"economy",curated:true,tier:"download",distributions:[]},
     {id:"national:indicator-poverty",title:"Child poverty (i02)",provider:"Federal Planning Bureau",dataKind:"dataset",topic:"economy",tier:"download",distributions:[]},
@@ -413,7 +414,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
   const call=mcpCall(dirEnv(pdir));
   for(const query of ["unemployment rate by municipality Belgium","werkloosheidsgraad per gemeente","taux de chômage par commune"]){
     const res=(await call("search_datasets",{query,limit:5})).structuredContent;
@@ -427,6 +428,33 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.match(excluded.guidance.filter_note,/not substitutes/);
   }
   assert.equal((await call("search_datasets",{query:"unemployment benefits municipality"})).structuredContent.results[0].id,BENEFIT_ID);
+  for(const query of ["population density by municipality 2026","bevolkingsdichtheid per gemeente 2026","densité de population par commune 2026"]){
+    const res=(await call("search_datasets",{query,covers_year:2026,limit:1})).structuredContent;
+    assert.equal(res.results[0].id,"curated:statbel-population-density-municipality",query);
+    assert.deepEqual(res.results[0].covers_years,[1992,2026]);
+    assert.equal(res.related_tool,undefined,query);
+    assert.equal(res.guidance.need,"municipal population density");
+    assert.match(res.guidance.caveat,/not independently verified row coverage/);
+    const excluded=(await call("search_datasets",{query,covers_year:2027,limit:1})).structuredContent;
+    assert.equal(excluded.results.some(r=>r.id==="curated:statbel-population-density-municipality"),false);
+    assert.equal(excluded.related_tool,undefined);
+    assert.equal(excluded.guidance.excluded_sources[0].id,"curated:statbel-population-density-municipality");
+  }
+  const sectorDensity=(await call("search_datasets",{query:"population density by statistical sector"})).structuredContent;
+  assert.equal(sectorDensity.related_tool,undefined);
+  assert.match(sectorDensity.reviewed_query_note,/not a statistical-sector/);
+  assert.ok(!sectorDensity.results.some(r=>r.authoritative_source&&r.id==="curated:statbel-population-density-municipality"));
+  for(const query of ["bankruptcy rate by municipality 2025","faillissementsgraad per gemeente 2025","taux de faillite par commune 2025"]){
+    const res=(await call("search_datasets",{query,limit:1})).structuredContent;
+    assert.equal(res.results[0].id,"national:NodeID4027",query);
+    assert.equal(res.results[0].source_role,"numerator");
+    assert.equal(res.results[0].match_basis,"authoritative_component");
+    assert.equal(res.results[0].authoritative_source,undefined);
+    assert.match(res.results[0].structured_query.why,/not rates/);
+    assert.equal(res.related_tool,undefined);
+    assert.equal(res.guidance.measure_status,"requested_rate_not_available");
+    assert.match(res.guidance.related_source.role,/compatibility not established/);
+  }
   const ps=(await call("search_datasets",{query:"population by municipality"})).structuredContent;
   assert.equal(ps.results[0].id,"curated:statbel-pop-residence-2026");assert.equal(ps.results[0].authoritative_source,true);
   const poverty=(await call("search_datasets",{query:"Child poverty (i02)",limit:1})).structuredContent;
