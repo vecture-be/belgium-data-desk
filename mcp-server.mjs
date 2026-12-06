@@ -548,8 +548,9 @@ export async function previewDataset(reader,args,previewFile){
   let delimiter=detectDelimiter(text,{url:file.u,format:file.f});
   // Latest date per column over every row read (ISO or dd/mm/yyyy, never later than today): files are often refreshed without the
   // catalogue record changing, and a date in the data later than the record's date shows it.
-  const latest=new Map(),latestMonth=new Map(),today=new Date().toISOString().slice(0,10);
-  const onRow=(values,headers)=>{for(let i=0;i<values.length&&i<headers.length;i++){if(isValidityDateColumn(headers[i]))continue;const v=String(values[i]??"").trim();
+  const latest=new Map(),latestMonth=new Map(),validityColumns=new Map(),today=new Date().toISOString().slice(0,10);
+  const onRow=(values,headers)=>{for(let i=0;i<values.length&&i<headers.length;i++){
+    const h=headers[i];if(!validityColumns.has(h))validityColumns.set(h,isValidityDateColumn(h));if(validityColumns.get(h))continue;const v=String(values[i]??"").trim();
     // A publisher may report a month rather than a day (e.g. Fluvius peildatum).
     // Keep that precision separately; never fabricate an observation on the first day.
     const month=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(v);
