@@ -204,6 +204,8 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
   try{
     const manifest=JSON.parse(fs.readFileSync(new URL("../public/structured-data/property-counts/manifest.json",import.meta.url),"utf8"));
     const coverage=reviewedCoverage(manifest);
+    fs.mkdirSync(path.join(cdir,"structured-data/property-counts"),{recursive:true});
+    fs.writeFileSync(path.join(cdir,"structured-data/property-counts/manifest.json"),JSON.stringify(manifest));
     const district="national:NodeID674",national="national:NodeID671";
     const mk=(id,title)=>({id,title,provider:"Statbel",dataKind:"dataset",topic:"economy",license:"CC BY",tier:"ready",
       temporal:{start:"1973-01-01",end:"2017-12-31"},distributions:[d("ZIP","https://statbel.example/"+id+".zip")]});
@@ -221,6 +223,29 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
     }
     assert.equal((await req({query:national,covers_year:2018})).results.length,0);
     assert.equal((await req({query:district,covers_year:2017})).results.length,1);
+    for(const [query,area] of [
+      ["verkopen van onroerende goederen per arrondissement Gent","44000"],
+      ["ventes de biens immobiliers par arrondissement de Gand","44000"],
+      ["sales of real estate by district Ghent","44000"],
+      ["sales real estate district 44000","44000"],
+      ["ventes immobilières arrondissement d'Anvers","11000"],
+      ["sales real estate district Marche-en-Famenne","83000"],
+      ["verkoop onroerende goederen arrondissement Halle-Vilvoorde","23000"]
+    ]){
+      const res=await req({query,covers_year:2018});
+      assert.equal(res.results[0].id,district,query);
+      assert.equal(res.related_tool.name,"query_structured_dataset",query);
+      assert.equal(res.related_tool.dataset_id,district);assert.equal(res.related_tool.area,area,query);
+      assert.equal(res.related_tool.year_from,2018);assert.equal(res.related_tool.year_to,2018);
+      assert.equal(res.results[0].reviewed_geography.area,area,query);
+      assert.equal(res.words_not_matched,undefined,query);
+      assert.equal((await req({query,covers_year:2019})).results.length,0);
+    }
+    for(const query of ["sales real estate district Zottegem","sales real estate district Gent median prices","sales real estate district Unknown","sales real estate district 2018"]){
+      const res=await req({query,covers_year:2018});
+      assert.equal(res.results[0]?.reviewed_geography,undefined,query);
+      assert.notEqual(res.related_tool?.name,"query_structured_dataset",query);
+    }
   }finally{fs.rmSync(cdir,{recursive:true,force:true})}
 }
 
