@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { lambert72ToWgs84, makeDovClient, splitAddress, wgs84ToLambert72 } from "../dov.mjs";
 import { belgianStatistics, municipalitySummary, unzipFirst } from "../statbel.mjs";
 import { airQuality } from "../air.mjs";
-import { floodRisk } from "../flood.mjs";
+import { floodRisk, interpretFloodIdentify } from "../flood.mjs";
 import { realEstatePrices } from "../realestate.mjs";
 
 const pub=path.join(path.dirname(fileURLToPath(import.meta.url)),"..","public");
@@ -281,6 +281,43 @@ assert.equal(riverCalls,2);assert.equal(fr.maps.river.class,"D");assert.equal(fr
 const down=u=>{if(u.pathname.includes("fluviaal"))timeout();return ident(u)};
 const fd=await floodRisk(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="inspirepub.waterinfo.be",down],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{latitude:50.879,longitude:4.701},{assets});
 assert.equal(fd.complete,false);assert.match(fd.maps.river.error,/^VMM's map service \(waterinfo\.be\) did not answer within 7 s \(asked twice\)$/);
-assert.deepEqual(fd.retry.maps,["river"]);assert.equal(fd.highest_class,"C","a class C answer from the sea map is already flood-prone");
+assert.deepEqual(fd.retry.maps,["river"]);assert.equal(fd.highest_class,undefined,"observed C is not the maximum when a map is missing");
+assert.equal(fd.highest_observed_class,"C");assert.equal(fd.highest_class_verified,false);
+assert.deepEqual(fd.highest_class_range,{minimum:"C",maximum:"D"});
+assert.match(fd.key_facts.join(" "),/overall point class could be C or D/);
+assert.equal(fl.highest_class_verified,true);assert.deepEqual(fl.highest_class_range,{minimum:"D",maximum:"D"});
+assert.equal(fl.maps.rain.evidence,"no_intersection");assert.equal(fl.maps.rain.matched_features,0);
+assert.equal(fl.maps.river.evidence,"mapped_gridcode");assert.equal(fl.maps.river.matched_features,2);
+assert.match(fl.assessment_scope,/not an official parcel/);
+// Only a successful empty results array, or an explicit numeric 0, means A.
+const hit=v=>({layerId:0,attributes:{gridcode:v}});
+for(const invalid of [null,undefined,{},false,{results:null},{results:{}},{results:[],exceededTransferLimit:true},{results:[{}]},
+  ...[null,"",false,true," 0","0.0","NaN",4,-1,1.5,undefined,[]].map(v=>({results:[hit(v)]})),
+  {results:[hit(2),hit(null)]},{results:[{layerId:1,attributes:{gridcode:0}}]},{results:[hit(3)],exceededTransferLimit:true}]){
+  const res=interpretFloodIdentify(invalid);
+  assert.ok(res.error,JSON.stringify(invalid));assert.equal(res.code,undefined);
+}
+assert.deepEqual(interpretFloodIdentify({results:[]}),{code:0,evidence:"no_intersection",features:0});
+assert.deepEqual(interpretFloodIdentify({results:[hit(0)]}),{code:0,evidence:"mapped_gridcode",features:1});
+assert.deepEqual(interpretFloodIdentify({results:[hit("1"),hit(3)]}),{code:3,evidence:"mapped_gridcode",features:2});
+const floodWith=async values=>floodRisk(makeDovClient({fetchImpl:fake([
+  [u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="inspirepub.waterinfo.be",u=>{
+    const i=u.pathname.includes("fluviaal")?0:u.pathname.includes("pluviaal")?1:2;
+    return new Response(JSON.stringify(values[i]));
+  }],[u=>u.pathname==="/VRBG2025/wfs",vrbg]
+])}),{latitude:50.879,longitude:4.701},{assets});
+for(const code of [0,1,2,3]){
+  const cls="ABCD"[code],r=await floodWith([{results:[hit(code)]},{results:[]},{results:[hit(null)]}]);
+  assert.equal(r.complete,false);
+  assert.equal(r.highest_observed_class,cls);
+  assert.equal(r.highest_class,code===3?"D":undefined);
+  assert.equal(r.highest_class_verified,code===3);
+  assert.deepEqual(r.highest_class_range,{minimum:cls,maximum:"D"});
+  assert.ok(r.maps.sea.error);assert.equal(r.maps.sea.class,undefined);
+  assert.doesNotMatch(r.key_facts.join(" "),/Not flood-prone on any of the three/);
+}
+const none=await floodWith([{}, {results:[hit(false)]}, {results:[],exceededTransferLimit:true}]);
+assert.equal(none.complete,false);assert.ok(none.error);assert.equal(none.highest_class,undefined);
+assert.deepEqual(Object.keys(none.map_errors),["river","rain","sea"]);
 
 console.log(JSON.stringify({ok:true,live:"coordinates/addresses/statbel-tables/statistics/prices/labour/air/flood"}));
