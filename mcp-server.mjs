@@ -3,7 +3,7 @@
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
 import { expandWord } from "./public/dataset-synonyms-v1.mjs";
-import { AUTHORITIES, authoritiesFor, populationDensityIntent, vatStatisticsIntent, explicitModelVersion } from "./public/dataset-authority-v1.mjs";
+import { AUTHORITIES, authoritiesFor, populationDensityIntent, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
@@ -367,7 +367,7 @@ export async function searchDatasets(reader,args){
   };
   // For a common need (population, enterprise register, air quality...) the hand-reviewed authoritative source goes first, with the reason.
   const keep=d=>d&&filterReasons(d).length===0;
-  const authority=(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent})[0]:null;
+  const authority=(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40}))})[0]:null;
   const pinned=[],excluded=[];
   if(authority)for(const id of authority.ids){
     const idx=manifest.pins?.[id];if(idx===undefined)continue;
