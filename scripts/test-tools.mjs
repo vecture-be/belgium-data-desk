@@ -96,7 +96,7 @@ for(const tool of LIVE_TOOLS){
   const blank=(await q({geography:"unknown",nace_section:"B"})).rows[0];
   assert.deepEqual([blank.active,blank.registrations,blank.deregistrations,blank.registration_balance],[null,null,null,null]);
   for(const args of [{year:2024},{nace_vintage:2008},{geography:"Gent"},{nace_section:"43.21"}])assert.ok((await q(args)).error,JSON.stringify(args));
-  for(const mutate of [x=>x.tables.active.F[0]++,x=>delete x.tables.active.UNKNOWN,x=>x.tables.active.B[4]=-1,x=>x.reference_year=2026,x=>x.sources.active.view_id="other"]){
+  for(const mutate of [x=>x.tables.active.F[0]++,x=>delete x.tables.active.UNKNOWN,x=>x.tables.active.B[4]=-1,x=>x.tables.active.B[4]=0,x=>x.reference_year=2026,x=>x.sources.active.view_id="other"]){
     const broken=structuredClone(s);mutate(broken);
     assert.equal(validateVatSnapshot(broken),false);
     assert.match((await q({}, {json:async()=>broken})).error,/could not be verified/);
