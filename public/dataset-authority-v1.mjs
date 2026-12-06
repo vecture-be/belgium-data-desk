@@ -13,7 +13,27 @@ export const AUTHORITIES=[
     unless:["weekly","week","wekelijks","hebdomadaire","hebdomadaires","procedure","rechtbank","tribunal","court"],
     ids:["national:NodeID4027"],
     why:"Statbel publishes monthly bankruptcy statistics by NACE, including geographical breakdowns; the current extract uses the new municipality codes.",
-    caveat:"Bankruptcy counts are not counts of all business closures or active enterprises. Check the reference period, municipality boundaries and the NACE classification before comparing."
+    caveat:"Bankruptcy counts are not counts of all business closures or active enterprises, and are not bankruptcy rates. Check the reference period, municipality boundaries and the NACE classification before comparing."
+  },
+  {
+    need:"bankruptcy rate (denominator required)",
+    when:[["bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements","konkurse"],["rate","rates","taux","graad","percentage","percent","percentages","ratio"]],
+    unless:["weekly","week","wekelijks","hebdomadaire","hebdomadaires","procedure","rechtbank","tribunal","court"],
+    ids:["national:NodeID4027"],
+    sourceRole:"numerator",
+    suppressRelatedTool:true,
+    why:"Statbel's bankruptcy series provides the numerator, not a bankruptcy rate. No compatible denominator has been reviewed for this query.",
+    caveat:"A bankruptcy rate needs an explicitly defined population at risk and reference period. Counts of active KBO entities, establishments and VAT-registered enterprises are different populations. Do not divide by inhabitants or use the VAT stock without verifying the same enterprise population, reference date, geography and NACE vintage. A year-on-year change in bankruptcy counts is also a different rate.",
+    relatedSource:{title:"Statbel annual VAT-registered enterprises",url:"https://statbel.fgov.be/en/themes/enterprises/vat-registered-businesses/vat-registered-enterprises",role:"candidate denominator only; compatibility not established"}
+  },
+  {
+    need:"municipal population density",
+    when:[["population","bevolking","inwoners","habitants","inhabitants"],["density","densite","dichtheid"]],
+    unless:["sector","sectors","sectoren","secteur","secteurs","grid","raster","pixel","pixels"],
+    ids:["curated:statbel-population-density-municipality"],
+    suppressRelatedTool:true,
+    why:"Statbel publishes inhabitants per square kilometre in its municipality population density workbook; the November 2026 release links the 1992–2026 series.",
+    caveat:"The workbook coverage is publisher-declared, not independently verified row coverage. This is not a population count, not a statistical-sector table, and not directly comparable over municipal mergers without matching boundaries. The population-count tool does not calculate density."
   },
   {
     need:"French Community school establishment and site directory (FASE)",
@@ -34,6 +54,7 @@ export const AUTHORITIES=[
   {
     need:"population counts",
     when:[["population","bevolking","inwoners","habitants","inhabitants","residents","demografie","demographie","demography"]],
+    unless:["density","densite","dichtheid","bevolkingsdichtheid"],
     ids:["curated:statbel-pop-residence-2026","curated:statbel-pop-sector-2025-new","curated:statbel-refnis-2025"],
     why:"Statbel, the Belgian statistical office, publishes the official population on 1 January from the National Register, by municipality and statistical sector.",
     caveat:"Several municipalities merged on 1 January 2025; join on REFNIS (NIS) codes from the code table rather than on names, and check which boundary year a file uses."
@@ -123,7 +144,7 @@ export const AUTHORITIES=[
   {
     need:"municipality codes and boundaries",
     when:[["refnis","nis","niscode","ins","boundaries","boundary","grenzen","limites","sector","sectors","sectoren","secteurs","territorial"]],
-    unless:["bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements"],
+    unless:["bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements","density","densite","dichtheid","bevolkingsdichtheid"],
     ids:["curated:statbel-refnis-2025","curated:statbel-sector-geom-2026","curated:ngi-territorial-divisions"],
     why:"Statbel maintains the REFNIS (NIS/INS) codes and statistical sectors; the National Geographic Institute publishes the official administrative boundaries.",
     caveat:"Municipal mergers on 1 January 2025 changed codes and boundaries; data published before then uses the old codes."
@@ -208,10 +229,24 @@ export const AUTHORITIES=[
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
 const close=(a,b)=>a===b||(a.length>=5&&b.length>=5&&(a.startsWith(b)||b.startsWith(a)));
 
+// Split only reviewed compounds that identify distinct analytical measures.
+function authorityWords(queryWords){
+  return [...new Set(queryWords.map(norm).filter(w=>w.length>=2).flatMap(w=>{
+    if(/^(?:werkloosheidsgraad|werkloosheidspercentage)(?:en)?$/.test(w))return [w,"werkloosheid","graad"];
+    if(/^(?:faillissementsgraad|faillissementspercentage)(?:en)?$/.test(w))return [w,"faillissementen","graad"];
+    if(/^bevolkingsdichtheid(?:en)?$/.test(w))return [w,"bevolking","dichtheid"];
+    return [w];
+  }))];
+}
+export function populationDensityIntent(queryWords){
+  const words=authorityWords(queryWords);
+  return words.some(w=>["population","bevolking","inwoners","habitants","inhabitants"].includes(w))&&
+    words.some(w=>["density","densite","dichtheid"].includes(w));
+}
+
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
 export function authoritiesFor(queryWords,{max=1}={}){
-  const words=[...new Set(queryWords.map(norm).filter(w=>w.length>=2).flatMap(w=>
-    /^(?:werkloosheidsgraad|werkloosheidspercentage)(?:en)?$/.test(w)?[w,"werkloosheid","graad"]:[w]))];
+  const words=authorityWords(queryWords);
   const out=[];
   for(const a of AUTHORITIES){
     if((a.unless||[]).some(u=>words.some(w=>close(w,u))))continue;
@@ -221,7 +256,7 @@ export function authoritiesFor(queryWords,{max=1}={}){
       if(!w){ok=false;break}
       used.add(w);
     }
-    if(ok)out.push({a,specificity:a.when.length});
+    if(ok)out.push({a,specificity:a.when.length+(a.sourceRole?1:0)});
   }
   return out.sort((x,y)=>y.specificity-x.specificity).slice(0,max).map(x=>x.a);
 }
