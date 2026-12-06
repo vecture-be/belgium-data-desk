@@ -97,15 +97,15 @@ export const AUTHORITIES=[
     ids:["national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"],
     suppressRelatedTool:true,
     why:"Statbel's official monthly VAT-unit statistics page links separately labelled NACE 2008 and NACE 2025 workbooks.",
-    caveat:"The catalogue does not establish a reference period for these files. Choose the correct NACE edition and check the actual months. The earlier DataLab 30-day estimate is distinct from the 45-day official release."
+    caveat:"The catalogue does not establish a reference period for these files. Choose the correct NACE edition and check the actual months. The DataLab 30-day pilot ended in 2020; its refined successor became official from January 2021."
   },
   {
-    need:"early monthly VAT enterprise movements (DataLab)",
+    need:"historical 30-day VAT enterprise movements (DataLab pilot)",
     when:[["vatmonthlyearlyintent"]],
-    ids:["national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"],
+    ids:["national:NodeID2796","national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"],
     suppressRelatedTool:true,
-    why:"Statbel's DataLab provides the early 30-day VAT-unit movement publication by activity.",
-    caveat:"This is the early publication, not the official 45-day series. The catalogue does not establish the workbook's reference period or NACE edition."
+    why:"Statbel published a provisional 30-day DataLab series during the Covid-19 period. Its official catalogue archive declares 2019–2020.",
+    caveat:"The publisher explicitly ended the pilot in March 2021; from reference month January 2021 the refined methodology moved to the official monthly series. This is not a current 30-day feed. Actual archive row coverage and NACE edition require inspection. Source: https://statbel.fgov.be/en/themes/datalab/monthly-evolution-vat-registered-enterprises-30-days-activity"
   },
   {
     need:"enterprise register (enterprise numbers)",
