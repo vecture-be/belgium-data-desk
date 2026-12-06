@@ -95,7 +95,9 @@ async function solarSeries(client,from,to,day){
 // set as a national sum, or assume a missing component has zero production.
 // https://opendata.elia.be/explore/dataset/ods086/api/
 const WIND_COMPONENTS=["Offshore|Federal|Elia","Onshore|Flanders|Elia","Onshore|Flanders|DSO","Onshore|Wallonia|Elia","Onshore|Wallonia|DSO"];
-const WIND_KEYS=new Set(WIND_COMPONENTS);
+// Historical ods031 spells the connection Dso; ods086 spells it DSO.
+// Canonicalise casing only, retaining the reviewed component identities.
+const WIND_KEYS=new Map(WIND_COMPONENTS.map(key=>[key.toLowerCase(),key]));
 /** Raw quarter-hour component rows, not server-side sums that hide nulls
  * and duplicate identities. Conflicts invalidate only the affected field. */
 export function windRows(rows,from,to,measure){
@@ -105,8 +107,9 @@ export function windRows(rows,from,to,measure){
     if(!Number.isFinite(t)||t<from||t>=to||(t-from)%QUARTER_MS!==0)continue;
     const e=slots.get(t)||{t,parts:new Map(),unknown:0};
     slots.set(t,e);
-    const key=[x.offshoreonshore,x.region,x.gridconnectiontype].join("|");
-    if(!WIND_KEYS.has(key)){e.unknown++;continue}
+    const rawKey=[x.offshoreonshore,x.region,x.gridconnectiontype].map(v=>String(v??"").trim().toLowerCase()).join("|");
+    const key=WIND_KEYS.get(rawKey);
+    if(!key){e.unknown++;continue}
     const part=e.parts.get(key)||{values:new Map(),conflicts:new Set()};
     e.parts.set(key,part);
     for(const field of fields){
