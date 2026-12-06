@@ -1,8 +1,8 @@
 // Row-level change tracking for the full-file check (scripts/full-check.mjs).
 //
-// Each run keeps, per file, the sorted 53-bit hashes of its distinct rows (createColumnProfiler keepRowHashes). The next run
+// Each run keeps, per file, the sorted 64-bit hashes of its distinct rows (createColumnProfiler keepRowHashes). The next run
 // compares its own hashes with them: rows added and removed since the previous check, without keeping any of the data itself.
-// Hashes are stored per shard as a pack of two files, rows-<shard>.json (index) and rows-<shard>.bin (little-endian float64),
+// Hashes are stored per shard as a pack of two files, rows-<shard>.json (index) and rows-<shard>.bin (little-endian uint64),
 // which the workflow keeps as release assets so they outlive the Actions cache.
 import fs from "node:fs";
 import path from "node:path";
@@ -10,33 +10,43 @@ import { createHash } from "node:crypto";
 
 export const rowKey=url=>createHash("sha1").update(url).digest("hex").slice(0,16);
 
-/** Read a pack: Map key -> {hashes: Float64Array, checkedAt}. Missing or broken packs read as empty. */
+// The index and binary are separate release assets. Equal sizes do not
+// prove they belong to the same run. Bind every offset and timestamp to
+// the actual bytes, and reject the entire pack on corruption.
+const digest=(files,buf)=>createHash("sha256").update(JSON.stringify(files)).update(buf).digest("hex");
+const validTime=t=>typeof t==="string"&&Number.isFinite(Date.parse(t));
+const validHashes=a=>a instanceof BigUint64Array&&a.every((v,i)=>i===0||v>a[i-1]);
 export function readRowPack(dir,name){
   const out=new Map(),ix=path.join(dir,name+".json"),bin=path.join(dir,name+".bin");
   if(!fs.existsSync(ix)||!fs.existsSync(bin))return out;
-  let index;try{index=JSON.parse(fs.readFileSync(ix,"utf8"))}catch{return out}
-  const buf=fs.readFileSync(bin);
-  if(index.bytes!==buf.length)return out;   // index and data from different runs (an interrupted upload): no baseline
-  for(const [k,{off,n,checkedAt}] of Object.entries(index.files||{})){
-    if(off+n*8>buf.length)continue;
-    const a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=buf.readDoubleLE(off+i*8);
-    out.set(k,{hashes:a,checkedAt});
-  }
-  return out;
+  try{
+    const index=JSON.parse(fs.readFileSync(ix,"utf8")),buf=fs.readFileSync(bin);
+    if(index?.v!==2||index.bytes!==buf.length||!index.files||typeof index.files!=="object"||Array.isArray(index.files)||digest(index.files,buf)!==index.sha256)return out;
+    let end=0;
+    for(const [k,e] of Object.entries(index.files)){
+      if(!e||!Number.isSafeInteger(e.off)||e.off!==end||!Number.isSafeInteger(e.n)||e.n<0||e.n>(buf.length-end)/8||!validTime(e.checkedAt))return new Map();
+      const a=new BigUint64Array(e.n);
+      for(let i=0;i<e.n;i++)a[i]=buf.readBigUInt64LE(end+i*8);
+      if(!validHashes(a))return new Map();
+      end+=e.n*8;out.set(k,{hashes:a,checkedAt:e.checkedAt});
+    }
+    return end===buf.length?out:new Map();
+  }catch{return new Map()}
 }
-/** Write a pack. Entries of the previous pack that this run did not replace are carried over, so a shard that ran out of time
- *  keeps the baseline of the files it did not reach. Entries older than maxAgeDays are dropped. */
+/** Carry over only compatible, valid and unexpired baselines. */
 export function writeRowPack(dir,name,current,previous=new Map(),{now=Date.now(),maxAgeDays=56}={}){
   fs.mkdirSync(dir,{recursive:true});
   const all=new Map(previous);for(const [k,v] of current)all.set(k,v);
-  const files={},parts=[];let off=0;
+  const files=Object.create(null),parts=[];let off=0;
   for(const [k,{hashes,checkedAt}] of all){
-    if(!current.has(k)&&now-Date.parse(checkedAt||0)>maxAgeDays*86400000)continue;
-    const b=Buffer.alloc(hashes.length*8);for(let i=0;i<hashes.length;i++)b.writeDoubleLE(hashes[i],i*8);
+    if(!validTime(checkedAt)||!validHashes(hashes))continue;
+    if(!current.has(k)&&now-Date.parse(checkedAt)>maxAgeDays*86400000)continue;
+    const b=Buffer.alloc(hashes.length*8);for(let i=0;i<hashes.length;i++)b.writeBigUInt64LE(hashes[i],i*8);
     files[k]={off,n:hashes.length,checkedAt};parts.push(b);off+=b.length;
   }
-  fs.writeFileSync(path.join(dir,name+".json"),JSON.stringify({v:1,bytes:off,files}));
-  fs.writeFileSync(path.join(dir,name+".bin"),Buffer.concat(parts));
+  const buf=Buffer.concat(parts);
+  fs.writeFileSync(path.join(dir,name+".json"),JSON.stringify({v:2,bytes:off,files,sha256:digest(files,buf)}));
+  fs.writeFileSync(path.join(dir,name+".bin"),buf);
   return Object.keys(files).length;
 }
 
