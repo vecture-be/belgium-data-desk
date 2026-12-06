@@ -135,14 +135,14 @@ assert.deepEqual(periodYears({start:"2015-01-01",end:null,ongoing:true}),[2015,n
 assert.deepEqual(periodYears({start:null,end:"2019-01-01"}),[2019,2019]);
 assert.equal(periodYears({start:"2020-01-01",end:"2019-01-01"}),null);
 const boundary={id:"partial",y:[2011,2011],yb:"start_only"},sample={id:"sample",y:[2011,2011],yb:"start_only"};
-assert.equal(backfillDocs([boundary,sample],new Map([["partial",{file:{rows_exact:true},coverage:{time:{from:"2017",to:"2020"}}}],["sample",{file:{rows_exact:false},coverage:{time:{from:"2017",to:"2020"}}}]])),1);
+assert.equal(backfillDocs([boundary,sample],new Map([["partial",{file:{profile_version:"2",rows_exact:true},coverage:{time:{from:"2017",to:"2020"}}}],["sample",{file:{profile_version:"2",rows_exact:false},coverage:{time:{from:"2017",to:"2020"}}}]])),1);
 assert.deepEqual(boundary.y,[2011,2011]);assert.deepEqual(boundary.fy,[2017,2020]);
 assert.ok(coversYear(boundary,2019));assert.ok(!coversYear(boundary,2015));assert.ok(!coversYear(sample,2019));
 assert.deepEqual(facetsOf([boundary,sample]).fy,{"0":[2017,2020]});
 
 /* ---------- measured period back into the search documents ---------- */
 const docs=[{id:"a"},{id:"b",y:[2001,2002]},{id:"c"},{id:"e"}];
-const cards=new Map([["a",{file:{rows_exact:true},coverage:{time:{from:"2019-01",to:"2023-12",column:"month"}}}],["b",{file:{rows_exact:true},coverage:{time:{from:"2010",to:"2011"}}}],["c",{coverage:{time:null}}],["e",{file:{rows_exact:false},coverage:{time:{from:"2026-01",to:"2026-02"}}}]]);
+const cards=new Map([["a",{file:{profile_version:"2",rows_exact:true},coverage:{time:{from:"2019-01",to:"2023-12",column:"month"}}}],["b",{file:{profile_version:"2",rows_exact:true},coverage:{time:{from:"2010",to:"2011"}}}],["c",{coverage:{time:null}}],["e",{file:{profile_version:"2",rows_exact:false},coverage:{time:{from:"2026-01",to:"2026-02"}}}]]);
 assert.equal(backfillDocs(docs,cards),1);
 assert.deepEqual(docs[0],{id:"a",ld:"2023-12",y:[2019,2023],ym:1},"also the newest date in the file");
 assert.deepEqual(docs[1].y,[2001,2002],"a declared period is never overwritten");
