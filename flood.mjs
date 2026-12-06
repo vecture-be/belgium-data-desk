@@ -76,7 +76,12 @@ export async function floodRisk(client,args,{assets}={}){
   // A map that timed out or answered 5xx is asked once more (the services are slow under load, rarely down), within the request budget.
   let retried=0;
   await Promise.all(res.map(async(r,i)=>{if(r.error&&r.transient){retried++;const again=await ask(MAPS[i][1]);res[i]=again.error?{...again,retried:true}:again}}));
-  if(res.every(r=>r.error))return{error:"No VMM flood map returned a usable classification"+(retried?" (transient failures retried)":"")+".",complete:false,map_errors:Object.fromEntries(MAPS.map(([k],i)=>[k,res[i].error])),retry_after_seconds:60,location:loc};
+  if(res.every(r=>r.error)){
+    const allTransient=res.every(r=>r.transient);
+    return{error:allTransient?"VMM's flood maps did not answer after retry.":"No VMM flood map returned a usable classification.",
+      complete:false,map_errors:Object.fromEntries(MAPS.map(([k],i)=>[k,res[i].error])),
+      ...(allTransient?{retry_after_seconds:60}:{}),location:loc};
+  }
   const maps=Object.fromEntries(MAPS.map(([k,,desc],i)=>{const r=res[i];if(r.error)return[k,{error:r.error+(r.retried?" (asked twice)":"")}];const c=CLASS[r.code];return[k,{class:c[0],label_nl:c[1],meaning:c[2],flooding:desc,evidence:r.evidence,matched_features:r.features}]}));
   const worst=Object.values(maps).filter(m=>m.class).sort((a,b)=>b.class.localeCompare(a.class))[0];
   const facts=[];
