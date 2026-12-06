@@ -275,7 +275,7 @@ export async function profileNationalTabular(payload,{
  * This intentionally does not reject dates solely for being in the future. */
 export function isValidityDateColumn(name){
   const n=String(name??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
-  if(/expiry|expir(?:ation|atie|es|ed|e)|vervaldatum|vervalt|dateecheance|date(?:de)?validite|geldigheid|geldig(?:van|tot)|validity|(?:permit|licen[cs]e|approval|authori[sz]ation|agrement|vergunning|erkenning).*(?:date|start|end|debut|fin|datum|tot|van)/.test(n))return true;
+  if(/expiry|expir(?:ation|atie|es|ed|e)|vervaldatum|vervalt|dateecheance|date(?:de)?validite|geldigheid|geldig(?:van|tot)|validity|(?:permit|licen[cs]e|approval|authori[sz]ation|agrement|vergunning|erkenning).*(?:date|start|end|debut|fin|datum|tot|van)|(?:date|datum)(?:de)?(?:fin|debut|start|end)?(?:permit|licen[cs]e|approval|authori[sz]ation|agrement|vergunning|erkenning)/.test(n))return true;
   if(/(?:forecast|prediction|prevision|voorspelling)(?:validfrom|validto|validtime|validdate|targetdate|targettime)/.test(n))return false;
   return /valid(?:from|to|until|through|start|end)/.test(n)||
     /^(?:date(?:de)?(?:fin|debut)|(?:begin|eind|start|stop)datum|(?:start|end)date|date(?:start|end))(?:\d+)?$/.test(n);
