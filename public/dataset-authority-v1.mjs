@@ -10,6 +10,7 @@ export const AUTHORITIES=[
   {
     need:"Flemish geological 3D model (G3Dv3.1)",
     when:[["geologicalmodelintent"]],
+    completeTerms:true,
     ids:["harvest:dov:series:g3dv3_1"],
     suppressRelatedTool:true,
     why:"DOV identifies G3Dv3.1 as the updated regional geological model released in 2021, superseding G3Dv3.",
@@ -18,6 +19,7 @@ export const AUTHORITIES=[
   {
     need:"Flemish hydrogeological 3D model (H3Dv2.1)",
     when:[["hydrogeologicalmodelintent"]],
+    completeTerms:true,
     ids:["harvest:dov:series:h3dv2_1"],
     suppressRelatedTool:true,
     why:"DOV identifies H3Dv2.1 as the updated regional hydrogeological model released in 2021, superseding H3Dv2.",
@@ -391,10 +393,9 @@ export function populationDensityIntent(queryWords){
 }
 
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
-export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords)}={}){
+export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords),modelIntent=regionalModelIntent(queryWords)}={}){
   const words=authorityWords(queryWords);
   if(vatIntent)words.push("vatstatisticalintent",vatIntent.kind);
-  const modelIntent=regionalModelIntent(queryWords);
   if(modelIntent)words.push(modelIntent);
   const out=[];
   for(const a of AUTHORITIES){
