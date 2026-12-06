@@ -60,6 +60,14 @@ export const AUTHORITIES=[
     caveat:"Several municipalities merged on 1 January 2025; join on REFNIS (NIS) codes from the code table rather than on names, and check which boundary year a file uses."
   },
   {
+    need:"reviewed regional VAT enterprise statistics (2025)",
+    when:[["vatregionalintent"]],
+    ids:["curated:statbel-vat-region-sector-2025"],
+    suppressRelatedTool:true,
+    why:"The reviewed Statbel annual 2025 be.STAT tables provide active VAT units, registrations and deregistrations by head-office region and NACE-BEL 2025 section.",
+    caveat:"This fixed snapshot covers reference year 2025 and NACE-BEL 2025 only. All-localities totals include foreign and unknown head offices. Not municipal, province, employer-class, legal-form, historical or NACE 2008 data. Null values are publisher blanks, not zero. Registration balance is not stock growth."
+  },
+  {
     need:"annual VAT enterprise statistics by legal form",
     when:[["vatannuallegalintent"]],
     ids:["curated:statbel-vat-legal-form-2025"],
@@ -310,8 +318,15 @@ export function vatStatisticsIntent(queryWords,{referenceYear=null}={}){
   const employer=has("employer","employment","werknemersklasse","werkgeversklasse","taille","employeur","employeurs","effectif","effectifs");
   const unsupported=years.size>1||[...classifications].some(n=>![2008,2025].includes(n))||(monthly&&classifications.size>1);
   const requestedYear=year??referenceYear;
+  // Only an explicitly regional + section-level statistical question may be
+  // routed to the reviewed table. Named municipalities inside a region are not
+  // a reason to silently replace their geography with a regional subtotal.
+  const region=has("region","regions","regionale","regio","regios","gewest","gewesten","gewestelijk","regionaux","regionales","regional","regionals");
+  const sector=has("sector","sectors","sectoren","secteur","secteurs","section","sections","sectie","secties","nace","nacebel","nace-bel");
+  const finer=has("municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","province","provinces","provincie","provincies","arrondissement","arrondissements","district","districts","city","cities","stad","steden","ville","villes","postcode","postal","street","straat","division","divisions","divisie","subsector","subsectors","subsectoren","sous","class","classes","klasse","klassen","code","codes","detail","detailed","detaille","detaillee");
+  const regional=region&&sector&&!finer&&!legal&&!employer&&!monthly&&classifications.size<=1&&classification!==2008&&(requestedYear==null||requestedYear===2025);
   const kind=unsupported?"vatseriesintent":early?"vatmonthlyearlyintent":monthly?(classification===2008||(!requestedYear&&classification!==2025)?"vatmonthlyintent":"vatmonthlynewintent"):
-    legal&&!employer?"vatannuallegalintent":employer&&!legal?"vatannualemployerintent":"vatannualintent";
+    regional?"vatregionalintent":legal&&!employer?"vatannuallegalintent":employer&&!legal?"vatannualemployerintent":"vatannualintent";
   return {kind,year,classification,monthly,unsupported};
 }
 
