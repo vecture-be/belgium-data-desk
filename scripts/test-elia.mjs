@@ -3,7 +3,7 @@
 // state and range, mix shares, partial CO2 days, the forecast horizons, past-tense days and a service that does not answer.
 import assert from "node:assert/strict";
 import { makeDovClient } from "../dov.mjs";
-import { ELIA_HOSTS, electricityGrid, dayStartUtc, localDay, localHM, addDays } from "../elia.mjs";
+import { ELIA_HOSTS, electricityGrid, dayStartUtc, localDay, localHM, addDays, co2Stats } from "../elia.mjs";
 import { atTime } from "../lib/fixtures.mjs";
 import { checkAnswer } from "../lib/tool-contract.mjs";
 
@@ -23,7 +23,7 @@ const quarters=(from,to)=>{const o=[];for(let t=from;t<to;t+=Q)o.push(t);return 
 const isoZ=t=>new Date(t).toISOString().replace(".000Z","+00:00");
 const hourUtc=t=>new Date(t).getUTCHours()+new Date(t).getUTCMinutes()/60;
 
-function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false}={}){
+function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal"}={}){
   const calls=[];
   const fetchImpl=async url=>{
     const u=new URL(url),parts=u.pathname.split("/").filter(Boolean),ds=parts[parts.indexOf("datasets")+1],p=Object.fromEntries(u.searchParams),records=u.pathname.endsWith("/records");
@@ -76,6 +76,9 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false}={}){
       case"ods192":{   // hourly; yesterday published only to 18:00 UTC (20 of 24 hours), as Elia does
         const end=from<at("2026-07-01T00:00:00Z")?to:at("2026-11-15T19:00:00Z"),rows=[];
         for(let t=from;t<end;t+=36e5)rows.push({datetime:isoZ(t),production:100,consumption:t===at("2026-11-15T17:00:00Z")?80:120});
+        if(co2Mode==="split")return out(rows.map((r,i)=>({...r,production:i%2===0?r.production:null,consumption:i%2===1?r.consumption:null})));
+        if(co2Mode==="productionOnly")return out(rows.map(r=>({...r,consumption:null})));
+        if(co2Mode==="empty")return out([]);
         return out(rows);
       }
     }
@@ -107,9 +110,11 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   // yesterday's mix: shares of the total, zero rows left out; CO2 says it covers 20 of 24 hours
   assert.equal(out.generation_mix_yesterday.total_gwh,85);
   assert.deepEqual(out.generation_mix_yesterday.by_fuel.map(f=>[f.fuel,f.gwh,f.share_pct]),[["nuclear",50,58.8],["offshore wind",20,23.5],["natural gas",10,11.8],["other",5,5.9]]);
-  assert.match(out.key_facts.find(f=>f.startsWith("CO2")),/average of the 20 of 24 hourly values published so far\): 100 g CO2eq\/kWh for electricity produced in Belgium, 118 g for electricity consumed in Belgium \(imports counted\); cleanest hour from 18:00 \(80 g\)\./);
+  assert.match(out.key_facts.find(f=>f.startsWith("CO2")),/incomplete coverage\): 100 g CO2eq\/kWh for electricity produced in Belgium \(20 of 24 hours\); 118 g CO2eq\/kWh for electricity consumed in Belgium \(imports counted\) \(20 of 24 hours\); cleanest observed consumption hour from 18:00 \(80 g\)\./);
+  assert.equal(out.co2_intensity_yesterday.production_hours,20);assert.equal(out.co2_intensity_yesterday.consumption_hours,20);
+  assert.equal(out.co2_intensity_yesterday.complete,false);
   assert.ok(out.key_facts.some(f=>/no day-ahead electricity market price \(EPEX SPOT\)/.test(f)),"what Elia does not publish is said");
-  assert.equal(out.complete,undefined);assert.equal(out.provenance.licence,"CC BY 4.0");assert.match(out.provenance.citation,/^Elia Transmission Belgium SA, Elia Open Data \(ods002, /);
+  assert.equal(out.complete,false);assert.equal(out.provenance.licence,"CC BY 4.0");assert.match(out.provenance.citation,/^Elia Transmission Belgium SA, Elia Open Data \(ods002, /);
 }
 { // a service that does not answer is named, and the answer is marked partial
   const {out}=await run({},{down:["ods160"]});
@@ -182,5 +187,39 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.equal(out.complete,false);
   assert.match(out.key_facts.join(" "),/No forecast observations were returned for solar .*within the advertised horizon/);
   assert.doesNotMatch(out.key_facts.find(f=>f.startsWith("Elia does not forecast")),/solar/);
+}
+{ // A union covering every hour does not prove either measure is complete.
+  const {out}=await run({date:"2026-06-21"},{co2Mode:"split"});
+  const c=out.co2_intensity;
+  assert.equal(c.hours,24);assert.equal(c.production_hours,12);assert.equal(c.consumption_hours,12);
+  assert.equal(c.complete,false);assert.equal(out.complete,false);
+  assert.match(out.key_facts.find(f=>f.startsWith("CO2")),/12 of 24 hours/);
+}
+{ // Production-only responses must not fabricate a zero consumption average or extreme.
+  const {out}=await run({date:"2026-06-21"},{co2Mode:"productionOnly"});
+  const c=out.co2_intensity;
+  assert.equal(c.production_hours,24);assert.equal(c.consumption_hours,0);
+  assert.equal(c.consumption_based_g_per_kwh,undefined);
+  assert.equal(c.cleanest_hour,undefined);assert.equal(c.dirtiest_hour,undefined);
+  assert.match(out.key_facts.find(f=>f.startsWith("CO2")),/0 of 24 hours/);
+  assert.doesNotMatch(out.key_facts.find(f=>f.startsWith("CO2")),/cleanest|null g/);
+}
+{ // Duplicates, conflicting observations, invalid and out-of-window timestamps.
+  const f=dayStartUtc("2026-06-21"),t=dayStartUtc("2026-06-22"),H=36e5;
+  const r=(h,p,c)=>({datetime:isoZ(f+h*H),production:p,consumption:c});
+  const c=co2Stats([r(0,100,10),r(0,100,10),r(1,200,20),r(1,300,20),r(2,null,30),r(3,0,null),r(0.5,999,999),r(-1,999,999),r(24,999,999),{datetime:"invalid",production:999,consumption:999}],f,t);
+  assert.equal(c.hours,4);assert.equal(c.production_hours,2);assert.equal(c.consumption_hours,3);
+  assert.equal(c.production_based_g_per_kwh,50);assert.equal(c.consumption_based_g_per_kwh,20);
+  assert.equal(c.cleanest_hour.start_utc,new Date(f).toISOString().replace(".000Z","Z"));
+  assert.equal(c.complete,false);
+  assert.deepEqual(co2Stats([],f,t),{none:true});
+  const empty=(await run({date:"2026-06-21"},{co2Mode:"empty"})).out;
+  assert.equal(empty.complete,false);assert.match(empty.key_facts.join(" "),/No CO2 intensity observations were returned/);
+}
+for(const [date,hours] of [["2026-03-29",23],["2026-10-25",25]]){
+  const f=dayStartUtc(date),t=dayStartUtc(addDays(date,1)),rows=[];
+  for(let h=f;h<t;h+=36e5)rows.push({datetime:isoZ(h),production:100,consumption:120});
+  const c=co2Stats(rows,f,t);
+  assert.equal(c.hours_in_day,hours);assert.equal(c.production_hours,hours);assert.equal(c.consumption_hours,hours);assert.equal(c.complete,true);
 }
 console.log(JSON.stringify({ok:true,tests:"electricity_grid: Brussels days, now, flows, imbalance, mix, CO2, past, forecast horizons, partial answers"}));
