@@ -34,14 +34,16 @@ let PLACES=null;
 async function places(assets){
   if(PLACES)return PLACES;
   const data=await assets.json("/statbel/places-v1.json");if(!data)return null;
-  const idx=new Map(),area=new Map(),add=(k,v)=>{k=fold(k);if(k&&!idx.has(k))idx.set(k,v)},addArea=(k,v)=>{k=fold(k);if(k&&!area.has(k))area.set(k,v)};
-  for(const k of BELGIUM)add(k,{type:"country",key:"BE"});
+  const idx=new Map(),area=new Map(),municipal=new Map(),add=(k,v)=>{k=fold(k);if(k&&!idx.has(k))idx.set(k,v)},addArea=(k,v)=>{k=fold(k);if(k&&!area.has(k))area.set(k,v)};
+  for(const k of [...BELGIUM,"01000"])add(k,{type:"country",key:"BE"});
   for(const [code,al] of Object.entries(REGION_ALIASES))for(const a of al)add(a,{type:"region",key:code});
   for(const a of CITY_OF_BRUSSELS)add(a,{type:"municipality",key:"21004"});
   for(const a of ["brussel","bruxelles"])add(a,{type:"region",key:"04000",note:"Read as the Brussels-Capital Region; for the municipality ask for 'City of Brussels' (NIS 21004)."});
   // municipalities first: where a city and its province share a name (Antwerpen, Luik/Liège, Namen/Namur) the name means the city
-  for(const [nis,p] of Object.entries(data.places)){add(nis,{type:"municipality",key:nis});add(p.nl,{type:"municipality",key:nis});add(p.fr,{type:"municipality",key:nis})}
-  for(const [old,m] of Object.entries(data.meta.mergers_2025||{})){const v={type:"municipality",key:m.to,merged_from:m.nl};add(old,v);add(m.nl,v);add(m.fr,v)}
+  const addMunicipal=(k,v)=>{k=fold(k);if(k&&!municipal.has(k))municipal.set(k,v)};
+  for(const [nis,p] of Object.entries(data.places)){const v={type:"municipality",key:nis};for(const n of [nis,p.nl,p.fr]){add(n,v);addMunicipal(n,v)}}
+  for(const [old,m] of Object.entries(data.meta.mergers_2025||{})){const v={type:"municipality",key:m.to,merged_from:m.nl};for(const n of [old,m.nl,m.fr]){add(n,v);addMunicipal(n,v)}}
+  for(const n of ["Brussels","Brussel","Bruxelles",...CITY_OF_BRUSSELS])addMunicipal(n,{type:"municipality",key:"21004"});
   for(const p of Object.values(data.places)){
     if(p.prov&&p.prov!==p.region){
       const v={type:"province",key:p.prov},bare=fold(p.prov_nl).replace(/^provincie /,""),bareFr=fold(p.prov_fr).replace(/^province (de |du |d'|de la )?/,"");
@@ -50,17 +52,21 @@ async function places(assets){
     for(const n of [p.region_nl,p.region_fr,p.region]){add(n,{type:"region",key:p.region});addArea(n,{type:"region",key:p.region})}
   }
   for(const [code,al] of Object.entries(REGION_ALIASES))for(const a of al)addArea(a,{type:"region",key:code});
-  for(const k of BELGIUM)addArea(k,{type:"country",key:"BE"});
+  for(const k of [...BELGIUM,"01000"])addArea(k,{type:"country",key:"BE"});
   // latest population per municipality (in the places file), to tell a city from a small namesake of a province
   const pop=Object.fromEntries(Object.entries(data.places).map(([k,p])=>[k,p.pop??0]));
-  PLACES={data,idx,area,pop};return PLACES;
+  PLACES={data,idx,area,municipal,pop};return PLACES;
 }
 // A name that is both a municipality and a province (Limburg is also the Dutch name of Limbourg; Antwerpen, Luik, Namen) resolves to
 // the province when an area is asked for (within) or the municipality is small, else to the city; the note names the other reading.
-const MUNI_PREFIX=/^(gemeente|commune de|commune d'|commune|stad|ville de|city of|municipality of)\s+/;
+const MUNI_PREFIX=/^(?:(?:commune d'|ville d')\s*|(?:gemeente|commune de|commune|stad|ville de|ville|city of|municipality of)\s+)/;
 function resolvePlace(P,raw,{preferArea=false}={}){
   const q=fold(raw);if(!q)return{error:"empty place name"};
-  const explicit=MUNI_PREFIX.test(q),hit=P.idx.get(q)||P.idx.get(q.replace(MUNI_PREFIX,"")),ar=explicit?null:P.area.get(q);
+  if(MUNI_PREFIX.test(q)){
+    const municipality=P.municipal.get(q)||P.municipal.get(q.replace(MUNI_PREFIX,""));
+    return municipality||{error:"Unknown municipality '"+String(raw).slice(0,60)+"'. An explicit municipality request cannot be substituted with a province or region."};
+  }
+  const hit=P.idx.get(q),ar=P.area.get(q);
   if(hit&&ar&&hit.type==="municipality"){
     const p=P.data.places[hit.key];
     if(preferArea||(P.pop[hit.key]??0)<50000)return{...ar,note:"Read as the "+ar.type+"; the municipality "+p.nl+(p.fr!==p.nl?" / "+p.fr:"")+" (NIS "+hit.key+") has the same name: ask for 'gemeente "+p.nl+"' to get it."};
@@ -87,28 +93,41 @@ async function series(P,assets,r){
 const POP=["year","total","men","women","a0_17","a18_64","a65","a80","non_belgian"],INC=["year","declarations","residents","net_taxable","taxes"];
 const obj=(fields,row)=>row?Object.fromEntries(fields.map((f,i)=>[f,row[i]])):null;
 const pct=(a,b)=>b?round(100*a/b,1):null;
+const nonnegativeInt=v=>Number.isSafeInteger(v)&&v>=0;
+const validPop=r=>r.length===POP.length&&r.every(nonnegativeInt)&&r[1]>0&&r[1]===r[2]+r[3]&&r[1]===r[4]+r[5]+r[6]&&r[7]<=r[6]&&r[8]<=r[1];
+const validIncome=r=>r.length===INC.length&&r.every(nonnegativeInt)&&r[2]>0&&r[1]<=r[2]&&r[4]<=r[3];
+function uniqueValid(rows,fields,valid){
+  const by=new Map(),duplicates=new Set();
+  for(const r of Array.isArray(rows)?rows:[]){
+    if(!Array.isArray(r)||!nonnegativeInt(r[0]))continue;
+    if(by.has(r[0]))duplicates.add(r[0]);else by.set(r[0],r);
+  }
+  return [...by.values()].filter(r=>!duplicates.has(r[0])&&valid(r)).map(r=>obj(fields,r)).sort((a,b)=>a.year-b.year);
+}
 function popFacts(rows,year){
-  const all=(rows||[]).map(r=>obj(POP,r)).sort((a,b)=>a.year-b.year);if(!all.length)return null;
-  const cur=year?all.find(r=>r.year===year):all.at(-1);if(!cur)return{error:"population is available for "+all[0].year+"–"+all.at(-1).year};
-  const first=all[0];
+  const all=uniqueValid(rows,POP,validPop);if(!all.length)return{error:"no usable population observations"};
+  const cur=year!=null?all.find(r=>r.year===year):all.at(-1);if(!cur)return{error:"population is available for "+all[0].year+"–"+all.at(-1).year+"; requested year has no usable observation"};
+  const first=all[0],history=all.filter(r=>r.year<=cur.year);
   return clean({reference_date:cur.year+"-01-01",population:cur.total,men:cur.men,women:cur.women,
     share_0_17_pct:pct(cur.a0_17,cur.total),share_18_64_pct:pct(cur.a18_64,cur.total),share_65_plus_pct:pct(cur.a65,cur.total),share_80_plus_pct:pct(cur.a80,cur.total),
     non_belgian_nationality_pct:pct(cur.non_belgian,cur.total),
     change_since:cur.year>first.year?{year:first.year,population:first.total,change:cur.total-first.total,change_pct:pct(cur.total-first.total,first.total)}:null,
-    series:all.map(r=>[r.year,r.total])});
+    series:history.map(r=>[r.year,r.total]),series_complete:history.length===cur.year-first.year+1});
 }
 function incFacts(rows,year){
-  const all=(rows||[]).map(r=>obj(INC,r)).filter(r=>r.residents).sort((a,b)=>a.year-b.year);if(!all.length)return null;
-  const cur=year?all.find(r=>r.year===year):all.at(-1);if(!cur)return{error:"income is available for "+all[0].year+"–"+all.at(-1).year};
-  const per=r=>Math.round(r.net_taxable/r.residents),prev=all.find(r=>r.year===cur.year-5);
-  return clean({income_year:cur.year,average_net_taxable_income_per_inhabitant_eur:per(cur),average_net_taxable_income_per_declaration_eur:cur.declarations?Math.round(cur.net_taxable/cur.declarations):null,
+  const all=uniqueValid(rows,INC,validIncome);if(!all.length)return{error:"no usable fiscal income observations"};
+  const cur=year!=null?all.find(r=>r.year===year):all.at(-1);if(!cur)return{error:"income is available for "+all[0].year+"–"+all.at(-1).year+"; requested year has no usable observation"};
+  const per=r=>Math.round(r.net_taxable/r.residents),prev=all.find(r=>r.year===cur.year-5),history=all.filter(r=>r.year<=cur.year&&r.year>=cur.year-9);
+  return clean({income_year:cur.year,assessment_year:cur.year+1,fiscal_residents:cur.residents,fiscal_residents_reference_date:(cur.year+1)+"-01-01",
+    average_net_taxable_income_per_inhabitant_eur:per(cur),average_net_taxable_income_per_declaration_eur:cur.declarations?Math.round(cur.net_taxable/cur.declarations):null,
     declarations:cur.declarations,total_net_taxable_income_eur:cur.net_taxable,taxes_per_inhabitant_eur:Math.round(cur.taxes/cur.residents),
-    change_5y:prev?{year:prev.year,per_inhabitant_eur:per(prev),change_pct:pct(per(cur)-per(prev),per(prev))}:null,
-    series:all.slice(-10).map(r=>[r.year,per(r)])});
+    change_5y:prev?{year:prev.year,per_inhabitant_eur:per(prev),fiscal_residents:prev.residents,change_pct:pct(cur.net_taxable/cur.residents-prev.net_taxable/prev.residents,prev.net_taxable/prev.residents)}:null,
+    series:history.map(r=>[r.year,per(r)]),series_complete:history.length===cur.year-Math.max(all[0].year,cur.year-9)+1});
 }
+
 const DEF={
   population:"Registered population on 1 January (National Register, incl. the foreigners' register; excludes the waiting register of asylum seekers). Non-Belgian = nationality, not country of birth. Earlier years are summed onto the 2025 municipalities.",
-  income:"Net taxable income from personal income tax returns, by place of residence, for the income year (assessed the following year). Per inhabitant = total over fiscal residents; per declaration = over declarations with a non-zero income (be.STAT's definition). Not disposable income, not inflation-adjusted; the median is not in this source."
+  income:"Net taxable income from personal income tax returns, by place of residence, for the income year (assessed the following year). Per inhabitant = total divided by residents on 1 January of the assessment year (income year + 1); per declaration = divided by declarations with non-zero taxable income (be.STAT's definition). Not disposable income, not inflation-adjusted; the median is not in this source."
 };
 const RANK={population:["population",p=>p.pop?.population],population_growth_pct:["population change since the first year (%)",p=>p.pop?.change_since?.change_pct],
   share_65_plus_pct:["share aged 65+ (%)",p=>p.pop?.share_65_plus_pct],share_0_17_pct:["share aged 0–17 (%)",p=>p.pop?.share_0_17_pct],
@@ -226,7 +245,7 @@ export async function municipalitySummary(assets,nisOrName){
   // a geocoder's municipality name is a municipality, even where the bare name would mean a region or province ("Brussel")
   const q=fold(nisOrName),direct=Object.entries(P.data.places).find(([k,p])=>k===q||fold(p.nl)===q||fold(p.fr)===q)?.[0];
   const r=direct?{type:"municipality",key:direct}:resolvePlace(P,String(nisOrName));if(r.error||r.type!=="municipality")return null;
-  const p=P.data.places[r.key],s=await series(P,assets,r),pop=popFacts(s?.pop),inc=incFacts(s?.income);
+  const p=P.data.places[r.key],s=await series(P,assets,r),pop=popFacts(s?.pop,P.data.meta.population.years[1]),inc=incFacts(s?.income,P.data.meta.income.years[1]);
   return clean({municipality:p.nl===p.fr?p.nl:p.nl+" / "+p.fr,nis_code:r.key,province:p.prov&&p.prov!==p.region?p.prov_nl:null,region:p.region_nl,
     population:pop?.population,population_date:pop?.reference_date,share_65_plus_pct:pop?.share_65_plus_pct,
     income_per_inhabitant_eur:inc?.average_net_taxable_income_per_inhabitant_eur,income_year:inc?.income_year,
