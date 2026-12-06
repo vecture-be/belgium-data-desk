@@ -235,3 +235,18 @@ for(const u of urls)assert.equal([1,2,3,4].filter(i=>inShard(u,[i,n])).length,1,
 assert.equal(inShard("https://h1.be/a.csv",[2,n]),inShard("https://h1.be/b.csv",[2,n]),"same host, same shard");
 
 console.log(JSON.stringify({ok:true,"full-check":"stream/row-set/headers/history/cap/html/cards/merge/shards",duplicates:streamed.duplicate_rows}));
+
+{
+  const bad='a;b\n1;ok\n2;"unfinished\n';
+  const w={url:"https://example.org/evidence.csv",fmt:"CSV",ds:"fixture",prov:"fixture"};
+  const result=await checkFile(w,{fetchImpl:async()=>new Response(bad)});
+  assert.match(result.error,/malformed delimited records/);
+  assert.equal(result.profile,undefined);assert.equal(result.sha256,undefined);
+  const partial=await checkFile(w,{fetchImpl:async()=>new Response("a;b\n1;2\n",{status:206,headers:{"content-range":"bytes 0-7/100"}})});
+  assert.match(partial.error,/partial HTTP/);assert.equal(partial.profile,undefined);
+  const short=await checkFile(w,{fetchImpl:async()=>new Response("a;b\n1;2\n",{headers:{"content-length":"100"}})});
+  assert.match(short.error,/incomplete HTTP body/);
+  const bounded=profileColumns(bad,{bytesRead:bad.length,totalBytes:bad.length+100});
+  assert.equal(bounded.rows,1);assert.equal(bounded.rows_exact,false);
+  assert.equal(bounded.parse_evidence.partial_tail_discarded,true);
+}
