@@ -515,11 +515,11 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.notEqual(ans.related_tool?.name,"vat_enterprise_statistics",query);
     assert.ok(!ans.results.some(r=>r.id===regionalID&&r.authoritative_source),query);
   }
-  const exact=(await call("search_datasets",{query:regionalID,limit:1})).structuredContent;
-  assert.equal(exact.related_tool.name,"vat_enterprise_statistics");
-  assert.match(exact.related_tool.why,/Not municipal/);
-  const filtered=(await call("search_datasets",{query:"VAT registered enterprises region sector",covers_year:2024,limit:3})).structuredContent;
-  assert.ok(!filtered.results.some(r=>r.id===regionalID));
+  const exactVat=(await call("search_datasets",{query:regionalID,limit:1})).structuredContent;
+  assert.equal(exactVat.related_tool.name,"vat_enterprise_statistics");
+  assert.match(exactVat.related_tool.why,/Not municipal/);
+  const filteredVat=(await call("search_datasets",{query:"VAT registered enterprises region sector",covers_year:2024,limit:3})).structuredContent;
+  assert.ok(!filteredVat.results.some(r=>r.id===regionalID));
   const vatLegal="curated:statbel-vat-legal-form-2025",vatEmployer="curated:statbel-vat-employer-class-2025";
   for(const query of ["VAT registered enterprises 2025","btw-plichtige ondernemingen gemeente 2025","entreprises assujetties TVA commune 2025","number of VAT registered enterprises by municipality","Enterprises subject to VAT according to legal form","VAT registered enterprises legal form NACE 2008 2025","VAT registered enterprises legal form NACE 2025 2025"]){
     const ans=(await call("search_datasets",{query,covers_year:2025,limit:2})).structuredContent;
