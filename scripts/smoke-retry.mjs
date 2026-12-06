@@ -33,3 +33,18 @@ export async function callPreviewWithFallback(call,ids,{log=console.log}={}){
   }
   return r; // Both time out: retain the failure, do not claim a successful preview.
 }
+
+// A fixed public tool version cannot identify internal builds. Check every
+// response, including errors, before interpreting its contents. Only a
+// revision mismatch is retried here; a correct-build wrong answer must fail.
+export async function callExpectedDeployment(call,expected,{waits=[5000,5000,5000,5000,5000,5000],sleep=ms=>new Promise(r=>setTimeout(r,ms)),log=console.log}={}){
+  if(expected&&!/^[a-f0-9]{40}\.[0-9]+\.[0-9]+$/.test(expected))throw Error("Invalid expected deployment revision");
+  let response=await call();
+  if(!expected)return response;
+  for(let i=0;response.revision!==expected&&i<waits.length;i++){
+    log("RETRY deployment revision: expected "+expected+", received "+(response.revision||"missing")+"; asking again in "+waits[i]/1000+" s");
+    await sleep(waits[i]);response=await call();
+  }
+  if(response.revision!==expected)throw Error("Deployment revision mismatch: expected "+expected+", received "+(response.revision||"missing"));
+  return response;
+}
