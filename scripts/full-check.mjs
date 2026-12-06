@@ -70,6 +70,7 @@ export async function checkFile(w,{previous=null,prevRows=null,maxBytes=100*1024
     arm();
     r.status=res.status;
     if(!res.ok){try{await res.body?.cancel()}catch{}r.error="HTTP "+res.status;return finish(r,t0)}
+    if(res.status!==200){await res.body?.cancel().catch(()=>{});r.error="unexpected partial HTTP response to full-file request";return finish(r,t0)}
     r.ct=(res.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
     r.lastModified=res.headers.get("last-modified")||null;r.etag=res.headers.get("etag")||null;r.serverDate=res.headers.get("date")||null;
     const declared=Number(res.headers.get("content-length"))||null;
@@ -91,8 +92,11 @@ export async function checkFile(w,{previous=null,prevRows=null,maxBytes=100*1024
     }
     if(!profiler){r.error="empty file";return finish(r,t0)}
     profiler.push(decoder.decode());
-    r.bytes=r.total=n;r.sha256=sha.digest("hex").slice(0,32);
-    r.profile=profiler.finish({exact:true,keepRowHashes:true});
+    r.bytes=n;
+    if(declared&&(!res.headers.get("content-encoding")||res.headers.get("content-encoding")==="identity")&&declared!==n){r.error="incomplete HTTP body";return finish(r,t0)}
+    const profile=profiler.finish({exact:true,keepRowHashes:true});
+    if(!profile.rows_exact||profile.error){r.error=profile.error||"no complete delimited header";return finish(r,t0)}
+    r.total=n;r.sha256=sha.digest("hex").slice(0,32);r.profile=profile;
     if(profiler.rowHashes)r[ROWS]=profiler.rowHashes;   // not serialised: written to the row pack by main()
     finish(r,t0);
     Object.assign(r,contentHistory(r,previous));
