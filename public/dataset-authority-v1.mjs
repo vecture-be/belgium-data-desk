@@ -129,7 +129,8 @@ export const AUTHORITIES=[
   {
     need:"unemployment",
     when:[["unemployment","unemployed","werkloosheid","werklozen","chomage","chomeurs","werkzoekenden","jobseekers"]],
-    unless:["rate","rates","taux","graad","percentage","werkloosheidsgraad","werkloosheidspercentage","administrative","administratief","administratieve","administratif"],
+    unless:["rate","rates","taux","graad","percentage","administrative","administratief","administratieve","administratif"],
+    unlessExact:["werkloosheidsgraad","werkloosheidsgraadpercentages","werkloosheidspercentage","werkloosheidspercentages"],
     ids:["curated:onem-unemployment-municipality"],
     why:"RVA/ONEM, the national employment office, publishes monthly counts of people receiving unemployment benefits, down to municipality.",
     caveat:"Benefit recipients are not the ILO unemployment rate (Statbel's Labour Force Survey) and not registered jobseekers (VDAB, Le Forem, Actiris, ADG); the three measures differ."
