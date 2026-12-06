@@ -12,18 +12,19 @@ export function validUpdated(v){
 }
 /**
  * A declared period. An end more than a year ahead (2029, 2050, 2099, 9999: 60 records) is a validity or planning date,
- * not data the file holds, so the period is open-ended and the stated end kept as plannedEnd.
+ * not data the file holds, so the end is unknown and the stated end kept as plannedEnd.
+ * An explicit ongoing assertion is distinct from an absent or planned end.
  */
 export function cleanPeriod(p){
   if(!p)return null;
   const yr=v=>Number(String(v||"").slice(0,4));
-  let start=p.start||null,end=p.end||null,plannedEnd=null;
+  let start=p.start||null,end=p.end||null,plannedEnd=p.plannedEnd||null;
   if(start&&!(yr(start)>=1000))start=null;
   if(end&&!(yr(end)>=1000))end=null;
   if(end&&yr(end)>thisYear()+1){plannedEnd=end;end=null}
   if(start&&yr(start)>thisYear()+1)return null;
   if(!start&&!end)return null;
-  return{start,end,...(plannedEnd?{plannedEnd}:{})};
+  return{start,end,...(plannedEnd?{plannedEnd}:{}),...(p.ongoing===true&&start&&!end&&!plannedEnd?{ongoing:true}:{})};
 }
 
 /* ---------- frequency ---------- */
