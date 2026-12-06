@@ -348,7 +348,9 @@ export async function searchDatasets(reader,args){
   const exactRecord=scored.some(s=>s.exactTitle);
   if(exactRecord&&!exactPinned){pinned.length=0;excluded.length=0}
   const results=[...pinned.map(d=>({...summary(d),authoritative_source:true,match_basis:"authoritative_curated"})),...collapseCollections(scored)].slice(0,limit);
-  const live=ROUTING.find(([re])=>tokens.some(t=>re.test(t)));
+  // No callable tool provides localised municipal unemployment rates. Do not
+  // send this specific intent to a national/regional LFS endpoint.
+  const live=authority?.need==="localised municipal unemployment rates"?null:ROUTING.find(([re])=>tokens.some(t=>re.test(t)));
   // A district-level sales lookup is not a request for modern municipal
   // median prices. Offer the reviewed transaction-count tool when the exact
   // archive is actually the top result. Extra subject qualifiers stay intact.

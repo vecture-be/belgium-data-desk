@@ -505,5 +505,50 @@
     "best": "Sales of real estate by district",
     "required_id": "national:NodeID674",
     "required_related_tool": "query_structured_dataset"
+  },
+  {
+    "q": "unemployment rate by municipality Belgium",
+    "expect": "Localized unemployment rates",
+    "best": "Localized unemployment rates",
+    "required_top1": "Localized unemployment rates",
+    "required_id": "harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935"
+  },
+  {
+    "q": "unemployment rate by municipality Belgium",
+    "covers_year": 2018,
+    "expect": "Localized unemployment rates",
+    "best": "Localized unemployment rates",
+    "required_top1": "Localized unemployment rates",
+    "required_id": "harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935"
+  },
+  {
+    "q": "werkloosheidsgraad per gemeente",
+    "expect": "Localized unemployment rates",
+    "best": "Localized unemployment rates",
+    "required_top1": "Localized unemployment rates",
+    "required_id": "harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935"
+  },
+  {
+    "q": "werkloosheidsgraad per gemeente",
+    "covers_year": 2018,
+    "expect": "Localized unemployment rates",
+    "best": "Localized unemployment rates",
+    "required_top1": "Localized unemployment rates",
+    "required_id": "harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935"
+  },
+  {
+    "q": "taux de chômage par commune",
+    "expect": "Localized unemployment rates",
+    "best": "Localized unemployment rates",
+    "required_top1": "Localized unemployment rates",
+    "required_id": "harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935"
+  },
+  {
+    "q": "taux de chômage par commune",
+    "covers_year": 2018,
+    "expect": "Localized unemployment rates",
+    "best": "Localized unemployment rates",
+    "required_top1": "Localized unemployment rates",
+    "required_id": "harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935"
   }
 ]
