@@ -306,9 +306,10 @@ export function vatStatisticsIntent(queryWords){
   const early=monthly&&has("30")&&has("days","dagen","jours");
   const legal=has("legal","rechtsvorm","rechtsvormen","juridique","juridiques");
   const employer=has("employer","employment","werknemersklasse","werkgeversklasse","taille","employeur","employeurs","effectif","effectifs");
-  const kind=early?"vatmonthlyearlyintent":monthly?(classification===2008||(!year&&classification!==2025)?"vatmonthlyintent":"vatmonthlynewintent"):
+  const unsupported=years.size>1||[...classifications].some(n=>![2008,2025].includes(n))||(monthly&&classifications.size>1);
+  const kind=unsupported?"vatseriesintent":early?"vatmonthlyearlyintent":monthly?(classification===2008||(!year&&classification!==2025)?"vatmonthlyintent":"vatmonthlynewintent"):
     legal&&!employer?"vatannuallegalintent":employer&&!legal?"vatannualemployerintent":"vatannualintent";
-  return {kind,year,classification,monthly};
+  return {kind,year,classification,monthly,unsupported};
 }
 
 // Split only reviewed compounds that identify distinct analytical measures.
@@ -329,9 +330,8 @@ export function populationDensityIntent(queryWords){
 }
 
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
-export function authoritiesFor(queryWords,{max=1}={}){
+export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords)}={}){
   const words=authorityWords(queryWords);
-  const vatIntent=vatStatisticsIntent(queryWords);
   if(vatIntent)words.push("vatstatisticalintent",vatIntent.kind);
   const out=[];
   for(const a of AUTHORITIES){
