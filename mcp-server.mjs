@@ -3,7 +3,7 @@
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
 import { expandWord } from "./public/dataset-synonyms-v1.mjs";
-import { AUTHORITIES, authoritiesFor, populationDensityIntent, vatStatisticsIntent } from "./public/dataset-authority-v1.mjs";
+import { AUTHORITIES, authoritiesFor, populationDensityIntent, vatStatisticsIntent, explicitModelVersion } from "./public/dataset-authority-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
@@ -295,12 +295,14 @@ export async function searchDatasets(reader,args){
     !inLanguage(d,lang)?"requested language not established":null
   ].filter(Boolean);
   // A pasted catalogue identifier is a lookup, not a bag of unrelated keywords.
-  if(/^(national|curated|harvest):\S+$/.test(q.trim())){
-    const rec=await loadRecord(reader,q.trim());
+  const modelVersion=explicitModelVersion(q);
+  if(modelVersion&&!modelVersion.id)return{query:q,scope,candidates_considered:0,results:[],lookup_note:"No reviewed catalogue mapping for this exact model version; other versions are not substitutes.",note:TRUST_NOTE};
+  if(modelVersion||/^(national|curated|harvest):\S+$/.test(q.trim())){
+    const rec=await loadRecord(reader,modelVersion?.id??q.trim());
     if(rec.error)return{query:q,scope,candidates_considered:0,results:[],lookup_note:rec.error,note:TRUST_NOTE};
     const d=rec.d,reasons=filterReasons(d);
     if(scope!=="all"&&scope!==(SCOPE_OF_KIND[d.k]||"datasets"))reasons.push("outside requested scope");
-    return{query:q,scope,candidates_considered:1,results:reasons.length?[]:[{...summary(d),match_basis:"exact_id"}],
+    return{query:q,scope,candidates_considered:1,results:reasons.length?[]:[{...summary(d),match_basis:modelVersion?"exact_model_version":"exact_id"}],
       ...(!reasons.length&&structuredHint(d.id)?{related_tool:structuredHint(d.id)}:{}),
       ...(reasons.length?{excluded_exact_record:{id:d.id,title:d.t,reasons},lookup_note:"The identifier exists but was excluded by your filters."}:{}),note:TRUST_NOTE};
   }
