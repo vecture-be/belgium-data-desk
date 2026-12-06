@@ -209,48 +209,118 @@ export async function unzipFirst(bytes){
   const start=local+30+dv.getUint16(local+26,true)+dv.getUint16(local+28,true),data=bytes.subarray(start,start+csize);
   return new TextDecoder().decode(method===8?await inflate(data):data).replace(/^﻿/,"");
 }
-// The file holds every month since 1920 in every base year (~650 KB): only its last two years are parsed, and the result is kept in
-// the isolate for 30 minutes (the file changes once a month).
+// Read the entire small publisher table: physical row order is not a
+// reliable time dimension. Keep the highest published base for the latest
+// calendar month; a malformed latest observation cannot select an older one.
+const CPI_COLS=["NM_YR","NM_MTH","NM_BASE_YR","MS_CPI_IDX","MS_CPI_INFL","MS_HLTH_IDX","MS_SMOOTH_IDX","MS_WTHOUT_ENE_IDX","MS_WITHOUT_PTRL_IDX"];
+const decimal=v=>typeof v==="number"&&Number.isFinite(v)?v:typeof v==="string"&&/^-?\d+(?:[.,]\d+)?$/.test(v.trim())?Number(v.trim().replace(",",".")):null;
+const positive=v=>{const n=decimal(v);return n!==null&&n>0?n:null};
+const monthLabel=k=>Math.floor(k/12)+"-"+String(k%12+1).padStart(2,"0");
+export function parseCpi(text,now=new Date()){
+  const [header,...lines]=text.replace(/^\uFEFF/,"").split(/\r?\n/),cols=header.split("|"),ix=CPI_COLS.map(k=>cols.indexOf(k));
+  if(ix.some(i=>i<0)||new Set(cols).size!==cols.length)return{error:"Statbel CPI header is missing required or contains duplicate columns."};
+  const ceiling=now.getUTCFullYear()*12+now.getUTCMonth(),records=new Map(),conflicts=new Set();
+  let latest=-Infinity,base=-Infinity,invalid=0;
+  for(const line of lines){
+    if(!line.trim())continue;
+    const r=line.split("|"),[y,m,b]=ix.slice(0,3).map(i=>decimal(r[i]));
+    if(!Number.isInteger(y)||y<1900||!Number.isInteger(m)||m<1||m>12||!Number.isInteger(b)||b<1900||b>now.getUTCFullYear()){invalid++;continue}
+    const k=y*12+m-1;if(k>ceiling){invalid++;continue}
+    if(k>latest){latest=k;base=b}else if(k===latest&&b>base)base=b;
+    // The highest base at the latest month is authoritative, even if its
+    // values are absent or malformed. Never substitute a different base.
+    const vals=ix.slice(3).map((i,j)=>j===1?decimal(String(r[i]??"").replace(/%$/,"")):positive(r[i]));
+    const key=k+"/"+b;
+    if(r.length!==cols.length){conflicts.add(key);invalid++;continue}
+    if(records.has(key)&&JSON.stringify(records.get(key))!==JSON.stringify(vals))conflicts.add(key);
+    else records.set(key,vals);
+  }
+  if(!Number.isFinite(latest))return{error:"Statbel CPI file contains no usable calendar months."};
+  const key=latest+"/"+base,cur=records.get(key);
+  if(!cur||conflicts.has(key)||cur[0]===null||cur[1]===null||cur[1]<=-100)return{error:"Statbel CPI latest month/base has missing or conflicting CPI/inflation evidence.",latest_month:monthLabel(latest),base:base+"=100"};
+  const history=[],missing=[],conflicting=[],incomplete=[];
+  for(let k=latest-12;k<=latest;k++){
+    const id=k+"/"+base,v=records.get(id),month=monthLabel(k);
+    if(conflicts.has(id)){conflicting.push(month);continue}
+    if(!v){missing.push(month);continue}
+    const [cpi,infl,health,smooth]=v;
+    const rate=infl!==null&&infl>-100?infl:null;
+    if(cpi===null||rate===null||health===null||smooth===null)incomplete.push(month);
+    history.push(clean({month,inflation_pct:rate,cpi,health_index:health,smoothed_health_index:smooth}));
+  }
+  const [cpi,inflation,health,smooth,noEnergy,noPetrol]=cur;
+  const previous=records.get((latest-12)+"/"+base),prevOk=previous&&!conflicts.has((latest-12)+"/"+base)&&previous[0]>0;
+  // Published CPI is rounded, so this is a consistency check, not a
+  // replacement for the publisher's official inflation figure.
+  const implied=prevOk?100*(cpi/previous[0]-1):null;
+  const reconciles=implied===null?null:Math.abs(implied-inflation)<=0.05;
+  if(reconciles===false)return{error:"Statbel CPI and published year-on-year inflation do not reconcile within 0.05 percentage points.",latest_month:monthLabel(latest),base:base+"=100"};
+  return clean({latest_month:monthLabel(latest),inflation_pct:inflation,cpi:{value:cpi,base:base+"=100"},health_index:health,smoothed_health_index:smooth,
+    index_without_energy:noEnergy,index_without_petroleum_products:noPetrol,last_13_months:history,
+    history_coverage:{expected_months:13,reported_months:history.length,missing_months:missing,conflicting_months:conflicting,incomplete_months:incomplete,complete:!missing.length&&!conflicting.length&&!incomplete.length},
+    inflation_reconciliation:reconciles===null?"not checkable: prior-year same-base CPI unavailable":"published rate reconciles with rounded same-base CPI",
+    source_invalid_rows:invalid,
+    definition:"Inflation = year-on-year change of the national consumer price index (CPI), as published by Statbel. The health index excludes alcohol, tobacco and motor fuels; its smoothed value (the arithmetic mean of the last four monthly health indices multiplied by 0.98) drives the indexation of wages and benefits. Rent indexation uses the health index, subject to the applicable rules."});
+}
 let PRICES=null;
 async function prices(client){
   if(PRICES&&Date.now()-PRICES.at<30*60*1000)return PRICES.value;
   const r=await client.get(SOURCES.prices.file,{maxBytes:512*1024,ttl:6*HOUR,binary:true});if(r.error)return{error:"Statbel's CPI file could not be read: "+r.error};
-  const text=await unzipFirst(r.bytes),head=text.slice(0,text.indexOf("\n")).trim().split("|"),ix=Object.fromEntries(head.map((h,i)=>[h,i]));
-  // rows are in date order: walk back from the end and stop two years before the latest year
-  const raw=[];let end=text.length,maxY=0;
-  while(end>0){const start=text.lastIndexOf("\n",end-1);const line=text.slice(start+1,end).trim();end=start;if(start<0)break;if(!line)continue;
-    const c=line.split("|");if(c.length<head.length)continue;const yv=Number(c[ix.NM_YR]);if(yv>maxY)maxY=yv;if(maxY&&yv<maxY-1)break;raw.push(c)}
-  const rows=raw.map(c=>({y:Number(c[ix.NM_YR]),m:Number(c[ix.NM_MTH]),base:c[ix.NM_BASE_YR],cpi:num(c[ix.MS_CPI_IDX]),
-    infl:c[ix.MS_CPI_INFL]&&c[ix.MS_CPI_INFL]!=="."?num(c[ix.MS_CPI_INFL].replace("%","")):null,health:num(c[ix.MS_HLTH_IDX]),smooth:num(c[ix.MS_SMOOTH_IDX]),noEnergy:num(c[ix.MS_WTHOUT_ENE_IDX]),noPetrol:num(c[ix.MS_WITHOUT_PTRL_IDX])}));
-  const value=pricesFrom(rows);if(!value.error)PRICES={at:Date.now(),value};return value;
-}
-function pricesFrom(rows){
-  // the current reference base is the one that carries the published inflation rate for the latest month
-  const latestKey=Math.max(...rows.map(r=>r.y*100+r.m)),cur=rows.filter(r=>r.y*100+r.m===latestKey&&r.infl!==null).sort((a,b)=>b.base-a.base)[0];
-  if(!cur)return{error:"Statbel's CPI file has no inflation figure for its latest month."};
-  const base=cur.base,mon=r=>r.y+"-"+String(r.m).padStart(2,"0");
-  const hist=rows.filter(r=>r.base===base&&r.y*100+r.m<=latestKey).sort((a,b)=>a.y*100+a.m-(b.y*100+b.m)).slice(-13);
-  return clean({latest_month:mon(cur),inflation_pct:cur.infl,cpi:{value:cur.cpi,base:base+"=100"},health_index:cur.health,smoothed_health_index:cur.smooth,
-    index_without_energy:cur.noEnergy,index_without_petroleum_products:cur.noPetrol,
-    last_13_months:hist.map(r=>clean({month:mon(r),inflation_pct:r.infl,cpi:r.cpi,health_index:r.health,smoothed_health_index:r.smooth})),
-    definition:"Inflation = year-on-year change of the national consumer price index (CPI), as published by Statbel. The health index excludes alcohol, tobacco and motor fuels; its smoothed value (the arithmetic mean of the last four monthly health indices multiplied by 0.98) drives the indexation of wages and benefits. Rents are indexed on the (non-smoothed) health index.",
-  });
+  let value;try{value=parseCpi(await unzipFirst(r.bytes))}catch{return{error:"Statbel CPI archive could not be decoded."}}
+  if(!value.error)PRICES={at:Date.now(),value};return value;
 }
 // ---------- live: labour market ----------
+const LAB_AREAS=["Belgium","Brussels-Capital region","Flanders region","Walloon region"];
+const LAB_FIELDS=["Employment rate","Unemployment rate","Activity rate"];
+const quarterKey=q=>{const m=String(q).match(/^([1-4])(?:st|nd|rd|th) quarter (\d{4})$/);return m?Number(m[2])*4+Number(m[1])-1:null};
+const quarterLabel=k=>["1st","2nd","3rd","4th"][k%4]+" quarter "+Math.floor(k/4);
+export function parseLabour(facts,now=new Date()){
+  if(!Array.isArray(facts))return{error:"be.STAT returned no quarterly Labour Force Survey observations."};
+  const by=new Map(),conflicts=new Set(),issues=[];
+  const ceiling=now.getUTCFullYear()*4+Math.floor(now.getUTCMonth()/3)-1;
+  let latest=-Infinity;
+  for(const f of facts){
+    if(!f||typeof f!=="object")continue;
+    const q=quarterKey(f.Quarter);
+    if(q===null||q>ceiling||q<2017*4){issues.push("invalid or future quarter");continue}
+    // National and both-sexes totals are explicit nulls in the source;
+    // absence of either dimension is not the same as a published total.
+    if(f.Belgium!=="Belgium"||f.Total!=="Total"||!Object.hasOwn(f,"Region")||!Object.hasOwn(f,"Gender")){issues.push("missing or unexpected source dimensions");continue}
+    const area=f.Region===null?"Belgium":f.Region;
+    if(!LAB_AREAS.includes(area)){issues.push("unknown source geography");continue}
+    if(![null,"Males","Females"].includes(f.Gender)){issues.push("unknown gender dimension");continue}
+    latest=Math.max(latest,q);
+    if(f.Gender!==null)continue;
+    const v=LAB_FIELDS.map(k=>typeof f[k]==="number"&&Number.isFinite(f[k])&&f[k]>=0&&f[k]<=1?f[k]:null);
+    if(LAB_FIELDS.some(k=>f[k]!==null&&(typeof f[k]!=="number"||!Number.isFinite(f[k])||f[k]<0||f[k]>1)))issues.push("invalid or absent rate");
+    const [e,u,act]=v;
+    // Published fractions are rounded to 0.001. Allow a conservative
+    // 0.002 absolute rounding envelope in e = activity * (1-u).
+    if((e!==null&&act!==null&&e>act+0.001)||(v.every(x=>x!==null)&&Math.abs(e-act*(1-u))>0.002)){
+      conflicts.add(q+"/"+area);issues.push("inconsistent employment/activity/unemployment rates");continue;
+    }
+    const key=q+"/"+area,rounded=v.map(x=>x===null?null:round(x*100,1));
+    if(by.has(key)&&JSON.stringify(by.get(key))!==JSON.stringify(rounded)){conflicts.add(key);issues.push("conflicting duplicate area-quarter")}
+    else by.set(key,rounded);
+  }
+  if(!Number.isFinite(latest))return{error:"be.STAT returned no quarterly Labour Force Survey observations."};
+  const rows=[],trend=[],coverage=[];
+  for(let q=latest-3;q<=latest;q++)for(const area of LAB_AREAS){
+    const key=q+"/"+area,v=by.get(key),status=conflicts.has(key)?"conflicting":!v?"missing":v.some(x=>x===null)?"incomplete":"reported";
+    coverage.push({area,quarter:quarterLabel(q),status});
+    if(!v||conflicts.has(key))continue;
+    if(q===latest)rows.push({area,employment_rate_pct:v[0],unemployment_rate_pct:v[1],activity_rate_pct:v[2]});
+    if(v[1]!==null)trend.push({area,quarter:quarterLabel(q),unemployment_rate_pct:v[1]});
+  }
+  if(!rows.length)return{error:"Latest Labour Force Survey quarter has no usable combined-sex observations.",latest_quarter:quarterLabel(latest)};
+  return{latest_quarter:quarterLabel(latest),by_area:rows,unemployment_trend:trend.sort((a,b)=>a.area.localeCompare(b.area)||quarterKey(a.quarter)-quarterKey(b.quarter)),
+    coverage,source_issues:[...new Set(issues)],age_group:"15–64",
+    definition:"This be.STAT quarterly view reports the employment, unemployment and activity rates for ages 15–64. Employment and activity use the working-age population as denominator; unemployment uses the labour force. The separate headline employment rate for ages 20–64 in Statbel news releases is not this series. These differ from registered jobseekers and RVA/ONEM benefit counts. LFS rates are survey estimates, not exact counts; small quarter-to-quarter changes may be sampling variation."};
+}
 async function labour(client){
   const r=await getJson(client,"https://bestat.statbel.fgov.be/bestat/api/views/"+SOURCES.labour.view+"/result/JSON",{maxBytes:512*1024,ttl:6*HOUR});
   if(r.error)return{error:"be.STAT could not be read: "+r.error};
-  const facts=(r.json?.facts||[]).filter(f=>f.Gender==null);
-  const qkey=q=>{const m=String(q).match(/^(\d)\w* quarter (\d{4})/);return m?Number(m[2])*10+Number(m[1]):0};
-  const quarters=[...new Set(facts.map(f=>f.Quarter).filter(q=>qkey(q)>0))].sort((a,b)=>qkey(a)-qkey(b));
-  if(!quarters.length)return{error:"be.STAT returned no quarterly Labour Force Survey observations."};
-  const rate=v=>{const n=num(v);return n!=null&&n>=0&&n<=1?round(100*n,1):null};
-  const name=f=>f.Region||"Belgium";
-  const latest=quarters.at(-1);
-  const rows=facts.filter(f=>f.Quarter===latest).map(f=>({area:name(f),employment_rate_pct:rate(f["Employment rate"]),unemployment_rate_pct:rate(f["Unemployment rate"]),activity_rate_pct:rate(f["Activity rate"])}));
-  const trend=facts.map(f=>({area:name(f),quarter:f.Quarter,unemployment_rate_pct:rate(f["Unemployment rate"])})).filter(x=>qkey(x.quarter)>0&&x.unemployment_rate_pct!=null).sort((a,b)=>a.area.localeCompare(b.area)||qkey(a.quarter)-qkey(b.quarter));
-  return{latest_quarter:latest,by_area:rows.sort((a,b)=>a.area.localeCompare(b.area)),unemployment_trend:trend,
-    age_group:"15–64",definition:"This be.STAT quarterly view reports the employment, unemployment and activity rates for ages 15–64. Employment and activity use the working-age population as denominator; unemployment uses the labour force. The separate headline employment rate for ages 20–64 in Statbel news releases is not this series. These differ from registered jobseekers (VDAB, Le Forem, Actiris) and RVA/ONEM benefit counts."};
+  return parseLabour(r.json?.facts);
 }
 
 /** NIS code or municipality name -> identifiers and headline figures, for other tools' answers. Null when unknown. */
@@ -291,7 +361,7 @@ export async function belgianStatistics(client,args,{assets}={}){
     if((rankingMode?incomeRank:topic==="income")&&a.year!=null)return{error:"year selects population data; use income_year for income."};
     if((rankingMode?!incomeRank:topic==="population")&&a.income_year!=null)return{error:"income_year selects income data; use year for population."};
   }
-  if(topic==="prices"){const p=await prices(client);return p.error?p:clean({key_facts:["Inflation "+p.inflation_pct+" % in "+p.latest_month+" (CPI "+p.cpi.value+", base "+p.cpi.base+"); health index "+p.health_index+", smoothed health index "+p.smoothed_health_index+"."],topic,...p,provenance:provenance(["prices"],{file:SOURCES.prices.file})})}
+  if(topic==="prices"){const p=await prices(client);return p.error?p:clean({key_facts:["Inflation "+p.inflation_pct+" % in "+p.latest_month+" (CPI "+p.cpi.value+", base "+p.cpi.base+"); health index "+(p.health_index??"not available")+", smoothed health index "+(p.smoothed_health_index??"not available")+"."],topic,...p,provenance:provenance(["prices"],{file:SOURCES.prices.file})})}
   if(topic==="labour"){
     // Statbel's Labour Force Survey has no municipality/province observations. Never silently substitute a
     // Flemish or Belgian rate when the user explicitly requested one municipality.
@@ -301,19 +371,21 @@ export async function belgianStatistics(client,args,{assets}={}){
       brussels:"Brussels-Capital region",brussel:"Brussels-Capital region",bruxelles:"Brussels-Capital region","brussels capital region":"Brussels-Capital region","brussels hoofdstedelijk gewest":"Brussels-Capital region"};
     const requested=Array.isArray(a.places)?a.places:[];
     const unknown=requested.filter(p=>!areaMap[fold(p)]);
-    if(unknown.length)return{error:"Statbel Labour Force Survey unemployment rates are available for Belgium and the three regions only, not for municipalities or provinces ("+unknown.map(String).join(", ")+"). For municipality-level data, use RVA/ONEM benefit counts, which are NOT ILO unemployment rates."};
+    if(unknown.length)return{error:"This tool’s Labour Force Survey view covers Belgium and the three regions only, not municipalities or provinces ("+unknown.map(String).join(", ")+" ). Statbel publishes separate provincial LFS tables at https://statbel.fgov.be/en/themes/work-training/labour-market/employment-and-unemployment. For municipality-level data, RVA/ONEM benefit counts are NOT ILO unemployment rates."};
     if(a.rank_by)return{error:"Municipal labour rankings are not supported by this Statbel Labour Force Survey (national and regional rates only)."};
     const l=await labour(client);if(l.error)return l;
-    const wanted=new Set(requested.map(p=>areaMap[fold(p)]));
+    const wanted=new Set(requested.length?requested.map(p=>areaMap[fold(p)]):LAB_AREAS);
     const selected=requested.length?l.by_area.filter(x=>wanted.has(x.area)):l.by_area;
     if(!selected.length)return{error:"Requested region is not present in Statbel's latest Labour Force Survey table."};
     const be=selected.find(x=>x.area==="Belgium");
     const showRate=v=>v==null?"not published":v+" %";
     const facts=(requested.length||!be?selected:[be]).map(x=>x.area+": unemployment "+showRate(x.unemployment_rate_pct)+", employment rate "+showRate(x.employment_rate_pct)+" in the "+l.latest_quarter+" (ages 15–64).");
     if(!requested.length&&be&&selected.length>1)facts.push("Regional unemployment (ages 15–64): "+selected.filter(x=>x.area!=="Belgium").map(x=>x.area+" "+showRate(x.unemployment_rate_pct)).join(", ")+".");
-    return clean({key_facts:facts,topic,...l,by_area:selected,
+    const coverage=l.coverage.filter(x=>wanted.has(x.area)),missing=coverage.filter(x=>x.status!=="reported");
+    if(missing.length||l.source_issues.length)facts.push("Labour Force Survey coverage is incomplete or contains source issues; missing or conflicting estimates were not substituted.");
+    return {...clean({key_facts:facts,topic,...l,coverage,coverage_complete:!missing.length&&!l.source_issues.length,by_area:selected,
       unemployment_trend:requested.length?l.unemployment_trend.filter(x=>wanted.has(x.area)):l.unemployment_trend,
-      geography:"ILO Labour Force Survey rates are published at Belgium and region level, not municipality or province level.",provenance:provenance(["labour"])})}
+      geography:"This view covers Belgium and the three regions. Statbel publishes separate provincial LFS tables; municipality-level ILO rates are not supplied here.",provenance:provenance(["labour"])}),by_area:selected};}
   if(!assets)return{error:"Statistics tables are not available on this server."};
   const P=await places(assets);if(!P)return{error:"Statistics tables could not be read; try again shortly."};
   const year=a.year!=null?num(a.year):undefined,incomeYear=a.income_year!=null?num(a.income_year):undefined;
