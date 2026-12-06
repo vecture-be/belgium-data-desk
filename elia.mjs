@@ -265,12 +265,64 @@ const DEFINITIONS={
 };
 
 /** Yesterday's (or a past day's) mix by fuel, CO2, imbalance and flows: the parts shared by "today" and "a past day". */
+// The 12 ENTSO-E identities in the reviewed ods201 snapshot, grouped into
+// Elia's ten publication fuels. This is a conservative current reporting
+// footprint, not an assertion that every historical edition used it.
+const MIX_COMPONENTS=Object.freeze({
+  "Nuclear":"Nuclear","Fossil Gas":"Natural Gas","Fossil Oil":"Other Fossil Fuels",
+  "Biomass":"Biofuels","Hydro Run-of-river and poundage":"Water","Hydro Pumped Storage":"Water",
+  "Solar":"Solar","Wind Offshore":"Wind Offshore","Wind Onshore":"Wind Onshore",
+  "Other":"Other","Waste":"Other","Energy Storage":"Energy Storage"
+});
+/** Validate raw quarter-hour × ENTSO-E fuel, not merely a publication-fuel
+ * sum: Water and Other each have two distinct constituent series.
+ * Nulls are not zeros and a duplicate cannot replace a missing identity. */
+export function generationMixStats(rows,from,to){
+  const expected=expectedQuarters(from,to),keys=Object.keys(MIX_COMPONENTS);
+  const slots=new Map(keys.map(k=>[k,new Map()])),conflicts=new Map(keys.map(k=>[k,new Set()]));
+  const present=new Map(keys.map(k=>[k,new Set()]));
+  let unknown=0,invalid=0;
+  for(const x of rows){
+    const t=Date.parse(x.datetime),key=x.fueltypeentsoe;
+    if(!Number.isFinite(t)||t<from||t>=to||(t-from)%QUARTER_MS!==0){invalid++;continue}
+    if(x.resolutioncode!=="PT15M"||!Object.hasOwn(MIX_COMPONENTS,key)||MIX_COMPONENTS[key]!==x.fueltypepublication){unknown++;continue}
+    const m=slots.get(key),v=x.generatedpower;
+    present.get(key).add(t);
+    if(!Number.isFinite(v))continue;
+    if(m.has(t)&&m.get(t)!==v)conflicts.get(key).add(t);
+    else if(!m.has(t))m.set(t,v);
+  }
+  for(const key of keys)for(const t of conflicts.get(key))slots.get(key).delete(t);
+  const components=keys.map(key=>{
+    const m=slots.get(key),sum=[...m.values()].reduce((a,b)=>a+b,0);
+    return {entsoe_fuel_type:key,elia_fuel_type:MIX_COMPONENTS[key],quarter_hours:m.size,reported_quarter_hours:present.get(key).size,
+      expected_quarter_hours:expected,conflicting_quarter_hours:conflicts.get(key).size,complete:m.size===expected,
+      ...(m.size?{observed_gwh:gwh(sum)}:{}),sum};
+  });
+  const coverage=Object.keys(FUEL_EN).map(fuel=>{
+    const cs=components.filter(c=>c.elia_fuel_type===fuel),sets=cs.map(c=>slots.get(c.entsoe_fuel_type));
+    const joint=[...sets[0].keys()].filter(t=>sets.every(m=>m.has(t))).length;
+    const sum=cs.reduce((a,b)=>a+b.sum,0),observations=cs.reduce((a,b)=>a+b.quarter_hours,0);
+    return {elia_fuel_type:fuel,quarter_hours:joint,expected_quarter_hours:expected,complete:joint===expected,
+      ...(observations?{observed_gwh:gwh(sum)}:{}),sum,observations};
+  });
+  const observed=coverage.filter(x=>x.observations);
+  if(!observed.length&&!rows.length)return {none:true};
+  const total=observed.reduce((a,b)=>a+b.sum,0),complete=components.every(c=>c.complete)&&!unknown&&!invalid;
+  const shares=complete&&total>0&&observed.every(x=>x.sum>=0);
+  return {interval_coverage_complete:complete,expected_quarter_hours:expected,expected_entsoe_components:keys.length,
+    unrecognised_or_wrong_resolution_rows:unknown,invalid_timestamp_rows:invalid,
+    ...(observed.length?{observed_gwh:gwh(total)}:{}),...(complete?{total_gwh:gwh(total)}:{}),
+    fuel_coverage:coverage.map(({sum,observations,...x})=>x),
+    component_coverage:components.map(({sum,...x})=>x),
+    by_fuel:observed.filter(x=>x.sum!==0).sort((a,b)=>b.sum-a.sum).map(x=>({fuel:FUEL_EN[x.elia_fuel_type],elia_fuel_type:x.elia_fuel_type,gwh:x.observed_gwh,
+      ...(shares?{share_pct:round(100*x.sum/total,1)}:{})})),
+    note:"Observed energy sums include available component intervals only. Null or missing values are not zero. Total and shares require the reviewed 12-component reporting footprint and valid quarter-hours. This is not independent validation of physical energy accounting or older reporting configurations."};
+}
 async function mixOf(client,from,to){
-  const r=await ods(client,"ods201",{select:"fueltypepublication,sum(generatedpower) as mw",group_by:"fueltypepublication",where:windowWhere(from,to)},{ttl:PAST_TTL,records:true});
+  const r=await ods(client,"ods201",{select:"datetime,resolutioncode,fueltypeentsoe,fueltypepublication,generatedpower",where:windowWhere(from,to),order_by:"datetime"},{ttl:PAST_TTL});
   if(r.error)return r;
-  const rows=r.rows.filter(x=>Number.isFinite(x.mw)&&x.mw>0),total=sumOf(rows,"mw");
-  if(!total)return{none:true};
-  return{total_gwh:gwh(total),by_fuel:rows.sort((a,b)=>b.mw-a.mw).map(x=>({fuel:FUEL_EN[x.fueltypepublication]||String(x.fueltypepublication).toLowerCase(),elia_fuel_type:x.fueltypepublication,gwh:gwh(x.mw),share_pct:round(100*x.mw/total,1)}))};
+  return generationMixStats(r.rows,from,to);
 }
 /**
  * The first day Elia's generation-by-fuel dataset (ods201) holds now. Elia changes what it keeps: on 2026-11-18 it held only data from
@@ -323,8 +375,22 @@ function imbalanceStats(rows,from,to){
 }
 const eur=v=>(v<0?"-€":"€")+nf(Math.abs(v));
 function mixFact(label,mix){
-  const top=mix.by_fuel.slice(0,5).map(f=>f.fuel+" "+f.gwh+" GWh ("+Math.round(f.share_pct)+" %)").join(", ");
-  return"Electricity generated in Belgium "+label+": "+mix.total_gwh+" GWh, of which "+top+" (Elia, by fuel type; solar and wind are estimates).";
+  const top=mix.by_fuel.slice(0,5).map(f=>f.fuel+" "+f.gwh+" GWh"+(f.share_pct!=null?" ("+Math.round(f.share_pct)+" %)":"")).join(", ");
+  if(!mix.interval_coverage_complete){
+    const missing=mix.fuel_coverage.filter(x=>!x.complete).map(x=>x.elia_fuel_type+" "+x.quarter_hours+"/"+x.expected_quarter_hours);
+    return "Incomplete generation by fuel "+label+": "+(mix.observed_gwh!=null?mix.observed_gwh+" GWh in available observations":"no valid component observations")+"; full-day total and fuel shares withheld. Incomplete fuel coverage: "+(missing.join(", ")||"unrecognised or invalid rows")+(top?"; observed: "+top:"")+".";
+  }
+  return "Elia generation by fuel "+label+": "+mix.total_gwh+" GWh"+(top?", of which "+top:"")+" (complete reviewed component intervals; physical balance with load not independently verified).";
+}
+/** Diagnostic only: a residual between independently sourced accounting
+ * measures is not proof of missing generation, losses or storage. */
+export function energyReconciliation(load,flows,mix){
+  if(!load?.complete||!flows?.complete||!mix?.interval_coverage_complete||![load.gwh,flows.net_export_gwh,mix.total_gwh].every(Number.isFinite))
+    return {available:false,reason:"Complete same-day load, border and generation coverage is required; incomplete observations cannot establish an energy balance."};
+  const netImports=-flows.net_export_gwh;
+  return {available:true,load_gwh:load.gwh,generation_gwh:mix.total_gwh,net_import_gwh:netImports,
+    load_minus_generation_and_net_imports_gwh:round(load.gwh-mix.total_gwh-netImports,1),
+    note:"Diagnostic difference of rounded source totals; different scope, storage accounting, measurement and loss definitions may explain discrepancies. Do not interpret it as missing generation or physical losses."};
 }
 function co2Fact(label,co2){
   const expected=co2.hours_in_day,parts=[];
@@ -406,13 +472,14 @@ async function todayAnswer(client,today,now){
     }
   }
   if(mix.by_fuel){out.generation_mix_yesterday={date:yesterday,...mix};facts.push(mixFact("yesterday ("+shortDay(yesterday)+")",mix))}
+  else if(!mix.error)facts.push("No generation-by-fuel observations were returned for yesterday.");
   if(co2.hours){out.co2_intensity_yesterday={date:yesterday,...co2};facts.push(co2Fact("yesterday",co2))}
   else if(!co2.error)facts.push("No CO2 intensity observations were returned for yesterday.");
   if(failed.length)facts.push("Incomplete: Elia did not answer for "+failed.join(", ")+" just now; ask again in a minute for those.");
   facts.push(NO_DAY_AHEAD);
   facts.push(CAVEAT);
   const ds=["ods002","ods210","ods086","ods160","ods162","ods201","ods192"];
-  return clean({key_facts:facts.slice(0,10),...out,complete:failed.length||incompleteToday.length||!co2.complete||!borderNow?.complete?false:null,definitions:DEFINITIONS,provenance:provenance(ds,today)});
+  return clean({key_facts:facts.slice(0,10),...out,complete:failed.length||incompleteToday.length||!mix.interval_coverage_complete||!co2.complete||!borderNow?.complete?false:null,definitions:DEFINITIONS,provenance:provenance(ds,today)});
 }
 
 async function pastAnswer(client,day,today){
@@ -460,11 +527,12 @@ async function pastAnswer(client,day,today){
     out.generation_mix_unavailable={reason:"Elia's generation-by-fuel dataset (ods201) has no records for "+day+(first?"; it currently starts on "+first:"")+".",...(first?{dataset_starts:first}:{})};
     facts.push("Generation by fuel: none for "+day+". Elia's dataset (ods201) "+(first?"currently starts on "+first+"; Elia keeps only recent data there.":"has no records for that day."));
   }
+  out.energy_reconciliation=energyReconciliation(Ld,borderDay,mix);
   if(co2.hours){out.co2_intensity={...co2};facts.push(co2Fact("that day",co2))}else if(!has("co2"))facts.push("Elia's CO2 intensity series starts in October 2024.");else if(!co2.error)facts.push("No CO2 intensity observations were returned for "+day+".");
   if(failed.length)facts.push("Incomplete: Elia did not answer for "+failed.join(", ")+" just now; ask again in a minute for those.");
   facts.push(CAVEAT);
   const ds=["ods001",day<SOLAR_SPLIT?"ods032":"ods209","ods031","ods026","ods134","ods201","ods192"];
-  const partial=!!incomplete.length||(has("imbalance")&&!st?.complete)||(has("co2")&&!co2.complete)||!borderDay?.complete;
+  const partial=!!incomplete.length||(has("imbalance")&&!st?.complete)||(has("co2")&&!co2.complete)||!borderDay?.complete||!mix.interval_coverage_complete;
   return clean({key_facts:facts.slice(0,10),...out,complete:failed.length||partial?false:null,definitions:DEFINITIONS,provenance:provenance(ds,today)});
 }
 
