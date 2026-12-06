@@ -265,9 +265,12 @@ const DEFINITIONS={
 };
 
 /** Yesterday's (or a past day's) mix by fuel, CO2, imbalance and flows: the parts shared by "today" and "a past day". */
-// The 12 ENTSO-E identities in the reviewed ods201 snapshot, grouped into
-// Elia's ten publication fuels. This is a conservative current reporting
-// footprint, not an assertion that every historical edition used it.
+// ods201 archive facets: 2020/2024 = 386496 rows (11 × 35136),
+// 2022/2023 = 385440 (11 × 35040), 2025 = 420480 (12 × 35040).
+// Live 2024-12-31 and 2025-01-01 confirm the Energy Storage transition.
+// https://opendata.elia.be/explore/dataset/ods201/export/?flg=fr-fr
+// This is evidence of publication identities, NOT of national installed
+// capacity, physical generation scope or the meaning of null measurements.
 const MIX_COMPONENTS=Object.freeze({
   "Nuclear":"Nuclear","Fossil Gas":"Natural Gas","Fossil Oil":"Other Fossil Fuels",
   "Biomass":"Biofuels","Hydro Run-of-river and poundage":"Water","Hydro Pumped Storage":"Water",
@@ -278,14 +281,18 @@ const MIX_COMPONENTS=Object.freeze({
  * sum: Water and Other each have two distinct constituent series.
  * Nulls are not zeros and a duplicate cannot replace a missing identity. */
 export function generationMixStats(rows,from,to){
-  const expected=expectedQuarters(from,to),keys=Object.keys(MIX_COMPONENTS);
+  const expected=expectedQuarters(from,to),day=localDay(from),keys=Object.keys(MIX_COMPONENTS);
+  const knownEra=day>="2020-01-01",storageExpected=day>="2025-01-01";
+  const expectedKeys=keys.filter(k=>!knownEra||storageExpected||k!=="Energy Storage");
+  const expectedSet=new Set(expectedKeys);
   const slots=new Map(keys.map(k=>[k,new Map()])),conflicts=new Map(keys.map(k=>[k,new Set()]));
   const present=new Map(keys.map(k=>[k,new Set()]));
-  let unknown=0,invalid=0;
+  let unknown=0,invalid=0,unexpected=0;
   for(const x of rows){
     const t=Date.parse(x.datetime),key=x.fueltypeentsoe;
     if(!Number.isFinite(t)||t<from||t>=to||(t-from)%QUARTER_MS!==0){invalid++;continue}
     if(x.resolutioncode!=="PT15M"||!Object.hasOwn(MIX_COMPONENTS,key)||MIX_COMPONENTS[key]!==x.fueltypepublication){unknown++;continue}
+    if(!expectedSet.has(key))unexpected++;
     const m=slots.get(key),v=x.generatedpower;
     present.get(key).add(t);
     if(!Number.isFinite(v))continue;
@@ -295,29 +302,41 @@ export function generationMixStats(rows,from,to){
   for(const key of keys)for(const t of conflicts.get(key))slots.get(key).delete(t);
   const components=keys.map(key=>{
     const m=slots.get(key),sum=[...m.values()].reduce((a,b)=>a+b,0);
-    return {entsoe_fuel_type:key,elia_fuel_type:MIX_COMPONENTS[key],quarter_hours:m.size,reported_quarter_hours:present.get(key).size,
-      expected_quarter_hours:expected,conflicting_quarter_hours:conflicts.get(key).size,complete:m.size===expected,
+    const required=expectedSet.has(key),reported=present.get(key).size,conflicting=conflicts.get(key).size;
+    return {entsoe_fuel_type:key,elia_fuel_type:MIX_COMPONENTS[key],quarter_hours:m.size,reported_quarter_hours:reported,
+      expected_for_era:required,expected_quarter_hours:required?expected:0,
+      missing_row_quarter_hours:required?expected-reported:0,null_or_non_numeric_quarter_hours:reported-m.size-conflicting,
+      conflicting_quarter_hours:conflicting,complete:required?m.size===expected:null,
+      ...(!required?{coverage_status:reported?"unexpected_for_reviewed_era":"not_published_in_reviewed_era"}:{}),
       ...(m.size?{observed_gwh:gwh(sum)}:{}),sum};
   });
   const coverage=Object.keys(FUEL_EN).map(fuel=>{
     const cs=components.filter(c=>c.elia_fuel_type===fuel),sets=cs.map(c=>slots.get(c.entsoe_fuel_type));
     const joint=[...sets[0].keys()].filter(t=>sets.every(m=>m.has(t))).length;
     const sum=cs.reduce((a,b)=>a+b.sum,0),observations=cs.reduce((a,b)=>a+b.quarter_hours,0);
-    return {elia_fuel_type:fuel,quarter_hours:joint,expected_quarter_hours:expected,complete:joint===expected,
-      ...(observations?{observed_gwh:gwh(sum)}:{}),sum,observations};
+    const required=cs.every(c=>c.expected_for_era),complete=required&&joint===expected;
+    return {elia_fuel_type:fuel,quarter_hours:joint,expected_for_era:required,expected_quarter_hours:required?expected:0,
+      complete:required?complete:null,...(!required?{coverage_status:observations?"unexpected_for_reviewed_era":"not_published_in_reviewed_era"}:{}),
+      ...(observations?{observed_gwh:gwh(sum)}:{}),...(complete?{daily_gwh:gwh(sum)}:{}),sum,observations};
   });
   const observed=coverage.filter(x=>x.observations);
   if(!observed.length&&!rows.length)return {none:true};
-  const total=observed.reduce((a,b)=>a+b.sum,0),complete=components.every(c=>c.complete)&&!unknown&&!invalid;
+  const total=observed.reduce((a,b)=>a+b.sum,0),complete=knownEra&&components.filter(c=>c.expected_for_era).every(c=>c.complete)&&!unknown&&!invalid&&!unexpected;
+  const expectedSlots=expectedKeys.length*expected,validSlots=components.filter(c=>c.expected_for_era).reduce((a,c)=>a+c.quarter_hours,0);
+  const reportedSlots=components.filter(c=>c.expected_for_era).reduce((a,c)=>a+c.reported_quarter_hours,0);
+  const joint=[...slots.get(expectedKeys[0]).keys()].filter(t=>expectedKeys.every(k=>slots.get(k).has(t))).length;
   const shares=complete&&total>0&&observed.every(x=>x.sum>=0);
-  return {interval_coverage_complete:complete,expected_quarter_hours:expected,expected_entsoe_components:keys.length,
-    unrecognised_or_wrong_resolution_rows:unknown,invalid_timestamp_rows:invalid,
+  return {interval_coverage_complete:complete,expected_quarter_hours:expected,expected_entsoe_components:expectedKeys.length,
+    reporting_era:!knownEra?"unverified_before_2020":storageExpected?"2025_onward":"2020_2024",
+    reporting_footprint_verified:knownEra,expected_component_slots:expectedSlots,reported_component_slots:reportedSlots,
+    valid_component_slots:validSlots,complete_component_quarter_hours:joint,
+    unrecognised_or_wrong_resolution_rows:unknown,invalid_timestamp_rows:invalid,unexpected_era_rows:unexpected,
     ...(observed.length?{observed_gwh:gwh(total)}:{}),...(complete?{total_gwh:gwh(total)}:{}),
     fuel_coverage:coverage.map(({sum,observations,...x})=>x),
     component_coverage:components.map(({sum,...x})=>x),
-    by_fuel:observed.filter(x=>x.sum!==0).sort((a,b)=>b.sum-a.sum).map(x=>({fuel:FUEL_EN[x.elia_fuel_type],elia_fuel_type:x.elia_fuel_type,gwh:x.observed_gwh,
+    by_fuel:observed.filter(x=>x.sum!==0).sort((a,b)=>b.sum-a.sum).map(x=>({fuel:FUEL_EN[x.elia_fuel_type],elia_fuel_type:x.elia_fuel_type,gwh:x.observed_gwh,complete:x.complete,...(x.complete?{daily_gwh:x.daily_gwh}:{}),
       ...(shares?{share_pct:round(100*x.sum/total,1)}:{})})),
-    note:"Observed energy sums include available component intervals only. Null or missing values are not zero. Total and shares require the reviewed 12-component reporting footprint and valid quarter-hours. This is not independent validation of physical energy accounting or older reporting configurations."};
+    note:"Observed energy sums include available component intervals only. Null or missing values are not zero. A fuel with complete coverage can have a daily_gwh even when the overall mix is incomplete. Total and shares require the reviewed reporting-era footprint and valid quarter-hours. Before 2025 Energy Storage is not expected in this publication, which does not establish zero physical storage generation. Physical energy accounting is not independently validated."};
 }
 async function mixOf(client,from,to){
   const r=await ods(client,"ods201",{select:"datetime,resolutioncode,fueltypeentsoe,fueltypepublication,generatedpower",where:windowWhere(from,to),order_by:"datetime"},{ttl:PAST_TTL});
@@ -375,10 +394,10 @@ function imbalanceStats(rows,from,to){
 }
 const eur=v=>(v<0?"-€":"€")+nf(Math.abs(v));
 function mixFact(label,mix){
-  const top=mix.by_fuel.slice(0,5).map(f=>f.fuel+" "+f.gwh+" GWh"+(f.share_pct!=null?" ("+Math.round(f.share_pct)+" %)":"")).join(", ");
+  const top=mix.by_fuel.slice(0,5).map(f=>f.fuel+" "+f.gwh+" GWh"+(!f.complete?" (partial)":"")+(f.share_pct!=null?" ("+Math.round(f.share_pct)+" %)":"")).join(", ");
   if(!mix.interval_coverage_complete){
-    const missing=mix.fuel_coverage.filter(x=>!x.complete).map(x=>x.elia_fuel_type+" "+x.quarter_hours+"/"+x.expected_quarter_hours);
-    return "Incomplete generation by fuel "+label+": "+(mix.observed_gwh!=null?mix.observed_gwh+" GWh in available observations":"no valid component observations")+"; full-day total and fuel shares withheld. Incomplete fuel coverage: "+(missing.join(", ")||"unrecognised or invalid rows")+(top?"; observed: "+top:"")+".";
+    const missing=mix.fuel_coverage.filter(x=>x.expected_for_era&&!x.complete).map(x=>x.elia_fuel_type+" "+x.quarter_hours+"/"+x.expected_quarter_hours);
+    return "Incomplete generation by fuel "+label+": "+(mix.observed_gwh!=null?mix.observed_gwh+" GWh in available observations":"no valid component observations")+"; full-day total and fuel shares withheld. Incomplete fuel coverage: "+(missing.join(", ")||"unverified reporting footprint or unrecognised/invalid rows")+(top?"; observed: "+top:"")+".";
   }
   return "Elia generation by fuel "+label+": "+mix.total_gwh+" GWh"+(top?", of which "+top:"")+" (complete reviewed component intervals; physical balance with load not independently verified).";
 }
