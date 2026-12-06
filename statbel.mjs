@@ -34,14 +34,16 @@ let PLACES=null;
 async function places(assets){
   if(PLACES)return PLACES;
   const data=await assets.json("/statbel/places-v1.json");if(!data)return null;
-  const idx=new Map(),area=new Map(),add=(k,v)=>{k=fold(k);if(k&&!idx.has(k))idx.set(k,v)},addArea=(k,v)=>{k=fold(k);if(k&&!area.has(k))area.set(k,v)};
-  for(const k of BELGIUM)add(k,{type:"country",key:"BE"});
+  const idx=new Map(),area=new Map(),municipal=new Map(),add=(k,v)=>{k=fold(k);if(k&&!idx.has(k))idx.set(k,v)},addArea=(k,v)=>{k=fold(k);if(k&&!area.has(k))area.set(k,v)};
+  for(const k of [...BELGIUM,"01000"])add(k,{type:"country",key:"BE"});
   for(const [code,al] of Object.entries(REGION_ALIASES))for(const a of al)add(a,{type:"region",key:code});
   for(const a of CITY_OF_BRUSSELS)add(a,{type:"municipality",key:"21004"});
   for(const a of ["brussel","bruxelles"])add(a,{type:"region",key:"04000",note:"Read as the Brussels-Capital Region; for the municipality ask for 'City of Brussels' (NIS 21004)."});
   // municipalities first: where a city and its province share a name (Antwerpen, Luik/Liège, Namen/Namur) the name means the city
-  for(const [nis,p] of Object.entries(data.places)){add(nis,{type:"municipality",key:nis});add(p.nl,{type:"municipality",key:nis});add(p.fr,{type:"municipality",key:nis})}
-  for(const [old,m] of Object.entries(data.meta.mergers_2025||{})){const v={type:"municipality",key:m.to,merged_from:m.nl};add(old,v);add(m.nl,v);add(m.fr,v)}
+  const addMunicipal=(k,v)=>{k=fold(k);if(k&&!municipal.has(k))municipal.set(k,v)};
+  for(const [nis,p] of Object.entries(data.places)){const v={type:"municipality",key:nis};for(const n of [nis,p.nl,p.fr]){add(n,v);addMunicipal(n,v)}}
+  for(const [old,m] of Object.entries(data.meta.mergers_2025||{})){const v={type:"municipality",key:m.to,merged_from:m.nl};for(const n of [old,m.nl,m.fr]){add(n,v);addMunicipal(n,v)}}
+  for(const n of ["Brussels","Brussel","Bruxelles",...CITY_OF_BRUSSELS])addMunicipal(n,{type:"municipality",key:"21004"});
   for(const p of Object.values(data.places)){
     if(p.prov&&p.prov!==p.region){
       const v={type:"province",key:p.prov},bare=fold(p.prov_nl).replace(/^provincie /,""),bareFr=fold(p.prov_fr).replace(/^province (de |du |d'|de la )?/,"");
@@ -50,17 +52,21 @@ async function places(assets){
     for(const n of [p.region_nl,p.region_fr,p.region]){add(n,{type:"region",key:p.region});addArea(n,{type:"region",key:p.region})}
   }
   for(const [code,al] of Object.entries(REGION_ALIASES))for(const a of al)addArea(a,{type:"region",key:code});
-  for(const k of BELGIUM)addArea(k,{type:"country",key:"BE"});
+  for(const k of [...BELGIUM,"01000"])addArea(k,{type:"country",key:"BE"});
   // latest population per municipality (in the places file), to tell a city from a small namesake of a province
   const pop=Object.fromEntries(Object.entries(data.places).map(([k,p])=>[k,p.pop??0]));
-  PLACES={data,idx,area,pop};return PLACES;
+  PLACES={data,idx,area,municipal,pop};return PLACES;
 }
 // A name that is both a municipality and a province (Limburg is also the Dutch name of Limbourg; Antwerpen, Luik, Namen) resolves to
 // the province when an area is asked for (within) or the municipality is small, else to the city; the note names the other reading.
-const MUNI_PREFIX=/^(gemeente|commune de|commune d'|commune|stad|ville de|city of|municipality of)\s+/;
+const MUNI_PREFIX=/^(?:(?:commune d'|ville d')\s*|(?:gemeente|commune de|commune|stad|ville de|ville|city of|municipality of)\s+)/;
 function resolvePlace(P,raw,{preferArea=false}={}){
   const q=fold(raw);if(!q)return{error:"empty place name"};
-  const explicit=MUNI_PREFIX.test(q),hit=P.idx.get(q)||P.idx.get(q.replace(MUNI_PREFIX,"")),ar=explicit?null:P.area.get(q);
+  if(MUNI_PREFIX.test(q)){
+    const municipality=P.municipal.get(q)||P.municipal.get(q.replace(MUNI_PREFIX,""));
+    return municipality||{error:"Unknown municipality '"+String(raw).slice(0,60)+"'. An explicit municipality request cannot be substituted with a province or region."};
+  }
+  const hit=P.idx.get(q),ar=P.area.get(q);
   if(hit&&ar&&hit.type==="municipality"){
     const p=P.data.places[hit.key];
     if(preferArea||(P.pop[hit.key]??0)<50000)return{...ar,note:"Read as the "+ar.type+"; the municipality "+p.nl+(p.fr!==p.nl?" / "+p.fr:"")+" (NIS "+hit.key+") has the same name: ask for 'gemeente "+p.nl+"' to get it."};
@@ -87,28 +93,41 @@ async function series(P,assets,r){
 const POP=["year","total","men","women","a0_17","a18_64","a65","a80","non_belgian"],INC=["year","declarations","residents","net_taxable","taxes"];
 const obj=(fields,row)=>row?Object.fromEntries(fields.map((f,i)=>[f,row[i]])):null;
 const pct=(a,b)=>b?round(100*a/b,1):null;
-function popFacts(rows,year){
-  const all=(rows||[]).map(r=>obj(POP,r)).sort((a,b)=>a.year-b.year);if(!all.length)return null;
-  const cur=year?all.find(r=>r.year===year):all.at(-1);if(!cur)return{error:"population is available for "+all[0].year+"–"+all.at(-1).year};
-  const first=all[0];
+const nonnegativeInt=v=>Number.isSafeInteger(v)&&v>=0;
+const validPop=r=>r.length===POP.length&&r.every(nonnegativeInt)&&r[1]>0&&r[1]===r[2]+r[3]&&r[1]===r[4]+r[5]+r[6]&&r[7]<=r[6]&&r[8]<=r[1];
+const validIncome=r=>r.length===INC.length&&r.every(nonnegativeInt)&&r[2]>0&&r[1]<=r[2]&&r[4]<=r[3];
+function uniqueValid(rows,fields,valid){
+  const by=new Map(),duplicates=new Set();
+  for(const r of Array.isArray(rows)?rows:[]){
+    if(!Array.isArray(r)||!nonnegativeInt(r[0]))continue;
+    if(by.has(r[0]))duplicates.add(r[0]);else by.set(r[0],r);
+  }
+  return [...by.values()].filter(r=>!duplicates.has(r[0])&&valid(r)).map(r=>obj(fields,r)).sort((a,b)=>a.year-b.year);
+}
+function popFacts(rows,year,baseline){
+  const all=uniqueValid(rows,POP,validPop);if(!all.length)return{error:"no usable population observations"};
+  const cur=year!=null?all.find(r=>r.year===year):all.at(-1);if(!cur)return{error:"population is available for "+all[0].year+"–"+all.at(-1).year+"; requested year has no usable observation"};
+  const first=baseline==null?all[0]:all.find(r=>r.year===baseline),history=all.filter(r=>r.year<=cur.year&&(baseline==null||r.year>=baseline));
   return clean({reference_date:cur.year+"-01-01",population:cur.total,men:cur.men,women:cur.women,
     share_0_17_pct:pct(cur.a0_17,cur.total),share_18_64_pct:pct(cur.a18_64,cur.total),share_65_plus_pct:pct(cur.a65,cur.total),share_80_plus_pct:pct(cur.a80,cur.total),
     non_belgian_nationality_pct:pct(cur.non_belgian,cur.total),
-    change_since:cur.year>first.year?{year:first.year,population:first.total,change:cur.total-first.total,change_pct:pct(cur.total-first.total,first.total)}:null,
-    series:all.map(r=>[r.year,r.total])});
+    change_since:first&&cur.year>first.year?{year:first.year,population:first.total,change:cur.total-first.total,change_pct:pct(cur.total-first.total,first.total)}:null,
+    series:history.map(r=>[r.year,r.total]),series_complete:history.length===cur.year-(baseline??first.year)+1});
 }
-function incFacts(rows,year){
-  const all=(rows||[]).map(r=>obj(INC,r)).filter(r=>r.residents).sort((a,b)=>a.year-b.year);if(!all.length)return null;
-  const cur=year?all.find(r=>r.year===year):all.at(-1);if(!cur)return{error:"income is available for "+all[0].year+"–"+all.at(-1).year};
-  const per=r=>Math.round(r.net_taxable/r.residents),prev=all.find(r=>r.year===cur.year-5);
-  return clean({income_year:cur.year,average_net_taxable_income_per_inhabitant_eur:per(cur),average_net_taxable_income_per_declaration_eur:cur.declarations?Math.round(cur.net_taxable/cur.declarations):null,
+function incFacts(rows,year,baseline){
+  const all=uniqueValid(rows,INC,validIncome);if(!all.length)return{error:"no usable fiscal income observations"};
+  const cur=year!=null?all.find(r=>r.year===year):all.at(-1);if(!cur)return{error:"income is available for "+all[0].year+"–"+all.at(-1).year+"; requested year has no usable observation"};
+  const per=r=>Math.round(r.net_taxable/r.residents),prev=all.find(r=>r.year===cur.year-5),history=all.filter(r=>r.year<=cur.year&&r.year>=Math.max(baseline??all[0].year,cur.year-9));
+  return clean({income_year:cur.year,assessment_year:cur.year+1,fiscal_residents:cur.residents,fiscal_residents_reference_date:(cur.year+1)+"-01-01",
+    average_net_taxable_income_per_inhabitant_eur:per(cur),average_net_taxable_income_per_declaration_eur:cur.declarations?Math.round(cur.net_taxable/cur.declarations):null,
     declarations:cur.declarations,total_net_taxable_income_eur:cur.net_taxable,taxes_per_inhabitant_eur:Math.round(cur.taxes/cur.residents),
-    change_5y:prev?{year:prev.year,per_inhabitant_eur:per(prev),change_pct:pct(per(cur)-per(prev),per(prev))}:null,
-    series:all.slice(-10).map(r=>[r.year,per(r)])});
+    change_5y:prev?{year:prev.year,per_inhabitant_eur:per(prev),fiscal_residents:prev.residents,change_pct:pct(cur.net_taxable/cur.residents-prev.net_taxable/prev.residents,prev.net_taxable/prev.residents)}:null,
+    series:history.map(r=>[r.year,per(r)]),series_complete:history.length===cur.year-Math.max(baseline??all[0].year,cur.year-9)+1});
 }
+
 const DEF={
   population:"Registered population on 1 January (National Register, incl. the foreigners' register; excludes the waiting register of asylum seekers). Non-Belgian = nationality, not country of birth. Earlier years are summed onto the 2025 municipalities.",
-  income:"Net taxable income from personal income tax returns, by place of residence, for the income year (assessed the following year). Per inhabitant = total over fiscal residents; per declaration = over declarations with a non-zero income (be.STAT's definition). Not disposable income, not inflation-adjusted; the median is not in this source."
+  income:"Net taxable income from personal income tax returns, by place of residence, for the income year (assessed the following year). Per inhabitant = total divided by residents on 1 January of the assessment year (income year + 1); per declaration = divided by declarations with non-zero taxable income (be.STAT's definition). Not disposable income, not inflation-adjusted; the median is not in this source."
 };
 const RANK={population:["population",p=>p.pop?.population],population_growth_pct:["population change since the first year (%)",p=>p.pop?.change_since?.change_pct],
   share_65_plus_pct:["share aged 65+ (%)",p=>p.pop?.share_65_plus_pct],share_0_17_pct:["share aged 0–17 (%)",p=>p.pop?.share_0_17_pct],
@@ -117,10 +136,10 @@ const RANK={population:["population",p=>p.pop?.population],population_growth_pct
   income_per_declaration:["average net taxable income per declaration (€)",p=>p.income?.average_net_taxable_income_per_declaration_eur]};
 
 async function placeFigures(P,assets,r,year,incomeYear){
-  const s=await series(P,assets,r);if(!s)return{error:"no figures"};
+  const s=await series(P,assets,r);if(!s)return{place:label(P,r),type:r.type,error:"no figures for the requested place"};
   const out={place:label(P,r),type:r.type,...(r.type==="municipality"?{nis_code:r.key,province:P.data.places[r.key].prov_nl,region:P.data.places[r.key].region_nl}:r.type==="country"?{}:{nis_code:r.key}),
     ...(r.merged_from?{note:r.merged_from+" merged into this municipality on 1 January 2025; figures are for the merged municipality."}:{}),...(r.note?{note:r.note}:{}),
-    pop:popFacts(s.pop,year),income:incFacts(s.income,incomeYear)};
+    pop:popFacts(s.pop,year,P.data.meta.population.years[0]),income:incFacts(s.income,incomeYear,P.data.meta.income.years[0])};
   return out;
 }
 async function ranking(P,assets,args){
@@ -136,13 +155,14 @@ async function ranking(P,assets,args){
   if(args.rank_by==="population_growth_pct"&&args.year!=null&&args.year===meta?.population?.years?.[0])
     return{error:"Population growth requires a year after the baseline "+args.year+"."};
   const asc=args.order==="lowest",limit=Math.min(25,Math.max(1,Math.round(num(args.limit)??10)));
+  const py=args.year??meta.population.years[1],iy=args.income_year??meta.income.years[1];
   let rows,reference;
-  const R=await assets.json("/statbel/rank-v1.json");
-  // the latest year comes from the small precomputed file; another year reads the per-province tables
-  if(R&&(args.year==null||args.year===R.pop_year)&&(args.income_year==null||args.income_year===R.income_year)){
+  const R=income?null:await assets.json("/statbel/rank-v1.json");
+  // Latest population rankings retain the small precomputed file. Income
+  // rankings need the underlying fiscal denominator, not today's population.
+  if(R&&py===R.pop_year&&R.first_year===meta.population.years[0]){
     const col=R.fields.indexOf(args.rank_by),pc=R.fields.indexOf("population");
-    rows=R.rows.filter(r=>inArea.has(r[0])&&typeof r[col]==="number").map(r=>({k:r[0],v:r[col],population:r[pc]}));
-    reference=income?"income year "+R.income_year:args.rank_by==="population_growth_pct"?"change from 1 January "+R.first_year+" to 1 January "+R.pop_year:"population on 1 January "+R.pop_year;
+    rows=R.rows.filter(r=>inArea.has(r[0])&&Number.isFinite(r[col])&&Number.isSafeInteger(r[pc])&&r[pc]>0).map(r=>({k:r[0],v:r[col],population:r[pc],population_reference_date:py+"-01-01"}));
   }else{
     const shards=new Set([...inArea].map(k=>P.data.places[k].prov||P.data.places[k].region));
     const data={};for(const sh of shards){
@@ -150,16 +170,30 @@ async function ranking(P,assets,args){
       if(!shard)return{error:"Statistics table for "+sh+" could not be read; try again shortly."};
       Object.assign(data,shard);
     }
-    rows=[...inArea].map(k=>{const pop=popFacts(data[k]?.pop,args.year),inc=incFacts(data[k]?.income,args.income_year);return{k,v:by[1]({pop,income:inc}),population:pop?.population,pop,inc}}).filter(x=>typeof x.v==="number");
-    if(!rows.length)return{error:"No comparable municipalities for the requested indicator and year."};
-    reference=income?"income year "+rows[0].inc.income_year:args.rank_by==="population_growth_pct"
-      ?"change from 1 January "+rows[0].pop.change_since.year+" to 1 January "+rows[0].pop.reference_date.slice(0,4)
-      :"population on 1 January "+rows[0].pop.reference_date.slice(0,4);
+    rows=[...inArea].map(k=>{
+      if(income){
+        const inc=incFacts(data[k]?.income,iy,meta.income.years[0]),v=by[1]({income:inc});
+        return {k,v,population:inc.fiscal_residents,population_reference_date:inc.fiscal_residents_reference_date,
+          fiscal_residents:inc.fiscal_residents,declarations_nonzero:inc.declarations};
+      }
+      const pop=popFacts(data[k]?.pop,py,meta.population.years[0]),v=by[1]({pop});
+      return {k,v:args.rank_by==="population_growth_pct"&&pop.change_since?.year!==meta.population.years[0]?null:v,population:pop.population,population_reference_date:pop.reference_date};
+    }).filter(x=>Number.isFinite(x.v));
   }
   if(!rows.length)return{error:"No comparable municipalities for the requested indicator and year."};
-  rows.sort((a,b)=>asc?a.v-b.v:b.v-a.v);
+  reference=income?"income year "+iy:args.rank_by==="population_growth_pct"
+    ?"change from 1 January "+meta.population.years[0]+" to 1 January "+py:"population on 1 January "+py;
+  // Ranks refer to the displayed precision (one decimal for shares/growth,
+  // whole euros for income). Equal displayed values share a competition rank.
+  rows.sort((a,b)=>(asc?a.v-b.v:b.v-a.v)||a.k.localeCompare(b.k));
+  const distinct=new Set(rows.map(r=>r.k));if(distinct.size!==rows.length)return{error:"Duplicate municipalities in ranking source; ranking withheld."};
+  const ranks=rows.map((r,i)=>i===0?1:0);
+  for(let i=1;i<rows.length;i++)ranks[i]=rows[i].v===rows[i-1].v?ranks[i-1]:i+1;
+  const omitted=rows.length>limit?rows.slice(limit).filter(r=>r.v===rows[limit-1].v).length:0;
   return{indicator:by[0],within:label(P,within),order:asc?"lowest first":"highest first",municipalities_compared:rows.length,
-    results:rows.slice(0,limit).map((x,i)=>({rank:i+1,municipality:P.data.places[x.k].nl,nis_code:x.k,value:x.v,population:x.population})),reference};
+    excluded_unavailable:inArea.size-rows.length,ranking_method:"Competition rank at published display precision; equal values share a rank, NIS code orders ties for display only.",
+    cutoff_ties_not_shown:omitted,
+    results:rows.slice(0,limit).map((x,i)=>clean({rank:ranks[i],municipality:P.data.places[x.k].nl,nis_code:x.k,value:x.v,population:x.population,population_reference_date:x.population_reference_date,fiscal_residents:x.fiscal_residents,declarations_nonzero:x.declarations_nonzero})),reference};
 }
 
 // ---------- live: prices ----------
@@ -226,7 +260,7 @@ export async function municipalitySummary(assets,nisOrName){
   // a geocoder's municipality name is a municipality, even where the bare name would mean a region or province ("Brussel")
   const q=fold(nisOrName),direct=Object.entries(P.data.places).find(([k,p])=>k===q||fold(p.nl)===q||fold(p.fr)===q)?.[0];
   const r=direct?{type:"municipality",key:direct}:resolvePlace(P,String(nisOrName));if(r.error||r.type!=="municipality")return null;
-  const p=P.data.places[r.key],s=await series(P,assets,r),pop=popFacts(s?.pop),inc=incFacts(s?.income);
+  const p=P.data.places[r.key],s=await series(P,assets,r),pop=popFacts(s?.pop,P.data.meta.population.years[1],P.data.meta.population.years[0]),inc=incFacts(s?.income,P.data.meta.income.years[1],P.data.meta.income.years[0]);
   return clean({municipality:p.nl===p.fr?p.nl:p.nl+" / "+p.fr,nis_code:r.key,province:p.prov&&p.prov!==p.region?p.prov_nl:null,region:p.region_nl,
     population:pop?.population,population_date:pop?.reference_date,share_65_plus_pct:pop?.share_65_plus_pct,
     income_per_inhabitant_eur:inc?.average_net_taxable_income_per_inhabitant_eur,income_year:inc?.income_year,
@@ -282,7 +316,10 @@ export async function belgianStatistics(client,args,{assets}={}){
       geography:"ILO Labour Force Survey rates are published at Belgium and region level, not municipality or province level.",provenance:provenance(["labour"])})}
   if(!assets)return{error:"Statistics tables are not available on this server."};
   const P=await places(assets);if(!P)return{error:"Statistics tables could not be read; try again shortly."};
-  const year=a.year!=null?Math.round(num(a.year)):undefined,incomeYear=a.income_year!=null?Math.round(num(a.income_year)):undefined;
+  const year=a.year!=null?num(a.year):undefined,incomeYear=a.income_year!=null?num(a.income_year):undefined;
+  for(const [v,range,name] of [[year,P.data.meta.population.years,"population"],[incomeYear,P.data.meta.income.years,"income"]]){
+    if(v!==undefined&&(!Number.isInteger(v)||v<range[0]||v>range[1]))return{error:name+" is available for "+range[0]+"–"+range[1]+"; select a whole year."};
+  }
   // No places and no ranking: 'population' or 'income' alone means the national picture, so rank the municipalities of Belgium by it
   // (largest population / highest income per inhabitant) instead of refusing; 'profile' alone means Belgium's profile.
   const noPlaces=!a.rank_by&&!(Array.isArray(a.places)?a.places.length:a.places);
@@ -291,7 +328,7 @@ export async function belgianStatistics(client,args,{assets}={}){
   if(a.rank_by||defaulted){
     const rk=await ranking(P,assets,{...a,...defaulted,year,income_year:incomeYear});if(rk.error)return rk;
     const rankBy=defaulted?.rank_by||a.rank_by;
-    return clean({key_facts:[rk.results.slice(0,3).map(x=>x.rank+". "+x.municipality+" ("+x.value+")").join("; ")+" — "+rk.indicator+", "+rk.within+", "+rk.reference+"."],topic:"ranking",
+    return clean({key_facts:[rk.results.slice(0,3).map(x=>x.rank+". "+x.municipality+" ("+x.value+")").join("; ")+" — "+rk.indicator+", "+rk.within+", "+rk.reference+".",...(rk.cutoff_ties_not_shown?[rk.cutoff_ties_not_shown+" additional municipalities share the last displayed rank."]:[]),...(rk.excluded_unavailable?[rk.excluded_unavailable+" municipalities have no usable observation for this indicator and reference period."]:[])],topic:"ranking",
       ...(defaulted?{defaulted_to:"No places were given, so this ranks municipalities in "+defaulted.within+" by "+defaulted.rank_by.replace(/_/g," ")+". Pass places for specific municipalities, provinces or regions, or rank_by for another indicator."}:{}),...rk,
       definitions:/income/.test(rankBy)?DEF.income:DEF.population,provenance:provenance(/income/.test(rankBy)?["income"]:["population"])});
   }
@@ -302,7 +339,8 @@ export async function belgianStatistics(client,args,{assets}={}){
   // a single municipality is shown with its province, region and Belgium for context
   const list=[...resolved];
   if(a.with_context!==false&&list.length===1&&list[0].type==="municipality"){const p=P.data.places[list[0].key];if(p.prov&&p.prov!==p.region)list.push({type:"province",key:p.prov});list.push({type:"region",key:p.region},{type:"country",key:"BE"})}
-  const figs=await Promise.all(list.map(r=>placeFigures(P,assets,r,year,incomeYear)));
+  const py=year??P.data.meta.population.years[1],iy=incomeYear??P.data.meta.income.years[1];
+  const figs=await Promise.all(list.map(r=>placeFigures(P,assets,r,py,iy)));
   // a year outside the tables is an error, not a silently different year
   const yearErr=figs.map(f=>(topic!=="income"&&year!==undefined&&f.pop?.error)||(topic!=="population"&&incomeYear!==undefined&&f.income?.error)).find(Boolean);
   if(yearErr)return{error:"That year is not in the tables: "+yearErr+"."};
@@ -311,10 +349,12 @@ export async function belgianStatistics(client,args,{assets}={}){
     const s=[];
     if(topic!=="income"&&f.pop&&!f.pop.error)s.push(f.place+": "+f.pop.population.toLocaleString("en")+" inhabitants on "+f.pop.reference_date+(f.pop.change_since?" ("+(f.pop.change_since.change_pct>=0?"+":"")+f.pop.change_since.change_pct+" % since "+f.pop.change_since.year+")":"")+"; "+f.pop.share_65_plus_pct+" % aged 65+, "+f.pop.non_belgian_nationality_pct+" % non-Belgian nationality.");
     if(topic!=="population"&&f.income&&!f.income.error)s.push(f.place+": average net taxable income "+f.income.average_net_taxable_income_per_inhabitant_eur.toLocaleString("en")+" € per inhabitant in income year "+f.income.income_year+(f.income.change_5y?" ("+(f.income.change_5y.change_pct>=0?"+":"")+f.income.change_5y.change_pct+" % in 5 years, nominal)":"")+".");
+    if(topic!=="income"&&(!f.pop||f.pop.error))s.push((f.place||"Requested place")+": population for "+py+" is unavailable.");
+    if(topic!=="population"&&(!f.income||f.income.error))s.push((f.place||"Requested place")+": income for "+iy+" is unavailable.");
     return s.join(" ");
   });
-  if(figs.length>resolved.length){const ctx=figs.slice(resolved.length).map(f=>f.place.split(" / ")[0]+" "+(topic==="income"?(f.income?.average_net_taxable_income_per_inhabitant_eur?.toLocaleString("en")+" €"):(f.pop?.share_65_plus_pct+" % 65+")));facts.push("Context: "+ctx.join("; ")+".")}
-  return clean({key_facts:facts.filter(Boolean),topic,places:figs.map(show),
+  if(figs.length>resolved.length){const ctx=figs.slice(resolved.length).map(f=>(f.place||"Context area").split(" / ")[0]+" "+(topic==="income"?(f.income?.average_net_taxable_income_per_inhabitant_eur!=null?f.income.average_net_taxable_income_per_inhabitant_eur.toLocaleString("en")+" €":"unavailable"):(f.pop?.share_65_plus_pct!=null?f.pop.share_65_plus_pct+" % 65+":"unavailable")));facts.push("Context: "+ctx.join("; ")+".")}
+  return clean({key_facts:facts.filter(Boolean),topic,population_reference_year:topic==="income"?null:py,income_reference_year:topic==="population"?null:iy,places:figs.map(show),
     definitions:clean({population:topic==="income"?null:DEF.population,income:topic==="population"?null:DEF.income}),
     boundaries:P.data.meta.boundaries,
     provenance:provenance(topic==="population"?["population"]:topic==="income"?["income"]:["population","income"],{tables_built:P.data.meta.built})});

@@ -92,6 +92,82 @@ assert.match((await S({topic:"income"})).defaulted_to,/income per inhabitant/);
 const prof=await S({});assert.equal(prof.places[0].type,"country");assert.ok(!prof.defaulted_to);
 const sum=await municipalitySummary(assets,"Brussel");assert.equal(sum.nis_code,"21004","a geocoder's municipality name is the municipality");
 
+// Explicit municipality qualifiers never fall back to provinces or regions.
+// Bare Brussels remains a regional alias, as documented in the public tool.
+for(const name of ["gemeente Brussel","municipality of Brussels","commune de Bruxelles","Ville de Bruxelles","stad Brussel","City of Brussels"]){
+  const out=await S({places:[name],topic:"population",with_context:false});
+  assert.equal(out.places[0].nis_code,"21004",name);
+  assert.equal(out.places[0].pop.population,198674,name);
+}
+assert.equal((await S({places:["commune d'Anvers"],with_context:false})).places[0].nis_code,"11002");
+for(const name of ["gemeente Vlaanderen","municipality of Wallonia","commune de Belgique","gemeente 04000"])
+  assert.match((await S({places:[name]})).error,/cannot be substituted/,name);
+assert.equal((await S({places:["01000"],with_context:false})).places[0].type,"country");
+const cityEstate=await realEstatePrices(null,{places:["gemeente Brussel"],year:2025},{assets});
+assert.equal(cityEstate.places[0].nis_code,"21004");
+{ // Historical series end at their requested reference dates.
+  const pop=(await S({places:["Zottegem"],topic:"population",year:2019,with_context:false})).places[0].pop;
+  assert.deepEqual(pop.series,[[2019,26582]]);
+  for(const y of [2014,2019,2024]){
+    const f=(await S({places:["Zottegem"],topic:"income",income_year:y,with_context:false})).places[0].income;
+    assert.equal(f.series.at(-1)[0],y);
+    assert.ok(f.series.every(r=>r[0]<=y));
+    assert.equal(f.assessment_year,y+1);
+    assert.equal(f.fiscal_residents_reference_date,(y+1)+"-01-01");
+    assert.equal(f.average_net_taxable_income_per_inhabitant_eur,Math.round(f.total_net_taxable_income_eur/f.fiscal_residents));
+  }
+  assert.match((await S({places:["Gent"],year:2020.5})).error,/whole year/);
+  const rank=await S({rank_by:"income_per_inhabitant",income_year:2014,limit:3});
+  for(const r of rank.results){
+    const f=(await S({places:[r.nis_code],topic:"income",income_year:2014,with_context:false})).places[0].income;
+    assert.equal(r.population,f.fiscal_residents);
+    assert.equal(r.population_reference_date,"2015-01-01");
+    assert.equal(r.value,f.average_net_taxable_income_per_inhabitant_eur);
+  }
+  const exact=await S({rank_by:"income_per_inhabitant",income_year:2024,limit:3});
+  assert.equal(exact.results[0].municipality,"Knokke-Heist");
+  assert.equal(exact.results[0].value,36243);
+  assert.equal(exact.results[0].population_reference_date,"2025-01-01");
+}
+{ // Rank ties at the reported display precision, with explicit truncation.
+  const raw=await assets.json("/statbel/rank-v1.json"),col=raw.fields.indexOf("share_65_plus_pct");
+  const ordered=raw.rows.filter(r=>Number.isFinite(r[col])).sort((a,b)=>b[col]-a[col]||a[0].localeCompare(b[0]));
+  const tie=ordered.slice(0,24).findIndex((r,i)=>i>0&&r[col]===ordered[i-1][col]);
+  if(tie>0){
+    const r=await S({rank_by:"share_65_plus_pct",limit:tie+1});
+    assert.equal(r.results[tie].rank,r.results[tie-1].rank);
+    const cut=await S({rank_by:"share_65_plus_pct",limit:tie});
+    assert.ok(cut.cutoff_ties_not_shown>0);
+  }
+}
+{ // Invalid or absent current rows cannot turn into a different reference year.
+  const modified=mutate=>({json:async url=>{
+    const v=await assets.json(url);if(url==="/statbel/m-40000-v1.json")mutate(v["41081"]);return v;
+  }});
+  for(const edit of [a=>a.pop.pop(),a=>a.pop.push(a.pop.at(-1)),a=>a.pop.at(-1)[2]++]){
+    const r=await belgianStatistics(null,{places:["Zottegem"],topic:"population",with_context:false},{assets:modified(edit)});
+    assert.ok(r.places[0].pop.error);
+    assert.match(r.key_facts.join(" "),/population for 2026 is unavailable/);
+  }
+  const r=await belgianStatistics(null,{places:["Zottegem"],topic:"income",with_context:false},{assets:modified(a=>a.income.at(-1)[2]=0)});
+  assert.ok(r.places[0].income.error);
+  assert.match(r.key_facts.join(" "),/income for 2024 is unavailable/);
+}
+// Exact resident denominators reconcile against the following January's
+// population in every overlapping municipality/year, not merely within 0.2%.
+{
+  const keys=new Set(Object.values(P.places).map(p=>p.prov||p.region));
+  let n=0;
+  for(const key of keys){
+    const shard=await assets.json("/statbel/m-"+key+"-v1.json");
+    for(const [id,m] of Object.entries(shard))for(const r of m.income){
+      const pop=m.pop.find(p=>p[0]===r[0]+1);
+      if(pop){assert.equal(r[2],pop[1],id+" income "+r[0]);n++}
+    }
+  }
+  assert.equal(n,Object.keys(P.places).length*(P.meta.income.years[1]-Math.max(P.meta.income.years[0],P.meta.population.years[0]-1)+1));
+}
+
 // Place aliases, a current NIS code and its pre-merger name must be one price observation.
 const estate=await realEstatePrices(null,{places:["Melle","Merelbeke-Melle","44088"],type:"h4",year:2025},{assets});
 assert.equal(estate.places.length,1,"do not count Merelbeke-Melle three times");
