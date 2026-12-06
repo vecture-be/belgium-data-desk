@@ -101,7 +101,7 @@ function matchOne(stops,q,input){
 }
 
 const pctOf=(reg,tel)=>tel?reg/tel*100:null;
-const count=v=>{const n=num(v);return Number.isSafeInteger(n)&&n>=0?n:null};
+const count=v=>{if(typeof v!=="number"&&typeof v!=="string")return null;const n=num(v);return Number.isSafeInteger(n)&&n>=0?n:null};
 const pair=(reg,tel)=>{const r=count(reg),t=count(tel);return r!==null&&t!==null&&r<=t?{reg:r,tel:t}:null};
 const monthKey=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const precedingMonths=(m,n)=>{const [y,mo]=m.split("-").map(Number);return Array.from({length:n},(_,i)=>new Date(Date.UTC(y,mo-n+i,1)).toISOString().slice(0,7))};
@@ -144,12 +144,13 @@ async function stationAnswer(client,args,loc){
   // the station's last 13 months; the average over all stops per month (same measurement); yesterday's arrivals there
   const since=(()=>{const [y,mo]=latest.month.split("-").map(Number);const d=new Date(Date.UTC(y,mo-13,1));return d.toISOString().slice(0,10)})();
   const D1="ruwe-gegevens-van-stiptheid-d-1",at='ptcar_lg_nm_nl = "'+nl.replace(/"/g,"")+'"';
+  const expectedDay=yesterdayBelgium(),dayFilter=" and datdep = date\'"+expectedDay+"\'";
   const [hist,avg,sum,bands,worst,inc]=await Promise.all([
     ods(client,"maandelijkse-stiptheid-per-stopplaats",{select:"datum,stiptheid,sumoftel,sumofreg",where:"ptcar_no = "+Number(st.id)+" and datum >= date'"+since+"' and datum <= date'"+latest.month+"-01'",order_by:"datum desc",limit:"13"}),
     ods(client,"maandelijkse-stiptheid-per-stopplaats",{select:"datum,sum(sumofreg) as reg,sum(sumoftel) as tel",where:"datum >= date'"+since+"' and datum <= date'"+latest.month+"-01'",group_by:"datum",order_by:"datum desc",limit:"13"}),
     ods(client,D1,{select:"max(datdep) as day,min(datdep) as first_day,count(*) as passes,count(delay_arr) as arrivals,avg(delay_arr) as avg_arr,count(delay_dep) as departures",where:at,limit:"1"},{ttl:HOUR}),
-    ods(client,D1,{select:"train_serv,count(*) as n",where:at+" and delay_arr is not null",group_by:"train_serv,range(delay_arr, *, 60, 360, 900, *) as band",limit:"100"},{ttl:HOUR}),
-    ods(client,D1,{select:"train_no,relation_direction,train_serv,planned_time_arr,delay_arr",where:at+" and delay_arr >= 360",order_by:"delay_arr desc",limit:"5"},{ttl:HOUR}),
+    ods(client,D1,{select:"train_serv,count(*) as n",where:at+dayFilter+" and delay_arr is not null",group_by:"train_serv,range(delay_arr, *, 60, 360, 900, *) as band",limit:"100"},{ttl:HOUR}),
+    ods(client,D1,{select:"train_no,relation_direction,train_serv,planned_time_arr,delay_arr",where:at+dayFilter+" and delay_arr >= 360",order_by:"delay_arr desc",limit:"5"},{ttl:HOUR}),
     incidentsAt(client,[...new Set([st.nl,st.fr].filter(Boolean))])
   ]);
   const history=uniqueMonths(hist.rows,"datum"),bench=uniqueMonths(avg.rows,"datum");
@@ -165,21 +166,22 @@ async function stationAnswer(client,args,loc){
   const rank=benchmarkComplete&&selected&&selected.tel>=500?1+peers.filter(s=>s.reg*selected.tel>selected.reg*s.tel).length:null;
   const allStops=benchmarkComplete?pctOf(validStops.reduce((n,s)=>n+s.reg,0),validStops.reduce((n,s)=>n+s.tel,0)):null;
   const last12=months.slice(-12),usable=last12.filter(m=>m.observation_status==="reported");
-  const rollingComplete=usable.length===12;
+  const last=last12.at(-1),latestConsistent=!!selected&&last.trains===selected.tel&&last.on_time_trains===selected.reg;
+  const rollingComplete=usable.length===12&&latestConsistent;
   const tel12=usable.reduce((n,m)=>n+m.trains,0),reg12=usable.reduce((n,m)=>n+m.on_time_trains,0);
   const byRate=(a,b)=>a.on_time_trains*b.trains-b.on_time_trains*a.trains;
   const best=[...usable].sort((a,b)=>byRate(b,a))[0],worstM=[...usable].sort(byRate)[0];
   const rolling=clean({from:last12[0].month,to:last12.at(-1).month,months_expected:12,months_reported:usable.length,
-    complete:rollingComplete,trains:rollingComplete?tel12:null,on_time_trains:rollingComplete?reg12:null,on_time_pct:rollingComplete?pct(pctOf(reg12,tel12)):null,
+    complete:rollingComplete,latest_month_reconciles:latestConsistent,trains:rollingComplete?tel12:null,on_time_trains:rollingComplete?reg12:null,on_time_pct:rollingComplete?pct(pctOf(reg12,tel12)):null,
     missing_months:last12.filter(m=>m.observation_status!=="reported").map(m=>m.month)});
   // Daily data can be stale or change between independent aggregate calls.
   // Never claim a share if the disjoint delay bands do not reconcile.
-  const s0=sum.rows?.[0]||{},day=dayKey(s0.day),firstDay=dayKey(s0.first_day),expectedDay=yesterdayBelgium();
+  const s0=sum.rows?.[0]||{},day=dayKey(s0.day),firstDay=dayKey(s0.first_day);
   const reportedArrivals=count(s0.arrivals),passes=count(s0.passes);
   const band={on_time_under_1:0,late_1_to_6:0,late_6_to_15:0,late_15_plus:0},byOp=Object.create(null),seen=new Set();
   let bandValid=!bands.error&&Array.isArray(bands.rows);
   const keys={"[*, 59]":"on_time_under_1","[60, 359]":"late_1_to_6","[360, 899]":"late_6_to_15","[900, *]":"late_15_plus"};
-  for(const r of bands.rows||[]){const k=keys[r.band],n=count(r.n),o=r.train_serv||"other",id=JSON.stringify([o,k]);
+  for(const r of bands.rows||[]){const k=Object.hasOwn(keys,r.band)?keys[r.band]:null,n=count(r.n),o=r.train_serv||"other",id=JSON.stringify([o,k]);
     if(!k||n===null||seen.has(id)){bandValid=false;continue}
     seen.add(id);band[k]+=n;(byOp[o]||(byOp[o]={arrivals:0,on_time:0})).arrivals+=n;if(k==="on_time_under_1"||k==="late_1_to_6")byOp[o].on_time+=n}
   const arr=Object.values(band).reduce((a,b)=>a+b,0),ontime=band.on_time_under_1+band.late_1_to_6;
@@ -200,7 +202,7 @@ async function stationAnswer(client,args,loc){
   facts.push(name+": in "+monthName(latest.month)+", "+(selected&&selected.tel>0?pct(pctOf(selected.reg,selected.tel))+" % of the "+nf(selected.tel)+" trains that stopped there arrived less than 6 minutes late (Infrabel)":"no valid positive denominator and punctual-train count")+(allStops!==null?", against "+pct(allStops)+" % over all "+latest.stops.length+" Belgian stops":"; all-stops benchmark unavailable")+
     (rank?"; rank "+rank+" of "+peers.length+" stops with at least 500 trains (1 = most punctual)":"")+".");
   if(rollingComplete)facts.push("Over the last 12 months: "+rolling.on_time_pct+" % on time ("+nf(reg12)+" of "+nf(tel12)+"); best month "+monthName(best.month)+" ("+best.on_time_pct+" %), worst "+monthName(worstM.month)+" ("+worstM.on_time_pct+" %).");
-  else if(usable.length)facts.push("A complete 12-month punctuality share is unavailable: "+usable.length+" of 12 months have valid counts.");
+  else if(usable.length)facts.push("A complete 12-month punctuality share is unavailable: "+usable.length+" of 12 months have valid counts"+(!latestConsistent?"; the latest history observation does not reconcile with the station snapshot":"")+".");
   // international trains (Eurostar, ICE, TGV...) can dominate a bad day at a few stations: give the SNCB share beside the total
   const sncb=yesterday?.by_operator?.["SNCB/NMBS"],intl=yesterday&&sncb&&sncb.arrivals<arr;
   if(args.month&&(yesterday||inc.rows?.length))facts.push("The following recent observations and incidents are current context, not part of the requested historical month.");
