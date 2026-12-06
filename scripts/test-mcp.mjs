@@ -797,6 +797,30 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const bigCsv="a;b\n"+"1;2\n".repeat(40000);
   const big2=(await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(bigCsv,{status:200})})})("preview_dataset",{id:"national:pv"})).structuredContent;
   assert.equal(big2.whole_file_read,false);assert.match(big2.note,/first 64 KiB/);assert.ok(big2.rows_read<40000);
+  // A quoted physical newline is not a record boundary. A byte-limited
+  // preview must not invent a row or reporting date from its unfinished tail.
+  const multiline='a;note;date\n1;ok;2025-01-01\n2;"'+("x\n".repeat(40000))+'";2026-01-01\n';
+  const ml=await validPreview(multiline);
+  assert.equal(ml.rows_read,1);assert.equal(ml.whole_file_read,false);
+  assert.equal(ml.parse_evidence.partial_tail_discarded,true);
+  assert.equal(ml.freshness.latest_date_in_rows_read,"2025-01-01");
+  const malformed=await validPreview('a;b\n1;2\n3;"unfinished\n');
+  assert.match(malformed.error,/Malformed delimited records/);
+  assert.equal(malformed.rows_read,undefined);
+  const collisions=await validPreview('a;a;a_2;__proto__\n1;2;3;4\n');
+  assert.deepEqual(collisions.rows[0],JSON.parse('{"a":"1","a_3":"2","a_2":"3","__proto__":"4"}'));
+  assert.equal(collisions.parse_evidence.header_mapping[1].original,"a");
+  const bytes="a;b\n1;2\n",n=bytes.length;
+  const range=async(headers,status=206,body=bytes)=>makePreviewFile({},{index,fetchImpl:async()=>new Response(body,{status,headers})})(rid,1024);
+  assert.equal((await range({"content-range":"bytes 0-"+(n-1)+"/*"})).truncated,true);
+  assert.equal((await range({"content-range":"bytes 0-"+(n-1)+"/"+n})).truncated,false);
+  assert.equal((await range({"content-range":"bytes 0-"+(n-1)+"/100"})).truncated,true);
+  for(const h of [{},{"content-range":"bytes 10-17/100"},{"content-range":"bytes 0-7/4"},{"content-range":"bytes 0-10/100"},{"content-range":"bytes 0-7/100","content-length":"9"}])
+    assert.ok((await range(h)).error,JSON.stringify(h));
+  assert.ok((await range({"content-length":"99"},200)).error);
+  assert.equal((await range({},200,"x".repeat(1024))).truncated,false);
+  assert.equal((await range({},200,"x".repeat(1025))).truncated,true);
+
   // A full live preview can disagree with the previous quality card without
   // requiring a byte hash, which would be sensitive to publisher row reordering.
   const cached={profiled_at:"2026-11-28",file:{url:"https://statbel.example/gem.csv",rows:3,rows_exact:true},
