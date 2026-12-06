@@ -636,5 +636,45 @@
     "best": "Population density by municipality",
     "required_top1": "Population density by municipality",
     "required_id": "curated:statbel-population-density-municipality"
+  },
+  {
+    "q": "VAT registered enterprises 2025",
+    "covers_year": 2025,
+    "expect": "VAT-registered enterprises by",
+    "best": "VAT-registered enterprises by",
+    "required_top1": "VAT-registered enterprises by",
+    "required_id": "curated:statbel-vat-legal-form-2025"
+  },
+  {
+    "q": "btw-plichtige ondernemingen gemeente 2025",
+    "covers_year": 2025,
+    "expect": "VAT-registered enterprises by",
+    "best": "VAT-registered enterprises by",
+    "required_top1": "VAT-registered enterprises by",
+    "required_id": "curated:statbel-vat-legal-form-2025"
+  },
+  {
+    "q": "entreprises assujetties TVA commune 2025",
+    "covers_year": 2025,
+    "expect": "VAT-registered enterprises by",
+    "best": "VAT-registered enterprises by",
+    "required_top1": "VAT-registered enterprises by",
+    "required_id": "curated:statbel-vat-legal-form-2025"
+  },
+  {
+    "q": "Enterprises subject to VAT according to employer class 2025",
+    "covers_year": 2025,
+    "expect": "VAT-registered enterprises by employer class",
+    "best": "VAT-registered enterprises by employer class",
+    "required_top1": "VAT-registered enterprises by employer class",
+    "required_id": "curated:statbel-vat-employer-class-2025"
+  },
+  {
+    "q": "monthly evolution VAT registered enterprises 2025",
+    "covers_year": 2025,
+    "expect": "Maandevolutie.*NACE 2025",
+    "best": "Maandevolutie.*NACE 2025",
+    "required_top1": "Maandevolutie.*NACE 2025",
+    "required_id": "national:NodeID6890"
   }
 ]
