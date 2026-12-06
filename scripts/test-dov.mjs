@@ -208,6 +208,9 @@ const fakeFetch=async(url,init)=>{
     const m=cql.match(/^(fiche|filterfiche|Proeffiche|gekoppeld_aan|gekoppeld_aan_link|Bodemlocatiefiche|Bodemtype)='([^']+)'$/);
     if(m)rows=m[1]==="Proeffiche"?(m[2].endsWith("2016-000001")?rows:[]):rows.filter(r=>r[m[1]]===m[2]);
     else if(/^gekoppeld_aan_link IN \(/.test(cql))rows=rows.filter(r=>cql.includes("'"+r.gekoppeld_aan_link+"'")&&cql.includes("'"+r.parameter+"'"));
+    // Apply the aquifer filter to the fixture, including the full code and explicit prefixes.
+    const aquiferFilters=[...cql.matchAll(/(aquifer_HCOVv2_vergunning|Aquifer_HCOVv2) LIKE '(A\d{2,4})%'/g)];
+    if(aquiferFilters.length)rows=rows.filter(r=>aquiferFilters.some(([,field,prefix])=>String(r[field]??"").startsWith(prefix)));
     return new Response(fc(rows),{status:200});
   }
   if(u.pathname==="/geoserver/wms"){
@@ -377,11 +380,16 @@ assert.equal(sp.classification[0].texture,"Zand");assert.equal(sp.classification
 const S=(a)=>searchSubsurface(makeDovClient({fetchImpl:fakeFetch}),a);
 seen.length=0;
 const s1=await S({record_type:"groundwater_permits",municipality:"Leuven",aquifer:"A0620",min_annual_m3:1000});
-assert.equal(s1.area.municipality,"Leuven");assert.equal(s1.area.nis_code,"24062");assert.equal(s1.summary.licensed_m3_per_year,2432500);
+assert.equal(s1.area.municipality,"Leuven");assert.equal(s1.area.nis_code,"24062");assert.equal(s1.summary.licensed_m3_per_year,2427500);
 const sq=seen.find(s=>s.url.searchParams.get("typeNames")==="gw_vergunningen:huidige_verg"&&s.url.searchParams.get("sortBy")).url;
 assert.equal(sq.searchParams.get("sortBy"),"vergund_jaardebiet DESC");
-assert.equal(sq.searchParams.get("cql_filter"),"INTERSECTS(geom,MULTIPOLYGON(((169120 168240,178265 168240,178265 181581,169120 181581,169120 168240)))) AND vergund_jaardebiet>=1000 AND (aquifer_HCOVv2_vergunning LIKE 'A062%') AND vergund_jaardebiet IS NOT NULL");
+assert.equal(sq.searchParams.get("cql_filter"),"INTERSECTS(geom,MULTIPOLYGON(((169120 168240,178265 168240,178265 181581,169120 181581,169120 168240)))) AND vergund_jaardebiet>=1000 AND (aquifer_HCOVv2_vergunning LIKE 'A0620%') AND vergund_jaardebiet IS NOT NULL");
 assert.ok(!JSON.stringify(s1).includes("Janssens"));
+assert.equal(s1.count,2);assert.equal(s1.filters.aquifer,"A0620");assert.equal(s1.filters.aquifer_match,"exact_code");
+const unknownAquifer=await S({record_type:"groundwater_permits",aquifer:"A0000"});
+assert.equal(unknownAquifer.count,0);assert.equal(unknownAquifer.filters.aquifer,"A0000");
+const prefixAquifer=await S({record_type:"groundwater_permits",aquifer:"A06"});
+assert.equal(prefixAquifer.count,2);assert.equal(prefixAquifer.filters.aquifer_match,"code_prefix");
 const s2=await S({record_type:"groundwater_wells",address:"Grote Markt 1, 3000 Leuven",aquifer:"Brussel",with_quality_data:true});
 assert.equal(s2.sort,"nearest");assert.equal(s2.results[0].id,"filter/1978-006372");assert.equal(s2.results[0].distance_m,42);assert.equal(s2.filters.aquifer,"A0620");
 for(const [bad,re] of [[{record_type:"rocks"},/record_type must be/],[{record_type:"boreholes",date_from:"2020') OR (1=1"},/date_from must be/],[{record_type:"boreholes",purpose:"mining"},/purpose must be/],
