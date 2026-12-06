@@ -512,6 +512,10 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     const ans=(await call("search_datasets",{query,covers_year:2025,limit:1})).structuredContent;
     assert.equal(ans.results[0]?.id,"national:NodeID6890",query);
   }
+  for(const query of ["monthly VAT registered enterprises","statistics on the number of VAT units monthly","maandevolutie van de btw-plichtigen","évolution mensuelle des assujettis TVA"]){
+    const ans=(await call("search_datasets",{query,covers_year:2025,limit:1})).structuredContent;
+    assert.equal(ans.results[0]?.id,"national:NodeID6890",query);
+  }
   const oldNace=(await call("search_datasets",{query:"monthly VAT registered enterprises NACE 2008",limit:1})).structuredContent;
   assert.equal(oldNace.results[0]?.id,"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e");
   const early=(await call("search_datasets",{query:"monthly VAT registered enterprises 30 days",limit:1})).structuredContent;
