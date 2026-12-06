@@ -379,6 +379,10 @@ const LOCAL_RATE_ID="harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935",BENEFI
 for(const words of [["unemployment","rate","municipality"],["werkloosheidsgraad","gemeente"],["werkloosheidspercentage","gemeente"],["taux","chomage","commune"]])
   assert.equal(authoritiesFor(words)[0]?.ids[0],LOCAL_RATE_ID,words.join(" "));
 assert.equal(authoritiesFor(["unemployment","benefits","municipality"])[0]?.ids[0],BENEFIT_ID);
+for(const words of [["werkloosheid","gemeente"],["werkloosheidsuitkeringen","gemeente"],["chomage","commune"],["unemployment","municipality"]])assert.equal(authoritiesFor(words)[0]?.ids[0],BENEFIT_ID,words.join(" "));
+// No configured exclusion should match a literal positive trigger via reverse prefix.
+const prefixClose=(a,b)=>a===b||(a.length>=5&&b.length>=5&&(a.startsWith(b)||b.startsWith(a)));
+for(const a of AUTHORITIES)for(const w of a.when.flat())for(const u of a.unless||[])assert.ok(!prefixClose(w,u),a.need+": positive "+w+" collides with exclusion "+u);
 for(const words of [["unemployment","rate","Belgium"],["taux","chomage","administratif","commune"],["werkloosheidsgraad","gemeente","administratief"]])
   assert.ok(!authoritiesFor(words).some(a=>a.ids.includes(LOCAL_RATE_ID)||a.ids.includes(BENEFIT_ID)),words.join(" "));
 assert.equal(authoritiesFor(["btw","nummer"])[0].need,"enterprise register (enterprise numbers)");
@@ -430,6 +434,12 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.match(excluded.guidance.filter_note,/not substitutes/);
   }
   assert.equal((await call("search_datasets",{query:"unemployment benefits municipality"})).structuredContent.results[0].id,BENEFIT_ID);
+  for(const query of ["werkloosheid per gemeente","chômage par commune","unemployment by municipality"]){
+    const ans=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(ans.results[0].id,BENEFIT_ID,query);
+    assert.equal(ans.results[0].authoritative_source,true,query);
+    assert.match(ans.guidance.caveat,/not the ILO unemployment rate/);
+  }
   for(const query of ["population density by municipality 2026","bevolkingsdichtheid per gemeente 2026","densité de population par commune 2026"]){
     const res=(await call("search_datasets",{query,covers_year:2026,limit:1})).structuredContent;
     assert.equal(res.results[0].id,"curated:statbel-population-density-municipality",query);
