@@ -42,7 +42,10 @@ async function main(){
         return {revision:response.headers.get("x-bdd-deployment-revision"),response};
       },EXPECTED);
       answer=JSON.parse((await r.response.json()).result.content[0].text);
-    }catch(e){answer={error:"no answer: "+e.message}}
+    }catch(e){
+      if(/^Deployment revision mismatch:|^Invalid expected deployment revision/.test(e.message))throw e;
+      answer={error:"no answer: "+e.message};
+    }
     // The official service being down (or only partly answering, complete: false) says nothing about our answer: warn, don't fail.
     // A network failure or a non-JSON reply from the source ("The weather service…" from Meteoalarm, Elia "fetch failed") is the source
     // being down too; a wrong value is still a failure.
