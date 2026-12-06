@@ -8,7 +8,7 @@
     "source": "github"
   },
   "websiteUrl": "https://data.vecture.be/",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "icons": [
     { "src": "https://data.vecture.be/icon-512.png", "mimeType": "image/png", "sizes": ["512x512"] }
   ],
