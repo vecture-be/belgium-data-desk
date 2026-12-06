@@ -378,7 +378,9 @@ export async function subsurfaceAtLocation(client,args){
       const r=await wfsQuery(client,L.layer,{props:L.props,cql:`INTERSECTS(${L.geom},${pt})`,count:L.many?10:1,ttl:DAY});
       if(r.error)return[L.key,{error:r.error}];
       used.add(L.dataset);
-      const rows=r.rows.map(L.map);return[L.key,L.many?rows:(rows[0]||null)];
+      const rows=r.rows.map(L.map);
+      if(!r.complete&&(L.many||!rows.length))return[L.key,{error:"The map intersection query did not establish complete coverage.",partial_results:rows,...countEvidence(r)}];
+      return[L.key,L.many?rows:(rows[0]||null)];
     })),
     Promise.all(NEARBY.map(async N=>{
       const r=await wfsQuery(client,N.layer,{props:N.props,cql:`DWITHIN(geom,${pt},${radius},meters)`,count:MAX_POINTS,ttl:6*HOUR});
@@ -400,7 +402,7 @@ export async function subsurfaceAtLocation(client,args){
       if(r.error)return{error:r.error};
       const ranked=byDistance(r.rows,x,y,STATUS_SEARCH_M,"X","Y"),best=ranked[0];
       used.add("Grondwaterstandindicator freatisch grondwater");
-      if(!best)return r.complete?null:{error:"Groundwater status search is incomplete; no nearest status well could be established."};
+      if(!best)return r.complete&&r.rows.every(p=>recordDistance(p,x,y,"X","Y")!==null)?null:{error:"Groundwater status search is incomplete or coordinates are unavailable; no nearest status well could be established."};
       const p=best.p;
       return clean({well:p.Putnummer,screen:p.Filternummer,id:"filter/"+permkeyOf(p.Filterfiche),distance_m:Math.round(best.d),date:p.Datum,
         level_class:PERCENTILE[p.Relatief_percentiel]||p.Relatief_percentiel,percentile_class:p.Relatief_percentiel,trend:TREND[p.Trend]||p.Trend,graph:p.Grafiek,
@@ -450,7 +452,7 @@ export function keyFacts(r){
   else if(b&&!b.error&&b.count===0)f.push("No borehole within "+r.radius_m+" m; the modelled column is the best estimate.");
   const w=nb.groundwater_wells;if(w?.count||w?.count_known===false)f.push(countText(w)+" groundwater monitoring screen(s) within "+r.radius_m+" m"+(w.nearest?.[0]?" ("+closest(w)+" "+w.nearest[0].distance_m+" m, "+(w.nearest[0].aquifer||"aquifer unknown")+")":"; no rankable distance")+(w.count_known===false?"; total unknown":"")+".");
   else if(w&&!w.error&&w.count===0)f.push("No groundwater monitoring screen within "+r.radius_m+" m.");
-  const s=r.groundwater_status_nearest;if(s?.level_class)f.push( "Latest published shallow groundwater status: "+s.level_class+", "+s.trend+" (status well "+s.well+", "+Math.round(s.distance_m/100)/10+" km away, "+s.date+").");
+  const s=r.groundwater_status_nearest;if(s?.level_class)f.push( "Latest published shallow groundwater status: "+s.level_class+", "+s.trend+" ("+(s.nearest_verified===false?"closest retrieved ":"nearest ")+"status well "+s.well+", "+Math.round(s.distance_m/100)/10+" km away, "+s.date+").");
   const p=nb.groundwater_permits;if(p?.count||p?.count_known===false)f.push(countText(p)+" groundwater abstraction permit records within "+p.radius_m+" m"+(p.nearest?.[0]?.distance_m!=null?"; "+closest(p)+" "+p.nearest[0].distance_m+" m away"+(p.nearest[0].depth_m!=null?", licensed to "+p.nearest[0].depth_m+" m deep":""):"")+(p.aggregation_complete?"; licensed for "+fmtM3(p.licensed_m3_per_year)+" a year in total"+(p.by_aquifer?.[0]?", mostly from "+p.by_aquifer[0].aquifer:"")+".":". "+p.aggregation_note));
   else if(p&&!p.error&&p.count===0)f.push("No groundwater abstraction permit (pumping well) within "+p.radius_m+" m.");
   const sp=nb.soil_profiles;if(sp?.count||sp?.count_known===false)f.push(countText(sp)+" described soil profile(s) within "+sp.radius_m+" m"+(sp.nearest?.[0]?" ("+closest(sp)+" "+sp.nearest[0].distance_m+" m)":"; no rankable distance")+(sp.count_known===false?"; total unknown":"")+".");
