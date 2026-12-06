@@ -2,7 +2,7 @@
 // answers shaped like the real KiWIS and KMI GeoServer responses (recorded fixtures cover the real shapes; these cover the edge cases).
 import assert from "node:assert/strict";
 import { makeDovClient } from "../dov.mjs";
-import { riverLevels, RIVER_HOSTS, forecastOf, gaugesForRiver } from "../rivers.mjs";
+import { riverLevels, RIVER_HOSTS, forecastOf, gaugesForRiver, normalizeGaugeSeries } from "../rivers.mjs";
 import { weather, WEATHER_HOSTS, warningAreas, kmiWarnings, MA_DISCLAIMER } from "../weather.mjs";
 import { atTime } from "../lib/fixtures.mjs";
 import { checkAnswer } from "../lib/tool-contract.mjs";
@@ -50,9 +50,10 @@ const fcRun=T-36e5;
 const vmmFc=Array.from({length:4*60},(_,i)=>{const t=fcRun-12*36e5+i*15*60e3,h=(t-T)/36e5;return[new Date(t).toISOString(),h<=0?24.18:24.18+2.15*Math.min(1,h/48)]});
 const hicTide=Array.from({length:12*60},(_,i)=>{const t=T-36e5+i*5*60e3,h=(t-T)/36e5;return[new Date(t).toISOString(),round2(2.6+2.5*Math.cos((h+0.5)/12.42*2*Math.PI))]});
 function round2(x){return Math.round(x*100)/100}
-function kiwis({hicDown=false,noForecast=false,fcTimeout=false,historyDown=false,statusDown=false}={}){
+function kiwis({hicDown=false,noForecast=false,fcTimeout=false,historyDown=false,statusDown=false,alter=null}={}){
   return async url=>{
     const u=new URL(url),p=P(url),host=u.hostname;
+    const override=alter?.(p,host);if(override)return override;
     if(host==="hicws.vlaanderen.be"&&hicDown)throw Object.assign(new Error("t"),{name:"TimeoutError"});
     if(p.request==="getTimeseriesValueLayer"&&p.timeseriesgroup_id==="179890")return json(noForecast?[]:[
       {ts_id:501,station_no:"L08_097",parametertype_name:"H_voorspeld",timestamp:new Date(fcRun).toISOString()},
@@ -247,6 +248,67 @@ const river=(args,opts)=>atTime(NOW,()=>{const client=makeDovClient({fetchImpl:k
 { // a place far from every Flemish gauge: an explanation, not a gauge 80 km away
   const out=await river({latitude:50.1,longitude:5.5});
   assert.match(out.error,/Wallonia's gauges \(SPW/);
+}
+
+// An explicit zero datum is evidence; an absent datum is not zero.
+{
+  const out=await river({station:"L08_097"},{alter:p=>p.timeseriesgroup_id==="118730"?json([{...vmmLayer[0],GAUGE_DATUM:null}]):null});
+  const g=out.gauges[0];
+  assert.equal(g.latest.level_m_taw,undefined);
+  assert.equal(g.latest.level_as_published_m,0.15);
+  assert.equal(g.latest.vertical_reference,"unknown");
+  assert.equal(g.thresholds.below_watch_cm,undefined);
+  assert.equal(g.above_threshold,undefined);
+  assert.equal(g.usual_range.position,undefined);
+  assert.equal(g.last_24h,undefined);
+  assert.equal(out.complete,false);
+  assert.match(out.key_facts[0],/vertical reference unknown/);
+  const explicit=await river({station:"K04_999"});
+  assert.equal(explicit.gauges[0].latest.gauge_zero_m_taw,0);
+  assert.equal(explicit.gauges[0].latest.level_m_taw,0.15);
+}
+// History order is not a chronology guarantee, and old history must not
+// overwrite a newer layer value. Contradictory samples are not a trend.
+{
+  assert.deepEqual(normalizeGaugeSeries([[T,2],[T-1000,1],[T,2],["bad",9],[T+60000,3]],{maxTime:T}),[[T-1000,1],[T,2]]);
+  assert.equal(normalizeGaugeSeries([[T,1],[T,2]]),null);
+  for(const rows of [[[at(60),0.05],[at(30),0.06]],[[at(0),0.05],[at(0),0.06]]]){
+    const out=await river({station:"L08_097"},{alter:p=>p.period==="PT26H"?json([{ts_id:"1",data:rows}]):null});
+    const g=out.gauges[0];
+    assert.equal(g.latest.level_m_taw,24.18);
+    assert.equal(g.latest.time_utc,"2026-11-15T13:30Z");
+    assert.equal(g.change_cm,undefined);
+    assert.match(g.history_note,/withheld/);
+    assert.equal(out.complete,false);
+  }
+  const newer=await river({station:"L08_097"},{alter:p=>p.period==="PT26H"?json([{ts_id:"1",data:[[at(0),0.25],[at(15),0.2],[at(-120),9]]}]):null});
+  assert.equal(newer.gauges[0].latest.level_m_taw,24.28);
+  assert.equal(newer.gauges[0].latest.time_utc,"2026-11-15T13:40Z");
+}
+{ // A future or null reading may not mask a valid current series.
+  const out=await river({station:"L08_097"},{alter:p=>p.timeseriesgroup_id==="118730"?json([vmmLayer[0],{...vmmLayer[0],ts_id:44,timestamp:at(-120),ts_value:9},{...vmmLayer[0],ts_id:45,timestamp:at(0),ts_value:null}]):null});
+  assert.equal(out.gauges[0].series.ts_id,"1");
+}
+{ // Old normal, invalid status and reversed thresholds do not establish safety.
+  const old=await river({station:"L08_097"},{noForecast:true,alter:p=>p.timeseriesgroup_id==="111236,111237"?json([{ts_name:"AlarmStatus",station_no:"L08_097",ts_value:0,timestamp:at(600)},{ts_name:"KT-AlarmStatus.O",station_no:"L08_097",ts_value:2,timestamp:at(60)}]):null});
+  assert.equal(old.gauges[0].official_status.stale,true);
+  assert.match(old.key_facts[0],/stale, not current/);
+  assert.equal(old.gauges[0].forecast_status,undefined);
+  const bad=await river({station:"L08_097"},{alter:p=>p.timeseriesgroup_id==="111236,111237"?json([{ts_name:"AlarmStatus",station_no:"L08_097",ts_value:4,timestamp:at(10)}]):p.timeseriesgroup_id==="118730"?json([{...vmmLayer[0],Level_PreAlarm:"25 m"}]):null});
+  assert.equal(bad.gauges[0].official_status,undefined);
+  assert.equal(bad.gauges[0].above_threshold,undefined);
+  assert.match(bad.gauges[0].thresholds.note,/order is inconsistent/);
+  assert.equal(bad.gauges[0].level_forecast.threshold_assessments,undefined);
+}
+{ // An out-of-order forecast is sorted; future run timestamps and conflicting
+  // duplicate samples are not accepted as predictions.
+  const fc={level:{run:T-3600000,ts_id:1}};
+  const vals={1:[[30,9.32],[15,9.31],[0,9.3],[45,9.31]].map(([m,v])=>[T+m*60000,v])};
+  const out=forecastOf(fc,vals,{now:T,provider:"vmm"});
+  assert.equal(out.peak_m_taw,9.32);
+  assert.equal(out.until_utc,"2026-11-15T14:25Z");
+  assert.equal(forecastOf({level:{run:T+3600000,ts_id:1}},vals,{now:T,provider:"vmm"}),null);
+  assert.equal(forecastOf(fc,{1:[...vals[1],[T+30*60000,10]]},{now:T,provider:"vmm"}),null);
 }
 
 // ---------------- weather ----------------
