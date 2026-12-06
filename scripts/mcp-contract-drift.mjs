@@ -3,6 +3,7 @@
 // Before deployment: --release-gate requires a version increase for any tool drift.
 // After deployment: --strict verifies both declarations and the released server version.
 import assert from "node:assert/strict";
+import { callExpectedDeployment } from "./smoke-retry.mjs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { handleMcp, MCP_VERSION } from "../mcp-server.mjs";
@@ -115,15 +116,22 @@ async function main() {
   const atAttempts = args.indexOf("--attempts");
   const attempts = atAttempts < 0 ? 1 : Number(args[atAttempts+1]);
   if (!Number.isInteger(attempts) || attempts < 1 || attempts > 5) throw new Error("--attempts must be 1-5");
+  // The pre-deploy release gate intentionally inspects the preceding build.
+  const expected=strict?(process.env.BDD_EXPECTED_DEPLOYMENT||""):"";
+  const fetchVerified=expected?async (url,options)=>(await callExpectedDeployment(async()=>{
+    const response=await fetch(url,options),revision=response.headers.get("x-bdd-deployment-revision");
+    if(revision!==expected)await response.body?.cancel().catch(()=>{});
+    return {revision,response};
+  },expected)).response:fetch;
   const source = await sourceToolsList();
   for (let i=1;i<=attempts;i++) {
     try {
-      const live = await liveToolsList(origin);
+      const live = await liveToolsList(origin,fetchVerified);
       const result = compareTools(source,live);
       console.log("MCP contract comparison (" + origin + "), attempt " + i + "/" + attempts);
       printDifference(result);
       if (gate || strict) {
-        const version = await liveServerVersion(origin);
+        const version = await liveServerVersion(origin,fetchVerified);
         console.log("MCP server versions: source " + MCP_VERSION + ", live " + version);
         if (gate) {
           checkReleaseVersion(MCP_VERSION, version, result.equal);
