@@ -253,7 +253,9 @@
     "q": "werkloosheid per gemeente",
     "expect": "werkloos|unemploy|chômage|benefit",
     "best": "RVA|ONEM|unemploy|werkloos",
-    "heldout": true
+    "heldout": true,
+    "required_top1": "Monthly benefit statistics",
+    "required_id": "curated:onem-unemployment-municipality"
   },
   {
     "q": "jaarrekeningen bedrijven",
