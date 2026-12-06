@@ -9,12 +9,13 @@ import { makeDovClient } from "./dov.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
 import { structuredEvidence, reviewedDistrictArea, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
 import { bankruptcyEvidence, BANKRUPTCY_ID } from "./tools/bankruptcy-statistics.mjs";
+import { vatEvidence, VAT_ID } from "./tools/vat-enterprise-statistics.mjs";
 import { toMcpTool } from "./lib/tool-contract.mjs";
 import { ISSUE_IDS, LANGS, contactPublisher } from "./contact.mjs";
 import { feedbackConfig, reportDataIssue } from "./feedback.mjs";
 import { repairSelectSql } from "./public/data-repair-v1.mjs";
 
-export const MCP_VERSION="0.9.7";
+export const MCP_VERSION="0.9.8";
 const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
 export const DOC_CHUNK=100,DETAIL_CHUNK=50;
 const MAX_LIMIT=20,MAX_QUERY_TOKENS=5,MAX_ASSET_READS=30,MAX_GROUP_WORDS=12,MAX_DOC_CHUNKS=8,CANDIDATE_POOL=60;
@@ -217,7 +218,7 @@ const TRUST_NOTE="Evidence, not correctness: tier 'ready' means a file link answ
 const SCOPE_OF_KIND={"map-service":"maps",publication:"publications",research:"research","metadata-only":"metadata"};
 const isOpen=doc=>!doc.lc&&(doc.lf==="open"||doc.lf==="open-sharealike");
 const NOT_DECLARED="not declared by the publisher";
-const structuredHint=id=>id===BANKRUPTCY_ID?{name:"bankruptcy_statistics",why:"Reviewed monthly bankruptcy and worker-loss counts (not rates) are directly queryable by REFNIS geography and NACE section; use get_dataset for source coverage and revision evidence."}:STRUCTURED_IDS.includes(id)?{name:"query_structured_dataset",why:"Reviewed historical transaction counts are directly queryable by explicit XLSX/ZIP edition. Use get_dataset for observed coverage and source comparison."}:null;
+const structuredHint=id=>id===VAT_ID?{name:"vat_enterprise_statistics",why:"Reviewed annual 2025 VAT counts and movements by head-office region and NACE-BEL 2025 section only. Not municipal, employer-class, legal-form, historical or NACE 2008 statistics."}:id===BANKRUPTCY_ID?{name:"bankruptcy_statistics",why:"Reviewed monthly bankruptcy and worker-loss counts (not rates) are directly queryable by REFNIS geography and NACE section; use get_dataset for source coverage and revision evidence."}:STRUCTURED_IDS.includes(id)?{name:"query_structured_dataset",why:"Reviewed historical transaction counts are directly queryable by explicit XLSX/ZIP edition. Use get_dataset for observed coverage and source comparison."}:null;
 const COVERAGE_BASIS={start_only:"Publisher start boundary only; end unknown, not evidence of later observations.",end_only:"Publisher end boundary only; start unknown, not evidence of earlier observations.",ongoing_description:"Explicit ongoing series in the reviewed description; year bounds are not proof that each year has published observations."};
 const summary=d=>({id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,...(d.qw?{data_quality_warning:d.qw}:{}),
   ...(d.ld?{latest_data:d.ld}:{}),...(d.dg?{disagreements:d.dg,disagreements_note:"Data checks to review: "+d.dg+(d.dg>1?" points":" point")+"; get_dataset lists them."}:{}),
@@ -448,7 +449,7 @@ export async function searchDatasets(reader,args){
   const absent=tokens.filter((t,i)=>!areaWords.has(t)&&![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
   return{query:q,scope,candidates_considered:counts.size,...(intentQuery!==q?{normalized_query:intentQuery}:{}),
-    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:vatIntent?.unsupported?{reviewed_query_note:"This VAT statistics query requests multiple reference years or an unsupported classification combination. No reviewed single-edition source establishes that coverage; lexical matches are not substitutes."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
+    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:vatIntent?.kind==="vatregionalintent"&&results[0]?.id===VAT_ID&&results[0]?.authoritative_source?{related_tool:{...structuredHint(VAT_ID),year:2025,nace_vintage:2025}}:vatIntent?.unsupported?{reviewed_query_note:"This VAT statistics query requests multiple reference years or an unsupported classification combination. No reviewed single-edition source establishes that coverage; lexical matches are not substitutes."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.sourceRole?{source_role:authority.sourceRole,measure_status:"requested_rate_not_available"}:{}),...(authority.relatedSource?{related_source:authority.relatedSource}:{}),...(authority.caveat?{caveat:authority.caveat}:{}),
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
@@ -533,7 +534,7 @@ function analysisFor(x,origin,id,dialect=null,card=null,structured=null){
 export async function getDataset(reader,args){
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,auth=AUTHORITIES.find(a=>a.ids.includes(d.id)),card=rec.quarantine?null:await cardFor(reader,d.id);
-  const structured=rec.quarantine?null:(d.id===BANKRUPTCY_ID?await bankruptcyEvidence(reader,d.id):await structuredEvidence(reader,d.id));
+  const structured=rec.quarantine?null:(d.id===VAT_ID?await vatEvidence(reader,d.id):d.id===BANKRUPTCY_ID?await bankruptcyEvidence(reader,d.id):await structuredEvidence(reader,d.id));
   const analysis=analysisFor(x,reader.origin,d.id,null,card,structured);
   const canPreview=previewable(x).length>0,cols=(x.cols?.length?x.cols:(card?.columns||[]).map(c=>c.name).filter(Boolean)).filter(c=>!binaryHeader(c));
   // Say why a field is empty, so an empty value is not read as "no columns" or "link broken".
@@ -605,7 +606,7 @@ export async function previewDataset(reader,args,previewFile){
   const base={id:d.id,title:d.t,publisher:d.p,landing_page:x.url||null};
   if(rec.quarantine)return{...base,error:rec.quarantine};
   if(!files.length&&(x.files||[]).some(f=>f.fm))return{...base,error:"No verified CSV/TSV preview is available: a file check detected a format mismatch. Open the publisher landing page for the actual format."};
-  if(!files.length&&structuredHint(d.id))return{...base,error:d.id===BANKRUPTCY_ID?"No CSV/TSV preview is available. Use bankruptcy_statistics for reviewed monthly counts by geography and NACE section. Use get_dataset for source coverage.":"No CSV/TSV preview is available. Use query_structured_dataset for reviewed historical transaction counts; choose xlsx, zip or compare explicitly. Use get_dataset for the source coverage.",related_tool:structuredHint(d.id)};
+  if(!files.length&&structuredHint(d.id))return{...base,error:d.id===VAT_ID?"No CSV/TSV preview is available. Use vat_enterprise_statistics for reviewed 2025 regional NACE-BEL 2025 counts; get_dataset describes the snapshot coverage.":d.id===BANKRUPTCY_ID?"No CSV/TSV preview is available. Use bankruptcy_statistics for reviewed monthly counts by geography and NACE section. Use get_dataset for source coverage.":"No CSV/TSV preview is available. Use query_structured_dataset for reviewed historical transaction counts; choose xlsx, zip or compare explicitly. Use get_dataset for the source coverage.",related_tool:structuredHint(d.id)};
   if(!files.length)return{...base,error:"No previewable CSV/TSV file for this dataset (formats listed: "+((d.f||[]).join(", ")||"none")+"). Open the landing page or the web app link to inspect it.",web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)};
   if(!previewFile)return{...base,error:"File preview is not available on this server."};
   const file=files[0];
