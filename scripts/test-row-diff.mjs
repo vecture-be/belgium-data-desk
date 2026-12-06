@@ -18,7 +18,7 @@ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"rowdiff-"));
 assert.deepEqual(diffSorted(new Float64Array([1,3,5,7]),new Float64Array([1,2,5,8,9])),{added:3,removed:2,kept:2});
 assert.deepEqual(diffSorted(new Float64Array([]),new Float64Array([4])),{added:1,removed:0,kept:0});
 
-// 2. packs: round trip with 53-bit values, carry-over of entries not seen this run, expiry, mismatched pair
+// 2. packs: round trip with 64-bit values, carry-over of entries not seen this run, expiry, mismatched pair
 {
   const big=(1n<<64n)-1n,a=new BigUint64Array([0n,12345n,big]).sort(),b=new BigUint64Array([7n]);
   const prev=new Map([["old",{hashes:b,checkedAt:"2026-11-01T00:00:00Z"}],["stale",{hashes:b,checkedAt:"2026-01-01T00:00:00Z"}]]);
@@ -108,7 +108,9 @@ console.log(JSON.stringify({ok:true,regression:"initial baseline is not called n
 
 {
   const w={url:"https://example.org/rows.csv",fmt:"CSV",ds:"fixture"};
-  const csv=(header,rows)=>header+"\n"+rows.join("\n")+"\n";
+  // The content sniffer rejects control bytes in the first 4 KiB; the
+  // historical serializer collision can occur in a later record.
+  const csv=(header,rows)=>header+"\npadding;"+"x".repeat(5000)+"\n"+rows.join("\n")+"\n";
   const firstText=csv("a;b",["a\u0001b;c"]);
   const secondText=csv("a;b",["a;b\u0001c"]);
   const run=async(body,previous=null)=>checkFile(w,{fetchImpl:async()=>new Response(body),previous,prevRows:previous?.[ROWS]});
@@ -117,14 +119,14 @@ console.log(JSON.stringify({ok:true,regression:"initial baseline is not called n
   assert.deepEqual([second.change.distinct_rows_added,second.change.distinct_rows_removed],[1,1]);
   const combined=await run(csv("a;b",["a\u0001b;c","a;b\u0001c"]));
   assert.equal(combined.profile.duplicate_rows,0);
-  assert.equal(combined[ROWS].length,2);
+  assert.equal(combined[ROWS].length,3);
   const dup=await run(csv("a;b",["a\u0001b;c","a\u0001b;c","a;b\u0001c"]));
   assert.equal(dup.profile.duplicate_rows,1);
   assert.notEqual(dup.profile.row_set,combined.profile.row_set);
   const reordered=await run(csv("a;b",["a;b\u0001c","a\u0001b;c"]),combined);
   assert.equal(reordered.unchanged,true);
   const renamed=await run(csv("x;b",["a\u0001b;c"]),first);
-  assert.deepEqual([renamed.change.distinct_rows_added,renamed.change.distinct_rows_removed],[1,1]);
+  assert.deepEqual([renamed.change.distinct_rows_added,renamed.change.distinct_rows_removed],[2,2]);
   assert.deepEqual(renamed.change.columns_added,["x"]);
   const rawHeader=await run(csv("a ;b",["a\u0001b;c"]),first);
   assert.notEqual(rawHeader.profile.source_schema_fingerprint,first.profile.source_schema_fingerprint);
