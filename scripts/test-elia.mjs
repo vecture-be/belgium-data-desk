@@ -79,7 +79,7 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mod
         const values=from<at("2026-07-01T00:00:00Z")?{Solar:160000,"Fossil Gas":40000}:{Nuclear:200000,"Fossil Gas":40000,"Wind Offshore":80000,Other:12000,Waste:8000};
         const components=[["Nuclear","Nuclear"],["Fossil Gas","Natural Gas"],["Fossil Oil","Other Fossil Fuels"],["Biomass","Biofuels"],["Hydro Run-of-river and poundage","Water"],["Hydro Pumped Storage","Water"],["Solar","Solar"],["Wind Offshore","Wind Offshore"],["Wind Onshore","Wind Onshore"],["Other","Other"],["Waste","Other"],["Energy Storage","Energy Storage"]];
         const ts=quarters(from,to);
-        const rows=components.flatMap(([e,p])=>ts.map(t=>({datetime:isoZ(t),resolutioncode:"PT15M",fueltypeentsoe:e,fueltypepublication:p,generatedpower:(values[e]||0)/ts.length})));
+        const rows=components.filter(([e])=>e!=="Energy Storage"||from>=dayStartUtc("2025-01-01")).flatMap(([e,p])=>ts.map(t=>({datetime:isoZ(t),resolutioncode:"PT15M",fueltypeentsoe:e,fueltypepublication:p,generatedpower:(values[e]||0)/ts.length})));
         if(partialMix){
           const pumped=rows.find(x=>x.fueltypeentsoe==="Hydro Pumped Storage");
           const nuclear=rows.find(x=>x.fueltypeentsoe==="Nuclear");
@@ -313,6 +313,8 @@ for(const [date,hours] of [["2026-03-29",23],["2026-10-25",25]]){
   const rows=quarters(f,t).flatMap(h=>parts.map((p,i)=>row(h,p,i===6?0:100)));
   const full=generationMixStats([...rows,rows[0]],f,t);
   assert.equal(full.interval_coverage_complete,true);assert.equal(full.total_gwh,26.4);
+  assert.equal(full.expected_component_slots,1152);assert.equal(full.reported_component_slots,1152);assert.equal(full.valid_component_slots,1152);assert.equal(full.complete_component_quarter_hours,96);
+  assert.equal(full.reporting_era,"2025_onward");
   assert.equal(full.component_coverage.find(c=>c.entsoe_fuel_type==="Solar").observed_gwh,0);
   assert.equal(full.fuel_coverage.find(c=>c.elia_fuel_type==="Water").observed_gwh,4.8);
   assert.equal(full.fuel_coverage.find(c=>c.elia_fuel_type==="Other").quarter_hours,96);
@@ -323,9 +325,14 @@ for(const [date,hours] of [["2026-03-29",23],["2026-10-25",25]]){
   assert.equal(partial.component_coverage.find(c=>c.entsoe_fuel_type==="Hydro Pumped Storage").quarter_hours,95);
   assert.equal(partial.fuel_coverage.find(c=>c.elia_fuel_type==="Water").quarter_hours,95);
   assert.equal(partial.fuel_coverage.find(c=>c.elia_fuel_type==="Other").quarter_hours,95);
+  assert.equal(partial.component_coverage.find(c=>c.entsoe_fuel_type==="Hydro Pumped Storage").null_or_non_numeric_quarter_hours,1);
+  assert.equal(partial.component_coverage.find(c=>c.entsoe_fuel_type==="Waste").missing_row_quarter_hours,1);
+  assert.equal(partial.reported_component_slots,1151);assert.equal(partial.valid_component_slots,1150);assert.equal(partial.complete_component_quarter_hours,95);
+  assert.equal(partial.by_fuel.find(c=>c.elia_fuel_type==="Nuclear").daily_gwh,2.4);
+  assert.equal(partial.by_fuel.find(c=>c.elia_fuel_type==="Water").daily_gwh,undefined);
   assert.ok(partial.by_fuel.every(x=>x.share_pct===undefined));
   const conflict=generationMixStats([...rows,{...rows[0],generatedpower:999}],f,t);
-  assert.equal(conflict.component_coverage[0].conflicting_quarter_hours,1);assert.equal(conflict.interval_coverage_complete,false);
+  assert.equal(conflict.component_coverage[0].conflicting_quarter_hours,1);assert.equal(conflict.component_coverage[0].null_or_non_numeric_quarter_hours,0);assert.equal(conflict.interval_coverage_complete,false);
   const wrong=generationMixStats([...rows,{...rows[0],resolutioncode:"PT60M"},{...rows[0],fueltypeentsoe:"Unknown"},{...rows[0],fueltypepublication:"Water"},{...rows[0],datetime:isoZ(f+1000)}],f,t);
   assert.equal(wrong.unrecognised_or_wrong_resolution_rows,3);assert.equal(wrong.invalid_timestamp_rows,1);assert.equal(wrong.interval_coverage_complete,false);
   assert.deepEqual(generationMixStats([],f,t),{none:true});
@@ -334,6 +341,32 @@ for(const [date,hours] of [["2026-03-29",23],["2026-10-25",25]]){
     const dst=generationMixStats(quarters(from,to).flatMap(h=>parts.map(p=>row(h,p,100))),from,to);
     assert.equal(dst.expected_quarter_hours,count);assert.equal(dst.interval_coverage_complete,true);
   }
+  // Reviewed historical footprint: the first 11 component series predate
+  // Energy Storage in ods201. Absence of that series does not imply zero MW.
+  for(const date of ["2020-05-01","2024-12-31","2025-01-01"]){
+    const from=dayStartUtc(date),to=dayStartUtc(addDays(date,1)),modern=date>="2025-01-01";
+    const rows=quarters(from,to).flatMap(h=>parts.filter(p=>modern||p[0]!=="Energy Storage").map(p=>row(h,p,100)));
+    const era=generationMixStats(rows,from,to);
+    assert.equal(era.interval_coverage_complete,true);
+    assert.equal(era.expected_entsoe_components,modern?12:11);
+    assert.equal(era.expected_component_slots,96*(modern?12:11));
+    const storage=era.component_coverage.find(x=>x.entsoe_fuel_type==="Energy Storage");
+    assert.equal(storage.expected_for_era,modern);
+    if(!modern){
+      assert.equal(storage.coverage_status,"not_published_in_reviewed_era");
+      assert.equal(storage.observed_gwh,undefined);
+      assert.equal(storage.complete,null);
+      const unexpected=generationMixStats([...rows,row(from,["Energy Storage","Energy Storage"],100)],from,to);
+      assert.equal(unexpected.interval_coverage_complete,false);assert.equal(unexpected.unexpected_era_rows,1);
+      assert.equal(unexpected.observed_gwh,26.4);
+    }else{
+      const missing=generationMixStats(rows.filter(x=>x.fueltypeentsoe!=="Energy Storage"),from,to);
+      assert.equal(missing.interval_coverage_complete,false);assert.equal(missing.component_coverage.find(x=>x.entsoe_fuel_type==="Energy Storage").missing_row_quarter_hours,96);
+    }
+  }
+  const oldFrom=dayStartUtc("2019-12-31"),oldTo=dayStartUtc("2020-01-01");
+  const old=generationMixStats(quarters(oldFrom,oldTo).flatMap(h=>parts.map(p=>row(h,p,100))),oldFrom,oldTo);
+  assert.equal(old.interval_coverage_complete,false);assert.equal(old.reporting_footprint_verified,false);
   assert.equal(energyReconciliation({complete:true,gwh:40},{complete:true,net_export_gwh:-5},full).load_minus_generation_and_net_imports_gwh,8.6);
   assert.equal(energyReconciliation({complete:true,gwh:40},{complete:true,net_export_gwh:-5},partial).available,false);
 }
