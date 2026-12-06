@@ -371,7 +371,7 @@ export async function belgianStatistics(client,args,{assets}={}){
       brussels:"Brussels-Capital region",brussel:"Brussels-Capital region",bruxelles:"Brussels-Capital region","brussels capital region":"Brussels-Capital region","brussels hoofdstedelijk gewest":"Brussels-Capital region"};
     const requested=Array.isArray(a.places)?a.places:[];
     const unknown=requested.filter(p=>!areaMap[fold(p)]);
-    if(unknown.length)return{error:"This tool’s Labour Force Survey view covers Belgium and the three regions only, not municipalities or provinces ("+unknown.map(String).join(", ")+" ). Statbel publishes separate provincial LFS tables at https://statbel.fgov.be/en/themes/work-training/labour-market/employment-and-unemployment. For municipality-level data, RVA/ONEM benefit counts are NOT ILO unemployment rates."};
+    if(unknown.length)return{error:"This tool’s Labour Force Survey view covers Belgium and the three regions only, not for municipalities or provinces ("+unknown.map(String).join(", ")+"). Statbel publishes separate provincial LFS tables at https://statbel.fgov.be/en/themes/work-training/labour-market/employment-and-unemployment. For municipality-level data, RVA/ONEM benefit counts are NOT ILO unemployment rates."};
     if(a.rank_by)return{error:"Municipal labour rankings are not supported by this Statbel Labour Force Survey (national and regional rates only)."};
     const l=await labour(client);if(l.error)return l;
     const wanted=new Set(requested.length?requested.map(p=>areaMap[fold(p)]):LAB_AREAS);
