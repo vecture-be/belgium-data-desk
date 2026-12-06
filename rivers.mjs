@@ -48,7 +48,24 @@ const FC_STALE_H=12;
 const url=(p,params)=>p.base+"?"+new URLSearchParams({service:"kisters",type:"queryServices",format:"json",datasource:p.ds,...params});
 const hav=(a,b,c,d)=>{const R=6371,t=Math.PI/180,s=Math.sin((c-a)*t/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin((d-b)*t/2)**2;return 2*R*Math.asin(Math.sqrt(s))};
 const fold=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
-const ageH=iso=>(Date.now()-Date.parse(iso))/3.6e6;
+const timestamp=v=>typeof v==="string"&&/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(v)?Date.parse(v):NaN;
+const ageH=iso=>(Date.now()-timestamp(iso))/3.6e6;
+const currentTime=(v,now=Date.now())=>{const t=timestamp(v);return Number.isFinite(t)&&t<=now+5*60e3&&t>=now-FRESH_H*36e5};
+const finite=v=>typeof v==="number"&&Number.isFinite(v);
+// Identical duplicate samples are harmless; conflicting values at one instant
+// make this series unsuitable for a definitive trend or forecast.
+export function normalizeGaugeSeries(rows,{maxTime=Infinity}={}){
+  if(!Array.isArray(rows))return null;
+  const by=new Map();
+  for(const row of rows){
+    if(!Array.isArray(row)||!finite(row[1]))continue;
+    const t=typeof row[0]==="number"?row[0]:timestamp(row[0]);
+    if(!Number.isFinite(t)||t>maxTime)continue;
+    if(by.has(t)&&by.get(t)!==row[1])return null;
+    by.set(t,row[1]);
+  }
+  return [...by].sort((a,b)=>a[0]-b[0]);
+}
 const utc=iso=>{const t=Date.parse(iso);return Number.isFinite(t)?new Date(t).toISOString().slice(0,16)+"Z":null};
 const local=iso=>{const t=Date.parse(iso);if(!Number.isFinite(t))return null;
   return new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Brussels",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(t))};
@@ -69,13 +86,14 @@ async function stationLayer(client,key){
     if(!row.station_no||/fout/i.test(row.ts_name||"")||row.ts_unitsymbol!=="m")continue;
     const lat=num(row.station_latitude),lon=num(row.station_longitude);if(!lat||!lon)continue;
     const s={provider:key,ts_id:String(row.ts_id),ts_name:row.ts_name,station_no:row.station_no,name:row.station_name,lat,lon,
-      value:typeof row.ts_value==="number"?row.ts_value:null,time:row.timestamp||null,datum:num(row.GAUGE_DATUM),
+      value:finite(row.ts_value)?row.ts_value:null,time:Number.isFinite(timestamp(row.timestamp))&&timestamp(row.timestamp)<=Date.now()+5*60e3?row.timestamp:null,datum:num(row.GAUGE_DATUM),
       river:row.river_name||row.Portal_Rivier||null,owner:row.dataowner||row.ADMINISTRATEUR||null,municipality:row.ISIN_COMMUNE||null,
       basin:row.BASSIN_INFOCRUE_NO||null,
       thresholds:key==="vmm"?{watch:level(row.Level_Waak),pre_alarm:level(row.Level_PreAlarm),alarm:level(row.Level_Alarm)}:null};
     if(key==="spw"&&!(s.datum>0)&&s.value>15)s.absoluteOnly=true;
     const old=by.get(s.station_no);
-    const newer=!old||(Date.parse(s.time)||0)>(Date.parse(old.time)||0)||((Date.parse(s.time)||0)===(Date.parse(old.time)||0)&&/^Pv/.test(s.ts_name)&&!/^Pv/.test(old.ts_name));
+    const valid=s.value!==null&&!!s.time,oldValid=old&&old.value!==null&&!!old.time;
+    const newer=!old||valid&&!oldValid||valid===!!oldValid&&((Date.parse(s.time)||0)>(Date.parse(old.time)||0)||((Date.parse(s.time)||0)===(Date.parse(old.time)||0)&&/^Pv/.test(s.ts_name)&&!/^Pv/.test(old.ts_name)));
     if(newer)by.set(s.station_no,s);
   }
   return{stations:[...by.values()]};
@@ -88,6 +106,7 @@ function levels(s,value){
   const d=s.datum;
   // gauge zero 0 or missing: VMM values are then absolute; at SPW the value is absolute when it is far above any plausible depth
   // (LIEGE on the Meuse publishes 60 m with gauge zero 0.0); otherwise it stays "above the gauge zero"
+  if(s.provider==="vmm"&&d==null)return{abs:null,rel:null,raw:value};
   if(d==null||d===0)return s.provider==="vmm"||value>15?{abs:value,rel:null}:{abs:null,rel:value};
   return{abs:value+d,rel:value};
 }
@@ -98,7 +117,7 @@ async function history(client,key,ids){
   const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValues",ts_id:ids.join(","),period:"PT26H",returnfields:"Timestamp,Value",
     metadata:"true",md_returnfields:"ts_id"}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:CORE_TIMEOUT_MS});
   if(r.error||!Array.isArray(r.json))return{error:r.error||"water-level history did not answer"};
-  return Object.fromEntries(r.json.map(t=>[String(t.ts_id),(t.data||[]).filter(d=>typeof d[1]==="number").map(([t2,v])=>[Date.parse(t2),v])]));
+  return Object.fromEntries(r.json.map(t=>[String(t.ts_id),normalizeGaugeSeries(t.data,{maxTime:Date.now()+5*60e3})]));
 }
 /** Status, forecast status and (HIC) threshold layers of one provider, keyed by station number (one request). */
 async function statusLayer(client,key){
@@ -106,7 +125,7 @@ async function statusLayer(client,key){
     md_returnfields:"ts_id,ts_name,station_no"}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:OPTIONAL_TIMEOUT_MS});
   if(r.error||!Array.isArray(r.json))return{error:r.error||"no status layer"};
   const by={};
-  for(const row of r.json){const k=row.station_no;if(!k)continue;(by[k]||(by[k]={}))[row.ts_name]={value:row.ts_value,time:row.timestamp}}
+  for(const row of r.json){const k=row.station_no,t=timestamp(row.timestamp);if(!k||!Number.isFinite(t))continue;const group=by[k]||(by[k]={}),old=group[row.ts_name];if(!old||t>timestamp(old.time))group[row.ts_name]={value:row.ts_value,time:row.timestamp};else if(t===timestamp(old.time)&&row.ts_value!==old.value)group[row.ts_name]={value:null,time:row.timestamp}}
   return{by};
 }
 /** Long-term statistics. VMM: analysis-period exceedance levels (m TAW). SPW: inter-annual percentiles for today's calendar day
@@ -140,7 +159,7 @@ async function forecastLayer(client,key){
   if(r.error||!Array.isArray(r.json))return{by:{},error:r.error||"no forecast list"};
   const by={};
   for(const row of r.json){
-    const run=Date.parse(row.timestamp);if(!row.station_no||!Number.isFinite(run))continue;
+    const run=timestamp(row.timestamp);if(!row.station_no||!Number.isFinite(run)||run>Date.now()+5*60e3)continue;
     const k=f.level.test(row.parametertype_name||"")?"level":f.rain?.test(row.parametertype_name||"")?"rain":null;if(!k)continue;
     const cur=(by[row.station_no]||(by[row.station_no]={}))[k];
     if(!cur||run>cur.run)by[row.station_no][k]={ts_id:String(row.ts_id),run,param:row.parametertype_name};
@@ -153,7 +172,7 @@ async function forecastValues(client,key,ids){
   if(!ids.length)return{values:{}};
   const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValues",ts_id:ids.join(","),returnfields:"Timestamp,Value",metadata:"true",md_returnfields:"ts_id"}),{maxBytes:2<<20,ttl:LIVE_TTL,timeoutMs:OPTIONAL_TIMEOUT_MS});
   if(r.error||!Array.isArray(r.json))return{values:{},error:r.error||"no forecast values"};
-  return{values:Object.fromEntries(r.json.map(t=>[String(t.ts_id),(t.data||[]).filter(d=>typeof d[1]==="number").map(([t2,v])=>[Date.parse(t2),v])]))};
+  return{values:Object.fromEntries(r.json.map(t=>[String(t.ts_id),normalizeGaugeSeries(t.data)]))};
 }
 /** High and low waters of a tide forecast. A turn is the extreme of the 3 hours either side and stands at least 30 cm above (below)
  *  the other end of that window: values come rounded to the centimetre, so a flat low water wiggles (0.11, 0.10, 0.11) and a plain
@@ -176,9 +195,10 @@ export function tideTurns(pts){
 /** What the publisher's forecast says for one gauge: peak, change, threshold crossings, tide turns. Levels in m TAW. */
 export function forecastOf(fc,values,{now,measured,measuredTime,datum,thresholds,tidal,provider}){
   if(!fc?.level)return null;
+  if(!finite(fc.level.run)||fc.level.run>now+5*60e3)return null;
   const runAge=(now-fc.level.run)/36e5;
   if(runAge>FC_STALE_H)return{stale:true,run_utc:utc(new Date(fc.level.run).toISOString())};
-  let pts=(values[fc.level.ts_id]||[]).filter(([t])=>t>=now-45*60e3);
+  let pts=(normalizeGaugeSeries(values[fc.level.ts_id])||[]).filter(([t])=>t>=now-45*60e3);
   if(pts.length<4)return null;
   // the forecast is stated in m TAW; if a series turns out to be relative to the gauge zero, the measured level shows it
   const nearNow=pts.reduce((b,p)=>Math.abs(p[0]-now)<Math.abs(b[0]-now)?p:b,pts[0]);
@@ -222,8 +242,8 @@ export function forecastOf(fc,values,{now,measured,measuredTime,datum,thresholds
   if(thresholds&&!tidal){const m=clean({watch:thresholds.watch!=null&&peak[1]<thresholds.watch?cm(thresholds.watch-peak[1]):null,
     alarm:thresholds.alarm!=null&&peak[1]<thresholds.alarm?cm(thresholds.alarm-peak[1]):null});if(Object.keys(m).length)out.peak_below_cm=m}
   if(model0!=null&&measured!=null)out.model_minus_measured_now_cm=cm(model0-measured);
-  if(fc.rain&&values[fc.rain.ts_id]?.length){const r=values[fc.rain.ts_id],at0=r.reduce((b,p)=>Math.abs(p[0]-now)<Math.abs(b[0]-now)?p:b,r[0]);
-    const tot=r.at(-1)[1]-at0[1];if(tot>=0)out.catchment_rain_forecast_mm=round(tot,1)}
+  if(fc.rain&&values[fc.rain.ts_id]?.length){const r=normalizeGaugeSeries(values[fc.rain.ts_id]);if(r?.length&&fc.rain.run===fc.level.run){const at0=r.reduce((b,p)=>Math.abs(p[0]-now)<Math.abs(b[0]-now)?p:b,r[0]);
+    const tot=r.at(-1)[1]-at0[1];if(tot>=0)out.catchment_rain_forecast_mm=round(tot,1)}}
   return clean(out);
 }
 
@@ -243,7 +263,10 @@ function trendOf(series,now){
 }
 
 function view(s,dist,hist,st,lt,crue,fcx){
-  const h=hist?.[s.ts_id],tr=trendOf(h,Date.now());
+  const h=hist?.[s.ts_id],layerTime=timestamp(s.time),last=h?.at(-1);
+  const historyCurrent=!!last&&last[0]>=layerTime&&currentTime(new Date(last[0]).toISOString());
+  const tr=historyCurrent?trendOf(h,Date.now()):null;
+  const historyNote=historyCurrent?null:h===null?"Conflicting or malformed history samples; trend withheld.":last?"History ends before the latest gauge reading or is stale; trend withheld.":"No usable history; trend withheld.";
   // tidal gauges (Zeeschelde, Durme, Rupel...): the level swings metres twice a day, so "rising" or "falling" says only where the tide is
   // The shape alone (three turns a day) also fits a brook after a few showers, so it counts only where a tide can reach: Belgian
   // high water stays below about 7 m TAW (Gent, Zeeschelde), so a gauge whose water stands above 10 m TAW is never tidal.
@@ -256,22 +279,23 @@ function view(s,dist,hist,st,lt,crue,fcx){
   let thr=s.thresholds;
   if(s.provider==="hic"&&st)thr={pre_watch:num(st["DrempelPrewaak.O"]?.value),watch:num(st["DrempelWaak.O"]?.value),alarm:num(st["DrempelAlarm.O"]?.value)};
   let thresholds=null,above=null,thrAbs=null;
-  if(thr&&(thr.watch!=null||thr.alarm!=null)&&L.abs!=null){
+  if(thr&&(thr.watch!=null||thr.alarm!=null)){
     // VMM: watch (waakpeil) < pre-alarm < alarm; HIC: pre-watch (prewaakpeil) < watch < alarm. Shown in the publisher's order and names.
     const named=Object.entries(thr).filter(([,v])=>v!=null);
-    const plausible=named.every(([,v])=>Math.abs(v-L.abs)<15);
-    const ordered=!(thr.watch!=null&&thr.alarm!=null&&thr.watch>thr.alarm);
+    const plausible=L.abs!==null&&named.every(([,v])=>Math.abs(v-L.abs)<15);
+    const order=s.provider==="hic"?["pre_watch","watch","alarm"]:["watch","pre_alarm","alarm"],ordered=order.filter(k=>thr[k]!=null).every((k,i,ks)=>i===0||thr[k]>=thr[ks[i-1]]);
+    const comparable=plausible&&ordered;
     thresholds=clean({...Object.fromEntries(named.map(([k,v])=>[k+"_m_taw",v])),
-      below_watch_cm:plausible&&thr.watch!=null?cm(thr.watch-L.abs):null,below_alarm_cm:plausible&&thr.alarm!=null?cm(thr.alarm-L.abs):null,
-      note:!plausible?"The published thresholds are far from this gauge's level (different reference?); not compared.":!ordered?"The publisher lists the watch level above the alarm level; both are shown as published.":null});
-    if(plausible){const hit=named.filter(([,v])=>L.abs>=v).sort((a,b)=>b[1]-a[1])[0];above=hit?hit[0]:"none";thrAbs=Object.fromEntries(named)}
+      below_watch_cm:comparable&&thr.watch!=null?cm(thr.watch-L.abs):null,below_alarm_cm:comparable&&thr.alarm!=null?cm(thr.alarm-L.abs):null,
+      note:L.abs===null?"Gauge vertical reference is unknown; thresholds not compared.":!plausible?"The published thresholds are far from this gauge's level (different reference?); not compared.":!ordered?"Published threshold order is inconsistent; not compared.":null});
+    if(comparable){const hit=named.filter(([,v])=>L.abs>=v).sort((a,b)=>b[1]-a[1])[0];above=hit?hit[0]:"none";thrAbs=Object.fromEntries(named)}
   }
   // official alarm status now and forecast (VMM/HIC), InfoCrue basin status (SPW)
   const cur=st?.["AlarmStatus"]||st?.["AlarmStatus.O"],fc=st?.["KT-AlarmStatus.O"]||st?.["KT-AlarmStatus-Max.O"];
   const curCode=num(cur?.value),fcCode=num(fc?.value);
-  const official=cur&&curCode!=null?clean({code:curCode,label:STATUS_LABEL(curCode),time_utc:utc(cur.time),stale:ageH(cur.time)>FRESH_H?true:null}):null;
+  const official=cur&&Number.isInteger(curCode)&&curCode>=-1&&curCode<=3&&Number.isFinite(timestamp(cur.time))&&timestamp(cur.time)<=Date.now()+5*60e3?clean({code:curCode,label:STATUS_LABEL(curCode),time_utc:utc(cur.time),stale:!currentTime(cur.time)?true:null}):null;
   // VMM stamps the forecast status at the end of its horizon, HIC at the forecast run; both stand for the highest status over that forecast
-  const forecast=fc&&fcCode!=null&&fcCode>=0&&Date.parse(fc.time)>Date.now()-12*3.6e6?clean({highest_code_expected:fcCode,label:STATUS_LABEL(fcCode),
+  const forecast=fc&&Number.isInteger(fcCode)&&fcCode>=0&&fcCode<=3&&(s.provider==="vmm"?timestamp(fc.time)>Date.now()&&timestamp(fc.time)<=Date.now()+72*36e5:timestamp(fc.time)<=Date.now()+5*60e3&&timestamp(fc.time)>Date.now()-12*36e5)?clean({highest_code_expected:fcCode,label:STATUS_LABEL(fcCode),
     valid_until_utc:s.provider==="vmm"?utc(fc.time):null,issued_utc:s.provider==="hic"?utc(fc.time):null,
     model:s.provider==="vmm"?"VMM short-term flood forecast (KT)":"HIC short-term forecast (KT), highest status over the coming days"}):null;
   const infocrue=s.provider==="spw"&&crue?clean({basin_no:s.basin,code:num(crue.value),label:num(crue.value)===0?"no flood warning for this basin":num(crue.value)>0?"flood warning level "+num(crue.value)+" for this basin":"not determined",time_utc:utc(crue.time)}):null;
@@ -297,11 +321,11 @@ function view(s,dist,hist,st,lt,crue,fcx){
   }
   return clean({provider:KIWIS[s.provider].short,station_no:s.station_no,name:s.name,river:s.river,municipality:s.municipality,distance_km:dist!=null?round(dist,1):null,
     latitude:round(s.lat,5),longitude:round(s.lon,5),data_owner:s.owner,
-    latest:clean({time_utc:utc(time),time_local:local(time),level_m_taw:round(L.abs,2),level_above_gauge_zero_m:round(L.rel,2),
-      gauge_zero_m_taw:s.datum&&s.provider!=="hic"?round(s.datum,3):null,age_hours:time?round(ageH(time),1):null}),
-    tidal:tidal||null,
+    latest:clean({time_utc:utc(time),time_local:local(time),level_m_taw:round(L.abs,2),level_above_gauge_zero_m:round(L.rel,2),level_as_published_m:round(L.raw,2),vertical_reference:L.raw!=null?"unknown":s.provider==="hic"?"TAW (HIC provider reference)":"TAW (published gauge datum)",
+      gauge_zero_m_taw:s.datum!=null&&s.provider!=="hic"?round(s.datum,3):null,age_hours:time?round(ageH(time),1):null}),
+    history_note:historyNote,tidal:tidal||null,
     change_cm:tr?clean({last_1h:cm(tr.change_1h),last_3h:cm(tr.change_3h),last_24h:tidal?null:cm(tr.change_24h)}):null,trend:tr?.trend,
-    last_24h:tr?clean({min_m:round(toAbs(tr.min),2),max_m:round(toAbs(tr.max),2),values:tr.points,
+    last_24h:tr&&L.abs!=null?clean({min_m:round(toAbs(tr.min),2),max_m:round(toAbs(tr.max),2),values:tr.points,
       note:tidal?"Tidal gauge: the 24-hour minimum and maximum are low and high water.":null}):null,
     thresholds,above_threshold:above,official_status:official,forecast_status:forecast,level_forecast:levelForecast?.stale?null:levelForecast,infocrue,usual_range:usual,
     series:{ts_id:s.ts_id,ts_name:s.ts_name}});
@@ -309,7 +333,7 @@ function view(s,dist,hist,st,lt,crue,fcx){
 
 function fact(v){
   const where=(v.river?v.river+" at ":"")+v.name+" ("+v.provider+" "+v.station_no+(v.distance_km!=null?", "+v.distance_km+" km":"")+")";
-  const lvl=v.latest.level_m_taw!=null?v.latest.level_m_taw.toFixed(2)+" m TAW":v.latest.level_above_gauge_zero_m!=null?v.latest.level_above_gauge_zero_m.toFixed(2)+" m above the gauge zero":"no value";
+  const lvl=v.latest.level_m_taw!=null?v.latest.level_m_taw.toFixed(2)+" m TAW":v.latest.level_above_gauge_zero_m!=null?v.latest.level_above_gauge_zero_m.toFixed(2)+" m above the gauge zero":v.latest.level_as_published_m!=null?v.latest.level_as_published_m.toFixed(2)+" m as published (vertical reference unknown)":"no value";
   const parts=[where+": "+lvl+" at "+v.latest.time_local+" (Brussels time)"];
   if(v.tidal&&v.last_24h)parts.push(v.trend+"; tidal gauge, low and high water in the last 24 h "+v.last_24h.min_m.toFixed(2)+" and "+v.last_24h.max_m.toFixed(2)+" m");
   else if(v.change_cm?.last_3h!=null)parts.push(v.trend+" ("+(v.change_cm.last_3h>=0?"+":"")+v.change_cm.last_3h+" cm in 3 h"+(v.change_cm.last_24h!=null?", "+(v.change_cm.last_24h>=0?"+":"")+v.change_cm.last_24h+" cm in 24 h":"")+")");
@@ -320,7 +344,7 @@ function fact(v){
   }else if(v.provider!=="SPW")parts.push(t?.note||"no watch or alarm level published for this gauge");
   const optional=[];   // dropped first when the sentence gets too long
   if(v.usual_range?.position)optional.push(v.usual_range.position);
-  if(v.official_status)optional.push("official alarm status "+v.official_status.label);
+  if(v.official_status)optional.push(v.official_status.stale?"last official alarm status "+v.official_status.label+" (stale, not current)":"official alarm status "+v.official_status.label);
   if(v.forecast_status&&v.forecast_status.highest_code_expected>0)parts.push("FORECAST: the publisher's short-term forecast"+(v.forecast_status.issued_utc?" (issued "+v.forecast_status.issued_utc+")":"")+" reaches "+v.forecast_status.label+(v.forecast_status.valid_until_utc?" before "+v.forecast_status.valid_until_utc:""));
   const f=v.level_forecast,who=v.provider+" forecast (run "+(f?.run_local||"")+")";
   if(f?.next_high_waters?.length)parts.push(who+": next high water "+f.next_high_waters.slice(0,2).map(h=>h.time_local+" at "+h.level_m_taw.toFixed(2)+" m").join(", then ")+
@@ -366,7 +390,7 @@ export async function riverLevels(client,args,{assets}={}){
   // A provider whose gauge list did not answer must not read as "no such gauge": its gauges are simply unknown right now.
   const downWhy=failed.length?"the "+failed.join(" and ")+" gauge list did not answer just now ("+layers[ENABLED.findIndex((k,i)=>layers[i].error)].error+")":"";
   const notFound=msg=>failed.length?{error:msg.replace(/\.$/,"")+" among the gauges that answered, but "+downWhy+", so try again in a minute.",services_not_answering:failed}:{error:msg};
-  let pool=all.filter(s=>s.value!=null&&s.time&&ageH(s.time)<=FRESH_H);
+  let pool=all.filter(s=>s.value!=null&&currentTime(s.time));
   const retired=all.length-pool.length;
   if(river&&!station){pool=gaugesForRiver(pool,river);if(!pool.length)return failed.length?notFound("No gauge reporting now has river '"+river+"'."):{error:"No gauge reporting now has river '"+river+"'. Use the published river name (e.g. 'Zeeschelde' rather than 'Schelde') or a station search."}}
   let picked,mode;
@@ -428,7 +452,7 @@ export async function riverLevels(client,args,{assets}={}){
   if(/Waals|Wallon/i.test(place?.region||""))facts.push("This place is in Wallonia: its own river gauges (SPW, hydrometrie.wallonie.be) are not included, because SPW's terms forbid passing that data on; the gauges above are Flemish ones nearby.");
   else if(/Brussel|Bruxelles/i.test(place?.region||""))facts.push("Brussels' own gauges (Flowbru) are not included; the gauges above are on the canal and around the region.");
   const d=new Date().toISOString().slice(0,10);
-  return clean({key_facts:facts.slice(0,10),complete:fcFailed.length||failed.length||detailsFailed.length?false:null,
+  return clean({key_facts:facts.slice(0,10),complete:fcFailed.length||failed.length||detailsFailed.length||views.some(v=>v.latest.vertical_reference==="unknown"||v.history_note||v.official_status?.stale)?false:null,
     location:loc?clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}):null,place,
     search:clean({mode,radius_km:loc?radius:null,river:river||null,gauges_reporting_now:pool.length,gauges_not_reporting:retired,services_not_answering:failed.length?failed:null,
       forecasts_not_answering:fcFailed.length?fcFailed:null,details_not_answering:detailsFailed.length?detailsFailed:null}),
