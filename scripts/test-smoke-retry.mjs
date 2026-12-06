@@ -1,6 +1,6 @@
 // The smoke test waits out a deploy that is still rolling out, and nothing else.
 import assert from "node:assert/strict";
-import { callThroughRollout, isRolloutMiss, isPreviewPublisherTimeout, callPreviewWithFallback } from "./smoke-retry.mjs";
+import { callThroughRollout, isRolloutMiss, isPreviewPublisherTimeout, callPreviewWithFallback, callExpectedDeployment } from "./smoke-retry.mjs";
 
 const unknown={status:200,body:{jsonrpc:"2.0",id:1,error:{code:-32602,message:"Unknown tool 'electricity_grid'. Available: search_datasets."}}};
 const ok={status:200,body:{jsonrpc:"2.0",id:1,result:{content:[{type:"text",text:"{}"}]}}};
@@ -39,4 +39,29 @@ for(const [answers,expected,count] of [[[timeout,ok],ok,2],[[timeout,timeout],ti
   const c=seq(answers),ids=[];
   const r=await callPreviewWithFallback(id=>{ids.push(id);return c()},["walloon","infrabel"],{log:()=>{}});
   assert.equal(r,expected);assert.equal(c.count(),count);assert.deepEqual(ids,["walloon","infrabel"].slice(0,count));
+}
+
+const revision="a".repeat(40)+".123.2",older="a".repeat(40)+".123.1";
+{
+  const fresh={...ok,revision},stale={...ok,revision:older},absent={...ok},logs=[];
+  const c=seq([absent,stale,fresh]);
+  assert.equal(await callExpectedDeployment(c,revision,{...quiet,log:m=>logs.push(m)}),fresh);
+  assert.equal(c.count(),3);
+  assert.match(logs[0],/received missing/);
+  assert.match(logs[1],/\.123\.1/);
+}
+{
+  const wrongAnswer={...unknown,revision},c=seq([wrongAnswer,ok]);
+  assert.equal(await callExpectedDeployment(c,revision,quiet),wrongAnswer);
+  assert.equal(c.count(),1,"a current-build wrong answer must not be retried");
+}
+{
+  const c=seq([{...ok,revision:older}]);
+  await assert.rejects(callExpectedDeployment(c,revision,{...quiet,waits:[1,2]}),/Deployment revision mismatch/);
+  assert.equal(c.count(),3);
+}
+{
+  const c=seq([ok]);assert.equal(await callExpectedDeployment(c,"",quiet),ok);
+  await assert.rejects(callExpectedDeployment(c,"invalid",quiet),/Invalid expected/);
+  assert.equal(c.count(),1);
 }

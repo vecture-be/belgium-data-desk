@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import worker, { openaiAppsChallenge, isBlockedHostname, validateRelayTarget, requestedBytesFromRange, proxyDatasetFile } from "../worker.mjs";
+import worker, { openaiAppsChallenge, isBlockedHostname, validateRelayTarget, requestedBytesFromRange, proxyDatasetFile, stampDeployment } from "../worker.mjs";
 
 assert.equal(isBlockedHostname("localhost"),true);
 assert.equal(isBlockedHostname("127.0.0.1"),true);
@@ -80,4 +80,20 @@ console.log(JSON.stringify({ok:true,relay:"catalogue-id",blockedPrivate:true,hea
   assert.equal(res.status,200);assert.equal(await res.text(),"tok_123");
   assert.ok(res.headers.get("content-type").startsWith("text/plain"));
   assert.equal(openaiAppsChallenge({}).status,404);
+}
+
+{
+  const revision="a".repeat(40)+".123.2";
+  const source=new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{}}),{status:200,headers:{"content-type":"application/json","access-control-allow-origin":"*"}});
+  const stamped=stampDeployment(source,revision);
+  assert.equal(stamped.headers.get("x-bdd-deployment-revision"),revision);
+  assert.equal(stamped.headers.get("cache-control"),"no-store");
+  assert.equal(stamped.headers.get("access-control-allow-origin"),"*");
+  assert.deepEqual(await stamped.json(),{jsonrpc:"2.0",id:1,result:{}});
+  const invalid=new Response(null,{status:204});
+  assert.equal(stampDeployment(invalid,null),invalid);
+  assert.equal(stampDeployment(invalid,"bad"),invalid);
+  const local=await worker.fetch(new Request("https://data.vecture.be/mcp",{method:"POST",headers:{"content-type":"application/json","x-bdd-deployment-revision":revision},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"ping"})}),{});
+  assert.equal(local.headers.get("x-bdd-deployment-revision"),null,"request cannot spoof the bundled revision");
+  assert.deepEqual(await local.json(),{jsonrpc:"2.0",id:1,result:{}});
 }

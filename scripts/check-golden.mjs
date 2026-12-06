@@ -4,12 +4,14 @@
 //   node scripts/check-golden.mjs [origin]        default https://data.vecture.be; exit code 1 on any failed check
 // Each fact: {question, tool, args, expect: [{path, equals | between: [lo, hi] | matches: "regex"}], source, why}.
 import fs from "node:fs";
+import { callExpectedDeployment } from "./smoke-retry.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const origin=(process.argv[2]||"https://data.vecture.be").replace(/\/$/,"");
 const file=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../eval-relevance/golden-facts.json");
 const facts=JSON.parse(fs.readFileSync(file,"utf8"));
+const EXPECTED=process.env.BDD_EXPECTED_DEPLOYMENT||"";
 const get=(o,p)=>p.split(".").reduce((v,k)=>v==null?v:v[/^\d+$/.test(k)?Number(k):k],o);
 
 export function checkExpect(answer,expect){
@@ -34,10 +36,16 @@ async function main(){
   for(const f of facts){
     let answer;
     try{
-      const r=await fetch(origin+"/mcp",{method:"POST",headers:{"content-type":"application/json",accept:"application/json, text/event-stream"},
-        body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:f.tool,arguments:f.args}})});
-      answer=JSON.parse((await r.json()).result.content[0].text);
-    }catch(e){answer={error:"no answer: "+e.message}}
+      const r=await callExpectedDeployment(async()=>{
+        const response=await fetch(origin+"/mcp",{method:"POST",headers:{"content-type":"application/json",accept:"application/json, text/event-stream","mcp-protocol-version":"2025-06-18"},
+          body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:f.tool,arguments:f.args}})});
+        return {revision:response.headers.get("x-bdd-deployment-revision"),body:await response.text()};
+      },EXPECTED);
+      answer=JSON.parse(JSON.parse(r.body).result.content[0].text);
+    }catch(e){
+      if(/^Deployment revision mismatch:|^Invalid expected deployment revision/.test(e.message))throw e;
+      answer={error:"no answer: "+e.message};
+    }
     // The official service being down (or only partly answering, complete: false) says nothing about our answer: warn, don't fail.
     // A network failure or a non-JSON reply from the source ("The weather service…" from Meteoalarm, Elia "fetch failed") is the source
     // being down too; a wrong value is still a failure.

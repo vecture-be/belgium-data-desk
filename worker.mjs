@@ -1,4 +1,5 @@
 import { RELAY_INDEX } from "./relay-index.mjs";
+import { DEPLOYMENT_REVISION } from "./deployment-revision.mjs";
 import { handleMcp, handleSiteApi, publicOrigin } from "./mcp-server.mjs";
 import { handleFeedbackHttp, runDigest } from "./feedback.mjs";
 // The report queue (feedback.mjs): a Durable Object class must be exported from the Worker's main module.
@@ -175,12 +176,25 @@ export function openaiAppsChallenge(env){
   return new Response(token,{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
 }
 
+// The header belongs to the bundled code, not a mutable environment variable,
+// request header, or current catalogue asset. Local builds omit it.
+export function stampDeployment(response,revision){
+  if(typeof revision!=="string"||! /^[a-f0-9]{40}\.[0-9]+\.[0-9]+$/.test(revision))return response;
+  const headers=new Headers(response.headers);
+  headers.set("x-bdd-deployment-revision",revision);
+  headers.set("cache-control","no-store");
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+}
+
 export default{
   async fetch(request,env){
     const url=new URL(request.url);
     if(url.pathname==="/.well-known/openai-apps-challenge")return openaiAppsChallenge(env);
     if(url.pathname.startsWith("/api/dataset-file/"))return proxyDatasetFile(request,env);
-    if(url.pathname==="/mcp")return handleMcp(request,env,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),rateLimit:()=>dovRateLimit(env)}});
+    if(url.pathname==="/mcp"){
+      const response=await handleMcp(request,env,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),rateLimit:()=>dovRateLimit(env)}});
+      return stampDeployment(response,DEPLOYMENT_REVISION);
+    }
     if(url.pathname==="/api/publisher-file")return errorResponse("This URL-based proxy has been removed. Use a catalogue-backed dataset relay ID.",410);
     if(url.pathname==="/api/search"||url.pathname==="/api/dataset"||url.pathname==="/api/overview")return handleSiteApi(request,env);
     if(url.pathname.startsWith("/feedback/"))return handleFeedbackHttp(request,env);

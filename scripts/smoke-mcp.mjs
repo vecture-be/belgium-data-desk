@@ -1,7 +1,7 @@
 // Calls every MCP tool once against a deployed server the way an MCP client does (initialize, tools/list, tools/call).
 //   node scripts/smoke-mcp.mjs [origin]     exit code 1 when a call fails or returns an error result
 // Live tools reach DOV, Statbel tables, IRCEL and VMM, so a failure can also mean an upstream service is down; the output says which.
-import { callThroughRollout, callPreviewWithFallback } from "./smoke-retry.mjs";
+import { callThroughRollout, callPreviewWithFallback, callExpectedDeployment } from "./smoke-retry.mjs";
 import {createHmac} from "node:crypto";
 const origin=(process.argv[2]||"https://data.vecture.be").replace(/\/$/,"");
 const PROTOCOL="2025-06-18";
@@ -9,7 +9,8 @@ const PROTOCOL="2025-06-18";
 const TEST_TOKEN=process.env.BDD_TEST_TOKEN||"";
 if(TEST_TOKEN&&TEST_TOKEN.length<24)throw new Error("BDD_TEST_TOKEN must have at least 24 characters");
 let id=0,failed=0,warned=0;
-async function rpc(method,params){
+const EXPECTED=process.env.BDD_EXPECTED_DEPLOYMENT||"";
+async function rawRpc(method,params){
   const t=Date.now(),body=JSON.stringify({jsonrpc:"2.0",id:++id,method,params});
   const timestamp=String(Math.floor(t/1000));
   const proof=TEST_TOKEN?{"x-bdd-test-timestamp":timestamp,
@@ -17,8 +18,9 @@ async function rpc(method,params){
   const r=await fetch(origin+"/mcp",{method:"POST",headers:{"content-type":"application/json",
     accept:"application/json, text/event-stream","mcp-protocol-version":PROTOCOL,...proof},body});
   const text=await r.text();let responseBody=null;try{responseBody=JSON.parse(text)}catch{}
-  return{status:r.status,body:responseBody,ms:Date.now()-t,text};
+  return{status:r.status,body:responseBody,ms:Date.now()-t,text,revision:r.headers.get("x-bdd-deployment-revision")};
 }
+const rpc=(method,params)=>callExpectedDeployment(()=>rawRpc(method,params),EXPECTED);
 const CALLS=[
   ["search_datasets",{query:"bevolking per gemeente",limit:3}],
   ["get_dataset",null],                                   // id taken from the search result
@@ -62,7 +64,7 @@ for(let [name,args] of CALLS){
   if(name==="get_dataset")args={id:datasetId};
   if(name==="preview_dataset")args={id:previewIds[0],rows:3};
   if(name==="fetch")args={id:fetchId||datasetId};
-  const call=a=>callThroughRollout(()=>rpc("tools/call",{name,arguments:a}),name,names);
+  const call=a=>EXPECTED?rpc("tools/call",{name,arguments:a}):callThroughRollout(()=>rpc("tools/call",{name,arguments:a}),name,names);
   const r=name==="preview_dataset"?await callPreviewWithFallback(id=>call({id,rows:3}),previewIds,{log:m=>{warned++;console.log(m)}}):await call(args);
   const res=r.body?.result,text=res?.content?.[0]?.text||"";let parsed=null;try{parsed=JSON.parse(text)}catch{}
   const invalid=!parsed||typeof parsed!=="object"||(name==="vat_enterprise_statistics"&&(parsed?.rows?.[0]?.active!==101665||parsed?.rows?.[0]?.registrations!==9980||parsed?.rows?.[0]?.deregistrations!==9290))||(name==="historical_statistics"&&parsed?.rows?.[0]?.value!==166447)||(name==="bankruptcy_statistics"&&(parsed?.rows?.[0]?.bankruptcies!==1130||parsed?.rows?.[0]?.workers_total!==2847))||(name==="query_structured_dataset"&&(parsed?.rows?.[0]?.status!=="zip_only"||parsed?.rows?.[0]?.zip!==939))||(name==="preview_dataset"&&(!parsed?.rows?.length||!parsed?.columns?.length))||(name==="contact_publisher"&&(parsed?.sent!==false||!parsed?.draft?.body))||(name==="real_estate_prices"&&!parsed?.places?.length);
