@@ -47,29 +47,68 @@ export function warningAreas(nis){
   return[{code:a[1],name:a[2]},...(COAST_NIS.has(n)?[{code:"BE801",name:"coastal zone"}]:[])];
 }
 const LEVEL={1:"green",2:"yellow",3:"orange",4:"red"};
-/** The warnings in force or announced for the given areas (all of Belgium when none), from MeteoAlarm's Belgium feed. One request. */
+const knownAreas=new Set([...AREA_BY_NIS.map(x=>x[1]),"BE801"]);
+const dated=v=>typeof v==="string"&&/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(v)?Date.parse(v):NaN;
+const capKey=(sender,id,sent)=>typeof sender==="string"&&sender.trim()&&typeof id==="string"&&id.trim()&&Number.isFinite(dated(sent))?JSON.stringify([sender,id,dated(sent)]):null;
+/** Resolve CAP message lifecycle before filtering by province or expiry. */
+export function interpretWarnings(entries,areas,now=Date.now()){
+  const codes=new Set(areas.map(a=>a.code)),out=[],by=new Map(),conflicts=new Set(),superseded=new Set(),issues=[];
+  const issue=reason=>issues.push(reason);
+  for(const w of entries){
+    const a=w?.alert;
+    if(!a||typeof a!=="object"){issue("missing CAP alert");continue}
+    if(["Exercise","System","Test","Draft"].includes(a.status))continue;
+    if(a.status!=="Actual"){issue("unknown CAP status");continue}
+    if(a.scope==="Private"||a.scope==="Restricted")continue;
+    if(a.scope!=="Public"){issue("unknown CAP scope");continue}
+    if(a.msgType==="Ack"||a.msgType==="Error")continue;
+    const k=capKey(a.sender,a.identifier,a.sent);
+    if(!k||dated(a.sent)>now+5*60e3||!["Alert","Update","Cancel"].includes(a.msgType)){issue("invalid CAP identity, issue time or message type");continue}
+    if(by.has(k)&&JSON.stringify(by.get(k))!==JSON.stringify(a)){conflicts.add(k);issue("conflicting duplicate CAP identity");continue}
+    by.set(k,a);
+  }
+  for(const [k,a] of by){
+    if(conflicts.has(k)||!["Update","Cancel"].includes(a.msgType))continue;
+    const refs=typeof a.references==="string"?a.references.trim().split(/\s+/):Array.isArray(a.references)?a.references:[];
+    if(!refs.length){issue("update or cancellation without references");continue}
+    for(const ref of refs){
+      const parts=typeof ref==="string"?ref.split(","):[];
+      const id=parts.length===3?capKey(...parts):null;
+      // Do not suppress a different sender's warning or a newer message
+      // based on an unverified reference.
+      if(!id||parts[0]!==a.sender||dated(parts[2])>dated(a.sent)||id===k){issue("invalid CAP reference");continue}
+      superseded.add(id);
+    }
+  }
+  for(const [k,a] of by){
+    if(conflicts.has(k)||superseded.has(k)||a.msgType==="Cancel")continue;
+    const infos=Array.isArray(a.info)?a.info.filter(i=>i&&typeof i==="object"):[];
+    const en=infos.find(i=>/^en/i.test(i.language||""))||infos[0];
+    if(!en){issue("missing warning information");continue}
+    const exp=dated(en.expires);
+    if(Number.isFinite(exp)&&exp<=now)continue;
+    const onset=dated(en.onset??en.effective??a.sent);
+    if(!Number.isFinite(exp)||!Number.isFinite(onset)||exp<=onset){issue("invalid warning validity period");continue}
+    const aa=Array.isArray(en.area)?en.area:[],geo=[...new Set(aa.flatMap(x=>Array.isArray(x?.geocode)?x.geocode.map(g=>String(g?.value??"").trim()).filter(Boolean):[]))];
+    const areaKnown=aa.length>0&&aa.every(x=>Array.isArray(x?.geocode)&&x.geocode.some(g=>knownAreas.has(String(g?.value??"").trim())));
+    if(!areaKnown)issue("warning area not mapped");
+    if(codes.size&&areaKnown&&!geo.some(g=>codes.has(g)))continue;
+    const p=Object.fromEntries((Array.isArray(en.parameter)?en.parameter:[]).filter(x=>x?.valueName).map(x=>[x.valueName,x.value]));
+    const lvl=num(String(p.awareness_level||"").split(";")[0]),type=String(p.awareness_type||"").split(";")[1]?.trim()||en.event||null;
+    if(!Number.isInteger(lvl)||!Object.hasOwn(LEVEL,lvl)){issue("unrecognised warning level");continue}
+    const orig=lang=>{const i=infos.find(x=>x.language===lang);return i?clean({headline:i.headline,event:i.event,description:i.description,instruction:i.instruction}):null};
+    out.push({level:lvl,colour:LEVEL[lvl],type,area:aa.map(x=>x?.areaDesc).filter(Boolean).join(", "),area_codes:geo,area_verified:areaKnown,onset,expires:exp,sent:a.sent,
+      in_force:onset<=now,identifier:a.identifier,severity:en.severity||null,certainty:en.certainty||null,urgency:en.urgency||null,web:en.web||null,
+      original:clean({"en-GB":orig("en-GB"),"nl-BE":orig("nl-BE"),"fr-BE":orig("fr-BE"),"de-DE":orig("de-DE")})});
+  }
+  out.sort((x,y)=>y.level-x.level||x.onset-y.onset);
+  return{warnings:out,complete:issues.length===0,issues:[...new Set(issues)],superseded_messages:[...by.keys()].filter(k=>superseded.has(k)).length};
+}
 export async function kmiWarnings(client,areas,now=Date.now()){
   const r=await getJson(client,MA,{maxBytes:4<<20,ttl:60});
   if(r.error)return{error:r.error};
   if(!Array.isArray(r.json?.warnings))return{error:"MeteoAlarm answered without a warning list"};
-  const codes=new Set(areas.map(a=>a.code)),out=[];
-  for(const w of r.json.warnings){
-    const a=w.alert||{};if(a.status!=="Actual"||a.msgType==="Cancel")continue;
-    const infos=a.info||[],en=infos.find(i=>/^en/.test(i.language||""))||infos[0];if(!en)continue;
-    const geo=(en.area||[]).flatMap(x=>(x.geocode||[]).map(g=>g.value));
-    if(codes.size&&!geo.some(g=>codes.has(g)))continue;
-    const exp=Date.parse(en.expires);if(!(exp>now))continue;
-    const p=Object.fromEntries((en.parameter||[]).map(x=>[x.valueName,x.value]));
-    const lvl=num(String(p.awareness_level||"").split(";")[0]),type=String(p.awareness_type||"").split(";")[1]?.trim()||en.event||null;
-    const onset=Date.parse(en.onset||en.effective)||now;
-    const orig=lang=>{const i=infos.find(x=>x.language===lang);return i?clean({headline:i.headline,event:i.event,description:i.description,instruction:i.instruction}):null};
-    out.push({level:lvl,colour:LEVEL[lvl]||null,type,area:(en.area||[]).map(x=>x.areaDesc).join(", "),area_codes:geo,onset,expires:exp,sent:a.sent||null,
-      in_force:onset<=now,identifier:a.identifier||null,severity:en.severity||null,certainty:en.certainty||null,urgency:en.urgency||null,web:en.web||null,
-      original:clean({"en-GB":orig("en-GB"),"nl-BE":orig("nl-BE"),"fr-BE":orig("fr-BE"),"de-DE":orig("de-DE")})});
-  }
-  // the highest level first, then the earliest start
-  out.sort((x,y)=>(y.level??0)-(x.level??0)||x.onset-y.onset);
-  return{warnings:out};
+  return interpretWarnings(r.json.warnings,areas,now);
 }
 const FC_STEPS=[0,3,6,9,12,15,18,21,24,36,48];
 const LAYERS=["2_m_temperature","2_m_Max_temp_since_ppp","2_m_Min_temp_since_ppp","Total_precipitation","10_m_u__wind_component","10_m_v__wind_component",
@@ -83,7 +122,31 @@ const COMPASS=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W
 const compass=deg=>deg==null?null:COMPASS[Math.round(((deg%360)+360)%360/22.5)%16];
 const kmh=ms=>ms==null?null:Math.round(ms*3.6);
 const OKTAS=o=>o==null?null:o===0?"clear sky":o<=2?"mostly clear":o<=5?"partly cloudy":o<=7?"mostly cloudy":o===8?"overcast":"sky obscured (fog)";
-const RANGE_H={1:6,2:12,3:18,4:24,5:1,6:2,7:3,8:9,9:15};   // SYNOP period code tR -> hours
+// KMI's published SYNOP dictionary documents these period codes.
+const RANGE_H={1:6,2:12,4:24};
+const scalar=v=>(typeof v==="number"||typeof v==="string")?num(v):null;
+const nonnegative=v=>{const n=scalar(v);return n!==null&&n>=0?n:null};
+const bounded=(v,a,b)=>{const n=scalar(v);return n!==null&&n>=a&&n<=b?n:null};
+function observedWind(r){
+  const v=nonnegative(r.wind_speed),unit=scalar(r.wind_speed_unit),d=scalar(r.wind_direction);
+  const ms=v===null?null:unit===0||unit===1?v:unit===3||unit===4?v*0.514444:null;
+  return clean({wind_kmh:kmh(ms),wind_from:d===999?"variable":d===0?"calm":d!==null&&d>0&&d<=360?compass(d):null,
+    wind_direction_deg:d!==null&&d>0&&d<=360?d:null,wind_direction_code:d===999||d===0?d:null,
+    wind_unit_status:v!==null&&ms===null?"unknown source wind-speed unit; speed withheld":null,gust_kmh:kmh(nonnegative(r.wind_peak_speed))});
+}
+const synFields=["temp","temp_min","temp_max","precip_quantity","precip_range","wind_speed","wind_speed_unit","wind_direction","wind_peak_speed","humidity_relative","pressure","cloudiness"];
+function synObservations(rows,code,now){
+  const by=new Map(),conflicts=new Set();
+  for(const row of rows){
+    if(String(row.code)!==String(code))continue;
+    const t=typeof row.timestamp==="string"&&/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(row.timestamp)?Date.parse(row.timestamp):NaN;
+    if(!Number.isFinite(t)||t>now)continue;
+    if(by.has(t)&&synFields.some(f=>scalar(by.get(t)[f])!==scalar(row[f])))conflicts.add(t);
+    else if(!by.has(t))by.set(t,{...row,t});
+  }
+  for(const t of conflicts)by.delete(t);
+  return {rows:[...by.values()].sort((a,b)=>a.t-b.t),conflicting_timestamps:[...conflicts].sort((a,b)=>a-b).map(iso)};
+}
 
 async function wfs(client,ws,type,{cql,props,count=200,ttl}){
   const q=new URLSearchParams({service:"WFS",version:"2.0.0",request:"GetFeature",typenames:ws+":"+type,outputFormat:"application/json",count:String(count)});
@@ -173,28 +236,27 @@ export async function weather(client,args,{assets}={}){
   // ---- observed now and last 24 h at the nearest synoptic station that reports
   let station=null,now_=null,last24=null;
   for(const s of synNear){
-    const rows=(obs.rows||[]).filter(r=>r.code===s.code).map(r=>({...r,t:Date.parse(r.timestamp)})).filter(r=>Number.isFinite(r.t)&&r.t<=now).sort((a,b)=>a.t-b.t);
-    const latest=[...rows].reverse().find(r=>num(r.temp)!=null);
+    const evidence=synObservations(obs.rows||[],s.code,now),rows=evidence.rows;
+    const latest=[...rows].reverse().find(r=>scalar(r.temp)!=null);
     if(!latest||now-latest.t>3*HOUR_MS)continue;
     station=s;
-    const ms=r=>r.wind_speed==null?null:r.wind_speed_unit===3||r.wind_speed_unit===4?r.wind_speed*0.514444:r.wind_speed;  // knots -> m/s
-    now_=clean({time_utc:iso(latest.t),time_local:local(latest.t),temp_c:round(latest.temp,1),humidity_pct:round(latest.humidity_relative,0),
-      wind_kmh:kmh(ms(latest)),wind_from:compass(latest.wind_direction),wind_direction_deg:round(latest.wind_direction,0),gust_kmh:latest.wind_peak_speed!=null?kmh(latest.wind_peak_speed):null,
-      pressure_hpa_sea_level:round(latest.pressure,1),cloud_cover_oktas:latest.cloudiness,sky:OKTAS(latest.cloudiness),age_minutes:Math.round((now-latest.t)/60000)});
-    const day=rows.filter(r=>r.t>latest.t-24*HOUR_MS&&num(r.temp)!=null);
-    const tempHours=new Set(day.map(r=>Math.floor(r.t/HOUR_MS))).size;
+    const oktas=bounded(latest.cloudiness,0,9);
+    now_=clean({time_utc:iso(latest.t),time_local:local(latest.t),temp_c:round(scalar(latest.temp),1),humidity_pct:round(bounded(latest.humidity_relative,0,100),0),
+      ...observedWind(latest),pressure_hpa_sea_level:round(nonnegative(latest.pressure),1),cloud_cover_oktas:oktas,sky:OKTAS(oktas),age_minutes:Math.round((now-latest.t)/60000),conflicting_report_timestamps:evidence.conflicting_timestamps});
+    const day=rows.filter(r=>r.t>latest.t-24*HOUR_MS&&r.t<=latest.t&&scalar(r.temp)!=null);
+    const tempHours=new Set(day.filter(r=>(latest.t-r.t)%HOUR_MS===0).map(r=>r.t)).size;
     // precipitation: non-overlapping reported periods ending at the latest report, adding up to exactly 24 h
     // (Belgian stations send 12-hour totals at 06 and 18 UTC and 6-hour totals at 00 and 12 UTC, so a 24-hour window usually ends at
     // 06 or 18 UTC: the newest end point that adds up is used)
-    const rep=rows.filter(r=>r.precip_quantity!=null&&RANGE_H[r.precip_range]);let total=null,end=null;
+    const rep=rows.filter(r=>nonnegative(r.precip_quantity)!==null&&Object.hasOwn(RANGE_H,r.precip_range));let total=null,end=null;
     for(const last of [...rep].reverse()){
       let t=last.t,cover=0,sum=0,ok=true;
       while(cover<24){const r=rep.find(x=>x.t===t&&RANGE_H[x.precip_range]<=24-cover);if(!r){ok=false;break}
-        sum+=r.precip_quantity;cover+=RANGE_H[r.precip_range];t-=RANGE_H[r.precip_range]*HOUR_MS}
+        sum+=nonnegative(r.precip_quantity);cover+=RANGE_H[r.precip_range];t-=RANGE_H[r.precip_range]*HOUR_MS}
       if(ok){total=round(sum,1);end=last.t;break}
     }
-    last24=clean({temp_min_c:day.length?round(Math.min(...day.map(r=>r.temp)),1):null,temp_max_c:day.length?round(Math.max(...day.map(r=>r.temp)),1):null,
-      basis:"hourly readings",temperature_samples:tempHours,expected_hourly_samples:24,temperature_complete:tempHours===24,precip_mm:total,precip_period:end?"24 h to "+local(end)+" Brussels time":null,max_gust_kmh:Math.max(0,...day.map(r=>r.wind_peak_speed??0))?kmh(Math.max(...day.map(r=>r.wind_peak_speed??0))):null});
+    last24=clean({temp_min_c:day.length?round(Math.min(...day.map(r=>scalar(r.temp))),1):null,temp_max_c:day.length?round(Math.max(...day.map(r=>scalar(r.temp))),1):null,
+      basis:"hourly readings",temperature_samples:tempHours,expected_hourly_samples:24,temperature_complete:tempHours===24,precip_mm:total,precip_period:end?"24 h to "+local(end-10*60000)+" Brussels time":null,precip_report_time_utc:end?iso(end):null,precip_window_from_utc:end?iso(end-24*HOUR_MS-10*60000):null,precip_window_to_utc:end?iso(end-10*60000):null,max_gust_kmh:day.some(r=>nonnegative(r.wind_peak_speed)!==null)?kmh(Math.max(...day.map(r=>nonnegative(r.wind_peak_speed)??0))):null});
     break;
   }
   // ---- last 7 days at the nearest automatic weather station (daily rows dated by their day; values summed/extremes of 10-min data)
@@ -231,11 +293,12 @@ export async function weather(client,args,{assets}={}){
 
   // ---- official warnings for this place's KMI warning area(s)
   const areas=warningAreas(place?.nis_code),codes=new Set(areas.map(a=>a.code));
-  const mine=warn.error?null:warn.warnings.filter(x=>!codes.size||x.area_codes.some(c=>codes.has(c)));
+  const mine=warn.error?null:warn.warnings.filter(x=>!codes.size||!x.area_verified||x.area_codes.some(c=>codes.has(c)));
   const active=(mine||[]).filter(x=>x.level>=2),areaName=areas.length?areas.map(a=>a.name).join(" and "):"Belgium (the place could not be matched to a warning area)";
   const warnings=mine?clean({area:areaName,area_codes:areas.map(a=>a.code),
-    summary:active.length?active.length+" warning"+(active.length>1?"s":"")+" of yellow or higher":"no yellow, orange or red warning",
-    items:mine.slice(0,8).map(x=>clean({level:x.colour,level_code:x.level,hazard:x.type,area:x.area,status:x.in_force?"in force":"announced",
+    complete:warn.complete,issues:warn.issues,superseded_messages:warn.superseded_messages,
+    summary:active.length?active.length+" warning"+(active.length>1?"s":"")+" of yellow or higher":warn.complete?"no yellow, orange or red warning":"warning status incomplete; absence not established",
+    items:mine.slice(0,8).map(x=>clean({level:x.colour,level_code:x.level,hazard:x.type,area:x.area,area_verified:x.area_verified,status:x.in_force?"in force":"announced",
       from_utc:iso(x.onset),from_local:local(x.onset,{day:true}),until_utc:iso(x.expires),until_local:local(x.expires,{day:true}),issued:x.sent,
       severity:x.severity,certainty:x.certainty,urgency:x.urgency,identifier:x.identifier,more:x.web,original_text:x.original})),
     source:"Royal Meteorological Institute of Belgium (KMI/IRM), via EUMETNET – MeteoAlarm (www.meteoalarm.org)",
@@ -243,12 +306,14 @@ export async function weather(client,args,{assets}={}){
   const facts=[];
   if(mine){
     if(active.length){
-      const fmt=x=>x.colour.toUpperCase()+" warning for "+String(x.type||"weather").toLowerCase()+" ("+(x.in_force?"in force":"from "+local(x.onset,{day:true}))+" until "+local(x.expires,{day:true})+")";
+      const fmt=x=>x.colour.toUpperCase()+" warning for "+String(x.type||"weather").toLowerCase()+(!x.area_verified?" (area not verified)":"")+" ("+(x.in_force?"in force":"from "+local(x.onset,{day:true}))+" until "+local(x.expires,{day:true})+")";
       const head="OFFICIAL KMI WARNING"+(active.length>1?"S":"")+" for "+areaName+": "+active.slice(0,3).map(fmt).join("; ")+(active.length>3?"; and "+(active.length-3)+" more":"");
       const issued=" (issued "+(active[0].sent?local(Date.parse(active[0].sent),{day:true}):"at a time not stated")+", via MeteoAlarm; full text under warnings)";
       const txt=String(active[0].original?.["en-GB"]?.description||"").trim(),quote=txt?". KMI: \""+(txt.length>220?txt.slice(0,220).replace(/\s+\S*$/,"")+" …":txt)+"\"":"";
       facts.push((head+quote+issued).length<=590?head+quote+issued+".":head+issued+".");
-    }else facts.push("No yellow, orange or red KMI weather warning in force or announced for "+areaName+" (MeteoAlarm, read "+local(now)+" Brussels time).");
+    }else if(warn.complete)facts.push("No yellow, orange or red KMI weather warning in force or announced for "+areaName+" (MeteoAlarm, read "+local(now)+" Brussels time).");
+    else facts.push("KMI weather warning status is incomplete for "+areaName+"; absence of warnings is not established. Check www.meteo.be or www.meteoalarm.org.");
+    if(active.length&&!warn.complete)facts.push("Some KMI warning messages could not be fully interpreted; additional or revised warnings may exist. Check the official warning sites.");
   }else facts.push("KMI's weather warnings could not be read just now ("+warn.error+"); this does not mean there is none: check www.meteo.be or www.meteoalarm.org.");
   if(now_)facts.push("NOW (measured at KMI station "+station.name+", "+round(station.d,1)+" km away, "+now_.time_local+" Brussels time): "+[now_.temp_c+" °C",now_.sky,
     now_.wind_kmh!=null?"wind "+(now_.wind_from?now_.wind_from+" ":"")+now_.wind_kmh+" km/h"+(now_.gust_kmh!=null?" with gusts to "+now_.gust_kmh+" km/h":""):null,
