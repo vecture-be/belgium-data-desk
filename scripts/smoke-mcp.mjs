@@ -64,7 +64,7 @@ for(let [name,args] of CALLS){
   if(name==="get_dataset")args={id:datasetId};
   if(name==="preview_dataset")args={id:previewIds[0],rows:3};
   if(name==="fetch")args={id:fetchId||datasetId};
-  const call=a=>callThroughRollout(()=>rpc("tools/call",{name,arguments:a}),name,names);
+  const call=a=>EXPECTED?rpc("tools/call",{name,arguments:a}):callThroughRollout(()=>rpc("tools/call",{name,arguments:a}),name,names);
   const r=name==="preview_dataset"?await callPreviewWithFallback(id=>call({id,rows:3}),previewIds,{log:m=>{warned++;console.log(m)}}):await call(args);
   const res=r.body?.result,text=res?.content?.[0]?.text||"";let parsed=null;try{parsed=JSON.parse(text)}catch{}
   const invalid=!parsed||typeof parsed!=="object"||(name==="vat_enterprise_statistics"&&(parsed?.rows?.[0]?.active!==101665||parsed?.rows?.[0]?.registrations!==9980||parsed?.rows?.[0]?.deregistrations!==9290))||(name==="historical_statistics"&&parsed?.rows?.[0]?.value!==166447)||(name==="bankruptcy_statistics"&&(parsed?.rows?.[0]?.bankruptcies!==1130||parsed?.rows?.[0]?.workers_total!==2847))||(name==="query_structured_dataset"&&(parsed?.rows?.[0]?.status!=="zip_only"||parsed?.rows?.[0]?.zip!==939))||(name==="preview_dataset"&&(!parsed?.rows?.length||!parsed?.columns?.length))||(name==="contact_publisher"&&(parsed?.sent!==false||!parsed?.draft?.body))||(name==="real_estate_prices"&&!parsed?.places?.length);
