@@ -1,5 +1,9 @@
 // A profile is evidence about a particular read, with a specific parser.
 export const PROFILE_VERSION="2";
+// Independent from parser semantics: change when row or schema identity changes.
+export const FINGERPRINT_VERSION="2";
+export const fingerprintVersion=p=>String(p?.fingerprint_version??"1");
+export const sameFingerprintVersion=(a,b)=>fingerprintVersion(a)===fingerprintVersion(b);
 export const profileVersion=p=>String(p?.profile_version??"1");
 export const currentProfile=p=>!!p&&profileVersion(p)===PROFILE_VERSION&&!p.error;
 export const sameProfileVersion=(a,b)=>profileVersion(a)===profileVersion(b);
