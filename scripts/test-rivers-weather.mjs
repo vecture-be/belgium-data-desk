@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { makeDovClient } from "../dov.mjs";
 import { riverLevels, RIVER_HOSTS, forecastOf, gaugesForRiver, normalizeGaugeSeries } from "../rivers.mjs";
-import { weather, WEATHER_HOSTS, warningAreas, kmiWarnings, MA_DISCLAIMER } from "../weather.mjs";
+import { weather, WEATHER_HOSTS, warningAreas, kmiWarnings, interpretWarnings, MA_DISCLAIMER } from "../weather.mjs";
 import { atTime } from "../lib/fixtures.mjs";
 import { checkAnswer } from "../lib/tool-contract.mjs";
 
@@ -324,7 +324,7 @@ const synRows=(code,{knots=false}={})=>{
 };
 const feat=rows=>({type:"FeatureCollection",features:rows.map(r=>({type:"Feature",geometry:{type:"Point",coordinates:[r.lon??4.358,r.lat??50.797]},properties:r}))});
 // MeteoAlarm's Belgium feed, as KMI fills it: CAP alerts with one info block per language, NUTS2 geocodes, awareness level "n; colour; ..."
-const cap=({id,code,area,level,colour,type,onsetH,expiresH,sent="2026-11-15T10:00:00+01:00",msgType="Alert"})=>({uuid:id,alert:{identifier:id,sender:"kmi-irm",sent,status:"Actual",msgType,scope:"Public",
+const cap=({id,code,area,level,colour,type,onsetH,expiresH,sent="2026-11-15T10:00:00+01:00",msgType="Alert",references})=>({uuid:id,alert:{identifier:id,sender:"kmi-irm",sent,status:"Actual",msgType,scope:"Public",...(references?{references}:{}),
   info:["en-GB","nl-BE","fr-BE","de-DE"].map(language=>({language,category:["Met"],event:colour+" warning for "+type+" ("+language+")",headline:colour+" warning for "+type+" in Belgium - "+area+" ("+language+")",
     description:"Original "+language+" text for "+type+" in "+area+".",instruction:"Be vigilant",onset:new Date(T+onsetH*36e5).toISOString(),expires:new Date(T+expiresH*36e5).toISOString(),
     severity:"Moderate",certainty:"Likely",urgency:"Expected",senderName:"Royal Meteorological Institute of Belgium",web:"https://www.meteo.be/en/weather/warnings/overview-belgium",
@@ -335,15 +335,15 @@ const FEED=[cap({id:"old",code:"BE004",area:"Brabant",level:2,colour:"yellow",ty
   cap({id:"fog",code:"BE21",area:"Antwerp",level:2,colour:"yellow",type:"Fog",onsetH:-1,expiresH:3}),                         // in force, other province
   cap({id:"green",code:"BE004",area:"Brabant",level:1,colour:"Green",type:"Snow-ice",onsetH:-2,expiresH:10}),               // green: issued, not a warning
   cap({id:"coast",code:"BE801",area:"Coastal zone",level:2,colour:"yellow",type:"Wind",onsetH:-1,expiresH:6}),
-  cap({id:"cancel",code:"BE004",area:"Brabant",level:4,colour:"red",type:"Rain",onsetH:-1,expiresH:6,msgType:"Cancel"})];
-function kmi({failSteps=new Set(),missingRainSteps=new Set(),missingDaily=new Set(),nullDailyRain=new Set(),missingSynHours=new Set(),knots=false,feed=FEED,feedDown=false}={}){
+  cap({id:"cancel",code:"BE004",area:"Brabant",level:4,colour:"red",type:"Rain",onsetH:-1,expiresH:6,msgType:"Cancel",references:"kmi-irm,old,2026-11-15T10:00:00+01:00"})];
+function kmi({failSteps=new Set(),missingRainSteps=new Set(),missingDaily=new Set(),nullDailyRain=new Set(),missingSynHours=new Set(),knots=false,feed=FEED,feedDown=false,alterSyn=null}={}){
   const run0=Date.parse("2026-11-15T06:00:00Z"),acc=h=>h<=6?0:(h-6)*0.0005;   // 0.5 mm per hour after 6 h, in metres
   return async url=>{
     const u=new URL(url),p=Object.fromEntries([...u.searchParams].map(([k,v])=>[k.toLowerCase(),v]));
     if(u.pathname.endsWith("/alaro/2_m_temperature/wms"))return new Response('<Layer><Dimension name="time" default="2026-11-15T06:00:00Z" units="ISO8601">2026-11-15T06:00:00.000Z/2026-11-17T18:00:00.000Z/PT1H</Dimension></Layer>',{headers:{"content-type":"text/xml"}});
     if(p.typenames==="synop:synop_station")return json(feat([{code:6447,name:"UCCLE",altitude:100,lon:4.358,lat:50.797},{code:6451,name:"ZAVENTEM",lon:4.47,lat:50.9}]));
     if(p.typenames==="aws:aws_station")return json(feat([{code:6447,name:"UCCLE",lon:4.358,lat:50.797}]));
-    if(p.typenames==="synop:synop_data"){assert.match(p.cql_filter,/^code IN \(6447,6451\) AND timestamp >= '\d{4}-\d\d-\d\dT\d\d:00:00Z'$/);return json(feat([...synRows(6447,{knots}),...synRows(6451)].filter(r=>!missingSynHours.has((Math.floor(T/36e5)*36e5-Date.parse(r.timestamp))/36e5))))}
+    if(p.typenames==="synop:synop_data"){assert.match(p.cql_filter,/^code IN \(6447,6451\) AND timestamp >= '\d{4}-\d\d-\d\dT\d\d:00:00Z'$/);const rows=[...synRows(6447,{knots}),...synRows(6451)].filter(r=>!missingSynHours.has((Math.floor(T/36e5)*36e5-Date.parse(r.timestamp))/36e5));return json(feat(alterSyn?alterSyn(rows):rows))}
     if(p.typenames==="aws:aws_1day")return json(feat([1,2,3,4,5,6,7,8].filter(d=>!missingDaily.has(d)).map(d=>({code:6447,timestamp:new Date(T-d*864e5).toISOString().slice(0,10)+"T00:00:00Z",precip_quantity:nullDailyRain.has(d)?null:d===2?6.5:0,temp_max:10+d,temp_min:d-3,sun_duration:120,wind_gusts_speed:10}))));
     if(u.pathname.endsWith("/alaro/wms")&&p.request==="GetFeatureInfo"){
       const t=Date.parse(p.time),h=(t-run0)/36e5;
@@ -439,4 +439,53 @@ const wx=(args,opts)=>atTime(NOW,()=>weather(makeDovClient({fetchImpl:kmi(opts),
   assert.match(out.key_facts.join(" "),/full-week rainfall unavailable/);
   assert.doesNotMatch(out.key_facts.join(" "),/No period with 0\.5 mm|undefined/);
 }
+{ // CAP lifecycle is resolved before province selection and expiry.
+  const alert=structuredClone(FEED[1]),reference="kmi-irm,wind,2026-11-15T09:00:00Z";
+  const update=cap({id:"wind-v2",code:"BE21",area:"Antwerp",level:2,colour:"yellow",type:"Wind",onsetH:0,expiresH:4,msgType:"Update",sent:"2026-11-15T10:30:00Z",references:reference});
+  const result=interpretWarnings([update,alert,alert],warningAreas("24062"),T);
+  assert.deepEqual(result.warnings,[]);
+  assert.equal(result.complete,true);assert.equal(result.superseded_messages,1);
+  assert.deepEqual(interpretWarnings([alert,update],warningAreas("11002"),T).warnings.map(x=>x.identifier),["wind-v2"]);
+  const cancel=cap({id:"withdraw",code:"BE004",area:"Brabant",level:4,colour:"red",type:"Wind",onsetH:-2,expiresH:-1,msgType:"Cancel",sent:"2026-11-15T11:00:00Z",references:reference});
+  assert.deepEqual(interpretWarnings([cancel,alert],warningAreas("24062"),T).warnings,[]);
+  // A different sender or wrong time cannot silently cancel a warning.
+  const wrong=structuredClone(cancel);wrong.alert.sender="other";
+  const bad=interpretWarnings([alert,wrong],warningAreas("24062"),T);
+  assert.equal(bad.complete,false);assert.equal(bad.warnings[0].identifier,"wind");
+  const malformed=structuredClone(update);delete malformed.alert.references;
+  assert.equal(interpretWarnings([malformed],[],T).complete,false);
+}
+{ // An incomplete feed may not become an all-clear.
+  const bad=structuredClone(FEED[1]);for(const info of bad.alert.info)info.parameter[0].value="unknown";
+  const out=await wx({latitude:50.80,longitude:4.36},{feed:[bad]});
+  assert.equal(out.warnings.complete,false);
+  assert.match(out.warnings.summary,/absence not established/);
+  assert.doesNotMatch(out.key_facts[0],/^No yellow/);
+  const unknown=structuredClone(FEED[1]);for(const info of unknown.alert.info)info.area[0].geocode=[{valueName:"NUTS2",value:"NEW-AREA"}];
+  const result=interpretWarnings([unknown],warningAreas("11002"),T);
+  assert.equal(result.complete,false);assert.equal(result.warnings[0].area_verified,false);
+  const invalid=structuredClone(FEED[1]);for(const info of invalid.alert.info)info.onset="not-a-date";
+  assert.equal(interpretWarnings([invalid],[],T).complete,false);
+}
+{ // KMI SYNOP codes and duplicate observations.
+  const t0=Math.floor(T/36e5)*36e5;
+  const change=patch=>rows=>rows.map(r=>r.code===6447&&Date.parse(r.timestamp)===t0?{...r,...patch}:r);
+  const variable=await wx({latitude:50.80,longitude:4.36},{alterSyn:change({wind_direction:999,wind_speed_unit:"4",wind_speed:10})});
+  assert.equal(variable.observed.now.wind_from,"variable");assert.equal(variable.observed.now.wind_direction_deg,undefined);
+  assert.equal(variable.observed.now.wind_direction_code,999);assert.equal(variable.observed.now.wind_kmh,19);
+  assert.equal(variable.observed.now.gust_kmh,43,"gust is independently documented in m/s");
+  const unknown=await wx({latitude:50.80,longitude:4.36},{alterSyn:change({wind_speed_unit:2,wind_direction:0,wind_speed:0,humidity_relative:101,cloudiness:99})});
+  assert.equal(unknown.observed.now.wind_kmh,undefined);
+  assert.equal(unknown.observed.now.wind_from,"calm");assert.equal(unknown.observed.now.sky,undefined);assert.equal(unknown.observed.now.humidity_pct,undefined);
+  assert.match(unknown.observed.now.wind_unit_status,/unknown/);
+  const duplicate=await wx({latitude:50.80,longitude:4.36},{alterSyn:rows=>[...rows,{...rows[0],temp:99}]});
+  assert.equal(duplicate.observed.now.time_utc,"2026-11-15T12:00Z");
+  assert.deepEqual(duplicate.observed.now.conflicting_report_timestamps,["2026-11-15T13:00Z"]);
+  const noRain=await wx({latitude:50.80,longitude:4.36},{alterSyn:rows=>rows.map(r=>({...r,precip_quantity:r.precip_quantity===null?null:-1}))});
+  assert.equal(noRain.observed.last_24h.precip_mm,undefined);
+  assert.equal(variable.observed.last_24h.precip_window_to_utc,"2026-11-15T05:50Z");
+  assert.equal(variable.observed.last_24h.precip_report_time_utc,"2026-11-15T06:00Z");
+  assert.equal(variable.observed.last_24h.precip_window_from_utc,"2026-11-14T05:50Z");
+}
+
 console.log(JSON.stringify({ok:true,tests:"river_levels and weather edge cases"}));
