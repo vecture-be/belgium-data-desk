@@ -31,6 +31,13 @@ function fixtureReplay(tool,fx){
     if(known&&u.hostname==="geo.api.vlaanderen.be"&&u.pathname==="/VRBG2025/wfs"&&u.searchParams.get("typeNames")==="VRBG2025:Refgem"&&u.searchParams.get("cql_filter")==="INTERSECTS(SHAPE,POINT("+known[0]+"))"&&!fx.calls.some(c=>c.url===String(url))){
       return new Response(JSON.stringify({type:"FeatureCollection",features:[{properties:{NISCODE:known[1]}}]}));
     }
+    // The original train recording predates service-day checks. Do not invent
+    // dates or relabel historical bytes as a new query. Replay the monthly
+    // evidence unchanged and explicitly simulate unavailable new daily calls.
+    if(tool.name==="train_punctuality"&&u.pathname.includes("/ruwe-gegevens-van-stiptheid-d-1/")&&!fx.calls.some(c=>c.url===String(url))){
+      const select=u.searchParams.get("select")||"",where=u.searchParams.get("where")||"";
+      if(select.includes("min(datdep) as first_day")||where.includes(" and datdep = date'"))return new Response("Unrecorded daily query; refresh source fixture",{status:503});
+    }
     return replay(url,init);
   };
 }
