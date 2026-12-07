@@ -136,6 +136,18 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.ok(out.key_facts.some(f=>/no day-ahead electricity market price \(EPEX SPOT\)/.test(f)),"what Elia does not publish is said");
   assert.equal(out.complete,false);assert.equal(out.provenance.licence,"CC BY 4.0");assert.match(out.provenance.citation,/^Elia Transmission Belgium SA, Elia Open Data \(ods002, /);
 }
+{ // Claude acceptance: an extreme earlier price retains its own source status.
+  const {out}=await run({},{extremeImbalance:true});
+  const s=out.imbalance.today_so_far;
+  assert.equal(s.highest.eur_mwh,14400);
+  assert.equal(s.highest.source_quality,"DataIssue");
+  assert.equal(s.highest.extreme_price,true);
+  assert.equal(s.extreme_price_count,1);
+  assert.equal(s.extreme_prices[0].start,"13:30");
+  assert.equal(s.source_quality_counts.DataIssue,1);
+  assert.equal(out.imbalance.last_quarter_hour.quality,"NotValidated");
+  assert.ok(out.key_facts.some(f=>f.includes("Extreme imbalance price: €14,400")));
+}
 { // a service that does not answer is named, and the answer is marked partial
   const {out}=await run({},{down:["ods160"]});
   assert.equal(out.complete,false);assert.equal(out.cross_border,undefined);
