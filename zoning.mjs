@@ -12,12 +12,13 @@ import { pointScopeLabel } from "./lib/tool-kit.mjs";
 // What makes these answers true (and what a list of map layers leaves to the reader):
 // - Several plans overlap at one point; the most detailed plan in force decides (a RUP over a BPA over the regional zoning map),
 //   so the zones are ranked and the one that applies is named, with the others kept as context.
-// - "In force" is read from the plan phase: approved (BG) or definitively adopted (DV). Provisionally adopted (VV), start and scoping
-//   notes and other stages are drafts and are listed apart, with their participation dates when given.
+// - Approval, adoption and statutory commencement are distinct evidence states. Draft phases are listed apart.
+// - A bounded source response cannot establish absence or the globally highest-ranked plan. Equal-priority
+//   overlapping zone records require the plan files, not a publication-date tie-break as a legal decision.
 // - Repealed regulations (named OPGEHEVEN) are left out; regional regulations that apply everywhere in Flanders are counted, the
 //   municipal and provincial ones named.
 // - Permit applicants are not named (many are private persons).
-import { _dov } from "./dov.mjs";
+import { _dov, wfsCountEvidence } from "./dov.mjs";
 import { placeContext } from "./place.mjs";
 import { outsideFlanders } from "./heritage.mjs";
 const {getJson,resolveLocation,verifyDovCoverage,clean,cut,DAY,HOUR}=_dov;
@@ -66,7 +67,18 @@ async function features(client,queries,{count=80,ttl=DAY}={}){
   const r=await getJson(client,MERCATOR+"?"+q,{maxBytes:768*1024,ttl});
   if(r.error)return r;
   if(!Array.isArray(r.json?.features))return{error:"Mercator answered without features"};
-  return{rows:r.json.features.map(f=>({layer:String(f.id||"").replace(/\.[^.]*$/,""),p:f.properties||{}}))};
+  const allowed=new Set(queries.map(x=>x.layer.split(":").at(-1)));
+  const rows=[];let invalid=0;
+  for(const f of r.json.features){
+    const layer=String(f?.id||"").replace(/\.[^.]*$/,"").split(":").at(-1);
+    if(!allowed.has(layer)||!f?.properties||typeof f.properties!=="object"||Array.isArray(f.properties)){invalid++;continue}
+    rows.push({layer,p:f.properties});
+  }
+  const ev=wfsCountEvidence(r.json);
+  return{rows,coverage:{source_limit:count,source_returned:ev.returned,source_matched:ev.matched,
+    invalid_or_unrecognized_features:invalid,all_matching_features_retrieved:ev.complete&&invalid===0,
+    source_may_be_truncated:!ev.complete||invalid>0}};
+
 }
 
 export function zoneView(p){
@@ -112,7 +124,16 @@ export async function zoningAtLocation(client,args,{assets}={}){
   if(plans.error)return{error:"Mercator (the Flemish spatial plans) did not answer: "+plans.error+"; try again in a minute.",retry_after_seconds:60};
   const by=l=>plans.rows.filter(r=>r.layer===l).map(r=>r.p);
   const zones=rankZones(by("lu_si_gv"));
-  const applies=zones.find(z=>z.in_force)||null;
+  const observed=zones.find(z=>z.in_force)||null;
+  const priority=z=>RANK[Object.keys(RANK).find(k=>PLAN_TYPES[k]===z.plan_type)]??-1;
+  const top=observed?zones.filter(z=>z.in_force&&priority(z)===priority(observed)):[];
+  // Multiple polygons of exactly the same known plan/zone can be repeated.
+  // Missing plan identity, or different plan/zone identities at the highest
+  // priority, are not resolvable by the latest publication date alone.
+  const identities=new Set(top.map((z,i)=>z.plan_id?JSON.stringify([z.plan_id,z.sub_area??null,z.code??null,z.zone??null]):"unknown:"+i));
+  const ambiguous=identities.size>1;
+  const selectionStatus=!plans.coverage.all_matching_features_retrieved?"source_incomplete":ambiguous?"overlap_requires_review":observed&&priority(observed)>=0?"ranked_candidate":"no_verified_zone";
+  const applies=selectionStatus==="ranked_candidate"?observed:null;
   const overlays=by("lu_si_ov").map(p=>clean({overlay:p.svnaam||p.legende||null,plan:p.naam||null,plan_type:PLAN_TYPES[p.dossiertype]||p.dossiertype||null,published:day(p.d_bs),status:planEffect(p).status,legal_effect:planEffect(p).state,plan_file:https(p.fichelink)}));
   const contours=by("lu_si_ct").filter(p=>!/^\s*OPGEHEVEN/i.test(p.naam||""));
   const repealed=by("lu_si_ct").length-contours.length;
@@ -128,15 +149,18 @@ export async function zoningAtLocation(client,args,{assets}={}){
   // a draft in both layers is one plan: merged, so the participation dates of the participation layer are kept
   const draftMap=new Map();for(const d of drafts){const k=d.id||d.name;draftMap.set(k,{...draftMap.get(k),...d})}
   const draftList=[...draftMap.values()].slice(0,10);
-  let permitList=[],permitCount=0;
+  let permitList=[],permitCount=0,unidentifiedPermits=0;
   if(!permits.error){
-    const m=new Map();for(const r of permits.rows){const v=permitView(r.p);if(v.project&&!m.has(v.project))m.set(v.project,v)}
+    const m=new Map();for(const r of permits.rows){const v=permitView(r.p);if(!v.project){unidentifiedPermits++;continue}if(!m.has(v.project))m.set(v.project,v)}
     const all=[...m.values()].sort((a,b)=>String(b.submitted||"").localeCompare(String(a.submitted||"")));
     permitCount=all.length;permitList=all.slice(0,8);
   }
+  const permitsComplete=!permits.error&&permits.coverage.all_matching_features_retrieved&&unidentifiedPermits===0;
   const where=pointScopeLabel(loc)||loc.matched_address||("The point "+(loc.latitude!=null?loc.latitude.toFixed(5)+", "+loc.longitude.toFixed(5):"given"));
   const facts=[];
   if(applies)facts.push(where+" lies in '"+applies.zone+"'"+(applies.code?" ("+applies.code+")":"")+(applies.category?", a "+applies.category+" zone,":"")+" of the "+applies.plan_type+" '"+applies.plan+"'"+(applies.published?" (published "+applies.published+")":"")+": this is the highest-ranked zone with recorded in-force evidence; check the plan rules and any later decisions before relying on it.");
+  else if(selectionStatus==="source_incomplete")facts.push(where+": the bounded planning response does not establish complete coverage. "+(observed?"Highest-ranked observed zone: '"+observed.zone+"' in '"+observed.plan+"'; not a determination of the applicable zone.":"No in-force zone was established among the returned features; absence is not established."));
+  else if(ambiguous)facts.push(where+": multiple distinct overlapping zones share the highest ranking priority; the applicable zone cannot be selected by publication date alone. Check the plan files.");
   else facts.push(where+": no land-use zone with sufficient in-force evidence was found at this point; this does not establish that no legally applicable plan exists.");
   const uncertainZones=zones.filter(z=>["unclear","pending"].includes(z.legal_effect));
   if(uncertainZones.length)facts.push(uncertainZones.length+" other zone record(s) have uncertain or pending legal effect; verify their plan files before relying on the ranked zone.");
@@ -150,20 +174,28 @@ export async function zoningAtLocation(client,args,{assets}={}){
   const confirmedLocal=localRegs.filter(r=>r.in_force),uncertainLocal=localRegs.filter(r=>r.legal_effect==="unclear"||r.legal_effect==="pending");
   if(localRegs.length||regionalRegs.length)facts.push("The register lists "+localRegs.length+" municipal or provincial regulation record(s) here and "+regionalRegs.length+" regional record(s); "+confirmedLocal.length+" local record(s) marked approved/in force, "+uncertainLocal.length+" with unverified or pending effect. Drafts and older versions are not assumed to apply; check the actual current regulations.");
   if(permits.error)facts.push("Not checked: permit applications, because that request did not answer; call again in a minute.");
-  else facts.push(permitCount?plural(permitCount,"permit application","permit applications")+" filed through the Omgevingsloket since 2017 "+(permitCount===1?"covers":"cover")+" this point; the newest: "+permitList[0].submitted+", "+(permitList[0].works||permitList[0].type)+" ("+(permitList[0].status||"status not given")+").":"No permit application filed through the Omgevingsloket since 2017 covers this exact point (older permits are in the municipality's register).");
+  else if(!permitsComplete)facts.push("At least "+plural(permitCount,"distinct permit application","distinct permit applications")+" observed within 2 m of this point; the total and latest application are not established by this response.");
+  else facts.push(permitCount?plural(permitCount,"permit application","permit applications")+" filed through the Omgevingsloket since 2017 "+(permitCount===1?"covers or is within 2 m of":"cover or are within 2 m of")+" this point; the newest: "+(permitList[0].submitted||"date not given")+", "+(permitList[0].works||permitList[0].type||"works not given")+" ("+(permitList[0].status||"status not given")+").":"No permit application filed through the Omgevingsloket since 2017 was returned within 2 m of this point in the complete source response (older permits are in the municipality's register).");
   return clean({
     key_facts:facts,
     location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),
     place,
     applies,
+    selection_status:selectionStatus,
+    ...(!applies&&observed?{highest_ranked_observed_zone:observed}:{}),
+    ...(ambiguous?{overlapping_highest_rank_zones:top}:{}),
     other_zones:zones.filter(z=>z!==applies),
     overlays,
     special_plans:special,
     plans_in_procedure:draftList,
     other_plans:otherPlans,
     regulations:clean({municipal_and_provincial:localRegs,municipal_and_provincial_in_force_count:confirmedLocal.length,municipal_and_provincial_uncertain_count:uncertainLocal.length,regional_count:regionalRegs.length,regional:regionalRegs.map(p=>cut(p.naam,120)).slice(0,12),regional_status:regionalRegs.map(planView).slice(0,12),repealed_left_out:repealed||null}),
-    permit_applications:permits.error?null:clean({count:permitCount,newest:permitList,note:"Applications filed through the Omgevingsloket since 2017 whose project area covers this point; older permits are in the municipality's register. Applicants are not named."}),
-    ...(permits.error?{complete:false,retry:{after_seconds:60,missing:["permit_applications"]}}:{}),
+    permit_applications:permits.error?null:clean({count:permitsComplete?permitCount:null,count_known:permitsComplete,observed_distinct_projects:permitCount,
+      unidentified_source_records:unidentifiedPermits,...(permitsComplete?{newest:permitList}:{newest_among_retrieved:permitList}),
+      shown_projects:permitList.length,note:"Applications filed through the Omgevingsloket since 2017 whose project geometry intersects or is within 2 m of this point; this is not an exact parcel intersection. Older permits are in the municipality's register. Applicants are not named."}),
+    result_coverage:{plans:plans.coverage,permits:permits.coverage??null},
+    ...(!plans.coverage.all_matching_features_retrieved||!permitsComplete?{complete:false}:{}),
+    ...(permits.error?{retry:{after_seconds:60,missing:["permit_applications"]}}:{}),
     note:"Checked at one point. The zone's rules are in the plan's urban-development regulations ('rules' link); which plan replaced which is stated in the plans themselves, and the municipality's planning information (stedenbouwkundig uittreksel) is the official statement for a parcel. A draft can still change. Definitive adoption is not sufficient evidence of current legal effect; publication and commencement need checking. Approved/commenced register status is not a guarantee against repeal or suspension.",
     provenance:{source:"Departement Omgeving (Flemish Department of Environment): Digitaal Stedenbouwkundige Informatie (spatial plans and regulations) and Omgevingsloket projects, via Mercator",
       licence:"Gratis Open Data Licentie Vlaanderen v1.2 (free reuse, attribution required)",
