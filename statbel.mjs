@@ -406,8 +406,17 @@ export async function belgianStatistics(client,args,{assets}={}){
   }
   const names=(Array.isArray(a.places)?a.places:a.places?[a.places]:[]).slice(0,6);
   if(!names.length)return{error:"Give places (municipalities, provinces, regions or 'Belgium'; up to 6), or rank_by to rank municipalities, or topic 'prices' or 'labour'."};
-  const resolved=[];
-  for(const n of names){const r=resolvePlace(P,n);if(r.error)return{error:r.error};if(!resolved.some(x=>x.type===r.type&&x.key===r.key))resolved.push(r)}   // "Liège" and "Luik" are one place
+  const resolved=[],requestedPlaces=[];
+  for(const n of names){
+    const r=resolvePlace(P,n);if(r.error)return{error:r.error};
+    let index=resolved.findIndex(x=>x.type===r.type&&x.key===r.key);
+    const duplicate=index!==-1;
+    if(!duplicate){index=resolved.length;resolved.push(r)}
+    requestedPlaces.push(clean({requested:n,place:label(P,r),type:r.type,nis_code:r.type==="country"?"01000":r.key,
+      result_index:index,deduplicated:duplicate,
+      merged_from:r.merged_from,merger_date:r.merged_from?"2025-01-01":undefined,
+      note:r.merged_from?r.merged_from+" merged into this municipality on 1 January 2025; earlier figures here are on the merged boundaries, not separate constituent figures.":r.note}));
+  }
   // a single municipality is shown with its province, region and Belgium for context
   const list=[...resolved];
   if(a.with_context!==false&&list.length===1&&list[0].type==="municipality"){const p=P.data.places[list[0].key];if(p.prov&&p.prov!==p.region)list.push({type:"province",key:p.prov});list.push({type:"region",key:p.region},{type:"country",key:"BE"})}
@@ -416,7 +425,7 @@ export async function belgianStatistics(client,args,{assets}={}){
   // a year outside the tables is an error, not a silently different year
   const yearErr=figs.map(f=>(topic!=="income"&&year!==undefined&&f.pop?.error)||(topic!=="population"&&incomeYear!==undefined&&f.income?.error)).find(Boolean);
   if(yearErr)return{error:"That year is not in the tables: "+yearErr+"."};
-  const show=f=>clean({...f,pop:topic==="income"?undefined:f.pop,income:topic==="population"?undefined:f.income});
+  const show=(f,i)=>clean({...f,role:i<resolved.length?"requested":"context",pop:topic==="income"?undefined:f.pop,income:topic==="population"?undefined:f.income});
   const facts=figs.slice(0,resolved.length).map(f=>{
     const s=[];
     if(topic!=="income"&&f.pop&&!f.pop.error)s.push(f.place+": "+f.pop.population.toLocaleString("en")+" inhabitants on "+f.pop.reference_date+(f.pop.change_since?" ("+(f.pop.change_since.change_pct>=0?"+":"")+f.pop.change_since.change_pct+" % since "+f.pop.change_since.year+")":"")+"; "+f.pop.share_65_plus_pct+" % aged 65+, "+f.pop.non_belgian_nationality_pct+" % non-Belgian nationality.");
@@ -425,8 +434,11 @@ export async function belgianStatistics(client,args,{assets}={}){
     if(topic!=="population"&&(!f.income||f.income.error))s.push((f.place||"Requested place")+": income for "+iy+" is unavailable.");
     return s.join(" ");
   });
+  const duplicates=requestedPlaces.filter(r=>r.deduplicated);
+  if(duplicates.length)facts.push("Some requested places resolve to the same geography and are shown only once: "+duplicates.map(r=>r.requested+" → "+r.place).join("; ")+".");
+  if(requestedPlaces.some(r=>r.merged_from))facts.push("Former municipalities are reported on the harmonized 2025 boundaries; the separate historical constituent figures are not returned by this view.");
   if(figs.length>resolved.length){const ctx=figs.slice(resolved.length).map(f=>(f.place||"Context area").split(" / ")[0]+" "+(topic==="income"?(f.income?.average_net_taxable_income_per_inhabitant_eur!=null?f.income.average_net_taxable_income_per_inhabitant_eur.toLocaleString("en")+" €":"unavailable"):(f.pop?.share_65_plus_pct!=null?f.pop.share_65_plus_pct+" % 65+":"unavailable")));facts.push("Context: "+ctx.join("; ")+".")}
-  return clean({key_facts:facts.filter(Boolean),topic,population_reference_year:topic==="income"?null:py,income_reference_year:topic==="population"?null:iy,places:figs.map(show),
+  return clean({key_facts:facts.filter(Boolean),topic,population_reference_year:topic==="income"?null:py,income_reference_year:topic==="population"?null:iy,places:figs.map(show),requested_places:requestedPlaces,
     definitions:clean({population:topic==="income"?null:DEF.population,income:topic==="population"?null:DEF.income}),
     boundaries:P.data.meta.boundaries,
     provenance:provenance(topic==="population"?["population"]:topic==="income"?["income"]:["population","income"],{tables_built:P.data.meta.built})});
