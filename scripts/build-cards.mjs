@@ -40,7 +40,7 @@ export function loadRecords(){
   const chunks=sub=>fs.readdirSync(path.join(dir,sub)).filter(f=>/^\d+\.json$/.test(f)).sort((a,b)=>parseInt(a)-parseInt(b));
   for(const f of chunks("d"))docs.push(...JSON.parse(fs.readFileSync(path.join(dir,"d",f),"utf8")));
   for(const f of chunks("x"))details.push(...JSON.parse(fs.readFileSync(path.join(dir,"x",f),"utf8")));
-  docs.forEach((d,i)=>{const x=details[i]||{};items.push({id:d.id,title:d.t||"",publisher:d.p||"",topic:d.tp||"",authoritative:!!d.c,landingPage:x.url||d.w||null,updatedAt:d.u||null,frequency:x.fq||"",declaredPeriod:x.tc||null,distributions:(x.files||[]).map(f=>({url:f.u,format:f.f}))})});
+  docs.forEach((d,i)=>{const x=details[i]||{};items.push({id:d.id,title:d.t||"",publisher:d.p||"",topic:d.tp||"",authoritative:!!d.c,landingPage:x.url||d.w||null,updatedAt:d.u||null,frequency:x.fq||"",declaredPeriod:x.tc||null,distributions:(x.files||[]).filter(f=>!f.fm&&!f.fu&&(!f.a||["download","declared_download"].includes(f.a))).map(f=>({url:f.u,format:f.f}))})});
   return items;
 }
 const distUrl=d=>Array.isArray(d)?d[4]:d?.url;
@@ -50,9 +50,9 @@ export function buildCards(records,current,previous,{now=new Date().toISOString(
   const cards=new Map();
   for(const rec of records){
     if(!rec?.id||cards.has(rec.id))continue;
-    const dists=(rec.distributions||[]).map(d=>({url:distUrl(d),format:distFormat(d),name:Array.isArray(d)?d[0]:d?.name})).filter(d=>d.url);
+    const dists=(rec.distributions||[]).filter(d=>!d?.fm&&!d?.fu&&!d?.format_warning&&!d?.formatUnverified&&!d?.formatMismatch&&(!d?.a||["download","declared_download"].includes(d.a))).map(d=>({url:distUrl(d),format:distFormat(d),name:Array.isArray(d)?d[0]:d?.name})).filter(d=>d.url);
     const best=pickTabularDistribution({distributions:dists});
-    const d=[best,...dists].find(x=>x&&current.has(x.url));if(!d)continue;
+    const d=[best,...dists].find(x=>x&&current.has(x.url)&&!invalidTabularProfile(current.get(x.url))&&current.get(x.url)?.profile);if(!d)continue;
     const p=current.get(d.url),prev=previous.get(d.url);
     const prevCard=prev?.profile&&currentProfile(p.profile)&&sameProfileVersion(p.profile,prev.profile)?buildCard(rec,prev.profile,{now:prev.checkedAt||now,file:{}}):null;
     const card=buildCard(rec,p.profile,{previous:prevCard,now:p.checkedAt||now,
