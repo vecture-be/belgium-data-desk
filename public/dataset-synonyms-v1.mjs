@@ -51,7 +51,9 @@ export const CONCEPTS=[
   ["energy","energie","energies","electricity","elektriciteit","electricite","strom","gas","gaz","wind","fluvius","elia","consumption","verbruik","consommation"],
   ["waste","afval","dechets","recycling","recyclage","recyclage","huisvuil","containerpark","recyparc"],
   ["quality","kwaliteit","qualite"],
-  ["solar","zonne","zonnepanelen","zonnepaneel","zonnestroom","photovoltaique","photovoltaic","photovoltaics","fotovoltaisch","pv","solaire"],
+  // Solar irradiance is not evidence of installed photovoltaic panels.
+  ["solar","zonne","solaire"],
+  ["zonnepanelen","zonnepaneel","zonnestroom","photovoltaique","photovoltaic","photovoltaics","fotovoltaisch","pv"],
   ["panels","panelen","paneel","panneaux","panneau"],
   ["batteries","battery","batterij","batterijen","thuisbatterij","thuisbatterijen","thuisaccu","batterie","accu","accus","energieopslag","energieopslagsystemen"],
   ["storage","opslag","stockage","energieopslag","opslagsystemen"],
