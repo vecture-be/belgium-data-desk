@@ -379,6 +379,41 @@ export async function searchDatasets(reader,args){
       ...(!reasons.length&&dataScope&&structuredHint(d.id)?{related_tool:structuredHint(d.id)}:{}),
       ...(reasons.length?{excluded_exact_record:{id:d.id,title:d.t,reasons},lookup_note:"The identifier exists but was excluded by your filters."}:{}),note:TRUST_NOTE};
   }
+  // A narrow fact request for a resolved place is not a request for arbitrary
+  // records mentioning its place/year. Prefer the actual reviewed source
+  // family and keep the observation evidence separate from catalogue metadata.
+  // Annual population catalogue IDs reviewed against Statbel's own editions.
+  const populationEditions={2019:"national:NodeID2096",2020:"national:NodeID3388",2021:"national:NodeID2689",2022:"national:NodeID4042",2023:"national:NodeID4689",2024:"national:NodeID6377",2025:"national:NodeID6953",2026:"curated:statbel-pop-residence-2026"};
+  const exactFact=populationIntent&&populationEvidence?.place?{
+    id:populationEditions[populationYear],field:"population_observation",evidence:populationEvidence,
+    selection:{requested_place:populationIntent.place,requested_year:populationYear},
+    route:{name:"belgian_statistics",why:"The exact place/year population total is available in the reviewed Statbel snapshot. Historical boundaries may differ from the original annual distribution.",topic:"population",places:[populationIntent.place],year:populationYear,verified_place:populationEvidence.place,verified_observation:populationEvidence}
+  }:fiscalIntent&&fiscalEvidence?.place?{
+    id:"curated:statbel-fiscal-income-municipality",field:"income_observation",evidence:fiscalEvidence,
+    selection:{requested_place:fiscalIntent.place,requested_year:fiscalYear,requested_measure:fiscalIntent.measure},
+    route:{name:"belgian_statistics",why:"The requested fiscal measure is supported by the reviewed Statbel snapshot. It is not disposable income or a median.",topic:"income",places:[fiscalIntent.place],income_year:fiscalEvidence.income_year,verified_place:fiscalEvidence.place,verified_observation:fiscalEvidence}
+  }:propertyIntent&&propertyEvidence?.place?{
+    id:"national:NodeID1675",field:"property_observation",evidence:propertyEvidence,
+    selection:{requested_place:propertyIntent.place,requested_year:propertyYear,requested_type:propertyIntent.type},
+    route:{name:"real_estate_prices",why:"The requested annual median resale price is supported by the reviewed Statbel snapshot.",places:[propertyIntent.place],year:propertyEvidence.year,type:propertyIntent.type,verified_observation:propertyEvidence}
+  }:null;
+  if(exactFact){
+    const evidence=exactFact.evidence,verified=evidence.status==="verified_snapshot_observation",results=[];
+    if(exactFact.id){
+      const rec=await loadRecord(reader,exactFact.id);
+      if(!rec.error&&!rec.quarantine&&!filterReasons(rec.d).length&&!SCOPE_OF_KIND[rec.d.k]){
+        results.push({...summary(rec.d,year),match_basis:"reviewed_observation_source",catalogue_not_observation_evidence:true});
+      }
+    }
+    return {query:q,scope,candidates_considered:exactFact.id?1:0,
+      match_status:results.length?(verified?"authoritative_topic_match":"authoritative_topic_partial"):"no_results",
+      ...(intentQuery!==q?{normalized_query:intentQuery}:{}),
+      [exactFact.field]:{...evidence,...exactFact.selection},
+      ...(verified?{related_tool:exactFact.route}:{}),
+      reviewed_query_note:verified?"The exact statistical observation was verified separately in the reviewed snapshot. Catalogue results are restricted to the corresponding source family, not proof of the observation or the same municipal boundaries.":"The requested geography is resolved, but the exact year or measure is not established by the reviewed snapshot. No substitute period or unrelated catalogue result is returned.",
+      ...(year?{filters:{covers_year:year},filter_note:"Catalogue coverage is separate from the verified observation and may refer to a different geography vintage."}:{}),
+      results,note:TRUST_NOTE};
+  }
   // Exact monthly bankruptcy discovery uses actual integrity-checked facts,
   // not a date range, a municipality alias remapped across mergers, or a rate.
   const bankruptcyIntent=dataScope&&rawQuery.length<=200?bankruptcyCountIntent(q):null;
