@@ -923,8 +923,27 @@ const asPlain=obj=>({content:[{type:"text",text:JSON.stringify(obj)}]});
 // search remains available for explicitly labelled partial discovery.
 export function researchHits(r,query){
   if(r.error||r.query_truncated)return [];
-  const exact=tokenize(normalizeSearchIntent(query),{cap:200}).join(" ");
-  const exactHits=(r.results||[]).filter(x=>["exact_id","exact_model_version"].includes(x.match_basis)||exact&&tokenize(x.title,{cap:200}).join(" ")===exact);
+  // The compatibility response cannot convey selection-specific evidence.
+  // Never turn a missing, partial or unspecified structured observation into
+  // a generic citation. A fully observed explicit selection may cite only
+  // its linked archive; the fetch document still describes metadata.
+  if(r.district_observation){
+    const e=r.district_observation;
+    if(!["complete_selected_edition","complete_both_editions"].includes(e.status)||!e.period||!e.edition)return [];
+    return (r.results||[]).filter(x=>x.id==="national:NodeID674"&&x.match_basis==="reviewed_district_count_intent");
+  }
+  if(r.bankruptcy_observation){
+    if(r.bankruptcy_observation.status!=="complete_monthly_coverage")return [];
+    return (r.results||[]).filter(x=>x.id===BANKRUPTCY_ID&&x.match_basis==="reviewed_bankruptcy_count_intent");
+  }
+  // These snapshots are not the current catalogue distribution. Even a valid
+  // snapshot observation does not verify a catalogue document as its source.
+  if(r.population_observation||r.income_observation||r.property_observation)return [];
+  // Exact titles must preserve order, repeated terms and stopwords. The
+  // deduplicating lexical tokenizer is intentionally not an identity test.
+  const titleKey=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
+  const exact=titleKey(query);
+  const exactHits=(r.results||[]).filter(x=>["exact_id","exact_model_version"].includes(x.match_basis)||exact&&titleKey(x.title)===exact);
   if(exactHits.length)return exactHits;
   if(r.query_terms_not_ranked?.length||r.match_status==="query_not_fully_ranked")return [];
   return (r.results||[]).filter(x=>!x.matches_only&&x.match_basis!=="authoritative_component"&&
@@ -961,7 +980,8 @@ export function researchDocument(g){
     profile?"Recorded file profile: "+JSON.stringify(profile):"",
     g.trust?.checked_by_this_service?.length?"Checked evidence:\n"+g.trust.checked_by_this_service.map(v=>"- "+v).join("\n"):"",
     g.trust?.disagreements?.length?"Evidence disagreements:\n"+g.trust.disagreements.map(v=>"- "+v).join("\n"):"",
-    g.structured_access?"Reviewed structured access: "+JSON.stringify({tool:g.structured_access.tool,snapshot_version:g.structured_access.snapshot_version}):"",
+    g.structured_access?"Reviewed structured access (dataset-level capability, not a verification of any particular requested selection): "+JSON.stringify(g.structured_access):"",
+    g.structured_access?"Select the exact geography, period, category and edition/sector in the named analytical tool. Missing observations are not zero; dataset coverage does not establish joint observation coverage. This fetch has no search-query context and does not include verified observation values.":"",
     "This document describes a catalogue entry. The linked report/file itself was not read by fetch. Do not treat metadata or a link check as verification of its contents.",TRUST_NOTE];
   return {id:g.id,title:g.title,text:lines.filter(Boolean).join("\n"),url:g.landing_page,
     metadata:{publisher:g.publisher,licence_family:lic.family,access_tier:g.access_tier,topic:g.topic,kind:g.kind,
