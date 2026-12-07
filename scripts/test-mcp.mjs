@@ -384,6 +384,9 @@ for(const query of ["bevolking unicorn","bevolking unicorn breeding annual censu
   assert.deepEqual(researchHits({results:[partial,full]},"water annual report"),[full]);
   assert.deepEqual(researchHits({results:[authority,partial]},"school directory Wallonia"),[authority]);
   assert.deepEqual(researchHits({results:[authority],words_not_matched:["unicorn"]},"school directory unicorn"),[]);
+  assert.deepEqual(researchHits({results:[{...authority,authority_qualifiers_not_established:["mars"]}]},"population Mars"),[]);
+  assert.deepEqual(researchHits({results:[{...authority,match_basis:"authoritative_component",source_role:"numerator"}]},"bankruptcy rate"),[]);
+
   assert.deepEqual(researchHits({results:[full],query_terms_not_ranked:["xyzzy"]},"water report xyzzy"),[]);
   assert.deepEqual(researchHits({results:[full],query_truncated:true},"water report"),[]);
   assert.deepEqual(researchHits({results:[partial,full],query_terms_not_ranked:["report"]},"water report"),[full],"verified exact title covers unranked words");
@@ -846,6 +849,17 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   }
   const qualifier=(await call("search_datasets",{query:"qualité de l’air chocolat",limit:1})).structuredContent;
   assert.ok(qualifier.words_not_matched?.includes("chocolat"));assert.match(qualifier.words_note,/lexical\/alias coverage/);
+  assert.equal(qualifier.match_status,"authoritative_topic_partial");
+  assert.ok(qualifier.results[0].authority_qualifiers_not_established.includes("chocolat"));
+  assert.equal(qualifier.related_tool,undefined);
+  for(const query of ["population of Mars","population by municipality excluding fictional xyzzy","air quality sensor calibration"]){
+    const uncertain=(await call("search_datasets",{query,limit:1})).structuredContent;
+    assert.ok(uncertain.results[0].authority_qualifiers_not_established?.length,query);
+    assert.equal(uncertain.related_tool,undefined,query);
+    const compat=JSON.parse((await call("search",{query})).content[0].text);
+    assert.ok(!compat.results.some(x=>x.id===uncertain.results[0].id),query);
+  }
+
   assert.match(ps.guidance.authoritative_source,/Statbel/);assert.match(ps.guidance.caveat,/2025/);
   assert.equal(ps.results.filter(r=>r.id==="curated:statbel-pop-residence-2026").length,1,"a pinned record is not repeated");
   assert.equal((await call("search_datasets",{query:"population by municipality",scope:"maps"})).structuredContent.guidance,undefined,"no pinning outside dataset scope");
