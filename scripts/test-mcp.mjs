@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIndex, inheritCuratedLicences, reviewedCoverage, writeIndex, loadCuratedItems } from "./build-mcp-index.mjs";
-import { handleMcp, idShard, prefixKey, publicOrigin, tokenize, tokenShard, withPrecision, normalizeSearchIntent, historicalQueryHint, mcpTrafficClass } from "../mcp-server.mjs";
+import { handleMcp, idShard, prefixKey, publicOrigin, tokenize, tokenShard, withPrecision, normalizeSearchIntent, historicalQueryHint, mcpTrafficClass, researchHits, researchDocument } from "../mcp-server.mjs";
 import worker, { makePreviewFile } from "../worker.mjs";
 import { AUTHORITIES, authoritiesFor, vatStatisticsIntent } from "../public/dataset-authority-v1.mjs";
 import { expandWord } from "../public/dataset-synonyms-v1.mjs";
@@ -348,6 +348,29 @@ assert.ok(cs.results.length>=1&&cs.results.every(r=>r.id&&r.title&&r.url));
 const cf=JSON.parse((await rpc("tools/call",{name:"fetch",arguments:{id:cs.results[0].id}})).body.result.content[0].text);
 assert.equal(cf.id,cs.results[0].id);assert.match(cf.text,/Publisher: Statbel/);assert.ok(cf.metadata.licence_family);
 assert.equal((await rpc("tools/call",{name:"fetch",arguments:{id:"nope"}})).body.result.isError,true);
+assert.deepEqual(Object.keys(cs).sort(),["results"]);
+assert.ok(cs.results.every(r=>Object.keys(r).sort().join(",")==="id,title,url"));
+assert.deepEqual(Object.keys(cf).sort(),["id","metadata","text","title","url"]);
+assert.match(cf.text,/This document describes a catalogue entry/);
+for(const query of ["bevolking unicorn","bevolking unicorn breeding annual census xyzzy"]){
+  const res=JSON.parse((await rpc("tools/call",{name:"search",arguments:{query}})).body.result.content[0].text);
+  assert.deepEqual(res.results,[],query);
+}
+{
+  const full={id:"full",title:"water report"},partial={id:"partial",title:"water records",matches_only:["water"]};
+  const authority={id:"authority",title:"reviewed source",authoritative_source:true};
+  const reviewed={id:"reviewed",title:"reviewed archive",match_basis:"reviewed_district_count_intent"};
+  assert.deepEqual(researchHits({results:[partial,full]},"water annual report"),[full]);
+  assert.deepEqual(researchHits({results:[authority,partial]},"school directory Wallonia"),[authority]);
+  assert.deepEqual(researchHits({results:[authority],words_not_matched:["unicorn"]},"school directory unicorn"),[]);
+  assert.deepEqual(researchHits({results:[full],query_terms_not_ranked:["xyzzy"]},"water report xyzzy"),[]);
+  assert.deepEqual(researchHits({results:[full],query_truncated:true},"water report"),[]);
+  assert.deepEqual(researchHits({results:[partial,full],query_terms_not_ranked:["report"]},"water report"),[full],"verified exact title covers unranked words");
+  assert.deepEqual(researchHits({results:[reviewed]},"sales of houses in district Ghent 1998"),[reviewed]);
+  const doc=researchDocument({id:"test",title:"Test",publisher:"P",kind:"dataset",access_tier:"download",licence:{label:"CC BY",family:"open",conflict:"CC BY versus restricted"},files:[],columns:[],preview_available:false});
+  assert.match(doc.text,/Licence conflict: CC BY versus restricted/);
+  assert.equal(doc.metadata.licence_conflict,true);
+}
 
 // budget: no query may exceed the asset-read allowance (free-plan subrequest cap is 50)
 reads=0;await rpc("tools/call",{name:"search_datasets",arguments:{query:"bevolking gemeente luchtkwaliteit census",scope:"all",limit:20}});
@@ -454,6 +477,18 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
         assert.equal(res.match_status,"exact_title");
         assert.equal(res.related_tool,undefined);
       }
+      const compat=JSON.parse((await req("search",{query:report.title})).content[0].text);
+      assert.equal(compat.results[0]?.id,report.id,report.title);
+      assert.equal(compat.results.length,1,"exact report identity excludes distractors");
+      const byId=JSON.parse((await req("search",{query:report.id})).content[0].text);
+      assert.equal(byId.results[0]?.id,report.id);
+      const citation=JSON.parse((await req("fetch",{id:report.id})).content[0].text);
+      assert.match(citation.text,new RegExp("First published: "+report.issuedAt));
+      assert.match(citation.text,new RegExp("Reference period: "+year+"-01-01 to "+year+"-12-31"));
+      assert.match(citation.text,/CSV\/TSV preview available: no/);
+      assert.match(citation.text,/linked report\/file itself was not read by fetch/);
+      assert.equal(citation.metadata.kind,"publication");
+      assert.equal(citation.metadata.licence_family,"unknown");
       const detail=(await req("get_dataset",{id:report.id})).structuredContent;
       assert.equal(detail.kind,"publication");
       assert.equal(detail.first_published,report.issuedAt);
@@ -907,6 +942,11 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(heldMetadata.analysis.web_sql,undefined);
   assert.match(heldMetadata.files[0].format_warning,/format mismatch/);
   assert.match(heldMetadata.files[1].format_warning,/not independently been verified/);
+  const research=JSON.parse((await heldCall("fetch",{id:"national:pv"})).content[0].text);
+  assert.match(research.text,/CSV\/TSV preview available: no/);
+  assert.match(research.text,/WARNING: A file check found a format mismatch/);
+  assert.match(research.text,/not independently been verified/);
+  assert.equal(research.metadata.preview_available,false);
   assert.match((await heldCall("preview_dataset",{id:"national:pv"})).structuredContent.error,/alternate language exports have not independently been verified/);
   fs.rmSync(mismatchDir,{recursive:true,force:true});
 
