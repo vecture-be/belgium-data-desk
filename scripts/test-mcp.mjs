@@ -600,6 +600,11 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     "21004":{nl:"Brussel",fr:"Bruxelles",pop:198000,prov:"04000",region:"04000",region_nl:"Brussels Hoofdstedelijk Gewest",region_fr:"Région de Bruxelles-Capitale"}
   }}));
   const call=mcpCall(dirEnv(pdir));
+  // Genuine broad population intent retains the live shortcut.
+  const populationOnly=(await call("search_datasets",{query:"population",limit:1})).structuredContent;
+  assert.equal(populationOnly.match_status,"authoritative_topic_match");
+  assert.equal(populationOnly.related_tool?.name,"belgian_statistics");
+
   for(const [query,code,type] of [["population Gent","44021","municipality"],["how many people live in Gand?","44021","municipality"],["population of Brussels","04000","region"],["population City of Brussels","21004","municipality"]]){
     const res=(await call("search_datasets",{query,limit:1})).structuredContent;
     assert.equal(res.related_tool?.name,"belgian_statistics",query);
