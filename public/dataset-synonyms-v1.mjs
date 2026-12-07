@@ -90,7 +90,7 @@ export const CONCEPTS=[
 ];
 
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
-export const isPhotovoltaicTerm=word=>/^(?:zonnepanel(?:en)?|zonnestroom|photovoltaiques?|photovoltaics?|fotovoltaisch(?:e)?|pv)$/.test(norm(word));
+export const isPhotovoltaicTerm=word=>/^(?:zonnepaneel|zonnepanelen|zonnestroom|photovoltaiques?|photovoltaics?|fotovoltaisch(?:e)?|pv)$/.test(norm(word));
 const matchesMember=(member,t)=>member===t||(t.length>=5&&member.startsWith(t))||(member.length>=5&&t.startsWith(member));
 
 /** Equivalent single words for one query word (the word itself first). Short words only match exactly. Multi-word members
