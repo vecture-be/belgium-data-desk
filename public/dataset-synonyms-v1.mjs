@@ -90,6 +90,7 @@ export const CONCEPTS=[
 ];
 
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
+export const isPhotovoltaicTerm=word=>/^(?:zonnepanel(?:en)?|zonnestroom|photovoltaiques?|photovoltaics?|fotovoltaisch(?:e)?|pv)$/.test(norm(word));
 const matchesMember=(member,t)=>member===t||(t.length>=5&&member.startsWith(t))||(member.length>=5&&t.startsWith(member));
 
 /** Equivalent single words for one query word (the word itself first). Short words only match exactly. Multi-word members
@@ -104,7 +105,7 @@ export function expandWord(word,concepts=CONCEPTS){
     if(forms.includes(t))for(const form of forms)out.add(form);
   }
   for(const group of concepts){
-    if(!group.some(m=>!m.includes(" ")&&matchesMember(m,t)))continue;
+    if(!group.some(m=>!m.includes(" ")&&(isPhotovoltaicTerm(t)?isPhotovoltaicTerm(m)&&matchesMember(m,t):matchesMember(m,t))))continue;
     for(const m of group)if(!m.includes(" ")&&m.length>=2)out.add(m);
   }
   return[...out].slice(0,24);
