@@ -95,6 +95,12 @@ const matchesMember=(member,t)=>member===t||(t.length>=5&&member.startsWith(t))|
 export function expandWord(word,concepts=CONCEPTS){
   const t=norm(word).trim(),out=new Set([t]);
   if(!t)return[];
+  // Exact inflections: the prefix index only stores prefixes of 7+ letter
+  // words, so plural "reports" cannot otherwise find a singular "report".
+  // Keep reporting processes and annual reports distinct from each other.
+  for(const forms of [["report","reports"],["rapport","rapports"],["verslag","verslagen"],["jaarverslag","jaarverslagen"]]){
+    if(forms.includes(t))for(const form of forms)out.add(form);
+  }
   for(const group of concepts){
     if(!group.some(m=>!m.includes(" ")&&matchesMember(m,t)))continue;
     for(const m of group)if(!m.includes(" ")&&m.length>=2)out.add(m);

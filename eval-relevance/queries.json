@@ -771,6 +771,7 @@
     "q": "water annual reports",
     "scope": "publications",
     "expect": "Drinkwaterbalans|Kwaliteit van het drinkwater",
-    "best": "Drinkwaterbalans|Kwaliteit van het drinkwater"
+    "best": "Drinkwaterbalans|Kwaliteit van het drinkwater",
+    "required_top1": "Drinkwaterbalans|Kwaliteit van het drinkwater"
   }
 ]
