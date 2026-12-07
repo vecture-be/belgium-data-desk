@@ -844,6 +844,19 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(metadata.preview_available,false);assert.equal(metadata.analysis.download,undefined);
   assert.match(metadata.files[0].format_warning,/format mismatch/);
   assert.match((await mismatchCall("preview_dataset",{id:"national:pv"})).structuredContent.error,/format mismatch/);
+  const alternate="https://indicators.be/nl/x/G10_POV/download+csv",confirmed="https://indicators.be/en/x/G10_POV/download+csv";
+  const indicator={...pv[0],distributions:[d("CSV",confirmed),d("CSV",alternate)],formatMismatchUrls:[confirmed],formatUnverifiedUrls:[alternate]};
+  const held=buildIndex([indicator],{relay:{["f_"+(await import("node:crypto")).createHash("sha256").update(confirmed).digest("hex").slice(0,32)]:{},["f_"+(await import("node:crypto")).createHash("sha256").update(alternate).digest("hex").slice(0,32)]:{}}});
+  writeIndex(path.join(mismatchDir,"mcp"),held,{records:1,ranges:held.ranges});
+  const heldCall=mcpCall(dirEnv(mismatchDir),{previewFile:async()=>{throw Error("unverified sibling must not be fetched")}});
+  const heldMetadata=(await heldCall("get_dataset",{id:"national:pv"})).structuredContent;
+  assert.equal(heldMetadata.preview_available,false);
+  assert.equal(heldMetadata.analysis.download,undefined);
+  assert.equal(heldMetadata.analysis.duckdb,undefined);
+  assert.equal(heldMetadata.analysis.web_sql,undefined);
+  assert.match(heldMetadata.files[0].format_warning,/format mismatch/);
+  assert.match(heldMetadata.files[1].format_warning,/not independently been verified/);
+  assert.match((await heldCall("preview_dataset",{id:"national:pv"})).structuredContent.error,/alternate language exports have not independently been verified/);
   fs.rmSync(mismatchDir,{recursive:true,force:true});
 
   assert.match((await vcall("preview_dataset",{id:"nope"})).structuredContent.error,/Unknown dataset id/);

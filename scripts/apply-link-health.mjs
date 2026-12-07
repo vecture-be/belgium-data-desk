@@ -70,6 +70,18 @@ export function loadFormatEvidence(files){
   return byUrl;
 }
 
+// These exact Federal Planning Bureau language variants are alternate exports of
+// the same indicator, not interchangeable evidence of a particular byte format.
+// If one is observed to return the wrong format, hold unchecked siblings out of
+// automatic CSV analysis until they have their own positive format observation.
+export function indicatorExportKey(url){
+  try{
+    const u=new URL(url);
+    if(u.protocol!=="https:"||!["indicators.be","www.indicators.be"].includes(u.hostname)||u.port||u.username||u.password||u.search||u.hash)return null;
+    const m=/^\/(?:en|nl|fr)\/x\/([A-Z0-9_]+)\/download\+csv$/.exec(u.pathname);
+    return m?m[1]:null;
+  }catch{return null}
+}
 /** Adds a compact `probe` summary and an access `tier` to every item that has at least one probed distribution. */
 export function annotateItems(items,byUrl,columnsByUrl=null,formatEvidence=null){
   let annotated=0;
@@ -78,21 +90,26 @@ export function annotateItems(items,byUrl,columnsByUrl=null,formatEvidence=null)
   for(const [u,e] of formatEvidence||[])if(tierHealth[u]?.ok)tierHealth[u]={...tierHealth[u],formatMatch:!e.mismatch};
   for(const item of items){
     // a publisher that declares no columns: the ones read from its file, marked as observed (the site and get_dataset say so)
-    const dists=item.distributions||[],mismatchSet=new Set(item.formatMismatchUrls||[]);
+    const dists=item.distributions||[],mismatchSet=new Set(item.formatMismatchUrls||[]),verified=new Set();
     for(const d of dists){
       const evidence=formatEvidence?.get(d.url),probe=byUrl.get(d.url);
       const mismatch=evidence?evidence.mismatch:probe?.ok&&typeof probe.formatMatch==="boolean"?!probe.formatMatch:null;
-      if(mismatch===true)mismatchSet.add(d.url);else if(mismatch===false)mismatchSet.delete(d.url);
+      if(mismatch===true)mismatchSet.add(d.url);
+      else if(mismatch===false){mismatchSet.delete(d.url);verified.add(d.url)}
     }
     const mismatches=dists.filter(d=>mismatchSet.has(d.url)).map(d=>d.url);
     if(mismatches.length)item.formatMismatchUrls=mismatches;else delete item.formatMismatchUrls;
+    const affected=new Set(mismatches.map(indicatorExportKey).filter(Boolean));
+    const unverified=dists.filter(d=>affected.has(indicatorExportKey(d.url))&&!mismatchSet.has(d.url)&&!verified.has(d.url)).map(d=>d.url);
+    if(unverified.length)item.formatUnverifiedUrls=unverified;else delete item.formatUnverifiedUrls;
+    const unavailable=new Set([...mismatches,...unverified]);
     const observedSource=item.fieldsFrom||item.tabularProfile?.sourceUrl;
     if((item.fields||[]).some(f=>binaryHeader(f.name||f.label))||
-       (item.schemaOrigin==="observed-file-header"&&mismatchSet.has(observedSource))){
+       (item.schemaOrigin==="observed-file-header"&&unavailable.has(observedSource))){
       delete item.fields;delete item.schemaOrigin;delete item.fieldsFrom;
     }
     if(columnsByUrl&&!(item.fields||[]).length){
-      const d=(item.distributions||[]).find(d=>!mismatchSet.has(d.url)&&columnsByUrl.has(d.url));
+      const d=(item.distributions||[]).find(d=>!unavailable.has(d.url)&&columnsByUrl.has(d.url));
       if(d){item.fields=columnsByUrl.get(d.url).map(c=>({name:c.name,label:c.name,type:c.type,description:""}));item.schemaOrigin="observed-file-header";item.fieldsFrom=d.url}
     }
     const probed=(item.distributions||[]).filter(d=>byUrl.has(d.url));
