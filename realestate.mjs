@@ -88,7 +88,7 @@ async function rank(P,assets,{within="Belgium",type="house",order="highest",limi
   const firstTies=rows.length?rows.filter(x=>x.f.median_eur===rows[0].f.median_eur).length:0;
   return{within:label(P,area),type:TYPE_LABEL[type],year:y,order:order==="lowest"?"lowest first":"highest first",municipalities_compared:rows.length,
     ranking_method:"Equal medians share a competition rank; ties are ordered by NIS code for display only.",min_reported_sales:min_sales,first_rank_ties:firstTies,cutoff_ties_not_shown:cutoffTies,
-    ...(skipped?{left_out:skipped+" municipalities in "+y+": "+low+" with published prices but below "+min_sales+" reported sales; "+unavailable+" without usable published price evidence",excluded_low_sales:low,excluded_unavailable:unavailable,excluded_municipalities:excludedMunicipalities}:{}),ranking:top};
+    ...(skipped?{left_out:skipped+" municipalities in "+y+": "+low+" with published prices but below "+min_sales+" reported sales; "+unavailable+" without usable published price evidence",excluded_low_sales:low,excluded_unavailable:unavailable,...(excludedMunicipalities.length<=50?{excluded_municipalities:excludedMunicipalities}:{excluded_municipalities_table:{columns:["municipality","nis_code","reason","observation_status","sales"],rows:excludedMunicipalities.map(x=>[x.municipality,x.nis_code,x.reason,x.observation_status,x.sales]),row_count:excludedMunicipalities.length,note:"Complete excluded municipality list in compact table format; null sales are not zero."}})}:{}),ranking:top};
 }
 
 export async function realEstatePrices(client,args={},{assets}={}){
