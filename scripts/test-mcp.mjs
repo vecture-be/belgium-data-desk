@@ -608,10 +608,17 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
   writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[FASE_ID]:pb.ids.get(FASE_ID),...Object.fromEntries(schoolAssets.map(x=>[x.id,pb.ids.get(x.id)])),"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-pop-sector-2025-new":pb.ids.get("curated:statbel-pop-sector-2025-new"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
   fs.mkdirSync(path.join(pdir,"statbel"),{recursive:true});
-  fs.writeFileSync(path.join(pdir,"statbel","places-v1.json"),JSON.stringify({meta:{mergers_2025:{}},places:{
+  fs.writeFileSync(path.join(pdir,"statbel","places-v1.json"),JSON.stringify({meta:{mergers_2025:{},population:{years:[2019,2026]},boundaries:"2025 municipalities",built:"fixture"},places:{
     "44021":{nl:"Gent",fr:"Gand",pop:270000,prov:"40000",prov_nl:"Oost-Vlaanderen",prov_fr:"Flandre orientale",region:"02000",region_nl:"Vlaams Gewest",region_fr:"Région flamande"},
     "21004":{nl:"Brussel",fr:"Bruxelles",pop:198000,prov:"04000",region:"04000",region_nl:"Brussels Hoofdstedelijk Gewest",region_fr:"Région de Bruxelles-Capitale"}
   }}));
+  fs.writeFileSync(path.join(pdir,"statbel","m-40000-v1.json"),JSON.stringify({"44021":{pop:[
+    [2023,100,49,51,20,60,20,5,10],
+    [2024,110,54,56,22,66,22,5,10],
+    [2025,120,59,61,24,72,24,5,10],
+    [2025,120,59,61,24,72,24,5,10],
+    [2026,130,60,60,26,78,26,5,10]
+  ]}}));
   const call=mcpCall(dirEnv(pdir));
   // Genuine broad population intent retains the live shortcut.
   const populationOnly=(await call("search_datasets",{query:"population",limit:1})).structuredContent;
@@ -632,10 +639,28 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(res.related_tool?.verified_place?.type,type,query);
     assert.equal(res.match_status,"authoritative_topic_partial",query);
   }
-  for(const query of ["population Mars","population Gent excluding fictional xyzzy","population Gent sensor calibration","population Gent 2024"]){
+  for(const query of ["population Mars","population Gent excluding fictional xyzzy","population Gent sensor calibration","population Mars 2024","population Gent 2025","population Gent 2026","population Gent 2018","population Gent excluding children 2024"]){
     const res=(await call("search_datasets",{query,limit:1})).structuredContent;
     assert.equal(res.related_tool,undefined,query);
   }
+
+  for(const query of ["population Gent 2024","population Gand in 2024","how many people live in Gent in 2024?"]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(res.related_tool?.name,"belgian_statistics",query);
+    assert.equal(res.related_tool?.year,2024,query);
+    assert.equal(res.related_tool?.verified_observation?.reference_date,"2024-01-01",query);
+    assert.equal(res.related_tool?.verified_observation?.place?.nis_code,"44021",query);
+    assert.equal(res.population_observation.status,"verified_snapshot_observation");
+  }
+  for(const [query,status] of [["population Gent 2025","observation_not_established"],["population Gent 2026","observation_not_established"],["population Gent 2018","year_not_established"],["population Mars 2024","place_not_established"]]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(res.population_observation.status,status,query);
+    assert.equal(res.related_tool,undefined,query);
+  }
+  const exactYear=(await call("search_datasets",{query:"population Gent",covers_year:2024,limit:2})).structuredContent;
+  assert.equal(exactYear.related_tool?.verified_observation?.reference_date,"2024-01-01");
+  const conflicting=(await call("search_datasets",{query:"population Gent 2024",covers_year:2023})).structuredContent;
+  assert.match(conflicting.error,/conflicts/);
 
   for(const query of ["liste des écoles en Wallonie","school directory Wallonia"]){
     const res=(await call("search_datasets",{query,limit:3})).structuredContent;

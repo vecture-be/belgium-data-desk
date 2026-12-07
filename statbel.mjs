@@ -114,6 +114,25 @@ function uniqueValid(rows,fields,valid){
   }
   return [...by.values()].filter(r=>!duplicates.has(r[0])&&valid(r)).map(r=>obj(fields,r)).sort((a,b)=>a.year-b.year);
 }
+// Validate the exact joint place/year observation using the same row
+// checks as belgian_statistics, not independent geography and year bounds.
+export async function reviewedPopulationObservation(assets,raw,year){
+  try{
+    const P=await places(assets);if(!P)return {status:"snapshot_unavailable"};
+    const r=resolvePlace(P,raw);if(r.error)return {status:"place_not_established"};
+    const place={requested:raw,place:label(P,r),type:r.type,nis_code:r.type==="country"?"01000":r.key,...(r.note?{note:r.note}:{}),...(r.merged_from?{merged_from:r.merged_from}:{})};
+    const range=P.data.meta.population?.years;
+    if(!Array.isArray(range)||!Number.isInteger(year)||year<range[0]||year>range[1])return {status:"year_not_established",place};
+    const s=await series(P,assets,r);
+    if(!s)return {status:"snapshot_unavailable",place};
+    const observation=uniqueValid(s.pop,POP,validPop).find(x=>x.year===year);
+    if(!observation)return {status:"observation_not_established",place};
+    return {status:"verified_snapshot_observation",place,reference_date:year+"-01-01",measure:"registered_population_total",
+      boundaries:P.data.meta.boundaries||"2025 municipality boundaries",...(P.data.meta.built?{snapshot_built:P.data.meta.built}:{}),
+      source:SOURCES.population.page,
+      note:"Exact unique population row passed the statistics tool's reconciliation checks. Historical figures use harmonized 2025 boundaries; this is snapshot evidence, not proof of coverage in a current publisher distribution."};
+  }catch{return {status:"snapshot_unavailable"}}
+}
 function popFacts(rows,year,baseline){
   const all=uniqueValid(rows,POP,validPop);if(!all.length)return{error:"no usable population observations"};
   const cur=year!=null?all.find(r=>r.year===year):all.at(-1);if(!cur)return{error:"population is available for "+all[0].year+"–"+all.at(-1).year+"; requested year has no usable observation"};
