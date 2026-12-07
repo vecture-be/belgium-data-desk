@@ -23,7 +23,7 @@ const quarters=(from,to)=>{const o=[];for(let t=from;t<to;t+=Q)o.push(t);return 
 const isoZ=t=>new Date(t).toISOString().replace(".000Z","+00:00");
 const hourUtc=t=>new Date(t).getUTCHours()+new Date(t).getUTCMinutes()/60;
 
-function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal",partialWind=false,partialMix=false,extremeImbalance=false}={}){
+function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal",partialWind=false,partialMix=false,extremeImbalance=false,missingSystemImbalance=false}={}){
   const calls=[];
   const fetchImpl=async url=>{
     const u=new URL(url),parts=u.pathname.split("/").filter(Boolean),ds=parts[parts.indexOf("datasets")+1],p=Object.fromEntries(u.searchParams),records=u.pathname.endsWith("/records");
@@ -69,7 +69,7 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mod
       case"ods026": // raw per-border quarter-hours; five modern borders, two historical ones
         return out(quarters(from,to).flatMap(t=>(from<at("2021-01-01T00:00:00Z")?["France","Netherlands"]:["France","Netherlands","Germany","Luxembourg","UnitedKingdom"]).map(c=>({datetime:isoZ(t),controlarea:c,physicalflowatborder:c==="France"?-4000/96:c==="Netherlands"?8000/96:0}))));
       case"ods162":
-        return out(quarters(from,Math.min(to,at("2026-11-16T14:15:00Z"))).map(t=>({datetime:isoZ(t),qualitystatus:extremeImbalance&&t===at("2026-11-16T12:30:00Z")?"DataIssue":"NotValidated",systemimbalance:t===at("2026-11-16T14:00:00Z")?-150:20,
+        return out(quarters(from,Math.min(to,at("2026-11-16T14:15:00Z"))).map(t=>({datetime:isoZ(t),qualitystatus:extremeImbalance&&t===at("2026-11-16T12:30:00Z")?"DataIssue":"NotValidated",systemimbalance:t===at("2026-11-16T14:00:00Z")?(missingSystemImbalance?null:-150):20,
           imbalanceprice:t===at("2026-11-16T03:15:00Z")?-40:t===at("2026-11-16T12:30:00Z")?(extremeImbalance?14400:300):t===at("2026-11-16T14:00:00Z")?250:100})));
       case"ods134":
         {const data=quarters(from,to).map((t,i)=>({datetime:isoZ(t),systemimbalance:10,imbalanceprice:i>=40&&i<45?-10:50}));
@@ -145,8 +145,17 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.equal(s.extreme_price_count,1);
   assert.equal(s.extreme_prices[0].start,"13:30");
   assert.equal(s.source_quality_counts.DataIssue,1);
+  assert.deepEqual(s.source_quality_groups.find(x=>x.source_quality==="DataIssue"),{source_quality:"DataIssue",quarter_hours:1,average_eur_mwh:14400});
+  assert.equal(s.source_quality_groups.reduce((n,x)=>n+x.quarter_hours,0),s.quarter_hours);
+  assert.ok(out.key_facts.some(f=>f.includes("intervals DataIssue")));
   assert.equal(out.imbalance.last_quarter_hour.quality,"NotValidated");
   assert.ok(out.key_facts.some(f=>f.includes("Extreme imbalance price: €14,400")));
+}
+{ // Missing system imbalance is unknown, never balanced.
+  const {out}=await run({},{missingSystemImbalance:true});
+  assert.equal(out.imbalance.last_quarter_hour.state,"not_reported");
+  assert.notEqual(out.imbalance.last_quarter_hour.system_imbalance_mw,0);
+  assert.match(out.key_facts.find(f=>f.startsWith("Imbalance")),/system imbalance not reported/);
 }
 { // a service that does not answer is named, and the answer is marked partial
   const {out}=await run({},{down:["ods160"]});

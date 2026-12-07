@@ -233,6 +233,20 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   assert.equal(leg.trains_list[0].planned_departure_local,"2026-11-14T08:00:00");
   assert.match(out.definitions.journey,/scheduled local times/);
 }
+{ // A stale or mixed D-1 feed must not be presented as yesterday.
+  const args={from_station:"Leuven",to_station:"Groot"};
+  const good=await run(args);
+  assert.deepEqual(good.daily_evidence,{expected_service_day:"2026-11-14",source_service_days:["2026-11-14"],verified:true});
+  for(const pair of [PAIR.map(r=>({...r,datdep:"2026-11-13"})),[...PAIR,{...PAIR[0],datdep:"2026-11-13"}],PAIR.map(r=>({...r,datdep:null}))]){
+    const rejected=await run(args,{pair});
+    assert.match(rejected.error,/service day could not be verified as yesterday/);
+    assert.equal(rejected.outbound,undefined);
+  }
+  const rejected=await run({train_number:"2112"},{alter:(ds,p)=>ds==="ruwe-gegevens-van-stiptheid-d-1"&&p.where?.startsWith("train_no")?recs([{...PAIR[0],datdep:"2026-11-13"}]):null});
+  assert.match(rejected.error,/service day could not be verified as yesterday/);
+  const individual=await run({train_number:"2112"},{train:"abroad"});
+  assert.equal(individual.daily_evidence.verified,true);
+}
 { // journey inputs
   assert.match((await run({station:"Gent-Sint-Pieters",address:"Grote Markt 1, 3000 Leuven"})).error,/Choose one mode/);
   assert.match((await run({longitude:4.4025})).error,/both latitude and longitude/);

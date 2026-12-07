@@ -295,10 +295,13 @@ export async function weather(client,args,{assets}={}){
   const areas=warningAreas(place?.nis_code),codes=new Set(areas.map(a=>a.code));
   const mine=warn.error?null:warn.warnings.filter(x=>!codes.size||!x.area_verified||x.area_codes.some(c=>codes.has(c)));
   const active=(mine||[]).filter(x=>x.level>=2),areaName=areas.length?areas.map(a=>a.name).join(" and "):"Belgium (the place could not be matched to a warning area)";
+  const shown=mine?.slice(0,8)||[];
   const warnings=mine?clean({area:areaName,area_codes:areas.map(a=>a.code),
+    total_messages:mine.length,returned_messages:shown.length,active_warnings:active.length,omitted_messages:mine.length-shown.length,
+    ...(mine.length>shown.length?{truncation_note:"Only the first eight messages are included, ordered by severity. Consult the official warning site for the complete original warnings."}:{}),
     complete:warn.complete,issues:warn.issues,superseded_messages:warn.superseded_messages,
     summary:active.length?active.length+" warning"+(active.length>1?"s":"")+" of yellow or higher":warn.complete?"no yellow, orange or red warning":"warning status incomplete; absence not established",
-    items:mine.slice(0,8).map(x=>clean({level:x.colour,level_code:x.level,hazard:x.type,area:x.area,area_verified:x.area_verified,status:x.in_force?"in force":"announced",
+    items:shown.map(x=>clean({level:x.colour,level_code:x.level,hazard:x.type,area:x.area,area_verified:x.area_verified,status:x.in_force?"in force":"announced",
       from_utc:iso(x.onset),from_local:local(x.onset,{day:true}),until_utc:iso(x.expires),until_local:local(x.expires,{day:true}),issued:x.sent,
       severity:x.severity,certainty:x.certainty,urgency:x.urgency,identifier:x.identifier,more:x.web,original_text:x.original})),
     source:"Royal Meteorological Institute of Belgium (KMI/IRM), via EUMETNET – MeteoAlarm (www.meteoalarm.org)",
@@ -313,6 +316,7 @@ export async function weather(client,args,{assets}={}){
       facts.push((head+quote+issued).length<=590?head+quote+issued+".":head+issued+".");
     }else if(warn.complete)facts.push("No yellow, orange or red KMI weather warning in force or announced for "+areaName+" (MeteoAlarm, read "+local(now)+" Brussels time).");
     else facts.push("KMI weather warning status is incomplete for "+areaName+"; absence of warnings is not established. Check www.meteo.be or www.meteoalarm.org.");
+    if(active.length>shown.length)facts.push("Not all active warning texts fit in this response; consult www.meteo.be or www.meteoalarm.org for all "+active.length+" warnings.");
     if(active.length&&!warn.complete)facts.push("Some KMI warning messages could not be fully interpreted; additional or revised warnings may exist. Check the official warning sites.");
   }else facts.push("KMI's weather warnings could not be read just now ("+warn.error+"); this does not mean there is none: check www.meteo.be or www.meteoalarm.org.");
   if(now_)facts.push("NOW (measured at KMI station "+station.name+", "+round(station.d,1)+" km away, "+now_.time_local+" Brussels time): "+[now_.temp_c+" °C",now_.sky,

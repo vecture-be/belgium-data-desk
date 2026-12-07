@@ -401,6 +401,18 @@ const wx=(args,opts)=>atTime(NOW,()=>weather(makeDovClient({fetchImpl:kmi(opts),
   const coast=await atTime(NOW,()=>kmiWarnings(client(),warningAreas("35013"),Date.parse(NOW)));
   assert.deepEqual(coast.warnings.map(x=>x.identifier),["coast"]);
 }
+{ // Truncation must never imply all active warning texts were returned.
+  const feed=Array.from({length:10},(_,i)=>cap({id:"active-"+i,code:"BE004",area:"Brabant",level:2,colour:"yellow",type:"Wind",onsetH:-1,expiresH:3}));
+  const out=await wx({latitude:50.80,longitude:4.36},{feed});
+  assert.equal(out.warnings.total_messages,10);
+  assert.equal(out.warnings.active_warnings,10);
+  assert.equal(out.warnings.returned_messages,8);
+  assert.equal(out.warnings.omitted_messages,2);
+  assert.equal(out.warnings.items.length,8);
+  assert.match(out.warnings.truncation_note,/complete original warnings/);
+  assert.ok(out.key_facts.some(f=>f.includes("Not all active warning texts fit")));
+  assert.equal(out.warnings.items[0].original_text["nl-BE"].description,"Original nl-BE text for Wind in Brabant.");
+}
 { // the feed is down: never "no warning"
   const out=await wx({latitude:50.80,longitude:4.36},{feedDown:true});
   assert.match(out.key_facts[0],/^KMI's weather warnings could not be read just now .*this does not mean there is none/);
