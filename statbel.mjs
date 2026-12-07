@@ -78,6 +78,16 @@ function resolvePlace(P,raw,{preferArea=false}={}){
   const pre=q.slice(0,4),sug=[...new Set([...P.idx.keys()].filter(k=>k.startsWith(pre)&&!/^\d/.test(k)).map(k=>label(P,P.idx.get(k))))].slice(0,6);
   return{error:"Unknown place '"+String(raw).slice(0,60)+"'."+(sug.length?" Did you mean: "+sug.join(", ")+"?":"")};
 }
+// Catalogue routing may verify a place's identity using the same reviewed
+// registry as the statistics tool. This is not a claim that a particular
+// dataset contains an observation for that place or year.
+export async function reviewedSearchPlace(assets,raw){
+  try{
+    const P=await places(assets);if(!P)return null;
+    const r=resolvePlace(P,raw);if(r.error)return null;
+    return {requested:raw,place:label(P,r),type:r.type,nis_code:r.type==="country"?"01000":r.key,...(r.note?{note:r.note}:{}),...(r.merged_from?{merged_from:r.merged_from}:{})};
+  }catch{return null}
+}
 function label(P,r){
   if(r.type==="country")return"Belgium";
   if(r.type==="municipality"){const p=P.data.places[r.key];return p.nl===p.fr?p.nl:p.nl+" / "+p.fr}
