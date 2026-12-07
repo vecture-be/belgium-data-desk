@@ -326,11 +326,11 @@ export async function searchDatasets(reader,args){
   // Only an explicit median sale-price measure can establish a property
   // observation; do not reinterpret a rent, mean, index or permit request.
   const propertyMatch=dataScope&&rawQuery.length<=200&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="economy")?
-    /^\s*(?:median (?:sale price of )?(apartment|apartments|house|houses|detached houses|terraced houses)(?: sale)? price|median (apartment|apartments|house|houses|detached houses|terraced houses) sale price|mediane verkoopprijs (?:van )?(appartementen|woningen|huizen)|prix de vente median (?:des? )?(appartements|maisons))(?:\s+(?:of|in|van|de|du|des))?\s+(.+?)(?:\s+(?:(?:in|en)\s+)?((?:18|19|20)\d{2}))?\s*[?.!]*\s*$/i.exec(foldedIntent):null;
+    /^\s*(?:median (apartment|apartments|house|houses|detached houses|terraced houses)(?: sale)? price|median sale price of (apartment|apartments|house|houses|detached houses|terraced houses)|mediane verkoopprijs (?:van )?(appartementen|woningen|huizen)|prix de vente median (?:des? )?(appartements|maisons))(?:\s+(?:of|in|van|de|du|des))?\s+(.+?)(?:\s+(?:(?:in|en)\s+)?((?:18|19|20)\d{2}))?\s*[?.!]*\s*$/i.exec(foldedIntent):null;
   const propertyYear=propertyMatch?(propertyMatch[6]?Number(propertyMatch[6]):explicitYear):null;
   const propertyKind=propertyMatch?.slice(1,5).find(Boolean);
   const propertyIntent=propertyYear?{place:propertyMatch[5],year:propertyYear,type:/apartment|appartement/.test(propertyKind)?"apartment":propertyKind==="detached houses"?"h4":propertyKind==="terraced houses"?"h23":"house"}:null;
-  const propertyEvidence=propertyIntent?await reviewedPropertyObservation(reader,propertyIntent.place,propertyYear):null;
+  const propertyEvidence=propertyIntent?await reviewedPropertyObservation(reader,propertyIntent.place,propertyIntent.type,propertyYear):null;
   if(propertyEvidence?.place&&explicitYear&&propertyYear!==explicitYear)return{error:"Property sale reference year in the query conflicts with covers_year."};
   if(propertyEvidence?.place)year=propertyYear;
   const lang=["nl","fr","en","de"].includes(args?.language)?args.language:null;
