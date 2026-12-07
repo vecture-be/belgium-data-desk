@@ -74,8 +74,18 @@ const STRONG_RULES=[
   ["government",/\b(marches? publics?|overheidsopdracht\w*|public (procurements?|contracts)|bourgmestres?|burgemeesters?|gemeenteraad|conseil communal|comptes? des (communes|provinces|cpas)|finances? (locales|publiques)|begroting\w*|eguichet|e-guichet|iso 9001|indicateurs? qualite|batiments communaux|administration et services publics|service public, administration|stadsbestuur|aanwerving\w*|recrutements?|infopagina\w*)\b/],
   ["economy",/\b(horeca|cafes|restaurants|toeris\w*|touris\w*|jobbonus|sante commerciale|bedrijventerrein\w*|zones? d.?activite\w*)\b/]
 ];
-// Order of trust: publisher-declared EU theme → title keywords (title only, never the publisher name) → publisher default → weak EU codes.
+// Explicit labour-market rate titles override inconsistent portal thematic
+// tags. The title alone must name the measure; incidental keywords, maps of
+// energy employment offices and generic employment-related metadata do not.
+export function labourRateTopic(item){
+  return /\b(?:unemployment rates?|employment rates?|jobless rates?|taux (?:de |d['’])?(?:chomage|emploi)|werkloosheids(?:graad|graden|percentage|percentages)|werkgelegenheids(?:graad|graden)|arbeidsdeelnamegraad)\b/.test(norm(item.title))?"economy":null;
+}
+export function catalogueTopicOf(item){
+  return labourRateTopic(item)||(!item.curated&&item.topic==="environment"&&enviOverride(item))||item.topic||topicOf(item);
+}
+// Order of trust: explicit title measure → publisher-declared EU theme → title keywords → publisher default.
 export function topicOf(item){
+  const labour=labourRateTopic(item);if(labour)return labour;
   const title=norm([item.title,(item.themes||[]).filter(t=>!/^[A-Z]{4}$/.test(t)).join(" ")].join(" ")),provider=norm(item.provider);
   const eu=SPECIFIC_EU.filter(c=>(item.euThemes||[]).includes(c));
   const byTitle=TOPIC_RULES.find(([,,re])=>re.test(title))?.[0];
