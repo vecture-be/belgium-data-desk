@@ -631,6 +631,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   fs.mkdirSync(path.join(pdir,"statbel"),{recursive:true});
   fs.writeFileSync(path.join(pdir,"statbel","places-v1.json"),JSON.stringify({meta:{mergers_2025:{},population:{years:[2019,2026]},income:{years:[2005,2024]},boundaries:"2025 municipalities",built:"fixture"},places:{
     "44021":{nl:"Gent",fr:"Gand",pop:270000,prov:"40000",prov_nl:"Oost-Vlaanderen",prov_fr:"Flandre orientale",region:"02000",region_nl:"Vlaams Gewest",region_fr:"Région flamande"},
+    "41081":{nl:"Zottegem",fr:"Zottegem",pop:28085,prov:"40000",prov_nl:"Oost-Vlaanderen",prov_fr:"Flandre orientale",region:"02000",region_nl:"Vlaams Gewest",region_fr:"Région flamande"},
     "21004":{nl:"Brussel",fr:"Bruxelles",pop:198000,prov:"04000",region:"04000",region_nl:"Brussels Hoofdstedelijk Gewest",region_fr:"Région de Bruxelles-Capitale"}
   }}));
   fs.writeFileSync(path.join(pdir,"statbel","m-40000-v1.json"),JSON.stringify({"44021":{pop:[
@@ -652,7 +653,34 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     apartment:[[2020,15,100000,120000,150000],[2021,40,null,null,null],[2022,40,150000,100000,200000],[2023,40,100000,150000,200000],[2023,40,100000,150000,200000],[2024,59,175000,225000,279000]],
     house:[[2024,100,200000,300000,400000]]
   }}}));
+  fs.mkdirSync(path.join(pdir,"structured-data/bankruptcy"),{recursive:true});
+  for(const name of ["manifest.json","municipality-44.json","municipality-41.json","country-01.json"]){
+    fs.copyFileSync(new URL("../public/structured-data/bankruptcy/"+name,import.meta.url),path.join(pdir,"structured-data/bankruptcy",name));
+  }
   const call=mcpCall(dirEnv(pdir));
+  for(const [query,area,sector] of [["bankruptcies Gent October 2026","44021","ALL"],["faillissementen gemeente Gent oktober 2026","44021","ALL"],["faillites Gand octobre 2026 NACE I","44021","I"],["bankruptcies Belgium 2026-10","01000","ALL"]]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(res.related_tool?.name,"bankruptcy_statistics",query+" "+JSON.stringify(res));
+    assert.equal(res.related_tool.area,area,query);
+    assert.equal(res.related_tool.nace_section,sector,query);
+    assert.equal(res.related_tool.month_from,"2026-10",query);
+    assert.equal(res.bankruptcy_observation.status,"complete_monthly_coverage",query);
+    assert.deepEqual(res.bankruptcy_observation.observed_months,["2026-10"],query);
+  }
+  const sparseBankruptcy=(await call("search_datasets",{query:"bankruptcies Gent 2026-01 to 2026-10 NACE I"})).structuredContent;
+  assert.equal(sparseBankruptcy.bankruptcy_observation.status,"partial_monthly_coverage");
+  assert.deepEqual(sparseBankruptcy.bankruptcy_observation.missing_months,["2026-08"]);
+  assert.equal(sparseBankruptcy.related_tool.name,"bankruptcy_statistics");
+  for(const [query,status] of [["bankruptcies Zottegem October 2026 NACE A","no_matching_observations"],["bankruptcies Mars October 2026","place_not_established"],["bankruptcies Gent November 2026","observation_not_established"]]){
+    const res=(await call("search_datasets",{query})).structuredContent;
+    assert.equal(res.bankruptcy_observation?.status,status,query+" "+JSON.stringify(res));
+    assert.equal(res.related_tool,undefined,query);
+  }
+  for(const query of ["bankruptcy rate Gent October 2026","bankruptcies Gent October 2026 per inhabitant","bankruptcies Gent October 2026 NACE Z"]){
+    const res=(await call("search_datasets",{query})).structuredContent;
+    assert.equal(res.bankruptcy_observation,undefined,query);
+    assert.notEqual(res.related_tool?.name,"bankruptcy_statistics",query);
+  }
   // Genuine broad population intent retains the live shortcut.
   const populationOnly=(await call("search_datasets",{query:"population",limit:1})).structuredContent;
   assert.equal(populationOnly.match_status,"authoritative_topic_match");
