@@ -693,21 +693,31 @@ export async function previewDataset(reader,args,previewFile){
   let truncated=got.truncated;
   if(/^\s*</.test(text)||/html/i.test(got.contentType||""))return{...base,file:{format:file.f,url:file.u},error:"The publisher answered with a web page instead of a CSV file; the download link may have moved. Check the landing page."};
   let delimiter=detectDelimiter(text,{url:file.u,format:file.f});
-  // Latest date per column over every row read (ISO or dd/mm/yyyy, never later than today): files are often refreshed without the
-  // catalogue record changing, and a date in the data later than the record's date shows it.
+  // Track observed reporting endpoints separately from dates usable as
+  // freshness evidence. The two have different rules for future values.
   const latest=new Map(),latestMonth=new Map(),latestYear=new Map(),validityColumns=new Map(),today=new Date().toISOString().slice(0,10);
-  const onRow=(values,headers)=>{for(let i=0;i<values.length&&i<headers.length;i++){
+  const freshnessDates=new Map();
+  const maxLabel=(map,h,v)=>{if(!map.has(h)||map.get(h)<v)map.set(h,v)};
+  const onRow=(values,headers)=>{
+    // A date-only placeholder in a multi-column table is not an observation.
+    // Keep a single-column calendar/list valid, as in the streamed profile.
+    if(headers.length>1&&values.filter(v=>String(v??"").trim()).length<2)return;
+    for(let i=0;i<values.length&&i<headers.length;i++){
     const h=headers[i];if(!validityColumns.has(h))validityColumns.set(h,isValidityDateColumn(h));if(validityColumns.get(h))continue;const v=String(values[i]??"").trim();
     // Only explicit reporting-year columns qualify: numeric identifiers
     // are not dates. Preserve year precision rather than fabricating a day.
-    if(/^(?:jaar|year|annee|année|jahr|periode|period|yr|refyear|ref_year|cd_year)$|(^|_)(?:jaar|year|annee|année)($|_)/i.test(h)&&/^(?:18|19|20)\d{2}$/.test(v)&&v<=today.slice(0,4)&&(!latestYear.has(h)||latestYear.get(h)<v))latestYear.set(h,v);
+    if(/^(?:jaar|year|annee|année|jahr|periode|period|yr|refyear|ref_year|cd_year)$|(^|_)(?:jaar|year|annee|année)($|_)/i.test(h)&&/^(?:18|19|20)\d{2}$/.test(v)&&+v>=1800&&+v<=2100)maxLabel(latestYear,h,v);
     // A publisher may report a month rather than a day (e.g. Fluvius peildatum).
     // Keep that precision separately; never fabricate an observation on the first day.
     const month=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(v);
-    if(month&&+month[1]>=1900&&v<=today.slice(0,7)&&(!latestMonth.has(headers[i])||latestMonth.get(headers[i])<v))latestMonth.set(headers[i],v);
+    if(month&&+month[1]>=1800&&+month[1]<=2100)maxLabel(latestMonth,h,v);
     const m=/^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/.exec(v)||((m2)=>m2&&[m2[0],m2[3],m2[2],m2[1]])(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s|$)/.exec(v));
-    if(!m||+m[1]<1900||+m[2]<1||+m[2]>12||+m[3]<1||+m[3]>31)continue;const iso=m[1]+"-"+m[2]+"-"+m[3],date=new Date(iso+"T00:00:00Z");if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==iso||iso>today)continue;
-    if(!latest.has(headers[i])||latest.get(headers[i])<iso)latest.set(headers[i],iso)}};
+    if(!m||+m[1]<1800||+m[1]>2100||+m[2]<1||+m[2]>12||+m[3]<1||+m[3]>31)continue;const iso=m[1]+"-"+m[2]+"-"+m[3],date=new Date(iso+"T00:00:00Z");if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==iso)continue;
+    // Endpoint comparison includes actual forecast labels. Freshness
+    // excludes future dates, so future predictions do not imply a fresh read.
+    maxLabel(latest,h,iso);
+    if(iso<=today&&+m[1]>=1900)maxLabel(freshnessDates,h,iso)
+  }};
   let parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow,complete:!truncated});
   // Very wide GeoJSON columns can make the first CSV record longer than 64 KiB.
   // Retry only when we read a header but no complete record. Never report zero sample
@@ -721,7 +731,7 @@ export async function previewDataset(reader,args,previewFile){
       text=new TextDecoder(encoding).decode(bytes.subarray(skip));truncated=got.truncated;
       if(/^\s*</.test(text)||/html/i.test(got.contentType||""))return{...base,file:{format:file.f,url:file.u},error:"The publisher answered with a web page instead of a CSV file; check the landing page."};
       delimiter=detectDelimiter(text,{url:file.u,format:file.f});
-      latest.clear();latestMonth.clear();latestYear.clear();validityColumns.clear();
+      latest.clear();latestMonth.clear();latestYear.clear();freshnessDates.clear();validityColumns.clear();
       parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow,complete:!truncated});
     }
   }
@@ -736,7 +746,7 @@ export async function previewDataset(reader,args,previewFile){
   const sample=parsed.samples.map(r=>Object.fromEntries(cols.map(h=>[h,cut(r[h])])));
   // Belgian files often write 1.234,5: say so, so numbers are not misread.
   const commaDecimals=parsed.samples.some(r=>cols.some(h=>/^-?\d{1,3}(\.\d{3})*,\d+$|^-?\d+,\d+$/.test(String(r[h]??"").trim())));
-  const newest=[...latest].sort((p,q)=>q[1].localeCompare(p[1]))[0];
+  const newest=[...freshnessDates].sort((p,q)=>q[1].localeCompare(p[1]))[0];
   const catalogueDate=d.u||null,daysAfter=newest&&catalogueDate?Math.round((Date.parse(newest[1])-Date.parse(catalogueDate))/864e5):null;
   const freshness=newest?{latest_date_in_rows_read:newest[1],column:newest[0],catalogue_updated:catalogueDate,
     ...(daysAfter>30?{data_newer_than_catalogue_date:true,note:"The file holds dates up to "+newest[1]+" ("+newest[0]+"), later than the catalogue record's date "+catalogueDate+": the dates describe different things and do not establish when the file changed."}:{})}:null;
@@ -850,7 +860,7 @@ export function researchDocument(g){
     g.updated?"Catalogue last updated (not file change date): "+g.updated:"",
     period?"Reference period: "+(period.from||"unknown")+" to "+(period.to||"unknown")+" ("+period.source+"). "+(period.coverage_note||""):"",
     g.file_observed_years?"Whole-file observed reporting-year bounds: "+g.file_observed_years.join("–"):"",
-    g.observed_year_evidence?"Observed reporting-year labels: "+g.observed_year_evidence.years.join(", ")+"; "+g.observed_year_evidence.note:"", 
+    g.observed_year_evidence?"Observed reporting-year labels ("+(g.observed_year_evidence.whole_file?"whole file":"bounded read")+", distribution "+(g.observed_year_evidence.distribution||"not identified")+", profiled "+g.observed_year_evidence.profiled_at+"): "+g.observed_year_evidence.years.join(", ")+"; "+g.observed_year_evidence.note:"", 
     g.languages?.length?"Declared languages: "+g.languages.join(", "):"",
     g.geography?"Geography: "+g.geography:"",
     g.access_rights?"Access conditions: "+g.access_rights.value+". "+(g.access_rights.note||""):"",
