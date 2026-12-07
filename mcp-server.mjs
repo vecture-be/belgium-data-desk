@@ -639,18 +639,23 @@ export async function getDataset(reader,args){
 const cut=s=>{const t=String(s??"");return t.length>MAX_CELL_CHARS?t.slice(0,MAX_CELL_CHARS-1)+"…":t};
 const DELIMITER_NAMES={",":"comma",";":"semicolon","\t":"tab","|":"pipe"};
 /** Compare observed preview evidence with the cached card of the same distribution. */
-export function comparePreviewCard(card,file,rowCount,truncated,latest,latestMonth){
+export function comparePreviewCard(card,file,rowCount,truncated,latest,latestMonth,latestYear=new Map()){
   if(!card?.file||card.file.url!==file.u||card.validation?.status==="historical_unvalidated")return null;
   const differences=[];
   if(!truncated&&card.file.rows_exact&&Number.isInteger(card.file.rows)&&card.file.rows!==rowCount)
     differences.push({field:"row_count",cached:card.file.rows,live:rowCount,live_scope:"whole file"});
   const period=card.coverage?.time,col=period?.column,previous=period?.to;
-  if(col&&typeof previous==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(previous)){
-    const day=latest.get(col),month=latestMonth.get(col);
-    if(day&&day>previous)
-      differences.push({field:"latest_reporting_date",column:col,cached:previous,live:day,live_scope:truncated?"rows read":"whole file"});
-    else if(!day&&month&&month>previous.slice(0,7))
-      differences.push({field:"latest_reporting_month",column:col,cached:previous.slice(0,7),live:month,live_scope:truncated?"rows read":"whole file"});
+  if(col&&typeof previous==="string"&&/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(previous)){
+    const day=latest.get(col),month=latestMonth.get(col),year=latestYear.get(col);
+    // Compare at the coarsest observed precision, not a fabricated day.
+    // Cached monthly bounds may have been normalized to the first of a month.
+    // Never infer a loss from a partial live or cached read.
+    const precision=year||previous.length===4?4:month||previous.length===7?7:10;
+    const values=[day,month,year].filter(Boolean).map(v=>v.slice(0,precision)).sort();
+    const live=values.at(-1),old=previous.slice(0,precision);
+    if(live&&(live>old||live<old&&!truncated&&card.file.rows_exact)){
+      differences.push({field:precision===4?"latest_reporting_year":precision===7?"latest_reporting_month":"latest_reporting_date",column:col,cached:old,live,live_scope:truncated?"rows read":"whole file"});
+    }
   }
   return differences.length?{status:"difference_detected",card_profiled_at:card.profiled_at,differences,
     note:"The live preview disagrees with the cached card for this distribution. Treat cached statistics as historical; this is row-count/reporting-period evidence, not a content fingerprint comparison."}:null;
@@ -679,9 +684,12 @@ export async function previewDataset(reader,args,previewFile){
   let delimiter=detectDelimiter(text,{url:file.u,format:file.f});
   // Latest date per column over every row read (ISO or dd/mm/yyyy, never later than today): files are often refreshed without the
   // catalogue record changing, and a date in the data later than the record's date shows it.
-  const latest=new Map(),latestMonth=new Map(),validityColumns=new Map(),today=new Date().toISOString().slice(0,10);
+  const latest=new Map(),latestMonth=new Map(),latestYear=new Map(),validityColumns=new Map(),today=new Date().toISOString().slice(0,10);
   const onRow=(values,headers)=>{for(let i=0;i<values.length&&i<headers.length;i++){
     const h=headers[i];if(!validityColumns.has(h))validityColumns.set(h,isValidityDateColumn(h));if(validityColumns.get(h))continue;const v=String(values[i]??"").trim();
+    // Only explicit reporting-year columns qualify: numeric identifiers
+    // are not dates. Preserve year precision rather than fabricating a day.
+    if(/^(?:jaar|year|annee|année|jahr|periode|period|yr|refyear|ref_year|cd_year)$|(^|_)(?:jaar|year|annee|année)($|_)/i.test(h)&&/^(?:18|19|20)\d{2}$/.test(v)&&v<=today.slice(0,4)&&(!latestYear.has(h)||latestYear.get(h)<v))latestYear.set(h,v);
     // A publisher may report a month rather than a day (e.g. Fluvius peildatum).
     // Keep that precision separately; never fabricate an observation on the first day.
     const month=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(v);
@@ -702,7 +710,7 @@ export async function previewDataset(reader,args,previewFile){
       text=new TextDecoder(encoding).decode(bytes.subarray(skip));truncated=got.truncated;
       if(/^\s*</.test(text)||/html/i.test(got.contentType||""))return{...base,file:{format:file.f,url:file.u},error:"The publisher answered with a web page instead of a CSV file; check the landing page."};
       delimiter=detectDelimiter(text,{url:file.u,format:file.f});
-      latest.clear();latestMonth.clear();
+      latest.clear();latestMonth.clear();latestYear.clear();validityColumns.clear();
       parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow,complete:!truncated});
     }
   }
@@ -725,7 +733,7 @@ export async function previewDataset(reader,args,previewFile){
   // is evidence of disagreement with the cached card, not a byte/content hash.
   // An equal row count and reporting period do not prove the file is unchanged.
   const card=await cardFor(reader,d.id).catch(()=>null);
-  const cardComparison=comparePreviewCard(card,file,parsed.rowCount,truncated,latest,latestMonth);
+  const cardComparison=comparePreviewCard(card,file,parsed.rowCount,truncated,latest,latestMonth,latestYear);
   // Measures only: identifiers, codes, years and flags have no unit.
   const numeric=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).filter((h,i)=>/^(integer|number)$/.test(parsed.types[i]||"")&&!/(^|[_\s-])(id|code|nis|refnis|ins|postcode|zip|jaar|year|annee|indicator|flag|nr|nummer|number)([_\s-]|$)/i.test(String(h).trim()));
   const unitColumns=parsed.headers.filter(h=>/^(unit|units|unit of measure|unit of measurement|unite|unites|unite de mesure|eenheid|eenheden|meeteenheid|masseinheit|uom)$/.test(String(h).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[_-]+/g," ").trim()));
