@@ -81,7 +81,7 @@ export function labourRateTopic(item){
   return /\b(?:unemployment rates?|employment rates?|jobless rates?|taux (?:de |d['’])?(?:chomage|emploi)|werkloosheids(?:graad|graden|percentage|percentages)|werkgelegenheids(?:graad|graden)|arbeidsdeelnamegraad)\b/.test(norm(item.title))?"economy":null;
 }
 // REFNIS is a geographic administrative reference, not a mobility dataset.
-const refnisTopic=item=>/\brefnis\b/.test(norm(item.title))?"places":null;
+const refnisTopic=item=>/^(?:refnis(?:\s+(?:code|codes|code table|table|codetabel))?|(?:code|codes|table des codes|codetabel)\s+refnis)(?:\s*[-–—:]?\s*\d{4})?$/.test(norm(item.title).trim())?"places":null;
 export function catalogueTopicOf(item){
   return refnisTopic(item)||labourRateTopic(item)||(!item.curated&&item.topic==="environment"&&enviOverride(item))||item.topic||topicOf(item);
 }
