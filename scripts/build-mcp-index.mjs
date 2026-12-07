@@ -15,6 +15,7 @@ import { normalizeLicense } from "../public/dataset-licence-v1.mjs";
 import { annotateItems, loadProbes, loadFormatEvidence } from "./apply-link-health.mjs";
 import { inferPublishers } from "./national-dcat.mjs";
 import { AUTHORITIES } from "../public/dataset-authority-v1.mjs";
+import { PV_CONCEPT_KEY, photovoltaicEvidence } from "../public/dataset-synonyms-v1.mjs";
 import { distributionKind } from "./distribution-kind.mjs";
 import { REVIEWED_PUBLICATIONS } from "./reviewed-publications.mjs";
 import { DETAIL_CHUNK, DOC_CHUNK, idShard, prefixKey, tokenShard, tokenize, semanticQuarantine } from "../mcp-server.mjs";
@@ -231,7 +232,8 @@ export function buildIndex(rawItems,{relay=null,observedCoverage={}}={}){
     if(Object.hasOwn(observedCoverage,d.id))d.oy=observedCoverage[d.id];
     ids.set(d.id,i);for(const alias of ranked[i].aliases||[])if(!ids.has(alias))ids.set(alias,i);
     const toks=new Set([...tokenize(d.t,{cap:30}),...tokenize(d.p,{cap:6}),...tokenize(details[i].d.slice(0,240),{cap:20}),...tokenize(TOPIC_LABELS[d.tp]||"",{cap:4}),...columnTokens(details[i].cols)]);
-    for(const t of [...toks]){const pk=prefixKey(t);if(pk)toks.add(pk)}
+    if([...toks].some(t=>photovoltaicEvidence(t,d.tp)))toks.add(PV_CONCEPT_KEY);
+    for(const t of [...toks]){const pk=prefixKey(t);if(pk&&!t.startsWith("~"))toks.add(pk)}
     for(const t of toks){let l=postings.get(t);if(!l)postings.set(t,l=[]);l.push(i)}
   });
   // contiguous [start,end) range per scope, valid because documents are ordered by scope first
