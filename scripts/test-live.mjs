@@ -419,13 +419,41 @@ assert.equal(aq.place.nis_code,"24062");
 // stations sorted by real distance; a stale nearest station is named but the key fact uses the nearest one measuring now
 assert.equal(aq.nearest_stations[0].station,"NEAR - stale station");assert.match(aq.nearest_stations[0].latest.no2.stale,/h old/);
 assert.ok(aq.key_facts.some(f=>/^Nearest reporting station among 2 checked: FAR - station .* The nearer station NEAR - stale station has no current values\.$/.test(f)));
-assert.deepEqual(aq.station_search,{candidate_count:2,checked_count:2,search_radius_km:30,all_candidates_checked:true});
+assert.deepEqual(aq.station_search,{candidate_count:2,checked_count:2,search_radius_km:30,all_candidates_checked:true,lookup_status:"ok",raw_count:2,rejected_rows:{invalid_identifier:0,invalid_coordinates:0},outside_radius_rows:0,duplicate_id_rows:0,conflicting_ids:0});
 // A fourth candidate is not checked: the bounded search must not claim global coverage.
 const fourStations=JSON.stringify([1,2,3,4].map((id,i)=>({properties:{id,label:"station "+id},geometry:{coordinates:[4.701+i*0.01,50.881]}})));
 const four=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),fourStations],[u=>u.pathname.endsWith("/timeseries"),sos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
 assert.equal(four.nearest_stations.length,3);
-assert.deepEqual(four.station_search,{candidate_count:4,checked_count:3,search_radius_km:30,all_candidates_checked:false});
+assert.deepEqual(four.station_search,{candidate_count:4,checked_count:3,search_radius_km:30,all_candidates_checked:false,lookup_status:"ok",raw_count:4,rejected_rows:{invalid_identifier:0,invalid_coordinates:0},outside_radius_rows:0,duplicate_id_rows:0,conflicting_ids:0});
 assert.ok(four.key_facts.some(f=>f.includes("3 closest of 4 candidates")));
+{
+  const valid=JSON.parse(SOS_ST)[1],outside={properties:{id:99},geometry:{coordinates:[2.9,51.2]}};
+  const lookup=async rows=>airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),JSON.stringify(rows)],[u=>u.pathname.endsWith("/timeseries"),sos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
+  const empty=await lookup([]);
+  assert.equal(empty.station_search.lookup_status,"empty_response");
+  assert.equal(empty.station_search.raw_count,0);
+  assert.equal(empty.station_search.all_candidates_checked,false);
+  assert.match(empty.key_facts.join(" "),/does not establish that no stations exist/);
+  const malformed=await lookup([null,{properties:{id:7},geometry:{coordinates:["4.7",50.88]}}]);
+  assert.equal(malformed.station_search.lookup_status,"malformed_response");
+  assert.deepEqual(malformed.station_search.rejected_rows,{invalid_identifier:1,invalid_coordinates:1});
+  assert.equal(malformed.station_search.candidate_count,0);
+  const mixed=await lookup([valid,null,outside]);
+  assert.equal(mixed.station_search.lookup_status,"partial_invalid");
+  assert.equal(mixed.station_search.candidate_count,1);
+  assert.equal(mixed.station_search.outside_radius_rows,1);
+  assert.equal(mixed.station_search.all_candidates_checked,false);
+  assert.ok(mixed.missing_or_not_current.includes("station observations"));
+  const noRadius=await lookup([outside]);
+  assert.equal(noRadius.station_search.lookup_status,"no_in_radius");
+  const conflict=await lookup([valid,{...valid,geometry:{coordinates:[4.8,50.9]}}]);
+  assert.equal(conflict.station_search.lookup_status,"malformed_response");
+  assert.equal(conflict.station_search.conflicting_ids,1);
+  assert.equal(conflict.station_search.candidate_count,0);
+  const wrongShape=await lookup({features:[valid]});
+  assert.equal(wrongShape.station_search.lookup_status,"malformed_response");
+  assert.equal(wrongShape.station_search.candidate_count,undefined);
+}
 assert.ok(aq.last_24h.above_who_24h.includes("fine particulate matter (PM2.5)"),"21.7 > 15");
 assert.ok(!aq.key_facts.some(f=>/^This hour.*WHO/.test(f)),"hourly values are never compared with annual standards");
 // Missing and invalid concentrations are not zeros or guideline exceedances;
