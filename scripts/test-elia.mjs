@@ -120,6 +120,10 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   // imbalance: last quarter-hour, shortage, today's range and negative quarter-hours
   assert.deepEqual(out.imbalance.last_quarter_hour,{start:"15:00",start_utc:"2026-11-16T14:00:00Z",price_eur_mwh:250,system_imbalance_mw:-150,state:"shortage",quality:"NotValidated"});
   assert.equal(out.imbalance.today_so_far.negative_quarter_hours,1);assert.equal(out.imbalance.today_so_far.lowest.start,"04:15");assert.equal(out.imbalance.today_so_far.highest.eur_mwh,300);
+  assert.equal(out.imbalance.today_so_far.highest.source_quality,"NotValidated");
+  assert.equal(out.imbalance.today_so_far.highest.extreme_price,false);
+  assert.equal(out.imbalance.today_so_far.extreme_price_count,0);
+  assert.equal(out.imbalance.today_so_far.source_quality_counts.NotValidated,out.imbalance.today_so_far.quarter_hours);
   assert.match(out.key_facts.find(f=>f.startsWith("Imbalance")),/^Imbalance price for 15:00–15:15: €250\/MWh \(system short by 150 MW, Elia's quality flag: not validated\); today so far average €\d+, lowest -€40 at 04:15, highest €300 at 13:30, 1 quarter-hour below zero\.$/);
   // yesterday's mix: shares of the total, zero rows left out; CO2 says it covers 20 of 24 hours
   assert.equal(out.generation_mix_yesterday.total_gwh,85);
