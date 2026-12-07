@@ -91,6 +91,10 @@ export const CONCEPTS=[
 
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
 export const isPhotovoltaicTerm=word=>/^(?:zonnepaneel|zonnepanelen|zonnestroom|photovoltaiques?|photovoltaics?|fotovoltaisch(?:e)?|pv)$/.test(norm(word));
+// Index key for a reviewed multilingual concept. Never index the ambiguous
+// acronym PV in a non-energy record (e.g. procès-verbal).
+export const PV_CONCEPT_KEY="~pvconcept";
+export const photovoltaicEvidence=(word,topic)=>isPhotovoltaicTerm(word)&&(norm(word)!=="pv"||topic==="energy");
 const matchesMember=(member,t)=>member===t||(t.length>=5&&member.startsWith(t))||(member.length>=5&&t.startsWith(member));
 
 /** Equivalent single words for one query word (the word itself first). Short words only match exactly. Multi-word members
