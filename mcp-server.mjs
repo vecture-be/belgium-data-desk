@@ -462,7 +462,20 @@ export async function searchDatasets(reader,args){
     const normalized=" "+norm(intentQuery).replace(/[^a-z0-9]+/g," ").trim()+" ";
     for(const alias of authority.aliases||[])if(normalized.includes(" "+norm(alias).replace(/[^a-z0-9]+/g," ").trim()+" "))for(const t of tokenize(alias))authorityWords.add(t);
   }
-  const authorityMatch=t=>[...authorityWords].some(w=>t===w||(t.length>=5&&w.length>=5&&(t.startsWith(w)||w.startsWith(t))));
+  const authorityMatch=t=>[...authorityWords].some(w=>t===w||(t.length>=5&&w.length>=5&&(authority.completeTerms?t.startsWith(w):t.startsWith(w)||w.startsWith(t))));
+  // A topic pin is not evidence that every requested qualifier is covered by
+  // that particular record. Do not borrow words from other results or sources.
+  // The school directory / model intent validators explicitly checked all
+  // qualifiers; VAT and other broad rules have not.
+  const validatedIntent=authority&&(authority.need==="French Community school directory"||authority.need==="Flemish Community school directory"||authority.need==="school directories by education community"||
+    authority.need==="Flemish geological 3D model (G3Dv3.1)"||authority.need==="Flemish hydrogeological 3D model (H3Dv2.1)");
+  for(const result of results){
+    const d=pinned.find(p=>p.id===result.id);if(!d)continue;
+    const sourceWords=new Set(tokenize(d.t+" "+d.s+" "+d.p,{cap:100}));
+    const missing=validatedIntent?[]:tokens.filter((t,i)=>!authorityMatch(t)&&!groups[i].some(w=>sourceWords.has(w)));
+    if(missing.length)result.authority_qualifiers_not_established=missing;
+  }
+  const qualifierUncertain=results.some(r=>r.authority_qualifiers_not_established?.length);
   const areaWords=new Set(results[0]?.reviewed_geography?tokenize(districtIntent[1],{cap:40}):[]);
   const absent=tokens.filter((t,i)=>!areaWords.has(t)&&![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
@@ -472,12 +485,13 @@ export async function searchDatasets(reader,args){
   const exactShown=results.some(r=>tokenize(r.title,{cap:200}).join(" ")===fullTokens.join(" "));
   const completeLexical=results.some(r=>!r.matches_only&&!r.authoritative_source&&r.match_basis!=="authoritative_component");
   const matchStatus=!results.length?"no_results":rawQuery.length>200||unranked.length?"query_not_fully_ranked":exactShown?"exact_title":
-    pinned.length?"authoritative_topic_match":completeLexical?"all_ranked_terms_matched":"partial_matches_only";
+    pinned.length?(qualifierUncertain?"authoritative_topic_partial":"authoritative_topic_match"):completeLexical?"all_ranked_terms_matched":"partial_matches_only";
   return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,
+    ...(qualifierUncertain?{authority_qualifier_note:"Reviewed authority pins establish the subject, not every query qualifier. Per-record authority_qualifiers_not_established lists terms not evidenced by the source title, indexed description or reviewed rule; verify them before using that source as an answer."}:{}),
     ...(unranked.length?{query_terms_not_ranked:unranked,query_budget_note:"Only the first "+MAX_QUERY_TOKENS+" distinct searchable terms were ranked. The remaining terms are not verified; refine the query or use the explicit filters."}:{}),
     ...(rawQuery.length>200?{query_truncated:true,query_length_note:"Only the first 200 characters were accepted for this search."}:{}),
     ...(matchStatus==="partial_matches_only"?{match_note:"No shown record matched all ranked query terms. These partial lexical results are not substitutes for the requested resource."}:{}),...(intentQuery!==q?{normalized_query:intentQuery}:{}),
-    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:vatIntent?.kind==="vatregionalintent"&&results[0]?.id===VAT_ID&&results[0]?.authoritative_source?{related_tool:{...structuredHint(VAT_ID),year:2025,nace_vintage:2025}}:vatIntent?.unsupported?{reviewed_query_note:"This VAT statistics query requests multiple reference years or an unsupported classification combination. No reviewed single-edition source establishes that coverage; lexical matches are not substitutes."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:exactLocalRate?{reviewed_query_note:exactLocalRate.caveat}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
+    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:vatIntent?.kind==="vatregionalintent"&&results[0]?.id===VAT_ID&&results[0]?.authoritative_source?{related_tool:{...structuredHint(VAT_ID),year:2025,nace_vintage:2025}}:vatIntent?.unsupported?{reviewed_query_note:"This VAT statistics query requests multiple reference years or an unsupported classification combination. No reviewed single-edition source establishes that coverage; lexical matches are not substitutes."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:exactLocalRate?{reviewed_query_note:exactLocalRate.caveat}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live&&!absent.length&&!unranked.length&&!rawQuery.slice(200)&&(!pinned.length||!qualifierUncertain)?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.sourceRole?{source_role:authority.sourceRole,measure_status:"requested_rate_not_available"}:{}),...(authority.relatedSource?{related_source:authority.relatedSource}:{}),...(authority.caveat?{caveat:authority.caveat}:{}),
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
@@ -784,7 +798,8 @@ export function researchHits(r,query){
   const exactHits=(r.results||[]).filter(x=>["exact_id","exact_model_version"].includes(x.match_basis)||exact&&tokenize(x.title,{cap:200}).join(" ")===exact);
   if(exactHits.length)return exactHits;
   if(r.query_terms_not_ranked?.length||r.match_status==="query_not_fully_ranked")return [];
-  return (r.results||[]).filter(x=>!x.matches_only&&(!x.authoritative_source&&x.match_basis!=="authoritative_component"||!r.words_not_matched?.length));
+  return (r.results||[]).filter(x=>!x.matches_only&&x.match_basis!=="authoritative_component"&&
+    !x.authority_qualifiers_not_established?.length&&(!x.authoritative_source||!r.words_not_matched?.length));
 }
 
 // The fetch document is evidence about the catalogue entry, not the contents
