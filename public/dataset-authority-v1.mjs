@@ -421,27 +421,26 @@ export function populationDensityIntent(queryWords){
 export function schoolDirectoryIntent(queryWords){
   const words=new Set(queryWords.map(norm));
   const has=(...xs)=>xs.some(x=>words.has(x));
-  if(!has("school","schools","ecole","ecoles","scholen","schoolsites","schoolgebouwen","schooladressen","etablissement","etablissements","onderwijsinstellingen"))return null;
+  if(!has("school","schools","ecole","ecoles","scholen","schoolsites","schoolgebouwen","schooladressen","basisscholen","etablissement","etablissements","onderwijsinstellingen"))return null;
   if(!has("directory","directories","list","lists","liste","listes","annuaire","annuaires","lijst","lijsten","register","registry","adressen","addresses","adresses","schooladressen"))return null;
   if(has("fase","eter","universite","universites","university","universities","hogeschool","hogescholen","superieur","higher","german","deutschsprachige","ostbelgien","germanophone","duitstalige","eupen","kelmis"))return null;
   if(has("number","nombre","aantal","count","counts","statistiques","statistics","statistiek","statistieken","pupils","students","eleves","leerlingen","enrolment","enrollment","inscriptions","inschrijving","results","resultats","resultaten","inspection","inspections","budget","budgets","funding","financement","financiering","performance","rankings","ranking","classement","childcare","kinderopvang","vacancies","vacatures","jobs","emploi","subsidies","subsides","construction","building","buildings","schoolgebouwen"))return null;
   const fr=has("wallonie","wallonia","walloon","waals","waalse","francophone","franstalig","franstalige","francophones","fwb");
   const nl=has("flanders","vlaanderen","flemish","vlaams","vlaamse","nederlandstalig","nederlandstalige","neerlandophone","neerlandophones");
-  const mixed=has("brussels","brussel","bruxelles","belgium","belgie","belgique","national","nationaal","nationale");
+  // Don't silently treat arbitrary additional qualifiers as covered by a
+  // broad registry (e.g. accessibility, particular towns or named schools).
+  const generic=new Set(["school","schools","ecole","ecoles","scholen","etablissement","etablissements","onderwijsinstellingen","directory","directories","list","lists","liste","listes","annuaire","annuaires","lijst","lijsten","register","registry","adressen","addresses","adresses","schooladressen","primary","secondary","primaire","primaires","secondaire","secondaires","basisscholen","lager","secundair","secundaire","official","officiel","officielle","officiels","officielles","officieel","officiele","all","toutes","tous","alle","enseignement","education","onderwijs","schoolsites"]);
+  const geography=new Set(["wallonie","wallonia","walloon","waals","waalse","francophone","franstalig","franstalige","francophones","fwb","flanders","vlaanderen","flemish","vlaams","vlaamse","nederlandstalig","nederlandstalige","neerlandophone","neerlandophones","brussels","brussel","bruxelles","belgium","belgie","belgique","national","nationaal","nationale"]);
+  if(![...words].every(w=>generic.has(w)||geography.has(w)))return null;
   if(fr&&!nl)return "schooldirectoryfrench";
   if(nl&&!fr)return "schooldirectoryflemish";
-  if(mixed||fr&&nl)return "schooldirectorymixed";
-  // A generic school list has no implied language/community.
-  // Don't pin for arbitrary extra qualifiers (e.g. a named town or institution).
-  const generic=new Set(["school","schools","ecole","ecoles","scholen","etablissement","etablissements","onderwijsinstellingen","directory","directories","list","lists","liste","listes","annuaire","annuaires","lijst","lijsten","register","registry","adressen","addresses","adresses","schooladressen","primary","secondary","primaire","primaires","secondaire","secondaires","basisscholen","lager","secundair","secundaire","official","officiel","officielle","officiels","officielles","officieel","officiele","all","toutes","tous","alle","enseignement","education","onderwijs","schoolsites"]);
-  return [...words].every(w=>generic.has(w))?"schooldirectorymixed":null;
+  return "schooldirectorymixed";
 }
 
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
-export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords),modelIntent=regionalModelIntent(queryWords)}={}){
+export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords),modelIntent=regionalModelIntent(queryWords),schoolIntent=schoolDirectoryIntent(queryWords)}={}){
   const words=authorityWords(queryWords);
-  const school=schoolDirectoryIntent(queryWords);
-  if(school)words.push(school);
+  if(schoolIntent)words.push(schoolIntent);
   if(vatIntent)words.push("vatstatisticalintent",vatIntent.kind);
   if(modelIntent)words.push(modelIntent);
   const out=[];
