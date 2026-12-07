@@ -712,7 +712,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     ["mediane verkoopprijs appartementen Gent 2024","apartment"],["prix de vente median des appartements Gand 2024","apartment"]
   ]){
     const res=(await call("search_datasets",{query,limit:2})).structuredContent;
-    assert.equal(res.related_tool?.name,"real_estate_prices",query);
+    assert.equal(res.related_tool?.name,"real_estate_prices",query+" "+JSON.stringify(res));
     assert.equal(res.related_tool?.year,2024,query);
     assert.equal(res.related_tool?.type,type,query);
     assert.equal(res.property_observation?.status,"verified_snapshot_observation",query);
