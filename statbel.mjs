@@ -18,9 +18,12 @@ const SOURCES={
     view:"7d30d7ff-ab74-4047-b2af-2a0bff250647",page:"https://bestat.statbel.fgov.be/bestat/crosstable.xhtml?view=7d30d7ff-ab74-4047-b2af-2a0bff250647"}
 };
 const today=()=>new Date().toISOString().slice(0,10);
+const populationDistribution=year=>"https://statbel.fgov.be/sites/default/files/files/opendata/bevolking%20naar%20woonplaats%2C%20nationaliteit%20burgelijke%20staat%20%2C%20leeftijd%20en%20geslacht/TF_SOC_POP_STRUCT_"+year+".zip";
+const incomeDistribution="https://statbel.fgov.be/sites/default/files/files/opendata/arbeid/TF_PSNL_INC_TAX_MUNTY.zip";
 const provenance=(keys,extra={})=>clean({source:"Statbel (Directorate-General Statistics – Statistics Belgium)",licence:"CC BY 4.0",
   datasets:keys.map(k=>clean({title:SOURCES[k].title,page:SOURCES[k].page})),
   citation:"Statbel (DG Statistics – Statistics Belgium), "+keys.map(k=>SOURCES[k].title).join("; ")+", CC BY 4.0, retrieved "+today()+".",retrieved:today(),...extra});
+const snapshotProvenance=(keys,meta,py,iy)=>provenance(keys,{publisher:"Statbel",processed_by:"Vecture BV",processing:"Validated, aggregated and harmonised to the snapshot municipality boundaries.",read_mode:"reviewed_snapshot",tables_built:meta.built,snapshot_built:meta.built,retrieved_on:today(),retrieval_note:"The retrieval date refers to the Belgium Data Desk snapshot, not a new publisher download.",citation:"Statbel, "+keys.map(k=>SOURCES[k].title).join("; ")+", CC BY 4.0; reviewed snapshot built "+(meta.built||"on an unspecified date")+", retrieved from Belgium Data Desk "+today()+".",source_distributions:[...(keys.includes("population")?[{reference_year:py,url:populationDistribution(py),role:"selected_population_year"},{reference_year:meta.population.years[0],url:populationDistribution(meta.population.years[0]),role:"series_baseline"}]:[]),...(keys.includes("income")?[{income_year:iy,url:incomeDistribution,role:"income_series"}]:[])]});
 
 // ---------- places ----------
 const fold=s=>String(s??"").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"").replace(/[’'`]/g,"'").replace(/[^a-z0-9']+/g," ").trim();
@@ -146,7 +149,8 @@ export async function reviewedStatisticalObservation(assets,raw,year,measure){
       ...(population?{reference_date:year+"-01-01"}:{income_year:year,assessment_year:year+1,fiscal_residents_reference_date:(year+1)+"-01-01",
         definition:DEF.income}),
       boundaries:P.data.meta.boundaries||"2025 municipality boundaries",...(P.data.meta.built?{snapshot_built:P.data.meta.built}:{}),
-      source:SOURCES[topic].page,
+      source:SOURCES[topic].page,source_distribution:population?populationDistribution(year):incomeDistribution,
+      publisher:"Statbel",processed_by:"Vecture BV",read_mode:"reviewed_snapshot",
       note:"Exact unique "+topic+" row passed the statistics tool's validation checks. Historical figures use harmonized 2025 boundaries; this is snapshot evidence, not proof of coverage in a current publisher distribution."};
   }catch{return {status:"snapshot_unavailable"}}
 }
@@ -454,7 +458,7 @@ export async function belgianStatistics(client,args,{assets}={}){
     const rankBy=defaulted?.rank_by||a.rank_by;
     return clean({key_facts:[rk.results.slice(0,3).map(x=>x.rank+". "+x.municipality+" ("+x.value+")").join("; ")+" — "+rk.indicator+", "+rk.within+", "+rk.reference+".",...(rk.cutoff_ties_not_shown?[rk.cutoff_ties_not_shown+" additional municipalities share the last displayed rank."]:[]),...(rk.excluded_unavailable?[rk.excluded_unavailable+" municipalities have no usable observation for this indicator and reference period."]:[])],topic:"ranking",
       ...(defaulted?{defaulted_to:"No places were given, so this ranks municipalities in "+defaulted.within+" by "+defaulted.rank_by.replace(/_/g," ")+". Pass places for specific municipalities, provinces or regions, or rank_by for another indicator."}:{}),...rk,
-      definitions:/income/.test(rankBy)?DEF.income:DEF.population,provenance:provenance(/income/.test(rankBy)?["income"]:["population"])});
+      definitions:/income/.test(rankBy)?DEF.income:DEF.population,provenance:snapshotProvenance(/income/.test(rankBy)?["income"]:["population"],P.data.meta,year??P.data.meta.population.years[1],incomeYear??P.data.meta.income.years[1])});
   }
   const names=(Array.isArray(a.places)?a.places:a.places?[a.places]:[]).slice(0,6);
   if(!names.length)return{error:"Give places (municipalities, provinces, regions or 'Belgium'; up to 6), or rank_by to rank municipalities, or topic 'prices' or 'labour'."};
@@ -496,7 +500,7 @@ export async function belgianStatistics(client,args,{assets}={}){
   return clean({key_facts:facts.filter(Boolean),topic,population_reference_year:topic==="income"?null:py,income_reference_year:topic==="population"?null:iy,places:figs.map(show),requested_places:requestedPlaces,...(placeErrors.length?{partial_success:true,place_errors:placeErrors}:{}),
     definitions:clean({population:topic==="income"?null:DEF.population,income:topic==="population"?null:DEF.income}),
     boundaries:P.data.meta.boundaries,
-    provenance:provenance(topic==="population"?["population"]:topic==="income"?["income"]:["population","income"],{tables_built:P.data.meta.built})});
+    provenance:snapshotProvenance(topic==="population"?["population"]:topic==="income"?["income"]:["population","income"],P.data.meta,py,iy)});
 }
 
 /** Place resolution shared with other Statbel-based tools (tools/real-estate-prices.mjs): names, NIS codes, 2025 mergers. */
