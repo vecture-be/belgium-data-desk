@@ -28,6 +28,14 @@ for(const [plural,singular] of [["reports","report"],["rapports","rapport"],["ve
   assert.ok(expandWord(singular).includes(plural));
 }
 assert.ok(!expandWord("reporting").includes("report"),"reporting process is not the same as report");
+assert.ok(!expandWord("zonnepanelen").includes("solar"),"solar irradiance is not a photovoltaic installation");
+assert.ok(expandWord("zonnepanelen").includes("photovoltaic"));
+{
+ const {topicOf,catalogueTopicOf}=await import("../public/dataset-taxonomy-v1.mjs");
+ const refnis={title:"REFNIS code table — 2025",topic:"transport",curated:true,euThemes:["TRAN"]};
+ assert.equal(topicOf(refnis),"places");
+ assert.equal(catalogueTopicOf(refnis),"places");
+}
 assert.equal(tokenShard("~bevolk"),"be");assert.equal(idShard("national:x").length,2);
 // a hand-reviewed record without a licence takes the licence of a record of the same publisher that links the same dataset
 {const [cur]=inheritCuratedLicences([{id:"curated:x",curated:true,provider:"Publisher Example",license:"",officialUrl:"https://p.example/ds/a/?flg=en",distributions:[]},{id:"harvest:x",provider:"Publisher Example",license:"CC BY 4.0",licenseFamily:"open",officialUrl:"https://p.example/ds/a/"},{id:"harvest:y",license:"CC0",officialUrl:"https://p.example/ds/b/"}]);
@@ -165,6 +173,21 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
  fs.rmSync(cdir,{recursive:true,force:true});
 }
 
+// A solar radiation monitoring map is not a map of photovoltaic installations.
+{
+ const cdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pv-"));
+ try{
+  const b=buildIndex([
+   {id:"harvest:solar",title:"SUVIM station network INSPIRE (WMS)",description:"Solar ultraviolet visible irradiance monitoring network",provider:"NGI",dataKind:"map-service",topic:"energy"},
+   {id:"harvest:pv",title:"Photovoltaic installations",description:"Installed photovoltaic panels",provider:"Example",dataKind:"map-service",topic:"energy"},
+   {id:"harvest:prefix",title:"Zonnestraling en zonnepaneelonderzoek",description:"Solar radiation",provider:"Example",dataKind:"map-service",topic:"energy"}
+  ]);
+  writeIndex(path.join(cdir,"mcp"),b,{records:3,ranges:b.ranges});
+  const ce={ASSETS:{fetch:async req=>{const p=path.join(cdir,new URL(req.url).pathname);return fs.existsSync(p)?new Response(fs.readFileSync(p)):new Response("",{status:404})}}};
+  const res=(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"search_datasets",arguments:{query:"zonnepanelen",scope:"maps"}}})}),ce)).json()).result.structuredContent;
+  assert.deepEqual(res.results.map(x=>x.id),["harvest:pv"]);
+ }finally{fs.rmSync(cdir,{recursive:true,force:true})}
+}
 // The 60-candidate ceiling must be applied AFTER every requested facet.
 {
   const cdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-facet-pool-"));

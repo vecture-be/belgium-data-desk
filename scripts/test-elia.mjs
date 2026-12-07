@@ -23,7 +23,7 @@ const quarters=(from,to)=>{const o=[];for(let t=from;t<to;t+=Q)o.push(t);return 
 const isoZ=t=>new Date(t).toISOString().replace(".000Z","+00:00");
 const hourUtc=t=>new Date(t).getUTCHours()+new Date(t).getUTCMinutes()/60;
 
-function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal",partialWind=false,partialMix=false}={}){
+function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal",partialWind=false,partialMix=false,extremeImbalance=false}={}){
   const calls=[];
   const fetchImpl=async url=>{
     const u=new URL(url),parts=u.pathname.split("/").filter(Boolean),ds=parts[parts.indexOf("datasets")+1],p=Object.fromEntries(u.searchParams),records=u.pathname.endsWith("/records");
@@ -69,8 +69,8 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mod
       case"ods026": // raw per-border quarter-hours; five modern borders, two historical ones
         return out(quarters(from,to).flatMap(t=>(from<at("2021-01-01T00:00:00Z")?["France","Netherlands"]:["France","Netherlands","Germany","Luxembourg","UnitedKingdom"]).map(c=>({datetime:isoZ(t),controlarea:c,physicalflowatborder:c==="France"?-4000/96:c==="Netherlands"?8000/96:0}))));
       case"ods162":
-        return out(quarters(from,Math.min(to,at("2026-11-16T14:15:00Z"))).map(t=>({datetime:isoZ(t),qualitystatus:"NotValidated",systemimbalance:t===at("2026-11-16T14:00:00Z")?-150:20,
-          imbalanceprice:t===at("2026-11-16T03:15:00Z")?-40:t===at("2026-11-16T12:30:00Z")?300:t===at("2026-11-16T14:00:00Z")?250:100})));
+        return out(quarters(from,Math.min(to,at("2026-11-16T14:15:00Z"))).map(t=>({datetime:isoZ(t),qualitystatus:extremeImbalance&&t===at("2026-11-16T12:30:00Z")?"DataIssue":"NotValidated",systemimbalance:t===at("2026-11-16T14:00:00Z")?-150:20,
+          imbalanceprice:t===at("2026-11-16T03:15:00Z")?-40:t===at("2026-11-16T12:30:00Z")?(extremeImbalance?14400:300):t===at("2026-11-16T14:00:00Z")?250:100})));
       case"ods134":
         {const data=quarters(from,to).map((t,i)=>({datetime:isoZ(t),systemimbalance:10,imbalanceprice:i>=40&&i<45?-10:50}));
         return out(partialImbalance?[...data.slice(0,6),data[0],{...data[0],datetime:isoZ(from+1000)}]:data);}
@@ -120,6 +120,10 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   // imbalance: last quarter-hour, shortage, today's range and negative quarter-hours
   assert.deepEqual(out.imbalance.last_quarter_hour,{start:"15:00",start_utc:"2026-11-16T14:00:00Z",price_eur_mwh:250,system_imbalance_mw:-150,state:"shortage",quality:"NotValidated"});
   assert.equal(out.imbalance.today_so_far.negative_quarter_hours,1);assert.equal(out.imbalance.today_so_far.lowest.start,"04:15");assert.equal(out.imbalance.today_so_far.highest.eur_mwh,300);
+  assert.equal(out.imbalance.today_so_far.highest.source_quality,"NotValidated");
+  assert.equal(out.imbalance.today_so_far.highest.extreme_price,false);
+  assert.equal(out.imbalance.today_so_far.extreme_price_count,0);
+  assert.equal(out.imbalance.today_so_far.source_quality_counts.NotValidated,out.imbalance.today_so_far.quarter_hours);
   assert.match(out.key_facts.find(f=>f.startsWith("Imbalance")),/^Imbalance price for 15:00–15:15: €250\/MWh \(system short by 150 MW, Elia's quality flag: not validated\); today so far average €\d+, lowest -€40 at 04:15, highest €300 at 13:30, 1 quarter-hour below zero\.$/);
   // yesterday's mix: shares of the total, zero rows left out; CO2 says it covers 20 of 24 hours
   assert.equal(out.generation_mix_yesterday.total_gwh,85);
@@ -131,6 +135,18 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.equal(out.co2_intensity_yesterday.complete,false);
   assert.ok(out.key_facts.some(f=>/no day-ahead electricity market price \(EPEX SPOT\)/.test(f)),"what Elia does not publish is said");
   assert.equal(out.complete,false);assert.equal(out.provenance.licence,"CC BY 4.0");assert.match(out.provenance.citation,/^Elia Transmission Belgium SA, Elia Open Data \(ods002, /);
+}
+{ // Claude acceptance: an extreme earlier price retains its own source status.
+  const {out}=await run({},{extremeImbalance:true});
+  const s=out.imbalance.today_so_far;
+  assert.equal(s.highest.eur_mwh,14400);
+  assert.equal(s.highest.source_quality,"DataIssue");
+  assert.equal(s.highest.extreme_price,true);
+  assert.equal(s.extreme_price_count,1);
+  assert.equal(s.extreme_prices[0].start,"13:30");
+  assert.equal(s.source_quality_counts.DataIssue,1);
+  assert.equal(out.imbalance.last_quarter_hour.quality,"NotValidated");
+  assert.ok(out.key_facts.some(f=>f.includes("Extreme imbalance price: €14,400")));
 }
 { // a service that does not answer is named, and the answer is marked partial
   const {out}=await run({},{down:["ods160"]});

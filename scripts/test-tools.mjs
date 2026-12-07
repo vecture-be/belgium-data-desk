@@ -72,6 +72,24 @@ for(const tool of LIVE_TOOLS){
   report.push(tool.name+" "+client.used+"/"+tool.maxRequests+" req "+ms.toFixed(1)+" ms");
 }
 
+// External Claude acceptance regressions, against the committed official tables.
+{
+  const stat=LIVE_TOOLS.find(t=>t.name==="belgian_statistics");
+  const mixed=await stat.run(null,{places:["Melle","Brussel","Narnia"]},{assets});
+  assert.equal(mixed.partial_success,true);
+  assert.equal(mixed.places.filter(p=>p.role==="requested").length,2);
+  assert.equal(mixed.requested_places[0].requested,"Melle");
+  assert.equal(mixed.requested_places[1].nis_code,"04000");
+  assert.equal(mixed.place_errors[0].requested,"Narnia");
+  assert.match(mixed.place_errors[0].error,/Unknown place/);
+  assert.ok((await stat.run(null,{places:["Narnia"]},{assets})).error);
+  const estate=LIVE_TOOLS.find(t=>t.name==="real_estate_prices");
+  const ranked=await estate.run(null,{rank_by:"median_price",within:"Limburg",type:"apartment",limit:5},{assets});
+  assert.ok(ranked.excluded_municipalities.length>0);
+  assert.equal(ranked.excluded_municipalities.length,ranked.excluded_low_sales+ranked.excluded_unavailable);
+  assert.equal(new Set(ranked.excluded_municipalities.map(x=>x.nis_code)).size,ranked.excluded_municipalities.length);
+  assert.ok(ranked.excluded_municipalities.every(x=>x.municipality&&x.nis_code&&x.reason));
+}
 // Actual reviewed VAT snapshot, not an upstream mock. Enforce grain, published
 // total, NACE 2025 semantics, null-versus-zero and corruption rejection.
 {

@@ -111,7 +111,7 @@ const tool=defineTool({
       dataset_id:args.dataset_id,edition:args.edition,scope:args.scope,source_category_nl:m.scopes[args.scope],area,area_name_nl:meta.name_nl,area_name_fr:meta.name_fr,
       period,year_from:first,year_to:last,measure:m.measure,unit:m.unit,rows,missing_years:missing,
       ...(args.edition==="compare"?{missing_xlsx_years:missingXlsx,missing_zip_years:missingZip,comparison:{different: differences,equal:rows.filter(r=>r.status==="equal").length,xlsx_only:rows.filter(r=>r.status==="xlsx_only").length,zip_only:rows.filter(r=>r.status==="zip_only").length}}:{}),
-      provenance:{source:"Statbel, reviewed official structured distribution(s); transaction counts normalized by Vecture BV",licence:m.licence,
+      provenance:{source:"Statbel, reviewed official structured distribution(s)",publisher:"Statbel",processed_by:"Vecture BV",processing:"Transaction counts normalized from official distributions",licence:m.licence,
         version:m.version,inspected_on:m.inspected_on,review_run:m.review_run,distributions:sourceData,shard_sha256:meta.sha256},
       note:"Counts are as supplied in the selected edition; no automatic choice of authoritative edition or reconciliation to PDF-derived historical data. Do not sum annual, half-year and quarterly values together."};
   },

@@ -80,11 +80,14 @@ const STRONG_RULES=[
 export function labourRateTopic(item){
   return /\b(?:unemployment rates?|employment rates?|jobless rates?|taux (?:de |d['’])?(?:chomage|emploi)|werkloosheids(?:graad|graden|percentage|percentages)|werkgelegenheids(?:graad|graden)|arbeidsdeelnamegraad)\b/.test(norm(item.title))?"economy":null;
 }
+// REFNIS is a geographic administrative reference, not a mobility dataset.
+const refnisTopic=item=>/^(?:refnis(?:\s+(?:code|codes|code table|table|codetabel))?|(?:code|codes|table des codes|codetabel)\s+refnis)(?:\s*[-–—:]?\s*\d{4})?$/.test(norm(item.title).trim())?"places":null;
 export function catalogueTopicOf(item){
-  return labourRateTopic(item)||(!item.curated&&item.topic==="environment"&&enviOverride(item))||item.topic||topicOf(item);
+  return refnisTopic(item)||labourRateTopic(item)||(!item.curated&&item.topic==="environment"&&enviOverride(item))||item.topic||topicOf(item);
 }
 // Order of trust: explicit title measure → publisher-declared EU theme → title keywords → publisher default.
 export function topicOf(item){
+  const reference=refnisTopic(item);if(reference)return reference;
   const labour=labourRateTopic(item);if(labour)return labour;
   const title=norm([item.title,(item.themes||[]).filter(t=>!/^[A-Z]{4}$/.test(t)).join(" ")].join(" ")),provider=norm(item.provider);
   const eu=SPECIFIC_EU.filter(c=>(item.euThemes||[]).includes(c));

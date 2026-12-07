@@ -101,17 +101,19 @@ const tool=defineTool({
       rows.push({month:month(i),bankruptcies:r[2],full_time_workers:r[3],part_time_workers:r[4],estimated_salaried_employer_losses:r[5],self_employed_workers:r[5],workers_total:r[6]});
     }
     const anchors=level==="country"&&sector==="ALL"?m.anchors.filter(a=>index(a.month)>=first&&index(a.month)<=last):[];
+    const retrievedOn=new Date().toISOString().slice(0,10),snapshotAgeDays=Math.round((Date.parse(retrievedOn)-Date.parse(m.inspected_on))/86400000);
     return{key_facts:[rows.length+" monthly observation(s) in the reviewed snapshot for "+level+" "+area+", NACE "+sector+".",
       ...(rows.length===1?[rows[0].month+": "+rows[0].bankruptcies+" bankruptcies and "+rows[0].workers_total+" associated job losses (including estimated salaried-employer losses)."]:[]),
       ...(!meta?["This is a valid current municipality identifier, but no fact for it is represented in the reviewed snapshot."]:[]),
       ...(missing_months.length?[missing_months.length+" requested month(s) have no matching published fact; no zero inferred."]:[]),
-      "Statbel revises the previous three months with each monthly publication. Snapshot checked "+m.inspected_on+"."],
+      "Statbel revises the previous three months with each monthly publication. Reviewed snapshot inspected "+m.inspected_on+"; retrieved "+retrievedOn+". This is not a live publisher-file query."],
       geography_level:level,area,...(place?{current_municipality:{name_nl:place.nl,name_fr:place.fr,boundaries:placeIndex.meta.boundaries}}:{}),
       coverage_status:!meta?"valid_current_municipality_without_source_facts":rows.length?"observations_available":"no_matching_observations",
       nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,measure_definitions:DEFINITIONS,methodology:METHOD,
       ...(anchors.length?{publication_vintages:anchors}:{}),
-      provenance:{source:"Statbel monthly bankruptcy statistics, both XLSX and ZIP; aggregated by Vecture BV",licence:m.licence,version:m.version,
-        inspected_on:m.inspected_on,review_run:m.review_run,distributions:m.sources,aggregate_sha256:m.aggregate_sha256,...(meta?{area_sha256:meta.sha256}:{}),revision_policy:m.revision_policy,anchor_url:m.anchor_url},
+      provenance:{source:"Statbel monthly bankruptcy statistics, both XLSX and ZIP",publisher:"Statbel",processed_by:"Vecture BV",processing:"Aggregated and cross-checked official distributions",licence:m.licence,version:m.version,
+        citation:"Statbel, monthly evolution of bankruptcies according to NACE, https://statbel.fgov.be/en/open-data/monthly-evolution-bankruptcies-according-nace; source snapshot inspected "+m.inspected_on+".",
+        retrieved_on:retrievedOn,snapshot_age_days:Number.isFinite(snapshotAgeDays)&&snapshotAgeDays>=0?snapshotAgeDays:null,inspected_on:m.inspected_on,review_run:m.review_run,distributions:m.sources,aggregate_sha256:m.aggregate_sha256,...(meta?{area_sha256:meta.sha256}:{}),revision_policy:m.revision_policy,anchor_url:m.anchor_url},
       note:"Counts are bankruptcies, not all enterprise closures or a rate. Job-loss figures are the published associated losses, including estimated salaried-employer losses. The deprecated self_employed_workers key is an alias, not a separate component. Do not mix geographical levels or add ALL to its constituent sections. Municipality boundaries and codes are as supplied; no historic boundary harmonisation."};
   },
   examples:[

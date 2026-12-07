@@ -2,7 +2,7 @@
 // Stateless Streamable-HTTP JSON-RPC. It answers only from pre-built static shards (public/mcp/**), never fetches a user-supplied URL,
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
-import { expandWord } from "./public/dataset-synonyms-v1.mjs";
+import { expandWord, isPhotovoltaicTerm } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, populationDensityIntent, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
@@ -446,7 +446,7 @@ export async function searchDatasets(reader,args){
     (!args?.open_licence_only||!Array.isArray(facets.ol)||facets.ol[idx]===1));
   const complete=()=>{const c=new Map();groups.forEach((g,i)=>{for(const x of new Set([...own[i],...related[i]]))if(inRange(x)&&passes(x))c.set(x,(c.get(x)||0)+1)});return[...c.values()].filter(n=>n===tokens.length).length};
   // With few complete matches, relax each word to its 6-letter prefix so inflected or compound words still find records.
-  if(complete()<limit)await Promise.all(tokens.map(async(t,i)=>{const pk=prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
+  if(complete()<limit)await Promise.all(tokens.map(async(t,i)=>{const pk=isPhotovoltaicTerm(t)?null:prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
   // A rare concept ("air") says more about what the user wants than a common one ("quality"): weight each concept by inverse document
   // frequency, capped so one very rare word cannot outweigh the rest. A record with the user's own word beats one that only has a
   // translation or a broader related word. Matching every concept comes first: "panels" alone (a lab-assay record) must not beat "solar panels".

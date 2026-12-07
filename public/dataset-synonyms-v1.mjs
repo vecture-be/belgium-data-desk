@@ -51,7 +51,9 @@ export const CONCEPTS=[
   ["energy","energie","energies","electricity","elektriciteit","electricite","strom","gas","gaz","wind","fluvius","elia","consumption","verbruik","consommation"],
   ["waste","afval","dechets","recycling","recyclage","recyclage","huisvuil","containerpark","recyparc"],
   ["quality","kwaliteit","qualite"],
-  ["solar","zonne","zonnepanelen","zonnepaneel","zonnestroom","photovoltaique","photovoltaic","photovoltaics","fotovoltaisch","pv","solaire"],
+  // Solar irradiance is not evidence of installed photovoltaic panels.
+  ["solar","zonne","solaire"],
+  ["zonnepanelen","zonnepaneel","zonnestroom","photovoltaique","photovoltaic","photovoltaics","fotovoltaisch","pv"],
   ["panels","panelen","paneel","panneaux","panneau"],
   ["batteries","battery","batterij","batterijen","thuisbatterij","thuisbatterijen","thuisaccu","batterie","accu","accus","energieopslag","energieopslagsystemen"],
   ["storage","opslag","stockage","energieopslag","opslagsystemen"],
@@ -88,6 +90,7 @@ export const CONCEPTS=[
 ];
 
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
+export const isPhotovoltaicTerm=word=>/^(?:zonnepaneel|zonnepanelen|zonnestroom|photovoltaiques?|photovoltaics?|fotovoltaisch(?:e)?|pv)$/.test(norm(word));
 const matchesMember=(member,t)=>member===t||(t.length>=5&&member.startsWith(t))||(member.length>=5&&t.startsWith(member));
 
 /** Equivalent single words for one query word (the word itself first). Short words only match exactly. Multi-word members
@@ -102,8 +105,12 @@ export function expandWord(word,concepts=CONCEPTS){
     if(forms.includes(t))for(const form of forms)out.add(form);
   }
   for(const group of concepts){
-    if(!group.some(m=>!m.includes(" ")&&matchesMember(m,t)))continue;
+    if(!group.some(m=>!m.includes(" ")&&(isPhotovoltaicTerm(t)?isPhotovoltaicTerm(m)&&matchesMember(m,t):matchesMember(m,t))))continue;
     for(const m of group)if(!m.includes(" ")&&m.length>=2)out.add(m);
   }
+  // Broad solar queries may include photovoltaic applications; the reverse
+  // is deliberately not true. Preserve generic solar recall without treating
+  // irradiance as evidence of installed panels.
+  if(["solar","solaire","zonne"].includes(t))for(const m of ["photovoltaic","photovoltaics","photovoltaique","fotovoltaisch","zonnepaneel","zonnepanelen","zonnestroom","pv"])out.add(m);
   return[...out].slice(0,24);
 }

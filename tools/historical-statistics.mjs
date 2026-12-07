@@ -27,7 +27,7 @@ export default defineTool({
     return {key_facts:[out.rows.length+" published observation(s) match the request in the source-checked historical preview.",
       ...(out.rows.length===1?[out.rows[0].year+": "+out.rows[0].value+" "+out.rows[0].unit+" ("+out.rows[0].scope+(out.rows[0].area_name?", "+out.rows[0].area_name:"")+")."]:[]),
       "Selected values digitized by Vecture BV, not an official Statbel distribution; methodological breaks apply."],
-      ...out,provenance:{source:out.attribution,licence:out.licence,source_pages:out.sources,version:out.version}};
+      ...out,provenance:{source:"Statbel historical publications",publisher:"Statbel",processed_by:"Vecture BV",processing:"Source-checked digitization; not an official Statbel distribution",licence:out.licence,source_pages:out.sources,version:out.version}};
   },
   examples:[
     {args:{dataset:"inland_navigation",year_from:2006,year_to:2006,scope:"total",metric:"goods_1000_t"},note:"What was total inland freight in 2006?",replay:true},

@@ -389,8 +389,17 @@ function imbalanceStats(rows,from,to){
   const v=quarterRows(rows,from,to,x=>Date.parse(x.datetime),x=>x.imbalanceprice),expected=expectedQuarters(from,to);
   if(!v.length)return null;
   const prices=v.map(x=>x.imbalanceprice),lo=v.reduce((a,b)=>b.imbalanceprice<a.imbalanceprice?b:a),hi=v.reduce((a,b)=>b.imbalanceprice>a.imbalanceprice?b:a);
-  return{quarter_hours:v.length,expected_quarter_hours:expected,complete:v.length===expected,average_eur_mwh:round(prices.reduce((a,b)=>a+b,0)/v.length,1),lowest:{eur_mwh:round(lo.imbalanceprice,1),start:localHM(Date.parse(lo.datetime))},
-    highest:{eur_mwh:round(hi.imbalanceprice,1),start:localHM(Date.parse(hi.datetime))},negative_quarter_hours:v.filter(x=>x.imbalanceprice<0).length};
+  // An extreme settlement price can be genuine. Preserve source values and
+  // report a transparent diagnostic threshold separately from Elia's status.
+  const extremeThreshold=1000;
+  const point=x=>({eur_mwh:round(x.imbalanceprice,1),start:localHM(Date.parse(x.datetime)),start_utc:iso(Date.parse(x.datetime)),source_quality:x.qualitystatus??null,extreme_price:Math.abs(x.imbalanceprice)>=extremeThreshold});
+  const extreme=v.filter(x=>Math.abs(x.imbalanceprice)>=extremeThreshold);
+  const qualityCounts=Object.create(null);
+  for(const x of v){const k=x.qualitystatus??"not_supplied";qualityCounts[k]=(qualityCounts[k]||0)+1}
+  return{quarter_hours:v.length,expected_quarter_hours:expected,complete:v.length===expected,average_eur_mwh:round(prices.reduce((a,b)=>a+b,0)/v.length,1),lowest:point(lo),
+    highest:point(hi),negative_quarter_hours:v.filter(x=>x.imbalanceprice<0).length,source_quality_counts:qualityCounts,
+    extreme_price_threshold_abs_eur_mwh:extremeThreshold,extreme_price_count:extreme.length,
+    ...(extreme.length?{extreme_prices:extreme.map(point),quality_note:"Extreme price is a diagnostic flag, not proof of error. Published values are retained in the unfiltered average; check Elia's source quality flag."}:{})};
 }
 const eur=v=>(v<0?"-€":"€")+nf(Math.abs(v));
 function mixFact(label,mix){
@@ -488,6 +497,7 @@ async function todayAnswer(client,today,now){
         "Elia's quality flag: "+String(last.qualitystatus||"none").replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase()+"); today so far average "+eur(st.average_eur_mwh)+", lowest "+eur(st.lowest.eur_mwh)+" at "+st.lowest.start+", highest "+
         eur(st.highest.eur_mwh)+" at "+st.highest.start+(st.negative_quarter_hours?", "+st.negative_quarter_hours+(st.negative_quarter_hours===1?" quarter-hour":" quarter-hours")+" below zero":"")+
         (st.complete?"":" (only "+st.quarter_hours+" of "+st.expected_quarter_hours+" completed quarter-hours available)")+".");
+      if(st.extreme_price_count){const extreme=st.extreme_prices.reduce((a,b)=>Math.abs(b.eur_mwh)>Math.abs(a.eur_mwh)?b:a);facts.push("Extreme imbalance price: "+eur(extreme.eur_mwh)+"/MWh at "+extreme.start+" ("+(extreme.source_quality??"source quality not supplied")+"), "+st.extreme_price_count+" quarter-hour(s) at or above the absolute diagnostic threshold of "+eur(st.extreme_price_threshold_abs_eur_mwh)+"/MWh. Extreme prices are not automatically errors; the average retains the published values.");}
     }
   }
   if(mix.by_fuel){out.generation_mix_yesterday={date:yesterday,...mix};facts.push(mixFact("yesterday ("+shortDay(yesterday)+")",mix))}
