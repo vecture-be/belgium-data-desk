@@ -42,6 +42,28 @@ assert.match(leuven.provenance.citation,/^Statbel \(DG Statistics – Statistics
 // pre-merger names, both languages, NIS codes, dedup, the City vs the Region of Brussels, province vs namesake municipality
 const m=await S({places:["Melle"],topic:"population",with_context:false});assert.equal(m.places[0].nis_code,"44088");assert.match(m.places[0].note,/Melle merged into this municipality on 1 January 2025/);
 assert.equal((await S({places:["Liège","Luik","62063"],topic:"population",with_context:false})).places.length,1);
+{
+  const aliases=await S({places:["Liège","Luik","62063"],topic:"population",with_context:false});
+  assert.deepEqual(aliases.requested_places.map(r=>[r.requested,r.nis_code,r.result_index,r.deduplicated]),[["Liège","62063",0,false],["Luik","62063",0,true],["62063","62063",0,true]]);
+  assert.equal(aliases.places[0].role,"requested");
+  assert.match(aliases.key_facts.join(" "),/shown only once/);
+  const former=await S({places:["Merelbeke-Melle","Melle","Merelbeke"],topic:"population",year:2024});
+  assert.deepEqual(former.requested_places.map(r=>r.requested),["Merelbeke-Melle","Melle","Merelbeke"]);
+  assert.ok(former.requested_places.every(r=>r.nis_code==="44088"&&r.result_index===0));
+  assert.equal(former.requested_places[1].merged_from,"Melle");
+  assert.equal(former.requested_places[2].merged_from,"Merelbeke");
+  assert.equal(former.requested_places[1].merger_date,"2025-01-01");
+  assert.equal(former.places[0].pop.population,37210);
+  assert.deepEqual(former.places.map(r=>r.role),["requested","context","context","context"]);
+  assert.match(former.key_facts.join(" "),/separate historical constituent figures are not returned/);
+  const noContext=await S({places:["Melle","Merelbeke"],topic:"population",year:2024,with_context:false});
+  assert.equal(noContext.places.length,1);
+  assert.equal(noContext.requested_places.length,2);
+  const distinct=await S({places:["Brussels","City of Brussels"],topic:"population"});
+  assert.deepEqual(distinct.requested_places.map(r=>[r.nis_code,r.result_index,r.deduplicated]),[["04000",0,false],["21004",1,false]]);
+  assert.deepEqual(distinct.places.map(r=>r.role),["requested","requested"]);
+  assert.deepEqual((await S({places:["Belgium"],topic:"population"})).requested_places.map(r=>r.nis_code),["01000"]);
+}
 assert.equal((await S({places:["Brussels"],topic:"population",with_context:false})).places[0].type,"region");
 assert.equal((await S({places:["City of Brussels"],topic:"population",with_context:false})).places[0].nis_code,"21004");
 const lim=await S({places:["Limburg"],topic:"population",with_context:false});assert.equal(lim.places[0].type,"province");assert.match(lim.places[0].note,/NIS 63046/);
