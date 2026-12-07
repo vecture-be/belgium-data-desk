@@ -78,6 +78,7 @@ async function rank(P,assets,{within="Belgium",type="house",order="highest",limi
   const rows=candidates.filter(x=>x.f.observation_status==="published"&&x.f.sales>=min_sales);
   const low=candidates.filter(x=>x.f.observation_status==="published"&&x.f.sales<min_sales).length;
   const unavailable=nis.length-rows.length-low;
+  const excludedMunicipalities=candidates.filter(x=>x.f.observation_status!=="published"||x.f.sales<min_sales).map(x=>({municipality:label(P,{type:"municipality",key:x.k}),nis_code:x.k,reason:x.f.observation_status==="published"?"below_min_reported_sales":"no_usable_published_price",observation_status:x.f.observation_status,sales:x.f.sales??null})).sort((a,b)=>a.nis_code.localeCompare(b.nis_code));
   rows.sort((a,b)=>(order==="lowest"?a.f.median_eur-b.f.median_eur:b.f.median_eur-a.f.median_eur)||a.k.localeCompare(b.k));
   const skipped=nis.length-rows.length,y=year;
   const cap=Math.min(25,Math.max(1,limit)),ranks=[];
@@ -87,7 +88,7 @@ async function rank(P,assets,{within="Belgium",type="house",order="highest",limi
   const firstTies=rows.length?rows.filter(x=>x.f.median_eur===rows[0].f.median_eur).length:0;
   return{within:label(P,area),type:TYPE_LABEL[type],year:y,order:order==="lowest"?"lowest first":"highest first",municipalities_compared:rows.length,
     ranking_method:"Equal medians share a competition rank; ties are ordered by NIS code for display only.",min_reported_sales:min_sales,first_rank_ties:firstTies,cutoff_ties_not_shown:cutoffTies,
-    ...(skipped?{left_out:skipped+" municipalities in "+y+": "+low+" with published prices but below "+min_sales+" reported sales; "+unavailable+" without usable published price evidence",excluded_low_sales:low,excluded_unavailable:unavailable}:{}),ranking:top};
+    ...(skipped?{left_out:skipped+" municipalities in "+y+": "+low+" with published prices but below "+min_sales+" reported sales; "+unavailable+" without usable published price evidence",excluded_low_sales:low,excluded_unavailable:unavailable,excluded_municipalities:excludedMunicipalities}:{}),ranking:top};
 }
 
 export async function realEstatePrices(client,args={},{assets}={}){
