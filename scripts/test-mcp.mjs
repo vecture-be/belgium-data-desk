@@ -434,7 +434,7 @@ const cs=JSON.parse((await rpc("tools/call",{name:"search",arguments:{query:"bev
 assert.ok(cs.results.length>=1&&cs.results.every(r=>r.id&&r.title&&r.url));
 const cf=JSON.parse((await rpc("tools/call",{name:"fetch",arguments:{id:cs.results[0].id}})).body.result.content[0].text);
 assert.equal(cf.id,cs.results[0].id);assert.match(cf.text,/Publisher: Statbel/);assert.ok(cf.metadata.licence_family);
-assert.equal(cf.metadata.publisher_url,g.landing_page);assert.equal(cf.metadata.catalogue_url,g.web_url);assert.equal(cf.metadata.url_role,"publisher_landing_page");
+assert.equal(cf.metadata.publisher_url,g.landing_page);assert.equal(cf.metadata.catalogue_url,g.web_url);assert.equal(cf.metadata.url_role,g.landing_page?"publisher_landing_page":"catalogue_metadata");
 assert.equal((await rpc("tools/call",{name:"fetch",arguments:{id:"nope"}})).body.result.isError,true);
 assert.deepEqual(Object.keys(cs).sort(),["results"]);
 assert.ok(cs.results.every(r=>Object.keys(r).sort().join(",")==="id,title,url"));
@@ -616,6 +616,8 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
       assert.match(citation.text,/CSV\/TSV preview available: no/);
       assert.match(citation.text,/linked report\/file itself was not read by fetch/);
       assert.equal(citation.metadata.kind,"publication");
+      assert.equal(citation.metadata.url_role,"publisher_landing_page");
+      assert.equal(citation.metadata.publisher_url,citation.url);
       assert.equal(citation.metadata.licence_family,"unknown");
       const detail=(await req("get_dataset",{id:report.id})).structuredContent;
       assert.equal(detail.kind,"publication");
