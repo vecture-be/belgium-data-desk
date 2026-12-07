@@ -283,6 +283,17 @@ console.log(JSON.stringify({ok:true,"full-check":"stream/row-set/headers/history
   const current=buildCards([rec],new Map([[w.url,fresh]]),new Map([[w.url,legacy]])).get(rec.id);
   assert.equal(current.validation.status,"validated");
   assert.equal(current.file.rows,2);assert.equal(current.schema.changed_since,undefined);
+  // A verified old profile must not resurrect a currently held distribution.
+  const alternative="https://example.org/verified-alternative.csv",profiles=new Map([[w.url,fresh],[alternative,{...fresh,url:alternative}]]);
+  for(const flags of [{fm:1},{fu:1},{format_warning:"observed mismatch"},{a:"service"}]){
+    const held={...rec,distributions:[{url:w.url,format:"CSV",...flags}]};
+    assert.equal(buildCards([held],profiles,new Map()).has(rec.id),false);
+    const fallback={...held,distributions:[...held.distributions,{url:alternative,format:"CSV"}]};
+    assert.equal(buildCards([fallback],profiles,new Map()).get(rec.id).file.url,alternative);
+  }
+  const rejected={...fresh,error:"non-delimited payload: JSON document"};
+  assert.equal(buildCards([rec],new Map([[w.url,rejected]]),new Map()).has(rec.id),false);
+
   const prefix={...fresh,profile:profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length+100})};
   assert.equal(mergeFull(new Map([[w.url,prefix]]),new Map([[w.url,legacy]])).get(w.url),prefix);
   const malformed={url:w.url,error:"malformed delimited records: 1 invalid records; no exact profile",checkedAt:fresh.checkedAt};
