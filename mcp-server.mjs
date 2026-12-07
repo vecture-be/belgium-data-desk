@@ -222,13 +222,24 @@ const isOpen=doc=>!doc.lc&&(doc.lf==="open"||doc.lf==="open-sharealike");
 const NOT_DECLARED="not declared by the publisher";
 const structuredHint=id=>id===VAT_ID?{name:"vat_enterprise_statistics",why:"Reviewed annual 2025 VAT counts and movements by head-office region and NACE-BEL 2025 section only. Not municipal, employer-class, legal-form, historical or NACE 2008 statistics."}:id===BANKRUPTCY_ID?{name:"bankruptcy_statistics",why:"Reviewed monthly bankruptcy and worker-loss counts (not rates) are directly queryable by REFNIS geography and NACE section; use get_dataset for source coverage and revision evidence."}:STRUCTURED_IDS.includes(id)?{name:"query_structured_dataset",why:"Reviewed historical transaction counts are directly queryable by explicit XLSX/ZIP edition. Use get_dataset for observed coverage and source comparison."}:null;
 const COVERAGE_BASIS={start_only:"Publisher start boundary only; end unknown, not evidence of later observations.",end_only:"Publisher end boundary only; start unknown, not evidence of earlier observations.",ongoing_description:"Explicit ongoing series in the reviewed description; year bounds are not proof that each year has published observations."};
-const summary=d=>({id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,...(d.qw?{data_quality_warning:d.qw}:{}),
+const summary=(d,year=null)=>({id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,...(d.qw?{data_quality_warning:d.qw}:{}),
   ...(d.ld?{latest_data:d.ld}:{}),...(d.dg?{disagreements:d.dg,disagreements_note:"Data checks to review: "+d.dg+(d.dg>1?" points":" point")+"; get_dataset lists them."}:{}),
-  ...(d.y?{covers_years:d.y,...(d.ym?{covers_years_from:"read from the file"}:{}),...(d.yb?{coverage_basis:d.yb,coverage_note:COVERAGE_BASIS[d.yb]}:{})}:{}),...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Reporting-year bounds from a whole-file profile; not a guarantee of observations for every intervening year."}:{}),...(d.oy?{reviewed_distribution_years:d.oy,reviewed_coverage_note:"Observed year bounds per reviewed edition; not a guarantee of every category, area or period. The publisher-declared period is retained separately."}:{}),...(d.lg?{languages:d.lg}:{}),...(d.ar?{access_rights:d.ar}:{}),
+  ...(d.y?{covers_years:d.y,...(d.ym?{covers_years_from:"read from the file"}:{}),...(d.yb?{coverage_basis:d.yb,coverage_note:COVERAGE_BASIS[d.yb]}:{})}:{}),...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Reporting-year bounds from a whole-file profile; not a guarantee of observations for every intervening year."}:{}),...(d.fyv?{observed_year_labels:d.fyv,observed_year_note:"Labels in the selected whole-file reporting column, not proof of complete observations."}:{}),...(year?{requested_year_evidence:yearCoverageEvidence(d,year)}:{}),...(d.oy?{reviewed_distribution_years:d.oy,reviewed_coverage_note:"Observed year bounds per reviewed edition; not a guarantee of every category, area or period. The publisher-declared period is retained separately."}:{}),...(d.lg?{languages:d.lg}:{}),...(d.ar?{access_rights:d.ar}:{}),
   ...(structuredHint(d.id)?{structured_query:structuredHint(d.id)}:{}),hand_reviewed:!!d.c,landing_page:d.w||null,snippet:d.s||""});
 /** Search filters on the period a record covers and its language. Records that declare neither are left out when the filter is set. */
 const yearInRange=(range,year)=>Array.isArray(range)&&range[0]<=year&&year<=range[1];
-export const coversYear=(d,year)=>!year||yearInRange(d?.y,year)||yearInRange(d?.fy,year)||Object.values(d?.oy||{}).some(r=>yearInRange(r,year));
+export function yearCoverageEvidence(d,year){
+  if(!year)return null;
+  const labels=Array.isArray(d?.fyv)?d.fyv:null;
+  const declared=!d?.ym&&yearInRange(d?.y,year);
+  const observed=labels?.includes(year)||false;
+  const reviewed=Object.values(d?.oy||{}).some(r=>yearInRange(r,year));
+  const bounds=!labels&&(yearInRange(d?.fy,year)||d?.ym&&yearInRange(d?.y,year));
+  return {requested_year:year,status:observed?"observed_label":reviewed?"reviewed_edition_bounds":declared?"declared_period":bounds?"profile_bounds_only":"not_established",
+    ...(labels&&!observed?{selected_file_label_not_observed:true}:{}),
+    note:"A reporting-year label or period bound does not establish a nonmissing value for a requested geography, measure or category."};
+}
+export const coversYear=(d,year)=>!year||yearCoverageEvidence(d,year).status!=="not_established";
 export const inLanguage=(d,lang)=>!lang||(d?.lg||[]).includes(lang);
 
 async function postings(reader,token,shards){
@@ -238,11 +249,11 @@ async function postings(reader,token,shards){
 }
 
 // Members of one numbered series (e.g. 1,600 near-identical map layers) collapse to the best-scoring member plus a count.
-function collapseCollections(scored){
+function collapseCollections(scored,year=null){
   const out=[],seen=new Map();
   for(const x of scored){
     if(x.d.sid&&seen.has(x.d.sid)){seen.get(x.d.sid).more_in_collection=(seen.get(x.d.sid).more_in_collection||0)+1;continue}
-    const s={...summary(x.d),...(x.partial?{matches_only:x.partial}:{})};if(x.d.sid)seen.set(x.d.sid,s);out.push(s);
+    const s={...summary(x.d,year),...(x.partial?{matches_only:x.partial}:{})};if(x.d.sid)seen.set(x.d.sid,s);out.push(s);
   }
   return out;
 }
@@ -305,7 +316,7 @@ export async function searchDatasets(reader,args){
     if(rec.error)return{query:q,scope,candidates_considered:0,results:[],lookup_note:rec.error,note:TRUST_NOTE};
     const d=rec.d,reasons=filterReasons(d);
     if(scope!=="all"&&scope!==(SCOPE_OF_KIND[d.k]||"datasets"))reasons.push("outside requested scope");
-    return{query:q,scope,candidates_considered:1,results:reasons.length?[]:[{...summary(d),match_basis:modelVersion?"exact_model_version":"exact_id"}],
+    return{query:q,scope,candidates_considered:1,results:reasons.length?[]:[{...summary(d,year),match_basis:modelVersion?"exact_model_version":"exact_id"}],
       ...(!reasons.length&&dataScope&&structuredHint(d.id)?{related_tool:structuredHint(d.id)}:{}),
       ...(reasons.length?{excluded_exact_record:{id:d.id,title:d.t,reasons},lookup_note:"The identifier exists but was excluded by your filters."}:{}),note:TRUST_NOTE};
   }
@@ -324,7 +335,7 @@ export async function searchDatasets(reader,args){
         return{query:q,scope,candidates_considered:1,
           related_tool:{...structuredHint(id),dataset_id:id,area:area.area,scope:category,year_from,year_to,...(period?{period}:{}),...(edition?{edition}:{}),
             why:"The reviewed historical arrondissement archive supports transaction counts for this category and requested year range. "+(!edition?"Choose XLSX, ZIP or compare explicitly. ":"")+(!period?"Choose an annual, half-year or quarterly period explicitly. ":"")+"Individual observations may be missing. Houses means ordinary houses in the historical classification, not all dwellings. Statbel flags figures from 2015 as provisional."},
-          results:[{...summary(rec.d),match_basis:"reviewed_district_count_intent",reviewed_geography:geography}],
+          results:[{...summary(rec.d,year),match_basis:"reviewed_district_count_intent",reviewed_geography:geography}],
           note:TRUST_NOTE};
       }
     }
@@ -349,7 +360,7 @@ export async function searchDatasets(reader,args){
   const facets=year||lang||args?.topic||args?.open_licence_only?await reader.json("/mcp/f.json"):null;
   const LANG_BIT={nl:1,fr:2,en:4,de:8};
   // Legacy indexes without the new arrays retain document-level validation.
-  const passes=idx=>!facets||(coversYear({y:facets.y?.[idx],fy:facets.fy?.[idx],oy:facets.oy?.[idx]},year)&&
+  const passes=idx=>!facets||(coversYear({y:facets.y?.[idx],fy:facets.fy?.[idx],fyv:facets.fyv?.[idx],ym:facets.ym?.[idx],oy:facets.oy?.[idx]},year)&&
     (!lang||((facets.lg?.[idx]||0)&LANG_BIT[lang]))&&
     (!args?.topic||!Array.isArray(facets.tp)||facets.tp[idx]===facets.tc?.[args.topic])&&
     (!args?.open_licence_only||!Array.isArray(facets.ol)||facets.ol[idx]===1));
@@ -422,7 +433,7 @@ export async function searchDatasets(reader,args){
   const exactPinned=pinned.some(d=>tokenize(d.t,{cap:40}).join(" ")===normalizedTitle);
   const exactRecord=scored.some(s=>s.exactTitle);
   if(exactRecord&&!exactPinned&&!vatIntent){pinned.length=0;excluded.length=0}
-  const results=[...pinned.map(d=>({...summary(d),...(authority.sourceRole?{source_role:authority.sourceRole,match_basis:"authoritative_component"}:{authoritative_source:true,match_basis:"authoritative_curated"})})),...collapseCollections(scored)].slice(0,limit);
+  const results=[...pinned.map(d=>({...summary(d,year),...(authority.sourceRole?{source_role:authority.sourceRole,match_basis:"authoritative_component"}:{authoritative_source:true,match_basis:"authoritative_curated"})})),...collapseCollections(scored,year)].slice(0,limit);
   // No callable tool provides localised municipal unemployment rates. Do not
   // send this specific intent to a national/regional LFS endpoint.
   const densityIntent=populationDensityIntent(tokenize(intentQuery,{cap:40}));
@@ -622,7 +633,7 @@ export async function getDataset(reader,args){
     updated:d.u||null,...cycle,
     ...(gaps.length?{not_declared_by_publisher:{fields:gaps,source_page:source,note:"These are gaps in the publisher's own catalogue record, not faults in this tool. The source page may give them."}}:{}),
     ...(profile?{data_profile:profile}:{}),
-    ...about,...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Whole-file reporting-year bounds, separate from the publisher-declared boundary."}:{}),...(x.pinf?{publisher_inferred:"The catalogue record names no publisher; this one is inferred from the record's "+({kbo:"owner enterprise number",mail:"contact address",domain:"contact e-mail domain",host:"website or file host",slug:"dataset id on the publisher's own portal"}[x.pinf]||x.pinf)+"."}:{}),
+    ...about,...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Whole-file reporting-year bounds, separate from the publisher-declared boundary."}:{}),...(card?.coverage?.observed_years?{observed_year_evidence:{...card.coverage.observed_years,distribution:card.file?.url,profiled_at:card.profiled_at}}:{}),...(x.pinf?{publisher_inferred:"The catalogue record names no publisher; this one is inferred from the record's "+({kbo:"owner enterprise number",mail:"contact address",domain:"contact e-mail domain",host:"website or file host",slug:"dataset id on the publisher's own portal"}[x.pinf]||x.pinf)+"."}:{}),
     geography:x.g||null,landing_page:x.url||null,contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
     ...(analysis?{analysis}:{}),
     ...(auth?{authoritative_source:{need:auth.need,why:auth.why,...(auth.caveat?{caveat:auth.caveat}:{})}}:{}),
@@ -838,7 +849,8 @@ export function researchDocument(g){
     g.first_published?"First published: "+g.first_published:"",
     g.updated?"Catalogue last updated (not file change date): "+g.updated:"",
     period?"Reference period: "+(period.from||"unknown")+" to "+(period.to||"unknown")+" ("+period.source+"). "+(period.coverage_note||""):"",
-    g.file_observed_years?"Whole-file observed reporting-year bounds: "+g.file_observed_years.join("–"):"", 
+    g.file_observed_years?"Whole-file observed reporting-year bounds: "+g.file_observed_years.join("–"):"",
+    g.observed_year_evidence?"Observed reporting-year labels: "+g.observed_year_evidence.years.join(", ")+"; "+g.observed_year_evidence.note:"", 
     g.languages?.length?"Declared languages: "+g.languages.join(", "):"",
     g.geography?"Geography: "+g.geography:"",
     g.access_rights?"Access conditions: "+g.access_rights.value+". "+(g.access_rights.note||""):"",
