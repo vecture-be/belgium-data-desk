@@ -116,21 +116,30 @@ function uniqueValid(rows,fields,valid){
 }
 // Validate the exact joint place/year observation using the same row
 // checks as belgian_statistics, not independent geography and year bounds.
-export async function reviewedPopulationObservation(assets,raw,year){
+export function reviewedPopulationObservation(assets,raw,year){
+  return reviewedStatisticalObservation(assets,raw,year,"registered_population_total");
+}
+export async function reviewedStatisticalObservation(assets,raw,year,measure){
+  const population=measure==="registered_population_total";
+  if(!population&&!["fiscal_income","average_net_taxable_income_per_inhabitant","average_net_taxable_income_per_declaration"].includes(measure))return {status:"measure_not_supported"};
+  const topic=population?"population":"income";
   try{
     const P=await places(assets);if(!P)return {status:"snapshot_unavailable"};
     const r=resolvePlace(P,raw);if(r.error)return {status:"place_not_established"};
     const place={requested:raw,place:label(P,r),type:r.type,nis_code:r.type==="country"?"01000":r.key,...(r.note?{note:r.note}:{}),...(r.merged_from?{merged_from:r.merged_from}:{})};
-    const range=P.data.meta.population?.years;
+    const range=P.data.meta[topic]?.years;
     if(!Array.isArray(range)||!Number.isInteger(year)||year<range[0]||year>range[1])return {status:"year_not_established",place};
     const s=await series(P,assets,r);
     if(!s)return {status:"snapshot_unavailable",place};
-    const observation=uniqueValid(s.pop,POP,validPop).find(x=>x.year===year);
+    const observation=uniqueValid(population?s.pop:s.income,population?POP:INC,population?validPop:validIncome).find(x=>x.year===year);
     if(!observation)return {status:"observation_not_established",place};
-    return {status:"verified_snapshot_observation",place,reference_date:year+"-01-01",measure:"registered_population_total",
+    if(measure==="average_net_taxable_income_per_declaration"&&!observation.declarations)return {status:"measure_not_established",place};
+    return {status:"verified_snapshot_observation",place,measure,
+      ...(population?{reference_date:year+"-01-01"}:{income_year:year,assessment_year:year+1,fiscal_residents_reference_date:(year+1)+"-01-01",
+        definition:DEF.income}),
       boundaries:P.data.meta.boundaries||"2025 municipality boundaries",...(P.data.meta.built?{snapshot_built:P.data.meta.built}:{}),
-      source:SOURCES.population.page,
-      note:"Exact unique population row passed the statistics tool's reconciliation checks. Historical figures use harmonized 2025 boundaries; this is snapshot evidence, not proof of coverage in a current publisher distribution."};
+      source:SOURCES[topic].page,
+      note:"Exact unique "+topic+" row passed the statistics tool's validation checks. Historical figures use harmonized 2025 boundaries; this is snapshot evidence, not proof of coverage in a current publisher distribution."};
   }catch{return {status:"snapshot_unavailable"}}
 }
 function popFacts(rows,year,baseline){
