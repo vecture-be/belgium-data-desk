@@ -1094,6 +1094,20 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(comparePreviewCard(cached,file,3,false,new Map(),new Map([["peildatum","2026-10"]])),null,"equal counts and period do not prove a change");
   assert.equal(comparePreviewCard(cached,file,1,true,new Map(),new Map([["peildatum","2026-10"]])),null,"partial row count is not comparable");
   assert.equal(comparePreviewCard(cached,{u:"https://example.be/other.csv"},2,false,new Map(),new Map([["peildatum","2026-11"]])),null,"different distributions are not comparable");
+  const earlier=new Map([["peildatum","2026-09-01"]]);
+  assert.equal(comparePreviewCard(cached,file,3,true,earlier,new Map()),null,"bounded preview cannot establish a lost period");
+  assert.deepEqual(comparePreviewCard(cached,file,3,false,earlier,new Map()).differences,[{field:"latest_reporting_date",column:"peildatum",cached:"2026-10-01",live:"2026-09-01",live_scope:"whole file"}]);
+  assert.equal(comparePreviewCard({...cached,file:{...cached.file,rows_exact:false}},file,3,false,earlier,new Map()),null,"bounded cached profile cannot establish a lost period");
+  assert.deepEqual(comparePreviewCard(cached,file,3,false,new Map(),new Map([["peildatum","2026-09"]])).differences,[{field:"latest_reporting_month",column:"peildatum",cached:"2026-10",live:"2026-09",live_scope:"whole file"}]);
+  const yearly={...cached,coverage:{time:{column:"jaar",from:"2020",to:"2025"}}};
+  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":yearly}));
+  const yearPreview=await validPreview("jaar;value\n2020;1\n2023;2\n2024;3\n");
+  assert.equal(yearPreview.whole_file_read,true);
+  assert.deepEqual(yearPreview.card_comparison.differences,[{field:"latest_reporting_year",column:"jaar",cached:"2025",live:"2024",live_scope:"whole file"}]);
+  assert.equal(comparePreviewCard(yearly,file,3,true,new Map(),new Map(),new Map([["jaar","2024"]])),null);
+  assert.equal(comparePreviewCard(yearly,file,3,true,new Map(),new Map(),new Map([["jaar","2026"]])).differences[0].live,"2026");
+  assert.equal(comparePreviewCard(yearly,file,3,false,new Map(),new Map(),new Map([["jaar","2025"]])),null);
+
 
 }
 
