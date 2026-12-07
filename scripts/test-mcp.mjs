@@ -608,7 +608,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
   writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[FASE_ID]:pb.ids.get(FASE_ID),...Object.fromEntries(schoolAssets.map(x=>[x.id,pb.ids.get(x.id)])),"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-pop-sector-2025-new":pb.ids.get("curated:statbel-pop-sector-2025-new"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
   fs.mkdirSync(path.join(pdir,"statbel"),{recursive:true});
-  fs.writeFileSync(path.join(pdir,"statbel","places-v1.json"),JSON.stringify({meta:{mergers_2025:{},population:{years:[2019,2026]},boundaries:"2025 municipalities",built:"fixture"},places:{
+  fs.writeFileSync(path.join(pdir,"statbel","places-v1.json"),JSON.stringify({meta:{mergers_2025:{},population:{years:[2019,2026]},income:{years:[2005,2024]},boundaries:"2025 municipalities",built:"fixture"},places:{
     "44021":{nl:"Gent",fr:"Gand",pop:270000,prov:"40000",prov_nl:"Oost-Vlaanderen",prov_fr:"Flandre orientale",region:"02000",region_nl:"Vlaams Gewest",region_fr:"Région flamande"},
     "21004":{nl:"Brussel",fr:"Bruxelles",pop:198000,prov:"04000",region:"04000",region_nl:"Brussels Hoofdstedelijk Gewest",region_fr:"Région de Bruxelles-Capitale"}
   }}));
@@ -618,6 +618,13 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     [2025,120,59,61,24,72,24,5,10],
     [2025,120,59,61,24,72,24,5,10],
     [2026,130,60,60,26,78,26,5,10]
+  ],income:[
+    [2019,0,100,100000,1000],
+    [2020,50,100,1000000,200000],
+    [2021,50,100,1000000,200000],
+    [2021,50,100,1000000,200000],
+    [2022,150,100,1000000,200000],
+    [2023,55,110,2200000,400000]
   ]}}));
   const call=mcpCall(dirEnv(pdir));
   // Genuine broad population intent retains the live shortcut.
@@ -661,6 +668,42 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(exactYear.related_tool?.verified_observation?.reference_date,"2024-01-01");
   const conflicting=(await call("search_datasets",{query:"population Gent 2024",covers_year:2023})).structuredContent;
   assert.match(conflicting.error,/conflicts/);
+  const fiscalCases=[
+    ["fiscal income Gent 2023","fiscal_income"],
+    ["average net taxable income per inhabitant Gent 2023","average_net_taxable_income_per_inhabitant"],
+    ["average net taxable income per declaration Gent 2023","average_net_taxable_income_per_declaration"],
+    ["gemiddeld netto belastbaar inkomen per inwoner Gent 2023","average_net_taxable_income_per_inhabitant"],
+    ["revenu moyen net imposable par habitant Gand 2023","average_net_taxable_income_per_inhabitant"]
+  ];
+  for(const [query,measure] of fiscalCases){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(res.related_tool?.name,"belgian_statistics",query);
+    assert.equal(res.related_tool?.income_year,2023,query);
+    assert.equal(res.related_tool?.verified_observation?.measure,measure,query);
+    assert.equal(res.income_observation.assessment_year,2024,query);
+    assert.equal(res.income_observation.fiscal_residents_reference_date,"2024-01-01",query);
+  }
+  for(const [query,status] of [
+    ["fiscal income Gent 2021","observation_not_established"],
+    ["fiscal income Gent 2022","observation_not_established"],
+    ["fiscal income Gent 2024","observation_not_established"],
+    ["fiscal income Gent 2025","year_not_established"],
+    ["fiscal income Mars 2023","place_not_established"],
+    ["average net taxable income per declaration Gent 2019","measure_not_established"]
+  ]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(res.income_observation?.status,status,query);
+    assert.equal(res.related_tool,undefined,query);
+  }
+  for(const query of ["median income Gent 2023","median taxable income Gent 2023","disposable income Gent 2023","gross salary Gent 2023"]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.notEqual(res.related_tool?.name,"belgian_statistics",query);
+  }
+  const fiscalExplicit=(await call("search_datasets",{query:"fiscal income Gent",covers_year:2023})).structuredContent;
+  assert.equal(fiscalExplicit.related_tool?.income_year,2023);
+  assert.match((await call("search_datasets",{query:"fiscal income Gent 2023",covers_year:2022})).structuredContent.error,/conflicts/);
+  const dated=(await call("search_datasets",{query:"population Gent 2024",limit:5})).structuredContent;
+  assert.ok(dated.results.every(r=>r.requested_year_evidence?.requested_year===2024),"dated lookup must constrain catalogue editions independently");
 
   for(const query of ["liste des écoles en Wallonie","school directory Wallonia"]){
     const res=(await call("search_datasets",{query,limit:3})).structuredContent;
