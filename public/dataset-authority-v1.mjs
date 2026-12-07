@@ -309,6 +309,8 @@ export const AUTHORITIES=[
   {
     need:"consumer prices and inflation",
     when:[["inflation","inflatie","cpi","consumptieprijzen","consumptieprijsindex","gezondheidsindex","indexation","indexering"]],
+    completeTerms:true,
+    unlessExact:["construction","bouwnijverheid","bouw","constructionoutput","industrial","industrie","industry","producer","production","producentenprijzen","afzetprijsindex","house","housing","woning","woningprijzen","immobilier","immobiliers","logement"],
     ids:["curated:statbel-cpi-health"],
     why:"Statbel calculates the official consumer price index and the health index used for wage and rent indexation.",
     caveat:null
