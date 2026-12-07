@@ -10,7 +10,7 @@ import { makeDovClient } from "./dov.mjs";
 import { reviewedSearchPlace, reviewedPopulationObservation, reviewedStatisticalObservation } from "./statbel.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
 import { reviewedPropertyObservation } from "./realestate.mjs";
-import { structuredEvidence, reviewedDistrictArea, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
+import { structuredEvidence, reviewedDistrictArea, reviewedDistrictObservation, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
 import { bankruptcyEvidence, BANKRUPTCY_ID } from "./tools/bankruptcy-statistics.mjs";
 import { vatEvidence, VAT_ID } from "./tools/vat-enterprise-statistics.mjs";
 import { toMcpTool } from "./lib/tool-contract.mjs";
@@ -364,9 +364,11 @@ export async function searchDatasets(reader,args){
       if(!rec.error&&!rec.quarantine&&!filterReasons(rec.d).length&&["datasets","all"].includes(scope)&&!SCOPE_OF_KIND[rec.d.k]){
         const {scope:category,year_from,year_to,period,edition}=countIntent;
         const geography={area:area.area,area_name_nl:area.area_name_nl,area_name_fr:area.area_name_fr,note:area.note};
-        return{query:q,scope,candidates_considered:1,
-          related_tool:{...structuredHint(id),dataset_id:id,area:area.area,scope:category,year_from,year_to,...(period?{period}:{}),...(edition?{edition}:{}),
-            why:"The reviewed historical arrondissement archive supports transaction counts for this category and requested year range. "+(!edition?"Choose XLSX, ZIP or compare explicitly. ":"")+(!period?"Choose an annual, half-year or quarterly period explicitly. ":"")+"Individual observations may be missing. Houses means ordinary houses in the historical classification, not all dwellings. Statbel flags figures from 2015 as provisional."},
+        const evidence=await reviewedDistrictObservation(reader,{area:area.area,scope:category,year_from,year_to,period,edition});
+        const supported=!["snapshot_unavailable","no_matching_observations"].includes(evidence.status);
+        return{query:q,scope,candidates_considered:1,district_observation:evidence,
+          ...(supported?{related_tool:{...structuredHint(id),dataset_id:id,area:area.area,scope:category,year_from,year_to,...(period?{period}:{}),...(edition?{edition}:{}),
+            why:"The reviewed historical arrondissement archive has actual observation keys for this selection. "+(!edition?"Choose XLSX, ZIP or compare explicitly. ":"")+(!period?"Choose an annual, half-year or quarterly period explicitly. ":"")+"Individual observations may be missing; inspect district_observation for edition-specific coverage. Houses means ordinary houses in the historical classification, not all dwellings. Statbel flags figures from 2015 as provisional."}}:{reviewed_query_note:"The archive and arrondissement are identified, but no verified observation supports the requested selection. No other edition or period is substituted."}),
           results:[{...summary(rec.d,year),match_basis:"reviewed_district_count_intent",reviewed_geography:geography}],
           note:TRUST_NOTE};
       }
