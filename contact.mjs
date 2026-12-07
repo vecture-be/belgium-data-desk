@@ -97,7 +97,7 @@ export function contactPublisher(g,args={},origin=""){
     draft,how_to_send:webUrl?"The publisher declares no email address. Use the contact or feedback options on "+webUrl+" and paste the draft there.":"The publisher declares no contact. The draft can be used once a contact is found on the publisher's own website.",
     sent:false,note:"Nothing was sent. No address is guessed or looked up elsewhere."};
   const link=mailtoLink(email,draft.subject,draft.body);
-  return{...base,contact:{email,...(g.contact?.url?{web:g.contact.url}:{}),source:"Declared by the publisher in its catalogue record ("+(g.web_url||origin)+")."},channel:"email",
+  return{...base,contact:{email,...(g.contact?.url?{web:g.contact.url}:{}),source:"Contact email is recorded as publisher-declared in the indexed metadata; current mailbox operation is not verified.",publisher_landing_page:g.landing_page||null,catalogue_record:g.source_links?.catalogue_record??g.web_url??null},channel:"email",
     draft,mailto:link.href,...(link.shortened?{mailto_note:"The link carries a shortened body (mail clients limit link length); paste the full draft if needed."}:{}),
     how_to_send:"Show the draft to the user. They send it themselves, from their own mailbox, after reading and editing it (the mailto link opens it in their mail app). Do not send it on their behalf.",
     sent:false,note:"Nothing was sent. One clear message per problem is enough; do not repeat it for each related dataset of the same publisher."};
