@@ -788,7 +788,7 @@ export async function getDataset(reader,args){
     trust:trustSummary(d,x,card,measuredPeriod),note:TRUST_NOTE};
 }
 
-const cut=s=>{const t=String(s??"");return t.length>MAX_CELL_CHARS?t.slice(0,MAX_CELL_CHARS-1)+"…":t};
+const cut=(s,cap=MAX_CELL_CHARS)=>{const t=String(s??"");if(t.length<=cap)return t;const chars=[...t];return chars.length>cap?chars.slice(0,cap-1).join("")+"…":t};
 const DELIMITER_NAMES={",":"comma",";":"semicolon","\t":"tab","|":"pipe"};
 /** Compare observed preview evidence with the cached card of the same distribution. */
 export function comparePreviewCard(card,file,rowCount,truncated,latest,latestMonth,latestYear=new Map()){
@@ -884,8 +884,9 @@ export async function previewDataset(reader,args,previewFile){
     note:"The catalogue's whole-file row count is separate evidence. Use the publisher file or browser SQL for data rows."};
   if(!parsed.headers.length)return{...base,file:{format:file.f,url:file.u},error:"The file is empty or could not be parsed as delimited text."};
   const cols=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS);
-  const sample=parsed.samples.map(r=>Object.fromEntries(cols.map(h=>[h,cut(r[h])])));
-  const clippedCells=parsed.samples.map(r=>cols.filter(h=>String(r[h]??"").length>MAX_CELL_CHARS).length);
+  const available=parsed.samples.length;
+  let cellCap=MAX_CELL_CHARS;
+  const sample=(n)=>parsed.samples.slice(0,n).map(r=>Object.fromEntries(cols.map(h=>[h,cut(r[h],cellCap)])));
   // Belgian files often write 1.234,5: say so, so numbers are not misread.
   const commaDecimals=parsed.samples.some(r=>cols.some(h=>/^-?\d{1,3}(\.\d{3})*,\d+$|^-?\d+,\d+$/.test(String(r[h]??"").trim())));
   const newest=[...freshnessDates].sort((p,q)=>q[1].localeCompare(p[1]))[0];
@@ -905,19 +906,25 @@ export async function previewDataset(reader,args,previewFile){
     ...(cardComparison?{card_comparison:cardComparison}:{}),
     ...(unitColumns.length?{unit_columns:unitColumns,units:"The file contains possible unit-of-measure columns ("+unitColumns.join(", ")+"). Check their values for each measure and row before comparing or aggregating; do not assume a uniform unit."}:numeric.length?{units:"No dedicated unit-of-measure column was recognized. Numeric columns ("+numeric.slice(0,6).join(", ")+(numeric.length>6?", ...":"")+") may have units in their column names, data values or publisher metadata; if none is stated, say the unit is not declared rather than guessing."}:{}),
     columns:cols.map((h,i)=>({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
-    rows:sample,rows_read:parsed.rowCount,whole_file_read:!truncated,
+    rows:sample(available),rows_read:parsed.rowCount,whole_file_read:!truncated,
     parse_evidence:{profile_version:PROFILE_VERSION,partial_tail_discarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{header_mapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]})),note:"Column names were disambiguated for JSON display; the original headers are preserved here."}:{})},
     ...(truncated?{analysis:analysisFor(x,reader.origin,d.id,{delimiter,decimal:commaDecimals?"comma":"point"})}:{}),
-    note:(truncated?"Only the first "+Math.round(bytes.byteLength/1024)+" KiB were read: rows_read counts rows in that part, not in the whole file. ":"")+"Values are shown as published; types are inferred from the rows read."};
+    note:(truncated?"Only the first "+Math.round(bytes.byteLength/1024)+" KiB were read: rows_read counts rows in that part, not in the whole file. ":"")+"Rows are sampled from the publisher; display clipping is disclosed separately. Types are inferred from the rows read."};
   // Report all preview-display losses explicitly. A truncated cell is not the
   // original value; the original distribution remains linked above.
-  const displayEvidence=()=>({requested_rows:rows,sample_rows_available:sample.length,returned_rows:out.rows.length,omitted_rows_for_response_budget:sample.length-out.rows.length,cells_truncated:clippedCells.slice(0,out.rows.length).reduce((a,b)=>a+b,0),max_display_cell_characters:MAX_CELL_CHARS});
-  // sample and out.rows refer to the same array; preserve the pre-budget count.
-  const available=sample.length;out.rows=[...sample];
-  out.display_evidence=displayEvidence();
-  while(out.rows.length>1&&new TextEncoder().encode(JSON.stringify(out)).byteLength>MAX_PREVIEW_TEXT){out.rows.pop();out.display_evidence=displayEvidence()}
-  out.display_evidence.sample_rows_available=available;
-  if(out.display_evidence.omitted_rows_for_response_budget||out.display_evidence.cells_truncated)out.display_evidence.note="Only a bounded display sample is shown; ellipses indicate clipped cell text, not original values. Read the original file for full rows and cells.";
+  const updateDisplayEvidence=()=>{
+    const clipped=parsed.samples.slice(0,out.rows.length).reduce((n,r)=>n+cols.filter(h=>[...String(r[h]??"")].length>cellCap).length,0);
+    out.display_evidence={requested_rows:rows,sample_rows_available:available,returned_rows:out.rows.length,omitted_rows_for_response_budget:available-out.rows.length,cells_truncated:clipped,max_display_cell_characters:cellCap,response_budget_bytes:MAX_PREVIEW_TEXT};
+    if(out.display_evidence.omitted_rows_for_response_budget||clipped)out.display_evidence.note="Only a bounded display sample is shown; ellipses indicate clipped cell text, not original values. Read the original file for full rows and cells.";
+  };
+  const responseBytes=()=>new TextEncoder().encode(JSON.stringify(out)).byteLength;
+  updateDisplayEvidence();
+  while(out.rows.length>1&&responseBytes()>MAX_PREVIEW_TEXT){out.rows.pop();updateDisplayEvidence()}
+  // A single row of wide, multibyte values can exceed the response budget.
+  // Reduce the display cap, never silently change the original source data.
+  while(out.rows.length&&responseBytes()>MAX_PREVIEW_TEXT&&cellCap>16){cellCap=Math.max(16,Math.floor(cellCap/2));out.rows=sample(out.rows.length);updateDisplayEvidence()}
+  if(out.rows.length&&responseBytes()>MAX_PREVIEW_TEXT){out.rows=[];updateDisplayEvidence()}
+  if(responseBytes()>MAX_PREVIEW_TEXT)return{...base,file:out.file,error:"Preview metadata exceeds the bounded response budget; no sample or row-count claims are returned. Open the original publisher file.",response_budget_bytes:MAX_PREVIEW_TEXT};
   return out;
 }
 
@@ -1018,7 +1025,7 @@ export function researchHits(r,query){
 export function researchDocument(g){
   const period=g.period,lic=g.licence||{},profile=g.data_profile;
   const links=g.source_links||{},publisherUrl=links.publisher_landing_page??g.landing_page??null,catalogueUrl=links.catalogue_record??g.web_url??null;
-  const url=publisherUrl||catalogueUrl||g.landing_page;
+  const url=publisherUrl||catalogueUrl||g.fallback_url||null;
   const lines=[g.title,"Publisher: "+g.publisher,"Record kind: "+g.kind,"Access tier: "+g.access_tier,
     publisherUrl?"Publisher landing page: "+publisherUrl:"Publisher landing page not declared.",
     catalogueUrl?"Catalogue metadata maintained by Vecture BV: "+catalogueUrl:"",
@@ -1051,7 +1058,7 @@ export function researchDocument(g){
     "This document describes a catalogue entry. The linked report/file itself was not read by fetch. Do not treat metadata or a link check as verification of its contents.",TRUST_NOTE];
   return {id:g.id,title:g.title,text:lines.filter(Boolean).join("\n"),url,
     metadata:{publisher:g.publisher,licence_family:lic.family,access_tier:g.access_tier,topic:g.topic,kind:g.kind,
-      publisher_url:publisherUrl,catalogue_url:catalogueUrl,url_role:publisherUrl?"publisher_landing_page":catalogueUrl?"catalogue_metadata":"not_declared",
+      publisher_url:publisherUrl,catalogue_url:catalogueUrl,url_role:publisherUrl?"publisher_landing_page":catalogueUrl?"catalogue_metadata":g.fallback_url?"service_homepage":"not_declared",
       ...(g.first_published?{first_published:g.first_published}:{}),...(period?{reference_period:period}:{}),
       ...(lic.conflict?{licence_conflict:true}:{}),preview_available:g.preview_available}};
 }
@@ -1157,7 +1164,7 @@ export async function callTool(env,origin,name,args,{previewFile=null,dov=null,m
   if(name==="fetch"){
     const g=await getDataset(reader,{id:args?.id});
     if(g.error)return{content:[{type:"text",text:JSON.stringify({id:String(args?.id||""),title:"Not found",text:g.error,url:origin+"/",metadata:{}})}],isError:true};
-    return asPlain(researchDocument({...g,source_links:{...g.source_links,catalogue_record:g.source_links?.catalogue_record??(g.data_quality_warning?null:origin+"/?dataset="+encodeURIComponent(g.id))}}));
+    return asPlain(researchDocument({...g,fallback_url:origin,source_links:{...g.source_links,catalogue_record:g.source_links?.catalogue_record??(g.data_quality_warning?null:origin+"/?dataset="+encodeURIComponent(g.id))}}));
   }
   return null;
 }
