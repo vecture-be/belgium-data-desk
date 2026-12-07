@@ -221,6 +221,14 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
       assert.deepEqual(r.covers_years,[2011,2011]);assert.deepEqual(r.file_observed_years,[2020,2024]);
     }
     assert.equal((await search("national:measured",2015)).results.length,0);
+
+    for(const q of ["national:measured","Measured employment indicator"]){
+      assert.ok(!(await search(q,2022)).results.some(r=>r.id==="national:measured"),"gap in measured labels");
+      assert.equal((await search(q,2024)).results.find(r=>r.id==="national:measured").requested_year_evidence.status,"observed_label");
+    }
+    const declaredGap=(await search("curated:continuing",2022)).results[0].requested_year_evidence;
+    assert.equal(declaredGap.status,"declared_period");
+    assert.equal(declaredGap.selected_file_label_not_observed,true);
     assert.equal((await search("national:planned",2024)).results.length,0);
     const detail=await call("get_dataset",{id:"national:planned"});
     assert.equal(detail.period.to,null);assert.equal(detail.period.planned_end,"9999-01-01");
