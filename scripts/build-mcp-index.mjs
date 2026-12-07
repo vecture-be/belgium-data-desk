@@ -9,7 +9,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { mergeDiscoveredAssets } from "../public/dataset-discovery-v1.mjs";
-import { SCOPES, enviOverride, scopeCounts, scopeOf, TOPIC_LABELS, topicOf } from "../public/dataset-taxonomy-v1.mjs";
+import { SCOPES, catalogueTopicOf, scopeCounts, scopeOf, TOPIC_LABELS, topicOf } from "../public/dataset-taxonomy-v1.mjs";
 import { canonicalPublisher, cityGeography, cleanFrequency, cleanPeriod, cutText, groupPortalCopies, htmlToText, httpsLink, unifyPublisherNames, validUpdated } from "./metadata-clean.mjs";
 import { normalizeLicense } from "../public/dataset-licence-v1.mjs";
 import { annotateItems, loadProbes, loadFormatEvidence } from "./apply-link-health.mjs";
@@ -116,7 +116,7 @@ export function toDocs(it,relay){
   // a licence written out as a paragraph (geo.be, Metawal: ~220 records) is named as the publisher's own terms; the text stays in the detail
   const termsText=lic.id==="other"&&lic.raw&&!/^https?:\/\//i.test(lic.raw)&&lic.raw.length>60;
   const licLabel=termsText?"Publisher's own terms (see source)":lic.label||"";
-  const light={id:it.id,t:clean(it.title),p:canonicalPublisher(it.provider),k:it.dataKind||"dataset",tp:(!it.curated&&it.topic==="environment"&&enviOverride(it))||it.topic||topicOf(it),f:formats,l:licLabel,lf:lic.family||"unknown",
+  const light={id:it.id,t:clean(it.title),p:canonicalPublisher(it.provider),k:it.dataKind||"dataset",tp:catalogueTopicOf(it),f:formats,l:licLabel,lf:lic.family||"unknown",
     u:validUpdated(it.dataProcessedAt)||validUpdated(it.updatedAt),tier:it.tier||"",...(it.quarantineWarning?{qw:it.quarantineWarning}:{}),sid:it.seriesId||"",s:cutText(desc,160),w:httpsLink(it.officialUrl||""),...(it.curated?{c:1}:{}),...(it.licenceConflict?{lc:1}:{}),...(it.licenseSuggestion?{ls:it.licenseSuggestion}:{}),
     // search filters: years the data covers (declared), languages, and access other than public
     ...(period?{y:period,...(yearBasis?{yb:yearBasis}:{})}:{}),...(it.languages?.length?{lg:it.languages.slice(0,4)}:{}),...(it.accessRights&&it.accessRights!=="PUBLIC"?{ar:it.accessRights}:{})};
