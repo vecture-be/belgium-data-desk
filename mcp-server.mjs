@@ -303,13 +303,13 @@ export async function searchDatasets(reader,args){
   const year=explicitYear??vatIntent?.year??null;
   // A deliberately narrow dated population lookup. Do not strip arbitrary
   // qualifiers or treat a reference year as a catalogue edition filter.
-  const datedPopulation=dataScope&&rawQuery.length<=200&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="population")?
+  const datedPopulation=dataScope&&rawQuery.length<=200&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="population")&&!populationDensityIntent(tokenize(intentQuery,{cap:40}))?
     /^\s*(?:population|bevolking|inwoners|habitants|inhabitants|residents)(?:\s+(?:of|in|van|de|du|des))?\s+(.+?)(?:\s+(?:(?:in|en)\s+)?((?:18|19|20)\d{2}))?\s*[?.!]*\s*$/i.exec(intentQuery):null;
   const populationYear=datedPopulation?(datedPopulation[2]?Number(datedPopulation[2]):explicitYear):null;
   const populationIntent=populationYear&&!/^(?:by municipality|per gemeente|par commune|by region|per regio|par region|by province|per provincie|par province|belgium by municipality)$/i.test(datedPopulation[1])?{place:datedPopulation[1],year:populationYear}:null;
-  if(populationIntent&&explicitYear&&populationYear!==explicitYear)return{error:"Population reference year in the query conflicts with covers_year."};
   // Reserve these at most two snapshot asset reads before lexical search.
   const populationEvidence=populationIntent?await reviewedPopulationObservation(reader,populationIntent.place,populationYear):null;
+  if(populationEvidence?.place&&explicitYear&&populationYear!==explicitYear)return{error:"Population reference year in the query conflicts with covers_year."};
   const lang=["nl","fr","en","de"].includes(args?.language)?args.language:null;
   const filterReasons=d=>[
     args?.topic&&d.tp!==args.topic?"topic":null,
