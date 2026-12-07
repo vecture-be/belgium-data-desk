@@ -1119,6 +1119,18 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(comparePreviewCard(yearly,file,3,true,new Map(),new Map(),new Map([["jaar","2024"]])),null);
   assert.equal(comparePreviewCard(yearly,file,3,true,new Map(),new Map(),new Map([["jaar","2026"]])).differences[0].live,"2026");
   assert.equal(comparePreviewCard(yearly,file,3,false,new Map(),new Map(),new Map([["jaar","2025"]])),null);
+  const forecast={...cached,file:{...cached.file,rows:2},coverage:{time:{column:"forecast_valid_time",from:"2090-01-01",to:"2090-01-02"}}};
+  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":forecast}));
+  const future=await validPreview("forecast_valid_time;value\n2090-01-01;1\n2090-01-02;2\n");
+  assert.equal(future.freshness,undefined,"forecast labels are not freshness evidence");
+  assert.equal(future.card_comparison,undefined,"unchanged forecast endpoint must not appear to regress");
+  const extended=await validPreview("forecast_valid_time;value\n2090-01-01;1\n2090-01-03;2\n");
+  assert.equal(extended.card_comparison.differences[0].live,"2090-01-03");
+  const placeholder=await validPreview("forecast_valid_time;value\n2090-01-02;1\n2090-01-03;\n");
+  assert.equal(placeholder.card_comparison,undefined,"blank placeholder is not reporting evidence");
+  const past=await validPreview("reporting_date;value\n2025-01-01;1\n2025-02-01;\n");
+  assert.equal(past.freshness.latest_date_in_rows_read,"2025-01-01");
+
 
 
 }
