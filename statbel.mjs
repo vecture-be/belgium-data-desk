@@ -391,11 +391,14 @@ export async function belgianStatistics(client,args,{assets}={}){
   // answer cannot silently answer a different question.
   const hasPlaces=Array.isArray(a.places)?a.places.length>0:!!a.places;
   const rankSelectors=a.within!=null||a.order!=null||a.limit!=null;
+  const pricePlaces=Array.isArray(a.places)?a.places:[];
+  const nationalCpi=p=>["belgium","belgie","belgique","be","01000"].includes(fold(p));
+  const priceErrors=pricePlaces.filter(p=>!nationalCpi(p)).map(requested=>({requested,status:"unsupported_geography",error:"CPI is national only; local or regional CPI is not available here."}));
   if(topic==="prices"||topic==="labour"){
     if(a.year!=null||a.income_year!=null)return{error:"topic '"+topic+"' supports the latest published period only; year and income_year do not apply."};
     if(topic==="prices"){
       if(a.rank_by||rankSelectors)return{error:"CPI is national only; ranking selectors do not apply to prices."};
-      if(hasPlaces&&(!Array.isArray(a.places)||a.places.some(p=>!["belgium","belgie","belgique","be","01000"].includes(fold(p)))))return{error:"Statbel CPI is national only; local or regional CPI is not available here. Use Belgium or omit places."};
+      if(hasPlaces&&(!Array.isArray(a.places)||!pricePlaces.some(nationalCpi)))return{error:"Statbel CPI is national only; local or regional CPI is not available here. Use Belgium or omit places."};
     }else if(rankSelectors)return{error:"Labour Force Survey rates cannot be ranked by municipality; within, order and limit do not apply."};
   }else{
     if(a.rank_by&&!Object.hasOwn(RANK,a.rank_by))return{error:"rank_by must be one of: "+Object.keys(RANK).join(", ")+"."};
@@ -407,7 +410,7 @@ export async function belgianStatistics(client,args,{assets}={}){
     if((rankingMode?incomeRank:topic==="income")&&a.year!=null)return{error:"year selects population data; use income_year for income."};
     if((rankingMode?!incomeRank:topic==="population")&&a.income_year!=null)return{error:"income_year selects income data; use year for population."};
   }
-  if(topic==="prices"){const p=await prices(client);return p.error?p:clean({key_facts:["Inflation "+p.inflation_pct+" % in "+p.latest_month+" (CPI "+p.cpi.value+", base "+p.cpi.base+"); health index "+(p.health_index??"not available")+", smoothed health index "+(p.smoothed_health_index??"not available")+"."],topic,...p,provenance:provenance(["prices"],{file:SOURCES.prices.file})})}
+  if(topic==="prices"){const p=await prices(client);return p.error?p:clean({key_facts:["Inflation "+p.inflation_pct+" % in "+p.latest_month+" (CPI "+p.cpi.value+", base "+p.cpi.base+"); health index "+(p.health_index??"not available")+", smoothed health index "+(p.smoothed_health_index??"not available")+".",...(priceErrors.length?["CPI was not returned for: "+priceErrors.map(e=>e.requested).join(", ")+". The national figure is not a local estimate."]:[])],topic,...p,...(priceErrors.length?{partial_success:true,place_errors:priceErrors}:{}),provenance:provenance(["prices"],{file:SOURCES.prices.file})})}
   if(topic==="labour"){
     // Statbel's Labour Force Survey has no municipality/province observations. Never silently substitute a
     // Flemish or Belgian rate when the user explicitly requested one municipality.
@@ -416,11 +419,13 @@ export async function belgianStatistics(client,args,{assets}={}){
       wallonia:"Walloon region",wallonie:"Walloon region","waals gewest":"Walloon region","region wallonne":"Walloon region","walloon region":"Walloon region",
       brussels:"Brussels-Capital region",brussel:"Brussels-Capital region",bruxelles:"Brussels-Capital region","brussels capital region":"Brussels-Capital region","brussels hoofdstedelijk gewest":"Brussels-Capital region"};
     const requested=Array.isArray(a.places)?a.places:[];
-    const unknown=requested.filter(p=>!areaMap[fold(p)]);
-    if(unknown.length)return{error:"This tool’s Labour Force Survey view covers Belgium and the three regions only, not for municipalities or provinces ("+unknown.map(String).join(", ")+"). Statbel publishes separate provincial LFS tables at https://statbel.fgov.be/en/themes/work-training/labour-market/employment-and-unemployment. For municipality-level data, RVA/ONEM benefit counts are NOT ILO unemployment rates."};
+    const supported=p=>Object.hasOwn(areaMap,fold(p));
+    const unknown=requested.filter(p=>!supported(p));
+    const placeErrors=unknown.map(requested=>({requested,status:"unsupported_geography",error:"Labour Force Survey rates in this view are available only for Belgium and the three regions, not municipalities or provinces."}));
+    if(unknown.length===requested.length&&unknown.length)return{error:"This tool’s Labour Force Survey view covers Belgium and the three regions only, not for municipalities or provinces ("+unknown.map(String).join(", ")+"). Statbel publishes separate provincial LFS tables at https://statbel.fgov.be/en/themes/work-training/labour-market/employment-and-unemployment. For municipality-level data, RVA/ONEM benefit counts are NOT ILO unemployment rates."};
     if(a.rank_by)return{error:"Municipal labour rankings are not supported by this Statbel Labour Force Survey (national and regional rates only)."};
     const l=await labour(client);if(l.error)return l;
-    const wanted=new Set(requested.length?requested.map(p=>areaMap[fold(p)]):LAB_AREAS);
+    const wanted=new Set(requested.length?requested.filter(supported).map(p=>areaMap[fold(p)]):LAB_AREAS);
     const selected=requested.length?l.by_area.filter(x=>wanted.has(x.area)):l.by_area;
     if(!selected.length)return{error:"Requested region is not present in Statbel's latest Labour Force Survey table."};
     const be=selected.find(x=>x.area==="Belgium");
@@ -429,7 +434,8 @@ export async function belgianStatistics(client,args,{assets}={}){
     if(!requested.length&&be&&selected.length>1)facts.push("Regional unemployment (ages 15–64): "+selected.filter(x=>x.area!=="Belgium").map(x=>x.area+" "+showRate(x.unemployment_rate_pct)).join(", ")+".");
     const coverage=l.coverage.filter(x=>wanted.has(x.area)),missing=coverage.filter(x=>x.status!=="reported");
     if(missing.length||l.source_issues.length)facts.push("Labour Force Survey coverage is incomplete or contains source issues; missing or conflicting estimates were not substituted.");
-    return {...clean({key_facts:facts,topic,...l,coverage,coverage_complete:!missing.length&&!l.source_issues.length,by_area:selected,
+    if(placeErrors.length)facts.push("No local Labour Force Survey rate is supplied for: "+unknown.join(", ")+". Regional figures are not local substitutes.");
+    return {...clean({key_facts:facts,topic,...l,coverage,coverage_complete:!missing.length&&!l.source_issues.length,by_area:selected,...(placeErrors.length?{partial_success:true,place_errors:placeErrors}:{}),
       unemployment_trend:requested.length?l.unemployment_trend.filter(x=>wanted.has(x.area)):l.unemployment_trend,
       geography:"This view covers Belgium and the three regions. Statbel publishes separate provincial LFS tables; municipality-level ILO rates are not supplied here.",provenance:provenance(["labour"])}),by_area:selected};}
   if(!assets)return{error:"Statistics tables are not available on this server."};
