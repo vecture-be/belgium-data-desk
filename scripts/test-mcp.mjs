@@ -504,6 +504,13 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
         assert.equal(excluded.results.length,0,JSON.stringify(filters));
       }
     }
+    // Coverage order is a hard invariant across the lexical portion, even
+    // when the partial match has stronger title or rarity weights.
+    const all=(await req("search_datasets",{query:"water annual reports",scope:"all",limit:10})).structuredContent;
+    assert.ok(all.results[0].id.startsWith("curated:vmm-"));
+    assert.ok(!all.results[0].matches_only);
+    const coverage=all.results.map(r=>r.matches_only?.length??3);
+    assert.deepEqual(coverage,[...coverage].sort((a,b)=>b-a));
     for(const query of ["water annual reports","jaarverslag drinkwater","rapport annuel eau potable"]){
       const r=(await req("search_datasets",{query,scope:"publications",limit:3})).structuredContent;
       assert.ok(r.results.some(x=>x.id.startsWith("curated:vmm-")),query);
