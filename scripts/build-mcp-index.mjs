@@ -124,8 +124,8 @@ export function toDocs(it,relay){
   const files=(it.distributions||[]).filter(d=>d?.url&&/^https:/i.test(d.url)&&!seen.has(d.url)&&seen.add(d.url)).slice(0,4).map(d=>{
     const r=relayIdFor(d.url);
     const kind=distributionKind({...d,format:formatLabel(d.format||"")},!!it.curated);
-    const mismatch=(it.formatMismatchUrls||[]).includes(d.url);
-    return{f:formatLabel(d.format||""),u:d.url,a:kind,...(mismatch?{fm:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&relay&&relay[r]&&["download","declared_download"].includes(kind)?{r}:{})};
+    const mismatch=(it.formatMismatchUrls||[]).includes(d.url),unverified=!mismatch&&(it.formatUnverifiedUrls||[]).includes(d.url);
+    return{f:formatLabel(d.format||""),u:d.url,a:kind,...(mismatch?{fm:1}:{}),...(unverified?{fu:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&!unverified&&relay&&relay[r]&&["download","declared_download"].includes(kind)?{r}:{})};
   });
   const detail={fq:cleanFrequency(it.frequency),g:cityGeography(it.provider,it.geoCoverage),url:httpsLink(it.officialUrl||""),ce:it.contactEmail||"",cu:it.contactUrl||"",d:cutText(desc,600),
     ...(termsText?{lt:cutText(lic.raw,400)}:{}),
