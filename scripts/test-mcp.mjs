@@ -199,6 +199,10 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
     ];
     const b=buildIndex(items);
     b.docs[b.ids.get("national:measured")].fy=[2020,2024];
+
+    b.docs[b.ids.get("national:measured")].fyv=[2020,2024];
+    const declared=b.docs[b.ids.get("curated:continuing")];
+    declared.fyv=[2020,2024];
     writeIndex(path.join(cdir,"mcp"),b,{records:items.length,ranges:b.ranges});
     const ce={ASSETS:{fetch:async req=>{const p=path.join(cdir,new URL(req.url).pathname);return fs.existsSync(p)?new Response(fs.readFileSync(p)):new Response("",{status:404})}}};
     const call=async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),ce)).json()).result.structuredContent;
