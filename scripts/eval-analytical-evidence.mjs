@@ -25,7 +25,7 @@ for(const c of cases){
     evidenceTotal++;
     if(r[c.field]?.status===c.status)evidenceOk++;else failures.push(c.q+": expected "+c.status+", got "+r[c.field]?.status);
   }
-  for(const [k,v] of Object.entries(c.args||{}))if(r.related_tool?.[k]!==v)failures.push(c.q+": wrong route argument "+k);
+  for(const [k,v] of Object.entries(c.args||{}))if(JSON.stringify(r.related_tool?.[k])!==JSON.stringify(v))failures.push(c.q+": wrong route argument "+k);
   if(c.compat){
     compatTotal++;reads=0;
     const result=await callTool(env,"https://eval.local","search",{query:c.q});

@@ -42,6 +42,11 @@ async function places(assets){
   // municipalities first: where a city and its province share a name (Antwerpen, Luik/Liège, Namen/Namur) the name means the city
   const addMunicipal=(k,v)=>{k=fold(k);if(k&&!municipal.has(k))municipal.set(k,v)};
   for(const [nis,p] of Object.entries(data.places)){const v={type:"municipality",key:nis};for(const n of [nis,p.nl,p.fr]){add(n,v);addMunicipal(n,v)}}
+  // Reviewed English exonyms are exact aliases, never fuzzy matches.
+  // Register only if the matching NIS exists in this snapshot.
+  for(const [n,nis] of Object.entries({ghent:"44021",bruges:"31005",leuven:"24062"})){
+    if(data.places[nis]){const v={type:"municipality",key:nis};add(n,v);addMunicipal(n,v)}
+  }
   for(const [old,m] of Object.entries(data.meta.mergers_2025||{})){const v={type:"municipality",key:m.to,merged_from:m.nl};for(const n of [old,m.nl,m.fr]){add(n,v);addMunicipal(n,v)}}
   for(const n of ["Brussels","Brussel","Bruxelles",...CITY_OF_BRUSSELS])addMunicipal(n,{type:"municipality",key:"21004"});
   for(const p of Object.values(data.places)){
@@ -128,6 +133,9 @@ export async function reviewedStatisticalObservation(assets,raw,year,measure){
     const r=resolvePlace(P,raw);if(r.error)return {status:"place_not_established"};
     const place={requested:raw,place:label(P,r),type:r.type,nis_code:r.type==="country"?"01000":r.key,...(r.note?{note:r.note}:{}),...(r.merged_from?{merged_from:r.merged_from}:{})};
     const range=P.data.meta[topic]?.years;
+    // The analytical tool defaults to the latest published snapshot year,
+    // not the latest nonmissing row in a particular place.
+    if(year==null&&Array.isArray(range))year=range[1];
     if(!Array.isArray(range)||!Number.isInteger(year)||year<range[0]||year>range[1])return {status:"year_not_established",place};
     const s=await series(P,assets,r);
     if(!s)return {status:"snapshot_unavailable",place};

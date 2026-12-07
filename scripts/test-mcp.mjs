@@ -685,7 +685,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     fs.copyFileSync(new URL("../public/structured-data/bankruptcy/"+name,import.meta.url),path.join(pdir,"structured-data/bankruptcy",name));
   }
   const call=mcpCall(dirEnv(pdir));
-  for(const [query,area,sector] of [["bankruptcies Gent October 2026","44021","ALL"],["faillissementen gemeente Gent oktober 2026","44021","ALL"],["faillites Gand octobre 2026 NACE I","44021","I"],["bankruptcies Belgium 2026-10","01000","ALL"]]){
+  for(const [query,area,sector] of [["bankruptcies Gent October 2026","44021","ALL"],["bankruptcies in Ghent in October 2026","44021","ALL"],["faillissementen in Gent in oktober 2026","44021","ALL"],["faillissementen gemeente Gent oktober 2026","44021","ALL"],["faillites Gand octobre 2026 NACE I","44021","I"],["bankruptcies Belgium 2026-10","01000","ALL"]]){
     const res=(await call("search_datasets",{query,limit:2})).structuredContent;
     assert.equal(res.related_tool?.name,"bankruptcy_statistics",query+" "+JSON.stringify(res));
     assert.equal(res.related_tool.area,area,query);
@@ -727,12 +727,12 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(res.related_tool?.verified_place?.type,type,query);
     assert.equal(res.match_status,"authoritative_topic_partial",query);
   }
-  for(const query of ["population Mars","population Gent excluding fictional xyzzy","population Gent sensor calibration","population Mars 2024","population Gent 2025","population Gent 2026","population Gent 2018","population Gent excluding children 2024"]){
+  for(const query of ["population Mars","population Gent excluding fictional xyzzy","population Gent sensor calibration","population Mars 2024","population Gent 2025","population Gent 2026","population Gent 2018","population Gent excluding children 2024","population of Ghent as of 2 January 2024","population of Ghent 2024 and 2025","population of Ghent 2024 excluding children"]){
     const res=(await call("search_datasets",{query,limit:1})).structuredContent;
     assert.equal(res.related_tool,undefined,query);
   }
 
-  for(const query of ["population Gent 2024","population Gand in 2024","how many people live in Gent in 2024?"]){
+  for(const query of ["population Gent 2024","population Gand in 2024","how many people live in Gent in 2024?","population Ghent 2024","population of Ghent as of 1 January 2024","bevolking Gent op 1 januari 2024","population Gand au 1 janvier 2024"]){
     const res=(await call("search_datasets",{query,limit:2})).structuredContent;
     assert.equal(res.related_tool?.name,"belgian_statistics",query);
     assert.equal(res.related_tool?.year,2024,query);
@@ -751,7 +751,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.match(conflicting.error,/conflicts/);
   const fiscalCases=[
     ["fiscal income Gent 2023","fiscal_income"],
-    ["average net taxable income per inhabitant Gent 2023","average_net_taxable_income_per_inhabitant"],
+    ["average net taxable income per inhabitant Gent 2023","average_net_taxable_income_per_inhabitant"],["average taxable income per inhabitant Ghent 2023","average_net_taxable_income_per_inhabitant"],["average net taxable income per inhabitant in Ghent in 2023","average_net_taxable_income_per_inhabitant"],
     ["average net taxable income per declaration Gent 2023","average_net_taxable_income_per_declaration"],
     ["gemiddeld netto belastbaar inkomen per inwoner Gent 2023","average_net_taxable_income_per_inhabitant"],
     ["revenu moyen net imposable par habitant Gand 2023","average_net_taxable_income_per_inhabitant"]
@@ -784,7 +784,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(fiscalExplicit.related_tool?.income_year,2023);
   assert.match((await call("search_datasets",{query:"fiscal income Gent 2023",covers_year:2022})).structuredContent.error,/conflicts/);
   for(const [query,type] of [
-    ["median apartment sale price Gent 2024","apartment"],["median house price Gent 2024","house"],
+    ["median apartment sale price Gent 2024","apartment"],["median sale price of apartments in Ghent in 2024","apartment"],["median price of apartments in Ghent 2024","apartment"],["median apartment sale price in Ghent","apartment"],["median house price Gent 2024","house"],
     ["mediane verkoopprijs appartementen Gent 2024","apartment"],["prix de vente median des appartements Gand 2024","apartment"]
   ]){
     const res=(await call("search_datasets",{query,limit:2})).structuredContent;
@@ -805,7 +805,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(res.property_observation?.status,status,query);
     assert.equal(res.related_tool,undefined,query);
   }
-  for(const query of ["apartment rent Ghent","apartment construction permits Brussels","average apartment sale price Belgium","house price index Belgium","unemployment rate Zottegem 2024","employment rate Antwerp province","inflation Belgium 2019","unemployment rate Flanders age 20 64","inflation Gent"]){
+  for(const query of ["apartment rent Ghent","apartment construction permits Brussels","average apartment sale price Belgium","house price index Belgium","unemployment rate Zottegem 2024","employment rate Antwerp province","inflation Belgium 2019","unemployment rate Flanders age 20 64","inflation Gent","median terraced houses sale price Gent 2024","inflation in Belgium 2020","employment rate Flanders age 20 64"]){
     const res=(await call("search_datasets",{query,limit:2})).structuredContent;
     assert.ok(!["real_estate_prices","belgian_statistics"].includes(res.related_tool?.name),query);
   }
@@ -814,6 +814,15 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(res.related_tool?.name,"belgian_statistics",query);
     assert.equal(res.related_tool?.topic,topic,query);
   }
+  for(const [query,topic,place] of [["inflation in Belgium","prices",null],["inflation rate Belgium","prices",null],["current CPI Belgium","prices",null],["unemployment rate in Flanders","labour","flanders"],["taux de chômage en Wallonie","labour","wallonie"]]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(res.related_tool?.name,"belgian_statistics",query);
+    assert.equal(res.related_tool.topic,topic,query);
+    if(place)assert.deepEqual(res.related_tool.places,[place],query);
+  }
+  const missingLatest=(await call("search_datasets",{query:"fiscal income Ghent"})).structuredContent;
+  assert.equal(missingLatest.income_observation.status,"observation_not_established");
+  assert.equal(missingLatest.related_tool,undefined,"do not silently choose earlier income year");
   const dated=(await call("search_datasets",{query:"population Gent 2024",limit:5})).structuredContent;
   assert.ok(dated.results.every(r=>r.requested_year_evidence?.requested_year===2024),"dated lookup must constrain catalogue editions independently");
 

@@ -40,6 +40,7 @@ export async function reviewedPropertyObservation(assets,raw,type,year){
     const place={requested:raw,place:label(P,r),type:r.type,nis_code:r.type==="country"?"01000":r.key,...(r.note?{note:r.note}:{}),...(r.merged_from?{merged_from:r.merged_from}:{})};
     const meta=(await assets.json("/statbel/immo-areas-v1.json"))?.meta;
     if(!meta?.years?.length)return {status:"snapshot_unavailable",place};
+    if(year==null)year=meta.years[1];
     if(!Number.isInteger(year)||year<meta.years[0]||year>meta.years[1])return {status:"year_not_established",place};
     const area=await areaFor(P,assets,r);
     if(!area)return {status:"observation_not_established",place};

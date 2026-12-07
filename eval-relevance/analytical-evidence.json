@@ -228,5 +228,175 @@
     "args": {
       "topic": "labour"
     }
+  },
+  {
+    "q": "population Ghent 2024",
+    "status": "verified_snapshot_observation",
+    "field": "population_observation",
+    "route": "belgian_statistics",
+    "compat": [],
+    "args": {
+      "year": 2024,
+      "topic": "population"
+    }
+  },
+  {
+    "q": "population of Ghent as of 1 January 2024",
+    "status": "verified_snapshot_observation",
+    "field": "population_observation",
+    "route": "belgian_statistics",
+    "compat": [],
+    "args": {
+      "year": 2024
+    }
+  },
+  {
+    "q": "bevolking Gent op 1 januari 2024",
+    "status": "verified_snapshot_observation",
+    "field": "population_observation",
+    "route": "belgian_statistics",
+    "args": {
+      "year": 2024
+    }
+  },
+  {
+    "q": "population of Ghent as of 2 January 2024",
+    "route": null
+  },
+  {
+    "q": "population of Ghent 2024 and 2025",
+    "route": null
+  },
+  {
+    "q": "population of Ghent 2024 excluding children",
+    "route": null
+  },
+  {
+    "q": "average taxable income per inhabitant Ghent 2023",
+    "status": "verified_snapshot_observation",
+    "field": "income_observation",
+    "route": "belgian_statistics",
+    "compat": [],
+    "args": {
+      "income_year": 2023
+    }
+  },
+  {
+    "q": "fiscal income Ghent",
+    "status": "verified_snapshot_observation",
+    "field": "income_observation",
+    "route": "belgian_statistics",
+    "args": {
+      "income_year": 2024
+    }
+  },
+  {
+    "q": "median sale price of apartments in Ghent in 2024",
+    "status": "verified_snapshot_observation",
+    "field": "property_observation",
+    "route": "real_estate_prices",
+    "args": {
+      "year": 2024,
+      "type": "apartment"
+    }
+  },
+  {
+    "q": "median price of apartments in Ghent 2024",
+    "status": "verified_snapshot_observation",
+    "field": "property_observation",
+    "route": "real_estate_prices",
+    "args": {
+      "year": 2024,
+      "type": "apartment"
+    }
+  },
+  {
+    "q": "median apartment sale price in Ghent",
+    "status": "verified_snapshot_observation",
+    "field": "property_observation",
+    "route": "real_estate_prices",
+    "args": {
+      "year": 2025,
+      "type": "apartment"
+    }
+  },
+  {
+    "q": "median terraced houses sale price Gent 2024",
+    "route": null
+  },
+  {
+    "q": "bankruptcies in Ghent in October 2026",
+    "status": "complete_monthly_coverage",
+    "field": "bankruptcy_observation",
+    "route": "bankruptcy_statistics",
+    "compat": [
+      "national:NodeID4027"
+    ],
+    "args": {
+      "area": "44021",
+      "month_from": "2026-10"
+    }
+  },
+  {
+    "q": "faillissementen in Gent in oktober 2026",
+    "status": "complete_monthly_coverage",
+    "field": "bankruptcy_observation",
+    "route": "bankruptcy_statistics",
+    "args": {
+      "area": "44021"
+    }
+  },
+  {
+    "q": "bankruptcies Gent October 2026 excluding NACE I",
+    "route": null
+  },
+  {
+    "q": "inflation in Belgium",
+    "route": "belgian_statistics",
+    "args": {
+      "topic": "prices"
+    }
+  },
+  {
+    "q": "inflation rate Belgium",
+    "route": "belgian_statistics",
+    "args": {
+      "topic": "prices"
+    }
+  },
+  {
+    "q": "current CPI Belgium",
+    "route": "belgian_statistics",
+    "args": {
+      "topic": "prices"
+    }
+  },
+  {
+    "q": "unemployment rate in Flanders",
+    "route": "belgian_statistics",
+    "args": {
+      "topic": "labour",
+      "places": [
+        "flanders"
+      ]
+    }
+  },
+  {
+    "q": "taux de chômage en Wallonie",
+    "route": "belgian_statistics",
+    "args": {
+      "topic": "labour",
+      "places": [
+        "wallonie"
+      ]
+    }
+  },
+  {
+    "q": "employment rate Flanders age 20 64",
+    "route": null
+  },
+  {
+    "q": "inflation in Belgium 2020",
+    "route": null
   }
 ]
