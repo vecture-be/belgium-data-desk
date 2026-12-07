@@ -68,17 +68,28 @@ function massUnit(v){
 const PHEN=[[/^Nitrogen dioxide$/i,"no2"],[/Particulate Matter < 2\.5/i,"pm25"],[/Particulate Matter < 10/i,"pm10"],[/^Ozone$/i,"o3"],[/^Black Carbon$/i,"bc"]];
 async function nearestStations(client,lat,lon){
   const near=JSON.stringify({center:{type:"Point",coordinates:[lon,lat]},radius:30});
-  const r=await getJson(client,SOS+"/stations?"+new URLSearchParams({near}),{maxBytes:256*1024,ttl:DAY});
-  if(r.error)return{error:r.error};
-  if(!Array.isArray(r.json))return{error:"IRCEL station search did not return a station list."};
-  const unique=new Map();
+  // Empty or malformed HTTP-200 responses must not be cached for a whole day.
+  const r=await getJson(client,SOS+"/stations?"+new URLSearchParams({near}),{maxBytes:256*1024,ttl:15*60});
+  if(r.error)return{error:r.error,search_radius_km:30,lookup_status:"upstream_error"};
+  if(!Array.isArray(r.json))return{error:"IRCEL station search did not return a station list.",search_radius_km:30,lookup_status:"malformed_response"};
+  const unique=new Map(),conflicts=new Set();
+  const rejected={invalid_identifier:0,invalid_coordinates:0};
+  let outside=0,duplicates=0;
   for(const s of r.json){
-    const id=s.properties?.id,coords=s.geometry?.coordinates;
-    if(id==null||!Array.isArray(coords)||coords.length!==2||!coords.every(v=>typeof v==="number"&&Number.isFinite(v))||Math.abs(coords[0])>180||Math.abs(coords[1])>90)continue;
-    const d=haversine(lat,lon,coords[1],coords[0]);
-    if(d<=30000){const prev=unique.get(String(id));if(!prev||d<prev.d)unique.set(String(id),{id,label:s.properties?.label||String(id),d})}
+    const id=s?.properties?.id,coords=s?.geometry?.coordinates;
+    if(!((typeof id==="string"&&id.trim()===id&&id.length>0)||(typeof id==="number"&&Number.isSafeInteger(id)&&id>=0))){rejected.invalid_identifier++;continue}
+    if(!Array.isArray(coords)||coords.length!==2||!coords.every(v=>typeof v==="number"&&Number.isFinite(v))||Math.abs(coords[0])>180||Math.abs(coords[1])>90){rejected.invalid_coordinates++;continue}
+    const key=String(id),prev=unique.get(key),d=haversine(lat,lon,coords[1],coords[0]);
+    if(d>30000)outside++;
+    if(prev){
+      duplicates++;
+      if(prev.coords[0]!==coords[0]||prev.coords[1]!==coords[1])conflicts.add(key);
+    }else unique.set(key,{id,label:s.properties?.label||key,d,coords});
   }
-  const candidates=[...unique.values()].sort((a,b)=>a.d-b.d||String(a.id).localeCompare(String(b.id)));
+  const candidates=[...unique.entries()].filter(([id,s])=>!conflicts.has(id)&&s.d<=30000).map(([,s])=>s).sort((a,b)=>a.d-b.d||String(a.id).localeCompare(String(b.id)));
+  const invalid=rejected.invalid_identifier+rejected.invalid_coordinates,ambiguous=invalid>0||conflicts.size>0;
+  const lookup_status=ambiguous?(candidates.length?"partial_invalid":"malformed_response"):!r.json.length?"empty_response":!candidates.length?"no_in_radius":"ok";
+  const evidence={raw_count:r.json.length,rejected_rows:rejected,outside_radius_rows:outside,duplicate_id_rows:duplicates,conflicting_ids:conflicts.size,lookup_status};
   const st=candidates.slice(0,3);
   const out=await Promise.all(st.map(async s=>{
     const t=await getJson(client,SOS+"/timeseries?"+new URLSearchParams({station:String(s.id),expanded:"true"}),{maxBytes:256*1024,ttl:15*60});
@@ -101,7 +112,7 @@ async function nearestStations(client,lat,lon){
     }
     return clean({station:s.label,distance_km:round(s.d/1000,1),latest:Object.keys(vals).length?vals:null,conflicting_latest_pollutants:conflicts,unsupported_unit_pollutants:[...unsupported]});
   }));
-  return{stations:out,candidate_count:candidates.length,checked_count:out.length,search_radius_km:30};
+  return{stations:out,candidate_count:candidates.length,checked_count:out.length,search_radius_km:30,...evidence};
 }
 
 export async function airQuality(client,args,{assets}={}){
@@ -178,17 +189,24 @@ export async function airQuality(client,args,{assets}={}){
   if(stations?.candidate_count>stations?.checked_count){
     facts.push("Station lookup checked the "+stations.checked_count+" closest of "+stations.candidate_count+" candidates within "+stations.search_radius_km+" km; other stations were not checked.");
   }
+  if(stations?.lookup_status&&stations.lookup_status!=="ok"){
+    const explanations={upstream_error:"The upstream station lookup failed.",malformed_response:"The station lookup returned malformed or conflicting evidence.",empty_response:"The station service returned an empty list; this does not establish that no stations exist nearby.",no_in_radius:"No valid returned station was within 30 km; this is not a complete inventory.",partial_invalid:"Some station records were malformed or conflicting; the valid candidates are only a partial list."};
+    facts.push(explanations[stations.lookup_status]);
+  }
   const missing=[];
   if(valid.length!==hourly.length||!isCurrent)missing.push("current hourly model");
   if(!dayCurrent)missing.push("24-hour PM means (current common window not established)");
   if(!annualOut||!yr||annual.some(p=>!annualOut[p])||yr!==String(new Date(clock).getUTCFullYear()-1))missing.push("annual background (latest common reference year not established)");
   if(!forecast||forecast.length!==4||forecast.some(f=>!f.belaqi))missing.push("BelAQI forecast");
-  if(!fresh||stations?.error||stations?.stations?.some(s=>s.error||s.conflicting_latest_pollutants?.length||s.unsupported_unit_pollutants?.length))missing.push("station observations");
+  if(!fresh||stations?.error||stations?.lookup_status!=="ok"||stations?.stations?.some(s=>s.error||s.conflicting_latest_pollutants?.length||s.unsupported_unit_pollutants?.length))missing.push("station observations");
   if(missing.length)facts.push("Incomplete or not current: "+missing.join(", ")+". Missing data are not interpreted as zero or clean air.");
   if(!facts.length)return{error:"IRCEL returned no usable observations."};
   return clean({key_facts:facts,complete:missing.length?false:null,missing_or_not_current:missing.length?missing:null,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
     now:current,last_24h:last24,forecast_belaqi:forecast,annual_street_level:streetOut,annual_background:annualOut,nearest_stations:stations?.stations||(stations?.error?{error:stations.error}:null),
-    station_search:stations?.stations?{candidate_count:stations.candidate_count,checked_count:stations.checked_count,search_radius_km:stations.search_radius_km,all_candidates_checked:stations.checked_count===stations.candidate_count}:null,
+    station_search:stations?clean({candidate_count:stations.candidate_count,checked_count:stations.checked_count,search_radius_km:stations.search_radius_km,
+      all_candidates_checked:stations.lookup_status==="ok"&&stations.candidate_count>0&&stations.checked_count===stations.candidate_count,
+      lookup_status:stations.lookup_status,raw_count:stations.raw_count,rejected_rows:stations.rejected_rows,outside_radius_rows:stations.outside_radius_rows,
+      duplicate_id_rows:stations.duplicate_id_rows,conflicting_ids:stations.conflicting_ids,error:stations.error}):null,
     standards,
     note:"Modelled values (RIO, ATMO-Street) are interpolations of the measuring network; station values are measurements at that station. Hourly values are not comparable with annual standards. Numerical benchmark comparisons of model cells are not a legal compliance assessment. WHO 24-hour guidelines refer to a 99th percentile (3–4 exceedance days per year). Times are UTC.",
     provenance:{source:"IRCEL-CELINE (Belgian Interregional Environment Agency)",licence:"CC BY 4.0",datasets:["RIO interpolated hourly, 24-hour and annual means","BelAQI forecast","ATMO-Street annual means (Flanders)","SOS measurements"],
