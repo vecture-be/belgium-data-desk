@@ -23,6 +23,11 @@ assert.equal(normalizeSearchIntent("inventaire du patrimoine immobilier par arro
 assert.equal(normalizeSearchIntent("verkoop onroerende goederen"),"verkoop onroerende goederen");
 assert.deepEqual(tokenize(normalizeSearchIntent("ventes immobilières arrondissement Namur")),["sales","real","estate","district","namur"]);
 assert.equal(prefixKey("bevolking"),"~bevolk");assert.equal(prefixKey("gas"),null);
+for(const [plural,singular] of [["reports","report"],["rapports","rapport"],["verslagen","verslag"],["jaarverslagen","jaarverslag"]]){
+  assert.ok(expandWord(plural).includes(singular));
+  assert.ok(expandWord(singular).includes(plural));
+}
+assert.ok(!expandWord("reporting").includes("report"),"reporting process is not the same as report");
 assert.equal(tokenShard("~bevolk"),"be");assert.equal(idShard("national:x").length,2);
 // a hand-reviewed record without a licence takes the licence of a record of the same publisher that links the same dataset
 {const [cur]=inheritCuratedLicences([{id:"curated:x",curated:true,provider:"Publisher Example",license:"",officialUrl:"https://p.example/ds/a/?flg=en",distributions:[]},{id:"harvest:x",provider:"Publisher Example",license:"CC BY 4.0",licenseFamily:"open",officialUrl:"https://p.example/ds/a/"},{id:"harvest:y",license:"CC0",officialUrl:"https://p.example/ds/b/"}]);
@@ -459,6 +464,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
       const r=(await req("search_datasets",{query,scope:"publications",limit:3})).structuredContent;
       assert.ok(r.results.some(x=>x.id.startsWith("curated:vmm-")),query);
       assert.equal(r.related_tool,undefined);
+      if(query==="water annual reports")assert.ok(r.results.some(x=>x.id.startsWith("curated:vmm-")&&!x.matches_only),query+" must match all three ranked terms");
     }
   }finally{fs.rmSync(rd,{recursive:true,force:true})}
 
@@ -540,6 +546,14 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.ok(!excluded.results.some(r=>r.id===LOCAL_RATE_ID));
     assert.equal(excluded.guidance.excluded_sources[0].id,LOCAL_RATE_ID);
     assert.match(excluded.guidance.filter_note,/not substitutes/);
+  }
+  {
+    const title="Localized unemployment rates of 15-64 year olds in the ILO sense Belgium";
+    const exact=(await call("search_datasets",{query:title,limit:3})).structuredContent;
+    assert.equal(exact.results[0].id,LOCAL_RATE_ID);
+    assert.equal(exact.match_status,"exact_title");
+    assert.equal(exact.related_tool,undefined);
+    assert.match(exact.reviewed_query_note,/1999–2019/);
   }
   assert.equal((await call("search_datasets",{query:"unemployment benefits municipality"})).structuredContent.results[0].id,BENEFIT_ID);
   for(const query of ["werkloosheid per gemeente","chômage par commune","unemployment by municipality"]){
