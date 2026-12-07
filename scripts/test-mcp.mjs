@@ -304,6 +304,25 @@ assert.equal((await rpc("tools/call",{name:"get_dataset",arguments:{id:"nope"}})
 const sb=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"bevolking batterijen"}})).body.result.structuredContent;
 assert.deepEqual(sb.words_not_matched,["batterijen"]);assert.match(sb.words_note,/No record in the catalogue matches 'batterijen'/);
 assert.equal(s1.words_not_matched,undefined);
+{
+  const req=async args=>(await rpc("tools/call",{name:"search_datasets",arguments:args})).body.result.structuredContent;
+  const long=await req({query:"bevolking unicorn breeding annual census xyzzy"});
+  assert.deepEqual(long.query_terms_not_ranked,["xyzzy"]);
+  assert.equal(long.match_status,"query_not_fully_ranked");
+  assert.match(long.query_budget_note,/not verified/);
+  const partial=await req({query:"bevolking batterijen",scope:"all"});
+  assert.equal(partial.match_status,"partial_matches_only");
+  assert.match(partial.match_note,/not substitutes/);
+  for(const scope of ["maps","publications","research","metadata"]){
+    const r=await req({query:"bevolking",scope});
+    assert.equal(r.related_tool,undefined,scope);
+  }
+  const exact=await req({query:"national:1",scope:"datasets"});
+  assert.equal(exact.results[0].id,"national:1");
+  const over=await req({query:"bevolking "+"x".repeat(220)});
+  assert.equal(over.query_truncated,true);
+  assert.match(over.query_length_note,/200 characters/);
+}
 fs.writeFileSync(path.join(dir,"catalogue-sanity.json"),JSON.stringify({checked:"2026-10-02",counts:{records:25},gates:[{ok:true}],notes:{no_licence:{count:5,pct:20}}}));
 const ov=(await rpc("tools/call",{name:"catalogue_overview",arguments:{}})).body.result.structuredContent;
 assert.equal(ov.catalogue_checks.records_checked,25);assert.equal(ov.catalogue_checks.issues.no_licence.pct,20);assert.match(ov.catalogue_checks.denominator_note,/raw national and harvested/);

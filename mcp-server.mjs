@@ -278,8 +278,9 @@ export function districtCountIntent(query,coverageYear=null){
 }
 
 export async function searchDatasets(reader,args){
-  const q=String(args?.query||"").slice(0,200),scope=["datasets","maps","publications","research","metadata","all"].includes(args?.scope)?args.scope:"datasets";
+  const rawQuery=String(args?.query||""),q=rawQuery.slice(0,200),scope=["datasets","maps","publications","research","metadata","all"].includes(args?.scope)?args.scope:"datasets";
   const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(q),tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
+  const dataScope=scope==="datasets"||scope==="all";
   const topics=["geology","water","energy","transport","health","population","economy","environment","agriculture","education","government","places","other"];
   if(args?.topic!=null&&!topics.includes(args.topic))return{error:"topic must be one of: "+topics.join(", ")+"."};
   // Keep the raw word sequence for VAT vintage parsing; tokenize() deduplicates
@@ -304,7 +305,7 @@ export async function searchDatasets(reader,args){
     const d=rec.d,reasons=filterReasons(d);
     if(scope!=="all"&&scope!==(SCOPE_OF_KIND[d.k]||"datasets"))reasons.push("outside requested scope");
     return{query:q,scope,candidates_considered:1,results:reasons.length?[]:[{...summary(d),match_basis:modelVersion?"exact_model_version":"exact_id"}],
-      ...(!reasons.length&&structuredHint(d.id)?{related_tool:structuredHint(d.id)}:{}),
+      ...(!reasons.length&&dataScope&&structuredHint(d.id)?{related_tool:structuredHint(d.id)}:{}),
       ...(reasons.length?{excluded_exact_record:{id:d.id,title:d.t,reasons},lookup_note:"The identifier exists but was excluded by your filters."}:{}),note:TRUST_NOTE};
   }
   // This is a verified semantic lookup rather than a lexical ranking override.
@@ -412,12 +413,12 @@ export async function searchDatasets(reader,args){
   // No callable tool provides localised municipal unemployment rates. Do not
   // send this specific intent to a national/regional LFS endpoint.
   const densityIntent=populationDensityIntent(tokenize(intentQuery,{cap:40}));
-  const suppressRelated=authority?.suppressRelatedTool||densityIntent||!!vatIntent;
+  const suppressRelated=!dataScope||authority?.suppressRelatedTool||densityIntent||!!vatIntent;
   const live=authority?.need==="localised municipal unemployment rates"||suppressRelated?null:ROUTING.find(([re])=>tokens.some(t=>re.test(t)));
   // A district-level sales lookup is not a request for modern municipal
   // median prices. Offer the reviewed transaction-count tool when the exact
   // archive is actually the top result. Extra subject qualifiers stay intact.
-  const fullTokens=tokenize(intentQuery,{cap:40});
+  const fullTokens=tokenize(intentQuery,{cap:200});
   const districtSales=fullTokens.length===4&&["sales","real","estate","district"].every(t=>fullTokens.includes(t));
   let namedStructured=results[0]&&(tokenize(results[0].title,{cap:40}).join(" ")===normalizedTitle||
     districtSales&&results[0].id==="national:NodeID674")?structuredHint(results[0].id):null;
@@ -451,7 +452,17 @@ export async function searchDatasets(reader,args){
   const areaWords=new Set(results[0]?.reviewed_geography?tokenize(districtIntent[1],{cap:40}):[]);
   const absent=tokens.filter((t,i)=>!areaWords.has(t)&&![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
-  return{query:q,scope,candidates_considered:counts.size,...(intentQuery!==q?{normalized_query:intentQuery}:{}),
+  // A bounded lexical search must not imply that it evaluated omitted qualifiers.
+  // An exact title can establish all its terms without extra posting reads.
+  const unranked=exactRecord||exactPinned?[]:fullTokens.slice(MAX_QUERY_TOKENS);
+  const exactShown=results.some(r=>tokenize(r.title,{cap:200}).join(" ")===fullTokens.join(" "));
+  const completeLexical=results.some(r=>!r.matches_only&&!r.authoritative_source&&r.match_basis!=="authoritative_component");
+  const matchStatus=!results.length?"no_results":rawQuery.length>200||unranked.length?"query_not_fully_ranked":exactShown?"exact_title":
+    pinned.length?"authoritative_topic_match":completeLexical?"all_ranked_terms_matched":"partial_matches_only";
+  return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,
+    ...(unranked.length?{query_terms_not_ranked:unranked,query_budget_note:"Only the first "+MAX_QUERY_TOKENS+" distinct searchable terms were ranked. The remaining terms are not verified; refine the query or use the explicit filters."}:{}),
+    ...(rawQuery.length>200?{query_truncated:true,query_length_note:"Only the first 200 characters were accepted for this search."}:{}),
+    ...(matchStatus==="partial_matches_only"?{match_note:"No shown record matched all ranked query terms. These partial lexical results are not substitutes for the requested resource."}:{}),...(intentQuery!==q?{normalized_query:intentQuery}:{}),
     ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:vatIntent?.kind==="vatregionalintent"&&results[0]?.id===VAT_ID&&results[0]?.authoritative_source?{related_tool:{...structuredHint(VAT_ID),year:2025,nace_vintage:2025}}:vatIntent?.unsupported?{reviewed_query_note:"This VAT statistics query requests multiple reference years or an unsupported classification combination. No reviewed single-edition source establishes that coverage; lexical matches are not substitutes."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.sourceRole?{source_role:authority.sourceRole,measure_status:"requested_rate_not_available"}:{}),...(authority.relatedSource?{related_source:authority.relatedSource}:{}),...(authority.caveat?{caveat:authority.caveat}:{}),
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
