@@ -971,6 +971,12 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(ph.isError,true);assert.match(ph.structuredContent.error,/web page instead of a CSV/);
   const zip=await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(Uint8Array.from([80,75,3,4,0,0,10,44]),{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"});
   assert.equal(zip.isError,true);assert.match(zip.structuredContent.error,/ZIP\/XLSX instead of delimited CSV/);
+
+  for(const [body,kind] of [["<Error>Unavailable</Error>","XML"],["[1,2]\n[3,4]\n","JSON"]]){
+    const res=await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(body,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"});
+    assert.equal(res.isError,true);assert.match(res.structuredContent.error,new RegExp(kind+" document"));
+    assert.equal(res.structuredContent.rows_read,undefined);
+  }
   const mismatchDir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-format-mismatch-"));
   const mismatch=buildIndex([{...pv[0],formatMismatchUrls:[pv[0].distributions[0].url]}],{relay:{[rid]:{}}});
   writeIndex(path.join(mismatchDir,"mcp"),mismatch,{records:1,ranges:mismatch.ranges});

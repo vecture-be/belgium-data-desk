@@ -33,6 +33,10 @@ assert.equal(exact.delimiter,"semicolon");
 const chunked=chunks=>new Response(new ReadableStream({start(controller){for(const chunk of chunks)controller.enqueue(chunk);controller.close()}}),{headers:{"content-type":"text/csv"}});
 await assert.rejects(inspectTabularInBrowser(asset,{fetchImpl:async()=>chunked([Uint8Array.of(80),Uint8Array.of(75,3),Uint8Array.of(4,0,10,44)])}),/ZIP\/XLSX instead of CSV/);
 await assert.rejects(inspectTabularInBrowser(asset,{fetchImpl:async()=>makeResponse("<!doctype html><html>Login</html>")}),/HTML instead of CSV/);
+
+for(const [body,kind] of [["<Error>Unavailable</Error>","XML"],["[1,2]\n[3,4]\n","JSON"]]){
+  await assert.rejects(inspectTabularInBrowser(asset,{fetchImpl:async()=>makeResponse(body)}),new RegExp(kind+" document instead of CSV"));
+}
 const utf16=Buffer.concat([Buffer.from([255,254]),Buffer.from("nom;valeur\nLiège;1\n","utf16le")]);
 const split=await inspectTabularInBrowser(asset,{fetchImpl:async()=>chunked([utf16.slice(0,1),utf16.slice(1,3),utf16.slice(3)])});
 assert.equal(split.rowCount,1);assert.equal(split.encoding,"utf-16le");assert.equal(split.rows[0].nom,"Liège");
