@@ -30,6 +30,26 @@ function observation(rows,period){
   return clean({sales,median_eur:median,p25_eur:p25,p75_eur:p75,observation_status:"published",
     ...(sales<MIN_SALES?{small_sample:"only "+sales+" reported transactions; valid-price sample may be smaller"}:{})});
 }
+// The same publication and quantile checks as the analytical tool. A
+// transaction count alone cannot establish that a median was published.
+export async function reviewedPropertyObservation(assets,raw,type,year){
+  try{
+    if(!Object.hasOwn(TYPE_LABEL,type))return {status:"measure_not_supported"};
+    const P=await places(assets);if(!P)return {status:"snapshot_unavailable"};
+    const r=resolvePlace(P,raw);if(r.error)return {status:"place_not_established"};
+    const place={requested:raw,place:label(P,r),type:r.type,nis_code:r.type==="country"?"01000":r.key,...(r.note?{note:r.note}:{}),...(r.merged_from?{merged_from:r.merged_from}:{})};
+    const meta=(await assets.json("/statbel/immo-areas-v1.json"))?.meta;
+    if(!meta?.years?.length)return {status:"snapshot_unavailable",place};
+    if(!Number.isInteger(year)||year<meta.years[0]||year>meta.years[1])return {status:"year_not_established",place};
+    const area=await areaFor(P,assets,r);
+    if(!area)return {status:"observation_not_established",place};
+    const obs=observation(area.annual?.[type],year);
+    if(obs.observation_status!=="published")return {status:"observation_not_established",place,publication_status:obs.observation_status};
+    return {status:"verified_snapshot_observation",place,year,property_type:type,measure:"median_resale_price",
+      reported_sales:obs.sales,boundaries:meta.boundaries??P.data.meta.boundaries,snapshot_built:meta.built,
+      source:provenance(meta).url,note:"The annual median and quartiles pass the publication checks. Resale only; the valid-price denominator is not supplied. Historical municipalities are harmonized to 2025 boundaries."};
+  }catch{return {status:"snapshot_unavailable"}}
+}
 function figures(a,type,year){
   const rows=a?.annual?.[type]||[],current=observation(rows,year),base=observation(rows,year-5);
   const comparable=current.observation_status==="published"&&base.observation_status==="published";
