@@ -732,7 +732,8 @@ export async function getDataset(reader,args){
     ...(gaps.length?{not_declared_by_publisher:{fields:gaps,source_page:source,note:"These are gaps in the publisher's own catalogue record, not faults in this tool. The source page may give them."}}:{}),
     ...(profile?{data_profile:profile}:{}),
     ...about,...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Whole-file reporting-year bounds, separate from the publisher-declared boundary."}:{}),...(card?.coverage?.observed_years?{observed_year_evidence:{...card.coverage.observed_years,distribution:card.file?.url,profiled_at:card.profiled_at}}:{}),...(x.pinf?{publisher_inferred:"The catalogue record names no publisher; this one is inferred from the record's "+({kbo:"owner enterprise number",mail:"contact address",domain:"contact e-mail domain",host:"website or file host",slug:"dataset id on the publisher's own portal"}[x.pinf]||x.pinf)+"."}:{}),
-    geography:x.g||null,landing_page:x.url||null,contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
+    geography:x.g||null,landing_page:x.url||null,
+    source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Publisher landing page is the indexed source link (not necessarily a direct file). Catalogue record is maintained by Vecture BV; the files array lists original distribution URLs."},contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
     ...(analysis?{analysis}:{}),
     ...(auth?{authoritative_source:{need:auth.need,why:auth.why,...(auth.caveat?{caveat:auth.caveat}:{})}}:{}),
     preview_available:canPreview,
@@ -775,7 +776,7 @@ export async function previewDataset(reader,args,previewFile){
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,rows=Math.min(MAX_PREVIEW_ROWS,Math.max(1,Number(args?.rows)||10));
   const files=previewable(x);
-  const base={id:d.id,title:d.t,publisher:d.p,landing_page:x.url||null};
+  const base={id:d.id,title:d.t,publisher:d.p,landing_page:x.url||null,source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Catalogue record maintained by Vecture BV; file.url is the original publisher distribution URL when a file is selected."}};
   if(rec.quarantine)return{...base,error:rec.quarantine};
   if(!files.length&&(x.files||[]).some(f=>f.fm||f.fu))return{...base,error:"No verified CSV/TSV preview is available: a file check detected a format mismatch"+((x.files||[]).some(f=>f.fu)?"; alternate language exports have not independently been verified":"")+". Open the publisher landing page for the actual format."};
   if(!files.length&&structuredHint(d.id))return{...base,error:d.id===VAT_ID?"No CSV/TSV preview is available. Use vat_enterprise_statistics for reviewed 2025 regional NACE-BEL 2025 counts; get_dataset describes the snapshot coverage.":d.id===BANKRUPTCY_ID?"No CSV/TSV preview is available. Use bankruptcy_statistics for reviewed monthly counts by geography and NACE section. Use get_dataset for source coverage.":"No CSV/TSV preview is available. Use query_structured_dataset for reviewed historical transaction counts; choose xlsx, zip or compare explicitly. Use get_dataset for the source coverage.",related_tool:structuredHint(d.id)};
@@ -842,6 +843,7 @@ export async function previewDataset(reader,args,previewFile){
   if(!parsed.headers.length)return{...base,file:{format:file.f,url:file.u},error:"The file is empty or could not be parsed as delimited text."};
   const cols=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS);
   const sample=parsed.samples.map(r=>Object.fromEntries(cols.map(h=>[h,cut(r[h])])));
+  const clippedCells=parsed.samples.map(r=>cols.filter(h=>String(r[h]??"").length>MAX_CELL_CHARS).length);
   // Belgian files often write 1.234,5: say so, so numbers are not misread.
   const commaDecimals=parsed.samples.some(r=>cols.some(h=>/^-?\d{1,3}(\.\d{3})*,\d+$|^-?\d+,\d+$/.test(String(r[h]??"").trim())));
   const newest=[...freshnessDates].sort((p,q)=>q[1].localeCompare(p[1]))[0];
@@ -865,8 +867,15 @@ export async function previewDataset(reader,args,previewFile){
     parse_evidence:{profile_version:PROFILE_VERSION,partial_tail_discarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{header_mapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]})),note:"Column names were disambiguated for JSON display; the original headers are preserved here."}:{})},
     ...(truncated?{analysis:analysisFor(x,reader.origin,d.id,{delimiter,decimal:commaDecimals?"comma":"point"})}:{}),
     note:(truncated?"Only the first "+Math.round(bytes.byteLength/1024)+" KiB were read: rows_read counts rows in that part, not in the whole file. ":"")+"Values are shown as published; types are inferred from the rows read."};
-  // Keep the answer proportionate: drop sample rows until it fits the text budget.
-  while(out.rows.length>1&&JSON.stringify(out).length>MAX_PREVIEW_TEXT)out.rows.pop();
+  // Report all preview-display losses explicitly. A truncated cell is not the
+  // original value; the original distribution remains linked above.
+  const displayEvidence=()=>({requested_rows:rows,sample_rows_available:sample.length,returned_rows:out.rows.length,omitted_rows_for_response_budget:sample.length-out.rows.length,cells_truncated:clippedCells.slice(0,out.rows.length).reduce((a,b)=>a+b,0),max_display_cell_characters:MAX_CELL_CHARS});
+  // sample and out.rows refer to the same array; preserve the pre-budget count.
+  const available=sample.length;out.rows=[...sample];
+  out.display_evidence=displayEvidence();
+  while(out.rows.length>1&&new TextEncoder().encode(JSON.stringify(out)).byteLength>MAX_PREVIEW_TEXT){out.rows.pop();out.display_evidence=displayEvidence()}
+  out.display_evidence.sample_rows_available=available;
+  if(out.display_evidence.omitted_rows_for_response_budget||out.display_evidence.cells_truncated)out.display_evidence.note="Only a bounded display sample is shown; ellipses indicate clipped cell text, not original values. Read the original file for full rows and cells.";
   return out;
 }
 
@@ -966,7 +975,11 @@ export function researchHits(r,query){
 // when a research client ignores metadata and consumes only the document text.
 export function researchDocument(g){
   const period=g.period,lic=g.licence||{},profile=g.data_profile;
+  const links=g.source_links||{},publisherUrl=links.publisher_landing_page??g.landing_page??null,catalogueUrl=links.catalogue_record??g.web_url??null;
+  const url=publisherUrl||catalogueUrl||g.landing_page;
   const lines=[g.title,"Publisher: "+g.publisher,"Record kind: "+g.kind,"Access tier: "+g.access_tier,
+    publisherUrl?"Publisher landing page: "+publisherUrl:"Publisher landing page not declared.",
+    catalogueUrl?"Catalogue metadata maintained by Vecture BV: "+catalogueUrl:"",
     "Licence: "+(lic.label||"none stated")+" ("+(lic.family||"unknown")+")",
     lic.conflict?"Licence conflict: "+lic.conflict:"",
     lic.terms_text?"Licence terms: "+lic.terms_text:"",
@@ -994,8 +1007,9 @@ export function researchDocument(g){
     g.structured_access?"Reviewed structured access (dataset-level capability, not a verification of any particular requested selection): "+JSON.stringify(g.structured_access):"",
     g.structured_access?"Select the exact geography, period, category and edition/sector in the named analytical tool. Missing observations are not zero; dataset coverage does not establish joint observation coverage. This fetch has no search-query context and does not include verified observation values.":"",
     "This document describes a catalogue entry. The linked report/file itself was not read by fetch. Do not treat metadata or a link check as verification of its contents.",TRUST_NOTE];
-  return {id:g.id,title:g.title,text:lines.filter(Boolean).join("\n"),url:g.landing_page,
+  return {id:g.id,title:g.title,text:lines.filter(Boolean).join("\n"),url,
     metadata:{publisher:g.publisher,licence_family:lic.family,access_tier:g.access_tier,topic:g.topic,kind:g.kind,
+      publisher_url:publisherUrl,catalogue_url:catalogueUrl,url_role:publisherUrl?"publisher_landing_page":catalogueUrl?"catalogue_metadata":"not_declared",
       ...(g.first_published?{first_published:g.first_published}:{}),...(period?{reference_period:period}:{}),
       ...(lic.conflict?{licence_conflict:true}:{}),preview_available:g.preview_available}};
 }
@@ -1101,7 +1115,7 @@ export async function callTool(env,origin,name,args,{previewFile=null,dov=null,m
   if(name==="fetch"){
     const g=await getDataset(reader,{id:args?.id});
     if(g.error)return{content:[{type:"text",text:JSON.stringify({id:String(args?.id||""),title:"Not found",text:g.error,url:origin+"/",metadata:{}})}],isError:true};
-    return asPlain(researchDocument({...g,landing_page:g.landing_page||(origin+"/?dataset="+encodeURIComponent(g.id))}));
+    return asPlain(researchDocument({...g,source_links:{...g.source_links,catalogue_record:g.source_links?.catalogue_record??(g.data_quality_warning?null:origin+"/?dataset="+encodeURIComponent(g.id))}}));
   }
   return null;
 }
