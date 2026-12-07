@@ -28,7 +28,32 @@ export async function structuredEvidence(assets,id){
     distributions:d.sources,distribution_comparison:d.comparison,
     note:"A reviewed immutable snapshot, not a live file check. Select xlsx, zip or compare explicitly; distributions can differ. The publisher's catalogue period is not overwritten by observed file coverage."};
 }
-export default defineTool({
+// Discovery shares the analytical tool's actual row decoder. No inferred
+// year coverage, implicit edition preference, or addition of overlapping periods.
+export async function reviewedDistrictObservation(assets,{area,scope,year_from,year_to,period,edition}){
+  const m=await assets.json(ROOT+"manifest.json");
+  if(!m?.periods||!m?.datasets?.["national:NodeID674"]?.areas?.[area])return {status:"snapshot_unavailable"};
+  const periods=period?[period]:m.periods;
+  const coverage=[];
+  for(const p of periods){
+    const r=await tool.run(null,{dataset_id:"national:NodeID674",area,scope,year_from,year_to,period:p,edition:"compare"},{assets});
+    if(r.error)return {status:"snapshot_unavailable",reason:r.error};
+    coverage.push({period:p,years_requested:year_to-year_from+1,
+      xlsx_observed_years:r.rows.filter(x=>x.xlsx!==null).map(x=>x.year),
+      zip_observed_years:r.rows.filter(x=>x.zip!==null).map(x=>x.year),
+      differing_years:r.rows.filter(x=>x.status==="different").map(x=>x.year)});
+  }
+  const years=year_to-year_from+1;
+  const count=(c,e)=>e==="xlsx"?c.xlsx_observed_years.length:e==="zip"?c.zip_observed_years.length:new Set([...c.xlsx_observed_years,...c.zip_observed_years]).size;
+  const relevant=coverage.some(c=>count(c,edition)>0);
+  const status=!relevant?"no_matching_observations":!period||!edition?"selection_required":
+    edition==="compare"?(coverage[0].xlsx_observed_years.length===years&&coverage[0].zip_observed_years.length===years?"complete_both_editions":"partial_edition_coverage"):
+    count(coverage[0],edition)===years?"complete_selected_edition":"partial_selected_edition";
+  return {status,area,scope,year_from,year_to,...(period?{period}:{}),...(edition?{edition}:{}),coverage,
+    snapshot_version:m.version,inspected_on:m.inspected_on,
+    note:"Exact published observation keys in each reviewed edition. A missing key is not zero. Periods overlap; do not sum annual, half-year and quarterly values. Coverage does not establish agreement between editions."};
+}
+const tool=defineTool({
   name:"query_structured_dataset",
   title:"Query reviewed structured Statbel tables",
   description:"Read exact transaction counts from reviewed, immutable official Statbel XLSX and ZIP editions for historical Belgian property sales. Supports catalogue IDs national:NodeID671 (Belgium) and national:NodeID674 (arrondissements); explicit edition xlsx, zip or compare, four property categories, one annual/half-year/quarter period per call, 1973–2018. Returns separate edition values, missing years, source hashes and observed distribution coverage. Does not mix editions, sum overlapping periods, estimate missing values, or query arbitrary files. Distinct from PDF-digitized historical_statistics; retrospective definitions and revisions may differ.",
@@ -96,3 +121,5 @@ export default defineTool({
     {args:{dataset_id:"national:NodeID674",edition:"compare",scope:"houses",area:"44000",year_from:2018,year_to:2018,period:"Q1"},note:"Is there a 2018 first-quarter observation in each edition?"}
   ]
 });
+
+export default tool;
