@@ -22,6 +22,19 @@ assert.equal(p1.rows,10);assert.equal(p1.rows_exact,true);assert.equal(p1.delimi
 const c=Object.fromEntries(p1.columns.map(x=>[x.name,x]));
 assert.equal(c.CD_REFNIS.key.kind,"nis_code");assert.equal(c.CD_REFNIS.key.pre_2025_codes_pct,20,"Hasselt-old 71022 and Melle 44040 are pre-2025");
 assert.deepEqual([c.jaar.type,c.jaar.from,c.jaar.to],["year","2019","2023"]);
+
+assert.deepEqual(c.jaar.observed_years,[2019,2020,2021,2022,2023]);
+{
+  const check=csv=>buildCard({id:"test:coverage"},profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length}));
+  const card=check("jaar;waarde\n2019;1\n2021;2\n2024;\n");
+  assert.deepEqual(card.coverage.observed_years.years,[2019,2021]);
+  assert.equal(card.coverage.observed_years.whole_file,true);
+  assert.deepEqual(check("reporting_date;value\n2019-01-01;1\n2021-12-31;2\n2024-01-01;\n").coverage.observed_years.years,[2019,2021]);
+  assert.equal(check("reporting_date;value\n2020-02-31;1\n2021-01-01;2\n").coverage.observed_years,undefined);
+  assert.equal(check("Data,waarde\n2019-2020,1\n2022-2023,2\n").coverage.observed_years,undefined,"period spans are not calendar-year labels");
+  const bounded=buildCard({id:"test:bounded"},profileColumns("jaar;waarde\n2019;1\n2021;2\n"));
+  assert.equal(bounded.coverage.observed_years.whole_file,false);
+}
 assert.deepEqual([c.inwoners.type,c.inwoners.min,c.inwoners.max],["integer",1000,10000],"1.000 is a thousand, not one");
 assert.equal(c.opmerking.filled_pct,10);assert.equal(c.bron.distinct,1);
 // numeric exports lose the leading zero of region codes (02000 -> 2000) or add decimals; padded only for a NIS-named column

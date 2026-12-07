@@ -145,7 +145,7 @@ export function createColumnProfiler(delimiter){
   // regression, but an unchanged header must not be misreported as columns removed.
   const initHeaders=(headers,raw=headers)=>{
     if(cols.length||!headers?.length)return;
-    headers.slice(0,MAX_COLUMNS).forEach(h=>cols.push({name:h,filled:0,distinct:new Map(),capped:false,min:null,max:null,dmin:null,dmax:null,observedMin:null,observedMax:null,pmin:null,pmax:null,periods:0,nums:0,ints:0,dates:0,keySample:[],style:{decimal:0,thousands:0,plain:0,plain1000:0,ambiguous:0,zeros:0},amb:{dmin:null,dmax:null,tmin:null,tmax:null}}));hdr=createHash("sha256").update(JSON.stringify(raw)).digest("hex");
+    headers.slice(0,MAX_COLUMNS).forEach(h=>cols.push({name:h,filled:0,distinct:new Map(),capped:false,min:null,max:null,dmin:null,dmax:null,observedMin:null,observedMax:null,pmin:null,pmax:null,observedYears:new Set(),yearLabels:0,yearEligible:0,periods:0,nums:0,ints:0,dates:0,keySample:[],style:{decimal:0,thousands:0,plain:0,plain1000:0,ambiguous:0,zeros:0},amb:{dmin:null,dmax:null,tmin:null,tmax:null}}));hdr=createHash("sha256").update(JSON.stringify(raw)).digest("hex");
     const cc=coordinateColumns(headers);if(cc)coord={...cc,tally:coordinateTally()};
   };
   const a=createDelimitedAccumulator(delimiter,{sampleRows:0,inferRows:250,onHeader:initHeaders,onRow(values,headers){
@@ -171,6 +171,18 @@ export function createColumnProfiler(delimiter){
       else if(c.distinct.has(v))c.distinct.set(v,c.distinct.get(v)+1);
       if(c.keySample.length<MAX_KEY_SAMPLE)c.keySample.push(v);
       const d=toDate(v),period=d?null:toYearRange(v),n=(d||period)?null:toNumber(v);
+      // Separate observed calendar-year labels from min/max bounds. Count
+      // only data-bearing rows (or a legitimate single-column file).
+      // Do not infer a calendar-year observation from a multi-year period.
+      if(hasData){
+        c.yearEligible++;
+        let year=null;
+        if(d){
+          const date=new Date(d+"T00:00:00Z");
+          if(Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===d)year=Number(d.slice(0,4));
+        }else if(isYearColumn(c.name)&&/^(?:18|19|20)\d{2}$/.test(v))year=Number(v);
+        if(year!==null){c.observedYears.add(year);c.yearLabels++}
+      }
       if(d){
         c.dates++;if(!c.dmin||d<c.dmin)c.dmin=d;if(!c.dmax||d>c.dmax)c.dmax=d;
         if(hasData){if(!c.observedMin||d<c.observedMin)c.observedMin=d;if(!c.observedMax||d>c.observedMax)c.observedMax=d}
@@ -303,6 +315,8 @@ function summarise(cols,parsed,whole,repairsIn,extra,delimiter){
     if(type==="period")Object.assign(out,{from:c.pmin,to:c.pmax});
     if(type==="integer"||type==="number"){Object.assign(out,{min:c.min,max:c.max});
       if(type==="integer"&&isYearColumn(c.name)&&c.min>=1800&&c.max<=2100)Object.assign(out,{type:"year",from:String(c.min),to:String(c.max)})}
+    if((out.type==="date"||out.type==="year")&&c.observedYears.size&&c.yearLabels===c.yearEligible)
+      out.observed_years=[...c.observedYears].sort((a,b)=>a-b);
     if(type==="text"&&!c.capped&&c.distinct.size<=50&&c.distinct.size>1&&c.distinct.size<=c.filled/2)out.top=[...c.distinct].sort((a,b)=>b[1]-a[1]).slice(0,MAX_TOP).map(([v,n])=>[v.slice(0,60),n]);
     const key=detectKey(c.name,c.keySample);if(key)out.key=key;
     return out;
@@ -411,6 +425,9 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   // time coverage: the period the data describes, so never a record-keeping timestamp, a birth date or a construction year;
   // reporting-period names first, then generic dates, best filled first
   const time=timeCoverage(profile);
+  const observedYears=time&&cols.find(c=>c.name===time.column)?.observed_years;
+  const yearEvidence=Array.isArray(observedYears)&&observedYears.length?{years:observedYears,column:time.column,whole_file:!!profile.rows_exact,
+    note:"Calendar-year labels observed in data-bearing rows of this reporting column. This does not establish a nonmissing measure, municipality, category or complete year."}:null;
   const fresh=freshness(record,{fileLastModified:file.lastModified,dataTo:time?.to,dataColumn:time?.column||"",dataComplete:!!profile.rows_exact,now,content:file.content||null});
   const keys=cols.filter(c=>c.key).map(c=>({column:c.name,...c.key}));
   const sparse=cols.filter(c=>c.filled_pct<50).map(c=>({column:c.name,filled_pct:c.filled_pct}));
@@ -498,7 +515,7 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   return{v:CARD_VERSION,id:record.id,...(record.title?{title:record.title,publisher:record.publisher||null,topic:record.topic||null}:{}),...(record.authoritative?{hand_reviewed:true}:{}),profiled_at:now.slice(0,10),
     file:{profile_version:profile.profile_version,url:file.url||null,format:file.format||null,read:profile.rows_exact?"whole file":"first bytes",bytes_read:file.bytesRead??null,total_bytes:file.totalBytes??null,rows:profile.rows,rows_exact:profile.rows_exact,...(file.sha256?{sha256:file.sha256}:{}),...(file.headerCheck?{headers:file.headerCheck}:{})},
     ...(file.change?{last_change_seen:file.change}:{}),
-    freshness:fresh,coverage:{time,keys,...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,
+    freshness:fresh,coverage:{time,keys,...(yearEvidence?{observed_years:yearEvidence}:{}),...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,
     // how the desk reads values the publisher wrote wrongly (public/data-repair-v1.mjs); the file itself is never changed
     ...(repairs&&(notable||repairs.missing_codes)?{repairs:{...(notable?{coordinates:rc}:{}),...(repairs.missing_codes?{missing_codes:repairs.missing_codes}:{}),summary:repairFacts}}:{}),
     columns:cols.map(({key,...c})=>c).slice(0,40),facts,
