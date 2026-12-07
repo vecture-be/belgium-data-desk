@@ -334,6 +334,14 @@ assert.deepEqual(reg.by_area.map(x=>x.area),["Flanders region"],"a regional labo
 assert.match(reg.key_facts[0],/^Flanders region: unemployment 4 %/);
 assert.match((await S({topic:"labour",places:["Zottegem"]})).error,/not for municipalities or provinces/);
 assert.match((await S({topic:"labour",places:["Limburg"]})).error,/not for municipalities or provinces/);
+const labourMixed=await belgianStatistics(makeDovClient({fetchImpl:fake([[u=>u.hostname==="bestat.statbel.fgov.be",JSON.stringify(LAB)]])}),{topic:"labour",places:["Flanders","Zottegem","Belgium","constructor"]},{assets});
+assert.equal(labourMixed.partial_success,true);
+assert.deepEqual(labourMixed.place_errors.map(x=>x.requested),["Zottegem","constructor"]);
+assert.deepEqual(labourMixed.by_area.map(x=>x.area),["Belgium","Flanders region"]);
+const cpiMixed=await belgianStatistics(makeDovClient({fetchImpl:fake([[u=>u.hostname==="statbel.fgov.be",zip("CPI All base years.txt",CPI)]])}),{topic:"prices",places:["Belgium","Gent"]},{assets});
+assert.equal(cpiMixed.partial_success,true);
+assert.equal(cpiMixed.place_errors[0].requested,"Gent");
+assert.equal(cpiMixed.cpi.value,pr.cpi.value);
 
 // Compare with the official 2025-base HTML view, checked 2026-12-06:
 // 86586e27-90ac-47c6-87ce-64b63194e605. These are publisher observations,
