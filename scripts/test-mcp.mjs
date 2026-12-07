@@ -28,6 +28,14 @@ for(const [plural,singular] of [["reports","report"],["rapports","rapport"],["ve
   assert.ok(expandWord(singular).includes(plural));
 }
 assert.ok(!expandWord("reporting").includes("report"),"reporting process is not the same as report");
+assert.ok(!expandWord("zonnepanelen").includes("solar"),"solar irradiance is not a photovoltaic installation");
+assert.ok(expandWord("zonnepanelen").includes("photovoltaic"));
+{
+ const {topicOf,catalogueTopicOf}=await import("../public/dataset-taxonomy-v1.mjs");
+ const refnis={title:"REFNIS code table — 2025",topic:"transport",curated:true,euThemes:["TRAN"]};
+ assert.equal(topicOf(refnis),"places");
+ assert.equal(catalogueTopicOf(refnis),"places");
+}
 assert.equal(tokenShard("~bevolk"),"be");assert.equal(idShard("national:x").length,2);
 // a hand-reviewed record without a licence takes the licence of a record of the same publisher that links the same dataset
 {const [cur]=inheritCuratedLicences([{id:"curated:x",curated:true,provider:"Publisher Example",license:"",officialUrl:"https://p.example/ds/a/?flg=en",distributions:[]},{id:"harvest:x",provider:"Publisher Example",license:"CC BY 4.0",licenseFamily:"open",officialUrl:"https://p.example/ds/a/"},{id:"harvest:y",license:"CC0",officialUrl:"https://p.example/ds/b/"}]);
