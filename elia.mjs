@@ -389,8 +389,17 @@ function imbalanceStats(rows,from,to){
   const v=quarterRows(rows,from,to,x=>Date.parse(x.datetime),x=>x.imbalanceprice),expected=expectedQuarters(from,to);
   if(!v.length)return null;
   const prices=v.map(x=>x.imbalanceprice),lo=v.reduce((a,b)=>b.imbalanceprice<a.imbalanceprice?b:a),hi=v.reduce((a,b)=>b.imbalanceprice>a.imbalanceprice?b:a);
-  return{quarter_hours:v.length,expected_quarter_hours:expected,complete:v.length===expected,average_eur_mwh:round(prices.reduce((a,b)=>a+b,0)/v.length,1),lowest:{eur_mwh:round(lo.imbalanceprice,1),start:localHM(Date.parse(lo.datetime))},
-    highest:{eur_mwh:round(hi.imbalanceprice,1),start:localHM(Date.parse(hi.datetime))},negative_quarter_hours:v.filter(x=>x.imbalanceprice<0).length};
+  // An extreme settlement price can be genuine. Preserve source values and
+  // report a transparent diagnostic threshold separately from Elia's status.
+  const extremeThreshold=1000;
+  const point=x=>({eur_mwh:round(x.imbalanceprice,1),start:localHM(Date.parse(x.datetime)),start_utc:iso(Date.parse(x.datetime)),source_quality:x.qualitystatus??null,extreme_price:Math.abs(x.imbalanceprice)>=extremeThreshold});
+  const extreme=v.filter(x=>Math.abs(x.imbalanceprice)>=extremeThreshold);
+  const qualityCounts={};
+  for(const x of v){const k=x.qualitystatus??"not_supplied";qualityCounts[k]=(qualityCounts[k]||0)+1}
+  return{quarter_hours:v.length,expected_quarter_hours:expected,complete:v.length===expected,average_eur_mwh:round(prices.reduce((a,b)=>a+b,0)/v.length,1),lowest:point(lo),
+    highest:point(hi),negative_quarter_hours:v.filter(x=>x.imbalanceprice<0).length,source_quality_counts:qualityCounts,
+    extreme_price_threshold_abs_eur_mwh:extremeThreshold,extreme_price_count:extreme.length,
+    ...(extreme.length?{extreme_prices:extreme.map(point),quality_note:"Extreme price is a diagnostic flag, not proof of error. Published values are retained in the unfiltered average; check Elia's source quality flag."}:{})};
 }
 const eur=v=>(v<0?"-€":"€")+nf(Math.abs(v));
 function mixFact(label,mix){
