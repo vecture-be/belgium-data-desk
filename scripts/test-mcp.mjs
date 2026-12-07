@@ -244,6 +244,7 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
     const coverage=reviewedCoverage(manifest);
     fs.mkdirSync(path.join(cdir,"structured-data/property-counts"),{recursive:true});
     fs.writeFileSync(path.join(cdir,"structured-data/property-counts/manifest.json"),JSON.stringify(manifest));
+    for(const area of ["44000","23000","11000"])fs.copyFileSync(new URL("../public/structured-data/property-counts/"+area+".json",import.meta.url),path.join(cdir,"structured-data/property-counts",area+".json"));
     const district="national:NodeID674",national="national:NodeID671";
     const mk=(id,title)=>({id,title,provider:"Statbel",dataKind:"dataset",topic:"economy",license:"CC BY",tier:"ready",
       temporal:{start:"1973-01-01",end:"2017-12-31"},distributions:[d("ZIP","https://statbel.example/"+id+".zip")]});
@@ -302,6 +303,26 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
     const q1=await req({query:"house transactions in Ghent district 2018 Q1 ZIP"});
     assert.equal(q1.related_tool.area,"44000");assert.equal(q1.related_tool.period,"Q1");assert.equal(q1.related_tool.edition,"zip");
     assert.equal(q1.related_tool.year_from,2018);assert.equal(q1.related_tool.year_to,2018);
+    assert.equal(q1.district_observation.status,"complete_selected_edition");
+    assert.deepEqual(q1.district_observation.coverage[0].xlsx_observed_years,[]);
+    assert.deepEqual(q1.district_observation.coverage[0].zip_observed_years,[2018]);
+    const q1xlsx=await req({query:"house transactions in Ghent district 2018 Q1 xlsx"});
+    assert.equal(q1xlsx.related_tool,undefined);
+    assert.equal(q1xlsx.district_observation.status,"no_matching_observations");
+    const q1compare=await req({query:"house transactions in Ghent district 2018 Q1 compare"});
+    assert.equal(q1compare.district_observation.status,"partial_edition_coverage");
+    const annual=await req({query:"house transactions in Ghent district 2018 annual"});
+    assert.equal(annual.related_tool,undefined);
+    assert.equal(annual.district_observation.status,"no_matching_observations");
+    const unspecified=await req({query:"house transactions in Ghent district 2018"});
+    assert.equal(unspecified.district_observation.status,"selection_required");
+    assert.equal(unspecified.district_observation.coverage.length,7);
+    assert.equal(unspecified.related_tool.period,undefined);
+    assert.equal(unspecified.related_tool.edition,undefined);
+    const difference=await req({query:"apartment transactions in Halle-Vilvoorde district 2005 annual compare"});
+    assert.equal(difference.district_observation.status,"complete_both_editions");
+    assert.deepEqual(difference.district_observation.coverage[0].differing_years,[2005]);
+
     const unknown=await req({query:"house transactions in Zottegem district 1973-2017"});
     assert.match(unknown.reviewed_query_note,/could not be verified/);assert.equal(unknown.related_tool,undefined);
     const explicit="house transactions in Ghent district 1973-2017";
