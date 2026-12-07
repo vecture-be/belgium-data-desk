@@ -320,7 +320,7 @@ export const AUTHORITIES=[
   {
     need:"solar power",
     when:[["solar","zonne","zonnepanelen","zonnepaneel","zonnestroom","photovoltaic","photovoltaique","fotovoltaisch","pv","solaire"]],
-    unlessExact:["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","locality","localite"],
+    unlessExact:["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","locality","localite","recycling","recyclage","waste","afval","thermal","thermique","thermisch","potential","potentiel","potentieel","irradiance","radiation","instraling"],
     ids:["curated:elia-ods087","curated:fluvius-local-production-municipality"],
     why:"Elia publishes national photovoltaic production estimates; Fluvius publishes the local production installations connected in each Flemish municipality.",
     caveat:"Elia's figures are estimates from monitored installations, upscaled to the national total."
