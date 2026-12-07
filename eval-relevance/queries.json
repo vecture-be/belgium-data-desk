@@ -773,5 +773,32 @@
     "expect": "Drinkwaterbalans|Kwaliteit van het drinkwater",
     "best": "Drinkwaterbalans|Kwaliteit van het drinkwater",
     "required_top1": "Drinkwaterbalans|Kwaliteit van het drinkwater"
+  },
+  {
+    "q": "liste des écoles en Wallonie",
+    "expect": "FASE",
+    "required_top1": "FASE",
+    "required_id": "harvest:open-data-wallonie-bruxelles:fwb-age-fichier-signaletique-des-etablissements-d-enseignement-de-la-federation-"
+  },
+  {
+    "q": "school directory Wallonia",
+    "expect": "FASE",
+    "required_top1": "FASE",
+    "required_id": "harvest:open-data-wallonie-bruxelles:fwb-age-fichier-signaletique-des-etablissements-d-enseignement-de-la-federation-"
+  },
+  {
+    "q": "liste des écoles",
+    "expect": "FASE|Education institution|Recognised education",
+    "required_top1": "FASE|Education institution|Recognised education"
+  },
+  {
+    "q": "school directory Belgium",
+    "expect": "FASE|Education institution|Recognised education",
+    "required_top1": "FASE|Education institution|Recognised education"
+  },
+  {
+    "q": "lijst scholen Vlaanderen",
+    "expect": "Education institution|Recognised education",
+    "required_top1": "Education institution|Recognised education"
   }
 ]

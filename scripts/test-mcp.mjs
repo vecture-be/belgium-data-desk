@@ -420,6 +420,15 @@ assert.equal(authoritiesFor(["nitrates","eaux","surface","agricole"]).length,0,"
 assert.equal(authoritiesFor(["landbouwgebruikspercelen"])[0].need,"agricultural parcels","parcel searches still pin the agricultural register");
 assert.equal(authoritiesFor(["bike"]).length,0,"two-part needs need both parts");
 assert.match(authoritiesFor(["annuaire","ecoles","fase"])[0].need,/FASE/);
+for(const [query,need] of [
+  ["liste des écoles en Wallonie","French Community school directory"],["school directory Wallonia","French Community school directory"],
+  ["lijst scholen Vlaanderen","Flemish Community school directory"],["school directory Flanders","Flemish Community school directory"],
+  ["liste des écoles","school directories by education community"],["school directory Belgium","school directories by education community"],
+  ["annuaire écoles Bruxelles","school directories by education community"]
+])assert.equal(authoritiesFor(tokenize(query))[0]?.need,need,query);
+for(const query of ["school directory Wallonia pupils","liste écoles Wallonie financement","liste écoles germanophones Wallonie","school directory Wallonia accessibility","school directory Ghent","school directory Wallonia unicorn","annuaire écoles FASE ETER","nombre écoles Wallonie","school directory university"]){
+  assert.ok(!authoritiesFor(tokenize(query)).some(a=>/school director/.test(a.need)),query);
+}
 assert.ok(!authoritiesFor(["fase","eter","correspondance"]).some(a=>a.need.includes("FASE")));
 assert.equal(authoritiesFor(["energy"]).length,0,"one word cannot satisfy both groups of a two-part need");
 for(const words of [["child","poverty","i02"],["children","poverty"],["child","health"]])assert.ok(!authoritiesFor(words).some(a=>a.need==="childcare"),words.join(" "));
@@ -481,8 +490,13 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.ok(a.distributions.some(d=>d.url.includes("Nace2008_2025.zip")));
     assert.ok(a.distributions.some(d=>d.url.includes("Nace2025_2025.zip")));
   }
+  const FASE_ID="harvest:open-data-wallonie-bruxelles:fwb-age-fichier-signaletique-des-etablissements-d-enseignement-de-la-federation-";
+  const schoolAssets=curatedAssets.filter(x=>["curated:onderwijs-instellingen-v2","curated:onderwijs-locations-v1"].includes(x.id));
+  assert.equal(schoolAssets.length,2);
   const pinItems=[
-    ...vatAssets,vatRegional,
+    ...vatAssets,vatRegional,...schoolAssets,
+    {id:FASE_ID,title:"FWB AGE Fichier signalétique des établissements d'enseignement de la Fédération Wallonie-Bruxelles (FASE) 2027",provider:"Fédération Wallonie-Bruxelles",dataKind:"dataset",topic:"education",license:"CC BY",tier:"ready",distributions:[]},
+    {id:"national:audiovisual",title:"Les opérateurs audiovisuels soutenus par la Fédération Wallonie-Bruxelles",provider:"Fédération Wallonie-Bruxelles",dataKind:"dataset",topic:"culture",tier:"ready",distributions:[]},
     {"id":"harvest:dov:series:g3dv2","title":"G3Dv2 – Geologisch 3D-model van de Vlaamse ondergrond, versie 2","provider":"Databank Ondergrond Vlaanderen (DOV)","dataKind":"dataset","topic":"geology","tier":"download","distributions":[]},
     {"id":"harvest:dov:series:g3dv3","title":"G3Dv3 – Geologisch 3D-model van de Vlaamse ondergrond, versie 3","provider":"Databank Ondergrond Vlaanderen (DOV)","dataKind":"dataset","topic":"geology","tier":"download","distributions":[]},
     {"id":"harvest:dov:series:g3dv3_1","title":"G3Dv3.1 – Geologisch 3D-model van de Vlaamse ondergrond, versie 3.1","provider":"Databank Ondergrond Vlaanderen (DOV)","dataKind":"dataset","topic":"geology","tier":"download","distributions":[]},
@@ -506,8 +520,25 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[FASE_ID]:pb.ids.get(FASE_ID),...Object.fromEntries(schoolAssets.map(x=>[x.id,pb.ids.get(x.id)])),"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
   const call=mcpCall(dirEnv(pdir));
+  for(const query of ["liste des écoles en Wallonie","school directory Wallonia"]){
+    const res=(await call("search_datasets",{query,limit:3})).structuredContent;
+    assert.equal(res.results[0].id,FASE_ID,query);
+    assert.equal(res.results[0].authoritative_source,true);
+    assert.match(res.guidance.caveat,/German-speaking Community/);
+    assert.equal(res.related_tool,undefined);
+  }
+  for(const query of ["liste des écoles","school directory Belgium","school directory Brussels"]){
+    const res=(await call("search_datasets",{query,limit:3})).structuredContent;
+    assert.deepEqual(new Set(res.results.map(x=>x.id)),new Set([FASE_ID,...schoolAssets.map(x=>x.id)]),query);
+    assert.match(res.guidance.caveat,/not a complete national or Brussels register/);
+  }
+  const fl=(await call("search_datasets",{query:"lijst scholen Vlaanderen",limit:2})).structuredContent;
+  assert.ok(fl.results.every(x=>schoolAssets.some(a=>a.id===x.id)));
+  const filtered=(await call("search_datasets",{query:"school directory Belgium",limit:3,open_licence_only:true})).structuredContent;
+  assert.equal(filtered.results[0].id,FASE_ID);
+  assert.equal(filtered.guidance.excluded_sources.length,2);
   for(const [query,id] of [
     ["geologisch 3D model Vlaanderen","g3dv3_1"],["geological 3D model Flanders","g3dv3_1"],["modèle géologique 3D Flandre","g3dv3_1"],
     ["hydrogeologisch 3D model Vlaanderen","h3dv2_1"],["hydrogeological 3D model Flanders","h3dv2_1"],["modèle hydrogéologique 3D Flandre","h3dv2_1"]]){
