@@ -238,6 +238,13 @@ console.log(JSON.stringify({ok:true,"full-check":"stream/row-set/headers/history
 
 {
   const bad='a;b\n1;ok\n2;"unfinished\n';
+
+  for(const [body,kind] of [["<ServiceException>Access denied</ServiceException>","XML"],["[1,2]\n[3,4]\n","JSON"]]){
+    const rejected=await checkFile({url:"https://example.org/error.csv",fmt:"CSV",ds:"fixture",prov:"fixture"},{fetchImpl:async()=>new Response(body,{headers:{"content-type":"text/csv"}})});
+    assert.match(rejected.error,new RegExp(kind+" document"));
+    assert.equal(rejected.profile,undefined);
+    assert.equal(rejected.sha256,undefined);
+  }
   const w={url:"https://example.org/evidence.csv",fmt:"CSV",ds:"fixture",prov:"fixture"};
   const result=await checkFile(w,{fetchImpl:async()=>new Response(bad)});
   assert.match(result.error,/malformed delimited records/);
