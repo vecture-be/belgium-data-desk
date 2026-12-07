@@ -2,7 +2,7 @@
 // Stateless Streamable-HTTP JSON-RPC. It answers only from pre-built static shards (public/mcp/**), never fetches a user-supplied URL,
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
-import { expandWord, isPhotovoltaicTerm } from "./public/dataset-synonyms-v1.mjs";
+import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, populationDensityIntent, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
@@ -434,7 +434,7 @@ export async function searchDatasets(reader,args){
   // Each query word stands for a concept: its Dutch/French/English equivalents are alternatives (OR); different words still all have to match.
   // The word budget per concept shrinks as the query grows so a request stays inside MAX_ASSET_READS.
   const perGroup=Math.max(4,Math.min(MAX_GROUP_WORDS,Math.floor(18/tokens.length)));
-  const groups=tokens.map(t=>expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
+  const groups=tokens.map(t=>isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
   const photovoltaicConcepts=tokens.map((t,i)=>isPhotovoltaicTerm(t)?i:-1).filter(i=>i>=0);
   const shards=new Map();
   const postingsOf=words=>Promise.all(words.map(w=>postings(reader,w,shards)));
@@ -499,7 +499,7 @@ export async function searchDatasets(reader,args){
     if(!keep(d)||pinnedIds.has(d.id))continue;
     const title=new Set(tokenize(d.t,{cap:30})),pub=new Set(tokenize(d.p,{cap:6}));
     // A concept named in the title counts far more than one that only appears in the description.
-    const inTitle=i=>title.has(tokens[i])||(!isPhotovoltaicTerm(tokens[i])&&tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
+    const inTitle=i=>title.has(tokens[i])||(isPhotovoltaicTerm(tokens[i])?[...title].some(w=>photovoltaicEvidence(w,d.tp)):tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
     const match=groups.reduce((s,g,i)=>s+(own[i].has(idx)?1:related[i].has(idx)?RELATED_WEIGHT:0)*weights[i]*(inTitle(i)?TITLE_FACTOR:BODY_FACTOR),0);
     const pubHits=tokens.filter(t=>pub.has(t)).length;
     // Unless the user names the place, a city or province publication is a worse answer than national or regional coverage of the same subject.
@@ -580,7 +580,7 @@ export async function searchDatasets(reader,args){
   for(const result of results){
     const d=pinned.find(p=>p.id===result.id);if(!d)continue;
     const sourceWords=new Set(tokenize(d.t+" "+d.s+" "+d.p,{cap:100}));
-    const missing=validatedIntent?[]:tokens.filter((t,i)=>!authorityMatch(t)&&!groups[i].some(w=>sourceWords.has(w)));
+    const missing=validatedIntent?[]:tokens.filter((t,i)=>!authorityMatch(t)&&!groups[i].some(w=>sourceWords.has(w))&&!(isPhotovoltaicTerm(t)&&[...sourceWords].some(w=>photovoltaicEvidence(w,d.tp))));
     if(missing.length)result.authority_qualifiers_not_established=missing;
   }
   const qualifierUncertain=results.some(r=>r.authority_qualifiers_not_established?.length);
