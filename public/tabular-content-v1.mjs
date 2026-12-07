@@ -1,4 +1,4 @@
-/** Reject positively identified binary formats before any delimited parsing.
+/** Reject positively identified non-delimited formats before any CSV parsing.
  * MIME alone is not reliable. UTF-16 BOMs are supported; UTF-32 is not.
  * This is a conservative rejection test, not proof that remaining bytes are CSV. */
 export function binaryPayloadKind(bytes){
@@ -12,6 +12,20 @@ export function binaryPayloadKind(bytes){
   if(starts(0xff,0xfe,0,0)||starts(0,0,0xfe,0xff))return"unsupported UTF-32";
   const {encoding,skip}=encodingFor(bytes),sample=new TextDecoder(encoding).decode(bytes.subarray(skip,Math.min(bytes.length,4096)),{stream:true});
   if(/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(sample))return"binary/control-byte content";
+  // A 200 response labelled CSV may be a structured API error, an OGC
+  // exception, or a JSON export. Reject positive textual signatures as well
+  // as binary magic. In particular a one-column XML error or a JSON numeric
+  // array can otherwise pass the CSV width/quote checks.
+  const text=sample.trimStart();
+  if(/^<(?:\?xml\b|(?:[\w.-]+:)?(?:ExceptionReport|ServiceExceptionReport|Exception|ServiceException|Error|Fault|FeatureCollection|feed|rss)\b)/i.test(text))return"XML document";
+  if(/^\{\s*"[^"\r\n]+"\s*:/.test(text)||/^\[\s*\{\s*"/.test(text))return"JSON document";
+  if(/^[\[{]/.test(text)){
+    const lines=text.split(/\r?\n/,2);
+    // Whole JSON containers or repeated JSON records, not an ordinary CSV
+    // whose first field merely begins with a square bracket.
+    const container=s=>{try{const v=JSON.parse(s);return v!==null&&typeof v==="object"}catch{return false}};
+    if(container(text)||lines.length>1&&container(lines[0])&&/^[\[{]/.test(lines[1].trimStart()))return"JSON document";
+  }
   return null;
 }
 export function binaryHeader(name){
