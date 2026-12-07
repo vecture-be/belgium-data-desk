@@ -225,7 +225,8 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   ]).flat().concat(PAIR.filter(r=>r.train_no==="500"));
   const out=await run({from_station:"Leuven",to_station:"Groot"},{pair});
   const leg=out.outbound,t=leg.all_trains;
-  assert.equal(leg.trains,62);assert.equal(leg.list_returned,40);assert.equal(leg.list_truncated,true);
+  assert.equal(leg.trains,62);assert.equal(leg.list_returned,5);assert.equal(leg.trains_list.length,5);assert.equal(leg.list_truncated,true);
+  assert.deepEqual(checkAnswer(out,{maxBytes:20000}),[]);
   assert.equal(t.row_count,62);assert.equal(t.rows.length,62);assert.equal(new Set(t.rows.map(r=>r[0])).size,62);
   assert.equal(t.rows.filter(r=>r[7]!=null&&r[7]<360).length,leg.on_time);
   assert.equal(t.rows.at(-1)[0],"500");assert.equal(t.rows.at(-1)[5],"2026-11-15T00:20:00");
