@@ -1,0 +1,43 @@
+// Independent analytical safety benchmark on the real catalogue and reviewed snapshots.
+// Exact routing, explicit evidence status and compatibility abstention are hard gates,
+// not averaged into lexical relevance. Cases are reviewed historical fixtures, not a
+// random sample of all user questions or a measure of universal accuracy.
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {callTool} from "../mcp-server.mjs";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),".."),pub=path.join(root,"public");
+const cases=JSON.parse(fs.readFileSync(path.join(root,"eval-relevance/analytical-evidence.json"),"utf8"));
+let failures=[],routeOk=0,positive=0,negative=0,wrongRoutes=0,missedRoutes=0,compatOk=0,compatTotal=0,evidenceOk=0,evidenceTotal=0,maxReads=0;
+for(const c of cases){
+  let reads=0;
+  const env={ASSETS:{fetch:async r=>{reads++;const f=path.join(pub,new URL(r.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("",{status:404})}}};
+  const r=(await callTool(env,"https://eval.local","search_datasets",{query:c.q,limit:5})).structuredContent;
+  maxReads=Math.max(maxReads,reads);
+  if(r.error)failures.push(c.q+": "+r.error);
+  const route=r.related_tool?.name??null;
+  if(c.route)positive++;else negative++;
+  if(route===c.route)routeOk++;else{
+    if(route)wrongRoutes++;if(c.route)missedRoutes++;
+    failures.push(c.q+": expected route "+c.route+", got "+route);
+  }
+  if(c.field){
+    evidenceTotal++;
+    if(r[c.field]?.status===c.status)evidenceOk++;else failures.push(c.q+": expected "+c.status+", got "+r[c.field]?.status);
+  }
+  for(const [k,v] of Object.entries(c.args||{}))if(r.related_tool?.[k]!==v)failures.push(c.q+": wrong route argument "+k);
+  if(c.compat){
+    compatTotal++;reads=0;
+    const result=await callTool(env,"https://eval.local","search",{query:c.q});
+    maxReads=Math.max(maxReads,reads);
+    const plain=JSON.parse(result.content[0].text);
+    const ids=plain.results.map(x=>x.id);
+    if(JSON.stringify(ids)===JSON.stringify(c.compat)&&Object.keys(plain).join(",")==="results"&&plain.results.every(x=>Object.keys(x).sort().join(",")==="id,title,url"))compatOk++;
+    else failures.push(c.q+": unexpected compatibility results "+JSON.stringify(ids));
+  }
+}
+const summary="Analytical evidence: "+routeOk+"/"+cases.length+" exact routes ("+positive+" supported, "+negative+" abstention), "+wrongRoutes+" wrong routes, "+missedRoutes+" missed routes; "+evidenceOk+"/"+evidenceTotal+" evidence states, "+compatOk+"/"+compatTotal+" compatibility cases, max asset reads "+maxReads;
+console.log(summary);
+if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"### "+summary+"\n");
+if(maxReads>30)failures.push("Asset-read cap exceeded: "+maxReads);
+if(failures.length){console.error(failures.join("\n"));process.exitCode=1}

@@ -14,7 +14,7 @@
     "snapshot": "node scripts/snapshot.mjs",
     "harvest": "node scripts/harvest.mjs",
     "build:index": "node scripts/refresh-topics.mjs && node scripts/apply-link-health.mjs && node scripts/catalogue-sanity.mjs && node scripts/build-mcp-index.mjs && node scripts/build-cards.mjs && node scripts/build-seo-pages.mjs && node scripts/validate-version-output.mjs",
-    "eval": "node scripts/eval-mcp-relevance.mjs --min 0.85 --min-best 0.85",
+    "eval": "node scripts/eval-mcp-relevance.mjs --min 0.85 --min-best 0.85 && node scripts/eval-analytical-evidence.mjs",
     "bench:mcp": "node scripts/bench-mcp-cpu.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
