@@ -420,6 +420,13 @@ assert.ok(expandWord("solar").includes("photovoltaic")&&!expandWord("solar").inc
 
 // Authoritative sources: matching rules, and an index fixture where a weaker keyword match must not outrank the pinned source
 assert.equal(authoritiesFor(["population","municipality"])[0].need,"population counts");
+for(const query of ["construction price index","industrial price index","index of industrial production","house price index","afzetprijsindex bouwnijverheid","indice des prix de production dans la construction","construction inflation","industrial inflation","housing inflation"]){
+  assert.ok(!authoritiesFor(tokenize(query)).some(a=>a.need==="consumer prices and inflation"),query);
+}
+for(const query of ["inflation","inflatie","cpi","consumptieprijsindex","gezondheidsindex","indexering","indexation"]){
+  assert.equal(authoritiesFor(tokenize(query))[0]?.need,"consumer prices and inflation",query);
+}
+
 for(const words of [["bevolking","gemeente"],["bevolkingsaantal","gemeente"],["population","commune"],["inwoners","gemeente"]])assert.equal(authoritiesFor(words)[0]?.need,"population counts",words.join(" "));
 for(const words of [["bevolkingsdichtheid","gemeente"],["bevolkingsdichtheden","gemeente"],["population","densities"],["densites","population"]])assert.equal(authoritiesFor(words)[0]?.need,"municipal population density",words.join(" "));
 const LOCAL_RATE_ID="harvest:geo-be:9701fc80-842c-11ec-92f0-7478273ff935",BENEFIT_ID="curated:onem-unemployment-municipality";
