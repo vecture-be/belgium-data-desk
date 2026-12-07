@@ -48,7 +48,20 @@ export async function bankruptcyEvidence(assets,id){
     revision_policy:m.revision_policy,anchor_url:m.anchor_url,measure_definitions:DEFINITIONS,methodology:METHOD,
     note:"Both reviewed distributions have identical fact keys and five measures. Immutable snapshot, not a live check. Recent monthly figures may be revised; absent combinations are not zero."};
 }
-export default defineTool({
+// Use the very same integrity-checked decoder and exact selection as the
+// analytical tool. A missing monthly fact is not evidence of zero events.
+export async function reviewedBankruptcyObservation(assets,args){
+  try{
+    const r=await tool.run(null,args,{assets});
+    if(r.error)return {status:"observation_not_established",reason:r.error};
+    return {status:r.rows.length?(r.missing_months.length?"partial_monthly_coverage":"complete_monthly_coverage"):"no_matching_observations",
+      geography_level:r.geography_level,area:r.area,nace_section:r.nace_section,month_from:r.month_from,month_to:r.month_to,
+      observed_months:r.rows.map(x=>x.month),missing_months:r.missing_months,source_coverage_status:r.coverage_status,
+      snapshot_version:r.provenance.version,inspected_on:r.provenance.inspected_on,area_sha256:r.provenance.area_sha256,
+      note:"Published monthly fact keys in the reviewed snapshot. No zero inferred from missing months; no historical boundary harmonisation or rate denominator. Recent figures may be revised."};
+  }catch{return {status:"snapshot_unavailable"}}
+}
+const tool=defineTool({
   name:"bankruptcy_statistics",
   title:"Belgian bankruptcy and job-loss statistics — reviewed monthly release",
   description:"Query Statbel's reviewed monthly bankruptcy and associated job-loss counts from January 2005 through the latest reviewed reference month (see get_dataset for actual coverage). Both official XLSX and ZIP editions agree on all source fact keys and five measures. Select one geography level (Belgium, region, province, arrondissement or municipality), a five-digit REFNIS code for subnational queries, and ALL or one NACE Rev.2 section A–U or ? (unknown). Returns exact monthly aggregates of published counts, missing months and both distribution hashes. Job-loss estimates include salaried employers, not all self-employed workers; methodology changed in the March 2025 publication. Does not count all business closures, calculate rates, infer zero from absent facts, or splice pre/post-merger municipalities. Current snapshot is immutable; Statbel revises recent months. For later releases check official source.",
@@ -106,3 +119,5 @@ export default defineTool({
     {args:{geography_level:"municipality",area:"44021",nace_section:"I",month_from:"2026-01",month_to:"2026-10"},note:"Monthly accommodation and food service bankruptcies in Gent."}
   ]
 });
+
+export default tool;
