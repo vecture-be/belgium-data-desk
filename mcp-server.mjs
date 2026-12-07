@@ -40,7 +40,10 @@ export function normalizeSearchIntent(q){
     const translated=folded.replace(/\b(?:verkoop|verkopen)\s+(?:van\s+)?onroerende\s+goederen\b|\bventes?\s+(?:de\s+biens\s+)?immobilier(?:s|e|es)?\b/g,"sales real estate");
     if(translated!==folded)return translated.replace(/\barrondissements?\b/g,"district");
   }
-  return s;
+  // Translate only the explicit photovoltaic compounds; generic solar radiation,
+  // solar thermal energy and generic advertising panels remain distinct.
+  const pv=folded.replace(/\bsolar[ -]+panels?\b|\bpanneaux?\s+photovoltaiques?\b|\bfotovoltaische?\s+panelen?\b/g,"photovoltaic");
+  return pv!==folded?pv:s;
 }
 // A search whose words ask for figures or conditions, not files, is pointed at the live tool that answers it. The words come from
 // each tool's `routing` in tools/; a query word may match only one tool (scripts/test-tools.mjs checks that).
@@ -80,6 +83,9 @@ export function historicalQueryHint(query,{scope="datasets",topic=null,year=null
 
 const STOP=new Set(["the","de","het","een","van","voor","en","et","du","des","le","la","les","of","and","for","in","op","au","aux","par","sur","per","by","a","an","to","with","dans","om","te","is","are"]);
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
+// Identity must preserve word order, repeated terms and stopwords. The
+// lexical tokenizer below intentionally does not, so never use it for identity.
+const titleIdentity=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
 export function tokenize(text,{cap=40}={}){
   const out=[];
   for(const w of norm(text).split(/[^a-z0-9]+/)){
@@ -429,6 +435,7 @@ export async function searchDatasets(reader,args){
   // The word budget per concept shrinks as the query grows so a request stays inside MAX_ASSET_READS.
   const perGroup=Math.max(4,Math.min(MAX_GROUP_WORDS,Math.floor(18/tokens.length)));
   const groups=tokens.map(t=>expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
+  const photovoltaicConcepts=tokens.map((t,i)=>isPhotovoltaicTerm(t)?i:-1).filter(i=>i>=0);
   const shards=new Map();
   const postingsOf=words=>Promise.all(words.map(w=>postings(reader,w,shards)));
   // Per concept: records containing the user's own word, and records that only contain a translation or related word.
@@ -460,7 +467,7 @@ export async function searchDatasets(reader,args){
   // Candidates: most concepts covered, then highest weighted match, then catalogue rank (a smaller index is a better-evidenced record).
   // Period and language filters apply to every candidate (one small facet file), not just to the few documents read below.
 
-  const candidates=[...counts].filter(([idx])=>passes(idx)).sort((x,y)=>covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
+  const candidates=[...counts].filter(([idx])=>passes(idx)&&photovoltaicConcepts.every(i=>own[i].has(idx)||related[i].has(idx))).sort((x,y)=>covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
   const docChunks=new Map(),scored=[];let skipped=0;
   const docAt=async idx=>{
     const chunk=Math.floor(idx/DOC_CHUNK);
@@ -492,13 +499,13 @@ export async function searchDatasets(reader,args){
     if(!keep(d)||pinnedIds.has(d.id))continue;
     const title=new Set(tokenize(d.t,{cap:30})),pub=new Set(tokenize(d.p,{cap:6}));
     // A concept named in the title counts far more than one that only appears in the description.
-    const inTitle=i=>title.has(tokens[i])||(tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
+    const inTitle=i=>title.has(tokens[i])||(!isPhotovoltaicTerm(tokens[i])&&tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
     const match=groups.reduce((s,g,i)=>s+(own[i].has(idx)?1:related[i].has(idx)?RELATED_WEIGHT:0)*weights[i]*(inTitle(i)?TITLE_FACTOR:BODY_FACTOR),0);
     const pubHits=tokens.filter(t=>pub.has(t)).length;
     // Unless the user names the place, a city or province publication is a worse answer than national or regional coverage of the same subject.
     const local=!pubHits&&LOCAL_PUBLISHER.test(d.p)?LOCAL_PENALTY:0;
     const coveredWords=tokens.filter((t,i)=>own[i].has(idx)||related[i].has(idx));
-    const exactTitle=tokenize(d.t,{cap:40}).join(" ")===tokenize(intentQuery,{cap:40}).join(" ");
+    const exactTitle=titleIdentity(d.t)===titleIdentity(q);
     scored.push({d,idx,exactTitle,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
   }
   // Coverage is a primary ranking criterion, not merely a score bonus.
@@ -509,15 +516,15 @@ export async function searchDatasets(reader,args){
   // A complete, normalized title is stronger evidence of the user's target than
   // a broad authority rule. Avoid substituting a generic source for a named
   // dataset (e.g. "Child poverty (i02)" must not become childcare capacity).
-  const normalizedTitle=tokenize(intentQuery,{cap:40}).join(" ");
-  const exactPinned=pinned.some(d=>tokenize(d.t,{cap:40}).join(" ")===normalizedTitle);
+  const normalizedTitle=titleIdentity(q);
+  const exactPinned=pinned.some(d=>titleIdentity(d.t)===normalizedTitle);
   const exactRecord=scored.some(s=>s.exactTitle);
   if(exactRecord&&!exactPinned&&!vatIntent){pinned.length=0;excluded.length=0}
   const results=[...pinned.map(d=>({...summary(d,year),...(authority.sourceRole?{source_role:authority.sourceRole,match_basis:"authoritative_component"}:{authoritative_source:true,match_basis:"authoritative_curated"})})),...collapseCollections(scored,year)].slice(0,limit);
   // No callable tool provides localised municipal unemployment rates. Do not
   // send this specific intent to a national/regional LFS endpoint.
   const densityIntent=populationDensityIntent(tokenize(intentQuery,{cap:40}));
-  const exactLocalRate=results[0]&&tokenize(results[0].title,{cap:40}).join(" ")===normalizedTitle?
+  const exactLocalRate=results[0]&&titleIdentity(results[0].title)===normalizedTitle?
     AUTHORITIES.find(a=>a.need==="localised municipal unemployment rates"&&a.ids.includes(results[0].id)):null;
   const suppressRelated=!dataScope||authority?.suppressRelatedTool||densityIntent||!!vatIntent||!!exactLocalRate;
   // Keyword routing is only discovery. The latest-only tools must not
@@ -535,7 +542,7 @@ export async function searchDatasets(reader,args){
   // archive is actually the top result. Extra subject qualifiers stay intact.
   const fullTokens=tokenize(intentQuery,{cap:200});
   const districtSales=fullTokens.length===4&&["sales","real","estate","district"].every(t=>fullTokens.includes(t));
-  let namedStructured=results[0]&&(tokenize(results[0].title,{cap:40}).join(" ")===normalizedTitle||
+  let namedStructured=results[0]&&(titleIdentity(results[0].title)===normalizedTitle||
     districtSales&&results[0].id==="national:NodeID674")?structuredHint(results[0].id):null;
   // Verify a location-qualified query against the archive itself. Do not
   // strip arbitrary extra subject words or silently reinterpret a municipality.
@@ -596,11 +603,13 @@ export async function searchDatasets(reader,args){
   // A bounded lexical search must not imply that it evaluated omitted qualifiers.
   // An exact title can establish all its terms without extra posting reads.
   const unranked=exactRecord||exactPinned?[]:fullTokens.slice(MAX_QUERY_TOKENS);
-  const exactShown=results.some(r=>tokenize(r.title,{cap:200}).join(" ")===fullTokens.join(" "));
+  const exactShown=results.some(r=>titleIdentity(r.title)===normalizedTitle);
   const completeLexical=results.some(r=>!r.matches_only&&!r.authoritative_source&&r.match_basis!=="authoritative_component");
   const matchStatus=!results.length?"no_results":rawQuery.length>200||unranked.length?"query_not_fully_ranked":exactShown?"exact_title":
     pinned.length?(primaryAuthorityUncertain?"authoritative_topic_partial":"authoritative_topic_match"):completeLexical?"all_ranked_terms_matched":"partial_matches_only";
+  const publicationIntent=/\b(?:annual reports?|yearly reports?|jaarverslagen?|rapport[s]? annuel[s]?|rapport[s]? annuelles?)\b/.test(foldedIntent);
   return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,
+    ...(scope==="datasets"&&publicationIntent?{scope_suggestion:{scope:"publications",why:"The query asks for annual reports. Dataset scope excludes standalone publications such as PDFs; use publications or all to include them. The current results still honour your selected scope."}}:{}),
     ...(qualifierUncertain?{authority_qualifier_note:"Reviewed authority pins establish the subject, not every query qualifier. Per-record authority_qualifiers_not_established lists terms not evidenced by the source title, indexed description or reviewed rule; verify them before using that source as an answer."}:{}),
     ...(unranked.length?{query_terms_not_ranked:unranked,query_budget_note:"Only the first "+MAX_QUERY_TOKENS+" distinct searchable terms were ranked. The remaining terms are not verified; refine the query or use the explicit filters."}:{}),
     ...(rawQuery.length>200?{query_truncated:true,query_length_note:"Only the first 200 characters were accepted for this search."}:{}),
@@ -944,9 +953,8 @@ export function researchHits(r,query){
   if(r.population_observation||r.income_observation||r.property_observation)return [];
   // Exact titles must preserve order, repeated terms and stopwords. The
   // deduplicating lexical tokenizer is intentionally not an identity test.
-  const titleKey=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
-  const exact=titleKey(query);
-  const exactHits=(r.results||[]).filter(x=>["exact_id","exact_model_version"].includes(x.match_basis)||exact&&titleKey(x.title)===exact);
+  const exact=titleIdentity(query);
+  const exactHits=(r.results||[]).filter(x=>["exact_id","exact_model_version"].includes(x.match_basis)||exact&&titleIdentity(x.title)===exact);
   if(exactHits.length)return exactHits;
   if(r.query_terms_not_ranked?.length||r.match_status==="query_not_fully_ranked")return [];
   return (r.results||[]).filter(x=>!x.matches_only&&x.match_basis!=="authoritative_component"&&
