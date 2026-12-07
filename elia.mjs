@@ -492,7 +492,7 @@ async function todayAnswer(client,today,now){
     const end=Math.min(t1,Math.floor(now/QUARTER_MS)*QUARTER_MS);
     const v=quarterRows(imb.rows,t0,end,x=>Date.parse(x.datetime),x=>x.imbalanceprice),last=v.at(-1),st=imbalanceStats(v,t0,end);
     if(last){
-      const s=num(last.systemimbalance),t=Date.parse(last.datetime);
+      const s=Number.isFinite(last.systemimbalance)?last.systemimbalance:null,t=Date.parse(last.datetime);
       out.imbalance=clean({last_quarter_hour:clean({start:localHM(t),start_utc:iso(t),price_eur_mwh:round(last.imbalanceprice,2),system_imbalance_mw:round(s,0),
         state:s==null?"not_reported":s>0?"surplus":s<0?"shortage":"balanced",quality:last.qualitystatus}),today_so_far:st});
       facts.push("Imbalance price for "+localHM(t)+"–"+localHM(t+15*60e3)+": "+eur(last.imbalanceprice)+"/MWh (system "+(s==null?"imbalance not reported":s>0?"in surplus by "+nf(s)+" MW":s<0?"short by "+nf(-s)+" MW":"balanced")+", "+
