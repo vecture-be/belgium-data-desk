@@ -89,6 +89,13 @@ for(const tool of LIVE_TOOLS){
   assert.equal(ranked.excluded_municipalities.length,ranked.excluded_low_sales+ranked.excluded_unavailable);
   assert.equal(new Set(ranked.excluded_municipalities.map(x=>x.nis_code)).size,ranked.excluded_municipalities.length);
   assert.ok(ranked.excluded_municipalities.every(x=>x.municipality&&x.nis_code&&x.reason));
+  const national=await estate.run(null,{rank_by:"median_price",within:"Belgium",type:"apartment",min_sales:500,limit:5},{assets});
+  const table=national.excluded_municipalities_table;
+  assert.equal(table.rows.length,table.row_count);
+  assert.equal(table.row_count,national.excluded_low_sales+national.excluded_unavailable);
+  assert.equal(table.row_count+national.municipalities_compared,565);
+  assert.equal(new Set(table.rows.map(r=>r[1])).size,table.row_count);
+  assert.deepEqual(checkAnswer(national),[]);
 }
 // Actual reviewed VAT snapshot, not an upstream mock. Enforce grain, published
 // total, NACE 2025 semantics, null-versus-zero and corruption rejection.
