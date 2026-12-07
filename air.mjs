@@ -65,6 +65,18 @@ function massUnit(v){
   if(u==="mg/m3")return 1000;
   return null;
 }
+// SOS v1 documents decimal strings as well as numeric positions; IRCEL
+// station features may include a third altitude ordinate ("NaN" when unknown).
+// Distance uses only the first two CRS84 ordinates. Never coerce null, blank,
+// booleans, hexadecimal or invalid horizontal positions into coordinates.
+function stationPosition(geometry){
+  if(geometry?.type!=null&&geometry.type!=="Point")return null;
+  const p=geometry?.coordinates;
+  if(!Array.isArray(p)||(p.length!==2&&p.length!==3))return null;
+  const decimal=v=>typeof v==="number"?v:typeof v==="string"&&/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v)?Number(v):NaN;
+  const lon=decimal(p[0]),lat=decimal(p[1]);
+  return Number.isFinite(lon)&&Number.isFinite(lat)&&Math.abs(lon)<=180&&Math.abs(lat)<=90?[lon,lat]:null;
+}
 const PHEN=[[/^Nitrogen dioxide$/i,"no2"],[/Particulate Matter < 2\.5/i,"pm25"],[/Particulate Matter < 10/i,"pm10"],[/^Ozone$/i,"o3"],[/^Black Carbon$/i,"bc"]];
 async function nearestStations(client,lat,lon){
   const near=JSON.stringify({center:{type:"Point",coordinates:[lon,lat]},radius:30});
@@ -76,9 +88,9 @@ async function nearestStations(client,lat,lon){
   const rejected={invalid_identifier:0,invalid_coordinates:0};
   let outside=0,duplicates=0;
   for(const s of r.json){
-    const id=s?.properties?.id,coords=s?.geometry?.coordinates;
+    const id=s?.properties?.id,coords=stationPosition(s?.geometry);
     if(!((typeof id==="string"&&id.trim()===id&&id.length>0)||(typeof id==="number"&&Number.isSafeInteger(id)&&id>=0))){rejected.invalid_identifier++;continue}
-    if(!Array.isArray(coords)||coords.length!==2||!coords.every(v=>typeof v==="number"&&Number.isFinite(v))||Math.abs(coords[0])>180||Math.abs(coords[1])>90){rejected.invalid_coordinates++;continue}
+    if(!coords){rejected.invalid_coordinates++;continue}
     const key=String(id),prev=unique.get(key),d=haversine(lat,lon,coords[1],coords[0]);
     if(d>30000)outside++;
     if(prev){
