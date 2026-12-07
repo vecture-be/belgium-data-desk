@@ -23,7 +23,7 @@ const quarters=(from,to)=>{const o=[];for(let t=from;t<to;t+=Q)o.push(t);return 
 const isoZ=t=>new Date(t).toISOString().replace(".000Z","+00:00");
 const hourUtc=t=>new Date(t).getUTCHours()+new Date(t).getUTCMinutes()/60;
 
-function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal",partialWind=false,partialMix=false}={}){
+function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal",partialWind=false,partialMix=false,extremeImbalance=false}={}){
   const calls=[];
   const fetchImpl=async url=>{
     const u=new URL(url),parts=u.pathname.split("/").filter(Boolean),ds=parts[parts.indexOf("datasets")+1],p=Object.fromEntries(u.searchParams),records=u.pathname.endsWith("/records");
@@ -69,8 +69,8 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mod
       case"ods026": // raw per-border quarter-hours; five modern borders, two historical ones
         return out(quarters(from,to).flatMap(t=>(from<at("2021-01-01T00:00:00Z")?["France","Netherlands"]:["France","Netherlands","Germany","Luxembourg","UnitedKingdom"]).map(c=>({datetime:isoZ(t),controlarea:c,physicalflowatborder:c==="France"?-4000/96:c==="Netherlands"?8000/96:0}))));
       case"ods162":
-        return out(quarters(from,Math.min(to,at("2026-11-16T14:15:00Z"))).map(t=>({datetime:isoZ(t),qualitystatus:"NotValidated",systemimbalance:t===at("2026-11-16T14:00:00Z")?-150:20,
-          imbalanceprice:t===at("2026-11-16T03:15:00Z")?-40:t===at("2026-11-16T12:30:00Z")?300:t===at("2026-11-16T14:00:00Z")?250:100})));
+        return out(quarters(from,Math.min(to,at("2026-11-16T14:15:00Z"))).map(t=>({datetime:isoZ(t),qualitystatus:extremeImbalance&&t===at("2026-11-16T12:30:00Z")?"DataIssue":"NotValidated",systemimbalance:t===at("2026-11-16T14:00:00Z")?-150:20,
+          imbalanceprice:t===at("2026-11-16T03:15:00Z")?-40:t===at("2026-11-16T12:30:00Z")?(extremeImbalance?14400:300):t===at("2026-11-16T14:00:00Z")?250:100})));
       case"ods134":
         {const data=quarters(from,to).map((t,i)=>({datetime:isoZ(t),systemimbalance:10,imbalanceprice:i>=40&&i<45?-10:50}));
         return out(partialImbalance?[...data.slice(0,6),data[0],{...data[0],datetime:isoZ(from+1000)}]:data);}
