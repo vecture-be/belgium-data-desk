@@ -626,6 +626,11 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     [2022,150,100,1000000,200000],
     [2023,55,110,2200000,400000]
   ]}}));
+  fs.writeFileSync(path.join(pdir,"statbel","immo-areas-v1.json"),JSON.stringify({meta:{years:[2010,2024],boundaries:"2025 municipalities",built:"fixture"},areas:{}}));
+  fs.writeFileSync(path.join(pdir,"statbel","immo-m-40000-v1.json"),JSON.stringify({"44021":{annual:{
+    apartment:[[2020,15,100000,120000,150000],[2021,40,null,null,null],[2022,40,150000,100000,200000],[2023,40,100000,150000,200000],[2023,40,100000,150000,200000],[2024,59,175000,225000,279000]],
+    house:[[2024,100,200000,300000,400000]]
+  }}}));
   const call=mcpCall(dirEnv(pdir));
   // Genuine broad population intent retains the live shortcut.
   const populationOnly=(await call("search_datasets",{query:"population",limit:1})).structuredContent;
@@ -702,6 +707,37 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const fiscalExplicit=(await call("search_datasets",{query:"fiscal income Gent",covers_year:2023})).structuredContent;
   assert.equal(fiscalExplicit.related_tool?.income_year,2023);
   assert.match((await call("search_datasets",{query:"fiscal income Gent 2023",covers_year:2022})).structuredContent.error,/conflicts/);
+  for(const [query,type] of [
+    ["median apartment sale price Gent 2024","apartment"],["median house price Gent 2024","house"],
+    ["mediane verkoopprijs appartementen Gent 2024","apartment"],["prix de vente median des appartements Gand 2024","apartment"]
+  ]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(res.related_tool?.name,"real_estate_prices",query+" "+JSON.stringify(res));
+    assert.equal(res.related_tool?.year,2024,query);
+    assert.equal(res.related_tool?.type,type,query);
+    assert.equal(res.property_observation?.status,"verified_snapshot_observation",query);
+  }
+  for(const [query,status] of [
+    ["median apartment sale price Gent 2020","observation_not_established"],
+    ["median apartment sale price Gent 2021","observation_not_established"],
+    ["median apartment sale price Gent 2022","observation_not_established"],
+    ["median apartment sale price Gent 2023","observation_not_established"],
+    ["median apartment sale price Gent 2025","year_not_established"],
+    ["median apartment sale price Mars 2024","place_not_established"]
+  ]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(res.property_observation?.status,status,query);
+    assert.equal(res.related_tool,undefined,query);
+  }
+  for(const query of ["apartment rent Ghent","apartment construction permits Brussels","average apartment sale price Belgium","house price index Belgium","unemployment rate Zottegem 2024","employment rate Antwerp province","inflation Belgium 2019","unemployment rate Flanders age 20 64","inflation Gent"]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.ok(!["real_estate_prices","belgian_statistics"].includes(res.related_tool?.name),query);
+  }
+  for(const [query,topic] of [["unemployment","labour"],["employment rate Flanders","labour"],["inflation","prices"]]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(res.related_tool?.name,"belgian_statistics",query);
+    assert.equal(res.related_tool?.topic,topic,query);
+  }
   const dated=(await call("search_datasets",{query:"population Gent 2024",limit:5})).structuredContent;
   assert.ok(dated.results.every(r=>r.requested_year_evidence?.requested_year===2024),"dated lookup must constrain catalogue editions independently");
 
