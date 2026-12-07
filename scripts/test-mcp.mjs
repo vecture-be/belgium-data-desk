@@ -582,7 +582,8 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"national:historic-vat",title:"Enterprises subject to VAT according to legal form",provider:"Statbel",dataKind:"dataset",topic:"economy",temporal:{start:"2024-01-01",end:"2024-12-31"},tier:"download",distributions:[]},
     {id:LOCAL_RATE_ID,title:"Localized unemployment rates of 15-64 year olds in the ILO sense - Belgium",provider:"IWEPS",description:"LFS calibrated local rates by municipality",dataKind:"dataset",topic:"energy",euThemes:["ENER"],temporal:{start:"1999-01-01",end:"2019-01-01"},tier:"download",distributions:[]},
     {id:BENEFIT_ID,title:"Monthly benefit statistics by status, municipality, arrondissement and province",provider:"ONEM",dataKind:"dataset",topic:"economy",curated:true,tier:"ready",distributions:[]},
-    {id:"curated:statbel-pop-residence-2026",title:"Population by place of residence",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,tier:"download",distributions:[d("CSV","https://statbel.example/r.csv")]},
+    {id:"curated:statbel-pop-residence-2026",title:"Population by place of residence",description:"Population by municipality",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,tier:"download",distributions:[d("CSV","https://statbel.example/r.csv")]},
+    {id:"curated:statbel-pop-sector-2025-new",title:"Population by statistical sector",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,tier:"download",distributions:[d("CSV","https://statbel.example/sector.csv")]},
     {id:"curated:statbel-population-density-municipality",title:"Population density by municipality — 1992–2026",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,temporal:{start:"1992-01-01",end:"2026-12-31"},tier:"download",distributions:[d("XLSX","https://statbel.example/density.xlsx")]},
     {id:"national:p1",title:"City population by municipality and district",provider:"City of Somewhere",description:"population municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",tier:"ready",distributions:[d("CSV","https://city.example/p.csv")]},
     {id:"curated:kbo-open-full-active",title:"Complete active-entity Open Data file",provider:"FPS Economy",dataKind:"dataset",topic:"economy",curated:true,tier:"download",distributions:[]},
@@ -593,8 +594,37 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[FASE_ID]:pb.ids.get(FASE_ID),...Object.fromEntries(schoolAssets.map(x=>[x.id,pb.ids.get(x.id)])),"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[FASE_ID]:pb.ids.get(FASE_ID),...Object.fromEntries(schoolAssets.map(x=>[x.id,pb.ids.get(x.id)])),"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-pop-sector-2025-new":pb.ids.get("curated:statbel-pop-sector-2025-new"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
+  fs.mkdirSync(path.join(pdir,"statbel"),{recursive:true});
+  fs.writeFileSync(path.join(pdir,"statbel","places-v1.json"),JSON.stringify({meta:{mergers_2025:{}},places:{
+    "44021":{nl:"Gent",fr:"Gand",pop:270000,prov:"40000",prov_nl:"Oost-Vlaanderen",prov_fr:"Flandre orientale",region:"02000",region_nl:"Vlaams Gewest",region_fr:"Région flamande"},
+    "21004":{nl:"Brussel",fr:"Bruxelles",pop:198000,prov:"04000",region:"04000",region_nl:"Brussels Hoofdstedelijk Gewest",region_fr:"Région de Bruxelles-Capitale"}
+  }}));
   const call=mcpCall(dirEnv(pdir));
+  // Genuine broad population intent retains the live shortcut.
+  const populationOnly=(await call("search_datasets",{query:"population",limit:1})).structuredContent;
+  assert.equal(populationOnly.match_status,"authoritative_topic_match");
+  assert.equal(populationOnly.related_tool?.name,"belgian_statistics");
+  const municipal=(await call("search_datasets",{query:"population by municipality",limit:2})).structuredContent;
+  assert.equal(municipal.results[0].id,"curated:statbel-pop-residence-2026");
+  assert.equal(municipal.results[0].authority_qualifiers_not_established,undefined);
+  assert.ok(municipal.results[1].authority_qualifiers_not_established?.includes("municipality"));
+  assert.equal(municipal.match_status,"authoritative_topic_match");
+  assert.equal(municipal.related_tool?.name,"belgian_statistics");
+
+
+  for(const [query,code,type] of [["population Gent","44021","municipality"],["how many people live in Gand?","44021","municipality"],["population of Brussels","04000","region"],["population City of Brussels","21004","municipality"]]){
+    const res=(await call("search_datasets",{query,limit:1})).structuredContent;
+    assert.equal(res.related_tool?.name,"belgian_statistics",query);
+    assert.equal(res.related_tool?.verified_place?.nis_code,code,query);
+    assert.equal(res.related_tool?.verified_place?.type,type,query);
+    assert.equal(res.match_status,"authoritative_topic_partial",query);
+  }
+  for(const query of ["population Mars","population Gent excluding fictional xyzzy","population Gent sensor calibration","population Gent 2024"]){
+    const res=(await call("search_datasets",{query,limit:1})).structuredContent;
+    assert.equal(res.related_tool,undefined,query);
+  }
+
   for(const query of ["liste des écoles en Wallonie","school directory Wallonia"]){
     const res=(await call("search_datasets",{query,limit:3})).structuredContent;
     assert.equal(res.results[0].id,FASE_ID,query);
