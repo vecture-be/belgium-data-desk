@@ -47,7 +47,8 @@ const PERMITS=[
   F("lu_omv_gd_v2",1,{projectnummer:"2018001699",project_type_code:"OMV2017_AANVRAAG",omschrijving_projecttype:"Aanvraag omgevingsproject",handeling_omschrijving:"Bouwen of herbouwen",aanvrager:"Jan Peeters",datum_indiening:"2018-01-15",huidige_toestand:"Vergunning",datum_huidige_toestand:"2018-05-18",vvo_huidige_toestand:"Leuven",project_link:"https://omgevingsloket.omgeving.vlaanderen.be?project=2018001699"}),
   F("lu_omv_vk_v2",1,{projectnummer:"2023000001",project_type_code:"OMV2017_VK_NIEUW",omschrijving_projecttype:"Aanvraag nieuwe verkaveling",aanvrager:"Bouwbedrijf NV",datum_indiening:"2023-02-01",huidige_toestand:"Weigering"}),
   F("lu_omv_gd_v2",2,{projectnummer:"2018001699",datum_indiening:"2018-01-15"})];
-function mercator({downPermits=false,coverage="inside",downPlans=false}={}){
+function mercator({downPermits=false,coverage="inside",downPlans=false,plans=PLANS,permits=PERMITS,planMeta={},permitMeta={}}={}){
+  const collection=(features,meta)=>({type:"FeatureCollection",features,numberMatched:features.length,numberReturned:features.length,...meta});
   return async url=>{
     const u=new URL(url),p=Object.fromEntries(u.searchParams);
     if(u.pathname==="/VRBG2025/wfs"){
@@ -59,10 +60,10 @@ function mercator({downPermits=false,coverage="inside",downPlans=false}={}){
     assert.equal(types.length,cql.length);
     for(const c of cql)assert.match(c,/SRID=31370;POINT\(\d+\.\d\d \d+\.\d\d\)/,"the point carries its SRID (the plan layers are in Lambert 2008)");
     assert.ok(!/aanvrager/.test(p.propertyName),"the applicant is never asked for");
-    if(types.includes("lu:lu_si_gv")){assert.match(cql[0],/^INTERSECTS\(geometrie,/);return downPlans?new Response("busy",{status:503}):json({type:"FeatureCollection",features:PLANS})}
+    if(types.includes("lu:lu_si_gv")){assert.match(cql[0],/^INTERSECTS\(geometrie,/);return downPlans?new Response("busy",{status:503}):json(collection(plans,planMeta))}
     if(downPermits)return new Response("busy",{status:503});
     assert.match(cql[0],/^DWITHIN\(geom,/);
-    return json({type:"FeatureCollection",features:PERMITS});
+    return json(collection(permits,permitMeta));
   };
 }
 const run=async(opts={},args={x_lambert72:176100.5,y_lambert72:173900.25})=>{const client=makeDovClient({fetchImpl:mercator(opts),hosts:[...ZONING_HOSTS,"geo.api.vlaanderen.be"],maxRequests:6});
@@ -86,7 +87,59 @@ assert.match(out.key_facts.join(" "),/2 municipal or provincial regulation recor
 assert.equal(out.permit_applications.count,2,"one project listed once");
 assert.deepEqual(out.permit_applications.newest.map(p=>[p.project,p.status,p.subdivision??false]),[["2023000001","refused (Weigering)",true],["2018001699","permit granted (Vergunning)",false]]);
 assert.ok(!JSON.stringify(out).includes("Peeters")&&!JSON.stringify(out).includes("Bouwbedrijf"),"no applicant in the answer");
-assert.match(out.key_facts.at(-1),/^2 permit applications filed through the Omgevingsloket since 2017 cover this point; the newest: 2023-02-01/);
+assert.match(out.key_facts.at(-1),/^2 permit applications filed through the Omgevingsloket since 2017 cover or are within 2 m of this point; the newest: 2023-02-01/);
+assert.equal(out.selection_status,"ranked_candidate");
+assert.equal(out.result_coverage.plans.all_matching_features_retrieved,true);
+assert.equal(out.permit_applications.count_known,true);
+assert.equal(out.permit_applications.observed_distinct_projects,2);
+// A bounded result, unknown/contradictory count, or unexpected layer cannot
+// establish either the applicable plan or the complete permit history.
+for(const planMeta of [{numberMatched:100},{numberMatched:"unknown"},{numberMatched:0},{numberReturned:999},{totalFeatures:999}]){
+  const {out:o}=await run({planMeta});
+  assert.equal(o.complete,false,JSON.stringify(planMeta));
+  assert.equal(o.selection_status,"source_incomplete");
+  assert.equal(o.applies,undefined);
+  assert.equal(o.highest_ranked_observed_zone.plan,"GGR-K4 Tiensesteenweg");
+  assert.match(o.key_facts[0],/not a determination/);
+}
+{
+  const {out:o}=await run({plans:[...PLANS,F("unknown_layer",99,{})]});
+  assert.equal(o.result_coverage.plans.invalid_or_unrecognized_features,1);
+  assert.equal(o.applies,undefined);
+}
+{
+  const {out:o}=await run({plans:[...PLANS,F("lu_si_gv",99,Z("gewRUP","Conflicting regional plan","2020-01-01","BG"))]});
+  assert.equal(o.selection_status,"overlap_requires_review");
+  assert.equal(o.applies,undefined);
+  assert.equal(o.overlapping_highest_rank_zones.length,2);
+  assert.match(o.key_facts[0],/cannot be selected by publication date alone/);
+}
+for(const permitMeta of [{numberMatched:100},{numberMatched:"unknown"},{numberReturned:1}]){
+  const {out:o}=await run({permitMeta});
+  assert.equal(o.complete,false);
+  assert.equal(o.applies.plan,"GGR-K4 Tiensesteenweg");
+  assert.equal(o.permit_applications.count,undefined);
+  assert.equal(o.permit_applications.count_known,false);
+  assert.equal(o.permit_applications.observed_distinct_projects,2);
+  assert.equal(o.permit_applications.newest,undefined);
+  assert.equal(o.permit_applications.newest_among_retrieved.length,2);
+  assert.match(o.key_facts.at(-1),/total and latest application are not established/);
+}
+{
+  const {out:o}=await run({permits:[...PERMITS,F("lu_omv_gd_v2",99,{})]});
+  assert.equal(o.permit_applications.unidentified_source_records,1);
+  assert.equal(o.permit_applications.count_known,false);
+}
+{
+  const {out:o}=await run({permits:[],permitMeta:{numberMatched:"unknown"}});
+  assert.equal(o.permit_applications.count_known,false);
+  assert.doesNotMatch(o.key_facts.at(-1),/^No permit application/);
+}
+{
+  const {out:o}=await run({permits:[]});
+  assert.equal(o.permit_applications.count,0);
+  assert.match(o.key_facts.at(-1),/complete source response/);
+}
 
 // permits do not answer: the planning answer stands, the gap is named
 ({out}=await run({downPermits:true}));
