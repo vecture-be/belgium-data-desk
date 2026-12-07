@@ -762,6 +762,57 @@ const asText=obj=>({content:[{type:"text",text:JSON.stringify(obj)}],structuredC
 // Deep-research shape: one text content item holding JSON with results[{id,title,url}] (search) or {id,title,text,url,metadata} (fetch).
 const asPlain=obj=>({content:[{type:"text",text:JSON.stringify(obj)}]});
 
+// The compatibility interface cannot express partial-match warnings on search
+// hits. Return only complete lexical matches or reviewed semantic matches, and
+// abstain when the bounded query dropped qualifiers. The detailed catalogue
+// search remains available for explicitly labelled partial discovery.
+export function researchHits(r,query){
+  if(r.error||r.query_truncated)return [];
+  const exact=tokenize(normalizeSearchIntent(query),{cap:200}).join(" ");
+  const exactHits=(r.results||[]).filter(x=>["exact_id","exact_model_version"].includes(x.match_basis)||exact&&tokenize(x.title,{cap:200}).join(" ")===exact);
+  if(exactHits.length)return exactHits;
+  if(r.query_terms_not_ranked?.length||r.match_status==="query_not_fully_ranked")return [];
+  return (r.results||[]).filter(x=>!x.matches_only&&(!x.authoritative_source&&x.match_basis!=="authoritative_component"||!r.words_not_matched?.length));
+}
+
+// The fetch document is evidence about the catalogue entry, not the contents
+// of the linked PDF/CSV. Preserve the exact same caveats as get_dataset, even
+// when a research client ignores metadata and consumes only the document text.
+export function researchDocument(g){
+  const period=g.period,lic=g.licence||{},profile=g.data_profile;
+  const lines=[g.title,"Publisher: "+g.publisher,"Record kind: "+g.kind,"Access tier: "+g.access_tier,
+    "Licence: "+(lic.label||"none stated")+" ("+(lic.family||"unknown")+")",
+    lic.conflict?"Licence conflict: "+lic.conflict:"",
+    lic.terms_text?"Licence terms: "+lic.terms_text:"",
+    lic.source?"Licence evidence: "+lic.source:"",
+    lic.suggestion?"Licence suggestion only (not verified reuse permission): "+lic.suggestion.label:"",
+    g.first_published?"First published: "+g.first_published:"",
+    g.updated?"Catalogue last updated (not file change date): "+g.updated:"",
+    period?"Reference period: "+(period.from||"unknown")+" to "+(period.to||"unknown")+" ("+period.source+"). "+(period.coverage_note||""):"",
+    g.file_observed_years?"Whole-file observed reporting-year bounds: "+g.file_observed_years.join("–"):"", 
+    g.languages?.length?"Declared languages: "+g.languages.join(", "):"",
+    g.geography?"Geography: "+g.geography:"",
+    g.access_rights?"Access conditions: "+g.access_rights.value+". "+(g.access_rights.note||""):"",
+    g.description,g.lineage?"Lineage: "+g.lineage:"",
+    g.data_quality_warning?"Data quality warning: "+g.data_quality_warning:"",
+    g.authoritative_source?"Reviewed source guidance: "+g.authoritative_source.why+" "+(g.authoritative_source.caveat||""):"",
+    g.columns?.length?"Columns: "+g.columns.join(", ")+". "+(g.field_notes?.columns||""):"",
+    "CSV/TSV preview available: "+(g.preview_available?"yes (bounded sample; live access may fail)":"no"),
+    g.files?.length?"Publisher links (not necessarily verified data downloads):\n"+g.files.map(f=>"- "+f.format+" "+f.url+" ["+f.access_kind+"]"+(f.format_warning?" WARNING: "+f.format_warning:"")+(f.access_conditions?" Conditions: "+f.access_conditions:"")).join("\n"):"",
+    g.analysis?.whole_file||g.analysis?.access_note||"",
+    g.link_check?"Link checks: "+g.link_check.files_ok+"/"+g.link_check.files_checked+" answered on "+g.link_check.checked_on+"; recorded format mismatches: "+g.link_check.format_mismatches+".":"",
+    profile?"Recorded file profile: "+JSON.stringify(profile):"",
+    g.trust?.checked_by_this_service?.length?"Checked evidence:\n"+g.trust.checked_by_this_service.map(v=>"- "+v).join("\n"):"",
+    g.trust?.disagreements?.length?"Evidence disagreements:\n"+g.trust.disagreements.map(v=>"- "+v).join("\n"):"",
+    g.structured_access?"Reviewed structured access: "+JSON.stringify({tool:g.structured_access.tool,snapshot_version:g.structured_access.snapshot_version}):"",
+    "This document describes a catalogue entry. The linked report/file itself was not read by fetch. Do not treat metadata or a link check as verification of its contents.",TRUST_NOTE];
+  return {id:g.id,title:g.title,text:lines.filter(Boolean).join("\n"),url:g.landing_page,
+    metadata:{publisher:g.publisher,licence_family:lic.family,access_tier:g.access_tier,topic:g.topic,kind:g.kind,
+      ...(g.first_published?{first_published:g.first_published}:{}),...(period?{reference_period:period}:{}),
+      ...(lic.conflict?{licence_conflict:true}:{}),preview_available:g.preview_available}};
+}
+
+
 function usageResultCount(result){
   if(Array.isArray(result?.structuredContent?.results))return result.structuredContent.results.length;
   try{
@@ -856,16 +907,13 @@ export async function callTool(env,origin,name,args,{previewFile=null,dov=null,m
     return asText(name==="contact_publisher"?contactPublisher(g,args||{},origin):await reportDataIssue(env,g,args||{},{origin,fetchImpl:mailFetch||fetch}));
   }
   if(name==="search"){
-    const r=await searchDatasets(reader,{query:args?.query,limit:10,scope:"datasets"});
-    if(r.error)return asPlain({results:[]});
-    return asPlain({results:r.results.map(x=>({id:x.id,title:x.title+" — "+x.publisher,url:x.landing_page||(origin+"/")}))});
+    const r=await searchDatasets(reader,{query:args?.query,limit:10,scope:"all"});
+    return asPlain({results:researchHits(r,args?.query).map(x=>({id:x.id,title:x.title+" — "+x.publisher,url:x.landing_page||(origin+"/?dataset="+encodeURIComponent(x.id))}))});
   }
   if(name==="fetch"){
     const g=await getDataset(reader,{id:args?.id});
     if(g.error)return{content:[{type:"text",text:JSON.stringify({id:String(args?.id||""),title:"Not found",text:g.error,url:origin+"/",metadata:{}})}],isError:true};
-    const text=[g.title,"Publisher: "+g.publisher,"Licence: "+(g.licence.label||"none stated")+" ("+g.licence.family+")",g.updated?"Updated: "+g.updated:"",g.description,
-      g.columns.length?"Columns: "+g.columns.join(", "):"",g.files.length?"Files: "+g.files.map(f=>f.format+" "+f.url).join("; "):"",TRUST_NOTE].filter(Boolean).join("\n");
-    return asPlain({id:g.id,title:g.title,text,url:g.landing_page||(origin+"/"),metadata:{publisher:g.publisher,licence_family:g.licence.family,access_tier:g.access_tier,topic:g.topic}});
+    return asPlain(researchDocument({...g,landing_page:g.landing_page||(origin+"/?dataset="+encodeURIComponent(g.id))}));
   }
   return null;
 }
