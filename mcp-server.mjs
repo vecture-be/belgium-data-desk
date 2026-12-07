@@ -7,6 +7,7 @@ import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, populationDensityIn
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
+import { reviewedSearchPlace } from "./statbel.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
 import { structuredEvidence, reviewedDistrictArea, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
 import { bankruptcyEvidence, BANKRUPTCY_ID } from "./tools/bankruptcy-statistics.mjs";
@@ -476,6 +477,15 @@ export async function searchDatasets(reader,args){
     if(missing.length)result.authority_qualifiers_not_established=missing;
   }
   const qualifierUncertain=results.some(r=>r.authority_qualifiers_not_established?.length);
+  // A location name may be absent from national catalogue metadata but still
+  // be a valid exact place in the independent Statbel registry. Only a narrow
+  // population + place query qualifies; never reinterpret an extra subject,
+  // exclusion, year or fuzzy match as a municipality.
+  let verifiedPopulationPlace=null;
+  if(dataScope&&authority?.need==="population counts"&&pinned.length&&live?.[1]==="belgian_statistics"&&rawQuery.length<=200&&tokenize(intentQuery,{cap:200}).length<=MAX_QUERY_TOKENS){
+    const place=/^\s*(?:population|bevolking|inwoners|habitants|inhabitants|residents)(?:\s+(?:of|in|van|de|du|des))?\s+(.+?)\s*[?.!]*\s*$/i.exec(intentQuery)?.[1];
+    if(place&&qualifierUncertain)verifiedPopulationPlace=await reviewedSearchPlace(reader,place);
+  }
   const areaWords=new Set(results[0]?.reviewed_geography?tokenize(districtIntent[1],{cap:40}):[]);
   const absent=tokens.filter((t,i)=>!areaWords.has(t)&&![...shownIdx].some(x=>own[i].has(x)||related[i].has(x))&&!groups[i].some(w=>pinnedWords.has(w))&&!authorityMatch(t));
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
@@ -491,7 +501,7 @@ export async function searchDatasets(reader,args){
     ...(unranked.length?{query_terms_not_ranked:unranked,query_budget_note:"Only the first "+MAX_QUERY_TOKENS+" distinct searchable terms were ranked. The remaining terms are not verified; refine the query or use the explicit filters."}:{}),
     ...(rawQuery.length>200?{query_truncated:true,query_length_note:"Only the first 200 characters were accepted for this search."}:{}),
     ...(matchStatus==="partial_matches_only"?{match_note:"No shown record matched all ranked query terms. These partial lexical results are not substitutes for the requested resource."}:{}),...(intentQuery!==q?{normalized_query:intentQuery}:{}),
-    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:vatIntent?.kind==="vatregionalintent"&&results[0]?.id===VAT_ID&&results[0]?.authoritative_source?{related_tool:{...structuredHint(VAT_ID),year:2025,nace_vintage:2025}}:vatIntent?.unsupported?{reviewed_query_note:"This VAT statistics query requests multiple reference years or an unsupported classification combination. No reviewed single-edition source establishes that coverage; lexical matches are not substitutes."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:exactLocalRate?{reviewed_query_note:exactLocalRate.caveat}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:live&&!unranked.length&&rawQuery.length<=200&&(!pinned.length||!absent.length&&!qualifierUncertain)?{related_tool:{name:live[1],why:live[2]}}:{}),
+    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:vatIntent?.kind==="vatregionalintent"&&results[0]?.id===VAT_ID&&results[0]?.authoritative_source?{related_tool:{...structuredHint(VAT_ID),year:2025,nace_vintage:2025}}:vatIntent?.unsupported?{reviewed_query_note:"This VAT statistics query requests multiple reference years or an unsupported classification combination. No reviewed single-edition source establishes that coverage; lexical matches are not substitutes."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:exactLocalRate?{reviewed_query_note:exactLocalRate.caveat}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:verifiedPopulationPlace?{related_tool:{name:"belgian_statistics",why:"The requested place is independently resolved in the reviewed Statbel geography registry; use the statistics tool to establish actual population figures and reference year.",topic:"population",places:[verifiedPopulationPlace.requested],verified_place:verifiedPopulationPlace}}:live&&!unranked.length&&rawQuery.length<=200&&(!pinned.length||!absent.length&&!qualifierUncertain)?{related_tool:{name:live[1],why:live[2]}}:{}),
     ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.sourceRole?{source_role:authority.sourceRole,measure_status:"requested_rate_not_available"}:{}),...(authority.relatedSource?{related_source:authority.relatedSource}:{}),...(authority.caveat?{caveat:authority.caveat}:{}),
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
