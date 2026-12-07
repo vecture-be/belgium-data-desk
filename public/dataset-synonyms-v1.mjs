@@ -108,5 +108,9 @@ export function expandWord(word,concepts=CONCEPTS){
     if(!group.some(m=>!m.includes(" ")&&(isPhotovoltaicTerm(t)?isPhotovoltaicTerm(m)&&matchesMember(m,t):matchesMember(m,t))))continue;
     for(const m of group)if(!m.includes(" ")&&m.length>=2)out.add(m);
   }
+  // Broad solar queries may include photovoltaic applications; the reverse
+  // is deliberately not true. Preserve generic solar recall without treating
+  // irradiance as evidence of installed panels.
+  if(["solar","solaire","zonne"].includes(t))for(const m of ["photovoltaic","photovoltaics","photovoltaique","fotovoltaisch","zonnepaneel","zonnepanelen","zonnestroom","pv"])out.add(m);
   return[...out].slice(0,24);
 }
