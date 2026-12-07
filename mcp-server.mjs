@@ -11,7 +11,7 @@ import { reviewedSearchPlace, reviewedPopulationObservation, reviewedStatistical
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
 import { reviewedPropertyObservation } from "./realestate.mjs";
 import { structuredEvidence, reviewedDistrictArea, reviewedDistrictObservation, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
-import { bankruptcyEvidence, BANKRUPTCY_ID } from "./tools/bankruptcy-statistics.mjs";
+import { bankruptcyEvidence, reviewedBankruptcyObservation, BANKRUPTCY_ID } from "./tools/bankruptcy-statistics.mjs";
 import { vatEvidence, VAT_ID } from "./tools/vat-enterprise-statistics.mjs";
 import { toMcpTool } from "./lib/tool-contract.mjs";
 import { ISSUE_IDS, LANGS, contactPublisher } from "./contact.mjs";
@@ -290,6 +290,24 @@ export function districtCountIntent(query,coverageYear=null){
   return null;
 }
 
+// A small, explicit grammar for published bankruptcy counts. The source
+// uses as-published codes, not harmonized municipality history.
+export function bankruptcyCountIntent(query){
+  const q=norm(query).trim().replace(/[?.!]$/,"").trim().replace(/\s+/g," ");
+  const m=/^(?:number of |aantal |nombre de )?(?:bankruptcies|bankruptcy counts|faillissementen|faillites)(?: (?:in|of|van|de|en))? (?:(municipality|gemeente|commune|province|provincie|region|gewest|country|land|district|arrondissement) )?(.+?) ((?:19|20)\d{2}-(?:0[1-9]|1[0-2])(?: (?:to|tot|a|through) (?:19|20)\d{2}-(?:0[1-9]|1[0-2]))?|[a-z]+ (?:19|20)\d{2})(?: nace ([a-u]|all|\?))?$/.exec(q);
+  if(!m)return null;
+  const levels={municipality:"municipality",gemeente:"municipality",commune:"municipality",province:"province",provincie:"province",region:"region",gewest:"region",country:"country",land:"country",district:"district",arrondissement:"district"};
+  const monthNames=["january januari janvier","february februari fevrier","march maart mars","april avril","may mei mai","june juni juin","july juli juillet","august augustus aout","september septembre","october oktober octobre","november novembre","december decembre"];
+  let [first,last]=m[3].split(/ (?:to|tot|a|through) /);
+  if(!/^\d{4}-\d{2}$/.test(first)){
+    const [name,y]=first.split(" "),i=monthNames.findIndex(names=>names.split(" ").includes(name));
+    if(i<0)return null;
+    first=y+"-"+String(i+1).padStart(2,"0");
+  }
+  last=last||first;
+  if(first>last)return null;
+  return {label:m[2],level:levels[m[1]]||null,month_from:first,month_to:last,nace_section:(m[4]||"ALL").toUpperCase()};
+}
 export async function searchDatasets(reader,args){
   const rawQuery=String(args?.query||""),q=rawQuery.slice(0,200),scope=["datasets","maps","publications","research","metadata","all"].includes(args?.scope)?args.scope:"datasets";
   const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(q),tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
@@ -351,6 +369,31 @@ export async function searchDatasets(reader,args){
     return{query:q,scope,candidates_considered:1,results:reasons.length?[]:[{...summary(d,year),match_basis:modelVersion?"exact_model_version":"exact_id"}],
       ...(!reasons.length&&dataScope&&structuredHint(d.id)?{related_tool:structuredHint(d.id)}:{}),
       ...(reasons.length?{excluded_exact_record:{id:d.id,title:d.t,reasons},lookup_note:"The identifier exists but was excluded by your filters."}:{}),note:TRUST_NOTE};
+  }
+  // Exact monthly bankruptcy discovery uses actual integrity-checked facts,
+  // not a date range, a municipality alias remapped across mergers, or a rate.
+  const bankruptcyIntent=dataScope&&rawQuery.length<=200?bankruptcyCountIntent(q):null;
+  if(bankruptcyIntent){
+    const b=bankruptcyIntent;
+    const rec=await loadRecord(reader,BANKRUPTCY_ID);
+    if(!rec.error&&!rec.quarantine&&!filterReasons(rec.d).length&&!SCOPE_OF_KIND[rec.d.k]){
+      let geo=null;
+      if(b.level&&/^\d{5}$/.test(b.label))geo={type:b.level,nis_code:b.label};
+      else if(b.level==="district"){
+        const a=await reviewedDistrictArea(reader,b.label);
+        if(a)geo={type:"district",nis_code:a.area,place:a.area_name_nl};
+      }else{
+        const place=await reviewedSearchPlace(reader,b.label);
+        if(place&&!place.merged_from&&(!b.level||b.level===place.type)&&!place.note)geo=place;
+      }
+      const compatibleYear=!explicitYear||(Number(b.month_from.slice(0,4))<=explicitYear&&Number(b.month_to.slice(0,4))>=explicitYear);
+      const selection=geo?{geography_level:geo.type,area:geo.nis_code,nace_section:b.nace_section,month_from:b.month_from,month_to:b.month_to}:null;
+      const evidence=!compatibleYear?{status:"conflicting_coverage_year"}:selection?await reviewedBankruptcyObservation(reader,selection):{status:"place_not_established"};
+      const supported=["complete_monthly_coverage","partial_monthly_coverage"].includes(evidence.status);
+      return{query:q,scope,candidates_considered:1,bankruptcy_observation:{...evidence,requested_place:b.label,requested_month_from:b.month_from,requested_month_to:b.month_to,requested_nace_section:b.nace_section},
+        ...(supported?{related_tool:{name:"bankruptcy_statistics",...selection,why:"Exact monthly count keys were verified in the reviewed snapshot. Missing months are not zero and recent figures may be revised."}}:{reviewed_query_note:"No verified matching monthly fact selection. No other geography, month, sector or measure is substituted."}),
+        results:[{...summary(rec.d,year),match_basis:"reviewed_bankruptcy_count_intent"}],note:TRUST_NOTE};
+    }
   }
   // This is a verified semantic lookup rather than a lexical ranking override.
   // Both year endpoints and the exact arrondissement must exist in the reviewed
