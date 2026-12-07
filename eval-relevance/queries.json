@@ -800,5 +800,12 @@
     "q": "lijst scholen Vlaanderen",
     "expect": "Education institution|Recognised education",
     "required_top1": "Education institution|Recognised education"
+  },
+  {
+    "q": "water annual reports",
+    "scope": "all",
+    "expect": "Drinkwaterbalans|Kwaliteit van het drinkwater",
+    "best": "Drinkwaterbalans|Kwaliteit van het drinkwater",
+    "required_top1": "Drinkwaterbalans|Kwaliteit van het drinkwater"
   }
 ]

@@ -401,7 +401,11 @@ export async function searchDatasets(reader,args){
     const exactTitle=tokenize(d.t,{cap:40}).join(" ")===tokenize(intentQuery,{cap:40}).join(" ");
     scored.push({d,idx,exactTitle,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
   }
-  scored.sort((x,y)=>Number(y.exactTitle)-Number(x.exactTitle)||y.score-x.score);
+  // Coverage is a primary ranking criterion, not merely a score bonus.
+  // A strong title hit or rare word cannot outrank a complete lexical match
+  // by omitting another requested concept. Reviewed pins remain a separate tier.
+  scored.sort((x,y)=>Number(y.exactTitle)-Number(x.exactTitle)||
+    (y.partial?.length??tokens.length)-(x.partial?.length??tokens.length)||y.score-x.score);
   // A complete, normalized title is stronger evidence of the user's target than
   // a broad authority rule. Avoid substituting a generic source for a named
   // dataset (e.g. "Child poverty (i02)" must not become childcare capacity).
