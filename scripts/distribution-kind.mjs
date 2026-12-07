@@ -7,6 +7,8 @@ export function distributionKind({name="",format="",url="",access=""}={},curated
   if(/\{[^}]+\}|%7b[^%]+%7d/i.test(url)||/[?&](?:limit|offset)=/.test(u.search))return"service";
   // OGC API Features queryables is a schema, not a feature export (even when indexed as JSON).
   if(/\/queryables\/?$/.test(p)||/\bjson\s+schema\b/.test(label))return"service";
+  // VMM's official Plone publication attachments are extensionless PDF downloads.
+  if(u.protocol==="https:"&&u.hostname==="vmm.vlaanderen.be"&&/^\/publicaties\/[a-z0-9-]+\/(?:@@|%40%40)download\/attachment$/.test(p)&&/^pdf$/i.test(format))return"download";
   if(/\.(?:csv|tsv|txt|zip|gz|xlsx?|ods|json|geojson|xml|pdf|parquet|gpkg|shp|tiff?|ttl|rdf)$/i.test(p)||/^(csv|tsv|xlsx|json|geojson|zip)$/i.test(u.searchParams.get("format")||"")&&/download|export/.test(p))return"download";
   if((u.searchParams.get("request")||"").toLowerCase()==="getfeature"&&/csv|tsv/i.test(u.searchParams.get("outputFormat")||u.searchParams.get("outputformat")||"")&&!/[?&](?:count|maxfeatures|startindex)=/i.test(u.search))return"download";
   if(/\/(?:api|docs|documentation|developer-portal)\/?$/.test(p)||/\b(?:wfs|wms|wmts|sparql|sdmx|rest|api|service|feed|ldes)\b/.test(label))return"service";
