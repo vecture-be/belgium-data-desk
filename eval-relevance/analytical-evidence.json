@@ -1,0 +1,232 @@
+[
+  {
+    "q": "house transactions in Ghent district 2018 annual",
+    "status": "no_matching_observations",
+    "field": "district_observation",
+    "route": null,
+    "compat": []
+  },
+  {
+    "q": "house transactions in Ghent district 2018 Q1 xlsx",
+    "status": "no_matching_observations",
+    "field": "district_observation",
+    "route": null,
+    "compat": []
+  },
+  {
+    "q": "house transactions in Ghent district 2018 Q1 zip",
+    "status": "complete_selected_edition",
+    "field": "district_observation",
+    "route": "query_structured_dataset",
+    "compat": [
+      "national:NodeID674"
+    ],
+    "args": {
+      "area": "44000",
+      "period": "Q1",
+      "edition": "zip"
+    }
+  },
+  {
+    "q": "house transactions in Ghent district 2018 Q1 compare",
+    "status": "partial_edition_coverage",
+    "field": "district_observation",
+    "route": "query_structured_dataset",
+    "compat": []
+  },
+  {
+    "q": "house transactions in Ghent district 2018",
+    "status": "selection_required",
+    "field": "district_observation",
+    "route": "query_structured_dataset",
+    "compat": []
+  },
+  {
+    "q": "apartment transactions in Halle-Vilvoorde district 2005 annual compare",
+    "status": "complete_both_editions",
+    "field": "district_observation",
+    "route": "query_structured_dataset",
+    "compat": [
+      "national:NodeID674"
+    ]
+  },
+  {
+    "q": "bankruptcies Gent October 2026",
+    "status": "complete_monthly_coverage",
+    "field": "bankruptcy_observation",
+    "route": "bankruptcy_statistics",
+    "compat": [
+      "national:NodeID4027"
+    ],
+    "args": {
+      "area": "44021",
+      "month_from": "2026-10",
+      "nace_section": "ALL"
+    }
+  },
+  {
+    "q": "faillites Gand octobre 2026 NACE I",
+    "status": "complete_monthly_coverage",
+    "field": "bankruptcy_observation",
+    "route": "bankruptcy_statistics",
+    "compat": [
+      "national:NodeID4027"
+    ],
+    "args": {
+      "area": "44021",
+      "nace_section": "I"
+    }
+  },
+  {
+    "q": "bankruptcies Zottegem October 2026 NACE A",
+    "status": "no_matching_observations",
+    "field": "bankruptcy_observation",
+    "route": null,
+    "compat": []
+  },
+  {
+    "q": "bankruptcies Gent 2026-01 to 2026-10 NACE I",
+    "status": "partial_monthly_coverage",
+    "field": "bankruptcy_observation",
+    "route": "bankruptcy_statistics",
+    "compat": []
+  },
+  {
+    "q": "bankruptcies Mars October 2026",
+    "status": "place_not_established",
+    "field": "bankruptcy_observation",
+    "route": null,
+    "compat": []
+  },
+  {
+    "q": "bankruptcy rate Gent October 2026",
+    "route": null
+  },
+  {
+    "q": "median apartment sale price Gent 2024",
+    "status": "verified_snapshot_observation",
+    "field": "property_observation",
+    "route": "real_estate_prices",
+    "compat": [],
+    "args": {
+      "year": 2024,
+      "type": "apartment"
+    }
+  },
+  {
+    "q": "median apartment sale price Mars 2024",
+    "status": "place_not_established",
+    "field": "property_observation",
+    "route": null,
+    "compat": []
+  },
+  {
+    "q": "population Zottegem 2024",
+    "status": "verified_snapshot_observation",
+    "field": "population_observation",
+    "route": "belgian_statistics",
+    "compat": [],
+    "args": {
+      "year": 2024,
+      "topic": "population"
+    }
+  },
+  {
+    "q": "population Mars 2024",
+    "status": "place_not_established",
+    "field": "population_observation",
+    "route": null,
+    "compat": []
+  },
+  {
+    "q": "population Merelbeke 2024",
+    "status": "verified_snapshot_observation",
+    "field": "population_observation",
+    "route": "belgian_statistics",
+    "compat": [],
+    "args": {
+      "year": 2024
+    }
+  },
+  {
+    "q": "average net taxable income per inhabitant Zottegem 2023",
+    "status": "verified_snapshot_observation",
+    "field": "income_observation",
+    "route": "belgian_statistics",
+    "compat": [],
+    "args": {
+      "income_year": 2023,
+      "topic": "income"
+    }
+  },
+  {
+    "q": "median income Zottegem 2023",
+    "route": null
+  },
+  {
+    "q": "disposable income Gent 2023",
+    "route": null
+  },
+  {
+    "q": "apartment rent Ghent",
+    "route": null
+  },
+  {
+    "q": "apartment construction permits Brussels",
+    "route": null
+  },
+  {
+    "q": "average apartment sale price Belgium",
+    "route": null
+  },
+  {
+    "q": "unemployment rate Zottegem 2024",
+    "route": null
+  },
+  {
+    "q": "employment rate Antwerp province",
+    "route": null
+  },
+  {
+    "q": "inflation Belgium 2019",
+    "route": null
+  },
+  {
+    "q": "inflation Gent",
+    "route": null
+  },
+  {
+    "q": "population forecast Belgium 2050",
+    "route": null
+  },
+  {
+    "q": "solar panel recycling",
+    "route": null
+  },
+  {
+    "q": "air quality sensor calibration",
+    "route": null
+  },
+  {
+    "q": "population of Mars",
+    "route": null
+  },
+  {
+    "q": "population Gent",
+    "route": "belgian_statistics"
+  },
+  {
+    "q": "inflation",
+    "route": "belgian_statistics",
+    "args": {
+      "topic": "prices"
+    }
+  },
+  {
+    "q": "unemployment",
+    "route": "belgian_statistics",
+    "args": {
+      "topic": "labour"
+    }
+  }
+]
