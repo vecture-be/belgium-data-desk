@@ -165,6 +165,27 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
  fs.rmSync(cdir,{recursive:true,force:true});
 }
 
+// The 60-candidate ceiling must be applied AFTER every requested facet.
+{
+  const cdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-facet-pool-"));
+  try{
+    const base={provider:"Example",dataKind:"dataset",tier:"ready",license:"CC BY",licenseFamily:"open"};
+    const distractors=Array.from({length:75},(_,i)=>({...base,id:"national:noise-"+i,title:"Frost calibration "+i,topic:"energy",license:"CC BY-NC",licenseFamily:"non-commercial",languages:["fr"],temporal:{start:"2025-01-01",end:"2025-12-31"}}));
+    const conflict={...base,id:"national:conflict",title:"Frost calibration conflict",topic:"economy",licenceConflict:["CC BY","CC BY-NC"],languages:["nl"],temporal:{start:"2024-01-01",end:"2024-12-31"}};
+    const target={...base,id:"national:target",title:"Frost calibrations",topic:"economy",languages:["nl"],temporal:{start:"2024-01-01",end:"2024-12-31"},tier:"download"};
+    const b=buildIndex([...distractors,conflict,target]);
+    writeIndex(path.join(cdir,"mcp"),b,{records:b.docs.length,ranges:b.ranges});
+    const ce={ASSETS:{fetch:async req=>{const p=path.join(cdir,new URL(req.url).pathname);return fs.existsSync(p)?new Response(fs.readFileSync(p)):new Response("",{status:404})}}};
+    const req=async args=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"search_datasets",arguments:{query:"frost calibration",limit:1,...args}}})}),ce)).json()).result.structuredContent;
+    for(const filters of [{topic:"economy",open_licence_only:true},{open_licence_only:true},{covers_year:2024,language:"nl",open_licence_only:true},{topic:"economy",language:"nl",covers_year:2024,open_licence_only:true}]){
+      assert.equal((await req(filters)).results[0]?.id,"national:target",JSON.stringify(filters));
+    }
+    assert.equal((await req({topic:"health"})).results.length,0);
+    // Exact IDs still use the authoritative document-level filter.
+    assert.equal((await req({query:"national:conflict",open_licence_only:true})).results.length,0);
+  }finally{fs.rmSync(cdir,{recursive:true,force:true})}
+}
+
 // Unknown ends must behave consistently in exact-ID and keyword search.
 {
   const cdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-coverage-evidence-"));

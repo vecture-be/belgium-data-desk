@@ -250,7 +250,11 @@ export const LANG_BITS={nl:1,fr:2,en:4,de:8};
 export const facetsOf=docs=>{
   const oy=Object.fromEntries(docs.flatMap((d,i)=>d.oy?[[i,d.oy]]:[]));
   const fy=Object.fromEntries(docs.flatMap((d,i)=>d.fy?[[i,d.fy]]:[]));
-  return {y:docs.map(d=>d.y||0),...(Object.keys(oy).length?{oy}:{}),...(Object.keys(fy).length?{fy}:{}),lg:docs.map(d=>(d.lg||[]).reduce((b,l)=>b|(LANG_BITS[l]||0),0))};
+  // Topic and verified open-licence flags must participate before the
+  // candidate cap, just like language and year. Encode one integer per record.
+  const topicCodes=Object.fromEntries(Object.keys(TOPIC_LABELS).map((t,i)=>[t,i+1]));
+  return {y:docs.map(d=>d.y||0),...(Object.keys(oy).length?{oy}:{}),...(Object.keys(fy).length?{fy}:{}),lg:docs.map(d=>(d.lg||[]).reduce((b,l)=>b|(LANG_BITS[l]||0),0)),
+    tc:topicCodes,tp:docs.map(d=>topicCodes[d.tp]||0),ol:docs.map(d=>!d.lc&&(d.lf==="open"||d.lf==="open-sharealike")?1:0)};
 };
 function writeJson(file,obj){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(obj))}
 

@@ -342,7 +342,17 @@ export async function searchDatasets(reader,args){
   // Per concept: records containing the user's own word, and records that only contain a translation or related word.
   const own=[],related=[];
   await Promise.all(groups.map(async(g,i)=>{const [first,...rest]=await postingsOf(g);own[i]=new Set(first);related[i]=new Set(rest.flat().filter(x=>!own[i].has(x)))}));
-  const complete=()=>{const c=new Map();groups.forEach((g,i)=>{for(const x of new Set([...own[i],...related[i]]))if(inRange(x))c.set(x,(c.get(x)||0)+1)});return[...c.values()].filter(n=>n===tokens.length).length};
+  // Apply every indexed facet before counting complete matches and truncating
+  // the candidate pool. Otherwise a common term can exhaust all 60 slots on
+  // records the user explicitly excluded, and even suppress prefix expansion.
+  const facets=year||lang||args?.topic||args?.open_licence_only?await reader.json("/mcp/f.json"):null;
+  const LANG_BIT={nl:1,fr:2,en:4,de:8};
+  // Legacy indexes without the new arrays retain document-level validation.
+  const passes=idx=>!facets||(coversYear({y:facets.y?.[idx],fy:facets.fy?.[idx],oy:facets.oy?.[idx]},year)&&
+    (!lang||((facets.lg?.[idx]||0)&LANG_BIT[lang]))&&
+    (!args?.topic||!Array.isArray(facets.tp)||facets.tp[idx]===facets.tc?.[args.topic])&&
+    (!args?.open_licence_only||!Array.isArray(facets.ol)||facets.ol[idx]===1));
+  const complete=()=>{const c=new Map();groups.forEach((g,i)=>{for(const x of new Set([...own[i],...related[i]]))if(inRange(x)&&passes(x))c.set(x,(c.get(x)||0)+1)});return[...c.values()].filter(n=>n===tokens.length).length};
   // With few complete matches, relax each word to its 6-letter prefix so inflected or compound words still find records.
   if(complete()<limit)await Promise.all(tokens.map(async(t,i)=>{const pk=prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
   // A rare concept ("air") says more about what the user wants than a common one ("quality"): weight each concept by inverse document
@@ -357,9 +367,7 @@ export async function searchDatasets(reader,args){
   });
   // Candidates: most concepts covered, then highest weighted match, then catalogue rank (a smaller index is a better-evidenced record).
   // Period and language filters apply to every candidate (one small facet file), not just to the few documents read below.
-  const facets=year||lang?await reader.json("/mcp/f.json"):null;
-  const LANG_BIT={nl:1,fr:2,en:4,de:8};
-  const passes=idx=>!facets||(coversYear({y:facets.y?.[idx],fy:facets.fy?.[idx],oy:facets.oy?.[idx]},year)&&(!lang||((facets.lg?.[idx]||0)&LANG_BIT[lang])));
+
   const candidates=[...counts].filter(([idx])=>passes(idx)).sort((x,y)=>covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
   const docChunks=new Map(),scored=[];let skipped=0;
   const docAt=async idx=>{
@@ -475,7 +483,7 @@ export async function searchDatasets(reader,args){
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
       (absent.length>nowhere.length?"No result shown matches "+absent.filter(w=>!nowhere.includes(w)).map(w=>"'"+w+"'").join(", ")+"; search for it on its own to see those records. ":"")+(results.length?(pinned.length?"Authoritative sources are selected by topic, not necessarily every literal query word. Unmatched terms describe lexical/alias coverage; any additional requested qualifier is not established by those sources.":"These results cover the other matched words only."):"No matching results were found.")}:{}),
     ...(results.some(r=>r.matches_only)?{partial_matches:results[0]?.reviewed_geography?"matches_only describes catalogue text matching; reviewed_geography separately verifies the named historical arrondissement in the archive. Other qualifiers are not inferred.":"Results with matches_only match only those words of the query, not all of it (e.g. 'home' without 'battery'); they are listed because few records match every word."}:{}),
-    ...(facets?{filters:{...(year?{covers_year:year}:{}),...(lang?{language:lang}:{})},filter_note:"Only records whose period"+(lang?" or language":"")+" is known can match"+(year?"; year bounds are publisher-declared or observed in reviewed files; an unknown end is not assumed to be current":"")+". Records that state neither are left out, not judged."}:{}),
+    ...((year||lang)&&facets?{filters:{...(year?{covers_year:year}:{}),...(lang?{language:lang}:{})},filter_note:"Only records whose period"+(lang?" or language":"")+" is known can match"+(year?"; year bounds are publisher-declared or observed in reviewed files; an unknown end is not assumed to be current":"")+". Records that state neither are left out, not judged."}:{}),
     ...(skipped&&results.length<limit?{note_partial:"Fewer results than asked: some candidates were not scored to stay within the service budget. A shorter or more specific query finds them."}:{}),results,note:TRUST_NOTE};
 }
 
