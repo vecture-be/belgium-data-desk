@@ -133,6 +133,9 @@ export async function reviewedStatisticalObservation(assets,raw,year,measure){
     const r=resolvePlace(P,raw);if(r.error)return {status:"place_not_established"};
     const place={requested:raw,place:label(P,r),type:r.type,nis_code:r.type==="country"?"01000":r.key,...(r.note?{note:r.note}:{}),...(r.merged_from?{merged_from:r.merged_from}:{})};
     const range=P.data.meta[topic]?.years;
+    // The analytical tool defaults to the latest published snapshot year,
+    // not the latest nonmissing row in a particular place.
+    if(year==null&&Array.isArray(range))year=range[1];
     if(!Array.isArray(range)||!Number.isInteger(year)||year<range[0]||year>range[1])return {status:"year_not_established",place};
     const s=await series(P,assets,r);
     if(!s)return {status:"snapshot_unavailable",place};
