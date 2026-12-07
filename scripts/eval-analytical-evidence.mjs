@@ -25,6 +25,11 @@ for(const c of cases){
     evidenceTotal++;
     if(r[c.field]?.status===c.status)evidenceOk++;else failures.push(c.q+": expected "+c.status+", got "+r[c.field]?.status);
   }
+  const ids=(r.results||[]).map(x=>x.id);
+  if(c.catalogue_ids&&JSON.stringify(ids)!==JSON.stringify(c.catalogue_ids))failures.push(c.q+": wrong catalogue source IDs "+JSON.stringify(ids));
+  if(c.top_id&&ids[0]!==c.top_id)failures.push(c.q+": wrong leading source "+ids[0]);
+  if(c.forbidden_ids?.some(id=>ids.includes(id)))failures.push(c.q+": forbidden source returned "+JSON.stringify(ids));
+  if(c.scope_suggestion&&r.scope_suggestion?.scope!==c.scope_suggestion)failures.push(c.q+": missing scope suggestion");
   for(const [k,v] of Object.entries(c.args||{}))if(JSON.stringify(r.related_tool?.[k])!==JSON.stringify(v))failures.push(c.q+": wrong route argument "+k);
   if(c.compat){
     compatTotal++;reads=0;

@@ -2,7 +2,7 @@
 // Stateless Streamable-HTTP JSON-RPC. It answers only from pre-built static shards (public/mcp/**), never fetches a user-supplied URL,
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
-import { expandWord, isPhotovoltaicTerm } from "./public/dataset-synonyms-v1.mjs";
+import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, populationDensityIntent, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
@@ -40,7 +40,10 @@ export function normalizeSearchIntent(q){
     const translated=folded.replace(/\b(?:verkoop|verkopen)\s+(?:van\s+)?onroerende\s+goederen\b|\bventes?\s+(?:de\s+biens\s+)?immobilier(?:s|e|es)?\b/g,"sales real estate");
     if(translated!==folded)return translated.replace(/\barrondissements?\b/g,"district");
   }
-  return s;
+  // Translate only the explicit photovoltaic compounds; generic solar radiation,
+  // solar thermal energy and generic advertising panels remain distinct.
+  const pv=folded.replace(/\bsolar[ -]+panels?\b|\bpanneaux?\s+photovoltaiques?\b|\bfotovoltaische?\s+panelen?\b/g,"photovoltaic");
+  return pv!==folded?pv:s;
 }
 // A search whose words ask for figures or conditions, not files, is pointed at the live tool that answers it. The words come from
 // each tool's `routing` in tools/; a query word may match only one tool (scripts/test-tools.mjs checks that).
@@ -80,6 +83,9 @@ export function historicalQueryHint(query,{scope="datasets",topic=null,year=null
 
 const STOP=new Set(["the","de","het","een","van","voor","en","et","du","des","le","la","les","of","and","for","in","op","au","aux","par","sur","per","by","a","an","to","with","dans","om","te","is","are"]);
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
+// Identity must preserve word order, repeated terms and stopwords. The
+// lexical tokenizer below intentionally does not, so never use it for identity.
+const titleIdentity=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
 export function tokenize(text,{cap=40}={}){
   const out=[];
   for(const w of norm(text).split(/[^a-z0-9]+/)){
@@ -373,6 +379,41 @@ export async function searchDatasets(reader,args){
       ...(!reasons.length&&dataScope&&structuredHint(d.id)?{related_tool:structuredHint(d.id)}:{}),
       ...(reasons.length?{excluded_exact_record:{id:d.id,title:d.t,reasons},lookup_note:"The identifier exists but was excluded by your filters."}:{}),note:TRUST_NOTE};
   }
+  // A narrow fact request for a resolved place is not a request for arbitrary
+  // records mentioning its place/year. Prefer the actual reviewed source
+  // family and keep the observation evidence separate from catalogue metadata.
+  // Annual population catalogue IDs reviewed against Statbel's own editions.
+  const populationEditions={2019:"national:NodeID2096",2020:"national:NodeID3388",2021:"national:NodeID2689",2022:"national:NodeID4042",2023:"national:NodeID4689",2024:"national:NodeID6377",2025:"national:NodeID6953",2026:"curated:statbel-pop-residence-2026"};
+  const exactFact=populationIntent&&populationEvidence?.place?{
+    id:populationEditions[populationYear],field:"population_observation",evidence:populationEvidence,
+    selection:{requested_place:populationIntent.place,requested_year:populationYear},
+    route:{name:"belgian_statistics",why:"The exact place/year population total is available in the reviewed Statbel snapshot. Historical boundaries may differ from the original annual distribution.",topic:"population",places:[populationIntent.place],year:populationYear,verified_place:populationEvidence.place,verified_observation:populationEvidence}
+  }:fiscalIntent&&fiscalEvidence?.place?{
+    id:"curated:statbel-fiscal-income-municipality",field:"income_observation",evidence:fiscalEvidence,
+    selection:{requested_place:fiscalIntent.place,requested_year:fiscalYear,requested_measure:fiscalIntent.measure},
+    route:{name:"belgian_statistics",why:"The requested fiscal measure is supported by the reviewed Statbel snapshot. It is not disposable income or a median.",topic:"income",places:[fiscalIntent.place],income_year:fiscalEvidence.income_year,verified_place:fiscalEvidence.place,verified_observation:fiscalEvidence}
+  }:propertyIntent&&propertyEvidence?.place?{
+    id:"national:NodeID1675",field:"property_observation",evidence:propertyEvidence,
+    selection:{requested_place:propertyIntent.place,requested_year:propertyYear,requested_type:propertyIntent.type},
+    route:{name:"real_estate_prices",why:"The requested annual median resale price is supported by the reviewed Statbel snapshot.",places:[propertyIntent.place],year:propertyEvidence.year,type:propertyIntent.type,verified_observation:propertyEvidence}
+  }:null;
+  if(exactFact){
+    const evidence=exactFact.evidence,verified=evidence.status==="verified_snapshot_observation",results=[];
+    if(exactFact.id){
+      const rec=await loadRecord(reader,exactFact.id);
+      if(!rec.error&&!rec.quarantine&&!filterReasons(rec.d).length&&!SCOPE_OF_KIND[rec.d.k]){
+        results.push({...summary(rec.d,year),match_basis:"reviewed_observation_source",catalogue_not_observation_evidence:true});
+      }
+    }
+    return {query:q,scope,candidates_considered:exactFact.id?1:0,
+      match_status:results.length?(verified?"authoritative_topic_match":"authoritative_topic_partial"):"no_results",
+      ...(intentQuery!==q?{normalized_query:intentQuery}:{}),
+      [exactFact.field]:{...evidence,...exactFact.selection},
+      ...(verified?{related_tool:exactFact.route}:{}),
+      reviewed_query_note:verified?"The exact statistical observation was verified separately in the reviewed snapshot. Catalogue results are restricted to the corresponding source family, not proof of the observation or the same municipal boundaries.":"The requested geography is resolved, but the exact year or measure is not established by the reviewed snapshot. No substitute period or unrelated catalogue result is returned.",
+      ...(year?{filters:{covers_year:year},filter_note:"Catalogue coverage is separate from the verified observation and may refer to a different geography vintage."}:{}),
+      results,note:TRUST_NOTE};
+  }
   // Exact monthly bankruptcy discovery uses actual integrity-checked facts,
   // not a date range, a municipality alias remapped across mergers, or a rate.
   const bankruptcyIntent=dataScope&&rawQuery.length<=200?bankruptcyCountIntent(q):null;
@@ -428,7 +469,10 @@ export async function searchDatasets(reader,args){
   // Each query word stands for a concept: its Dutch/French/English equivalents are alternatives (OR); different words still all have to match.
   // The word budget per concept shrinks as the query grows so a request stays inside MAX_ASSET_READS.
   const perGroup=Math.max(4,Math.min(MAX_GROUP_WORDS,Math.floor(18/tokens.length)));
-  const groups=tokens.map(t=>expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
+  const groups=tokens.map(t=>isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
+  const photovoltaicConcepts=tokens.map((t,i)=>isPhotovoltaicTerm(t)?i:-1).filter(i=>i>=0);
+  const recyclingConcepts=photovoltaicConcepts.length?tokens.map((t,i)=>/^(?:recycling|recyclage|waste|afval|dechets)$/.test(t)?i:-1).filter(i=>i>=0):[];
+  const requiredSubjectConcepts=[...photovoltaicConcepts,...recyclingConcepts];
   const shards=new Map();
   const postingsOf=words=>Promise.all(words.map(w=>postings(reader,w,shards)));
   // Per concept: records containing the user's own word, and records that only contain a translation or related word.
@@ -460,7 +504,7 @@ export async function searchDatasets(reader,args){
   // Candidates: most concepts covered, then highest weighted match, then catalogue rank (a smaller index is a better-evidenced record).
   // Period and language filters apply to every candidate (one small facet file), not just to the few documents read below.
 
-  const candidates=[...counts].filter(([idx])=>passes(idx)).sort((x,y)=>covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
+  const candidates=[...counts].filter(([idx])=>passes(idx)&&requiredSubjectConcepts.every(i=>own[i].has(idx)||related[i].has(idx))).sort((x,y)=>covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
   const docChunks=new Map(),scored=[];let skipped=0;
   const docAt=async idx=>{
     const chunk=Math.floor(idx/DOC_CHUNK);
@@ -468,8 +512,13 @@ export async function searchDatasets(reader,args){
     return docChunks.get(chunk)[idx%DOC_CHUNK];
   };
   // For a common need (population, enterprise register, air quality...) the hand-reviewed authoritative source goes first, with the reason.
-  const keep=d=>d&&filterReasons(d).length===0;
   const authority=(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
+  const localPvAuthority=authority?.need.startsWith("municipal photovoltaic");
+  const walloonPvAuthority=localPvAuthority&&authority.need.includes("Wallonia");
+  // National production/forecast series are a different measure and grain
+  // from registered local installation stock. Do not rank them as fallback
+  // sources for this narrowly reviewed local intent.
+  const keep=d=>d&&filterReasons(d).length===0&&!(localPvAuthority&&/^Elia\b/i.test(d.p)&&/forecast|estimation|voorspell|prevision/i.test(d.t))&&!(walloonPvAuthority&&/^Fluvius\b/i.test(d.p));
   const pinned=[],excluded=[];
   if(authority)for(const id of authority.ids){
     const idx=manifest.pins?.[id];if(idx===undefined)continue;
@@ -492,13 +541,13 @@ export async function searchDatasets(reader,args){
     if(!keep(d)||pinnedIds.has(d.id))continue;
     const title=new Set(tokenize(d.t,{cap:30})),pub=new Set(tokenize(d.p,{cap:6}));
     // A concept named in the title counts far more than one that only appears in the description.
-    const inTitle=i=>title.has(tokens[i])||(tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
+    const inTitle=i=>title.has(tokens[i])||(isPhotovoltaicTerm(tokens[i])?[...title].some(w=>photovoltaicEvidence(w,d.tp)):tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
     const match=groups.reduce((s,g,i)=>s+(own[i].has(idx)?1:related[i].has(idx)?RELATED_WEIGHT:0)*weights[i]*(inTitle(i)?TITLE_FACTOR:BODY_FACTOR),0);
     const pubHits=tokens.filter(t=>pub.has(t)).length;
     // Unless the user names the place, a city or province publication is a worse answer than national or regional coverage of the same subject.
     const local=!pubHits&&LOCAL_PUBLISHER.test(d.p)?LOCAL_PENALTY:0;
     const coveredWords=tokens.filter((t,i)=>own[i].has(idx)||related[i].has(idx));
-    const exactTitle=tokenize(d.t,{cap:40}).join(" ")===tokenize(intentQuery,{cap:40}).join(" ");
+    const exactTitle=titleIdentity(d.t)===titleIdentity(q);
     scored.push({d,idx,exactTitle,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
   }
   // Coverage is a primary ranking criterion, not merely a score bonus.
@@ -509,15 +558,15 @@ export async function searchDatasets(reader,args){
   // A complete, normalized title is stronger evidence of the user's target than
   // a broad authority rule. Avoid substituting a generic source for a named
   // dataset (e.g. "Child poverty (i02)" must not become childcare capacity).
-  const normalizedTitle=tokenize(intentQuery,{cap:40}).join(" ");
-  const exactPinned=pinned.some(d=>tokenize(d.t,{cap:40}).join(" ")===normalizedTitle);
+  const normalizedTitle=titleIdentity(q);
+  const exactPinned=pinned.some(d=>titleIdentity(d.t)===normalizedTitle);
   const exactRecord=scored.some(s=>s.exactTitle);
   if(exactRecord&&!exactPinned&&!vatIntent){pinned.length=0;excluded.length=0}
   const results=[...pinned.map(d=>({...summary(d,year),...(authority.sourceRole?{source_role:authority.sourceRole,match_basis:"authoritative_component"}:{authoritative_source:true,match_basis:"authoritative_curated"})})),...collapseCollections(scored,year)].slice(0,limit);
   // No callable tool provides localised municipal unemployment rates. Do not
   // send this specific intent to a national/regional LFS endpoint.
   const densityIntent=populationDensityIntent(tokenize(intentQuery,{cap:40}));
-  const exactLocalRate=results[0]&&tokenize(results[0].title,{cap:40}).join(" ")===normalizedTitle?
+  const exactLocalRate=results[0]&&titleIdentity(results[0].title)===normalizedTitle?
     AUTHORITIES.find(a=>a.need==="localised municipal unemployment rates"&&a.ids.includes(results[0].id)):null;
   const suppressRelated=!dataScope||authority?.suppressRelatedTool||densityIntent||!!vatIntent||!!exactLocalRate;
   // Keyword routing is only discovery. The latest-only tools must not
@@ -535,7 +584,7 @@ export async function searchDatasets(reader,args){
   // archive is actually the top result. Extra subject qualifiers stay intact.
   const fullTokens=tokenize(intentQuery,{cap:200});
   const districtSales=fullTokens.length===4&&["sales","real","estate","district"].every(t=>fullTokens.includes(t));
-  let namedStructured=results[0]&&(tokenize(results[0].title,{cap:40}).join(" ")===normalizedTitle||
+  let namedStructured=results[0]&&(titleIdentity(results[0].title)===normalizedTitle||
     districtSales&&results[0].id==="national:NodeID674")?structuredHint(results[0].id):null;
   // Verify a location-qualified query against the archive itself. Do not
   // strip arbitrary extra subject words or silently reinterpret a municipality.
@@ -573,7 +622,7 @@ export async function searchDatasets(reader,args){
   for(const result of results){
     const d=pinned.find(p=>p.id===result.id);if(!d)continue;
     const sourceWords=new Set(tokenize(d.t+" "+d.s+" "+d.p,{cap:100}));
-    const missing=validatedIntent?[]:tokens.filter((t,i)=>!authorityMatch(t)&&!groups[i].some(w=>sourceWords.has(w)));
+    const missing=validatedIntent?[]:tokens.filter((t,i)=>!authorityMatch(t)&&!groups[i].some(w=>sourceWords.has(w))&&!(isPhotovoltaicTerm(t)&&[...sourceWords].some(w=>photovoltaicEvidence(w,d.tp))));
     if(missing.length)result.authority_qualifiers_not_established=missing;
   }
   const qualifierUncertain=results.some(r=>r.authority_qualifiers_not_established?.length);
@@ -596,11 +645,13 @@ export async function searchDatasets(reader,args){
   // A bounded lexical search must not imply that it evaluated omitted qualifiers.
   // An exact title can establish all its terms without extra posting reads.
   const unranked=exactRecord||exactPinned?[]:fullTokens.slice(MAX_QUERY_TOKENS);
-  const exactShown=results.some(r=>tokenize(r.title,{cap:200}).join(" ")===fullTokens.join(" "));
+  const exactShown=results.some(r=>titleIdentity(r.title)===normalizedTitle);
   const completeLexical=results.some(r=>!r.matches_only&&!r.authoritative_source&&r.match_basis!=="authoritative_component");
   const matchStatus=!results.length?"no_results":rawQuery.length>200||unranked.length?"query_not_fully_ranked":exactShown?"exact_title":
     pinned.length?(primaryAuthorityUncertain?"authoritative_topic_partial":"authoritative_topic_match"):completeLexical?"all_ranked_terms_matched":"partial_matches_only";
+  const publicationIntent=/\b(?:annual reports?|yearly reports?|jaarverslagen?|rapport[s]? annuel[s]?|rapport[s]? annuelles?)\b/.test(foldedIntent);
   return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,
+    ...(scope==="datasets"&&publicationIntent?{scope_suggestion:{scope:"publications",why:"The query asks for annual reports. Dataset scope excludes standalone publications such as PDFs; use publications or all to include them. The current results still honour your selected scope."}}:{}),
     ...(qualifierUncertain?{authority_qualifier_note:"Reviewed authority pins establish the subject, not every query qualifier. Per-record authority_qualifiers_not_established lists terms not evidenced by the source title, indexed description or reviewed rule; verify them before using that source as an answer."}:{}),
     ...(unranked.length?{query_terms_not_ranked:unranked,query_budget_note:"Only the first "+MAX_QUERY_TOKENS+" distinct searchable terms were ranked. The remaining terms are not verified; refine the query or use the explicit filters."}:{}),
     ...(rawQuery.length>200?{query_truncated:true,query_length_note:"Only the first 200 characters were accepted for this search."}:{}),
@@ -723,7 +774,8 @@ export async function getDataset(reader,args){
     ...(gaps.length?{not_declared_by_publisher:{fields:gaps,source_page:source,note:"These are gaps in the publisher's own catalogue record, not faults in this tool. The source page may give them."}}:{}),
     ...(profile?{data_profile:profile}:{}),
     ...about,...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Whole-file reporting-year bounds, separate from the publisher-declared boundary."}:{}),...(card?.coverage?.observed_years?{observed_year_evidence:{...card.coverage.observed_years,distribution:card.file?.url,profiled_at:card.profiled_at}}:{}),...(x.pinf?{publisher_inferred:"The catalogue record names no publisher; this one is inferred from the record's "+({kbo:"owner enterprise number",mail:"contact address",domain:"contact e-mail domain",host:"website or file host",slug:"dataset id on the publisher's own portal"}[x.pinf]||x.pinf)+"."}:{}),
-    geography:x.g||null,landing_page:x.url||null,contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
+    geography:x.g||null,landing_page:x.url||null,
+    source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Publisher landing page is the indexed source link (not necessarily a direct file). Catalogue record is maintained by Vecture BV; the files array lists original distribution URLs."},contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
     ...(analysis?{analysis}:{}),
     ...(auth?{authoritative_source:{need:auth.need,why:auth.why,...(auth.caveat?{caveat:auth.caveat}:{})}}:{}),
     preview_available:canPreview,
@@ -736,7 +788,7 @@ export async function getDataset(reader,args){
     trust:trustSummary(d,x,card,measuredPeriod),note:TRUST_NOTE};
 }
 
-const cut=s=>{const t=String(s??"");return t.length>MAX_CELL_CHARS?t.slice(0,MAX_CELL_CHARS-1)+"…":t};
+const cut=(s,cap=MAX_CELL_CHARS)=>{const t=String(s??"");if(t.length<=cap)return t;const chars=[...t];return chars.length>cap?chars.slice(0,cap-1).join("")+"…":t};
 const DELIMITER_NAMES={",":"comma",";":"semicolon","\t":"tab","|":"pipe"};
 /** Compare observed preview evidence with the cached card of the same distribution. */
 export function comparePreviewCard(card,file,rowCount,truncated,latest,latestMonth,latestYear=new Map()){
@@ -766,7 +818,7 @@ export async function previewDataset(reader,args,previewFile){
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,rows=Math.min(MAX_PREVIEW_ROWS,Math.max(1,Number(args?.rows)||10));
   const files=previewable(x);
-  const base={id:d.id,title:d.t,publisher:d.p,landing_page:x.url||null};
+  const base={id:d.id,title:d.t,publisher:d.p,landing_page:x.url||null,source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Catalogue record maintained by Vecture BV; file.url is the original publisher distribution URL when a file is selected."}};
   if(rec.quarantine)return{...base,error:rec.quarantine};
   if(!files.length&&(x.files||[]).some(f=>f.fm||f.fu))return{...base,error:"No verified CSV/TSV preview is available: a file check detected a format mismatch"+((x.files||[]).some(f=>f.fu)?"; alternate language exports have not independently been verified":"")+". Open the publisher landing page for the actual format."};
   if(!files.length&&structuredHint(d.id))return{...base,error:d.id===VAT_ID?"No CSV/TSV preview is available. Use vat_enterprise_statistics for reviewed 2025 regional NACE-BEL 2025 counts; get_dataset describes the snapshot coverage.":d.id===BANKRUPTCY_ID?"No CSV/TSV preview is available. Use bankruptcy_statistics for reviewed monthly counts by geography and NACE section. Use get_dataset for source coverage.":"No CSV/TSV preview is available. Use query_structured_dataset for reviewed historical transaction counts; choose xlsx, zip or compare explicitly. Use get_dataset for the source coverage.",related_tool:structuredHint(d.id)};
@@ -832,7 +884,9 @@ export async function previewDataset(reader,args,previewFile){
     note:"The catalogue's whole-file row count is separate evidence. Use the publisher file or browser SQL for data rows."};
   if(!parsed.headers.length)return{...base,file:{format:file.f,url:file.u},error:"The file is empty or could not be parsed as delimited text."};
   const cols=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS);
-  const sample=parsed.samples.map(r=>Object.fromEntries(cols.map(h=>[h,cut(r[h])])));
+  const available=parsed.samples.length;
+  let cellCap=MAX_CELL_CHARS;
+  const sample=(n)=>parsed.samples.slice(0,n).map(r=>Object.fromEntries(cols.map(h=>[h,cut(r[h],cellCap)])));
   // Belgian files often write 1.234,5: say so, so numbers are not misread.
   const commaDecimals=parsed.samples.some(r=>cols.some(h=>/^-?\d{1,3}(\.\d{3})*,\d+$|^-?\d+,\d+$/.test(String(r[h]??"").trim())));
   const newest=[...freshnessDates].sort((p,q)=>q[1].localeCompare(p[1]))[0];
@@ -852,12 +906,25 @@ export async function previewDataset(reader,args,previewFile){
     ...(cardComparison?{card_comparison:cardComparison}:{}),
     ...(unitColumns.length?{unit_columns:unitColumns,units:"The file contains possible unit-of-measure columns ("+unitColumns.join(", ")+"). Check their values for each measure and row before comparing or aggregating; do not assume a uniform unit."}:numeric.length?{units:"No dedicated unit-of-measure column was recognized. Numeric columns ("+numeric.slice(0,6).join(", ")+(numeric.length>6?", ...":"")+") may have units in their column names, data values or publisher metadata; if none is stated, say the unit is not declared rather than guessing."}:{}),
     columns:cols.map((h,i)=>({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
-    rows:sample,rows_read:parsed.rowCount,whole_file_read:!truncated,
+    rows:sample(available),rows_read:parsed.rowCount,whole_file_read:!truncated,
     parse_evidence:{profile_version:PROFILE_VERSION,partial_tail_discarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{header_mapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]})),note:"Column names were disambiguated for JSON display; the original headers are preserved here."}:{})},
     ...(truncated?{analysis:analysisFor(x,reader.origin,d.id,{delimiter,decimal:commaDecimals?"comma":"point"})}:{}),
-    note:(truncated?"Only the first "+Math.round(bytes.byteLength/1024)+" KiB were read: rows_read counts rows in that part, not in the whole file. ":"")+"Values are shown as published; types are inferred from the rows read."};
-  // Keep the answer proportionate: drop sample rows until it fits the text budget.
-  while(out.rows.length>1&&JSON.stringify(out).length>MAX_PREVIEW_TEXT)out.rows.pop();
+    note:(truncated?"Only the first "+Math.round(bytes.byteLength/1024)+" KiB were read: rows_read counts rows in that part, not in the whole file. ":"")+"Rows are sampled from the publisher; display clipping is disclosed separately. Types are inferred from the rows read."};
+  // Report all preview-display losses explicitly. A truncated cell is not the
+  // original value; the original distribution remains linked above.
+  const updateDisplayEvidence=()=>{
+    const clipped=parsed.samples.slice(0,out.rows.length).reduce((n,r)=>n+cols.filter(h=>[...String(r[h]??"")].length>cellCap).length,0);
+    out.display_evidence={requested_rows:rows,sample_rows_available:available,returned_rows:out.rows.length,omitted_rows_for_response_budget:available-out.rows.length,cells_truncated:clipped,max_display_cell_characters:cellCap,response_budget_bytes:MAX_PREVIEW_TEXT};
+    if(out.display_evidence.omitted_rows_for_response_budget||clipped)out.display_evidence.note="Only a bounded display sample is shown; ellipses indicate clipped cell text, not original values. Read the original file for full rows and cells.";
+  };
+  const responseBytes=()=>new TextEncoder().encode(JSON.stringify(out)).byteLength;
+  updateDisplayEvidence();
+  while(out.rows.length>1&&responseBytes()>MAX_PREVIEW_TEXT){out.rows.pop();updateDisplayEvidence()}
+  // A single row of wide, multibyte values can exceed the response budget.
+  // Reduce the display cap, never silently change the original source data.
+  while(out.rows.length&&responseBytes()>MAX_PREVIEW_TEXT&&cellCap>16){cellCap=Math.max(16,Math.floor(cellCap/2));out.rows=sample(out.rows.length);updateDisplayEvidence()}
+  if(out.rows.length&&responseBytes()>MAX_PREVIEW_TEXT){out.rows=[];updateDisplayEvidence()}
+  if(responseBytes()>MAX_PREVIEW_TEXT)return{...base,file:out.file,error:"Preview metadata exceeds the bounded response budget; no sample or row-count claims are returned. Open the original publisher file.",response_budget_bytes:MAX_PREVIEW_TEXT};
   return out;
 }
 
@@ -944,9 +1011,8 @@ export function researchHits(r,query){
   if(r.population_observation||r.income_observation||r.property_observation)return [];
   // Exact titles must preserve order, repeated terms and stopwords. The
   // deduplicating lexical tokenizer is intentionally not an identity test.
-  const titleKey=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
-  const exact=titleKey(query);
-  const exactHits=(r.results||[]).filter(x=>["exact_id","exact_model_version"].includes(x.match_basis)||exact&&titleKey(x.title)===exact);
+  const exact=titleIdentity(query);
+  const exactHits=(r.results||[]).filter(x=>["exact_id","exact_model_version"].includes(x.match_basis)||exact&&titleIdentity(x.title)===exact);
   if(exactHits.length)return exactHits;
   if(r.query_terms_not_ranked?.length||r.match_status==="query_not_fully_ranked")return [];
   return (r.results||[]).filter(x=>!x.matches_only&&x.match_basis!=="authoritative_component"&&
@@ -958,7 +1024,11 @@ export function researchHits(r,query){
 // when a research client ignores metadata and consumes only the document text.
 export function researchDocument(g){
   const period=g.period,lic=g.licence||{},profile=g.data_profile;
+  const links=g.source_links||{},publisherUrl=links.publisher_landing_page??g.landing_page??null,catalogueUrl=links.catalogue_record??g.web_url??null;
+  const url=publisherUrl||catalogueUrl||g.fallback_url||null;
   const lines=[g.title,"Publisher: "+g.publisher,"Record kind: "+g.kind,"Access tier: "+g.access_tier,
+    publisherUrl?"Publisher landing page: "+publisherUrl:"Publisher landing page not declared.",
+    catalogueUrl?"Catalogue metadata maintained by Vecture BV: "+catalogueUrl:"",
     "Licence: "+(lic.label||"none stated")+" ("+(lic.family||"unknown")+")",
     lic.conflict?"Licence conflict: "+lic.conflict:"",
     lic.terms_text?"Licence terms: "+lic.terms_text:"",
@@ -986,8 +1056,9 @@ export function researchDocument(g){
     g.structured_access?"Reviewed structured access (dataset-level capability, not a verification of any particular requested selection): "+JSON.stringify(g.structured_access):"",
     g.structured_access?"Select the exact geography, period, category and edition/sector in the named analytical tool. Missing observations are not zero; dataset coverage does not establish joint observation coverage. This fetch has no search-query context and does not include verified observation values.":"",
     "This document describes a catalogue entry. The linked report/file itself was not read by fetch. Do not treat metadata or a link check as verification of its contents.",TRUST_NOTE];
-  return {id:g.id,title:g.title,text:lines.filter(Boolean).join("\n"),url:g.landing_page,
+  return {id:g.id,title:g.title,text:lines.filter(Boolean).join("\n"),url,
     metadata:{publisher:g.publisher,licence_family:lic.family,access_tier:g.access_tier,topic:g.topic,kind:g.kind,
+      publisher_url:publisherUrl,catalogue_url:catalogueUrl,url_role:publisherUrl?"publisher_landing_page":catalogueUrl?"catalogue_metadata":g.fallback_url?"service_homepage":"not_declared",
       ...(g.first_published?{first_published:g.first_published}:{}),...(period?{reference_period:period}:{}),
       ...(lic.conflict?{licence_conflict:true}:{}),preview_available:g.preview_available}};
 }
@@ -1093,7 +1164,7 @@ export async function callTool(env,origin,name,args,{previewFile=null,dov=null,m
   if(name==="fetch"){
     const g=await getDataset(reader,{id:args?.id});
     if(g.error)return{content:[{type:"text",text:JSON.stringify({id:String(args?.id||""),title:"Not found",text:g.error,url:origin+"/",metadata:{}})}],isError:true};
-    return asPlain(researchDocument({...g,landing_page:g.landing_page||(origin+"/?dataset="+encodeURIComponent(g.id))}));
+    return asPlain(researchDocument({...g,fallback_url:origin,source_links:{...g.source_links,catalogue_record:g.source_links?.catalogue_record??(g.data_quality_warning?null:origin+"/?dataset="+encodeURIComponent(g.id))}}));
   }
   return null;
 }

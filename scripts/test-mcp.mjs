@@ -180,12 +180,18 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
   const b=buildIndex([
    {id:"harvest:solar",title:"SUVIM station network INSPIRE (WMS)",description:"Solar ultraviolet visible irradiance monitoring network",provider:"NGI",dataKind:"map-service",topic:"energy"},
    {id:"harvest:pv",title:"Photovoltaic installations",description:"Installed photovoltaic panels",provider:"Example",dataKind:"map-service",topic:"energy"},
-   {id:"harvest:prefix",title:"Zonnestraling en zonnepaneelonderzoek",description:"Solar radiation",provider:"Example",dataKind:"map-service",topic:"energy"}
+   {id:"harvest:prefix",title:"Zonnestraling en zonnepaneelonderzoek",description:"Solar radiation",provider:"Example",dataKind:"map-service",topic:"energy"},
+   {id:"harvest:pv-fr",title:"Installations photovoltaïques",description:"Puissance installée par commune",provider:"Example",dataKind:"map-service",topic:"energy"},
+   {id:"harvest:pv-nl",title:"Zonnepanelen per gemeente",description:"Geïnstalleerd vermogen",provider:"Example",dataKind:"map-service",topic:"energy"},
+   {id:"harvest:advert",title:"Panneaux publicitaires par commune",provider:"Example",dataKind:"map-service",topic:"places"},
+   {id:"harvest:pv-proces",title:"PV des infractions par commune",provider:"Example",dataKind:"map-service",topic:"government"}
   ]);
-  writeIndex(path.join(cdir,"mcp"),b,{records:3,ranges:b.ranges});
+  writeIndex(path.join(cdir,"mcp"),b,{records:b.docs.length,ranges:b.ranges});
   const ce={ASSETS:{fetch:async req=>{const p=path.join(cdir,new URL(req.url).pathname);return fs.existsSync(p)?new Response(fs.readFileSync(p)):new Response("",{status:404})}}};
-  const res=(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"search_datasets",arguments:{query:"zonnepanelen",scope:"maps"}}})}),ce)).json()).result.structuredContent;
-  assert.deepEqual(res.results.map(x=>x.id),["harvest:pv"]);
+  for(const query of ["zonnepanelen","solar panels","panneaux photovoltaïques","installed photovoltaic capacity municipality"]){
+    const res=(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"search_datasets",arguments:{query,scope:"maps"}}})}),ce)).json()).result.structuredContent;
+    assert.deepEqual(res.results.map(x=>x.id).sort(),["harvest:pv","harvest:pv-fr","harvest:pv-nl"],query);
+  }
  }finally{fs.rmSync(cdir,{recursive:true,force:true})}
 }
 // The 60-candidate ceiling must be applied AFTER every requested facet.
@@ -379,7 +385,7 @@ assert.equal((await rpc("tools/call",{name:"search_datasets",arguments:{query:"?
 
 const g=(await rpc("tools/call",{name:"get_dataset",arguments:{id:"national:1"}})).body.result.structuredContent;
 assert.equal(g.files[0].access_kind,"download");assert.equal(g.analysis.download_kind,"download");
-assert.equal(g.publisher,"Statbel");assert.equal(g.hand_reviewed,false);assert.equal(g.link_check.files_ok,1);assert.deepEqual(g.columns,["nis","pop"]);assert.equal(g.files[0].url,"https://statbel.example/pop.csv");assert.equal(g.preview_available,false);
+assert.equal(g.publisher,"Statbel");assert.equal(g.source_links.publisher_landing_page,g.landing_page);assert.equal(g.source_links.catalogue_record,g.web_url);assert.equal(g.hand_reviewed,false);assert.equal(g.link_check.files_ok,1);assert.deepEqual(g.columns,["nis","pop"]);assert.equal(g.files[0].url,"https://statbel.example/pop.csv");assert.equal(g.preview_available,false);
 assert.equal(g.update_cycle,"not declared by the publisher");assert.deepEqual(g.not_declared_by_publisher.fields,["update cycle","contact","update date","period covered"]);assert.match(g.not_declared_by_publisher.note,/not faults in this tool/);assert.equal(g.licence.label,"CC BY");assert.equal(g.analysis.download,"https://statbel.example/pop.csv");assert.deepEqual(g.analysis.hosts_to_allow,["statbel.example"]);assert.equal(g.field_notes.columns,undefined);assert.equal(g.field_notes.link_check,undefined);
 assert.equal((await rpc("tools/call",{name:"get_dataset",arguments:{id:"nope"}})).body.result.isError,true);
 // a query word no record matches is named instead of silently dropped
@@ -395,6 +401,10 @@ assert.equal(s1.words_not_matched,undefined);
   const partial=await req({query:"bevolking batterijen",scope:"all"});
   assert.equal(partial.match_status,"partial_matches_only");
   assert.match(partial.match_note,/not substitutes/);
+  for(const q of ["water annual reports","jaarverslagen drinkwater","rapport annuel eau"]){
+    const r=await req({query:q});assert.equal(r.scope_suggestion.scope,"publications",q);
+    assert.equal((await req({query:q,scope:"publications"})).scope_suggestion,undefined,q);
+  }
   for(const scope of ["maps","publications","research","metadata"]){
     const r=await req({query:"bevolking",scope});
     assert.equal(r.related_tool,undefined,scope);
@@ -424,6 +434,7 @@ const cs=JSON.parse((await rpc("tools/call",{name:"search",arguments:{query:"bev
 assert.ok(cs.results.length>=1&&cs.results.every(r=>r.id&&r.title&&r.url));
 const cf=JSON.parse((await rpc("tools/call",{name:"fetch",arguments:{id:cs.results[0].id}})).body.result.content[0].text);
 assert.equal(cf.id,cs.results[0].id);assert.match(cf.text,/Publisher: Statbel/);assert.ok(cf.metadata.licence_family);
+assert.equal(cf.metadata.publisher_url,g.landing_page);assert.equal(cf.metadata.catalogue_url,g.web_url);assert.equal(cf.metadata.url_role,g.landing_page?"publisher_landing_page":"catalogue_metadata");
 assert.equal((await rpc("tools/call",{name:"fetch",arguments:{id:"nope"}})).body.result.isError,true);
 assert.deepEqual(Object.keys(cs).sort(),["results"]);
 assert.ok(cs.results.every(r=>Object.keys(r).sort().join(",")==="id,title,url"));
@@ -524,6 +535,9 @@ const opt=await worker.fetch(new Request("https://desk.example/mcp",{method:"OPT
 // Concept expansion: multi-word members are not split into stray words ("air quality" must not make "air" match "quality")
 assert.ok(!expandWord("air").includes("quality"));assert.ok(!expandWord("poverty").includes("of"));
 assert.ok(expandWord("solar").includes("photovoltaic")&&!expandWord("solar").includes("gas"));
+for(const q of ["solar panels installed by municipality","zonnepanelen per gemeente","panneaux photovoltaïques commune"]){assert.equal(authoritiesFor(tokenize(normalizeSearchIntent(q)))[0]?.ids[0],"curated:fluvius-local-production-municipality",q)}
+for(const q of ["panneaux photovoltaïques commune Wallonie","photovoltaic capacity by municipality Wallonia"]){assert.match(authoritiesFor(tokenize(normalizeSearchIntent(q)))[0]?.ids[0],/ores-electricite-puissance/,q)}
+for(const q of ["solar panel recycling","photovoltaic installations Brussels municipality","photovoltaic capacity Belgium municipality","solar thermal radiation"]){assert.ok(!authoritiesFor(tokenize(normalizeSearchIntent(q))).some(a=>a.ids.includes("curated:elia-ods087")||a.ids.includes("curated:fluvius-local-production-municipality")),q)}
 
 // Authoritative sources: matching rules, and an index fixture where a weaker keyword match must not outrank the pinned source
 assert.equal(authoritiesFor(["population","municipality"])[0].need,"population counts");
@@ -602,6 +616,8 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
       assert.match(citation.text,/CSV\/TSV preview available: no/);
       assert.match(citation.text,/linked report\/file itself was not read by fetch/);
       assert.equal(citation.metadata.kind,"publication");
+      assert.equal(citation.metadata.url_role,"publisher_landing_page");
+      assert.equal(citation.metadata.publisher_url,citation.url);
       assert.equal(citation.metadata.licence_family,"unknown");
       const detail=(await req("get_dataset",{id:report.id})).structuredContent;
       assert.equal(detail.kind,"publication");
@@ -1186,6 +1202,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(p.freshness.latest_date_in_rows_read,"2026-11-01");assert.equal(p.freshness.column,"TIMESTAMP_EXTRACT");assert.equal(p.freshness.data_newer_than_catalogue_date,true);
   assert.match(p.units,/Inwoners/);assert.match(p.units,/not declared rather than guessing/);
   assert.equal(p.rows.length,2);assert.equal(p.rows[1].Gemeente,"Antwerpen");assert.equal(p.rows_read,3);
+  assert.equal(p.display_evidence.returned_rows,2);assert.equal(p.display_evidence.cells_truncated,0);assert.equal(p.source_links.publisher_landing_page,p.landing_page);
   assert.equal(seen[0].url,"https://statbel.example/gem.csv");assert.equal(seen[0].range,"bytes=0-65535","reads only the first 64 KiB");
   // Row-level units and real calendar dates are source evidence, not inferred measures.
   const unitCsv="annee;unité;value;date\n2026;Pourcentage;86;2026-02-31\n2026;Nombre;12;2026-02-28\n";
@@ -1210,6 +1227,20 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const wide=(await mcpCall(venv,{previewFile:wp})("preview_dataset",{id:"national:pv",rows:2})).structuredContent;
   assert.equal(wide.rows.length,2,"wide first row is recovered");
   assert.equal(wide.rows[0].Key,"1");assert.equal(wide.rows[1].Key,"2");
+  assert.equal(wide.display_evidence.cells_truncated,1);assert.match(wide.rows[0].Geometry,/…$/);assert.match(wide.display_evidence.note,/clipped cell text/);
+  const hdr=Array.from({length:40},(_,i)=>"field"+i).join(";");
+  const emojiRow=Array(40).fill("😀".repeat(200)).join(";");
+  const utf=await validPreview(hdr+"\n"+emojiRow+"\n");
+  assert.equal(utf.rows.length,1,"wide multibyte row keeps a display sample");
+  assert.equal(utf.display_evidence.cells_truncated,40);assert.ok(utf.display_evidence.max_display_cell_characters<160);
+  assert.ok(new TextEncoder().encode(JSON.stringify(utf)).byteLength<=14000);
+  assert.match(utf.rows[0].field0,/^(?:😀)+…$/u);
+  const asciiRow=Array(40).fill("a".repeat(200)).join(";");
+  const bounded=await validPreview(hdr+"\n"+Array(6).fill(asciiRow).join("\n")+"\n");
+  assert.equal(bounded.display_evidence.sample_rows_available,6);
+  assert.ok(bounded.display_evidence.omitted_rows_for_response_budget>0);
+  assert.equal(bounded.display_evidence.returned_rows+bounded.display_evidence.omitted_rows_for_response_budget,6);
+  assert.ok(new TextEncoder().encode(JSON.stringify(bounded)).byteLength<=14000);
   assert.deepEqual(ranges,["bytes=0-65535","bytes=0-262143"],"wide file gets one bounded retry");
   const partialWideCsv="Key;Geometry\n1;"+"a".repeat(80000)+"\n"+"2;ok\n".repeat(50000);
   const partialWide=(await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(partialWideCsv,{status:200,headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv",rows:2})).structuredContent;

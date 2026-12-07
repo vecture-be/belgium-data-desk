@@ -807,5 +807,29 @@
     "expect": "Drinkwaterbalans|Kwaliteit van het drinkwater",
     "best": "Drinkwaterbalans|Kwaliteit van het drinkwater",
     "required_top1": "Drinkwaterbalans|Kwaliteit van het drinkwater"
+  },
+  {
+    "q": "zonnepanelen per gemeente",
+    "expect": "Fluvius",
+    "best": "Fluvius",
+    "required_top1": "Local electricity production installations by municipality"
+  },
+  {
+    "q": "installed photovoltaic capacity municipality",
+    "expect": "Fluvius",
+    "best": "Fluvius",
+    "required_top1": "Local electricity production installations by municipality"
+  },
+  {
+    "q": "solar panels installed by municipality",
+    "expect": "Fluvius",
+    "best": "Fluvius",
+    "required_top1": "Local electricity production installations by municipality"
+  },
+  {
+    "q": "panneaux photovoltaïques commune Wallonie",
+    "expect": "ORES",
+    "best": "ORES",
+    "required_top1": "ORES"
   }
 ]

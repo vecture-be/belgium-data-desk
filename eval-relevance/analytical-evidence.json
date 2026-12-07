@@ -111,7 +111,10 @@
     "args": {
       "year": 2024,
       "type": "apartment"
-    }
+    },
+    "catalogue_ids": [
+      "national:NodeID1675"
+    ]
   },
   {
     "q": "median apartment sale price Mars 2024",
@@ -201,7 +204,11 @@
   },
   {
     "q": "solar panel recycling",
-    "route": null
+    "route": null,
+    "forbidden_ids": [
+      "curated:elia-ods087",
+      "curated:fluvius-local-production-municipality"
+    ]
   },
   {
     "q": "air quality sensor calibration",
@@ -238,7 +245,10 @@
     "args": {
       "year": 2024,
       "topic": "population"
-    }
+    },
+    "catalogue_ids": [
+      "national:NodeID6377"
+    ]
   },
   {
     "q": "population of Ghent as of 1 January 2024",
@@ -288,7 +298,10 @@
     "route": "belgian_statistics",
     "args": {
       "income_year": 2024
-    }
+    },
+    "catalogue_ids": [
+      "curated:statbel-fiscal-income-municipality"
+    ]
   },
   {
     "q": "median sale price of apartments in Ghent in 2024",
@@ -398,5 +411,51 @@
   {
     "q": "inflation in Belgium 2020",
     "route": null
+  },
+  {
+    "q": "population Ghent 2027",
+    "field": "population_observation",
+    "status": "year_not_established",
+    "route": null,
+    "compat": [],
+    "catalogue_ids": []
+  },
+  {
+    "q": "fiscal income Ghent 2025",
+    "field": "income_observation",
+    "status": "year_not_established",
+    "route": null,
+    "compat": [],
+    "catalogue_ids": []
+  },
+  {
+    "q": "water annual reports",
+    "route": null,
+    "scope_suggestion": "publications"
+  },
+  {
+    "q": "zonnepanelen per gemeente",
+    "route": null,
+    "top_id": "curated:fluvius-local-production-municipality",
+    "forbidden_ids": [
+      "curated:elia-ods087"
+    ]
+  },
+  {
+    "q": "installed photovoltaic capacity municipality",
+    "route": null,
+    "top_id": "curated:fluvius-local-production-municipality",
+    "forbidden_ids": [
+      "curated:elia-ods087"
+    ]
+  },
+  {
+    "q": "panneaux photovoltaïques commune Wallonie",
+    "route": null,
+    "top_id": "harvest:open-data-wallonie-bruxelles:ores-electricite-puissance-des-productions-decentralisees-par-localite-annuel",
+    "forbidden_ids": [
+      "curated:elia-ods087",
+      "curated:fluvius-local-production-municipality"
+    ]
   }
 ]

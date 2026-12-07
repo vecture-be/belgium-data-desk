@@ -300,8 +300,27 @@ export const AUTHORITIES=[
     caveat:"Flanders only (the Fluvius grid). Collection points for used batteries (Bebat) are a different subject."
   },
   {
+    need:"municipal photovoltaic installations and capacity in Wallonia (ORES network)",
+    when:[["zonnepanelen","zonnepaneel","zonnestroom","photovoltaic","photovoltaique","fotovoltaisch","pv"],["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","locality","localite"],["wallonia","wallonie","walloon","waals","waalse","wallonne","ores"]],
+    unlessExact:["brussels","brussel","bruxelles","flanders","vlaanderen","flandre","flemish","belgium","belgie","belgique","national","forecast","forecasting","voorspelling","prevision","potential","potentiel","potentieel","thermal","thermique","thermisch"],
+    ids:["harvest:open-data-wallonie-bruxelles:ores-electricite-puissance-des-productions-decentralisees-par-localite-annuel","harvest:open-data-wallonie-bruxelles:ores-electricite-nombre-de-productions-decentralisees-par-localite-annuel"],
+    suppressRelatedTool:true,
+    why:"ORES publishes annual decentralised generation capacity (MVA) and counts of producer clients by locality, technology and producer category. Filter the Photovoltaïque technology and aggregate the matching localities to municipality only when compatible.",
+    caveat:"ORES network only, not the whole Walloon Region or Belgium. Producer clients are not installations or individual panels; installed apparent power in MVA is not generated energy in MWh. Respect suppression, reporting-year coverage and the 2023 processing-delay notice."
+  },
+  {
+    need:"municipal photovoltaic installations and capacity in Flanders (Fluvius network)",
+    when:[["zonnepanelen","zonnepaneel","zonnestroom","photovoltaic","photovoltaique","fotovoltaisch","pv"],["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","locality","localite"]],
+    unlessExact:["wallonia","wallonie","walloon","waals","waalse","wallonne","ores","brussels","brussel","bruxelles","belgium","belgie","belgique","national","forecast","forecasting","voorspelling","prevision","potential","potentiel","potentieel","thermal","thermique","thermisch"],
+    ids:["curated:fluvius-local-production-municipality"],
+    suppressRelatedTool:true,
+    why:"Fluvius publishes connected distributed-generation installation counts and installed apparent capacity in kVA by snapshot, municipality, distribution operator and technology. Select ZONNE-ENERGIE for solar installations.",
+    caveat:"Flemish Fluvius network only, not a Belgian or Walloon registry. Installation counts are not individual panel counts or household adoption rates; installed kVA is not generated kWh. Verify the reporting date and municipality/DSO aggregation before summing."
+  },
+  {
     need:"solar power",
     when:[["solar","zonne","zonnepanelen","zonnepaneel","zonnestroom","photovoltaic","photovoltaique","fotovoltaisch","pv","solaire"]],
+    unlessExact:["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","locality","localite","recycling","recyclage","waste","afval","thermal","thermique","thermisch","potential","potentiel","potentieel","irradiance","radiation","instraling"],
     ids:["curated:elia-ods087","curated:fluvius-local-production-municipality"],
     why:"Elia publishes national photovoltaic production estimates; Fluvius publishes the local production installations connected in each Flemish municipality.",
     caveat:"Elia's figures are estimates from monitored installations, upscaled to the national total."
