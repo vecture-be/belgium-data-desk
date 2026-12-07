@@ -323,14 +323,14 @@ async function journeyAnswer(client,from,to){
   if(inc.rows?.length)facts.push("Major incidents recorded by Infrabel at these stations in the last 13 months: "+inc.rows.slice(0,3).map(fmtIncident).join("; ")+".");
   if(a.note||b.note)facts.push([a.note,b.note].filter(Boolean).join(" "));
   facts.push("Only trains that ran are in Infrabel's data: a cancelled train leaves no trace there, so these shares are of trains that ran. Direct trains only (no changes); on time = arriving less than 6 minutes late.");
-  const list=x=>x.slice(0,40).map(j=>clean({train_no:j.train_no,line:j.relation,direction:fmtRel(j.direction),operator:j.operator,departs:j.dep,arrives:j.arr,
+  const previewLimit=5,tableThreshold=12;
+  const list=x=>x.slice(0,x.length>tableThreshold?previewLimit:x.length).map(j=>clean({train_no:j.train_no,line:j.relation,direction:fmtRel(j.direction),operator:j.operator,departs:j.dep,arrives:j.arr,
     planned_departure_local:j.planned_departure_local,planned_arrival_local:j.planned_arrival_local,
     departure_delay_min:mins(j.dep_delay_s),arrival_delay_min:mins(j.arr_delay_s),on_time:j.arr_delay_s!=null?j.arr_delay_s<ON_TIME_S:null,scheduled_min:round(j.planned_min,0),actual_min:j.actual_min!=null?round(j.actual_min,0):null}));
-  // Keep the existing readable preview and supply all rows in a compact,
-  // column-labelled table when it is truncated. No extra upstream request or
-  // pagination across a rolling yesterday dataset is needed.
-  const leg=(x,s)=>x.length?{...s,trains_list:list(x),list_returned:Math.min(40,x.length),list_truncated:x.length>40,
-    ...(x.length>40?{all_trains:{columns:["train_no","line","direction","operator","planned_departure_local","planned_arrival_local","departure_delay_seconds","arrival_delay_seconds"],
+  // Keep small journeys readable; larger ones use a short preview plus all
+  // observations in one column-labelled table (no additional upstream call).
+  const leg=(x,s)=>x.length?{...s,trains_list:list(x),list_returned:x.length>tableThreshold?previewLimit:x.length,list_truncated:x.length>tableThreshold,
+    ...(x.length>tableThreshold?{all_trains:{columns:["train_no","line","direction","operator","planned_departure_local","planned_arrival_local","departure_delay_seconds","arrival_delay_seconds"],
       rows:x.map(j=>[j.train_no,j.relation??null,j.direction?fmtRel(j.direction):null,j.operator??null,j.planned_departure_local,j.planned_arrival_local,j.dep_delay_s,j.arr_delay_s]),
       row_count:x.length,note:"Complete list of matched trains in this direction; null delay means not measured. On time is arrival_delay_seconds < 360. Times are scheduled Brussels wall-clock date-times; delays are signed seconds, not timestamps."}}:{})}:null;
   return{facts,body:{journey:clean({from:titleCase(A),to:titleCase(B),date:day,from_ptcar_no:a.stop.id,to_ptcar_no:b.stop.id,
@@ -455,7 +455,7 @@ export async function trainPunctuality(client,args){
     definitions:{on_time:"Arriving less than 6 minutes late (5 min 59 s), Infrabel's definition.",cancelled_trains:"Not in punctuality percentages; the national figure 'with cancellations' counts them as late.",
       where_measured:"National and IC figures: at the destination, and at the first Brussels North-South junction station for trains through Brussels. Station figures: at that stop. Yesterday's data: every point a train passed.",
       yesterday:"Infrabel publishes yesterday's trains train by train, overwritten every morning; earlier days only as monthly files.",
-      journey:"Between two stations: every train that stopped at the first and later at the second yesterday (passing without a stop does not count); on time is judged on arrival at the second. departs and arrives are scheduled local times, not observed times. If trains_list is truncated, all_trains supplies the full matched table.",
+      journey:"Between two stations: every train that stopped at the first and later at the second yesterday (passing without a stop does not count); on time is judged on arrival at the second. departs and arrives are scheduled local times, not observed times. If trains_list is truncated, it is a five-row preview and all_trains supplies the full matched table.",
       major_incidents:"Infrabel's monthly list of the incidents that cost the most punctuality, with the delay minutes and cancelled trains each caused."},
     provenance:{source:"Infrabel open data (Belgian rail infrastructure manager)",licence:"CC0 1.0",url:"https://opendata.infrabel.be",
       citation:"Infrabel, punctuality open data (opendata.infrabel.be), CC0, retrieved "+d+"."}});
