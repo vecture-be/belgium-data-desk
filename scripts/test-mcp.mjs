@@ -778,6 +778,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(res.related_tool?.verified_observation?.reference_date,"2024-01-01",query);
     assert.equal(res.related_tool?.verified_observation?.place?.nis_code,"44021",query);
     assert.equal(res.population_observation.status,"verified_snapshot_observation");
+    assert.match(res.population_observation.source_distribution,/TF_SOC_POP_STRUCT_2024\.zip$/);
   }
   for(const [query,status] of [["population Gent 2025","observation_not_established"],["population Gent 2026","observation_not_established"],["population Gent 2018","year_not_established"],["population Mars 2024","place_not_established"]]){
     const res=(await call("search_datasets",{query,limit:2})).structuredContent;
@@ -831,6 +832,8 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(res.related_tool?.year,2024,query);
     assert.equal(res.related_tool?.type,type,query);
     assert.equal(res.property_observation?.status,"verified_snapshot_observation",query);
+    assert.equal(res.filters?.covers_year,2024,query);
+    assert.ok(res.results.every(x=>x.requested_year_evidence?.requested_year===2024),query);
   }
   for(const [query,status] of [
     ["median apartment sale price Gent 2020","observation_not_established"],

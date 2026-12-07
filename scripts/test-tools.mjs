@@ -96,6 +96,20 @@ for(const tool of LIVE_TOOLS){
   assert.equal(table.row_count+national.municipalities_compared,565);
   assert.equal(new Set(table.rows.map(r=>r[1])).size,table.row_count);
   assert.deepEqual(checkAnswer(national),[]);
+  const compare=await estate.run(null,{places:["Gent","Brugge","Antwerpen","Leuven","Mechelen","Zottegem"]},{assets});
+  assert.deepEqual(checkAnswer(compare),[]);
+  assert.equal(compare.places.length,6);
+  assert.ok(compare.places.every(p=>p.latest_half_year));
+  assert.ok(compare.key_facts.length<=10);
+  assert.ok(compare.additional_facts.length>0);
+  assert.ok(compare.key_facts.some(f=>f.startsWith("Zottegem,")));
+  assert.equal(compare.provenance.read_mode,"reviewed_snapshot");
+  const mixedEstate=await estate.run(null,{places:["Gent","Narnia"]},{assets});
+  assert.equal(mixedEstate.partial_success,true);
+  assert.equal(mixedEstate.place_errors[0].requested,"Narnia");
+  assert.deepEqual(checkAnswer(mixedEstate),[]);
+  assert.equal(mixed.provenance.read_mode,"reviewed_snapshot");
+  assert.ok(mixed.provenance.source_distributions.some(d=>d.url.endsWith("TF_SOC_POP_STRUCT_2026.zip")));
 }
 // Actual reviewed VAT snapshot, not an upstream mock. Enforce grain, published
 // total, NACE 2025 semantics, null-versus-zero and corruption rejection.

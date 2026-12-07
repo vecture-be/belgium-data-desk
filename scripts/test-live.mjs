@@ -38,7 +38,11 @@ const leuven=await S({places:["Leuven"]});
 assert.deepEqual(leuven.places.map(p=>p.place.split(" / ")[0]),["Leuven","Provincie Vlaams-Brabant","Vlaams Gewest","Belgium"],"a municipality comes with its context");
 assert.equal(leuven.places[0].nis_code,"24062");assert.equal(leuven.places[0].pop.reference_date,"2026-01-01");
 assert.match(leuven.key_facts[0],/^Leuven \/ Louvain: 105,357 inhabitants on 2026-01-01/);
-assert.match(leuven.provenance.citation,/^Statbel \(DG Statistics – Statistics Belgium\), .* CC BY 4\.0, retrieved \d{4}-\d{2}-\d{2}\.$/);
+assert.match(leuven.provenance.citation,/^Statbel, .* CC BY 4\.0; reviewed snapshot built \d{4}-\d{2}-\d{2}, retrieved from Belgium Data Desk \d{4}-\d{2}-\d{2}\.$/);
+assert.equal(leuven.provenance.read_mode,"reviewed_snapshot");
+assert.equal(leuven.provenance.publisher,"Statbel");
+assert.equal(leuven.provenance.processed_by,"Vecture BV");
+assert.match(leuven.provenance.retrieval_note,/not a new publisher download/);
 // pre-merger names, both languages, NIS codes, dedup, the City vs the Region of Brussels, province vs namesake municipality
 const m=await S({places:["Melle"],topic:"population",with_context:false});assert.equal(m.places[0].nis_code,"44088");assert.match(m.places[0].note,/Melle merged into this municipality on 1 January 2025/);
 assert.equal((await S({places:["Liège","Luik","62063"],topic:"population",with_context:false})).places.length,1);

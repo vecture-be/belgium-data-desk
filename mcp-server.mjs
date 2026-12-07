@@ -383,7 +383,7 @@ export async function searchDatasets(reader,args){
   // records mentioning its place/year. Prefer the actual reviewed source
   // family and keep the observation evidence separate from catalogue metadata.
   // Annual population catalogue IDs reviewed against Statbel's own editions.
-  const populationEditions={2019:"national:NodeID2096",2020:"national:NodeID3388",2021:"national:NodeID2689",2022:"national:NodeID4042",2023:"national:NodeID4689",2024:"national:NodeID6377",2025:"national:NodeID6953",2026:"curated:statbel-pop-residence-2026"};
+  const populationEditions={2019:"national:NodeID2096",2020:"national:NodeID3388",2021:"national:NodeID2689",2022:"national:NodeID4042",2023:"national:NodeID4689",2024:"national:NodeID6377",2025:"national:NodeID6953",2026:"national:NodeID5468"};
   const exactFact=populationIntent&&populationEvidence?.place?{
     id:populationEditions[populationYear],field:"population_observation",evidence:populationEvidence,
     selection:{requested_place:populationIntent.place,requested_year:populationYear},
@@ -399,17 +399,21 @@ export async function searchDatasets(reader,args){
   }:null;
   if(exactFact){
     const evidence=exactFact.evidence,verified=evidence.status==="verified_snapshot_observation",results=[];
+    // The latest reviewed year is also a coverage constraint, even if the user did not type it.
+    if(verified&&year==null)year=exactFact.route.income_year??exactFact.route.year??null;
+    let sourceExcluded=null;
     if(exactFact.id){
       const rec=await loadRecord(reader,exactFact.id);
       if(!rec.error&&!rec.quarantine&&!filterReasons(rec.d).length&&!SCOPE_OF_KIND[rec.d.k]){
         results.push({...summary(rec.d,year),match_basis:"reviewed_observation_source",catalogue_not_observation_evidence:true});
-      }
+      }else if(!rec.error&&!rec.quarantine){sourceExcluded={id:rec.d.id,title:rec.d.t,reasons:[...filterReasons(rec.d),...(SCOPE_OF_KIND[rec.d.k]?["outside requested dataset scope"]:[])]};}
     }
     return {query:q,scope,candidates_considered:exactFact.id?1:0,
       match_status:results.length?(verified?"authoritative_topic_match":"authoritative_topic_partial"):"no_results",
       ...(intentQuery!==q?{normalized_query:intentQuery}:{}),
       [exactFact.field]:{...evidence,...exactFact.selection},
       ...(verified?{related_tool:exactFact.route}:{}),
+      ...(sourceExcluded?{excluded_source:sourceExcluded,source_coverage_note:"The reviewed observation and the catalogue record can have different update dates; the record was excluded rather than presented as covering an unestablished year."}:{}),
       reviewed_query_note:verified?"The exact statistical observation was verified separately in the reviewed snapshot. Catalogue results are restricted to the corresponding source family, not proof of the observation or the same municipal boundaries.":"The requested geography is resolved, but the exact year or measure is not established by the reviewed snapshot. No substitute period or unrelated catalogue result is returned.",
       ...(year?{filters:{covers_year:year},filter_note:"Catalogue coverage is separate from the verified observation and may refer to a different geography vintage."}:{}),
       results,note:TRUST_NOTE};
