@@ -140,6 +140,19 @@ assert.deepEqual(boundary.y,[2011,2011]);assert.deepEqual(boundary.fy,[2017,2020
 assert.ok(coversYear(boundary,2019));assert.ok(!coversYear(boundary,2015));assert.ok(!coversYear(sample,2019));
 assert.deepEqual(facetsOf([boundary,sample]).fy,{"0":[2017,2020]});
 
+{
+  const docs=[{id:"sparse"},{id:"declared",y:[2017,2020]},{id:"partial"},{id:"stale",fyv:[2025]}];
+  const valid={file:{profile_version:"2",rows_exact:true},coverage:{time:{from:"2017",to:"2020",column:"jaar"},observed_years:{years:[2017,2020],column:"jaar",whole_file:true}}};
+  backfillDocs(docs,new Map([["sparse",valid],["declared",valid],["partial",{...valid,file:{...valid.file,rows_exact:false}}],["stale",{...valid,validation:{status:"validated_historical_read"}}]]));
+  assert.deepEqual(docs[0].fyv,[2017,2020]);
+  assert.ok(coversYear(docs[0],2017));assert.ok(!coversYear(docs[0],2018));
+  assert.ok(coversYear(docs[1],2018),"declared coverage remains independent");
+  assert.deepEqual(docs[1].fyv,[2017,2020]);
+  assert.equal(docs[2].fyv,undefined);assert.equal(docs[3].fyv,undefined);
+  assert.deepEqual(facetsOf(docs).fyv,{"0":[2017,2020],"1":[2017,2020]});
+  assert.deepEqual(facetsOf(docs).ym,{"0":1});
+}
+
 /* ---------- measured period back into the search documents ---------- */
 const docs=[{id:"a"},{id:"b",y:[2001,2002]},{id:"c"},{id:"e"}];
 const cards=new Map([["a",{file:{profile_version:"2",rows_exact:true},coverage:{time:{from:"2019-01",to:"2023-12",column:"month"}}}],["b",{file:{profile_version:"2",rows_exact:true},coverage:{time:{from:"2010",to:"2011"}}}],["c",{coverage:{time:null}}],["e",{file:{profile_version:"2",rows_exact:false},coverage:{time:{from:"2026-01",to:"2026-02"}}}]]);
