@@ -507,7 +507,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e",title:"Statistics on the number of VAT units (monthly)",provider:"Statbel",dataKind:"dataset",topic:"economy",tier:"download",distributions:[]},
     {id:"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf",title:"Monthly evolution VAT-registered enterprises, 30 days by activity",provider:"Statbel",dataKind:"dataset",topic:"economy",tier:"download",distributions:[]},
     {id:"national:historic-vat",title:"Enterprises subject to VAT according to legal form",provider:"Statbel",dataKind:"dataset",topic:"economy",temporal:{start:"2024-01-01",end:"2024-12-31"},tier:"download",distributions:[]},
-    {id:LOCAL_RATE_ID,title:"Localized unemployment rates of 15-64 year olds in the ILO sense - Belgium",provider:"IWEPS",description:"LFS calibrated local rates by municipality",dataKind:"dataset",topic:"economy",temporal:{start:"1999-01-01",end:"2019-01-01"},tier:"download",distributions:[]},
+    {id:LOCAL_RATE_ID,title:"Localized unemployment rates of 15-64 year olds in the ILO sense - Belgium",provider:"IWEPS",description:"LFS calibrated local rates by municipality",dataKind:"dataset",topic:"energy",euThemes:["ENER"],temporal:{start:"1999-01-01",end:"2019-01-01"},tier:"download",distributions:[]},
     {id:BENEFIT_ID,title:"Monthly benefit statistics by status, municipality, arrondissement and province",provider:"ONEM",dataKind:"dataset",topic:"economy",curated:true,tier:"ready",distributions:[]},
     {id:"curated:statbel-pop-residence-2026",title:"Population by place of residence",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,tier:"download",distributions:[d("CSV","https://statbel.example/r.csv")]},
     {id:"curated:statbel-population-density-municipality",title:"Population density by municipality — 1992–2026",provider:"Statbel",dataKind:"dataset",topic:"population",curated:true,temporal:{start:"1992-01-01",end:"2026-12-31"},tier:"download",distributions:[d("XLSX","https://statbel.example/density.xlsx")]},
@@ -570,6 +570,12 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   for(const query of ["unemployment rate by municipality Belgium","werkloosheidsgraad per gemeente","taux de chômage par commune"]){
     const res=(await call("search_datasets",{query,limit:5})).structuredContent;
     assert.equal(res.results[0].id,LOCAL_RATE_ID,query);
+    assert.equal(res.results[0].topic,"economy");
+    const economic=(await call("search_datasets",{query,topic:"economy",limit:1})).structuredContent;
+    assert.equal(economic.results[0]?.id,LOCAL_RATE_ID,query);
+    const energy=(await call("search_datasets",{query,topic:"energy",limit:3})).structuredContent;
+    assert.ok(!energy.results.some(r=>r.id===LOCAL_RATE_ID),query);
+    assert.equal(energy.guidance.excluded_sources[0].id,LOCAL_RATE_ID);
     assert.match(res.guidance.caveat,/1999–2019/);
     assert.equal(res.related_tool,undefined);
     assert.equal(res.results.some(r=>r.id===BENEFIT_ID&&r.authoritative_source),false);
