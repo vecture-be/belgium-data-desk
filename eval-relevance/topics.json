@@ -182,4 +182,9 @@
 {"title":"Points Of Interest (POI) Lichtfestival Gent (2024)","provider":"City of Ghent","euThemes":[],"themes":["Evenementen & Feesten","Evenement","D","i"],"expect":"education"},
 {"title":"codelijst bioindicator Versie 2.0.2","provider":"Departement Omgeving","euThemes":["ENVI","REGI"],"themes":["MercatorNet","OpenbareMetadata","1-publiek","https://data.omgeving.vlaanderen.be/id/dataset/codelijst-bioindicator_2.0.2"],"expect":"environment"},
 {"title":"Slachtoffers bij hittegolven","provider":"Flanders Environment Agency","euThemes":["ENVI"],"themes":["hittegolven","klimaatverandering","temperatuur"],"expect":"health"},
-{"title":"Plankton community in WP2 net (200µm), DYFAMED point, Ligurian Sea, France","provider":"Flanders Marine Institute","euThemes":["ENVI"],"themes":["biodiversity","biodiversiteit","biodiversité","Biodiversität"],"expect":"environment"}]
+{"title":"Plankton community in WP2 net (200µm), DYFAMED point, Ligurian Sea, France","provider":"Flanders Marine Institute","euThemes":["ENVI"],"themes":["biodiversity","biodiversiteit","biodiversité","Biodiversität"],"expect":"environment"},
+{"title":"Localized unemployment rates of 15-64 year olds in the ILO sense - Belgium","provider":"IWEPS","euThemes":["ENER"],"themes":[],"expect":"economy"},
+{"title":"Taux de chômage administratif des femmes de 15-64 ans","provider":"IWEPS","euThemes":["SOCI"],"themes":[],"expect":"economy"},
+{"title":"Werkloosheidsgraad per gemeente","provider":"Statbel","euThemes":["ENER"],"themes":[],"expect":"economy"},
+{"title":"Employment rate by sex and age","provider":"Statbel","euThemes":["SOCI"],"themes":[],"expect":"economy"}
+]
