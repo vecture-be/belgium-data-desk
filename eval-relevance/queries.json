@@ -742,5 +742,35 @@
     "best": "G3Dv3 –",
     "required_top1": "G3Dv3 –",
     "required_id": "harvest:dov:series:g3dv3"
+  },
+  {
+    "q": "Drinkwaterbalans voor Vlaanderen 2025",
+    "scope": "all",
+    "covers_year": 2025,
+    "expect": "Drinkwaterbalans",
+    "required_top1": "Drinkwaterbalans voor Vlaanderen 2025",
+    "required_id": "curated:vmm-drinkwaterbalans-voor-vlaanderen-2025"
+  },
+  {
+    "q": "Drinkwaterbalans voor Vlaanderen 2024",
+    "scope": "publications",
+    "covers_year": 2024,
+    "expect": "Drinkwaterbalans",
+    "required_top1": "Drinkwaterbalans voor Vlaanderen 2024",
+    "required_id": "curated:vmm-drinkwaterbalans-voor-vlaanderen-2024"
+  },
+  {
+    "q": "Kwaliteit van het drinkwater 2024",
+    "scope": "publications",
+    "covers_year": 2024,
+    "expect": "Kwaliteit van het drinkwater",
+    "required_top1": "Kwaliteit van het drinkwater 2024",
+    "required_id": "curated:vmm-kwaliteit-van-het-drinkwater-2024"
+  },
+  {
+    "q": "water annual reports",
+    "scope": "publications",
+    "expect": "Drinkwaterbalans|Kwaliteit van het drinkwater",
+    "best": "Drinkwaterbalans|Kwaliteit van het drinkwater"
   }
 ]

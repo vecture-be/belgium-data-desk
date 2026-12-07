@@ -426,6 +426,42 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
   const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
   const curatedAssets=await loadCuratedItems();
+  const reports=curatedAssets.filter(a=>a.id.startsWith("curated:vmm-")&&a.dataKind==="publication");
+  assert.equal(reports.length,5);
+  const rd=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-vmm-")),rb=buildIndex([...reports,...items]);
+  try{
+    writeIndex(path.join(rd,"mcp"),rb,{records:rb.docs.length,ranges:rb.ranges});
+    const req=mcpCall(dirEnv(rd));
+    for(const report of reports){
+      const year=Number(report.temporal.start.slice(0,4));
+      for(const scope of ["publications","all"]){
+        const res=(await req("search_datasets",{query:report.title,scope,covers_year:year,language:"nl",limit:1})).structuredContent;
+        assert.equal(res.results[0]?.id,report.id,report.title+" "+scope);
+        assert.equal(res.match_status,"exact_title");
+        assert.equal(res.related_tool,undefined);
+      }
+      const detail=(await req("get_dataset",{id:report.id})).structuredContent;
+      assert.equal(detail.kind,"publication");
+      assert.equal(detail.first_published,report.issuedAt);
+      assert.equal(detail.period.from,year+"-01-01");
+      assert.equal(detail.period.to,year+"-12-31");
+      assert.equal(detail.licence.family,"unknown");
+      assert.equal(detail.preview_available,false);
+      assert.equal(detail.files[0].format,"PDF");
+      assert.equal(detail.files[0].access_kind,"download");
+      assert.equal(detail.access_tier,"document");
+      for(const filters of [{scope:"datasets"},{scope:"all",covers_year:year+1},{scope:"all",language:"fr"},{scope:"all",open_licence_only:true}]){
+        const excluded=(await req("search_datasets",{query:report.id,...filters})).structuredContent;
+        assert.equal(excluded.results.length,0,JSON.stringify(filters));
+      }
+    }
+    for(const query of ["water annual reports","jaarverslag drinkwater","rapport annuel eau potable"]){
+      const r=(await req("search_datasets",{query,scope:"publications",limit:3})).structuredContent;
+      assert.ok(r.results.some(x=>x.id.startsWith("curated:vmm-")),query);
+      assert.equal(r.related_tool,undefined);
+    }
+  }finally{fs.rmSync(rd,{recursive:true,force:true})}
+
   const vatRegional=curatedAssets.find(a=>a.id==="curated:statbel-vat-region-sector-2025");
   assert.ok(vatRegional);
   assert.equal(vatRegional.topic,"economy");
