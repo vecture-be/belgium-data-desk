@@ -84,6 +84,22 @@ annotateItems(items,byUrl);assert.equal(by[1].probe.n,1,"idempotent");
   assert.equal(items[2].tier,"broken","older good format does not revive a gone link");
   assert.deepEqual(items[3].formatMismatchUrls,[unseen]);assert.equal(items[3].probe,undefined);
 }
+// Do not propagate a format assertion across unchecked locale alternatives.
+{
+  const en="https://indicators.be/en/x/G10_POV/download+csv",nl="https://indicators.be/nl/x/G10_POV/download+csv",fr="https://indicators.be/fr/x/G10_POV/download+csv";
+  const other="https://indicators.be/nl/x/G04_DSK/download+csv",foreign="https://other.example/nl/x/G10_POV/download+csv",query=en+"?v=2";
+  const item={id:"indicator",distributions:[en,nl,fr,other,foreign,query].map(u=>d(u)),fields:[{name:"old"}],schemaOrigin:"observed-file-header",fieldsFrom:nl};
+  const positive=new Map([[en,{at:"2026-12-07",mismatch:true}],[fr,{at:"2026-12-07",mismatch:false}]]);
+  annotateItems([item],new Map(),new Map([[nl,[{name:"old"}]]]),positive);
+  assert.deepEqual(item.formatMismatchUrls,[en]);
+  assert.deepEqual(item.formatUnverifiedUrls,[nl]);
+  assert.equal(item.fields,undefined);
+  annotateItems([item],new Map(),null,new Map([...positive,[nl,{at:"2026-12-08",mismatch:false}]]));
+  assert.equal(item.formatUnverifiedUrls,undefined,"independent positive evidence releases the hold");
+  annotateItems([item],new Map(),null,new Map([[en,{at:"2026-12-09",mismatch:false}]]));
+  assert.equal(item.formatMismatchUrls,undefined);
+  assert.equal(item.formatUnverifiedUrls,undefined);
+}
 console.log("link health tests passed");
 // LDES endpoints: answered with stream vocabulary, answered otherwise, gone, or (timeout) no claim at all
 {
