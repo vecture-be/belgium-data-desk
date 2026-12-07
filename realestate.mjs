@@ -112,14 +112,14 @@ export async function realEstatePrices(client,args={},{assets}={}){
       ...(r.left_out?["Left out: "+r.left_out+"."]:[]),...(r.cutoff_ties_not_shown?[r.cutoff_ties_not_shown+" additional municipalities share the last displayed rank; the result limit cuts the tie."]:[])],...r,...(!args.type||args.type==="all"?{type_selection_note:"Ranking uses all houses (excluding apartments); request apartment for a separate apartment ranking."}:{}),definitions:DEF,provenance:prov}),ranking:r.ranking};
   }
   const names=(Array.isArray(args.places)?args.places:args.places?[args.places]:["Belgium"]).slice(0,6);
-  const out=[],facts=[],seen=new Set();
+  const out=[],facts=[],annualFacts=[],placeErrors=[],seen=new Set();
   for(const n of names){
-    const r=resolvePlace(P,n);if(r.error){out.push({place:String(n),error:r.error});continue}
+    const r=resolvePlace(P,n);if(r.error){out.push({place:String(n),error:r.error});placeErrors.push({requested:String(n),error:r.error,status:"unknown_place"});continue}
     const identity=r.type+":"+r.key;
     if(seen.has(identity))continue; // aliases and pre-merger names refer to one statistical unit
     seen.add(identity);
     const a=await areaFor(P,assets,r),name=label(P,r);
-    if(!a){out.push({place:name,error:"no real-estate figures for this place"});continue}
+    if(!a){const error="no real-estate figures for this place";out.push({place:name,error});placeErrors.push({requested:String(n),place:name,error,status:"observation_unavailable"});continue}
     const by=Object.fromEntries(types.map(t=>[t,figures(a,t,referenceYear)]));
     const half=halfPeriod?Object.fromEntries(types.map(t=>[t,latestHalf(a,t,halfPeriod)])):null;
     out.push(clean({place:name,type:r.type,...(r.type==="municipality"?{nis_code:r.key}:{}),...(r.note?{note:r.note}:{}),...(r.merged_from?{merged_from:r.merged_from}:{}),
@@ -127,8 +127,8 @@ export async function realEstatePrices(client,args={},{assets}={}){
       ...(half?{latest_half_year:Object.fromEntries(Object.entries(half).map(([t,h])=>[TYPE_LABEL[t],h]))}:{})}));
     const priced=Object.entries(by).filter(([,f])=>f.median_eur!=null),unpriced=Object.entries(by).filter(([,f])=>f.median_eur==null);
     const parts=priced.map(([t,f])=>TYPE_LABEL[t]+" "+eur(f.median_eur)+" ("+salesWord(f.sales)+(f.median_change_5y_pct!=null?", "+(f.median_change_5y_pct>=0?"+":"")+f.median_change_5y_pct+" % in 5 years":"")+")");
-    if(parts.length)facts.push(name+", median sale price in "+priced[0][1].year+": "+parts.join("; ")+".");
-    if(unpriced.length)facts.push(name+", "+referenceYear+": "+unpriced.map(([t,f])=>TYPE_LABEL[t]+": "+unavailableText(f)).join("; ")+".");
+    if(parts.length)annualFacts.push(name+", median sale price in "+priced[0][1].year+": "+parts.join("; ")+".");
+    if(unpriced.length)annualFacts.push(name+", "+referenceYear+": "+unpriced.map(([t,f])=>TYPE_LABEL[t]+": "+unavailableText(f)).join("; ")+".");
     if(half)facts.push(name+", "+half[types[0]].period+" (separate half-year): "+Object.entries(half).map(([t,f])=>TYPE_LABEL[t]+" "+(f.median_eur!=null?eur(f.median_eur)+" ("+salesWord(f.sales)+")":unavailableText(f))).join("; ")+".");
     if(r.merged_from)facts.push(String(n)+" merged into "+name+" on 1 January 2025; the figures are for the merged municipality.");
     const small=priced.filter(([,f])=>f.small_sample).map(([t])=>TYPE_LABEL[t]);
@@ -136,9 +136,11 @@ export async function realEstatePrices(client,args={},{assets}={}){
     const smallChange=priced.filter(([,f])=>f.change_small_sample).map(([t])=>TYPE_LABEL[t]);
     if(smallChange.length)facts.push(name+": the five-year change for "+smallChange.join(" and ")+" compares at least one small reported transaction count.");
   }
-  if(!facts.length)return{error:out.map(o=>o.error).filter(Boolean).join(" ")||"No figures found."};
-  facts.push("The middle half of transactions with valid prices lies between the published quartiles. Counts include transactions without valid prices. Prices cover resale, exclude new construction and additional fees, and reflect the mix of homes sold.");
-  return clean({key_facts:facts,reference_year:referenceYear,places:out,definitions:DEF,boundaries:meta.boundaries,provenance:prov});
+  if(!annualFacts.length&&!facts.length)return{error:out.map(o=>o.error).filter(Boolean).join(" ")||"No figures found."};
+  const caveat="The middle half of transactions with valid prices lies between the published quartiles. Counts include transactions without valid prices. Prices cover resale, exclude new construction and additional fees, and reflect the mix of homes sold.";
+  const ordered=[...(placeErrors.length?["Some requested places could not be answered; see place_errors."]:[]),...annualFacts,...facts];
+  const keyFacts=[...ordered.slice(0,9),caveat];
+  return clean({key_facts:keyFacts,...(ordered.length>9?{additional_facts:ordered.slice(9),summary_note:"Additional summary facts are listed separately; all detailed observations remain in places."}:{}),reference_year:referenceYear,places:out,...(placeErrors.length?{partial_success:true,place_errors:placeErrors}:{}),definitions:DEF,boundaries:meta.boundaries,provenance:prov});
 }
 const DEF={median_eur:"The median among transactions with valid prices: at least half are at or below it and at least half at or above it.",
   p25_eur:"First quartile of valid sale prices.",p75_eur:"Third quartile of valid sale prices.",
@@ -149,5 +151,5 @@ const DEF={median_eur:"The median among transactions with valid prices: at least
 function provenance(meta){
   return{source:"Statbel, the Belgian statistical office: real estate sales according to the nature of the property in the deed of sale",methodology_url:"https://statbel.fgov.be/en/themes/housing/real-estate",licence:"CC BY 4.0",
     url:"https://statbel.fgov.be/en/open-data/real-estate-sales-according-nature-property-deed-sale-belgium",file:meta.source,period:meta.years.join("-")+(meta.latest_half_year?" (+ "+meta.latest_half_year+")":""),
-    tables_built:meta.built,citation:"Statbel, real estate sales statistics, consulted on "+today()};
+    tables_built:meta.built,snapshot_built:meta.built,publisher:"Statbel",processed_by:"Vecture BV",read_mode:"reviewed_snapshot",retrieved_on:today(),retrieval_note:"The retrieval date refers to the Belgium Data Desk snapshot, not a new publisher download.",citation:"Statbel, real estate sales statistics; reviewed snapshot built "+(meta.built||"on an unspecified date")+", retrieved from Belgium Data Desk "+today()};
 }
