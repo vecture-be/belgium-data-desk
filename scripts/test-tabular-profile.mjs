@@ -54,6 +54,13 @@ const {binaryPayloadKind}=await import("./tabular-profile.mjs");
 for(const [bytes,kind] of [[Buffer.from([80,75,3,4,0]),"ZIP/XLSX"],[Buffer.from("%PDF-1.7"),"PDF"],[Buffer.from("PAR1"),"Parquet"],[Buffer.from([0,2,3]),"binary/control-byte content"]])assert.equal(binaryPayloadKind(bytes),kind);
 assert.equal(binaryPayloadKind(Buffer.concat([Buffer.from([255,254]),Buffer.from("a;b\n1;2\n","utf16le")])),null);
 assert.equal(binaryPayloadKind(Buffer.from("PK;name\n1;Liège\n")),null);
+
+for(const body of ['{"error":"unavailable"}','[1,2,3]','[1,2]\n[3,4]\n','<error>Unavailable</error>','<?xml version="1.0"?><ogc:ExceptionReport/>']){
+  assert.ok(binaryPayloadKind(Buffer.from(body)),body);
+  await assert.rejects(profileDelimitedDistribution({format:"CSV",url:"https://example.org/error.csv"},{fetchImpl:async()=>new Response(body,{headers:{"content-type":"text/csv"}})}),/non-delimited payload/);
+}
+for(const body of ["[1,2]\n3,4\n","<5;value\n1;2\n",'id;value\n1;"[1,2]"\n',"code\nA\nB\n"])assert.equal(binaryPayloadKind(Buffer.from(body)),null,body);
+
 await assert.rejects(profileDelimitedDistribution({format:"CSV",url:"https://example.org/binary.csv"},{fetchImpl:async()=>new Response(new ReadableStream({start(c){c.enqueue(Uint8Array.from([80]));c.enqueue(Uint8Array.from([75,3,4,0]));c.close()}}),{headers:{"content-type":"text/csv"}})}),/non-delimited payload: ZIP\/XLSX/);
 
 
