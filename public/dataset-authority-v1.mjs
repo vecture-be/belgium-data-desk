@@ -56,6 +56,7 @@ export const AUTHORITIES=[
   {
     need:"French Community school directory",
     when:[["schooldirectoryfrench"]],
+    completeTerms:true,
     ids:["harvest:open-data-wallonie-bruxelles:fwb-age-fichier-signaletique-des-etablissements-d-enseignement-de-la-federation-"],
     suppressRelatedTool:true,
     why:"The Fédération Wallonie-Bruxelles publishes the FASE registry of recognised establishments and their sites.",
@@ -64,6 +65,7 @@ export const AUTHORITIES=[
   {
     need:"Flemish Community school directory",
     when:[["schooldirectoryflemish"]],
+    completeTerms:true,
     ids:["curated:onderwijs-instellingen-v2","curated:onderwijs-locations-v1"],
     suppressRelatedTool:true,
     why:"The Flemish education department publishes recognised institutions and their sites in separate official APIs.",
@@ -72,6 +74,7 @@ export const AUTHORITIES=[
   {
     need:"school directories by education community",
     when:[["schooldirectorymixed"]],
+    completeTerms:true,
     ids:["harvest:open-data-wallonie-bruxelles:fwb-age-fichier-signaletique-des-etablissements-d-enseignement-de-la-federation-","curated:onderwijs-instellingen-v2","curated:onderwijs-locations-v1"],
     suppressRelatedTool:true,
     why:"Belgian education directories are organised by language community. These official registries cover the French and Flemish systems and their Brussels schools.",
