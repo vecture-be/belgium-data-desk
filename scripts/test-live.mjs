@@ -434,10 +434,31 @@ assert.ok(four.key_facts.some(f=>f.includes("3 closest of 4 candidates")));
   assert.equal(empty.station_search.raw_count,0);
   assert.equal(empty.station_search.all_candidates_checked,false);
   assert.match(empty.key_facts.join(" "),/does not establish that no stations exist/);
-  const malformed=await lookup([null,{properties:{id:7},geometry:{coordinates:["4.7",50.88]}}]);
+  const malformed=await lookup([null,{properties:{id:7},geometry:{coordinates:["invalid",50.88]}}]);
   assert.equal(malformed.station_search.lookup_status,"malformed_response");
   assert.deepEqual(malformed.station_search.rejected_rows,{invalid_identifier:1,invalid_coordinates:1});
   assert.equal(malformed.station_search.candidate_count,0);
+  // Actual SOS geometry variants: decimal strings and optional altitude.
+  const formats=await lookup([
+    {...valid,geometry:{type:"Point",coordinates:[4.701,50.881,"NaN"]}},
+    {...valid,geometry:{type:"Point",coordinates:["4.701","50.881",100]}},
+    {properties:{id:3,label:"third station"},geometry:{type:"Point",coordinates:["4.71","50.88"]}}
+  ]);
+  assert.equal(formats.station_search.lookup_status,"ok");
+  assert.equal(formats.station_search.candidate_count,2);
+  assert.equal(formats.station_search.duplicate_id_rows,1);
+  assert.equal(formats.station_search.conflicting_ids,0);
+  assert.equal(formats.nearest_stations[0].station,valid.properties.label);
+  for(const geometry of [
+    {coordinates:[null,50.88]},{coordinates:["",50.88]},{coordinates:[true,50.88]},
+    {coordinates:["0x04",50.88]},{coordinates:["NaN",50.88]},
+    {coordinates:[4.7,91]},{coordinates:[181,50.88]},
+    {coordinates:[4.7,50.88,0,0]},{type:"LineString",coordinates:[4.7,50.88]}
+  ]){
+    const bad=await lookup([{...valid,geometry}]);
+    assert.equal(bad.station_search.lookup_status,"malformed_response",JSON.stringify(geometry));
+    assert.equal(bad.station_search.rejected_rows.invalid_coordinates,1);
+  }
   const mixed=await lookup([valid,null,outside]);
   assert.equal(mixed.station_search.lookup_status,"partial_invalid");
   assert.equal(mixed.station_search.candidate_count,1);
