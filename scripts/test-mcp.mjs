@@ -424,9 +424,36 @@ for(const query of ["bevolking unicorn","bevolking unicorn breeding annual censu
   assert.deepEqual(researchHits({results:[full],query_truncated:true},"water report"),[]);
   assert.deepEqual(researchHits({results:[partial,full],query_terms_not_ranked:["report"]},"water report"),[full],"verified exact title covers unranked words");
   assert.deepEqual(researchHits({results:[reviewed]},"sales of houses in district Ghent 1998"),[reviewed]);
+  const district={...reviewed,id:"national:NodeID674"};
+  for(const status of ["no_matching_observations","snapshot_unavailable","selection_required","partial_selected_edition","partial_edition_coverage"]){
+    assert.deepEqual(researchHits({results:[district,full],district_observation:{status,period:"Y",edition:"xlsx"}},"house transactions"),[],status);
+  }
+  for(const status of ["complete_selected_edition","complete_both_editions"]){
+    assert.deepEqual(researchHits({results:[district,full],district_observation:{status,period:"Y",edition:status==="complete_both_editions"?"compare":"xlsx"}},"house transactions"),[district],status);
+  }
+  assert.deepEqual(researchHits({results:[district],district_observation:{status:"complete_selected_edition"}},"house transactions"),[]);
+  const bankruptcy={id:"national:NodeID4027",title:"Bankruptcies",match_basis:"reviewed_bankruptcy_count_intent"};
+  for(const status of ["no_matching_observations","partial_monthly_coverage","place_not_established","observation_not_established"]){
+    assert.deepEqual(researchHits({results:[bankruptcy,full],bankruptcy_observation:{status}},"bankruptcies"),[],status);
+  }
+  assert.deepEqual(researchHits({results:[bankruptcy,full],bankruptcy_observation:{status:"complete_monthly_coverage"}},"bankruptcies"),[bankruptcy]);
+  for(const key of ["population_observation","income_observation","property_observation"]){
+    assert.deepEqual(researchHits({results:[full],[key]:{status:"verified_snapshot_observation"}},"water report"),[],key);
+  }
+  const exactNeg={id:"neg",title:"Water with salt",matches_only:["water","salt"]};
+  assert.deepEqual(researchHits({results:[exactNeg]},"Water without salt"),[]);
+  assert.deepEqual(researchHits({results:[exactNeg],query_terms_not_ranked:["salt"]},"Water with salt salt"),[]);
+  assert.deepEqual(researchHits({results:[exactNeg]},"Salt with water"),[]);
+  assert.deepEqual(researchHits({results:[exactNeg]},"WATER WITH SALT"),[exactNeg]);
+
   const doc=researchDocument({id:"test",title:"Test",publisher:"P",kind:"dataset",access_tier:"download",licence:{label:"CC BY",family:"open",conflict:"CC BY versus restricted"},files:[],columns:[],preview_available:false});
   assert.match(doc.text,/Licence conflict: CC BY versus restricted/);
   assert.equal(doc.metadata.licence_conflict,true);
+  const archiveDoc=researchDocument({id:"archive",title:"Archive",publisher:"Statbel",kind:"dataset",structured_access:{tool:"query_structured_dataset",snapshot_version:"fixture",distributions:{xlsx:{observed_last_year:2017},zip:{observed_last_year:2018}}}});
+  assert.match(archiveDoc.text,/no search-query context/);
+  assert.match(archiveDoc.text,/Missing observations are not zero/);
+  assert.match(archiveDoc.text,/observed_last_year":2017/);
+
 }
 
 // budget: no query may exceed the asset-read allowance (free-plan subrequest cap is 50)
