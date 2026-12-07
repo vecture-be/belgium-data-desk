@@ -148,5 +148,9 @@ assert.deepEqual(docs[0],{id:"a",ld:"2023-12",y:[2019,2023],ym:1},"also the newe
 assert.deepEqual(docs[1].y,[2001,2002],"a declared period is never overwritten");
 assert.ok(coversYear({y:[2019,2023]},2020));assert.ok(!coversYear({y:[2019,2023]},2024));assert.ok(!coversYear({},2020));assert.ok(coversYear({},null));
 assert.ok(inLanguage({lg:["nl","fr"]},"fr"));assert.ok(!inLanguage({},"fr"));
-assert.deepEqual(facetsOf([{y:[2019,2023],lg:["nl","fr"]},{},{lg:["de"]}]),{y:[[2019,2023],0,0],lg:[3,0,8]});
+const facets=facetsOf([{y:[2019,2023],lg:["nl","fr"],tp:"water",lf:"open"},{tp:"economy",lf:"open",lc:true},{lg:["de"],lf:"open-sharealike"}]);
+assert.deepEqual(facets.y,[[2019,2023],0,0]);
+assert.deepEqual(facets.lg,[3,0,8]);
+assert.deepEqual(facets.tp,[facets.tc.water,facets.tc.economy,0]);
+assert.deepEqual(facets.ol,[1,0,1]);
 console.log("metadata fill tests passed");
