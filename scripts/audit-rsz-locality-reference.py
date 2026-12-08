@@ -27,13 +27,28 @@ def load():
         if not raw or len(raw) > MAX_BYTES or length and len(raw) != int(length):
             raise ValueError("Invalid or incomplete reference file")
     # Refuse entity expansion/DTD before parsing. The reference is data only.
+    # Official annex XML may declare an external DTD. Do not resolve it;
+    # remove only a single plain SYSTEM/PUBLIC declaration, reject any
+    # internal subset, entity declaration, or HTML response.
+    import re
+    if b"<!DOCTYPE" in raw.upper():
+        declaration = re.search(br'<!DOCTYPE\s+[^>]+>', raw, re.I)
+        print("RSZ_DTD_DECLARATION=" + repr(declaration.group(0)[:300] if declaration else b"unrecognized"))
+        if not declaration or not re.fullmatch(br'<!DOCTYPE\s+[A-Za-z0-9_:.-]+\s+(?:SYSTEM\s+["\'][^"\'<>]+["\']|PUBLIC\s+["\'][^"\'<>]+["\']\s+["\'][^"\'<>]+["\'])\s*>', declaration.group(0), re.I):
+            raise ValueError("Nontrivial or HTML DTD not accepted")
+        if b"<!ENTITY" in raw.upper():
+            raise ValueError("Entity declarations not accepted")
+        original = raw
+        raw = raw[:declaration.start()] + raw[declaration.end():]
+    else:
+        original = raw
     if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
         raise ValueError("DTD/entity declarations not accepted")
     root = ET.fromstring(raw)
     if root.tag.lower().endswith("html"):
         raise ValueError("Annex returned HTML")
-    return root, {"source_url": URL, "source_page": PAGE, "bytes": len(raw),
-                  "sha256": hashlib.sha256(raw).hexdigest()}
+    return root, {"source_url": URL, "source_page": PAGE, "bytes": len(original),
+                  "sha256": hashlib.sha256(original).hexdigest()}
 
 
 def main():
