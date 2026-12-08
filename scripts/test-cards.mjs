@@ -230,6 +230,17 @@ assert.equal(profileColumns("id;postcode\n1;9000.0\n2;9050.0\n3;9031.0\n").colum
 }
 console.log(JSON.stringify({ok:true,semantic_profile:"suppressed/unavailable markers, identifier role, explicit interval labels"}));
 
+{
+  const csv="OP Uniek Nr Id;LNO Uniek Nr;Vestiging Uniek nr.;PC Postcode;Amount;Datum vandaag\n2000000045;0123456749;2000000045;0900;12.5;2026/12/07 04:14:17\n2000000099;0431667618;2000000099;9000;13.5;2026/12/07 05:14:17\n";
+  const p=profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
+  assert.deepEqual(p.columns.slice(0,4).map(c=>c.type),Array(4).fill("text"));
+  assert.ok(p.columns.slice(0,4).every(c=>c.role==="identifier"&&c.min===undefined&&c.max===undefined));
+  assert.equal(p.columns[4].type,"number");
+  assert.equal(p.columns[5].to,"2026-12-07");
+  assert.equal(buildCard({id:"test:export"},p).coverage.time,null);
+  assert.ok(!buildCard({id:"test:export"},p).facts.some(f=>/Uniek Nr.*ranges/.test(f.text)));
+}
+
 // Explicit compound reporting years are not identifiers. Older verified
 // whole-file profiles retain year bounds without inventing label membership.
 {
