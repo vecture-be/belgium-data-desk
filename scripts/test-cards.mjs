@@ -229,3 +229,18 @@ assert.equal(profileColumns("id;postcode\n1;9000.0\n2;9050.0\n3;9031.0\n").colum
   assert.equal(unrelated.columns[0].reporting_intervals,undefined);
 }
 console.log(JSON.stringify({ok:true,semantic_profile:"suppressed/unavailable markers, identifier role, explicit interval labels"}));
+
+// Explicit compound reporting years are not identifiers. Older verified
+// whole-file profiles retain year bounds without inventing label membership.
+{
+  const {timeCoverage}=await import("./dataset-card.mjs");
+  const csv="verbruiksjaar;waarde\n2018;2\n2025;3\n";
+  const card=buildCard({id:"test:consumption"},profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length}));
+  assert.deepEqual(card.coverage.time,{from:"2018",to:"2025",column:"verbruiksjaar"});
+  assert.deepEqual(card.coverage.observed_years.years,[2018,2025]);
+  const column={name:"verbruiksjaar",type:"integer",min:2018,max:2025,filled_pct:100};
+  assert.deepEqual(timeCoverage({rows_exact:true,columns:[column]}),{from:"2018",to:"2025",column:"verbruiksjaar"});
+  assert.equal(timeCoverage({rows_exact:false,columns:[column]}),null);
+  assert.equal(timeCoverage({rows_exact:true,columns:[{...column,name:"postcode"}]}),null);
+  assert.equal(timeCoverage({rows_exact:true,columns:[{...column,name:"bouwjaar"}]}),null);
+}

@@ -10,7 +10,7 @@
 // docs/reference/dataset-cards.md.
 import { PROFILE_VERSION, FINGERPRINT_VERSION } from "../public/profile-evidence-v1.mjs";
 import { createHash } from "node:crypto";
-import { createDelimitedAccumulator, detectDelimiter, isValidityDateColumn } from "./tabular-profile.mjs";
+import { createDelimitedAccumulator, detectDelimiter, isValidityDateColumn, isReportingYearColumn } from "./tabular-profile.mjs";
 import { MERGERS_2025 } from "../public/nis-mergers-2025-v1.mjs";
 import { coordinateColumns, coordinateTally, describeRepairs, isCodeCandidate, isMissingCode } from "../public/data-repair-v1.mjs";
 
@@ -72,7 +72,6 @@ function toDate(s){
   return null;
 }
 function valid(y,mo,d){const n=Number(y);if(n<1800||n>2100||+mo<1||+mo>12||+d<1||+d>31)return null;return y+"-"+mo+"-"+d}
-const isYearColumn=name=>/^(jaar|year|annee|année|jahr|periode|period|yr|refyear|ref_year|cd_year)$|(^|_)(jaar|year|annee|année)($|_)/i.test(name);
 // Hydrological/agricultural reporting years such as "2002-2003" are periods, not arbitrary text.
 function toYearRange(s){
   const m=s.match(/^((?:18|19|20)\d{2})\s*[-/–]\s*((?:18|19|20)\d{2})$/);
@@ -217,7 +216,7 @@ export function createColumnProfiler(delimiter){
         if(d){
           const date=new Date(d+"T00:00:00Z");
           if(Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===d)year=Number(d.slice(0,4));
-        }else if(isYearColumn(c.name)&&/^(?:18|19|20)\d{2}$/.test(v))year=Number(v);
+        }else if(isReportingYearColumn(c.name)&&/^(?:18|19|20)\d{2}$/.test(v))year=Number(v);
         if(year!==null){c.observedYears.add(year);c.yearLabels++}
       }
       if(d){
@@ -352,7 +351,7 @@ function summarise(cols,parsed,whole,repairsIn,extra,delimiter){
     if(type==="date")Object.assign(out,{from:c.observedMin||c.dmin,to:c.observedMax||c.dmax});
     if(type==="period")Object.assign(out,{from:c.pmin,to:c.pmax});
     if(type==="integer"||type==="number"){Object.assign(out,{min:c.min,max:c.max});
-      if(type==="integer"&&isYearColumn(c.name)&&c.min>=1800&&c.max<=2100)Object.assign(out,{type:"year",from:String(c.min),to:String(c.max)})}
+      if(type==="integer"&&isReportingYearColumn(c.name)&&c.min>=1800&&c.max<=2100)Object.assign(out,{type:"year",from:String(c.min),to:String(c.max)})}
     if((out.type==="date"||out.type==="year")&&c.observedYears.size&&c.yearLabels===c.yearEligible)
       out.observed_years=[...c.observedYears].sort((a,b)=>a-b);
     if(type==="text"&&!c.capped&&c.distinct.size<=50&&c.distinct.size>1&&c.distinct.size<=c.filled/2)out.top=[...c.distinct].sort((a,b)=>b[1]-a[1]).slice(0,MAX_TOP).map(([v,n])=>[v.slice(0,60),n]);
@@ -439,7 +438,11 @@ const periodRank=name=>PERIOD.test(name)?0:1;
 /** The period the data describes: never a record-keeping timestamp, a birth date or a construction year; reporting-period
  *  names first, then generic dates, best filled first. {from, to, column} or null. */
 export function timeCoverage(profile){
-  const cols=(profile?.columns||[]).filter(c=>c.from&&c.to&&!NOT_PERIOD.test(c.name)&&!isValidityDateColumn(c.name)).sort((a,b)=>(periodRank(a.name)-periodRank(b.name))||(b.filled_pct-a.filled_pct)||String(a.from).localeCompare(String(b.from)));
+  const cols=(profile?.columns||[]).map(c=>{
+    // Exact historical integer bounds are not evidence of every year label.
+    if(profile.rows_exact&&c.type==="integer"&&isReportingYearColumn(c.name)&&Number.isInteger(c.min)&&Number.isInteger(c.max)&&c.min>=1800&&c.max<=2100&&c.min<=c.max)return {...c,from:String(c.min),to:String(c.max)};
+    return c;
+  }).filter(c=>c.from&&c.to&&!NOT_PERIOD.test(c.name)&&!isValidityDateColumn(c.name)).sort((a,b)=>(periodRank(a.name)-periodRank(b.name))||(b.filled_pct-a.filled_pct)||String(a.from).localeCompare(String(b.from)));
   return cols[0]?{from:cols[0].from,to:cols[0].to,column:cols[0].name}:null;
 }
 

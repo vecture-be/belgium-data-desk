@@ -31,3 +31,21 @@ export async function getJsonRetry(url,{tries=3,timeouts=[20000,30000,45000],bac
     }
   }
 }
+
+// ODS asset records can describe downloads without a queryable table. Only
+// retain publisher-declared attachment URLs; never construct a file URL from a title.
+export function odsAttachments(payload,host){
+  const origin=new URL(host).origin,seen=new Set(),out=[];
+  const mimeFormats={"application/zip":"ZIP","application/x-zip-compressed":"ZIP","text/csv":"CSV","text/tab-separated-values":"TSV","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"XLSX","application/vnd.ms-excel":"XLS","application/pdf":"PDF","application/json":"JSON","application/gzip":"GZ"};
+  for(const a of Array.isArray(payload?.attachments)?payload.attachments:[]){
+    if(typeof a?.href!=="string"||!a.href.trim())continue;
+    let u;try{u=new URL(a.href,origin)}catch{continue}
+    if(u.protocol!=="https:"||u.origin!==origin||u.username||u.password||u.hash||seen.has(u.href))continue;
+    const name=String(a.metas?.title||"Publisher attachment").trim().slice(0,200);
+    const mime=String(a.metas?.["mime-type"]||"").split(";")[0].trim().toLowerCase();
+    const extension=/\.(zip|csv|tsv|xlsx|xls|pdf|json|gz|parquet)$/i.exec(name)?.[1]?.toUpperCase();
+    const format=mimeFormats[mime]||((!mime||mime==="application/octet-stream")&&extension)||"";
+    seen.add(u.href);out.push({name,format,url:u.href});
+  }
+  return out;
+}

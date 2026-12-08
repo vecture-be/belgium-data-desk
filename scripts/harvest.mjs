@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { fetchNationalCatalogue, thinNationalCatalogue, validateNationalCatalogue } from "./national-dcat.mjs";
 import { kindOf, normalizeLicense, topicOf } from "./curate.mjs";
 import { RELAY_INDEX_PATH, writeRelayIndex } from "./relay-index-lib.mjs";
-import { getJsonOnce, getJsonRetry } from "./harvest-fetch.mjs";
+import { getJsonOnce, getJsonRetry, odsAttachments } from "./harvest-fetch.mjs";
 import { asList, isoRecords, odsTemporal, parseIsoRecord } from "./harvest-iso.mjs";
 import { canonicalPublisher, cutText, htmlToText, unifyPublisherNames } from "./metadata-clean.mjs";
 import { DOV_CAPABILITIES, DOV_LICENSE, DOV_PROVIDER, collectionsFromCapabilities, groupDov } from "./harvest-dov.mjs";
@@ -109,7 +109,20 @@ async function harvestOds(host,provider,{publisherFromMeta=false,skipPublishers=
   const enriched=await mapLimit(kept,12,async (x,i)=>{
     let previewRows=[];
     if(i<48&&x.fields.length){try{const j=await getJson(host+"/api/explore/v2.1/catalog/datasets/"+encodeURIComponent(x.datasetId)+"/records?limit=2");previewRows=compactPreview(j?.results||[])}catch{}}
-    const out={...x,previewRows,sampleOrigin:previewRows.length?"live-api-records":"none"};return Object.assign(out,{enrichment:quality(out)});
+    // A catalogue item without a table schema or a positive record count
+    // may be an asset-only entry. Query the documented attachment listing;
+    // a failed listing is not evidence that a fabricated CSV export exists.
+    let assetDistributions=null;
+    if(!x.fields.length&&!(x.recordCount>0)){
+      try{assetDistributions=odsAttachments(await getJson(host+"/api/explore/v2.1/catalog/datasets/"+encodeURIComponent(x.datasetId)+"/attachments"),host)}
+      catch(e){
+        // Retain only prior attachment evidence on a temporary failure.
+        assetDistributions=(previous.items||[]).find(p=>p.id===x.id&&p.attachmentSource==="publisher-listing")?.distributions||[];
+        if(e.status!==404)partialSources.push("ods-attachments/"+x.id);
+        console.warn("[harvest] ODS attachment lookup failed for "+x.id+": "+e.message);
+      }
+    }
+    const out={...x,previewRows,sampleOrigin:previewRows.length?"live-api-records":"none",...(assetDistributions!==null?{distributions:assetDistributions,formats:uniq(assetDistributions.map(a=>a.format)),attachmentSource:"publisher-listing"}:{})};return Object.assign(out,{enrichment:quality(out)});
   });
   return enriched.filter(x=>!x.error);
 }
