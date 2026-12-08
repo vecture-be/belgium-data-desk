@@ -780,7 +780,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.ok(sector2026);assert.deepEqual(sector2026.temporal,{start:"2026-01-01",end:"2026-12-31"});
   assert.match(sector2026.provenance,/22 October 2026/);
   const pinItems=[
-    sector2026,{id:"national:NodeID5761",title:"Population by Statistical sector - 2024",provider:"Statbel",dataKind:"dataset",topic:"population",temporal:{start:"2024-01-01",end:"2024-12-31"}},{id:"national:NodeID6475",title:"Population by Statistical sector",provider:"Statbel",dataKind:"dataset",topic:"population",temporal:{start:"2025-01-01",end:"2025-12-31"}},
+    {...sector2026,provider:"Statbel"},{id:"national:NodeID5761",title:"Population by Statistical sector - 2024",provider:"Statbel",dataKind:"dataset",topic:"population",temporal:{start:"2024-01-01",end:"2024-12-31"}},{id:"national:NodeID6475",title:"Population by Statistical sector",provider:"Statbel",dataKind:"dataset",topic:"population",temporal:{start:"2025-01-01",end:"2025-12-31"}},
     adi,...vatAssets,vatRegional,...schoolAssets,
     {id:FASE_ID,title:"FWB AGE Fichier signalétique des établissements d'enseignement de la Fédération Wallonie-Bruxelles (FASE) 2027",provider:"Fédération Wallonie-Bruxelles",dataKind:"dataset",topic:"education",license:"CC BY",tier:"ready",distributions:[]},
     {id:"national:audiovisual",title:"Les opérateurs audiovisuels soutenus par la Fédération Wallonie-Bruxelles",provider:"Fédération Wallonie-Bruxelles",dataKind:"dataset",topic:"culture",tier:"ready",distributions:[]},
