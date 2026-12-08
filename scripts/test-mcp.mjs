@@ -683,6 +683,28 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
   const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
   const curatedAssets=await loadCuratedItems();
+  const popAsset=curatedAssets.find(a=>a.id==="curated:statbel-pop-residence-2026");
+  assert.deepEqual(popAsset.temporal,{start:"2026-01-01",end:"2026-01-01"});
+  assert.equal(popAsset.distributions.length,2);
+  assert.ok(popAsset.distributions.some(d=>d.format==="ZIP"&&d.url.endsWith("/TF_SOC_POP_STRUCT_2026.zip")));
+  assert.ok(popAsset.distributions.some(d=>d.format==="XLSX"&&d.url.endsWith("/TF_SOC_POP_STRUCT_2026.xlsx")));
+  assert.ok(popAsset.distributions.every(d=>d.url!==popAsset.officialUrl));
+  const {curatedPeriod}=await import("./build-mcp-index.mjs");
+  assert.deepEqual(curatedPeriod({time:"reference date 2024-02-29"}),{start:"2024-02-29",end:"2024-02-29"});
+  assert.equal(curatedPeriod({time:"reference date 2025-02-29"}),null);
+  assert.deepEqual(curatedPeriod({time:"reference year 2026"}),{start:"2026-01-01",end:"2026-12-31"});
+  const popDir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pop-distributions-")),popBuilt=buildIndex([popAsset]);
+  try{
+    writeIndex(path.join(popDir,"mcp"),popBuilt,{records:1,ranges:popBuilt.ranges});
+    const detail=(await mcpCall(dirEnv(popDir))("get_dataset",{id:popAsset.id})).structuredContent;
+    assert.equal(detail.period.from,"2026-01-01");
+    assert.equal(detail.period.to,"2026-01-01");
+    assert.equal(detail.files.length,2);
+    assert.ok(detail.files.every(f=>f.access_kind==="download"||f.access_kind==="declared_download"));
+    assert.ok(detail.analysis.download.endsWith("/TF_SOC_POP_STRUCT_2026.zip")||detail.analysis.download.endsWith("/TF_SOC_POP_STRUCT_2026.xlsx"));
+    assert.equal(detail.preview_available,false);
+  }finally{fs.rmSync(popDir,{recursive:true,force:true})}
+
   const reports=curatedAssets.filter(a=>a.id.startsWith("curated:vmm-")&&a.dataKind==="publication");
   assert.equal(reports.filter(a=>a.topic==="water").length,5);
   assert.equal(reports.filter(a=>a.id.includes("financieel-jaarverslag")).length,3);
