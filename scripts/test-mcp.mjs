@@ -767,6 +767,12 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal((await query("FAVV restaurants in Zottegem")).favv_municipal_observation,undefined);
     assert.equal((await query("FAVV operators in Zottegem and Gent")).favv_municipal_observation,undefined);
     assert.equal((await query("FAVV operators in Zottegem 2026-12-07")).favv_municipal_observation.count,589);
+    const filtered=(await call("search_datasets",{query:"FAVV operators in Zottegem",topic:"energy"})).structuredContent;
+    assert.equal(filtered.favv_municipal_observation.status,"source_excluded");assert.deepEqual(filtered.results,[]);
+    assert.equal(Object.keys(municipal.municipalities).length,554);
+    assert.equal(Object.values(municipal.municipalities).reduce((n,v)=>n+(v[0]||0),0),municipal.coverage.operator_entity_resolution.unique_candidate_municipality);
+    assert.equal(Object.values(municipal.municipalities).reduce((n,v)=>n+(v[3]||0),0),municipal.coverage.smiley_entity_resolution.unique_candidate_municipality);
+    assert.equal(Object.values(municipal.municipalities).reduce((n,v)=>n+(v[4]||0),0),municipal.coverage.smiley_operator_geo_overlap.same_candidate_municipality);
     fs.rmSync(dir,{recursive:true,force:true});
   }
   // A named publisher is not a synonym for the entire energy domain.

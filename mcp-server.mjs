@@ -384,11 +384,15 @@ export async function searchDatasets(reader,args){
   ].filter(Boolean);
   // Narrow reviewed FAVV municipality counts: only explicitly supported
   // grains, dates, municipality names and catalogue records. No current totals.
-  const favvIntent=dataScope&&rawQuery.length<=200&&!args?.language&&!args?.open_licence_only&&!args?.topic&&!explicitYear&&!explicitConjunction?favvMunicipalIntent(q):null;
+  const favvIntent=dataScope&&rawQuery.length<=200&&!explicitConjunction?favvMunicipalIntent(q):null;
   if(favvIntent){
     const rec=await loadRecord(reader,favvIntent.dataset_id);
-    if(!rec.error&&!rec.quarantine&&!filterReasons(rec.d).length){
-      const e=await favvMunicipalObservation(reader,favvIntent);
+    const reasons=rec.error||rec.quarantine?["source record unavailable"]:filterReasons(rec.d);
+    if(reasons.length)return {query:q,scope,candidates_considered:1,match_status:"no_results",favv_municipal_observation:{status:"source_excluded",requested_place:favvIntent.place,measure:favvIntent.measure,reasons},results:[],note:TRUST_NOTE};
+    {
+      let e=await favvMunicipalObservation(reader,favvIntent);
+      const source=e.sources?.[favvIntent.dataset_id==="national:afsca-smiley"?"smiley":"operators"]?.url;
+      if(e.status==="verified_partial_snapshot_count"&&!(rec.x.files||[]).some(f=>f.u===source&&!f.fm&&!f.fu))e={status:"audited_distribution_not_in_catalogue",requested_place:favvIntent.place,measure:favvIntent.measure,note:"The audited edition is no longer a valid listed distribution; no count is returned through catalogue discovery."};
       const supported=e.status==="verified_partial_snapshot_count";
       return {query:q,scope,candidates_considered:1,match_status:supported?"reviewed_partial_snapshot_count":"no_results",favv_municipal_observation:e,
         results:supported?[{...summary(rec.d,year),match_basis:"reviewed_favv_municipal_snapshot",catalogue_not_observation_evidence:true}]:[],

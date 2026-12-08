@@ -1,9 +1,7 @@
 name: Validate FAVV municipal snapshot release
 on:
-  pull_request:
-    paths:
-      - 'scripts/promote-favv-municipalities.py'
-      - '.github/workflows/favv-municipal-release.yml'
+  # Historical, one-shot reproducibility check. The pinned Actions artifact
+  # expires on 22 December 2026; normal CI must not depend on it.
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +19,16 @@ jobs:
           run-id: 48174830423
           github-token: ${{ github.token }}
           path: .cache/favv-geography/input
-      - run: python3 scripts/promote-favv-municipalities.py .cache/favv-geography/input/report.json
+      - run: |
+          python3 scripts/promote-favv-municipalities.py .cache/favv-geography/input/report.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          actual=json.loads(Path(".cache/favv-geography/municipalities-2026-12-07.json").read_text())
+          published=json.loads(Path("public/relationships/favv-municipalities-2026-12-07.json").read_text())
+          if actual != published:
+              raise SystemExit("Published snapshot differs from the verified source artifact")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: favv-municipal-snapshot
