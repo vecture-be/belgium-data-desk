@@ -15,6 +15,48 @@ URL = PAGE.split("?")[0] + "/%24FILE/AN2024-1-NL23.xml"
 MAX_BYTES = 8 * 1024 * 1024
 
 
+def parse_reference(raw):
+    """Accept only the publisher's element-only internal DTD, without using it."""
+    import re
+    if b"\x00" in raw:
+        raise ValueError("Non-ASCII-compatible XML encoding not supported")
+    if b"<!ENTITY" in raw.upper():
+        raise ValueError("Entity declarations not accepted")
+    if b"<!DOCTYPE" in raw.upper():
+        declaration = re.search(br"<!DOCTYPE\s+List\s*\[\s*(.*?)\]\s*>", raw, re.S)
+        if not declaration:
+            raise ValueError("Unexpected DOCTYPE")
+        grammar = declaration.group(1)
+        # Only XML element content models; reject attributes, entities,
+        # parameter entities, external declarations and processing instructions.
+        grammar = re.sub(br"<!ELEMENT\s+[A-Za-z0-9_:-]+\s+(?:[A-Za-z0-9_:#(),|?*+\s-]+)>", b"", grammar)
+        if grammar.strip():
+            raise ValueError("DTD includes unsupported declarations")
+        raw = raw[:declaration.start()] + raw[declaration.end():]
+    if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
+        raise ValueError("DTD/entity declarations not accepted")
+    root = ET.fromstring(raw)
+    if root.tag != "List":
+        raise ValueError("Unexpected annex root")
+    return root
+
+
+def self_test():
+    assert parse_reference(b'<!DOCTYPE List [<!ELEMENT List (ann23*)><!ELEMENT ann23 (#PCDATA)>]><List><ann23>ok</ann23></List>')[0].text == "ok"
+    for payload in (
+        b'<!DOCTYPE List SYSTEM "https://example.test/evil"><List/>',
+        b'<!DOCTYPE List [<!ENTITY x SYSTEM "file:///etc/passwd">]><List>&x;</List>',
+        b'<!DOCTYPE List [<!ELEMENT List ANY><!ATTLIST List a CDATA "x">]><List/>',
+        b'<!DOCTYPE List [<!ELEMENT List ANY>%x;]><List/>',
+        b'<html/>',
+    ):
+        try:
+            parse_reference(payload)
+        except (ValueError, ET.ParseError):
+            continue
+        raise AssertionError("Unsafe or unsupported XML accepted")
+
+
 def load():
     with urlopen(Request(URL, headers={"Accept-Encoding": "identity",
                                       "User-Agent": "BelgiumDataDesk-annex23-audit/1.0"}), timeout=45) as response:
@@ -26,25 +68,8 @@ def load():
         length = response.headers.get("Content-Length")
         if not raw or len(raw) > MAX_BYTES or length and len(raw) != int(length):
             raise ValueError("Invalid or incomplete reference file")
-    # Refuse entity expansion/DTD before parsing. The reference is data only.
-    # Official annex XML may declare an external DTD. Do not resolve it;
-    # remove only a single plain SYSTEM/PUBLIC declaration, reject any
-    # internal subset, entity declaration, or HTML response.
-    import re
-    if b"<!DOCTYPE" in raw.upper():
-        declaration = re.search(br'<!DOCTYPE\s+[^>]+>', raw, re.I)
-        print("RSZ_DTD_DECLARATION=" + repr(declaration.group(0)[:300] if declaration else b"unrecognized"))
-        if not declaration or not re.fullmatch(br'<!DOCTYPE\s+[A-Za-z0-9_:.-]+\s+(?:SYSTEM\s+["\'][^"\'<>]+["\']|PUBLIC\s+["\'][^"\'<>]+["\']\s+["\'][^"\'<>]+["\'])\s*>', declaration.group(0), re.I):
-            raise ValueError("Nontrivial or HTML DTD not accepted")
-        if b"<!ENTITY" in raw.upper():
-            raise ValueError("Entity declarations not accepted")
-        original = raw
-        raw = raw[:declaration.start()] + raw[declaration.end():]
-    else:
-        original = raw
-    if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
-        raise ValueError("DTD/entity declarations not accepted")
-    root = ET.fromstring(raw)
+    original = raw
+    root = parse_reference(raw)
     if root.tag.lower().endswith("html"):
         raise ValueError("Annex returned HTML")
     return root, {"source_url": URL, "source_page": PAGE, "bytes": len(original),
@@ -52,6 +77,7 @@ def load():
 
 
 def main():
+    self_test()
     root, proof = load()
     schemas = Counter()
     samples = {}
