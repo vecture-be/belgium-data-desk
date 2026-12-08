@@ -477,6 +477,7 @@ const g=(await rpc("tools/call",{name:"get_dataset",arguments:{id:"national:1"}}
 assert.equal(g.files[0].access_kind,"download");assert.equal(g.analysis.download_kind,"download");
 assert.equal(g.publisher,"Statbel");assert.equal(g.source_links.publisher_landing_page,g.landing_page);assert.equal(g.source_links.catalogue_record,g.web_url);assert.equal(g.hand_reviewed,false);assert.equal(g.link_check.files_ok,1);assert.deepEqual(g.columns,["nis","pop"]);assert.equal(g.files[0].url,"https://statbel.example/pop.csv");assert.equal(g.preview_available,false);
 assert.equal(g.update_cycle,"not declared by the publisher");assert.deepEqual(g.not_declared_by_publisher.fields,["update cycle","contact","update date","period covered"]);assert.match(g.not_declared_by_publisher.note,/not faults in this tool/);assert.equal(g.licence.label,"CC BY");assert.equal(g.analysis.download,"https://statbel.example/pop.csv");assert.deepEqual(g.analysis.hosts_to_allow,["statbel.example"]);assert.equal(g.field_notes.columns,undefined);assert.equal(g.field_notes.link_check,undefined);
+assert.equal(g.column_evidence.basis,"catalogue_declared");assert.match(g.trust.checked_by_this_service.join(" "),/positive format-match counts are not recorded/);assert.doesNotMatch(g.trust.checked_by_this_service.join(" "),/bytes matched the declared format/);
 assert.equal((await rpc("tools/call",{name:"get_dataset",arguments:{id:"nope"}})).body.result.isError,true);
 // a query word no record matches is named instead of silently dropped
 const sb=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"bevolking batterijen"}})).body.result.structuredContent;
@@ -1469,6 +1470,9 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(historical.card.coverage.time,null);
   assert.match(historical.analysis.whole_file,/not been revalidated/);
   assert.doesNotMatch(historical.trust.checked_by_this_service.join(" "),/Whole file read on/);
+  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":{...cached,file:{...cached.file,url:"https://statbel.example/removed.csv"}}}));
+  const orphan=(await mcpCall(dirEnv(vdir))("get_dataset",{id:"national:pv"})).structuredContent;
+  assert.equal(orphan.card,undefined);assert.equal(orphan.data_profile,undefined);assert.doesNotMatch(orphan.trust.checked_by_this_service.join(" "),/Whole file read on/);
   fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
   const monthlyCsv="peildatum;value\n2026-11;1\n2026-11;2\n";
   const updated=(await mcpCall(dirEnv(vdir),{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(monthlyCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
