@@ -118,3 +118,52 @@ export function expandWord(word,concepts=CONCEPTS){
   if(["solar","solaire","zonne"].includes(t))for(const m of ["photovoltaic","photovoltaics","photovoltaique","fotovoltaisch","zonnepaneel","zonnepanelen","zonnestroom","pv"])out.add(m);
   return[...out].slice(0,24);
 }
+
+
+// Reviewed multilingual compound concepts. Index full phrases, not their component
+// words: food safety must not match bicycle safety, nor slaughter match gender.
+// Publisher aliases are evidence about the publisher field, never about a
+// third-party description mentioning that institution.
+const FASFC_NAMES=["fasfc","favv","afsca","favv fasfc","favv afsca","afsca favv",
+ "federal agency for the safety of the food chain",
+ "federaal agentschap voor de veiligheid van de voedselketen",
+ "agence federale pour la securite de la chaine alimentaire",
+ "foderalagentur fur die sicherheit der nahrungsmittelkette","fasnk"];
+const REVIEWED_CONCEPTS=[
+ {term:"fasfc",key:"~publisherfasfc",aliases:FASFC_NAMES,publishers:FASFC_NAMES,publisherOnly:true},
+ {term:"voedselveiligheid",key:"~foodsafety",aliases:["voedselveiligheid","food safety","securite alimentaire","lebensmittelsicherheit","veiligheid van de voedselketen","securite de la chaine alimentaire"],publishers:FASFC_NAMES},
+ {term:"slachtstatistieken",key:"~animalslaughter",aliases:["slachtstatistieken","slachtstatistiek","slaughter statistics","animal slaughtering","animal slaughter","slaughtered animals","geslachte dieren","statistiques d abattage","abattages d animaux","animaux abattus","schlachtstatistik","schlachtstatistiken","geschlachtete tiere"]},
+ {term:"autocontrole",key:"~foodselfchecking",aliases:["autocontrole","autocontrol","self checking system","self checking systems","self checking certification","systeme d autocontrole","zelfcontrolesysteem","eigenkontrollsystem"]},
+ {term:"operatorregistraties",key:"~foodoperatorregistration",aliases:["operator registrations","operator registration","food business registration","food chain operators","geregistreerde operatoren","registratie van operatoren","enregistrement des operateurs","operateurs enregistres","registrierte lebensmittelbetriebe"],evidence:["registered with the fasfc","geregistreerd bij het favv","enregistres aupres de l afsca"]},
+ {term:"hygieneinspecties",key:"~foodhygieneinspection",aliases:["food hygiene inspections","food hygiene inspection","food safety inspections","food safety inspection","voedselhygiene inspecties","voedselveiligheidsinspecties","controles d hygiene alimentaire","lebensmittelhygienekontrollen"]},
+ {term:"drinkwaterkwaliteit",key:"~drinkingwaterquality",aliases:["drinking water quality","quality of drinking water","quality of water intended for human consumption","drinkwaterkwaliteit","kwaliteit van drinkwater","qualite de l eau potable","qualite des eaux destinees a la consommation humaine","trinkwasserqualitat"]}
+];
+const phraseText=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
+const phrasePattern=xs=>new RegExp("\\b(?:"+[...new Set(xs)].sort((a,b)=>b.length-a.length).join("|")+")\\b","g");
+const QUERY_ALIASES=new Map(REVIEWED_CONCEPTS.flatMap(r=>[...r.aliases,r.term].map(a=>[a,r.term])));
+const QUERY_PATTERN=phrasePattern([...QUERY_ALIASES.keys()]);
+export const FASFC_TITLE_MENTION_KEY="~fasfctitlemention";
+const hasPhrase=(text,phrases)=>phrases.some(p=>(" "+text+" ").includes(" "+p+" "));
+export const reviewedConceptKey=t=>REVIEWED_CONCEPTS.find(r=>r.term===t)?.key||null;
+export function reviewedSearchQuery(query){
+  const q=phraseText(query);
+  // Whole-query translations of unambiguous German concepts retain the existing
+  // authoritative-source logic, without translating arbitrary qualifiers.
+  const translations={"bevolkerung nach gemeinde":"population by municipality","bevolkerung pro gemeinde":"population by municipality","zugpunktlichkeit":"train punctuality","luftqualitat":"luchtkwaliteit"};
+  if(Object.hasOwn(translations,q))return translations[q];
+  // Longest phrase wins across the entire registry, not merely within a rule.
+  // In particular, food safety inspections is not a broad food safety query.
+  const out=q.replace(QUERY_PATTERN,phrase=>QUERY_ALIASES.get(phrase));
+  return out!==q?out:query;
+}
+export function reviewedConceptKeys({title="",description="",publisher=""}={}){
+  const t=phraseText(title),d=phraseText(description),p=phraseText(publisher),keys=[];
+  for(const r of REVIEWED_CONCEPTS){
+    const publisherMatch=!!r.publishers?.includes(p);
+    if(publisherMatch||!r.publisherOnly&&(hasPhrase(t,[...r.aliases,r.term,...(r.evidence||[])])||hasPhrase(d,[...r.aliases,r.term,...(r.evidence||[])])))keys.push(r.key);
+  }
+  // Qualified queries may target an exact title published by a different
+  // institution; an unqualified publisher alias still requires publisher identity.
+  if(hasPhrase(t,FASFC_NAMES))keys.push(FASFC_TITLE_MENTION_KEY);
+  return keys;
+}

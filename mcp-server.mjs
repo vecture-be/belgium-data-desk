@@ -2,7 +2,7 @@
 // Stateless Streamable-HTTP JSON-RPC. It answers only from pre-built static shards (public/mcp/**), never fetches a user-supplied URL,
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
-import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence } from "./public/dataset-synonyms-v1.mjs";
+import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
@@ -43,7 +43,7 @@ export function normalizeSearchIntent(q){
   // Translate only the explicit photovoltaic compounds; generic solar radiation,
   // solar thermal energy and generic advertising panels remain distinct.
   const pv=folded.replace(/\bsolar[ -]+panels?\b|\bpanneaux?\s+photovoltaiques?\b|\bfotovoltaische?\s+panelen?\b/g,"photovoltaic");
-  return pv!==folded?pv:s;
+  return reviewedSearchQuery(pv!==folded?pv:s);
 }
 // A search whose words ask for figures or conditions, not files, is pointed at the live tool that answers it. The words come from
 // each tool's `routing` in tools/; a query word may match only one tool (scripts/test-tools.mjs checks that).
@@ -262,7 +262,7 @@ function collapseCollections(scored,year=null){
   for(const x of scored){
     const sid=x.d.sid,key=sid&&(/^(same|copy):/.test(sid)?sid+"|"+JSON.stringify(x.d.y||null)+"|"+(x.d.yb||""):sid);
     if(key&&seen.has(key)){const first=seen.get(key);first.more_in_collection=(first.more_in_collection||0)+1;continue}
-    const s={...summary(x.d,year),...(x.partial?{matches_only:x.partial}:{})};if(key)seen.set(key,s);out.push(s);
+    const s={...summary(x.d,year),...(x.partial?{matches_only:x.partial}:{}),...(x.concepts?.length?{reviewed_concept_matches:x.concepts,match_basis:x.exactTitle?"exact_title":"reviewed_catalogue_concept",catalogue_not_observation_evidence:true}:{})};if(key)seen.set(key,s);out.push(s);
   }
   return out;
 }
@@ -582,11 +582,12 @@ export async function searchDatasets(reader,args){
   // Each query word stands for a concept: its Dutch/French/English equivalents are alternatives (OR); different words still all have to match.
   // The word budget per concept shrinks as the query grows so a request stays inside MAX_ASSET_READS.
   const perGroup=Math.max(4,Math.min(MAX_GROUP_WORDS,Math.floor(18/tokens.length)));
-  const groups=tokens.map(t=>isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
+  const groups=tokens.map(t=>reviewedConceptKey(t)?[reviewedConceptKey(t),...(t==="fasfc"&&tokens.length>1?[FASFC_TITLE_MENTION_KEY]:[])]:isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
   const photovoltaicConcepts=tokens.map((t,i)=>isPhotovoltaicTerm(t)?i:-1).filter(i=>i>=0);
   const pvQualifierConcepts=photovoltaicConcepts.length?tokens.map((t,i)=>/^(?:recycling|recyclage|waste|afval|dechets|subsidy|subsidies|subsidie|subsides|premie|premies|prime|primes|financing|financement|financiering|cost|costs|kosten|price|prices|prix|tariff|tariffs|tarif|tarifs|tarieven)$/.test(t)?i:-1).filter(i=>i>=0):[];
   const incomeQualifierConcepts=unsupportedIncomeMeasure?tokens.map((t,i)=>/^(?:median|mediane|mediaan|disposable|beschikbaar|beschikbare|disponible|gross|bruto|brut|salary|salaries|salaire|salaires|wage|wages|loon|lonen)$/.test(t)?i:-1).filter(i=>i>=0):[];
-  const requiredSubjectConcepts=[...photovoltaicConcepts,...pvQualifierConcepts,...incomeQualifierConcepts];
+  const reviewedSubjects=tokens.map((t,i)=>reviewedConceptKey(t)?i:-1).filter(i=>i>=0);
+  const requiredSubjectConcepts=[...photovoltaicConcepts,...pvQualifierConcepts,...incomeQualifierConcepts,...reviewedSubjects];
   const shards=new Map();
   const postingsOf=words=>Promise.all(words.map(w=>postings(reader,w,shards)));
   // Per concept: records containing the user's own word, and records that only contain a translation or related word.
@@ -604,7 +605,7 @@ export async function searchDatasets(reader,args){
     (!args?.open_licence_only||!Array.isArray(facets.ol)||facets.ol[idx]===1));
   const complete=()=>{const c=new Map();groups.forEach((g,i)=>{for(const x of new Set([...own[i],...related[i]]))if(inRange(x)&&passes(x))c.set(x,(c.get(x)||0)+1)});return[...c.values()].filter(n=>n===tokens.length).length};
   // With few complete matches, relax each word to its 6-letter prefix so inflected or compound words still find records.
-  if(complete()<limit)await Promise.all(tokens.map(async(t,i)=>{const pk=isPhotovoltaicTerm(t)?null:prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
+  if(complete()<limit)await Promise.all(tokens.map(async(t,i)=>{const pk=isPhotovoltaicTerm(t)||reviewedConceptKey(t)?null:prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
   // A rare concept ("air") says more about what the user wants than a common one ("quality"): weight each concept by inverse document
   // frequency, capped so one very rare word cannot outweigh the rest. A record with the user's own word beats one that only has a
   // translation or a broader related word. Matching every concept comes first: "panels" alone (a lab-assay record) must not beat "solar panels".
@@ -626,7 +627,7 @@ export async function searchDatasets(reader,args){
     return docChunks.get(chunk)[idx%DOC_CHUNK];
   };
   // For a common need (population, enterprise register, air quality...) the hand-reviewed authoritative source goes first, with the reason.
-  const authority=!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200})),propertyPriceIntent:municipalPropertyPriceIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
+  const authority=!reviewedSubjects.length&&!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200})),propertyPriceIntent:municipalPropertyPriceIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
   const localPvAuthority=authority?.need.startsWith("municipal photovoltaic");
   const walloonPvAuthority=localPvAuthority&&authority.need.includes("Wallonia");
   // National production/forecast series are a different measure and grain
@@ -656,15 +657,17 @@ export async function searchDatasets(reader,args){
     if(!keep(d)||pinnedIds.has(d.id))continue;
     const title=new Set(tokenize(d.t,{cap:30})),pub=new Set(tokenize(d.p,{cap:6}));
     // A concept named in the title counts far more than one that only appears in the description.
-    const inTitle=i=>title.has(tokens[i])||(isPhotovoltaicTerm(tokens[i])?[...title].some(w=>photovoltaicEvidence(w,d.tp)):tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
+    const titleConcepts=reviewedConceptKeys({title:d.t}),publisherConcepts=reviewedConceptKeys({publisher:d.p});
+    const inTitle=i=>reviewedConceptKey(tokens[i])?groups[i].some(k=>titleConcepts.includes(k)):title.has(tokens[i])||(isPhotovoltaicTerm(tokens[i])?[...title].some(w=>photovoltaicEvidence(w,d.tp)):tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
     const match=groups.reduce((s,g,i)=>s+(own[i].has(idx)?1:related[i].has(idx)?RELATED_WEIGHT:0)*weights[i]*(inTitle(i)?TITLE_FACTOR:BODY_FACTOR),0);
-    const pubHits=tokens.filter(t=>pub.has(t)).length;
+    const pubHits=tokens.filter(t=>pub.has(t)||publisherConcepts.includes(reviewedConceptKey(t))).length;
     // Unless the user names the place, a city or province publication is a worse answer than national or regional coverage of the same subject.
     const local=!pubHits&&LOCAL_PUBLISHER.test(d.p)?LOCAL_PENALTY:0;
     const coveredWords=tokens.filter((t,i)=>own[i].has(idx)||related[i].has(idx));
     if(vmmReport&&!tokens.every(t=>coveredWords.includes(t)))continue;
     const exactTitle=titleIdentity(d.t)===titleIdentity(q);
-    scored.push({d,idx,exactTitle,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
+    const concepts=reviewedSubjects.map(i=>({concept:tokens[i],evidence:publisherConcepts.includes(reviewedConceptKey(tokens[i]))?"publisher_identity_or_domain":groups[i].some(k=>titleConcepts.includes(k))?"title_phrase":"indexed_metadata_phrase"}));
+    scored.push({d,idx,exactTitle,concepts,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
   }
   // Coverage is a primary ranking criterion, not merely a score bonus.
   // A strong title hit or rare word cannot outrank a complete lexical match
@@ -704,7 +707,7 @@ export async function searchDatasets(reader,args){
   const densityIntent=populationDensityIntent(tokenize(intentQuery,{cap:40}));
   const exactLocalRate=results[0]&&titleIdentity(results[0].title)===normalizedTitle?
     AUTHORITIES.find(a=>a.need==="localised municipal unemployment rates"&&a.ids.includes(results[0].id)):null;
-  const suppressRelated=!dataScope||explicitConjunction||vmmReport||authority?.suppressRelatedTool||densityIntent||!!vatIntent||!!exactLocalRate;
+  const suppressRelated=reviewedSubjects.length>0||!dataScope||explicitConjunction||vmmReport||authority?.suppressRelatedTool||densityIntent||!!vatIntent||!!exactLocalRate;
   // Keyword routing is only discovery. The latest-only tools must not
   // receive historical periods or unsupported geographic/measure qualifiers.
   const liveQuery=foldedIntent.trim().replace(/[?.!]$/,"").trim().replace(/\s+/g," ");
@@ -785,9 +788,10 @@ export async function searchDatasets(reader,args){
   const exactShown=results.some(r=>titleIdentity(r.title)===normalizedTitle);
   const completeLexical=results.some(r=>!r.matches_only&&!r.authoritative_source&&r.match_basis!=="authoritative_component");
   const matchStatus=!results.length?"no_results":rawQuery.length>200||unranked.length?"query_not_fully_ranked":exactShown?"exact_title":
-    pinned.length?(primaryAuthorityUncertain?"authoritative_topic_partial":"authoritative_topic_match"):completeLexical?"all_ranked_terms_matched":"partial_matches_only";
+    pinned.length?(primaryAuthorityUncertain?"authoritative_topic_partial":"authoritative_topic_match"):completeLexical?(reviewedSubjects.length?"reviewed_concepts_matched":"all_ranked_terms_matched"):"partial_matches_only";
   const publicationIntent=annualReportIntent;
   return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,
+    ...(reviewedSubjects.length?{concept_note:"Reviewed multilingual phrase and publisher matches are catalogue discovery evidence. Publisher-domain matches identify relevant sources, not proof of specific measures, inspections or observations. Other query qualifiers must be verified separately."}:{}),
     ...(vmmReport?{publisher_constraint:{publisher:"Flanders Environment Agency",publisher_alias:"Vlaamse Milieumaatschappij (VMM)",note:"Only matching publication records by this publisher are returned. This is not a complete list of all VMM publications."}}:{}),
     ...(explicitConjunction?{conjunction_note:"Every ranked term must occur in the same catalogue record. This does not establish a joined dataset or a shared observation grain; search each subject separately if needed."}:{}),
     ...(scope==="datasets"&&publicationIntent?{scope_suggestion:{scope:"publications",why:"The query asks for annual reports. Dataset scope excludes standalone publications such as PDFs; use publications or all to include them. The current results still honour your selected scope."}}:{}),

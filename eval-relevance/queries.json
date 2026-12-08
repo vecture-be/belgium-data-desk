@@ -831,5 +831,60 @@
     "expect": "ORES",
     "best": "ORES",
     "required_top1": "ORES"
+  },
+  {
+    "q": "FAVV",
+    "expect": "FASFC|operators|Smiley",
+    "best": "FASFC activity codes|List of operators|Smiley List"
+  },
+  {
+    "q": "AFSCA",
+    "expect": "FASFC|operators|Smiley",
+    "best": "FASFC activity codes|List of operators|Smiley List"
+  },
+  {
+    "q": "FASFC",
+    "expect": "FASFC|operators|Smiley",
+    "best": "FASFC activity codes|List of operators|Smiley List"
+  },
+  {
+    "q": "sécurité alimentaire",
+    "expect": "FASFC|operators|Smiley",
+    "best": "FASFC activity codes|List of operators|Smiley List"
+  },
+  {
+    "q": "voedselveiligheid",
+    "expect": "FASFC|operators|Smiley",
+    "best": "FASFC activity codes|List of operators|Smiley List"
+  },
+  {
+    "q": "Lebensmittelsicherheit",
+    "expect": "FASFC|operators|Smiley",
+    "best": "FASFC activity codes|List of operators|Smiley List"
+  },
+  {
+    "q": "Schlachtstatistik",
+    "expect": "slaughter|slacht|abattage",
+    "required_id": "national:ed315a87c2ed277089c00e73fc64597606d4c855"
+  },
+  {
+    "q": "autocontrole",
+    "expect": "Smiley",
+    "required_id": "national:afsca-smiley"
+  },
+  {
+    "q": "Zugpünktlichkeit",
+    "expect": "punctual|stipt|ponctual",
+    "best": "punctual|stipt|ponctual"
+  },
+  {
+    "q": "Bevölkerung nach Gemeinde",
+    "expect": "population|bevolking|inwoners",
+    "required_id": "curated:statbel-pop-residence-2026"
+  },
+  {
+    "q": "Luftqualität",
+    "expect": "luchtkwaliteit|air quality|lucht",
+    "best": "IRCEL|CELINE|measur|meetnet|meting|ozon|PM10|PM2|fijn stof"
   }
 ]
