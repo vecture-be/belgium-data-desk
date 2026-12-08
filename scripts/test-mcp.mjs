@@ -1502,6 +1502,19 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":legacy}));
   assert.match((await boundedWithCard()).structuredContent.analysis.whole_file,/not been revalidated/);
   fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
+  // Whole-file evidence can exceed the relay limit even when a bounded preview works.
+  const largeCard={...cached,file:{...cached.file,total_bytes:70686203,bytes_read:70686203}};
+  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":largeCard}));
+  const largeMetadata=(await mcpCall(dirEnv(vdir))("get_dataset",{id:"national:pv"})).structuredContent;
+  assert.equal(largeMetadata.preview_available,true);
+  assert.equal(largeMetadata.analysis.download_via_relay,undefined);
+  assert.equal(largeMetadata.analysis.web_sql,undefined);
+  assert.match(largeMetadata.analysis.duckdb,/statbel\.example\/gem\.csv/);
+  assert.match(largeMetadata.analysis.relay_note,/8 MiB/);
+  const largePreview=(await boundedWithCard()).structuredContent;
+  assert.equal(largePreview.analysis.download_via_relay,undefined);
+  assert.equal(largePreview.analysis.web_sql,undefined);
+  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
   const monthlyCsv="peildatum;value\n2026-11;1\n2026-11;2\n";
   const updated=(await mcpCall(dirEnv(vdir),{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(monthlyCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
   assert.equal(updated.whole_file_read,true);
