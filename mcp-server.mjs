@@ -317,7 +317,7 @@ export function bankruptcyCountIntent(query){
 }
 export async function searchDatasets(reader,args){
   const rawQuery=String(args?.query||""),q=rawQuery.slice(0,200),scope=["datasets","maps","publications","research","metadata","all"].includes(args?.scope)?args.scope:"datasets";
-  const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(q),tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
+  const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(q);let tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
   const dataScope=scope==="datasets"||scope==="all";
   const topics=["geology","water","energy","transport","health","population","economy","environment","agriculture","education","government","places","other"];
   if(args?.topic!=null&&!topics.includes(args.topic))return{error:"topic must be one of: "+topics.join(", ")+"."};
@@ -335,7 +335,7 @@ export async function searchDatasets(reader,args){
   const datedPopulation=dataScope&&rawQuery.length<=200&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="population")&&!populationDensityIntent(tokenize(intentQuery,{cap:40}))?
     /^\s*(?:population|bevolking|inwoners|habitants|inhabitants|residents)(?:\s+(?:of|in|van|de|du|des))?\s+(.+?)(?:\s+(?:(?:in|en)\s+)?((?:18|19|20)\d{2}))?\s*[?.!]*\s*$/i.exec(populationQuery):null;
   const populationYear=datedPopulation?(datedPopulation[2]?Number(datedPopulation[2]):explicitYear):null;
-  const populationIntent=populationYear&&!/^(?:by municipality|per gemeente|par commune|by region|per regio|par region|by province|per provincie|par province|belgium by municipality)$/i.test(datedPopulation[1])?{place:datedPopulation[1],year:populationYear}:null;
+  const populationIntent=populationYear&&!/^(?:by|per|par|naar)\b|\b(?:grid|raster|sector|dataset|projection|forecast|density|statistical|statistiek|statistique)\b/i.test(datedPopulation[1])?{place:datedPopulation[1],year:populationYear}:null;
   // Reserve these at most two snapshot asset reads before lexical search.
   const populationEvidence=populationIntent?await reviewedPopulationObservation(reader,populationIntent.place,populationYear):null;
   if(populationEvidence?.place&&explicitYear&&populationYear!==explicitYear)return{error:"Population reference year in the query conflicts with covers_year."};
@@ -343,11 +343,17 @@ export async function searchDatasets(reader,args){
   // results. Do not rank a known different edition above historical candidates.
   if(populationEvidence?.place)year=populationYear;
   const foldedIntent=norm(intentQuery);
+  const annualReportIntent=/\b(?:annual reports?|yearly reports?|jaarverslagen?|rapport[s]? annuel[s]?|rapport[s]? annuelles?)\b/.test(foldedIntent);
+  const vmmReport=annualReportIntent&&/\b(?:vmm|vlaamse milieumaatschappij)\b/.test(foldedIntent);
+  const explicitConjunction=/\s+AND\s+/.test(q);
+  const reportQuery=vmmReport?foldedIntent.replace(/\bvlaamse milieumaatschappij\b/g,"vmm"):intentQuery;
+  if(vmmReport)tokens=tokenize(reportQuery,{cap:MAX_QUERY_TOKENS});
+  if(explicitConjunction&&tokenize(intentQuery,{cap:200}).length>MAX_QUERY_TOKENS)return{query:q,scope,match_status:"query_not_fully_ranked",results:[],reviewed_query_note:"An explicit AND query exceeds the bounded search term budget. Search each subject separately; no joined coverage is established.",note:TRUST_NOTE};
   const unsupportedIncomeMeasure=/\b(?:median|mediane|mediaan|medianeinkommen|disposable|beschikbaar|beschikbare|disponible|gross|bruto|brut|salary|salaries|salaire|salaires|wage|wages|loon|lonen)\b/.test(foldedIntent)&&/\b(?:income|incomes|inkomen|inkomens|revenu|revenus|salary|salaries|salaire|salaires|wage|wages|loon|lonen)\b/.test(foldedIntent);
   const fiscalMatch=dataScope&&rawQuery.length<=200&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="economy")&&!unsupportedIncomeMeasure?
     /^\s*(fiscal income|fiscal statistics on income|fiscaal inkomen|revenu fiscal|average (?:net )?taxable income per inhabitant|average (?:net )?taxable income per declaration|gemiddeld netto belastbaar inkomen per inwoner|gemiddeld netto belastbaar inkomen per aangifte|revenu moyen net imposable par habitant|revenu moyen net imposable par declaration)(?:\s+(?:of|in|van|de|du|des))?\s+(.+?)(?:\s+(?:(?:in|en)\s+)?((?:18|19|20)\d{2}))?\s*[?.!]*\s*$/i.exec(foldedIntent):null;
   const fiscalYear=fiscalMatch?(fiscalMatch[3]?Number(fiscalMatch[3]):explicitYear):null;
-  const fiscalIntent=fiscalMatch&&!/^(?:by municipality|per gemeente|par commune|by region|per regio|par region|by province|per provincie|par province)$/.test(fiscalMatch[2])?{place:fiscalMatch[2],year:fiscalYear,measure:/inhabitant|inwoner|habitant/.test(fiscalMatch[1])?"average_net_taxable_income_per_inhabitant":/declaration|aangifte/.test(fiscalMatch[1])?"average_net_taxable_income_per_declaration":"fiscal_income"}:null;
+  const fiscalIntent=fiscalMatch&&!/^(?:by|per|par|naar)\b|\b(?:sector|dataset|statistical|statistiek|statistique)\b/.test(fiscalMatch[2])?{place:fiscalMatch[2],year:fiscalYear,measure:/inhabitant|inwoner|habitant/.test(fiscalMatch[1])?"average_net_taxable_income_per_inhabitant":/declaration|aangifte/.test(fiscalMatch[1])?"average_net_taxable_income_per_declaration":"fiscal_income"}:null;
   const fiscalEvidence=fiscalIntent?await reviewedStatisticalObservation(reader,fiscalIntent.place,fiscalYear,fiscalIntent.measure):null;
   if(fiscalEvidence?.place&&explicitYear&&fiscalYear!=null&&fiscalYear!==explicitYear)return{error:"Fiscal income reference year in the query conflicts with covers_year."};
   if(fiscalEvidence?.place&&fiscalYear!=null)year=fiscalYear;
@@ -357,7 +363,7 @@ export async function searchDatasets(reader,args){
     /^\s*(?:median (apartment|apartments|house|houses|detached houses|terraced and semi-detached houses)(?: sale)? price|median (?:sale )?price of (apartment|apartments|house|houses|detached houses|terraced and semi-detached houses)|mediane verkoopprijs (?:van )?(appartementen|woningen|huizen)|prix de vente median (?:des? )?(appartements|maisons))(?:\s+(?:of|in|van|de|du|des))?\s+(.+?)(?:\s+(?:(?:in|en)\s+)?((?:18|19|20)\d{2}))?\s*[?.!]*\s*$/i.exec(foldedIntent):null;
   const propertyYear=propertyMatch?(propertyMatch[6]?Number(propertyMatch[6]):explicitYear):null;
   const propertyKind=propertyMatch?.slice(1,5).find(Boolean);
-  const propertyIntent=propertyMatch&&!/^(?:by municipality|per gemeente|par commune|by region|per regio|par region|by province|per provincie|par province)$/.test(propertyMatch[5])?{place:propertyMatch[5],year:propertyYear,type:/apartment|appartement/.test(propertyKind)?"apartment":propertyKind==="detached houses"?"h4":propertyKind==="terraced and semi-detached houses"?"h23":"house"}:null;
+  const propertyIntent=propertyMatch&&!/^(?:by|per|par|naar)\b|\b(?:sector|dataset|statistical|statistiek|statistique)\b/.test(propertyMatch[5])?{place:propertyMatch[5],year:propertyYear,type:/apartment|appartement/.test(propertyKind)?"apartment":propertyKind==="detached houses"?"h4":propertyKind==="terraced and semi-detached houses"?"h23":"house"}:null;
   const propertyEvidence=propertyIntent?await reviewedPropertyObservation(reader,propertyIntent.place,propertyIntent.type,propertyYear):null;
   if(propertyEvidence?.place&&explicitYear&&propertyYear!=null&&propertyYear!==explicitYear)return{error:"Property sale reference year in the query conflicts with covers_year."};
   if(propertyEvidence?.place&&propertyYear!=null)year=propertyYear;
@@ -382,7 +388,7 @@ export async function searchDatasets(reader,args){
   }
   // Reviewed municipal stock discovery: return only source components with
   // known scope. This is not a national harmonised observation or a forecast.
-  const localPv=dataScope&&rawQuery.length<=200?municipalPvIntent(tokenize(intentQuery,{cap:200})):null;
+  const localPv=dataScope&&!explicitConjunction&&rawQuery.length<=200?municipalPvIntent(tokenize(intentQuery,{cap:200})):null;
   if(localPv){
     if(localPv.year&&explicitYear&&localPv.year!==explicitYear)return{error:"PV reference year in the query conflicts with covers_year."};
     year=explicitYear??localPv.year;
@@ -426,7 +432,7 @@ export async function searchDatasets(reader,args){
     selection:{requested_place:propertyIntent.place,requested_year:propertyYear,requested_type:propertyIntent.type},
     route:{name:"real_estate_prices",why:"The requested annual median resale price is supported by the reviewed Statbel snapshot.",places:[propertyIntent.place],year:propertyEvidence.year,type:propertyIntent.type,verified_observation:propertyEvidence}
   }:null;
-  if(exactFact){
+  if(exactFact&&!explicitConjunction){
     const evidence=exactFact.evidence,verified=evidence.status==="verified_snapshot_observation",results=[];
     // The latest reviewed year is also a coverage constraint, even if the user did not type it.
     if(verified&&year==null)year=exactFact.route.income_year??exactFact.route.year??null;
@@ -570,7 +576,7 @@ export async function searchDatasets(reader,args){
   // Candidates: most concepts covered, then highest weighted match, then catalogue rank (a smaller index is a better-evidenced record).
   // Period and language filters apply to every candidate (one small facet file), not just to the few documents read below.
 
-  const candidates=[...counts].filter(([idx])=>passes(idx)&&requiredSubjectConcepts.every(i=>own[i].has(idx)||related[i].has(idx))).sort((x,y)=>covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
+  const candidates=[...counts].filter(([idx])=>passes(idx)&&(!explicitConjunction||covered.get(idx)===tokens.length)&&requiredSubjectConcepts.every(i=>own[i].has(idx)||related[i].has(idx))).sort((x,y)=>covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
   const docChunks=new Map(),scored=[];let skipped=0;
   const docAt=async idx=>{
     const chunk=Math.floor(idx/DOC_CHUNK);
@@ -578,13 +584,13 @@ export async function searchDatasets(reader,args){
     return docChunks.get(chunk)[idx%DOC_CHUNK];
   };
   // For a common need (population, enterprise register, air quality...) the hand-reviewed authoritative source goes first, with the reason.
-  const authority=(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
+  const authority=!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
   const localPvAuthority=authority?.need.startsWith("municipal photovoltaic");
   const walloonPvAuthority=localPvAuthority&&authority.need.includes("Wallonia");
   // National production/forecast series are a different measure and grain
   // from registered local installation stock. Do not rank them as fallback
   // sources for this narrowly reviewed local intent.
-  const keep=d=>d&&filterReasons(d).length===0&&!(localPvAuthority&&/^Elia\b/i.test(d.p)&&/forecast|estimation|voorspell|prevision/i.test(d.t))&&!(walloonPvAuthority&&/^Fluvius\b/i.test(d.p));
+  const keep=d=>d&&filterReasons(d).length===0&&(!vmmReport||(d.k==="publication"&&/^(?:vlaamse milieumaatschappij|vmm)(?:\b|$)/.test(norm(d.p))))&&!(localPvAuthority&&/^Elia\b/i.test(d.p)&&/forecast|estimation|voorspell|prevision/i.test(d.t))&&!(walloonPvAuthority&&/^Fluvius\b/i.test(d.p));
   const pinned=[],excluded=[];
   if(authority)for(const id of authority.ids){
     const idx=manifest.pins?.[id];if(idx===undefined)continue;
@@ -613,6 +619,7 @@ export async function searchDatasets(reader,args){
     // Unless the user names the place, a city or province publication is a worse answer than national or regional coverage of the same subject.
     const local=!pubHits&&LOCAL_PUBLISHER.test(d.p)?LOCAL_PENALTY:0;
     const coveredWords=tokens.filter((t,i)=>own[i].has(idx)||related[i].has(idx));
+    if(vmmReport&&!tokens.every(t=>coveredWords.includes(t)))continue;
     const exactTitle=titleIdentity(d.t)===titleIdentity(q);
     scored.push({d,idx,exactTitle,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
   }
@@ -627,6 +634,19 @@ export async function searchDatasets(reader,args){
   const normalizedTitle=titleIdentity(q);
   const exactPinned=pinned.some(d=>titleIdentity(d.t)===normalizedTitle);
   const exactRecord=scored.some(s=>s.exactTitle);
+  const failedFact=!exactRecord&&!exactPinned&&!explicitConjunction?[
+    {intent:populationIntent,evidence:populationEvidence,field:"population_observation",selection:populationIntent&&{requested_place:populationIntent.place,requested_year:populationYear}},
+    {intent:fiscalIntent,evidence:fiscalEvidence,field:"income_observation",selection:fiscalIntent&&{requested_place:fiscalIntent.place,requested_year:fiscalYear,requested_measure:fiscalIntent.measure}},
+    {intent:propertyIntent,evidence:propertyEvidence,field:"property_observation",selection:propertyIntent&&{requested_place:propertyIntent.place,requested_year:propertyYear,requested_type:propertyIntent.type}}
+  ].find(x=>x.intent&&x.evidence&&!x.evidence.place):null;
+  if(failedFact){
+    const p=failedFact.intent.place;
+    const multipleYears=(foldedIntent.match(/\b(?:18|19|20)\d{2}\b/g)||[]).length>1;
+    const unsupportedDay=/\b\d{1,2}\s+(?:january|januari|janvier|february|februari|fevrier|march|maart|mars|april|avril|may|mei|mai|june|juni|juin|july|juli|juillet|august|augustus|aout|september|septembre|october|oktober|octobre|november|novembre|december|decembre)\b/.test(p);
+    const extraQualifier=/\b(?:excluding|without|including|except|zonder|met uitzondering|exclusief|sauf|hors|sans|age|aged|children|kinderen|enfants)\b/.test(p);
+    return {query:q,scope,candidates_considered:counts.size,match_status:"no_results",[failedFact.field]:{...failedFact.evidence,...failedFact.selection},
+      reviewed_query_note:multipleYears?"This query contains multiple reference years; select one year per exact observation.":unsupportedDay?"The population snapshot is on 1 January; this reference day is not supported.":extraQualifier?"The requested extra population/measure qualifier is not established by this exact snapshot lookup.":"The requested geography or snapshot could not be established. No unrelated catalogue record is substituted.",results:[],note:TRUST_NOTE};
+  }
   if(exactRecord&&!exactPinned&&!vatIntent){pinned.length=0;excluded.length=0}
   const results=[...pinned.map(d=>({...summary(d,year),...(authority.sourceRole?{source_role:authority.sourceRole,match_basis:"authoritative_component"}:{authoritative_source:true,match_basis:"authoritative_curated"})})),...collapseCollections(scored,year)].slice(0,limit);
   // No callable tool provides localised municipal unemployment rates. Do not
@@ -634,7 +654,7 @@ export async function searchDatasets(reader,args){
   const densityIntent=populationDensityIntent(tokenize(intentQuery,{cap:40}));
   const exactLocalRate=results[0]&&titleIdentity(results[0].title)===normalizedTitle?
     AUTHORITIES.find(a=>a.need==="localised municipal unemployment rates"&&a.ids.includes(results[0].id)):null;
-  const suppressRelated=!dataScope||authority?.suppressRelatedTool||densityIntent||!!vatIntent||!!exactLocalRate;
+  const suppressRelated=!dataScope||explicitConjunction||vmmReport||authority?.suppressRelatedTool||densityIntent||!!vatIntent||!!exactLocalRate;
   // Keyword routing is only discovery. The latest-only tools must not
   // receive historical periods or unsupported geographic/measure qualifiers.
   const liveQuery=foldedIntent.trim().replace(/[?.!]$/,"").trim().replace(/\s+/g," ");
@@ -648,7 +668,7 @@ export async function searchDatasets(reader,args){
   // A district-level sales lookup is not a request for modern municipal
   // median prices. Offer the reviewed transaction-count tool when the exact
   // archive is actually the top result. Extra subject qualifiers stay intact.
-  const fullTokens=tokenize(intentQuery,{cap:200});
+  const fullTokens=tokenize(reportQuery,{cap:200});
   const districtSales=fullTokens.length===4&&["sales","real","estate","district"].every(t=>fullTokens.includes(t));
   let namedStructured=results[0]&&(titleIdentity(results[0].title)===normalizedTitle||
     districtSales&&results[0].id==="national:NodeID674")?structuredHint(results[0].id):null;
@@ -715,14 +735,16 @@ export async function searchDatasets(reader,args){
   const completeLexical=results.some(r=>!r.matches_only&&!r.authoritative_source&&r.match_basis!=="authoritative_component");
   const matchStatus=!results.length?"no_results":rawQuery.length>200||unranked.length?"query_not_fully_ranked":exactShown?"exact_title":
     pinned.length?(primaryAuthorityUncertain?"authoritative_topic_partial":"authoritative_topic_match"):completeLexical?"all_ranked_terms_matched":"partial_matches_only";
-  const publicationIntent=/\b(?:annual reports?|yearly reports?|jaarverslagen?|rapport[s]? annuel[s]?|rapport[s]? annuelles?)\b/.test(foldedIntent);
+  const publicationIntent=annualReportIntent;
   return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,
+    ...(vmmReport?{publisher_constraint:{publisher:"Vlaamse Milieumaatschappij",note:"Only matching publication records by this publisher are returned. This is not a complete list of all VMM publications."}}:{}),
+    ...(explicitConjunction?{conjunction_note:"Every ranked term must occur in the same catalogue record. This does not establish a joined dataset or a shared observation grain; search each subject separately if needed."}:{}),
     ...(scope==="datasets"&&publicationIntent?{scope_suggestion:{scope:"publications",why:"The query asks for annual reports. Dataset scope excludes standalone publications such as PDFs; use publications or all to include them. The current results still honour your selected scope."}}:{}),
     ...(qualifierUncertain?{authority_qualifier_note:"Reviewed authority pins establish the subject, not every query qualifier. Per-record authority_qualifiers_not_established lists terms not evidenced by the source title, indexed description or reviewed rule; verify them before using that source as an answer."}:{}),
     ...(unranked.length?{query_terms_not_ranked:unranked,query_budget_note:"Only the first "+MAX_QUERY_TOKENS+" distinct searchable terms were ranked. The remaining terms are not verified; refine the query or use the explicit filters."}:{}),
     ...(rawQuery.length>200?{query_truncated:true,query_length_note:"Only the first 200 characters were accepted for this search."}:{}),
     ...(matchStatus==="partial_matches_only"?{match_note:"No shown record matched all ranked query terms. These partial lexical results are not substitutes for the requested resource."}:{}),...(intentQuery!==q?{normalized_query:intentQuery}:{}),
-    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:vatIntent?.kind==="vatregionalintent"&&results[0]?.id===VAT_ID&&results[0]?.authoritative_source?{related_tool:{...structuredHint(VAT_ID),year:2025,nace_vintage:2025}}:vatIntent?.unsupported?{reviewed_query_note:"This VAT statistics query requests multiple reference years or an unsupported classification combination. No reviewed single-edition source establishes that coverage; lexical matches are not substitutes."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:exactLocalRate?{reviewed_query_note:exactLocalRate.caveat}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:rawQuery.length<=200&&(latestLabour||latestPrices)?{related_tool:{name:"belgian_statistics",why:"The full query matches a supported latest-only national or regional statistical capability. The actual latest observation is verified by the analytical tool, not by catalogue matching.",topic:latestLabour?"labour":"prices",...(latestLabour?.[1]?{places:[latestLabour[1]]}:{})}}:propertyIntent?{property_observation:{...propertyEvidence,requested_place:propertyIntent.place,requested_year:propertyYear,requested_type:propertyIntent.type},...(propertyEvidence?.status==="verified_snapshot_observation"?{related_tool:{name:"real_estate_prices",why:"The exact annual median resale price for this place and property type is published and verified in the reviewed snapshot.",places:[propertyIntent.place],year:propertyEvidence.year,type:propertyIntent.type,verified_observation:propertyEvidence}}:{})}:fiscalIntent?{income_observation:{...fiscalEvidence,requested_place:fiscalIntent.place,requested_year:fiscalYear,requested_measure:fiscalIntent.measure},...(fiscalEvidence?.status==="verified_snapshot_observation"?{related_tool:{name:"belgian_statistics",why:"The exact place, income year and requested fiscal measure are supported by the reviewed Statbel snapshot. The tool returns fiscal income statistics, not disposable income or medians.",topic:"income",places:[fiscalIntent.place],income_year:fiscalEvidence.income_year,verified_place:fiscalEvidence.place,verified_observation:fiscalEvidence}}:{})}:unsupportedIncomeMeasure?{reviewed_query_note:"The reviewed fiscal statistics tool supplies average net taxable income, not median or disposable income, gross salary or wages. Catalogue matches must be checked for the exact measure."}:populationIntent?{population_observation:{...populationEvidence,requested_place:populationIntent.place,requested_year:populationYear},...(populationEvidence?.status==="verified_snapshot_observation"?{related_tool:{name:"belgian_statistics",why:"The exact place/year population total is available in the reviewed Statbel snapshot. This recommendation is separate from the catalogue results and their publisher-declared periods.",topic:"population",places:[populationIntent.place],year:populationYear,verified_place:populationEvidence.place,verified_observation:populationEvidence}}:{})}:verifiedPopulationPlace?{related_tool:{name:"belgian_statistics",why:"The requested place is independently resolved in the reviewed Statbel geography registry; use the statistics tool to establish actual population figures and reference year.",topic:"population",places:[verifiedPopulationPlace.requested],verified_place:verifiedPopulationPlace}}:live&&!unranked.length&&rawQuery.length<=200&&(!pinned.length||!absent.length&&!primaryAuthorityUncertain)?{related_tool:{name:live[1],why:live[2],...(live[1]==="belgian_statistics"&&latestLabour?{topic:"labour"}:live[1]==="belgian_statistics"&&latestPrices?{topic:"prices"}:{})}}:{}),
+    ...(countIntent?{reviewed_query_note:"The requested district, years or catalogue filters could not be verified against the reviewed transaction-count archive. Other catalogue results are lexical matches, not a substitute for these counts."}:vatIntent?.kind==="vatregionalintent"&&results[0]?.id===VAT_ID&&results[0]?.authoritative_source?{related_tool:{...structuredHint(VAT_ID),year:2025,nace_vintage:2025}}:vatIntent?.unsupported?{reviewed_query_note:"This VAT statistics query requests multiple reference years or an unsupported classification combination. No reviewed single-edition source establishes that coverage; lexical matches are not substitutes."}:densityIntent&&authority?.need!=="municipal population density"?{reviewed_query_note:"Population density requires a matching population and area at the requested geographic grain. The municipal workbook is not a statistical-sector or raster dataset; belgian_statistics supplies population counts, not density."}:exactLocalRate?{reviewed_query_note:exactLocalRate.caveat}:suppressRelated?{}:namedStructured?{related_tool:namedStructured}:historic?{related_tool:historic}:rawQuery.length<=200&&(latestLabour||latestPrices)?{related_tool:{name:"belgian_statistics",why:"The full query matches a supported latest-only national or regional statistical capability. The actual latest observation is verified by the analytical tool, not by catalogue matching.",topic:latestLabour?"labour":"prices",...(latestLabour?.[1]?{places:[latestLabour[1]]}:{})}}:propertyIntent?{property_observation:{...propertyEvidence,requested_place:propertyIntent.place,requested_year:propertyYear,requested_type:propertyIntent.type},...(propertyEvidence?.status==="verified_snapshot_observation"?{related_tool:{name:"real_estate_prices",why:"The exact annual median resale price for this place and property type is published and verified in the reviewed snapshot.",places:[propertyIntent.place],year:propertyEvidence.year,type:propertyIntent.type,verified_observation:propertyEvidence}}:{})}:fiscalIntent?{income_observation:{...fiscalEvidence,requested_place:fiscalIntent.place,requested_year:fiscalYear,requested_measure:fiscalIntent.measure},...(fiscalEvidence?.status==="verified_snapshot_observation"?{related_tool:{name:"belgian_statistics",why:"The exact place, income year and requested fiscal measure are supported by the reviewed Statbel snapshot. The tool returns fiscal income statistics, not disposable income or medians.",topic:"income",places:[fiscalIntent.place],income_year:fiscalEvidence.income_year,verified_place:fiscalEvidence.place,verified_observation:fiscalEvidence}}:{})}:unsupportedIncomeMeasure?{reviewed_query_note:"The reviewed fiscal statistics tool supplies average net taxable income, not median or disposable income, gross salary or wages. Catalogue matches must be checked for the exact measure."}:populationIntent?{population_observation:{...populationEvidence,requested_place:populationIntent.place,requested_year:populationYear},...(populationEvidence?.status==="verified_snapshot_observation"?{related_tool:{name:"belgian_statistics",why:"The exact place/year population total is available in the reviewed Statbel snapshot. This recommendation is separate from the catalogue results and their publisher-declared periods.",topic:"population",places:[populationIntent.place],year:populationYear,verified_place:populationEvidence.place,verified_observation:populationEvidence}}:{})}:verifiedPopulationPlace?{related_tool:{name:"belgian_statistics",why:"The requested place is independently resolved in the reviewed Statbel geography registry; use the statistics tool to establish actual population figures and reference year.",topic:"population",places:[verifiedPopulationPlace.requested],verified_place:verifiedPopulationPlace}}:live&&!exactShown&&!unranked.length&&rawQuery.length<=200&&(!pinned.length||!absent.length&&!primaryAuthorityUncertain)?{related_tool:{name:live[1],why:live[2],...(live[1]==="belgian_statistics"&&latestLabour?{topic:"labour"}:live[1]==="belgian_statistics"&&latestPrices?{topic:"prices"}:{})}}:{}),
     ...(pinned.length||excluded.length?{guidance:{need:authority.need,authoritative_source:authority.why,...(authority.sourceRole?{source_role:authority.sourceRole,measure_status:"requested_rate_not_available"}:{}),...(authority.relatedSource?{related_source:authority.relatedSource}:{}),...(authority.caveat?{caveat:authority.caveat}:{}),
       ...(excluded.length?{excluded_sources:excluded,filter_note:pinned.length?"Some authoritative records did not meet your filters.":"All identified authoritative records were excluded by your filters; other results are not substitutes for those records."}:{})}}:{}),
     ...(absent.length?{words_not_matched:absent,words_note:(nowhere.length?"No record in the catalogue matches "+nowhere.map(w=>"'"+w+"'").join(", ")+". ":"")+
