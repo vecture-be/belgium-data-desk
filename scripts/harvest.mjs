@@ -118,6 +118,7 @@ async function harvestOds(host,provider,{publisherFromMeta=false,skipPublishers=
       catch(e){
         // Retain only prior attachment evidence on a temporary failure.
         assetDistributions=(previous.items||[]).find(p=>p.id===x.id&&p.attachmentSource==="publisher-listing")?.distributions||[];
+        if(e.status!==404)partialSources.push("ods-attachments/"+x.id);
         console.warn("[harvest] ODS attachment lookup failed for "+x.id+": "+e.message);
       }
     }
