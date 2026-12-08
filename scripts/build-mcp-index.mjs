@@ -18,7 +18,7 @@ import { AUTHORITIES } from "../public/dataset-authority-v1.mjs";
 import { PV_CONCEPT_KEY, photovoltaicEvidence } from "../public/dataset-synonyms-v1.mjs";
 import { distributionKind } from "./distribution-kind.mjs";
 import { REVIEWED_PUBLICATIONS } from "./reviewed-publications.mjs";
-import { DETAIL_CHUNK, DOC_CHUNK, idShard, prefixKey, tokenShard, tokenize, semanticQuarantine } from "../mcp-server.mjs";
+import { DETAIL_CHUNK, DOC_CHUNK, idShard, prefixKey, tokenShard, tokenize, titleIdentity, semanticQuarantine } from "../mcp-server.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url)),pub=path.resolve(__dirname,"../public");
 const clean=s=>String(s??"").replace(/\s+/g," ").trim();
@@ -139,9 +139,11 @@ export function toDocs(it,relay){
   return{light,detail};
 }
 
-/** Records with the same publisher and title but no series are near-duplicates; give them a shared collection key so search shows one. */
+/** Same-title records can be distinct reporting editions. Group only within the
+ * same publisher, scope, geography and declared period; grouping is not proof
+ * that files are identical. Keep distinct dates even within one calendar year. */
 function markSameTitle(items){
-  const key=it=>(it.provider+"|"+it.title).normalize("NFKD").replace(/[^a-zA-Z0-9]+/g," ").trim().toLowerCase();
+  const key=it=>JSON.stringify([titleIdentity(it.provider),titleIdentity(it.title),scopeOf(it),titleIdentity(cityGeography(it.provider,it.geoCoverage)),cleanPeriod(it.temporal)||null]);
   const groups=new Map();
   for(const it of items)if(!it.seriesId){const k=key(it);(groups.get(k)||groups.set(k,[]).get(k)).push(it)}
   return items.map(it=>{
@@ -273,7 +275,20 @@ export function writeIndex(outDir,{docs,details,postings,ids},meta){
   for(const [id,i] of ids){const k=idShard(id);let s=idShards.get(k);if(!s)idShards.set(k,s={});s[id]=i}
   for(const [k,s] of idShards)writeJson(path.join(outDir,"i",k+".json"),s);
   writeJson(path.join(outDir,"f.json"),facetsOf(docs));
-  writeJson(path.join(outDir,"manifest.json"),meta);
+  // Exact repeated-title edition lookup is independent of the lexical candidate
+  // ceiling. Build only groups with distinct known period boundaries; do not
+  // treat a metadata update or an unknown period as the newest observation.
+  const titleGroups=new Map(),editionShards=new Map();
+  docs.forEach((d,i)=>{const key=titleIdentity(d.t);if(!key||!key.includes(" "))return;const tc=details[i]?.tc||{};const rows=titleGroups.get(key)||titleGroups.set(key,[]).get(key);rows.push([i,tc.s||null,tc.e||null,!!tc.o]);});
+  for(const [key,rows] of titleGroups){
+    const publisherPeriods=new Map();
+    for(const row of rows){if(!row[1]&&!row[2])continue;const d=docs[row[0]],pub=titleIdentity(d.p),periods=publisherPeriods.get(pub)||publisherPeriods.set(pub,new Set()).get(pub);periods.add(JSON.stringify(row.slice(1)));}
+    if(![...publisherPeriods.values()].some(p=>p.size>1))continue;
+    rows.sort((a,b)=>(b[2]||b[1]||"").localeCompare(a[2]||a[1]||"")||(b[1]||"").localeCompare(a[1]||"")||a[0]-b[0]);
+    const shard=idShard(key),bucket=editionShards.get(shard)||editionShards.set(shard,Object.create(null)).get(shard);bucket[key]=rows;
+  }
+  for(const [shard,entries] of editionShards)writeJson(path.join(outDir,"e",shard+".json"),entries);
+  writeJson(path.join(outDir,"manifest.json"),{...meta,edition_title_buckets:[...editionShards.keys()].sort()});
   return{docChunks:Math.ceil(docs.length/DOC_CHUNK),tokenShards:shards.size,idShards:idShards.size};
 }
 
