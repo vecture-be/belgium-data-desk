@@ -166,7 +166,7 @@ export function createColumnProfiler(delimiter){
   // regression, but an unchanged header must not be misreported as columns removed.
   const initHeaders=(headers,raw=headers)=>{
     if(cols.length||!headers?.length)return;
-    headers.slice(0,MAX_COLUMNS).forEach(h=>cols.push({name:h,identifierLabel:isIdentifierLabel(h),measureLabel:isMeasureLabel(h),intervalLabel:isExplicitReportingIntervalLabel(h),filled:0,distinct:new Map(),capped:false,min:null,max:null,dmin:null,dmax:null,observedMin:null,observedMax:null,pmin:null,pmax:null,observedYears:new Set(),yearLabels:0,yearEligible:0,periods:0,nums:0,ints:0,dates:0,keySample:[],style:{decimal:0,thousands:0,plain:0,plain1000:0,ambiguous:0,zeros:0},amb:{dmin:null,dmax:null,tmin:null,tmax:null}}));hdr=createHash("sha256").update(JSON.stringify(raw)).digest("hex");
+    headers.slice(0,MAX_COLUMNS).forEach(h=>cols.push({name:h,identifierLabel:isIdentifierLabel(h),measureLabel:isMeasureLabel(h),intervalLabel:isExplicitReportingIntervalLabel(h),filled:0,distinct:new Map(),capped:false,min:null,max:null,dmin:null,dmax:null,observedMin:null,observedMax:null,pmin:null,pmax:null,observedYears:new Set(),yearLabels:0,yearEligible:0,periods:0,nums:0,ints:0,dates:0,monthDates:0,keySample:[],style:{decimal:0,thousands:0,plain:0,plain1000:0,ambiguous:0,zeros:0},amb:{dmin:null,dmax:null,tmin:null,tmax:null}}));hdr=createHash("sha256").update(JSON.stringify(raw)).digest("hex");
     const cc=coordinateColumns(headers);if(cc)coord={...cc,tally:coordinateTally()};
   };
   const a=createDelimitedAccumulator(delimiter,{sampleRows:0,inferRows:250,onHeader:initHeaders,onRow(values,headers){
@@ -221,7 +221,7 @@ export function createColumnProfiler(delimiter){
         if(year!==null){c.observedYears.add(year);c.yearLabels++}
       }
       if(d){
-        c.dates++;if(!c.dmin||d<c.dmin)c.dmin=d;if(!c.dmax||d>c.dmax)c.dmax=d;
+        c.dates++;if(/^\d{4}-\d{2}$/.test(v))c.monthDates++;if(!c.dmin||d<c.dmin)c.dmin=d;if(!c.dmax||d>c.dmax)c.dmax=d;
         if(hasData){if(!c.observedMin||d<c.observedMin)c.observedMin=d;if(!c.observedMax||d>c.observedMax)c.observedMax=d}
       }else if(period){
         c.periods++;
@@ -349,7 +349,12 @@ function summarise(cols,parsed,whole,repairsIn,extra,delimiter){
   const columns=cols.map((c,i)=>{
     const type=c.filled&&c.dates/c.filled>=0.9?"date":c.filled&&c.periods/c.filled>=0.9?"period":c.filled&&c.nums/c.filled>=0.9?(c.ints===c.nums?"integer":"number"):parsed.types[i]==="boolean"?"boolean":"text";
     const out={name:c.name,type,filled_pct:rows?pct(c.filled/rows):0,distinct:c.capped?MAX_DISTINCT+"+":c.distinct.size};
-    if(type==="date")Object.assign(out,{from:c.observedMin||c.dmin,to:c.observedMax||c.dmax});
+    if(type==="date"){
+      // Keep the coarsest observed calendar precision. Sorting uses padded
+      // dates internally, but a month label is not a day-of-month observation.
+      const precision=c.monthDates?7:10;
+      Object.assign(out,{from:(c.observedMin||c.dmin).slice(0,precision),to:(c.observedMax||c.dmax).slice(0,precision)});
+    }
     if(type==="period")Object.assign(out,{from:c.pmin,to:c.pmax});
     if(type==="integer"||type==="number"){Object.assign(out,{min:c.min,max:c.max});
       if(type==="integer"&&isReportingYearColumn(c.name)&&c.min>=1800&&c.max<=2100)Object.assign(out,{type:"year",from:String(c.min),to:String(c.max)})}
@@ -389,7 +394,7 @@ const SUB_ANNUAL=new Set(["1MIN","CONT","DAILY","WEEKLY","WEEKLY_2","BIWEEKLY","
 // Dates of things in a register (when a sign was placed, a project started, a file was registered or last edited) say nothing
 // about whether the register is kept up to date, so they never count. Found on the first full run, where
 // road-asset inventories declared "daily" were flagged on their Begindatum / datum_plaatsing columns.
-const NOT_A_FEED_DATE=/begin|start|d[eé]but|plaatsing|inschrijving|inscription|registr|toekenning|attrib|encodage|aanvraag|demande|ingang|geldig|valid|install|aanleg|oprichting/i;
+const NOT_A_FEED_DATE=/begin|start|d[eé]but|plaatsing|inschrijving|inscription|registr|toekenning|attrib|encodage|aanvraag|demande|ingang|geldig|valid|install|aanleg|oprichting|indienstname|in[ _-]?dienst|commissioning|mise[ _-]en[ _-]service/i;
 export function cadenceNotMet(code,dataTo,now=new Date().toISOString(),column=""){
   if(!SUB_ANNUAL.has(code)||!dataTo||NOT_A_FEED_DATE.test(column||"")||isValidityDateColumn(column))return{};
   const s=String(dataTo),yearOnly=/^\d{4}$/.test(s);

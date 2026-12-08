@@ -200,5 +200,5 @@ export function isValidityDateColumn(name){
  * Do not interpret arbitrary four-digit identifiers as years. */
 export function isReportingYearColumn(name){
   const n=String(name??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/[\s-]+/g,"_");
-  return /^(jaar|year|annee|jahr|periode|period|yr|refyear|ref_year|cd_year|verbruiksjaar|referentiejaar|verslagjaar|rapportagejaar|meetjaar|kalenderjaar|statistiekjaar|verbrauchsjahr|berichtsjahr|referenzjahr|kalenderjahr|anneedereference|anneedeconsommation)$|(^|_)(jaar|year|annee|jahr)($|_)/.test(n);
+  return /^(jaar|year|annee|jahr|periode|period|yr|refyear|ref_year|cd_year|verbruiksjaar|referentiejaar|verslagjaar|rapportagejaar|meetjaar|kalenderjaar|statistiekjaar|jaartal_indienstname|jaar_indienstname|jaar_van_indienstname|commissioning_year|inbetriebnahmejahr|annee_de_mise_en_service|verbrauchsjahr|berichtsjahr|referenzjahr|kalenderjahr|anneedereference|anneedeconsommation)$|(^|_)(jaar|year|annee|jahr)($|_)/.test(n);
 }
