@@ -85,7 +85,7 @@ const STOP=new Set(["the","de","het","een","van","voor","en","et","du","des","le
 const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
 // Identity must preserve word order, repeated terms and stopwords. The
 // lexical tokenizer below intentionally does not, so never use it for identity.
-const titleIdentity=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
+export const titleIdentity=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
 export function tokenize(text,{cap=40}={}){
   const out=[];
   for(const w of norm(text).split(/[^a-z0-9]+/)){
@@ -259,8 +259,9 @@ async function postings(reader,token,shards){
 function collapseCollections(scored,year=null){
   const out=[],seen=new Map();
   for(const x of scored){
-    if(x.d.sid&&seen.has(x.d.sid)){seen.get(x.d.sid).more_in_collection=(seen.get(x.d.sid).more_in_collection||0)+1;continue}
-    const s={...summary(x.d,year),...(x.partial?{matches_only:x.partial}:{})};if(x.d.sid)seen.set(x.d.sid,s);out.push(s);
+    const sid=x.d.sid,key=sid&&(/^(same|copy):/.test(sid)?sid+"|"+JSON.stringify(x.d.y||null)+"|"+(x.d.yb||""):sid);
+    if(key&&seen.has(key)){const first=seen.get(key);first.more_in_collection=(first.more_in_collection||0)+1;continue}
+    const s={...summary(x.d,year),...(x.partial?{matches_only:x.partial}:{})};if(key)seen.set(key,s);out.push(s);
   }
   return out;
 }
@@ -496,6 +497,39 @@ export async function searchDatasets(reader,args){
   if(!tokens.length)return{error:"Query has no searchable words."};
   const manifest=await reader.json("/mcp/manifest.json");
   if(!manifest)return{error:"Index not available."};
+  // Repeated exact-title records with different reporting periods are editions,
+  // not duplicates. This small index avoids the 5-token/60-candidate lexical
+  // ceiling and keeps explicit scope, coverage, language and licence filters.
+  const titleKey=titleIdentity(q),editionBucket=idShard(titleKey);
+  if(rawQuery.length<=200&&titleKey.includes(" ")&&manifest.edition_title_buckets?.includes(editionBucket)){
+    const entries=await reader.json("/mcp/e/"+editionBucket+".json");
+    const editions=entries&&Object.hasOwn(entries,titleKey)?entries[titleKey]:null;
+    if(Array.isArray(editions)&&editions.length){
+      const results=[],seen=new Set(),excluded_reasons={},chunks=new Map();let evaluated=0,eligible=0,duplicates=0,unreadable=0;
+      for(const row of editions){
+        const [idx,from,to,ongoing]=row,chunk=Math.floor(idx/DOC_CHUNK);
+        if(!chunks.has(chunk)){
+          if(reader.reads>=MAX_ASSET_READS-1)break;
+          chunks.set(chunk,await reader.json("/mcp/d/"+chunk+".json")||[]);
+        }
+        evaluated++;
+        const d=chunks.get(chunk)[idx%DOC_CHUNK];
+        if(!d||titleIdentity(d.t)!==titleKey){unreadable++;continue}
+        const reasons=filterReasons(d);
+        if(scope!=="all"&&scope!==(SCOPE_OF_KIND[d.k]||"datasets"))reasons.push("outside requested scope");
+        if(reasons.length){for(const reason of reasons)excluded_reasons[reason]=(excluded_reasons[reason]||0)+1;continue}
+        eligible++;
+        const key=d.sid?JSON.stringify([d.sid,from,to,ongoing]):null;
+        if(key&&seen.has(key)){duplicates++;continue}if(key)seen.add(key);
+        if(results.length>=limit)continue;
+        results.push({...summary(d,year),match_basis:"exact_title_edition",edition_period:{from,to,ongoing,source:d.c?"hand-reviewed metadata":"publisher-declared metadata"}});
+      }
+      return {query:q,scope,candidates_considered:editions.length,match_status:results.length?"exact_title":"no_results",
+        edition_selection:{same_title_records:editions.length,evaluated_records:evaluated,eligible_records_evaluated:eligible,grouped_same_period_records:duplicates,returned_records:results.length,omitted_eligible_editions:eligible-duplicates-results.length,not_evaluated_due_to_budget:editions.length-evaluated,unreadable_records:unreadable,
+          ...(Object.keys(excluded_reasons).length?{excluded_reasons}:{}),note:"Identical normalized titles can identify different reporting editions. Results are ordered by the latest declared period boundary, not the catalogue update date or verified observation freshness. Unknown periods sort last. No unrelated title is substituted; use covers_year or the exact dataset ID to select an edition. Shared-period catalogue groupings are not proof of identical files."},
+        ...(year||lang?{filters:{...(year?{covers_year:year}:{}),...(lang?{language:lang}:{})}}:{}),results,note:TRUST_NOTE};
+    }
+  }
   const range=scope==="all"?null:manifest.ranges?.[scope];
   const inRange=i=>!range||(i>=range[0]&&i<range[1]);
   // Each query word stands for a concept: its Dutch/French/English equivalents are alternatives (OR); different words still all have to match.
@@ -964,7 +998,7 @@ export async function previewDataset(reader,args,previewFile){
 export async function catalogueOverview(reader){
   const m=await reader.json("/mcp/manifest.json");
   if(!m)return{error:"Index not available."};
-  const {ranges,pins,...rest}=m;void ranges;void pins;
+  const {ranges,pins,edition_title_buckets,...rest}=m;void ranges;void pins;void edition_title_buckets;
   const cards=await reader.json("/cards/summary.json"),checks=await reader.json("/catalogue-sanity.json");
   return{...rest,...(cards?{dataset_cards:cards}:{}),
     // record-level problems the publishers own, counted across the catalogue (scripts/catalogue-sanity.mjs)
@@ -1193,7 +1227,7 @@ export async function callTool(env,origin,name,args,{previewFile=null,dov=null,m
   }
   if(name==="search"){
     const r=await searchDatasets(reader,{query:args?.query,limit:10,scope:"all"});
-    return asPlain({results:researchHits(r,args?.query).map(x=>({id:x.id,title:x.title+" — "+x.publisher,url:x.landing_page||(origin+"/?dataset="+encodeURIComponent(x.id))}))});
+    return asPlain({results:researchHits(r,args?.query).map(x=>({id:x.id,title:x.title+(x.edition_period?" (coverage: "+(x.edition_period.from||"unknown")+" to "+(x.edition_period.to||"unknown")+")":"")+" — "+x.publisher,url:x.landing_page||(origin+"/?dataset="+encodeURIComponent(x.id))}))});
   }
   if(name==="fetch"){
     const g=await getDataset(reader,{id:args?.id});

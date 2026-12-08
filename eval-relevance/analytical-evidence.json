@@ -558,5 +558,37 @@
       "curated:fluvius-local-production-municipality",
       "curated:elia-ods087"
     ]
+  },
+  {
+    "q": "Population by place of residence, nationality, marital status, age and sex",
+    "route": null,
+    "editions": {
+      "min_records": 8,
+      "first_year": 2026
+    },
+    "top_id": "national:NodeID5468"
+  },
+  {
+    "q": "Population by place of residence, nationality, marital status, age and sex",
+    "route": null,
+    "filters": {
+      "covers_year": 2024
+    },
+    "editions": {
+      "min_records": 8,
+      "first_year": 2024
+    },
+    "top_id": "national:NodeID6377"
+  },
+  {
+    "q": "Population by place of residence, nationality, marital status, age and sex",
+    "route": null,
+    "filters": {
+      "covers_year": 2035
+    },
+    "catalogue_ids": [],
+    "editions": {
+      "min_records": 8
+    }
   }
 ]

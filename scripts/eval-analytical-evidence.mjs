@@ -12,7 +12,7 @@ let failures=[],routeOk=0,positive=0,negative=0,wrongRoutes=0,missedRoutes=0,com
 for(const c of cases){
   let reads=0;
   const env={ASSETS:{fetch:async r=>{reads++;const f=path.join(pub,new URL(r.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("",{status:404})}}};
-  const r=(await callTool(env,"https://eval.local","search_datasets",{query:c.q,limit:5})).structuredContent;
+  const r=(await callTool(env,"https://eval.local","search_datasets",{query:c.q,limit:5,...c.filters})).structuredContent;
   maxReads=Math.max(maxReads,reads);
   if(r.error)failures.push(c.q+": "+r.error);
   const route=r.related_tool?.name??null;
@@ -32,6 +32,13 @@ for(const c of cases){
   if(c.scope_suggestion&&r.scope_suggestion?.scope!==c.scope_suggestion)failures.push(c.q+": missing scope suggestion");
   for(const [k,v] of Object.entries(c.regional||{}))if(JSON.stringify(r.regional_coverage?.[k])!==JSON.stringify(v))failures.push(c.q+": wrong regional evidence "+k);
   if(c.no_regional&&r.regional_coverage)failures.push(c.q+": unexpected regional stock intent");
+  if(c.editions){
+    if(!r.edition_selection)failures.push(c.q+": missing exact edition evidence");
+    if(r.results?.some(x=>x.match_basis!=="exact_title_edition"))failures.push(c.q+": unrelated title in exact edition result");
+    if(c.editions.min_records&&!(r.edition_selection?.same_title_records>=c.editions.min_records))failures.push(c.q+": reporting editions lost");
+    if(c.editions.first_year!=null&&r.results?.[0]?.covers_years?.at(-1)!==c.editions.first_year)failures.push(c.q+": wrong leading edition year");
+    if(r.edition_selection?.not_evaluated_due_to_budget||r.edition_selection?.unreadable_records)failures.push(c.q+": incomplete exact edition selection");
+  }
   for(const [k,v] of Object.entries(c.args||{}))if(JSON.stringify(r.related_tool?.[k])!==JSON.stringify(v))failures.push(c.q+": wrong route argument "+k);
   if(c.compat){
     compatTotal++;reads=0;

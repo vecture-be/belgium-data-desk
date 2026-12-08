@@ -237,6 +237,53 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
     }
   }finally{fs.rmSync(cdir,{recursive:true,force:true})}
 }
+// Exact titles can identify many reporting editions, even when the lexical
+// candidate pool is exhausted by an older edition or an unrelated title.
+{
+  const cdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-editions-"));
+  try{
+    const title="Annual population by residence and age";
+    const base={title,provider:"Example Statistics",dataKind:"dataset",topic:"population",license:"CC BY",licenseFamily:"open"};
+    const editions=[
+      ...Array.from({length:65},(_,i)=>({...base,id:"national:edition-"+i,temporal:{start:(1950+i)+"-01-01",end:(1950+i)+"-12-31"},tier:"ready"})),
+      {...base,id:"national:2026",temporal:{start:"2026-01-01",end:"2026-12-31"},tier:"download"},
+      {...base,id:"national:2026-copy",temporal:{start:"2026-01-01",end:"2026-12-31"},tier:"metadata"},
+      {...base,id:"national:2025-h1",temporal:{start:"2025-01-01",end:"2025-06-30"},tier:"download"},
+      {...base,id:"national:2025-h2",temporal:{start:"2025-07-01",end:"2025-12-31"},tier:"download"},
+      {...base,id:"national:unknown",updatedAt:"2026-12-08",tier:"ready"},
+      {...base,id:"national:foreign",provider:"Other publisher",temporal:{start:"2024-01-01",end:"2024-12-31"}},
+      {...base,id:"national:publication",dataKind:"publication",temporal:{start:"2026-01-01",end:"2026-12-31"}},
+      {...base,id:"national:other",title:title+" forecast",temporal:{start:"2030-01-01",end:"2030-12-31"}}];
+    const b=buildIndex(editions);
+    writeIndex(path.join(cdir,"mcp"),b,{records:b.docs.length,ranges:b.ranges});
+    const ce={ASSETS:{fetch:async req=>{const p=path.join(cdir,new URL(req.url).pathname);return fs.existsSync(p)?new Response(fs.readFileSync(p)):new Response("",{status:404})}}};
+    const req=async args=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"search_datasets",arguments:{query:title,...args}}})}),ce)).json()).result.structuredContent;
+    const all=await req({limit:3});
+    assert.equal(all.match_status,"exact_title");
+    assert.deepEqual(all.results.map(x=>x.id),["national:2026","national:2025-h2","national:2025-h1"]);
+    assert.equal(all.edition_selection.same_title_records,72);
+    assert.equal(all.edition_selection.grouped_same_period_records,1);
+    assert.equal(all.edition_selection.unreadable_records,0);
+    assert.equal(all.edition_selection.not_evaluated_due_to_budget,0);
+    assert.equal(all.edition_selection.eligible_records_evaluated,71);
+    assert.equal(all.edition_selection.omitted_eligible_editions,67);
+    assert.equal(all.edition_selection.excluded_reasons["outside requested scope"],1);
+    assert.equal(all.results[0].edition_period.to,"2026-12-31");
+    assert.deepEqual(researchHits(all,title).map(x=>x.id),all.results.map(x=>x.id));
+    const historical=await req({covers_year:1950});
+    assert.deepEqual(historical.results.map(x=>x.id),["national:edition-0"]);
+    const halves=await req({covers_year:2025});
+    assert.deepEqual(halves.results.map(x=>x.id),["national:2025-h2","national:2025-h1"]);
+    const publication=await req({scope:"publications"});
+    assert.deepEqual(publication.results.map(x=>x.id),["national:publication"]);
+    const none=await req({covers_year:2030});
+    assert.equal(none.match_status,"no_results");
+    assert.equal(none.results.length,0);
+    const exactId=await req({query:"national:edition-0"});
+    assert.equal(exactId.results[0].id,"national:edition-0");
+    assert.equal(exactId.results[0].match_basis,"exact_id");
+  }finally{fs.rmSync(cdir,{recursive:true,force:true})}
+}
 // The 60-candidate ceiling must be applied AFTER every requested facet.
 {
   const cdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-facet-pool-"));
