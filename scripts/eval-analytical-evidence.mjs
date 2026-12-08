@@ -32,6 +32,8 @@ for(const c of cases){
   if(c.scope_suggestion&&r.scope_suggestion?.scope!==c.scope_suggestion)failures.push(c.q+": missing scope suggestion");
   for(const [k,v] of Object.entries(c.regional||{}))if(JSON.stringify(r.regional_coverage?.[k])!==JSON.stringify(v))failures.push(c.q+": wrong regional evidence "+k);
   if(c.no_regional&&r.regional_coverage)failures.push(c.q+": unexpected regional stock intent");
+  if(c.publisher&&(!r.results?.length||r.results.some(x=>x.publisher!==c.publisher)||r.publisher_constraint?.publisher!==c.publisher))failures.push(c.q+": wrong or missing publisher-qualified results");
+  if(c.conjunction&&(!r.conjunction_note||r.results?.some(x=>x.matches_only||x.authoritative_source)))failures.push(c.q+": conjunction returned unestablished terms");
   if(c.editions){
     if(!r.edition_selection)failures.push(c.q+": missing exact edition evidence");
     if(r.results?.some(x=>x.match_basis!=="exact_title_edition"))failures.push(c.q+": unrelated title in exact edition result");
