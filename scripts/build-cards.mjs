@@ -25,10 +25,15 @@ export function loadProfiles(file,{includeRejected=false}={}){
     let r;try{r=JSON.parse(line)}catch{continue}
     // A successfully parsed header-only file is a real zero-row observation.
     // Keep only exact empty profiles: zero rows in a partial sample proves nothing.
-    if(r?.url&&invalidTabularProfile(r)){if(includeRejected)byUrl.set(r.url,r);else byUrl.delete(r.url);continue}
-    if(r?.url&&r.profile&&!r.profile.error&&(r.profile.rows>0||(r.profile.rows===0&&r.profile.rows_exact===true)))byUrl.set(r.url,r);
+    if(!r?.url)continue;
+    const old=byUrl.get(r.url),stamp=x=>Date.parse(x?.last_attempt||x?.checkedAt||"");
+    // JSONL may contain resumed or out-of-order attempts. Older successes
+    // must not resurrect a distribution after a newer format rejection.
+    if(old&&(!Number.isFinite(stamp(r))||stamp(old)>stamp(r)))continue;
+    if(invalidTabularProfile(r)){byUrl.set(r.url,r);continue}
+    if(r.profile&&!r.profile.error&&(r.profile.rows>0||(r.profile.rows===0&&r.profile.rows_exact===true)))byUrl.set(r.url,r);
   }
-  return byUrl;
+  return includeRejected?byUrl:new Map([...byUrl].filter(([,r])=>!invalidTabularProfile(r)));
 }
 // Cards follow the published MCP records (public/mcp/, built just before by scripts/build-mcp-index.mjs): the index merges records
 // that several catalogues carry, so its ids are the ones get_dataset answers for. Light docs give id and update date, details the
@@ -54,7 +59,7 @@ export function buildCards(records,current,previous,{now=new Date().toISOString(
     const best=pickTabularDistribution({distributions:dists});
     const d=[best,...dists].find(x=>x&&current.has(x.url)&&!invalidTabularProfile(current.get(x.url))&&current.get(x.url)?.profile);if(!d)continue;
     const p=current.get(d.url),prev=previous.get(d.url);
-    const prevCard=prev?.profile&&currentProfile(p.profile)&&sameProfileVersion(p.profile,prev.profile)?buildCard(rec,prev.profile,{now:prev.checkedAt||now,file:{}}):null;
+    const prevCard=prev?.profile&&!invalidTabularProfile(prev)&&!prev.last_error&&currentProfile(p.profile)&&currentProfile(prev.profile)&&sameProfileVersion(p.profile,prev.profile)&&Date.parse(prev.checkedAt)<Date.parse(p.checkedAt)?buildCard(rec,prev.profile,{now:prev.checkedAt||now,file:{}}):null;
     const card=buildCard(rec,p.profile,{previous:prevCard,now:p.checkedAt||now,
       file:{url:d.url,format:d.format||p.fmt,bytesRead:p.bytes,totalBytes:p.total,lastModified:p.lastModified,etag:p.etag,sha256:p.sha256,headerCheck:p.header_check,change:p.change||null,
         ...(p.content_since?{content:{since:p.content_since,changedAt:p.content_changed_at,changedAfter:p.changed_after,observedSince:p.observed_since,lastModifiedUsable:p.header_check?.last_modified_usable,rowOrderUnstable:!!p.row_order_unstable}}:{})}});
@@ -117,8 +122,8 @@ export function mergeFull(probe,full){
   for(const [url,r] of full){
     const p=probe.get(url),pt=Date.parse(p?.checkedAt||0),ft=Date.parse(r.last_attempt||r.checkedAt||0);
     if(invalidTabularProfile(r)){if(!p||invalidTabularProfile(p)||!currentProfile(p.profile)||!(pt>ft))out.delete(url);continue}
-    if(invalidTabularProfile(p)&&!(ft>pt)){out.delete(url);continue}
-    if(!r.profile?.rows_exact)continue;
+    if(invalidTabularProfile(p)&&!(Date.parse(r.checkedAt||"")>pt)){out.delete(url);continue}
+    if(!r.profile?.rows_exact||r.profile.error)continue;
     // A validated prefix is better evidence than an old-parser exact claim.
     if(currentProfile(p?.profile)&&!currentProfile(r.profile))continue;
     out.set(url,r);
