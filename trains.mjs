@@ -60,7 +60,7 @@ async function ods(client,ds,params,{ttl=6*HOUR,exportAll=false,maxBytes=512*102
   const rows=exportAll?r.json:r.json?.results;
   if(!Array.isArray(rows))return{error:"Infrabel answered without records"+(r.json?.message?": "+String(r.json.message).slice(0,120):"")};
   for(const row of rows)if(row&&typeof row==="object")for(const f of TIME_FIELDS)if(row[f]!=null)row[f]=clockTime(row[f]);
-  return{rows};
+  return{rows,...(!exportAll?{total_count:count(r.json?.total_count)}:{})};
 }
 
 // ---------- stations ----------
@@ -231,8 +231,11 @@ async function trainAnswer(client,no){
   if(r.error)return{error:r.error};
   if(!r.rows.length)return{error:"Train "+no+" does not appear in Infrabel's data for yesterday: it did not run yesterday, was cancelled, or the number is not a Belgian passenger train. Only yesterday's trains are published train by train."};
   const dailyEvidence=serviceDayEvidence(r.rows);if(!dailyEvidence.verified)return{error:serviceDayError(dailyEvidence)};
-  const t=x=>x.planned_date_dep&&x.planned_time_dep?x.planned_date_dep+"T"+x.planned_time_dep:x.planned_date_arr+"T"+x.planned_time_arr;
-  const stops=r.rows.map(x=>({...x,key:t(x)})).sort((a,b)=>a.key<b.key?-1:1);
+  if(r.total_count==null||r.total_count!==r.rows.length)return{error:"The complete point list for train "+no+" could not be established (returned "+r.rows.length+", source total "+(r.total_count??"not supplied")+"). Destination and punctuality claims withheld."};
+  const reconciled=reconcileTrainPoints(r.rows),identity=serviceIdentity(reconciled.rows);
+  if(reconciled.integrity.invalid_rows||!identity.consistent)return{error:"Train "+no+" has invalid planned point times or conflicting service identities. A single ordered service could not be established; punctuality claims withheld."};
+  const stops=reconciled.rows.map(x=>({...x,key:pointStamp(x,"dep")??pointStamp(x,"arr")})).sort((a,b)=>a.key-b.key||String(a.ptcar_lg_nm_nl).localeCompare(String(b.ptcar_lg_nm_nl)));
+  if(stops.some((x,i)=>i>0&&x.key===stops[i-1].key&&x.ptcar_lg_nm_nl!==stops[i-1].ptcar_lg_nm_nl))return{error:"Train "+no+" has different points at the same planned time; their order is not established."};
   const first=stops[0],last=stops.at(-1);
   const dep=x=>x.delay_dep??x.delay_arr,arr=x=>x.delay_arr??x.delay_dep;
   // official measuring points: the destination and, for trains through Brussels, the first North-South junction station it arrives at
@@ -246,7 +249,7 @@ async function trainAnswer(client,no){
   const abroad=destName&&fold(destName)!==fold(last.ptcar_lg_nm_nl);
   const view=stops.map(x=>clean({point:titleCase(x.ptcar_lg_nm_nl),technical:TECHNICAL.test(x.ptcar_lg_nm_nl)?true:null,planned_arrival:String(x.planned_time_arr||"").slice(0,5),arrival_delay_min:mins(x.delay_arr),
     planned_departure:String(x.planned_time_dep||"").slice(0,5),departure_delay_min:mins(x.delay_dep)}));
-  const finalDelay=last.delay_arr??last.delay_dep,onTime=finalDelay!=null&&!abroad?finalDelay<ON_TIME_S:null,day=String(first.datdep).slice(0,10);
+  const finalDelay=abroad?last.delay_arr??last.delay_dep:last.delay_arr,onTime=finalDelay!=null&&!abroad?finalDelay<ON_TIME_S:null,day=String(first.datdep).slice(0,10);
   const facts=["Train "+no+" ("+fmtRel(first.relation_direction)+", "+first.train_serv+") on "+weekday(day)+": left "+titleCase(first.ptcar_lg_nm_nl)+" at "+String(first.planned_time_dep).slice(0,5)+(first.delay_dep!=null?" "+fmtDelay(first.delay_dep):"")+
     (abroad?" and passed "+titleCase(last.ptcar_lg_nm_nl)+", its last point on the Belgian network (it continues to "+titleCase(destName)+", outside Infrabel's data), "+(finalDelay!=null?fmtDelay(finalDelay):"without a recorded time")+"."
       :" and reached "+titleCase(last.ptcar_lg_nm_nl)+" "+(finalDelay!=null?fmtDelay(finalDelay):"(no arrival time recorded)")+(onTime===null?".":onTime?", on time by Infrabel's 6-minute rule.":", late by Infrabel's 6-minute rule."))];
@@ -255,7 +258,7 @@ async function trainAnswer(client,no){
   return{facts,body:{train:clean({train_no:no,date:day,relation:first.relation,direction:first.relation_direction,operator:first.train_serv,points:stops.length,
     final_arrival_delay_min:abroad?null:mins(finalDelay),last_belgian_point_delay_min:abroad?mins(finalDelay):null,continues_abroad_to:abroad?titleCase(destName):null,on_time_at_destination:onTime,junction_stop:junction?clean({point:titleCase(junction.ptcar_lg_nm_nl),arrival_delay_min:mins(junction.delay_arr)}):null,
     peak_delay:peak?{min:mins(peak.d),at:titleCase(peak.at)}:null,largest_loss:grow&&grow.d>0?{min:mins(grow.d),between:titleCase(grow.from)+" and "+titleCase(grow.to)}:null}),
-    stops:view,daily_evidence:dailyEvidence},ic:/^IC\b/.test(first.relation||"")?first.relation:null};
+    stops:view,daily_evidence:dailyEvidence,point_observation_integrity:reconciled.integrity},ic:/^IC\b/.test(first.relation||"")?first.relation:null};
 }
 /** "IC 03: GENK -> BLANKENBERGE" -> "IC 03 Genk → Blankenberge" */
 export const fmtRel=r=>{const m=String(r||"").match(/^([^:]+):\s*(.+?)\s*->\s*(.+)$/);return m?m[1].trim()+" "+titleCase(m[2])+" → "+titleCase(m[3]):String(r||"")};
@@ -266,27 +269,53 @@ const fmtDelay=s=>s==null?"":s<=-60?mins(-s)+" min early":s<60?"on time ("+(s>=0
 // when it starts (no arrival) or ends (no departure) there; a train that only passes through has the same planned arrival and departure
 // (Eurostar and ICE through Leuven, for instance) and must not count as a connection. Both directions come from the same rows.
 const hm=t=>String(t||"").slice(0,5);
-const stopsAt=r=>!(r.planned_time_arr&&r.planned_time_dep&&r.planned_time_arr===r.planned_time_dep);
-const stamp=(d,t)=>d&&t?Date.parse(d+"T"+t+"Z"):null;   // planned local wall-clock times compared as if UTC: only differences are used
+const stopsAt=r=>!(pointStamp(r,"arr")!=null&&pointStamp(r,"arr")===pointStamp(r,"dep"));
+// Scheduled Brussels wall-clock date-times; UTC here is only a comparison axis.
+const stamp=(d,t)=>{const day=dayKey(d),clock=String(t??"");if(!day||!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(clock))return null;const n=Date.parse(day+"T"+clock+"Z");return Number.isFinite(n)?n:null};
+const pointStamp=(r,k)=>stamp(r["planned_date_"+k],r["planned_time_"+k]);
+const delaySeconds=v=>typeof v==="number"&&Number.isFinite(v)?v:typeof v==="string"&&/^-?\d+(?:\.\d+)?$/.test(v.trim())&&Number.isFinite(Number(v))?Number(v):null;
+const serviceIdentity=rows=>({consistent:["relation","relation_direction","train_serv"].every(f=>new Set(rows.map(r=>r[f]).filter(v=>v!=null&&v!=="")).size<=1)});
+// Collapse exact scheduled visits, independently reconciling measured delays.
+// A different scheduled visit is not a duplicate, even at the same station.
+export function reconcileTrainPoints(rows){
+  const points=new Map();let invalid=0,duplicates=0;
+  for(const row of rows){
+    const a=pointStamp(row,"arr"),d=pointStamp(row,"dep");
+    if(!row.ptcar_lg_nm_nl||(a==null&&d==null)||(a!=null&&d!=null&&d<a)||((row.planned_date_arr||row.planned_time_arr)&&a==null)||((row.planned_date_dep||row.planned_time_dep)&&d==null)){invalid++;continue}
+    const key=JSON.stringify([row.ptcar_lg_nm_nl,a,d,row.relation??null,row.relation_direction??null,row.train_serv??null]);
+    let p=points.get(key);if(!p){p={row:{...row},arr:new Set(),dep:new Set()};points.set(key,p)}else duplicates++;
+    for(const f of ["arr","dep"]){const v=delaySeconds(row["delay_"+f]);if(v!=null)p[f].add(v)}
+  }
+  const list=[...points.values()];
+  return {rows:list.map(p=>({...p.row,delay_arr:p.arr.size===1?[...p.arr][0]:null,delay_dep:p.dep.size===1?[...p.dep][0]:null})),integrity:{source_rows:rows.length,distinct_points:list.length,duplicate_rows:duplicates,invalid_rows:invalid,conflicting_arrival_delays:list.filter(p=>p.arr.size>1).length,conflicting_departure_delays:list.filter(p=>p.dep.size>1).length}};
+}
 const median=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
 /** Trains that stopped at A and later at B, from yesterday's rows at both points. */
-export function connections(rows,A,B){
-  const by=new Map();
-  for(const r of rows){const k=r.train_no+"|"+String(r.datdep||"").slice(0,10);(by.get(k)||by.set(k,[]).get(k)).push(r)}
-  const out=[];
-  for(const list of by.values()){
-    const a=list.find(r=>r.ptcar_lg_nm_nl===A&&r.planned_time_dep&&stopsAt(r)),b=list.find(r=>r.ptcar_lg_nm_nl===B&&r.planned_time_arr&&stopsAt(r));
-    if(!a||!b)continue;
-    const dep=stamp(a.planned_date_dep,a.planned_time_dep),arr=stamp(b.planned_date_arr,b.planned_time_arr);
-    if(dep==null||arr==null||arr<=dep)continue;
+export function connectionEvidence(rows,A,B){
+  const by=new Map();let invalidIdentity=0;
+  for(const r of rows){const day=dayKey(r.datdep),no=String(r.train_no??"");if(!day||!/^\d{1,6}$/.test(no)){invalidIdentity++;continue}const k=no+"|"+day;(by.get(k)||by.set(k,[]).get(k)).push(r)}
+  const out=[],excluded=[],integrity={source_rows:rows.length,invalid_identity_rows:invalidIdentity,service_groups:by.size,duplicate_rows:0,invalid_point_rows:0,conflicting_arrival_delays:0,conflicting_departure_delays:0,invalid_actual_durations:0};
+  for(const [key,raw] of by){
+    if(!raw.some(r=>r.ptcar_lg_nm_nl===A)||!raw.some(r=>r.ptcar_lg_nm_nl===B))continue;
+    const reconciled=reconcileTrainPoints(raw),list=reconciled.rows,ev=reconciled.integrity;
+    integrity.duplicate_rows+=ev.duplicate_rows;integrity.invalid_point_rows+=ev.invalid_rows;integrity.conflicting_arrival_delays+=ev.conflicting_arrival_delays;integrity.conflicting_departure_delays+=ev.conflicting_departure_delays;
+    if(ev.invalid_rows||!serviceIdentity(list).consistent){excluded.push({service:key,reason:ev.invalid_rows?"invalid planned point":"conflicting service identity"});continue}
+    const as=list.filter(r=>r.ptcar_lg_nm_nl===A&&pointStamp(r,"dep")!=null&&stopsAt(r)),bs=list.filter(r=>r.ptcar_lg_nm_nl===B&&pointStamp(r,"arr")!=null&&stopsAt(r));
+    const pairs=as.flatMap(a=>bs.filter(b=>pointStamp(b,"arr")>pointStamp(a,"dep")).map(b=>[a,b]));
+    if(pairs.length>1){excluded.push({service:key,reason:"multiple plausible scheduled visits"});continue}
+    if(!pairs.length)continue;
+    const [a,b]=pairs[0],dep=pointStamp(a,"dep"),arr=pointStamp(b,"arr");
     const planned=(arr-dep)/60e3,dd=a.delay_dep??null,da=b.delay_arr??null;
     const nextDay=String(a.planned_date_dep||"").slice(0,10)>String(a.datdep||"").slice(0,10);   // left after midnight on a train of the previous service day
+    const actual=dd!=null&&da!=null?planned+(da-dd)/60:null;
+    if(actual!=null&&actual<=0)integrity.invalid_actual_durations++;
     out.push({train_no:a.train_no,relation:a.relation,direction:a.relation_direction,operator:a.train_serv,dep:hm(a.planned_time_dep)+(nextDay?" (after midnight)":""),arr:hm(b.planned_time_arr),
       planned_departure_local:String(a.planned_date_dep).slice(0,10)+"T"+a.planned_time_dep,planned_arrival_local:String(b.planned_date_arr).slice(0,10)+"T"+b.planned_time_arr,
-      dep_delay_s:dd,arr_delay_s:da,planned_min:planned,actual_min:dd!=null&&da!=null?planned+(da-dd)/60:null,t:dep});
+      dep_delay_s:dd,arr_delay_s:da,planned_min:planned,actual_min:actual!=null&&actual>0?actual:null,t:dep});
   }
-  return out.sort((x,y)=>x.t-y.t);
+  return {trains:out.sort((x,y)=>x.t-y.t||String(x.train_no).localeCompare(String(y.train_no))),integrity:{...integrity,matched_trains:out.length,excluded_ambiguous_services:excluded.length,excluded_services:excluded.slice(0,20),excluded_services_not_listed:Math.max(0,excluded.length-20),complete:!invalidIdentity&&!excluded.length, note:"Exact scheduled visits are deduplicated; conflicting delay values are withheld. Multiple plausible journeys and conflicting service identities are not resolved by source row order."}};
 }
+export function connections(rows,A,B){return connectionEvidence(rows,A,B).trains}
 const PERIODS=[["morning peak (departing 06:00-08:59)",6,9],["evening peak (departing 16:00-18:59)",16,19]];
 function summariseLeg(list){
   const m=list.filter(x=>x.arr_delay_s!=null),on=m.filter(x=>x.arr_delay_s<ON_TIME_S).length;
@@ -314,11 +343,12 @@ async function journeyAnswer(client,from,to){
   if(r.error)return{error:r.error};
   const dailyEvidence=serviceDayEvidence(r.rows);if(!dailyEvidence.verified)return{error:serviceDayError(dailyEvidence)};
   const day=dailyEvidence.expected_service_day;
-  const go=connections(r.rows,A,B),back=connections(r.rows,B,A);
+  const outward=connectionEvidence(r.rows,A,B),inward=connectionEvidence(r.rows,B,A),go=outward.trains,back=inward.trains;
   const nA=titleCase(A),nB=titleCase(B);
-  if(!go.length&&!back.length)return{error:"No train stopped at both "+nA+" and "+nB+" yesterday in Infrabel's data. They may need a change of train (this tool follows one train at a time), or no train ran between them yesterday."};
+  if(!go.length&&!back.length)return{error:!outward.integrity.complete||!inward.integrity.complete?"No unambiguous direct journey could be established from the returned Infrabel observations; some source records were invalid or ambiguous. This is not evidence that no trains ran.":"No train stopped at both "+nA+" and "+nB+" yesterday in Infrabel's data. They may need a change of train (this tool follows one train at a time), or no train ran between them yesterday."};
   const S=summariseLeg(go),R=summariseLeg(back);
   const facts=[];
+  if(!outward.integrity.complete||!inward.integrity.complete)facts.push("Some source services had ambiguous visits, conflicting service identities or invalid planned times; these services are excluded. The following statistics describe only the matched observations, not all direct trains.");
   if(go.length){
     facts.push(nA+" → "+nB+" yesterday ("+weekday(day)+"): "+go.length+" direct train"+(go.length>1?"s":"")+" stopped at both; "+(S.measured?S.on_time+" of "+S.measured+" ("+S.on_time_pct+" %) arrived at "+nB+" less than 6 minutes late, average arrival delay "+S.average_arrival_delay_min+" min"+(S.late_15_plus?", "+S.late_15_plus+" at least 15 minutes late":""):"no arrival times recorded")+".");
     facts.push("Journey time "+nA+" → "+nB+": "+S.scheduled_minutes_median+" min scheduled (median; fastest "+S.scheduled_minutes_fastest+" min)"+(S.actual_minutes_median!=null?", "+S.actual_minutes_median+" min as actually run (median)":"")+"; first scheduled departure "+S.first_departure+", last "+S.last_departure+".");
@@ -344,7 +374,7 @@ async function journeyAnswer(client,from,to){
       row_count:x.length,note:"Complete list of matched trains in this direction; null delay means not measured. On time is arrival_delay_seconds < 360. Times are scheduled Brussels wall-clock date-times; delays are signed seconds, not timestamps."}}:{})}:null;
   return{facts,body:{journey:clean({from:titleCase(A),to:titleCase(B),date:day,from_ptcar_no:a.stop.id,to_ptcar_no:b.stop.id,
       time_basis:"Europe/Brussels local scheduled times; date is the service day. A train may arrive after midnight on the following calendar day."}),
-    outbound:leg(go,S),return:leg(back,R),daily_evidence:dailyEvidence,
+    outbound:leg(go,S),return:leg(back,R),daily_evidence:dailyEvidence,journey_observation_integrity:{outbound:outward.integrity,return:inward.integrity},
     stations_month:{month:latest.month,[titleCase(A)]:pct(a.stop.pct),[titleCase(B)]:pct(b.stop.pct)},
     major_incidents:inc.rows?.length?inc.rows.map(incidentView):null}};
 }
@@ -459,7 +489,7 @@ export async function trainPunctuality(client,args){
   }else{mode="national";out=await nationalAnswer(client,month)}
   if(out.error)return{error:out.error};
   const d=new Date().toISOString().slice(0,10);
-  return clean({key_facts:out.facts.slice(0,10),mode,...out.body,
+  return clean({key_facts:out.facts.slice(0,10),...(out.facts.length>10?{additional_facts:out.facts.slice(10)}:{}),mode,...out.body,
     location:loc?clean({latitude:loc.latitude,longitude:loc.longitude,matched_address:loc.matched_address}):null,
     definitions:{on_time:"Arriving less than 6 minutes late (5 min 59 s), Infrabel's definition.",cancelled_trains:"Not in punctuality percentages; the national figure 'with cancellations' counts them as late.",
       where_measured:"National and IC figures: at the destination, and at the first Brussels North-South junction station for trains through Brussels. Station figures: at that stop. Yesterday's data: every point a train passed.",
