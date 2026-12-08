@@ -745,6 +745,28 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(await relationshipEvidence({json:async()=>wrong},ids[0],audit.files.operators.source_url),null);
     const corrupt=structuredClone(audit);corrupt.files.pap.extraction_date_evidence.dates={"2026-12-08":394};
     assert.equal(await relationshipEvidence({json:async()=>corrupt},ids[0],audit.files.operators.source_url),null);
+    const municipal=JSON.parse(fs.readFileSync(new URL("../public/relationships/favv-municipalities-2026-12-07.json",import.meta.url),"utf8"));
+    fs.writeFileSync(path.join(dir,"relationships/favv-municipalities-2026-12-07.json"),JSON.stringify(municipal));
+    fs.mkdirSync(path.join(dir,"statbel"),{recursive:true});
+    fs.copyFileSync(new URL("../public/statbel/places-v1.json",import.meta.url),path.join(dir,"statbel/places-v1.json"));
+    assert.equal((await result(ids[0])).municipal_snapshot.reference_date,"2026-12-07");
+    assert.equal((await result(ids[1])).municipal_snapshot,undefined);
+    const query=async query=>(await call("search_datasets",{query})).structuredContent;
+    const z=await query("FAVV operator IDs in Zottegem");
+    assert.equal(z.favv_municipal_observation.status,"verified_partial_snapshot_count");
+    assert.equal(z.favv_municipal_observation.count,589);
+    assert.equal(z.favv_municipal_observation.complete_municipal_population,false);
+    assert.equal(z.results[0].id,ids[0]);
+    assert.deepEqual(researchHits(z,"FAVV operator IDs in Zottegem"),[]);
+    assert.equal((await query("AFSCA opérateurs à Zottegem")).favv_municipal_observation.count,589);
+    assert.equal((await query("FASFC activity rows in Zottegem")).favv_municipal_observation.count,843);
+    assert.equal((await query("FAVV Smiley IDs in Zottegem")).favv_municipal_observation.count,14);
+    assert.equal((await query("FAVV operators in Zottegem 2025")).favv_municipal_observation.status,"reference_date_not_supported");
+    assert.equal((await query("FAVV operators in Belgium")).favv_municipal_observation.status,"municipality_not_established");
+    assert.equal((await query("FAVV operators in Melle")).favv_municipal_observation.status,"municipality_not_established");
+    assert.equal((await query("FAVV restaurants in Zottegem")).favv_municipal_observation,undefined);
+    assert.equal((await query("FAVV operators in Zottegem and Gent")).favv_municipal_observation,undefined);
+    assert.equal((await query("FAVV operators in Zottegem 2026-12-07")).favv_municipal_observation.count,589);
     fs.rmSync(dir,{recursive:true,force:true});
   }
   // A named publisher is not a synonym for the entire energy domain.
