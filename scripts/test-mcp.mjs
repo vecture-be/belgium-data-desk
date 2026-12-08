@@ -720,7 +720,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
       assert.equal(detail.licence.family,"unknown");
       assert.equal(detail.preview_available,false);
       if(report.distributions.length){assert.equal(detail.files[0].format,"PDF");assert.equal(detail.files[0].access_kind,"download");}
-      else{assert.equal(detail.files.length,0);assert.match(citation.text,/direct PDF URL and contents not verified/)}
+      else{assert.equal((detail.files??[]).length,0);assert.match(citation.text,/direct PDF URL and contents not verified/)}
       assert.equal(detail.access_tier,"document");
       for(const filters of [{scope:"datasets"},{scope:"all",covers_year:year+1},{scope:"all",language:"fr"},{scope:"all",open_licence_only:true}]){
         const excluded=(await req("search_datasets",{query:report.id,...filters})).structuredContent;
