@@ -457,6 +457,9 @@ export function municipalPvIntent(queryWords){
   if(regions.length>1)return null; // cross-region comparisons need explicit separate selections
   const capacity=words.some(w=>["capacity","capacite","vermogen","puissance","power","kw","kva","mw","mva"].includes(w));
   const counts=words.some(w=>["number","nombre","aantal","count","counts"].includes(w));
+  const installation=words.some(w=>["installation","installations","installatie","installaties","installed","installe","installee","installees","geinstalleerd","geinstalleerde","stock","parc"].includes(w));
+  // Production or electricity alone is a flow, not an installed stock.
+  if(words.some(w=>["production","productie","electricity","electricite","elektriciteit"].includes(w))&&!installation&&!capacity&&!counts)return null;
   return {region:regions[0]||"unspecified",measure:capacity&&counts?"both":capacity?"capacity":counts?"installation_count":"stock_and_capacity",year:years[0]??null};
 }
 export const PV_REGIONAL_SOURCES=Object.freeze({
