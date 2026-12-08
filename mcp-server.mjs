@@ -3,7 +3,7 @@
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence } from "./public/dataset-synonyms-v1.mjs";
-import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
+import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn, isReportingYearColumn } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
@@ -626,7 +626,7 @@ export async function searchDatasets(reader,args){
     return docChunks.get(chunk)[idx%DOC_CHUNK];
   };
   // For a common need (population, enterprise register, air quality...) the hand-reviewed authoritative source goes first, with the reason.
-  const authority=!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200})),propertyPriceIntent:municipalPropertyPriceIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
+  const authority=!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
   const localPvAuthority=authority?.need.startsWith("municipal photovoltaic");
   const walloonPvAuthority=localPvAuthority&&authority.need.includes("Wallonia");
   // National production/forecast series are a different measure and grain
@@ -745,7 +745,6 @@ export async function searchDatasets(reader,args){
   // matched authority's vocabulary, not arbitrary unmatched query qualifiers.
   const authorityWords=pinned.length?new Set(authority.when.flat()):new Set();
   if(pinned.length){
-    if(authority.need==="municipal residential property sale prices")for(const term of tokens)authorityWords.add(term);
     const normalized=" "+norm(intentQuery).replace(/[^a-z0-9]+/g," ").trim()+" ";
     for(const alias of authority.aliases||[])if(normalized.includes(" "+norm(alias).replace(/[^a-z0-9]+/g," ").trim()+" "))for(const t of tokenize(alias))authorityWords.add(t);
   }
