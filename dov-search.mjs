@@ -209,6 +209,6 @@ export async function searchSubsurface(client,args,{assets}={}){
     note:(sort==="nearest"?(nearestVerified?(rankingRadius<radius?"Nearest set verified in a complete "+rankingRadius+" m inner circle; count still describes the original radius. ":""):"Nearest among retrieved rankable records only; use a smaller radius_m. "):"")+
       (matched===null?"The source did not establish the matching count; count_lower_bound is the retrieved row count. ":"count is every matching DOV record satisfying the area and filters. ")+
       (sort!=="nearest"?"Records without the sort field are excluded. ":"")+
-      "(type==="groundwater_permits"?"Follow each permit URL for the source record. Annual, daily and project limits are different quantities; they are not actual abstraction. Names of private persons are withheld.":"Use get_subsurface_record with a result id for details; the DOV page of any id is https://www.dov.vlaanderen.be/data/<id>."),
+      (type==="groundwater_permits"?"Follow each permit URL for the source record. Annual, daily and project limits are different quantities; they are not actual abstraction. Names of private persons are withheld.":"Use get_subsurface_record with a result id for details; the DOV page of any id is https://www.dov.vlaanderen.be/data/<id>."),
     provenance:provenance([T.dataset,...(area.municipality?["Voorlopig referentiebestand gemeentegrenzen 2025 (Digitaal Vlaanderen)"]:[])].sort(),{geocoded:!!pt?.geocoded})}),...countEvidence(outer)};
 }
