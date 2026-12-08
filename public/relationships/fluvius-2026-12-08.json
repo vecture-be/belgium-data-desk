@@ -7,6 +7,7 @@
   "datasets": [
     {
       "ids": [
+        "curated:fluvius-private-ev-chargepoints",
         "harvest:fluvius:1_21-aangemelde-oplaadpunten-voor-ev"
       ],
       "slug": "1_21-aangemelde-oplaadpunten-voor-ev",
