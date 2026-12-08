@@ -680,6 +680,38 @@ async function readInterpretation(client,key){
     codes_note:cfg.xsd?(codes?"Codes are decoded with DOV's published code list.":"DOV's code list could not be read; codes are shown raw."):null});
 }
 
+// Keep original DOV values: comparisons are evidence, not corrections.
+export function boreholeDepthEvidence(depth,interpretations){
+  const validDepth=Number.isFinite(depth)&&depth>=0;
+  // Suppress only floating-point arithmetic noise, not possible source rounding.
+  const epsilon=1e-8;
+  const checks=interpretations.map(i=>{
+    let max=null;
+    const issues=[];
+    for(const [index,l] of (i.layers||[]).entries()){
+      const from=l.from_m,to=l.to_m;
+      if(!Number.isFinite(from)||!Number.isFinite(to)){
+        issues.push({layer_index:index+1,status:"missing_or_invalid_endpoint"});
+        continue;
+      }
+      if(to<from-epsilon){
+        issues.push({layer_index:index+1,status:"reversed_interval",from_m:from,to_m:to});
+        continue;
+      }
+      max=max===null?to:Math.max(max,to);
+      if(validDepth&&to>depth+epsilon)issues.push({layer_index:index+1,status:"beyond_declared_depth",from_m:from,to_m:to,excess_m:round(to-depth,8)});
+    }
+    const incomplete=!!i.error||!i.layers?.length||!!i.layers_omitted;
+    return {interpretation_id:i.id??null,type:i.type??null,layers_checked:i.layers?.length??0,
+      maximum_logged_endpoint_m:max,issues,
+      status:issues.length?"discrepancy":incomplete||!validDepth?"not_fully_checked":"no_discrepancy_in_returned_layers",
+      ...(incomplete?{partial:true}:{})};
+  });
+  return {declared_depth_m:validDepth?depth:null,interpretations:checks,
+    status:checks.some(c=>c.issues.length)?"discrepancy":!checks.length||checks.some(c=>c.status==="not_fully_checked")?"not_fully_checked":"no_discrepancy_in_returned_layers",
+    note:"Comparisons are limited to returned interpretation layers, not a validation of all borehole records. An endpoint below the declared bottom may reflect source precision, rounding or a recording difference. Original measurements are retained; neither value is assumed correct."};
+}
+
 async function boreholeRecord(client,key){
   const uri=DOV_ORIGIN+"/data/boring/"+key;
   const meta=await wfsQuery(client,"dov-pub:Boringen",{props:["boornummer","fiche","rapport","diepte_tot_m","datum_aanvang","uitvoerder","doel","methode","X_mL72","Y_mL72","Z_mTAW",...BOREHOLE_FLAGS],cql:`fiche='${uri}'`,count:1,ttl:DAY});
@@ -704,6 +736,7 @@ async function boreholeRecord(client,key){
   return clean({id:"boring/"+key,kind:"borehole",name:p.boornummer,depth_m:num(p.diepte_tot_m),date:p.datum_aanvang,driller:p.uitvoerder,purpose:p.doel,method:p.methode,
     x_lambert72:num(p.X_mL72),y_lambert72:num(p.Y_mL72),ground_level_m_taw:num(p.Z_mTAW),
     interpretations:detailed,other_interpretations:others,
+    depth_integrity:boreholeDepthEvidence(num(p.diepte_tot_m),detailed),
     no_interpretation:kinds.length?null:"DOV holds no layer description for this borehole; the borehole report may have one.",
     url:uri,report:p.rapport,
     note:"Depths are metres below ground level at the borehole (from_m/to_m). m TAW is height above Belgian ordnance datum. Old descriptions are as logged at the time.",
@@ -866,6 +899,12 @@ export function recordFacts(r){
   const f=[];
   if(r.kind==="borehole"){
     f.push("Borehole "+(r.name||r.id)+(r.depth_m!=null?", "+r.depth_m+" m deep":"")+(r.date?", drilled "+r.date:"")+(r.purpose?" ("+r.purpose.toLowerCase()+")":"")+".");
+    if(r.depth_integrity?.status==="discrepancy")for(const i of r.depth_integrity.interpretations){
+      const beyond=i.issues.filter(x=>x.status==="beyond_declared_depth");
+      if(beyond.length)f.push("Source discrepancy: "+(i.type||i.interpretation_id||"interpretation")+" extends to "+i.maximum_logged_endpoint_m+" m, beyond the declared borehole depth of "+r.depth_integrity.declared_depth_m+" m (difference "+round(i.maximum_logged_endpoint_m-r.depth_integrity.declared_depth_m,8)+" m). Possible rounding or recording difference; neither value has been corrected.");
+      const invalid=i.issues.length-beyond.length;
+      if(invalid)f.push((i.type||i.interpretation_id||"Interpretation")+" has "+invalid+" missing, invalid or reversed layer interval(s); see depth_integrity.");
+    }
     for(const i of r.interpretations||[])if(i.layers?.length)f.push(i.type[0].toUpperCase()+i.type.slice(1)+(i.date?" ("+i.date+")":"")+": "+layerLine(i)+".");
     if(r.no_interpretation)f.push(r.no_interpretation);
   }else if(r.kind==="groundwater screen"){
