@@ -125,7 +125,8 @@ function finish(r,t0){r.ms=Date.now()-t0;r.checkedAt=new Date().toISOString();re
 // "Same content" means the same rows: an export that returns the same rows in a different order (row_set equal, sha256 not) has
 // not changed its data; it is flagged row_order_unstable instead, since it defeats caches and diffs.
 export function compareContent(cur,prev){
-  if(!prev?.sha256)return null;
+  if(!prev?.sha256||!cur?.sha256||invalidTabularProfile(cur)||invalidTabularProfile(prev)||cur.error||prev.error||cur.profile?.rows_exact!==true||prev.profile?.rows_exact!==true)return null;
+  if(!sameProfileVersion(cur.profile,prev.profile)||!sameFingerprintVersion(cur.profile,prev.profile))return"unknown";
   if(prev.sha256===cur.sha256)return"same";
   const a=cur.profile?.row_set,b=prev.profile?.row_set;
   if(!a||!b||(!sameProfileVersion(cur.profile,prev.profile)||!sameFingerprintVersion(cur.profile,prev.profile)))return"unknown";   // a run from before row fingerprints: the bytes differ, but whether the rows do is not known
@@ -181,10 +182,16 @@ function loadItems(){return loadRecords().map(r=>({...r,provider:r.publisher}))}
  *  (with last_error), so one bad week does not drop a card. Profiles older than maxAgeDays are dropped. */
 export function mergeRuns(previous,runs,{now=Date.now(),maxAgeDays=56}={}){
   const out=new Map();
-  for(const [url,r] of previous)if(r.profile&&!invalidTabularProfile(r)&&now-Date.parse(r.checkedAt||0)<maxAgeDays*86400000)out.set(url,r);
+  for(const [url,r] of previous)if((r.profile||invalidTabularProfile(r))&&now-Date.parse(r.last_attempt||r.checkedAt||0)<maxAgeDays*86400000){
+    if(invalidTabularProfile(r)){const {profile,sha256,header_check,change,...rest}=r;out.set(url,{...rest,error:r.error||"non-delimited payload: contaminated profile"})}
+    else if(now-Date.parse(r.checkedAt||0)<maxAgeDays*86400000)out.set(url,r);
+  }
   for(const run of runs)for(const [url,r] of run){
     const old=out.get(url);
+    const stamp=x=>Date.parse(x?.last_attempt||x?.checkedAt||"");
+    if(old&&(!Number.isFinite(stamp(r))||stamp(old)>stamp(r)))continue;
     if(invalidTabularProfile(r)){const {profile,sha256,header_check,change,...rest}=r;out.set(url,{...rest,error:r.error||"non-delimited payload: contaminated profile"});continue}
+    if(invalidTabularProfile(old)&&!r.profile){out.set(url,{...old,last_error:r.too_large?"too_large":r.error||"no profile",last_attempt:r.checkedAt});continue}
     if(r.profile||!old?.profile)out.set(url,r);
     else out.set(url,{...old,last_error:r.too_large?"too_large":r.error||"no profile",last_attempt:r.checkedAt});
   }
