@@ -190,3 +190,42 @@ console.log(JSON.stringify({ok:true,regressions:"blank future periods and report
 console.log(JSON.stringify({ok:true,numbers:"ambiguous separators per column; suspect values"}));
 // postcodes a numeric export wrote as 9000.0 are still postcodes (Ghent school finder)
 assert.equal(profileColumns("id;postcode\n1;9000.0\n2;9050.0\n3;9031.0\n").columns[1].key?.kind,"postcode");
+
+
+// Explicit observation markers are different from empty CSV cells and
+// legitimate categorical text. Keep physical completeness unchanged.
+{
+  const csv="ins_quartier;periode;valeur;category;value_status\n"+
+    "009209400105;2013-2020;120000;non diffusé;non disponible\n"+
+    "009209400205;2013-2020;non diffusé;120;1\n"+
+    "009209400305;2013-2020;non disponible;retail;2\n"+
+    "009209400405;2013-2020;0;non disponible;3\n"+
+    "009209400505;2013-2020;;retail;4\n"+
+    "009209400605;2013-2020;unknown;retail;5\n";
+  const p=profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
+  const cols=Object.fromEntries(p.columns.map(c=>[c.name,c]));
+  assert.equal(p.semantic_profile_version,"1");
+  assert.equal(cols.ins_quartier.role,"identifier");
+  assert.equal(cols.valeur.filled_pct,83.3);
+  assert.deepEqual(cols.valeur.observation_availability,{version:"1",rows_read:6,suppressed_rows:1,unavailable_rows:1,blank_rows:1,other_nonempty_rows:3,recognized_unavailable_pct:33.3,scope:"whole_file"});
+  assert.equal(cols.category.observation_availability,undefined);
+  assert.equal(cols.value_status.observation_availability,undefined);
+  assert.deepEqual(cols.periode.reporting_intervals.labels,["2013-2020"]);
+  assert.equal(cols.periode.observed_years,undefined);
+  const card=buildCard({id:"test:semantic"},p);
+  assert.equal(card.quality.observation_availability[0].column,"valeur");
+  assert.equal(card.coverage.reporting_intervals[0].column,"periode");
+  assert.equal(card.coverage.observed_years,undefined);
+  assert.ok(!card.facts.some(f=>f.text.startsWith("'ins_quartier' ranges")));
+  assert.ok(card.facts.some(f=>/1 suppressed and 1 unavailable/.test(f.text)));
+  const streaming=createColumnProfiler(";");
+  streaming.push(csv.slice(0,89));streaming.push(csv.slice(89));
+  assert.deepEqual(streaming.finish({exact:true}).columns,p.columns);
+  const old=buildCard({id:"test:old"},{...p,semantic_profile_version:undefined,columns:p.columns.map(({observation_availability,reporting_intervals,role,...c})=>c)});
+  assert.equal(old.quality.observation_availability,undefined);
+  assert.equal(old.coverage.reporting_intervals,undefined);
+  assert.equal(old.semantic_profile_version,undefined);
+  const unrelated=profileColumns("identifier;value\n2013-2020;1\n2014-2022;2\n",{bytesRead:39,totalBytes:39});
+  assert.equal(unrelated.columns[0].reporting_intervals,undefined);
+}
+console.log(JSON.stringify({ok:true,semantic_profile:"suppressed/unavailable markers, identifier role, explicit interval labels"}));
