@@ -2,20 +2,22 @@
 import {defineTool} from "../lib/tool-contract.mjs";
 const ROOT="/structured-data/bankruptcy/";
 export const BANKRUPTCY_ID="national:NodeID4027";
-const MAX_RAW=512*1024,MAX_B64=128*1024;
+const MAX_RAW=512*1024,MAX_B64=128*1024,MAX_REQUEST_MONTHS=600;
 const LEVELS=["country","region","province","district","municipality"];
 const METHOD_URL="https://statbel.fgov.be/en/news/march-2025-1055-bankruptcies";
 const JOB_LOSS_VIEW="https://bestat.statbel.fgov.be/bestat/crosstable.xhtml?view=43e0ab32-28b0-4aa0-8a9a-b34ea766f509";
 const MEASURE_NOTE="Statbel estimates job losses of salaried employers (employers paying themselves a salary); the legacy source column MS_COUNTOF_SELF_EMPLOYED_WORKERS must not be interpreted as a count of all self-employed workers. Statbel changed the estimation method in the March 2025 release, so employment-loss figures from older publication vintages are not interchangeable. Total job losses include full-time, part-time and estimated salaried-employer losses.";
 const DEFINITIONS={bankruptcies:"Number of bankruptcies",full_time_workers:"Losses of full-time jobs",part_time_workers:"Losses of part-time jobs",estimated_salaried_employer_losses:"Estimated job losses of salaried employers",workers_total:"Total job losses, including estimated salaried-employer losses"};
 const METHOD={note:MEASURE_NOTE,source:METHOD_URL,job_loss_table:JOB_LOSS_VIEW,
-  legacy_alias:{self_employed_workers:"estimated_salaried_employer_losses (same value, deprecated field; do not add twice)"}};
+  legacy_alias:{self_employed_workers:"estimated_salaried_employer_losses (same value, deprecated field; do not add twice)"},
+  canonical_job_loss_components:["full_time_workers","part_time_workers","estimated_salaried_employer_losses"],
+  total_field:"workers_total",alias_fields:{self_employed_workers:"estimated_salaried_employer_losses"}};
 const SECTORS=["ALL","?",..."ABCDEFGHIJKLMNOPQRSTU"];
 const index=m=>{
   if(typeof m!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(m))return null;
   const [y,n]=m.split("-").map(Number);return(y-2005)*12+n-1;
 };
-const month=i=>String(2005+Math.floor(i/12))+"-"+String(i%12+1).padStart(2,"0");
+const month=i=>String(2005+Math.floor(i/12)).padStart(4,"0")+"-"+String(((i%12)+12)%12+1).padStart(2,"0");
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,"0")).join("");
 export async function decodeBankruptcyArea(b64,meta,maxMonth){
   if(typeof b64!=="string"||b64.length>MAX_B64||!Number.isInteger(meta.raw_bytes)||meta.raw_bytes<2||meta.raw_bytes>MAX_RAW||!Number.isInteger(meta.rows)||meta.rows<1||meta.rows>(maxMonth+1)*SECTORS.length)throw Error("Invalid area payload bounds");
@@ -56,7 +58,7 @@ export async function reviewedBankruptcyObservation(assets,args){
     if(r.error)return {status:"observation_not_established",reason:r.error};
     return {status:r.rows.length?(r.missing_months.length?"partial_monthly_coverage":"complete_monthly_coverage"):"no_matching_observations",
       geography_level:r.geography_level,area:r.area,nace_section:r.nace_section,month_from:r.month_from,month_to:r.month_to,
-      observed_months:r.rows.map(x=>x.month),missing_months:r.missing_months,source_coverage_status:r.coverage_status,
+      observed_months:r.rows.map(x=>x.month),missing_months:r.missing_months,outside_snapshot_months:r.outside_snapshot_months,missing_within_snapshot:r.missing_within_snapshot,source_coverage_status:r.coverage_status,
       snapshot_version:r.provenance.version,inspected_on:r.provenance.inspected_on,area_sha256:r.provenance.area_sha256,
       note:"Published monthly fact keys in the reviewed snapshot. No zero inferred from missing months; no historical boundary harmonisation or rate denominator. Recent figures may be revised."};
   }catch{return {status:"snapshot_unavailable"}}
@@ -80,8 +82,11 @@ const tool=defineTool({
     const level=args.geography_level??"country",area=args.area??(level==="country"?"01000":null),sector=args.nace_section??"ALL";
     if(!LEVELS.includes(level)||typeof area!=="string"||!/^\d{5}$/.test(area))return{error:"Choose a five-digit REFNIS code at the specified geography level."};
     if(!SECTORS.includes(sector))return{error:"Choose ALL or one valid NACE section."};
-    const first=index(args.month_from??m.first_month),last=index(args.month_to??m.last_month),max=index(m.last_month);
-    if(first===null||last===null||first<0||last>max||first>last)return{error:"Choose an inclusive month range within "+m.first_month+" to "+m.last_month+". No later observations are in this reviewed snapshot."};
+    const first=index(args.month_from??m.first_month),last=index(args.month_to??m.last_month),min=index(m.first_month),max=index(m.last_month);
+    if(min===null||max===null||min<0||max<min)return{error:"Reviewed bankruptcy snapshot has invalid reference-month bounds."};
+    if(first===null||last===null||first>last)return{error:"Choose a valid inclusive month range in YYYY-MM order. Reviewed coverage: "+m.first_month+" to "+m.last_month+"."};
+    if(last<min||first>max)return{error:"The requested months do not intersect the reviewed snapshot ("+m.first_month+" to "+m.last_month+"). No observations outside that range are available."};
+    if(last-first+1>MAX_REQUEST_MONTHS)return{error:"Choose at most "+MAX_REQUEST_MONTHS+" months per request; the reviewed snapshot covers "+m.first_month+" to "+m.last_month+"."};
     const meta=Object.hasOwn(m.areas,level+":"+area)?m.areas[level+":"+area]:null;
     const placeIndex=level==="municipality"?await assets.json("/statbel/places-v1.json"):null;
     const place=placeIndex?.places&&Object.hasOwn(placeIndex.places,area)?placeIndex.places[area]:null;
@@ -94,10 +99,11 @@ const tool=defineTool({
       try{records=await decodeBankruptcyArea(shard?.[area],meta,max)}catch{return{error:"Reviewed bankruptcy aggregate could not be verified; no counts returned."}}
     }
     const selected=new Map(records.filter(r=>r[1]===SECTORS.indexOf(sector)&&r[0]>=first&&r[0]<=last).map(r=>[r[0],r]));
-    const rows=[],missing_months=[];
+    const rows=[],missing_months=[],outside_snapshot_months=[],missing_within_snapshot=[];
     for(let i=first;i<=last;i++){
+      if(i<min||i>max){outside_snapshot_months.push(month(i));missing_months.push(month(i));continue}
       const r=selected.get(i);
-      if(!r){missing_months.push(month(i));continue}
+      if(!r){missing_within_snapshot.push(month(i));missing_months.push(month(i));continue}
       rows.push({month:month(i),bankruptcies:r[2],full_time_workers:r[3],part_time_workers:r[4],estimated_salaried_employer_losses:r[5],self_employed_workers:r[5],workers_total:r[6]});
     }
     const anchors=level==="country"&&sector==="ALL"?m.anchors.filter(a=>index(a.month)>=first&&index(a.month)<=last):[];
@@ -105,11 +111,14 @@ const tool=defineTool({
     return{key_facts:[rows.length+" monthly observation(s) in the reviewed snapshot for "+level+" "+area+", NACE "+sector+".",
       ...(rows.length===1?[rows[0].month+": "+rows[0].bankruptcies+" bankruptcies and "+rows[0].workers_total+" associated job losses (including estimated salaried-employer losses)."]:[]),
       ...(!meta?["This is a valid current municipality identifier, but no fact for it is represented in the reviewed snapshot."]:[]),
-      ...(missing_months.length?[missing_months.length+" requested month(s) have no matching published fact; no zero inferred."]:[]),
+      ...(outside_snapshot_months.length?[outside_snapshot_months.length+" requested month(s) fall outside the reviewed snapshot ("+m.first_month+" to "+m.last_month+"); no observation or zero inferred."]:[]),
+      ...(missing_within_snapshot.length?[missing_within_snapshot.length+" requested month(s) within the snapshot have no matching published fact; no zero inferred."]:[]),
+      ...(rows.length?["Job-loss components: full-time, part-time and estimated salaried-employer losses. self_employed_workers is a deprecated alias of the last component; do not add it again."]:[]),
       "Statbel revises the previous three months with each monthly publication. Reviewed snapshot inspected "+m.inspected_on+"; retrieved "+retrievedOn+". This is not a live publisher-file query."],
       geography_level:level,area,...(place?{current_municipality:{name_nl:place.nl,name_fr:place.fr,boundaries:placeIndex.meta.boundaries}}:{}),
       coverage_status:!meta?"valid_current_municipality_without_source_facts":rows.length?"observations_available":"no_matching_observations",
-      nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,measure_definitions:DEFINITIONS,methodology:METHOD,
+      nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,outside_snapshot_months,missing_within_snapshot,partial_success:rows.length>0&&missing_months.length>0,
+      observation_coverage:{requested_months:last-first+1,observed_months:rows.length,missing_within_snapshot:missing_within_snapshot.length,outside_snapshot:outside_snapshot_months.length,complete:missing_months.length===0,snapshot_from:m.first_month,snapshot_to:m.last_month},measure_definitions:DEFINITIONS,methodology:METHOD,
       ...(anchors.length?{publication_vintages:anchors}:{}),
       provenance:{source:"Statbel monthly bankruptcy statistics, both XLSX and ZIP",publisher:"Statbel",processed_by:"Vecture BV",processing:"Aggregated and cross-checked official distributions",licence:m.licence,version:m.version,
         citation:"Statbel, monthly evolution of bankruptcies according to NACE, https://statbel.fgov.be/en/open-data/monthly-evolution-bankruptcies-according-nace; source snapshot inspected "+m.inspected_on+".",
