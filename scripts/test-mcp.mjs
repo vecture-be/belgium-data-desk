@@ -682,6 +682,36 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
 {
   const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
   const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
+  // Phrase subjects and exact publisher aliases are distinct from generic token overlap.
+  {
+    const records=[
+      {id:"national:food",title:"List of operators",provider:"Federal Agency for the Safety of the Food Chain",description:"Operators registered with the FASFC."},
+      {id:"national:smiley",title:"Smiley List",provider:"Federal Agency for the Safety of the Food Chain",description:"A reliable self-checking system certified by an independent body."},
+      {id:"national:slaughter",title:"Animal slaughtering",provider:"Statbel",description:"Number and weight of animals slaughtered."},
+      {id:"national:heat",title:"Sterfte door hitte naar geslacht",provider:"Statbel",description:"Death statistics by sex."},
+      {id:"national:bikes",title:"Stationnement vélo sécurisé",provider:"City",description:"Sécurité et alimentation électrique."},
+      {id:"national:vector",title:"FASFC - exotic vector surveillance",provider:"Institute of Tropical Medicine",description:"FASFC study."},
+      {id:"national:water",title:"Quality of water intended for human consumption",provider:"Bruxelles Environnement"},
+      {id:"national:river",title:"Surface water quality",provider:"VMM"}
+    ].map(r=>({...r,dataKind:"dataset",topic:"other",tier:"ready",distributions:[d("CSV","https://publisher.example/"+r.id+".csv")]}));
+    const sdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-phrases-")),b=buildIndex(records);
+    writeIndex(path.join(sdir,"mcp"),b,{records:records.length,ranges:b.ranges});
+    const call=mcpCall(dirEnv(sdir));
+    const query=async(q)=>(await call("search_datasets",{query:q,limit:10})).structuredContent;
+    for(const q of ["FAVV","AFSCA","FASFC","Agence fédérale pour la sécurité de la chaîne alimentaire","Lebensmittelsicherheit","sécurité alimentaire","voedselveiligheid","food safety"]){
+      const r=await query(q);assert.deepEqual(r.results.map(v=>v.id).sort(),["national:food","national:smiley"],q);
+      assert.equal(r.match_status,"reviewed_concepts_matched",q);
+    }
+    for(const q of ["Schlachtstatistik","slaughter statistics","statistiques d'abattage","slachtstatistieken"])assert.deepEqual((await query(q)).results.map(v=>v.id),["national:slaughter"],q);
+    assert.deepEqual((await query("autocontrole")).results.map(v=>v.id),["national:smiley"]);
+    assert.deepEqual((await query("operator registrations")).results.map(v=>v.id),["national:food"]);
+    assert.deepEqual((await query("food hygiene inspections")).results,[]);
+    assert.deepEqual((await query("Trinkwasserqualität")).results.map(v=>v.id),["national:water"]);
+    assert.equal(normalizeSearchIntent("Zugpünktlichkeit"),"train punctuality");
+    assert.equal(normalizeSearchIntent("Bevölkerung nach Gemeinde"),"population by municipality");
+    assert.equal(normalizeSearchIntent("Luftqualität"),"luchtkwaliteit");
+    fs.rmSync(sdir,{recursive:true,force:true});
+  }
   const curatedAssets=await loadCuratedItems();
   const popAsset=curatedAssets.find(a=>a.id==="curated:statbel-pop-residence-2026");
   assert.deepEqual(popAsset.temporal,{start:"2026-01-01",end:"2026-01-01"});
