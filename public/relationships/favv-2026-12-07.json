@@ -1,0 +1,257 @@
+{
+  "audit_version": 1,
+  "source_terms": "https://www.foodweb.favv-afsca.be/professionelen/praktisch/opendata/",
+  "scope": "Full Dutch editions only; current active records, no reconstructed history.",
+  "files": {
+    "operators": {
+      "encoding": "cp1252",
+      "delimiter": ",",
+      "columns": [
+        "OP Uniek Nr Id",
+        "LNO Uniek Nr",
+        "PAP Id",
+        "PAP Omschrijving",
+        "PAP ACT Code",
+        "PAP ACT Omschrijving",
+        "PAP PLA Code",
+        "PAP PLA Omschrijving",
+        "PAP PRD Code",
+        "PAP PRD Omschrijving",
+        "TYP ERK Erkenning code",
+        "TYP ERK omschrijving",
+        "TYP ERK Erkenning vorm Omschrijving",
+        "TYP ERK Erkenning Vorm Code",
+        "PC Postcode",
+        "GEM Naam",
+        "PR Naam",
+        "ERK Nummer",
+        "ERK Begindatum",
+        "Datum vandaag"
+      ],
+      "rows": 311917,
+      "extraction_date_evidence": {
+        "dates": {
+          "2026-12-07": 311917
+        },
+        "unparsed_or_missing_rows": 0
+      },
+      "source_url": "https://www.static.favv.be/bo-documents/inter_actieve_actoren_NL.csv",
+      "downloaded_at": "2026-12-08T20:15:04.122132+00:00",
+      "sha256": "64fc9921bc0f3c1258d147cfbfa120b20e21eafdaa243c270419d38bd34c46c0",
+      "bytes": 84449822,
+      "last_modified": "Mon, 07 Dec 2026 06:40:24 GMT",
+      "etag": "\"5089a1e-66205802ba5cf\""
+    },
+    "pap": {
+      "encoding": "cp1252",
+      "delimiter": ",",
+      "columns": [
+        "PAP Id",
+        "PAP omschrijving",
+        "Plaats code",
+        "Plaats omschrijving",
+        "Activiteit Code",
+        "Activiteit Omschrijving",
+        "Product Code",
+        "Product Omschrijving",
+        "Erkenning vorm",
+        "Erkenning code",
+        "Erkenning omschrijving",
+        "Taal",
+        "dat vandaag"
+      ],
+      "rows": 394,
+      "extraction_date_evidence": {
+        "dates": {
+          "2026-12-07": 394
+        },
+        "unparsed_or_missing_rows": 0
+      },
+      "source_url": "https://www.static.favv.be/bo-documents/inter_PAP_omschrijving_nl.csv",
+      "downloaded_at": "2026-12-08T20:15:04.734649+00:00",
+      "sha256": "a9cd1245b557c13ed18d31b38cad393fc46f77320dcd6291444abbee597967ac",
+      "bytes": 106237,
+      "last_modified": "Mon, 07 Dec 2026 06:40:16 GMT",
+      "etag": "\"19efd-662057fa4fd29\""
+    },
+    "smiley": {
+      "encoding": "cp1252",
+      "delimiter": ",",
+      "columns": [
+        "Vestiging Uniek nr.",
+        "Vestiging Naam",
+        "Vestiging Straat",
+        "Vestiging Huisnr.",
+        "Vestiging Postcode",
+        "Vestiging Gemeente",
+        "Smiley code",
+        "Smiley geldig tot",
+        "Vandaag",
+        "Vestiging Provincie",
+        "Vestiging Gewest"
+      ],
+      "rows": 3471,
+      "extraction_date_evidence": {
+        "dates": {
+          "2026-12-07": 3471
+        },
+        "unparsed_or_missing_rows": 0
+      },
+      "source_url": "https://www.static.favv.be/bo-documents/inter_lijst_smileys_NL.csv",
+      "downloaded_at": "2026-12-08T20:15:06.675098+00:00",
+      "sha256": "7a2ea3b488442782928d4ad12bd024a0cbf9963efb74d7e2716075b6a790237e",
+      "bytes": 574424,
+      "last_modified": "Mon, 07 Dec 2026 06:40:25 GMT",
+      "etag": "\"8c3d8-66205802c9419\""
+    }
+  },
+  "extraction_dates_aligned": true,
+  "operator_activity": {
+    "operator_field": {
+      "rows": 311917,
+      "nonmissing_rows": 311917,
+      "missing_rows": 0,
+      "distinct_keys": 216999,
+      "duplicate_key_rows": 94918,
+      "max_multiplicity": 18
+    },
+    "organisation_field": {
+      "rows": 311917,
+      "nonmissing_rows": 311917,
+      "missing_rows": 0,
+      "distinct_keys": 186442,
+      "duplicate_key_rows": 125475,
+      "max_multiplicity": 603
+    },
+    "distinct_operator_activity_pairs": 311913,
+    "operators_with_multiple_organisation_values": 0,
+    "licence_form_presence": {
+      "present": 137626,
+      "blank": 174291
+    },
+    "note": "Activity rows are not counts of unique establishments or enterprises. Blank licence fields are not automatically quality defects."
+  },
+  "pap_relationship": {
+    "publisher_documented": true,
+    "key": "PAP Id",
+    "left": {
+      "rows": 311917,
+      "nonmissing_rows": 311917,
+      "missing_rows": 0,
+      "distinct_keys": 366,
+      "duplicate_key_rows": 311551,
+      "max_multiplicity": 35546
+    },
+    "right": {
+      "rows": 394,
+      "nonmissing_rows": 394,
+      "missing_rows": 0,
+      "distinct_keys": 394,
+      "duplicate_key_rows": 0,
+      "max_multiplicity": 1
+    },
+    "observed": {
+      "matched_distinct_keys": 365,
+      "left_unmatched_distinct_keys": 1,
+      "right_unmatched_distinct_keys": 29,
+      "left_matched_rows": 311902,
+      "right_matched_rows": 365,
+      "left_unmatched_nonmissing_rows": 15,
+      "right_unmatched_nonmissing_rows": 29,
+      "inner_join_rows": 311902,
+      "extra_left_rows_from_right_fanout": 0,
+      "keys_many_to_many": 0
+    },
+    "dimension_unique": true,
+    "all_operator_rows_matched": false,
+    "category_code_counts": {
+      "Erkenning": 155,
+      "Toelating": 143,
+      "Registratie": 96
+    },
+    "distinct_operator_values_by_category": {
+      "Erkenning": 4193,
+      "Registratie": 119020,
+      "Toelating": 110452
+    },
+    "note": "Category counts overlap. A unique dimension is needed to interpret an operator activity code; check extraction dates before treating the classification as contemporaneous."
+  },
+  "smiley_relationship": {
+    "status": "candidate_key_overlap_not_confirmed_identity",
+    "left": {
+      "rows": 311917,
+      "nonmissing_rows": 311917,
+      "missing_rows": 0,
+      "distinct_keys": 216999,
+      "duplicate_key_rows": 94918,
+      "max_multiplicity": 18
+    },
+    "right": {
+      "rows": 3471,
+      "nonmissing_rows": 3471,
+      "missing_rows": 0,
+      "distinct_keys": 3471,
+      "duplicate_key_rows": 0,
+      "max_multiplicity": 1
+    },
+    "raw_key_overlap": {
+      "matched_distinct_keys": 3471,
+      "left_unmatched_distinct_keys": 213528,
+      "right_unmatched_distinct_keys": 0,
+      "left_matched_rows": 5196,
+      "right_matched_rows": 3471,
+      "left_unmatched_nonmissing_rows": 306721,
+      "right_unmatched_nonmissing_rows": 0,
+      "inner_join_rows": 5196,
+      "extra_left_rows_from_right_fanout": 0,
+      "keys_many_to_many": 0
+    },
+    "checksum_valid_establishment_candidate_overlap": {
+      "matched_distinct_keys": 3471,
+      "left_unmatched_distinct_keys": 171207,
+      "right_unmatched_distinct_keys": 0,
+      "left_matched_rows": 5196,
+      "right_matched_rows": 3471,
+      "left_unmatched_nonmissing_rows": 251242,
+      "right_unmatched_nonmissing_rows": 0,
+      "inner_join_rows": 5196,
+      "extra_left_rows_from_right_fanout": 0,
+      "keys_many_to_many": 0
+    },
+    "geography_evidence": {
+      "exact_normalized_postcode_and_label": 3274,
+      "different": 197
+    },
+    "note": "Do not compute certification uptake until population eligibility and entity equivalence are independently established. Smiley certification is not inspection outcome."
+  },
+  "cbe_candidate_evidence": {
+    "operator_checksum_valid_establishment_values": {
+      "rows": 311917,
+      "nonmissing_rows": 256438,
+      "missing_rows": 55479,
+      "distinct_keys": 174678,
+      "duplicate_key_rows": 81760,
+      "max_multiplicity": 18
+    },
+    "organisation_checksum_valid_enterprise_values": {
+      "rows": 311917,
+      "nonmissing_rows": 264868,
+      "missing_rows": 47049,
+      "distinct_keys": 150814,
+      "duplicate_key_rows": 114054,
+      "max_multiplicity": 603
+    },
+    "smiley_checksum_valid_establishment_values": {
+      "rows": 3471,
+      "nonmissing_rows": 3471,
+      "missing_rows": 0,
+      "distinct_keys": 3471,
+      "duplicate_key_rows": 0,
+      "max_multiplicity": 1
+    },
+    "note": "Checksums and prefixes indicate candidate identifiers only. No CBE master-file match or municipality boundary join has been performed."
+  },
+  "audited_at": "2026-12-08T20:15:09.395808+00:00",
+  "validation_run": "https://github.com/vecture-be/belgium-data-desk/actions/runs/48151019419",
+  "auditor_commit": "e4f16b8235440448d8ec6e84672c5b55289f45f3"
+}
