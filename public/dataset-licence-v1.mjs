@@ -38,7 +38,10 @@ export const LICENSE_RULES=[
   [/(^|[/_-])(MIT|APACHE_?2|BSD)/i,"permissive-software","Permissive software licence","open"],
   [/(^|[/_-])(A?GPL|LGPL)/i,"gpl","GPL-family software licence","open-sharealike"],
   [/elia-open-data-license/i,"elia-open-data","Elia open data licence","custom"],
-  [/licentieopendatafluvius/i,"fluvius-open-data","Fluvius open data licence","custom"],
+  // Reviewed official terms permit reproduction, redistribution, derivatives and commercial reuse,
+  // with Fluvius attribution, last update date, lawful use and no implied endorsement.
+  // Match the exact publisher-declared label or official licence URL, never the publisher alone.
+  [/^(?:open data licen[cs]e\s*-\s*fluvius|fluvius open data licen[cs]e|licentie open data fluvius|https?:\/\/opendata\.fluvius\.be\/(?:p|pages)\/licentieopendatafluvius\/?(?:[?#].*)?)$/i,"fluvius-open-data","Fluvius open data licence","open"],
   [/licence-urbis-open-data|urbis/i,"urbis-open-data","Urbis open data licence","custom"],
   [/infocenter\.belgium\.be.*copyright/i,"belgian-federal-copyright","Belgian federal copyright notice","custom"],
   [/geoportail\.wallonie\.be|DataSPW|LicServicesSPW/i,"spw-conditions","SPW Wallonia conditions of use","custom"],
@@ -65,6 +68,7 @@ export const LICENSE_FAMILY_NOTE={
 
 /** Canonical licence texts, for structured data (schema.org wants a URL). Versions follow the EU vocabulary used by data.gov.be (CC 4.0). */
 export const LICENSE_URLS={
+  "fluvius-open-data":"https://opendata.fluvius.be/p/licentieopendatafluvius/",
   "flemish-free-reuse":"https://data.vlaanderen.be/id/licentie/modellicentie-gratis-hergebruik/v1.0",
   "cc-by":"https://creativecommons.org/licenses/by/4.0/","cc0":"https://creativecommons.org/publicdomain/zero/1.0/","cc-by-sa":"https://creativecommons.org/licenses/by-sa/4.0/",
   "cc-by-nc":"https://creativecommons.org/licenses/by-nc/4.0/","cc-by-nc-sa":"https://creativecommons.org/licenses/by-nc-sa/4.0/","cc-by-nc-nd":"https://creativecommons.org/licenses/by-nc-nd/4.0/","cc-by-nd":"https://creativecommons.org/licenses/by-nd/4.0/",
