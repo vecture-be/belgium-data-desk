@@ -23,6 +23,16 @@ assert.equal(contactPublisher({...french,languages:[]},{issue:"question"}).draft
 assert.equal(contactPublisher(french,{issue:"question",language:"en"}).draft.language,"en");
 assert.match(contactPublisher(french,{issue:"access",evidence:["Failed https://www.odwb.be/api/records?limit=20"]}).draft.body,/limit=20/);
 assert.doesNotMatch(contactPublisher(french,{issue:"question"}).draft.body,/Fichier:/,"do not imply a particular file was checked without evidence");
+// A landing page is a source link, not an inspected file, even when it is
+// the only legacy distribution or mentioned explicitly in the evidence.
+const landingOnly={...g,files:[{format:"file",url:g.landing_page,access_kind:"landing_page"}]};
+const landingDraft=contactPublisher(landingOnly,{issue:"metadata",language:"en",evidence:["No direct file identified: "+g.landing_page]});
+assert.match(landingDraft.draft.body,/Page:/);
+assert.doesNotMatch(landingDraft.draft.body,/^File:/m);
+const legacyLanding={...landingOnly,files:[{format:"file",url:g.landing_page}]};
+assert.doesNotMatch(contactPublisher(legacyLanding,{issue:"metadata",language:"en"}).draft.body,/^File:/m);
+const registration={...g,files:[{format:"bulk file",url:"https://example.be/register",access_kind:"restricted_access"}]};
+assert.doesNotMatch(contactPublisher(registration,{issue:"access",language:"en"}).draft.body,/^File:/m);
 // no declared address: no mailto, no guessed address, the web contact instead
 const noMail=contactPublisher({...g,contact:{email:"not an address",url:"https://example.be/contact"}},{issue:"question"});
 assert.equal(noMail.channel,"web");assert.equal(noMail.mailto,undefined);assert.equal(noMail.contact.email,null);assert.match(noMail.how_to_send,/example\.be\/contact/);
