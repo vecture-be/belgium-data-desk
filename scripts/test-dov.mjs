@@ -139,9 +139,9 @@ const LAYERS={
     {gekoppeld_aan_link:"https://www.dov.vlaanderen.be/data/monster/2021-000001",parameter:"Nitraat (NO3)",parametergroep:"Anionen",resultaat:"16.744",eenheid:"mg/l",fenomeentijd:"2021-08-13"}
   ],
   "gw_vergunningen:huidige_verg":[
-    {vergunning:"https://www.dov.vlaanderen.be/data/vergunning/2024-000001",exploitant_naam:"INBEV BELGIUM",exploitant_KBOnr:"0433666709",vergund_jaardebiet:2424000,aquifer_HCOVv2_vergunning:"A0620: Zand van Brussel",vergunde_diepte_m:28,installatie_X_mL72:173800,installatie_Y_mL72:175100,IIOA_nacebelcode:"1105: Vervaardiging van bier"},
-    {vergunning:"https://www.dov.vlaanderen.be/data/vergunning/2024-000002",exploitant_naam:"Janssens Jan",exploitant_KBOnr:null,vergund_jaardebiet:5000,aquifer_HCOVv2_vergunning:"A0100: Quartaire Aquifersystemen",installatie_X_mL72:173400,installatie_Y_mL72:174387,IIOA_nacebelcode:"0146: Fokken van varkens"},
-    {vergunning:"https://www.dov.vlaanderen.be/data/vergunning/2024-000003",exploitant_naam:"Stad Leuven",exploitant_KBOnr:null,vergund_jaardebiet:3500,aquifer_HCOVv2_vergunning:"A0620: Zand van Brussel",installatie_X_mL72:172583,installatie_Y_mL72:174270,IIOA_nacebelcode:"0000: onbekend"}
+    {id:1,installatie:"https://www.dov.vlaanderen.be/data/installatie/2024-000001",vergunning:"https://www.dov.vlaanderen.be/data/vergunning/2024-000001",exploitant_naam:"INBEV BELGIUM",exploitant_KBOnr:"0433666709",vergund_jaardebiet:2424000,aquifer_HCOVv2_vergunning:"A0620: Zand van Brussel",vergunde_diepte_m:28,installatie_X_mL72:173800,installatie_Y_mL72:175100,IIOA_nacebelcode:"1105: Vervaardiging van bier"},
+    {id:2,installatie:"https://www.dov.vlaanderen.be/data/installatie/2024-000002",vergunning:"https://www.dov.vlaanderen.be/data/vergunning/2024-000002",exploitant_naam:"Janssens Jan",exploitant_KBOnr:null,vergund_jaardebiet:5000,aquifer_HCOVv2_vergunning:"A0100: Quartaire Aquifersystemen",installatie_X_mL72:173400,installatie_Y_mL72:174387,IIOA_nacebelcode:"0146: Fokken van varkens"},
+    {id:3,installatie:"https://www.dov.vlaanderen.be/data/installatie/2024-000003",vergunning:"https://www.dov.vlaanderen.be/data/vergunning/2024-000003",exploitant_naam:"Stad Leuven",exploitant_KBOnr:null,vergund_jaardebiet:3500,aquifer_HCOVv2_vergunning:"A0620: Zand van Brussel",installatie_X_mL72:172583,installatie_Y_mL72:174270,IIOA_nacebelcode:"0000: onbekend"}
   ],
   "bodem:bodemlocaties":[{Naam:"KART_PROF_031W/08",Bodemlocatiefiche:"https://www.dov.vlaanderen.be/data/bodemlocatie/1964-007478",Type:"profielput",Datum:"1964-11-18",X_mL72:173500,Y_mL72:174500,Aantal_observaties:142,Aantal_monsters:6,Bodemstreek:"Kempen"}],
   "bodem:bodemdiepteintervallen":[
@@ -343,7 +343,7 @@ assert.match((await call("get_subsurface_record",{id:"filter/1978-006372"},null)
 
 // ---------- permits, soil profiles, key facts ----------
 // Multiple regulatory entries with the same legal identifier are not known to be additive.
-const permit=(id,v)=>({vergunning:"https://www.dov.vlaanderen.be/data/vergunning/"+id,vergund_jaardebiet:v,aquifer_HCOVv2_vergunning:"A0100"});
+const permit=(id,v)=>({vergunning:"https://www.dov.vlaanderen.be/data/vergunning/"+id,installatie:"https://www.dov.vlaanderen.be/data/installatie/"+id,vergund_jaardebiet:v,aquifer_HCOVv2_vergunning:"A0100"});
 const p1=permit("2023-071719",3203428),p2=permit("2023-071719",3203428);
 const ambiguous=permitAggregate([p1,p2],2);
 assert.equal(ambiguous.aggregation_complete,false);assert.equal(ambiguous.distinct_permit_ids,1);assert.equal(ambiguous.repeated_permit_ids,1);
@@ -352,6 +352,24 @@ assert.equal(permitAggregate([p1],2).aggregation_complete,false,"partial respons
 assert.equal(permitAggregate([permit("2023-071720",null)],1).aggregation_complete,false,"missing volume is not zero");
 assert.equal(permitAggregate([{vergund_jaardebiet:50}],1).aggregation_complete,false,"identity is required");
 assert.equal(permitAggregate([p1,permit("2023-071720",100)],2).licensed_m3_per_year,3203528);
+const grouped=permitAggregate([{...p1,vlaremrubriek:"53.2.2",vergund_volume_per_projectdebiet:123},{...p2,vlaremrubriek:"53.11.1"}],2);
+assert.equal(grouped.distinct_installation_ids,1);
+assert.equal(grouped.repeated_installation_ids,1);
+assert.deepEqual(grouped.repeated_permit_examples[0].headings,["53.11.1","53.2.2"]);
+assert.deepEqual(grouped.repeated_permit_examples[0].annual_values_m3,[3203428]);
+assert.equal(grouped.rows_with_project_volume,1);
+assert.equal(grouped.licensed_m3_per_year,undefined);
+const differentPermit={...permit("2023-071720",100),installatie:p1.installatie};
+assert.equal(permitAggregate([p1,differentPermit],2).aggregation_complete,false);
+assert.equal(permitAggregate([p1,differentPermit],2).repeated_installation_ids,1);
+assert.equal(permitAggregate([{...p1,installatie:undefined}],1).aggregation_complete,false);
+assert.equal(permitAggregate([{...p1,vergunning:"https://example.com/data/vergunning/2023-071719"}],1).rows_without_permit_identity,1);
+assert.equal(permitAggregate([{...p1,installatie:p1.vergunning}],1).rows_without_installation_identity,1);
+assert.equal(permitAggregate([{...p1,vergund_jaardebiet:0,vergund_volume_per_projectdebiet:123}],1).licensed_m3_per_year,0);
+const view=_dov.permitView({...p1,id:1,vergund_volume_per_projectdebiet:123},null,true);
+assert.equal(view.permit_id,"2023-071719");assert.equal(view.installation_id,"2023-071719");assert.equal(view.licensed_m3_per_project,123);
+assert.equal(view.licensed_m3_per_year,3203428);
+assert.equal(_dov.permitView({...p1,vergund_jaardebiet:-5},null).licensed_m3_per_year,undefined);
 
 assert.equal(operatorName({exploitant_naam:"Janssens Jan"}),null,"private persons are not named");
 assert.equal(operatorName({exploitant_naam:"Janssens Jan",exploitant_KBOnr:"0123456789"}),"Janssens Jan","a KBO-registered enterprise is named");
@@ -385,7 +403,7 @@ const sq=seen.find(s=>s.url.searchParams.get("typeNames")==="gw_vergunningen:hui
 assert.equal(sq.searchParams.get("sortBy"),"vergund_jaardebiet DESC");
 assert.equal(sq.searchParams.get("cql_filter"),"INTERSECTS(geom,MULTIPOLYGON(((169120 168240,178265 168240,178265 181581,169120 181581,169120 168240)))) AND vergund_jaardebiet>=1000 AND (aquifer_HCOVv2_vergunning LIKE 'A0620%') AND vergund_jaardebiet IS NOT NULL");
 assert.ok(!JSON.stringify(s1).includes("Janssens"));
-assert.equal(s1.count,2);assert.equal(s1.filters.aquifer,"A0620");assert.equal(s1.filters.aquifer_match,"exact_code");
+assert.equal(s1.count,2);assert.equal(s1.summary.distinct_installation_ids,2);assert.ok(s1.results.every(p=>p.permit_id&&p.installation_id));assert.equal(s1.filters.aquifer,"A0620");assert.equal(s1.filters.aquifer_match,"exact_code");
 const unknownAquifer=await S({record_type:"groundwater_permits",aquifer:"A0000"});
 assert.equal(unknownAquifer.count,0);assert.equal(unknownAquifer.filters.aquifer,"A0000");
 const prefixAquifer=await S({record_type:"groundwater_permits",aquifer:"A06"});
