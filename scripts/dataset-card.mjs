@@ -10,6 +10,7 @@
 // docs/reference/dataset-cards.md.
 import { PROFILE_VERSION, FINGERPRINT_VERSION } from "../public/profile-evidence-v1.mjs";
 import { createHash } from "node:crypto";
+import { identifierKind, isExtractionDateColumn, calendarDay, semanticColumn } from "../public/column-semantics-v1.mjs";
 import { createDelimitedAccumulator, detectDelimiter, isValidityDateColumn } from "./tabular-profile.mjs";
 import { MERGERS_2025 } from "../public/nis-mergers-2025-v1.mjs";
 import { coordinateColumns, coordinateTally, describeRepairs, isCodeCandidate, isMissingCode } from "../public/data-repair-v1.mjs";
@@ -23,8 +24,7 @@ const clean=v=>String(v??"").trim();
 // structural facts, but do not claim these new semantic checks until reread.
 const SEMANTIC_PROFILE_VERSION="1";
 const normalizedLabel=v=>clean(v).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ");
-const IDENTIFIER_LABEL=/(?:^|[_\s-])(?:id|identifier|identifiant|identificatie|code|cd|nis|refnis|ins|postcode|kbo|bce|nummer|numero)(?:$|[_\s-])/i;
-const isIdentifierLabel=name=>IDENTIFIER_LABEL.test(normalizedLabel(name));
+const isIdentifierLabel=name=>!!identifierKind(name);
 const MEASURE_LABEL=/(?:^|[_\s-])(?:value|valeur|waarde|price|prix|prijs|amount|montant|bedrag|count|nombre|aantal|measure|mesure|meting|median|mediane|mediaan|average|mean|moyenne|gemiddelde)(?:$|[_\s-])/i;
 const isMeasureLabel=name=>MEASURE_LABEL.test(normalizedLabel(name))&&!isIdentifierLabel(name)&&!/(?:^|[_\s-])(?:status|flag|label|type|categorie|category)(?:$|[_\s-])/i.test(normalizedLabel(name));
 const SUPPRESSED_LABELS=new Set(["non diffuse","non diffusee","non publie","non publiee","secret statistique","niet gepubliceerd","niet vrijgegeven","niet openbaar gemaakt","statistisch geheim","not disclosed","not published","suppressed","statistical confidentiality"]);
@@ -66,12 +66,13 @@ function toNumber(s,{ambiguous="thousands"}={}){
 }
 /** ISO date (YYYY-MM-DD) for the date forms Belgian files use: ISO, YYYY-MM, DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY. */
 function toDate(s){
+  const day=calendarDay(s);if(day)return day;
   let m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/);if(m)return valid(m[1],m[2],m[3]);
   m=s.match(/^(\d{4})-(\d{2})$/);if(m)return valid(m[1],m[2],"01");
   m=s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:\s[\d:]+)?$/);if(m)return valid(m[3],m[2].padStart(2,"0"),m[1].padStart(2,"0"));
   return null;
 }
-function valid(y,mo,d){const n=Number(y);if(n<1800||n>2100||+mo<1||+mo>12||+d<1||+d>31)return null;return y+"-"+mo+"-"+d}
+function valid(y,mo,d){return calendarDay(y+"-"+mo+"-"+d)}
 const isYearColumn=name=>/^(jaar|year|annee|année|jahr|periode|period|yr|refyear|ref_year|cd_year)$|(^|_)(jaar|year|annee|année)($|_)/i.test(name);
 // Hydrological/agricultural reporting years such as "2002-2003" are periods, not arbitrary text.
 function toYearRange(s){
@@ -368,7 +369,7 @@ function summarise(cols,parsed,whole,repairsIn,extra,delimiter){
     if(c.interval&&c.interval.rows===c.filled){
       out.reporting_intervals={version:SEMANTIC_PROFILE_VERSION,from:c.interval.from,to:c.interval.to,rows_read:c.interval.rows,labels:[...c.interval.labels].sort(),...(c.interval.capped?{labels_truncated:true}:{}),scope:whole?"whole_file":"rows_read"};
     }
-    return out;
+    return semanticColumn(out,"text");
   });
   const fingerprint=createHash("sha256").update(cols.map(c=>c.name.toLowerCase()).join("\u0001")).digest("hex").slice(0,12);
   return{rows,rows_exact:whole,delimiter,columns,column_count:parsed.headers.length,fingerprint,...(Object.keys(repairs).length?{repairs}:{}),...extra};
@@ -439,7 +440,7 @@ const periodRank=name=>PERIOD.test(name)?0:1;
 /** The period the data describes: never a record-keeping timestamp, a birth date or a construction year; reporting-period
  *  names first, then generic dates, best filled first. {from, to, column} or null. */
 export function timeCoverage(profile){
-  const cols=(profile?.columns||[]).filter(c=>c.from&&c.to&&!NOT_PERIOD.test(c.name)&&!isValidityDateColumn(c.name)).sort((a,b)=>(periodRank(a.name)-periodRank(b.name))||(b.filled_pct-a.filled_pct)||String(a.from).localeCompare(String(b.from)));
+  const cols=(profile?.columns||[]).filter(c=>c.from&&c.to&&c.role!=="identifier"&&!isExtractionDateColumn(c.name)&&!NOT_PERIOD.test(c.name)&&!isValidityDateColumn(c.name)).sort((a,b)=>(periodRank(a.name)-periodRank(b.name))||(b.filled_pct-a.filled_pct)||String(a.from).localeCompare(String(b.from)));
   return cols[0]?{from:cols[0].from,to:cols[0].to,column:cols[0].name}:null;
 }
 

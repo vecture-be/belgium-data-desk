@@ -17,6 +17,7 @@ import { toMcpTool } from "./lib/tool-contract.mjs";
 import { ISSUE_IDS, LANGS, contactPublisher } from "./contact.mjs";
 import { feedbackConfig, reportDataIssue } from "./feedback.mjs";
 import { repairSelectSql } from "./public/data-repair-v1.mjs";
+import { identifierKind, isExtractionDateColumn, calendarDay, semanticColumn } from "./public/column-semantics-v1.mjs";
 
 export const MCP_VERSION="0.9.8";
 const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
@@ -1007,7 +1008,7 @@ export async function previewDataset(reader,args,previewFile){
   // Track observed reporting endpoints separately from dates usable as
   // freshness evidence. The two have different rules for future values.
   const latest=new Map(),latestMonth=new Map(),latestYear=new Map(),validityColumns=new Map(),today=new Date().toISOString().slice(0,10);
-  const freshnessDates=new Map();
+  const freshnessDates=new Map(),extractionDates=new Map();
   const maxLabel=(map,h,v)=>{if(!map.has(h)||map.get(h)<v)map.set(h,v)};
   const onRow=(values,headers)=>{
     // A date-only placeholder in a multi-column table is not an observation.
@@ -1022,12 +1023,15 @@ export async function previewDataset(reader,args,previewFile){
     // Keep that precision separately; never fabricate an observation on the first day.
     const month=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(v);
     if(month&&+month[1]>=1800&&+month[1]<=2100)maxLabel(latestMonth,h,v);
-    const m=/^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/.exec(v)||((m2)=>m2&&[m2[0],m2[3],m2[2],m2[1]])(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s|$)/.exec(v));
-    if(!m||+m[1]<1800||+m[1]>2100||+m[2]<1||+m[2]>12||+m[3]<1||+m[3]>31)continue;const iso=m[1]+"-"+m[2]+"-"+m[3],date=new Date(iso+"T00:00:00Z");if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==iso)continue;
+    const iso=calendarDay(v);if(!iso)continue;
+    if(isExtractionDateColumn(h)){
+      const e=extractionDates.get(h)||{column:h,from:iso,to:iso,recognised_rows:0};
+      if(iso<e.from)e.from=iso;if(iso>e.to)e.to=iso;e.recognised_rows++;extractionDates.set(h,e);
+    }
     // Endpoint comparison includes actual forecast labels. Freshness
     // excludes future dates, so future predictions do not imply a fresh read.
     maxLabel(latest,h,iso);
-    if(iso<=today&&+m[1]>=1900)maxLabel(freshnessDates,h,iso)
+    if(iso<=today&&+iso.slice(0,4)>=1900)maxLabel(freshnessDates,h,iso)
   }};
   let parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow,complete:!truncated});
   // Very wide GeoJSON columns can make the first CSV record longer than 64 KiB.
@@ -1042,14 +1046,14 @@ export async function previewDataset(reader,args,previewFile){
       text=new TextDecoder(encoding).decode(bytes.subarray(skip));truncated=got.truncated;
       if(/^\s*</.test(text)||/html/i.test(got.contentType||""))return{...base,file:{format:file.f,url:file.u},error:"The publisher answered with a web page instead of a CSV file; check the landing page."};
       delimiter=detectDelimiter(text,{url:file.u,format:file.f});
-      latest.clear();latestMonth.clear();latestYear.clear();freshnessDates.clear();validityColumns.clear();
+      latest.clear();latestMonth.clear();latestYear.clear();freshnessDates.clear();validityColumns.clear();extractionDates.clear();
       parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow,complete:!truncated});
     }
   }
   if(parsed.malformedRows)return{...base,file:{format:file.f,url:file.u},error:"Malformed delimited records: "+parsed.malformedRows+" invalid records in the bytes read; preview and row-count claims withheld.",parse_evidence:{malformed_rows:parsed.malformedRows,width_errors:parsed.widthErrors,quote_errors:parsed.quoteErrors},analysis:previewAnalysis({delimiter})};
   if(truncated&&!parsed.rowCount)return{...base,file:{format:file.f,url:file.u},
     error:"The first data record exceeds the bounded preview size; no complete row could be read. This does not mean the dataset is empty.",
-    columns:parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).map((name,i)=>({name,type:parsed.types[i]||"string"})),
+    columns:parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).map((name,i)=>semanticColumn({name,type:parsed.types[i]||"string"})),
     analysis:previewAnalysis({delimiter}),
     note:"The catalogue's whole-file row count is separate evidence. Use the publisher file or browser SQL for data rows."};
   if(!parsed.headers.length)return{...base,file:{format:file.f,url:file.u},error:"The file is empty or could not be parsed as delimited text."};
@@ -1061,20 +1065,21 @@ export async function previewDataset(reader,args,previewFile){
   const commaDecimals=parsed.samples.some(r=>cols.some(h=>/^-?\d{1,3}(\.\d{3})*,\d+$|^-?\d+,\d+$/.test(String(r[h]??"").trim())));
   const newest=[...freshnessDates].sort((p,q)=>q[1].localeCompare(p[1]))[0];
   const catalogueDate=d.u||null,daysAfter=newest&&catalogueDate?Math.round((Date.parse(newest[1])-Date.parse(catalogueDate))/864e5):null;
-  const freshness=newest?{latest_date_in_rows_read:newest[1],column:newest[0],catalogue_updated:catalogueDate,
+  const freshness=newest?{latest_date_in_rows_read:newest[1],column:newest[0],date_role:isExtractionDateColumn(newest[0])?"extraction_timestamp":"date_in_source_rows",catalogue_updated:catalogueDate,
     ...(daysAfter>30?{data_newer_than_catalogue_date:true,note:"The file holds dates up to "+newest[1]+" ("+newest[0]+"), later than the catalogue record's date "+catalogueDate+": the dates describe different things and do not establish when the file changed."}:{})}:null;
   // Compare only like-for-like distributions. A changed row count or a later date
   // is evidence of disagreement with the cached card, not a byte/content hash.
   // An equal row count and reporting period do not prove the file is unchanged.
   const cardComparison=comparePreviewCard(card,file,parsed.rowCount,truncated,latest,latestMonth,latestYear);
   // Measures only: identifiers, codes, years and flags have no unit.
-  const numeric=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).filter((h,i)=>/^(integer|number)$/.test(parsed.types[i]||"")&&!/(^|[_\s-])(id|code|nis|refnis|ins|postcode|zip|jaar|year|annee|indicator|flag|nr|nummer|number)([_\s-]|$)/i.test(String(h).trim()));
+  const numeric=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).filter((h,i)=>/^(integer|number)$/.test(parsed.types[i]||"")&&!identifierKind(h)&&!isExtractionDateColumn(h)&&!/(^|[_\s-])(id|code|nis|refnis|ins|postcode|zip|jaar|year|annee|indicator|flag|nr|nummer|number)([_\s-]|$)/i.test(String(h).trim()));
   const unitColumns=parsed.headers.filter(h=>/^(unit|units|unit of measure|unit of measurement|unite|unites|unite de mesure|eenheid|eenheden|meeteenheid|masseinheit|uom)$/.test(String(h).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[_-]+/g," ").trim()));
   const out={...base,file:{format:file.f,url:file.u,size_bytes:got.totalBytes||file.s||null},delimiter:DELIMITER_NAMES[delimiter]||delimiter,encoding,
     ...(commaDecimals?{decimal_separator:"comma"}:{}),...(freshness?{freshness}:{}),
     ...(cardComparison?{card_comparison:cardComparison}:{}),
+    ...(extractionDates.size?{extraction_date_evidence:{columns:[...extractionDates.values()].slice(0,3),rows_read:parsed.rowCount,scope:truncated?"bounded_preview":"whole_file",note:"Extraction dates describe when records were exported, not the observation period or proof of a content change."}}:{}),
     ...(unitColumns.length?{unit_columns:unitColumns,units:"The file contains possible unit-of-measure columns ("+unitColumns.join(", ")+"). Check their values for each measure and row before comparing or aggregating; do not assume a uniform unit."}:numeric.length?{units:"No dedicated unit-of-measure column was recognized. Numeric columns ("+numeric.slice(0,6).join(", ")+(numeric.length>6?", ...":"")+") may have units in their column names, data values or publisher metadata; if none is stated, say the unit is not declared rather than guessing."}:{}),
-    columns:cols.map((h,i)=>({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
+    columns:cols.map((h,i)=>semanticColumn({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
     rows:sample(available),rows_read:parsed.rowCount,whole_file_read:!truncated,
     parse_evidence:{profile_version:PROFILE_VERSION,partial_tail_discarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{header_mapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]})),note:"Column names were disambiguated for JSON display; the original headers are preserved here."}:{})},
     ...(truncated?{analysis:previewAnalysis({delimiter,decimal:commaDecimals?"comma":"point"})}:{}),
@@ -1148,8 +1153,11 @@ async function cardFor(reader,id){
   let c=(await reader.json("/cards/"+idShard(id)+".json"))?.[id];
   if(!c||(c.columns||[]).some(col=>binaryHeader(col.name)))return null;
   if(!currentProfile(c.file)&&c.validation?.status!=="historical_unvalidated")c=historicalCard(c);
-  return{profiled_at:c.profiled_at,validation:c.validation,historical_profile:c.historical_profile,facts:c.facts,...(c.disagreements?.length?{disagreements:c.disagreements}:{}),...(c.repairs?{repairs:c.repairs}:{}),freshness:c.freshness,...(c.last_change_seen?{last_change_seen:c.last_change_seen}:{}),coverage:c.coverage,quality:c.quality,schema:c.schema,
-    file:c.file,columns:(c.columns||[]).slice(0,25),
+  const cols=(c.columns||[]).map(col=>semanticColumn(col,"text"));
+  const identifiers=new Set(cols.filter(col=>col.role==="identifier").map(col=>col.name));
+  const facts=(c.facts||[]).filter(f=>!identifiers.has(f.evidence?.column)||!(Object.hasOwn(f.evidence,"min")&&Object.hasOwn(f.evidence,"max")));
+  return{profiled_at:c.profiled_at,validation:c.validation,historical_profile:c.historical_profile,facts,...(c.disagreements?.length?{disagreements:c.disagreements}:{}),...(c.repairs?{repairs:c.repairs}:{}),freshness:c.freshness,...(c.last_change_seen?{last_change_seen:c.last_change_seen}:{}),coverage:c.coverage,quality:c.quality,schema:c.schema,
+    file:c.file,columns:cols.slice(0,25),
     note:c.validation?.status==="historical_unvalidated"?LEGACY_NOTE:(c.file?.rows_exact
       ?"Computed by code from the whole file ("+Math.round((c.file?.bytes_read||0)/1024)+" KiB) and the catalogue record; change dates are checked against the file's content week over week"
       :"Computed by code from the first "+Math.round((c.file?.bytes_read||0)/1024)+" KiB of the file and the catalogue record; ranges and counts describe the rows read")+". Quote facts with their evidence."};
