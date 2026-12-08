@@ -1420,6 +1420,19 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(metadata.preview_available,false);assert.equal(metadata.analysis.download,undefined);
   assert.match(metadata.files[0].format_warning,/format mismatch/);
   assert.match((await mismatchCall("preview_dataset",{id:"national:pv"})).structuredContent.error,/format mismatch/);
+  // A dated 404 is evidence against automatic access, not against the
+  // existence of the publisher's dataset. Preserve the URL and evidence.
+  const missing=buildIndex([{...pv[0],distributionChecks:{
+    [pv[0].distributions[0].url]:{link:{checked_on:"2026-12-06",status:404,reachable:false}}
+  }}],{relay:{[rid]:{}}});
+  writeIndex(path.join(mismatchDir,"mcp"),missing,{records:1,ranges:missing.ranges});
+  const missingCall=mcpCall(dirEnv(mismatchDir),{previewFile:async()=>{throw Error("known missing download must not be fetched")}});
+  const missingMetadata=(await missingCall("get_dataset",{id:"national:pv"})).structuredContent;
+  assert.equal(missingMetadata.preview_available,false);
+  assert.equal(missingMetadata.analysis.download,undefined);
+  assert.equal(missingMetadata.analysis.duckdb,undefined);
+  assert.equal(missingMetadata.files[0].check_evidence.link.status,404);
+  assert.match((await missingCall("preview_dataset",{id:"national:pv"})).structuredContent.error,/404 or 410/);
   const alternate="https://indicators.be/nl/x/G10_POV/download+csv",confirmed="https://indicators.be/en/x/G10_POV/download+csv";
   const indicator={...pv[0],distributions:[d("CSV",confirmed),d("CSV",alternate)],formatMismatchUrls:[confirmed],formatUnverifiedUrls:[alternate]};
   const held=buildIndex([indicator],{relay:{["f_"+(await import("node:crypto")).createHash("sha256").update(confirmed).digest("hex").slice(0,32)]:{},["f_"+(await import("node:crypto")).createHash("sha256").update(alternate).digest("hex").slice(0,32)]:{}}});
