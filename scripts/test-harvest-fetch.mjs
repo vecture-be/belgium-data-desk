@@ -1,7 +1,7 @@
 // The harvest's catalogue requests: a passing problem is retried, a real one is not, and a real timeout is reported as one.
 import assert from "node:assert/strict";
 import http from "node:http";
-import { getJsonOnce, getJsonRetry, transient } from "./harvest-fetch.mjs";
+import { getJsonOnce, getJsonRetry, transient, odsAttachments } from "./harvest-fetch.mjs";
 
 const URL_="https://bruxellesdata.opendatasoft.com/api/explore/v2.1/catalog/datasets?limit=100&offset=0";
 const err=(o,msg="x")=>Object.assign(new Error(msg),o);
@@ -58,3 +58,16 @@ const quiet={sleep:async()=>{},log:()=>{}};
   }finally{srv.closeAllConnections?.();srv.close()}
 }
 console.log(JSON.stringify({ok:true,tests:"harvest catalogue fetch: retries, timeouts, what is passing"}));
+
+{
+  const host="https://opendata.fluvius.be",prefix=host+"/api/v2/catalog/datasets/sample/attachments/";
+  const a=odsAttachments({attachments:[
+    {href:prefix+"part_1",metas:{"mime-type":"application/zip",title:"part1.zip"}},
+    {href:prefix+"part_2",metas:{"mime-type":"application/octet-stream",title:"part2.zip"}},
+    {href:prefix+"legend",metas:{"mime-type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",title:"legend.xlsx"}},
+    {href:prefix+"part_1"}, {href:"https://other.example/file.zip"}, {href:"http://opendata.fluvius.be/file.zip"}, {href:"javascript:alert(1)"}, {}
+  ]},host);
+  assert.deepEqual(a.map(x=>x.format),["ZIP","ZIP","XLSX"]);
+  assert.deepEqual(a.map(x=>x.url),[prefix+"part_1",prefix+"part_2",prefix+"legend"]);
+  assert.deepEqual(odsAttachments({attachments:[]},host),[]);
+}
