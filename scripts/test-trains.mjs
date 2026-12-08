@@ -2,7 +2,7 @@
 // answers shaped like Infrabel's Explore API v2.1 (the recorded fixture covers the real shapes).
 import assert from "node:assert/strict";
 import { makeDovClient } from "../dov.mjs";
-import { trainPunctuality, matchStation, normIc, fmtRel, connections, clockTime, TRAIN_HOSTS } from "../trains.mjs";
+import { trainPunctuality, matchStation, normIc, fmtRel, connections, connectionEvidence, reconcileTrainPoints, clockTime, TRAIN_HOSTS } from "../trains.mjs";
 import { atTime } from "../lib/fixtures.mjs";
 import { checkAnswer } from "../lib/tool-contract.mjs";
 
@@ -202,6 +202,50 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
     {datdep:"2026-11-15",train_no:"545",ptcar_lg_nm_nl:"BRUSSEL-CENTRAAL",planned_date_arr:"2026-11-16",planned_time_arr:"00:22:00",planned_date_dep:"2026-11-16",planned_time_dep:"00:23:00",delay_arr:120,delay_dep:120}];
   const [c]=connections(rows,"LEUVEN","BRUSSEL-CENTRAAL");
   assert.equal(c.dep,"00:00 (after midnight)");assert.equal(c.planned_min,22);
+}
+{ // Duplicate visits, source ordering, repeated station visits and conflicting service identities.
+  const a=PAIR[0],b=PAIR[1];
+  const duplicate=[a,b,{...a},{...b}];
+  const same=connectionEvidence(duplicate,"LEUVEN","GROOT");
+  assert.equal(same.trains.length,1);assert.equal(same.integrity.duplicate_rows,2);
+  assert.equal(same.trains[0].arr_delay_s,420);
+  const conflict=[a,b,{...b,delay_arr:0},{...a,delay_dep:180}];
+  const actual=connectionEvidence(conflict,"LEUVEN","GROOT");
+  assert.equal(actual.trains.length,1);assert.equal(actual.trains[0].arr_delay_s,null);assert.equal(actual.trains[0].dep_delay_s,null);
+  assert.equal(actual.trains[0].actual_min,null);assert.equal(actual.integrity.conflicting_arrival_delays,1);
+  assert.deepEqual(connectionEvidence([...conflict].reverse(),"LEUVEN","GROOT"),actual);
+  const repeated=connectionEvidence([a,b,{...b,planned_time_arr:"08:50:00"}],"LEUVEN","GROOT");
+  assert.equal(repeated.trains.length,0);assert.equal(repeated.integrity.complete,false);
+  assert.equal(repeated.integrity.excluded_services[0].reason,"multiple plausible scheduled visits");
+  const mixed=connectionEvidence([a,{...b,relation_direction:"S1: X -> Y"}],"LEUVEN","GROOT");
+  assert.equal(mixed.trains.length,0);assert.equal(mixed.integrity.excluded_services[0].reason,"conflicting service identity");
+  for(const time of ["25:10:00","bad","08:61:00"]){
+    const invalid=connectionEvidence([a,{...b,planned_time_arr:time}],"LEUVEN","GROOT");
+    assert.equal(invalid.trains.length,0);assert.equal(invalid.integrity.invalid_point_rows,1);
+  }
+  const negative=connectionEvidence([{...a,delay_dep:4000},{...b,delay_arr:0}],"LEUVEN","GROOT");
+  assert.equal(negative.trains[0].arr_delay_s,0);assert.equal(negative.trains[0].actual_min,null);assert.equal(negative.integrity.invalid_actual_durations,1);
+  assert.equal(reconcileTrainPoints([a,{...a,delay_dep:"60"}]).rows[0].delay_dep,60);
+  const busy=await run({from_station:"Leuven",to_station:"Groot"},{pair:[...PAIR,{...b,planned_time_arr:"08:50:00"}]});
+  assert.equal(busy.outbound.trains,2);assert.equal(busy.journey_observation_integrity.outbound.excluded_ambiguous_services,1);
+  assert.match(busy.key_facts[0],/only the matched observations/);
+  const ambiguous=await run({from_station:"Leuven",to_station:"Groot"},{pair:[a,b,{...b,planned_time_arr:"08:50:00"}]});
+  assert.match(ambiguous.error,/not evidence that no trains ran/);
+}
+{ // Individual train results must establish the complete ordered source list.
+  const [a,b]=PAIR;
+  const override=rows=>({alter:(ds,p)=>ds==="ruwe-gegevens-van-stiptheid-d-1"&&p.where?.startsWith("train_no")?rows:null});
+  const truncated=await run({train_number:"100"},override(json({total_count:101,results:[a,b]})));
+  assert.match(truncated.error,/complete point list.*could not be established/);
+  const noTotal=await run({train_number:"100"},override(json({results:[a,b]})));
+  assert.match(noTotal.error,/source total not supplied/);
+  const valid=await run({train_number:"100"},override(recs([a,b,{...b}])));
+  assert.equal(valid.train.points,2);assert.equal(valid.train.final_arrival_delay_min,7);assert.equal(valid.point_observation_integrity.duplicate_rows,1);
+  const conflict=await run({train_number:"100"},override(recs([a,b,{...b,delay_arr:0}])));
+  assert.equal(conflict.train.on_time_at_destination,undefined);
+  assert.equal(conflict.point_observation_integrity.conflicting_arrival_delays,1);
+  const noArrival=await run({train_number:"100"},override(recs([a,{...b,delay_arr:null,delay_dep:0}])));
+  assert.equal(noArrival.train.on_time_at_destination,undefined);
 }
 { // between two stations: on time judged on arrival at the second; peak split; return direction; monthly figures; incidents
   const out=await run({from_station:"Louvain",to_station:"Groot"});
