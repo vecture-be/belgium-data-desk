@@ -121,3 +121,26 @@ assert.equal(["41000","42000","43000","44000","45000","46000"].reduce((s,a)=>s+v
 assert.ok(queryHistorical(all,{dataset:"property_sales_regional",area:"99999"}).error);
 assert.ok(queryHistorical(data,{dataset:"property_sales",area:"44000"}).error);
 console.log(`Regional property sales: ${reg.length} values, ${Object.keys(ds.areas).length} areas, sums and hand spot checks hold`);
+
+ // Coverage reflects the preview and explicitly distinguishes withheld observations.
+ const tv=queryHistorical(data,{dataset:"television_registrations",year_from:1970,year_to:1990});
+ assert.deepEqual(tv.coverage.available_years,Array.from({length:14},(_,i)=>1973+i));
+ assert.deepEqual(tv.coverage.missing_years,[1970,1971,1972,1987,1988,1989,1990]);
+ assert.deepEqual(tv.coverage.series[0].missing_ranges,[
+   {year_from:1970,year_to:1972,status:"outside_preview"},
+   {year_from:1987,year_to:1987,status:"withheld_source_disagreement"},
+   {year_from:1988,year_to:1990,status:"outside_preview"}
+ ]);
+ const bef=queryHistorical(data,{dataset:"property_sales",scope:"apartments",metric:"average_price_1000_bef",year_from:1997,year_to:2000});
+ assert.deepEqual(bef.coverage.series[0].missing_ranges,[{year_from:1999,year_to:2000,status:"currency_not_applicable"}]);
+ assert.deepEqual(bef.coverage.available_years,[1997,1998]);
+ const withheld=queryHistorical(data,{dataset:"property_sales",scope:"houses",metric:"sales",year_from:1989,year_to:1989});
+ assert.equal(withheld.coverage.series[0].missing_ranges[0].status,"withheld_source_disagreement");
+ const gap=queryHistorical(data,{dataset:"inland_navigation",year_from:2001,year_to:2001,scope:"total",metric:"goods_1000_t"});
+ assert.equal(gap.coverage.series[0].missing_ranges[0].status,"no_verified_observation");
+ assert.equal(gap.coverage.year_presence_complete,false);
+ assert.equal(queryHistorical(data,{dataset:"television_registrations"}).coverage.year_from,1973);
+ assert.equal(queryHistorical(data,{dataset:"television_registrations",year_from:1990}).coverage.year_to,1990);
+ assert.equal(queryHistorical(all,{dataset:"property_sales_regional",scope:"houses",area:"63000",metric:"sales",year_from:1995,year_to:1995}).coverage.area,"63000");
+ assert.equal(queryHistorical(data,{dataset:"property_sales",scope:"houses",metric:"area_are",year_from:1995,year_to:1995}).coverage.series[0].missing_ranges[0].status,"series_not_established");
+ console.log("Historical coverage: missing years, withheld values, currencies and regional filters checked");
