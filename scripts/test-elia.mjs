@@ -179,7 +179,7 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.equal(out.imbalance.last_quarter_hour.state,"not_reported");
   assert.equal(out.imbalance.today_so_far.complete,false);
   assert.equal(out.imbalance.today_so_far.observation_integrity.conflicting_price_quarter_hours,1);
-  assert.equal(out.tomorrow.load.peak_range_mw,undefined);
+  assert.equal(out.tomorrow.load.peak_range_mw,null);
   assert.ok(out.additional_facts?.some(f=>/estimates upscaled/.test(f))||out.key_facts.some(f=>/estimates upscaled/.test(f)));
   const missing=(await run({},{missingLatestLoad:true})).out;
   assert.equal(missing.now.quarter_hour_start,"14:45");
