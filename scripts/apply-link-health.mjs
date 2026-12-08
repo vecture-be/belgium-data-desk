@@ -20,7 +20,10 @@ export function loadProbes(file){
     let r;try{r=JSON.parse(line)}catch{continue}
     if(!r.url||!probeIsConclusive(r))continue;
     const h=r.ok!==undefined&&"formatMatch" in r?{ok:r.ok,formatMatch:r.formatMatch,cors:!!r.cors,range:!!r.range,total:r.total??null,status:r.status??null,error:r.error??null}:interpretProbe(r);
-    byUrl.set(r.url,{...h,at:(r.checkedAt||"").slice(0,10)});
+    const checkedAt=r.checkedAt||"",previous=byUrl.get(r.url);
+    // Logs can be concatenated out of chronological order. Never let an
+    // older record overwrite a newer conclusive observation.
+    if(!previous||(!Number.isFinite(Date.parse(previous.checkedAt))&&Number.isFinite(Date.parse(checkedAt)))||Date.parse(checkedAt)>Date.parse(previous.checkedAt)||checkedAt===previous.checkedAt)byUrl.set(r.url,{...h,fmt:r.fmt||null,sniff:r.sniff||null,checkedAt,at:checkedAt.slice(0,10)});
     if(r.checkedAt&&r.checkedAt>newest)newest=r.checkedAt;
   }
   return{byUrl,at:newest.slice(0,10)};
@@ -31,17 +34,20 @@ export function loadProbes(file){
  * The full check wins. Only the header is used here: names and types, not values.
  */
 export function loadColumns(files){
-  const byUrl=new Map();
+  const observations=new Map();
   for(const file of files){
     if(!file||!fs.existsSync(file))continue;
     for(const line of fs.readFileSync(file,"utf8").split("\n")){
       if(!line.trim())continue;let r;try{r=JSON.parse(line)}catch{continue}
-      if(r?.url&&invalidTabularProfile(r)){byUrl.delete(r.url);continue}
-      const cols=currentProfile(r?.profile)&&!r.last_error&&r.profile.rows>0?(r.profile.columns||[]).map(c=>({name:String(c.name||"").trim(),type:c.type||""})).filter(c=>c.name).slice(0,80):[];
-      if(r?.url&&cols.length)byUrl.set(r.url,cols);
+      if(!r?.url||!Number.isFinite(Date.parse(r.checkedAt)))continue;
+      const invalid=invalidTabularProfile(r);
+      const cols=!invalid&&currentProfile(r?.profile)&&!r.last_error&&!r.error&&r.profile.rows>0?(r.profile.columns||[]).map(c=>({name:String(c.name||"").trim(),type:c.type||""})).filter(c=>c.name).slice(0,80):[];
+      if(!invalid&&!cols.length)continue;
+      const previous=observations.get(r.url),at=Date.parse(r.checkedAt);
+      if(!previous||at>previous.at||(at===previous.at&&(invalid||(!previous.invalid&&r.full))))observations.set(r.url,{at,invalid,cols});
     }
   }
-  return byUrl;
+  return new Map([...observations].filter(([,v])=>!v.invalid).map(([url,v])=>[url,v.cols]));
 }
 
 /** Latest positive format observation per distribution, independent of the
@@ -64,7 +70,7 @@ export function loadFormatEvidence(files){
       }
       if(mismatch===null)continue;
       const previous=byUrl.get(r.url);
-      if(!previous||Date.parse(at)>Date.parse(previous.at)||(at===previous.at&&mismatch))byUrl.set(r.url,{at,mismatch});
+      if(!previous||Date.parse(at)>Date.parse(previous.at)||(at===previous.at&&mismatch))byUrl.set(r.url,{at,mismatch,expected_format:r.fmt||null,observed_signature:r.sniff||null});
     }
   }
   return byUrl;
@@ -86,26 +92,36 @@ export function indicatorExportKey(url){
 export function annotateItems(items,byUrl,columnsByUrl=null,formatEvidence=null){
   let annotated=0;
   const health=Object.fromEntries([...byUrl].map(([u,h])=>[u,h]));
-  const tierHealth={...health};
-  for(const [u,e] of formatEvidence||[])if(tierHealth[u]?.ok)tierHealth[u]={...tierHealth[u],formatMatch:!e.mismatch};
   for(const item of items){
+    const tierHealth={};
     // a publisher that declares no columns: the ones read from its file, marked as observed (the site and get_dataset say so)
-    const dists=item.distributions||[],mismatchSet=new Set(item.formatMismatchUrls||[]),verified=new Set();
+    const dists=item.distributions||[],currentUrls=new Set(dists.map(d=>d.url)),mismatchSet=new Set(item.formatMismatchUrls||[]),verified=new Set();
+    // Preserve the actual per-distribution observation, not an aggregate
+    // interpreted as proof that all advertised files were inspected.
+    const observations={};
     for(const d of dists){
       const evidence=formatEvidence?.get(d.url),probe=byUrl.get(d.url);
-      const mismatch=evidence?evidence.mismatch:probe?.ok&&typeof probe.formatMatch==="boolean"?!probe.formatMatch:null;
+      // A URL may appear in records declaring different formats. Never use a
+      // positive check against one format as proof of the other declaration.
+      const sameFormat=fmt=>!fmt||String(fmt).toUpperCase()===String(d.format||"").toUpperCase();
+      const applies=evidence&&sameFormat(evidence.expected_format),linkMatch=probe?.ok&&sameFormat(probe.fmt)&&typeof probe.formatMatch==="boolean"?probe.formatMatch:null;
+      const mismatch=applies?evidence.mismatch:linkMatch===null?null:!linkMatch;
+      if(probe)tierHealth[d.url]={...probe,formatMatch:mismatch===null?null:!mismatch};
+      if(probe||evidence)observations[d.url]={...(probe?{link:{checked_on:probe.at||null,status:probe.status??null,reachable:!!probe.ok,expected_format:probe.fmt||null,observed_signature:probe.sniff||null,format_match:probe.formatMatch??null,applies_to_declared_format:sameFormat(probe.fmt)&&typeof probe.formatMatch==="boolean"}}:{}),...(evidence?{format:{checked_on:evidence.at,match:!evidence.mismatch,expected_format:evidence.expected_format||null,observed_signature:evidence.observed_signature||null,applies_to_declared_format:!!applies}}:{})};
       if(mismatch===true)mismatchSet.add(d.url);
       else if(mismatch===false){mismatchSet.delete(d.url);verified.add(d.url)}
     }
+    if(Object.keys(observations).length)item.distributionChecks=observations;else delete item.distributionChecks;
     const mismatches=dists.filter(d=>mismatchSet.has(d.url)).map(d=>d.url);
     if(mismatches.length)item.formatMismatchUrls=mismatches;else delete item.formatMismatchUrls;
     const affected=new Set(mismatches.map(indicatorExportKey).filter(Boolean));
     const unverified=dists.filter(d=>affected.has(indicatorExportKey(d.url))&&!mismatchSet.has(d.url)&&!verified.has(d.url)).map(d=>d.url);
     if(unverified.length)item.formatUnverifiedUrls=unverified;else delete item.formatUnverifiedUrls;
     const unavailable=new Set([...mismatches,...unverified]);
+    for(const url of unavailable)if(tierHealth[url])tierHealth[url]={...tierHealth[url],formatMatch:false};
     const observedSource=item.fieldsFrom||item.tabularProfile?.sourceUrl;
     if((item.fields||[]).some(f=>binaryHeader(f.name||f.label))||
-       (item.schemaOrigin==="observed-file-header"&&unavailable.has(observedSource))){
+       (item.schemaOrigin==="observed-file-header"&&(!observedSource||!currentUrls.has(observedSource)||unavailable.has(observedSource)))){
       delete item.fields;delete item.schemaOrigin;delete item.fieldsFrom;
     }
     if(columnsByUrl&&!(item.fields||[]).length){
@@ -113,13 +129,13 @@ export function annotateItems(items,byUrl,columnsByUrl=null,formatEvidence=null)
       if(d){item.fields=columnsByUrl.get(d.url).map(c=>({name:c.name,label:c.name,type:c.type,description:""}));item.schemaOrigin="observed-file-header";item.fieldsFrom=d.url}
     }
     const probed=(item.distributions||[]).filter(d=>byUrl.has(d.url));
-    if(!probed.length){delete item.probe;item.tier=accessTier(item,tierHealth);continue}
+    if(!probed.length){delete item.probe;delete item.streamCheck;item.tier=accessTier(item,tierHealth);continue}
     const hs=probed.map(d=>byUrl.get(d.url));
-    item.probe={at:hs.map(h=>h.at).sort().pop()||"",n:hs.length,ok:hs.filter(h=>h.ok).length,mm:hs.filter(h=>h.ok&&h.formatMatch===false).length,cors:hs.filter(h=>h.cors).length};
+    item.probe={at:hs.map(h=>h.at).sort().pop()||"",n:hs.length,ok:hs.filter(h=>h.ok).length,mm:hs.filter(h=>h.ok&&h.formatMatch===false).length,matched:hs.filter(h=>h.ok&&h.formatMatch===true).length,uncheckedFormat:hs.filter(h=>h.ok&&h.formatMatch==null).length,oldest:hs.map(h=>h.at).filter(Boolean).sort()[0]||"",cors:hs.filter(h=>h.cors).length};
     item.tier=accessTier(item,tierHealth);
     // event streams: did each declared LDES endpoint answer as a stream (LDES/TREE vocabulary), answer otherwise, or not at all?
     const streams=probed.filter(d=>d.format==="LDES").map(d=>{const h=byUrl.get(d.url);
-      return{url:d.url,at:h.at,result:h.ok?(h.formatMatch?"stream":"not_a_stream"):"unreachable",...(h.status?{status:h.status}:{}),...(h.error?{error:h.error}:{})}});
+      return{url:d.url,at:h.at,result:h.ok?(h.fmt==="LDES"&&h.formatMatch===true?"stream":h.fmt==="LDES"&&h.formatMatch===false?"not_a_stream":"format_not_checked"):"unreachable",...(h.status?{status:h.status}:{}),...(h.error?{error:h.error}:{})}});
     if(streams.length)item.streamCheck=streams;else delete item.streamCheck;
     annotated++;
   }

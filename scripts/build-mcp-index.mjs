@@ -126,16 +126,16 @@ export function toDocs(it,relay){
     const r=relayIdFor(d.url);
     const kind=distributionKind({...d,format:formatLabel(d.format||"")},!!it.curated);
     const mismatch=(it.formatMismatchUrls||[]).includes(d.url),unverified=!mismatch&&(it.formatUnverifiedUrls||[]).includes(d.url);
-    return{f:formatLabel(d.format||""),u:d.url,a:kind,...(mismatch?{fm:1}:{}),...(unverified?{fu:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&!unverified&&relay&&relay[r]&&["download","declared_download"].includes(kind)?{r}:{})};
+    return{f:formatLabel(d.format||""),u:d.url,a:kind,...(it.distributionChecks?.[d.url]?{check:it.distributionChecks[d.url]}:{}),...(mismatch?{fm:1}:{}),...(unverified?{fu:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&!unverified&&relay&&relay[r]&&["download","declared_download"].includes(kind)?{r}:{})};
   });
   const detail={fq:cleanFrequency(it.frequency),g:cityGeography(it.provider,it.geoCoverage),url:httpsLink(it.officialUrl||""),ce:it.contactEmail||"",cu:it.contactUrl||"",d:cutText(desc,600),
     ...(termsText?{lt:cutText(lic.raw,400)}:{}),
-    cols:(it.fields||[]).slice(0,30).map(f=>f.name||f.label).filter(Boolean),...(it.schemaOrigin==="observed-file-header"&&(it.fields||[]).length?{cm:1}:{}),...(it.licenseFrom?{lsrc:it.licenseFrom}:{}),...(it.licenceConflict?{lcf:it.licenceConflict}:{}),...(it.licenseShare?{lshare:it.licenseShare}:{}),
+    cols:(it.fields||[]).slice(0,30).map(f=>f.name||f.label).filter(Boolean),...(it.schemaOrigin==="observed-file-header"&&(it.fields||[]).length?{cm:1,...(it.fieldsFrom?{cf:it.fieldsFrom}:{})}:it.curated&&(it.fields||[]).length?{cm:2}:{}),...(it.licenseFrom?{lsrc:it.licenseFrom}:{}),...(it.licenceConflict?{lcf:it.licenceConflict}:{}),...(it.licenseShare?{lshare:it.licenseShare}:{}),
     ...(tc?{tc:{s:tc.start||null,e:tc.end||null,...(tc.plannedEnd?{pe:tc.plannedEnd}:{}),...(tc.ongoing?{o:true}:{})}}:{}),...(it.languages?.length?{lang:it.languages}:{}),
     ...(it.accessRights?{ar:it.accessRights}:{}),...(it.provenance?{prov:cutText(htmlToText(it.provenance),400)}:{}),...(it.crs?.length?{crs:it.crs}:{}),
     ...(it.spatialResolutionM?{res:it.spatialResolutionM}:{}),...(it.hvdCategories?.length?{hvd:it.hvdCategories}:{}),...(it.standards?.length?{std:it.standards.slice(0,4)}:{}),
     ...(it.contactName?{cn:clean(it.contactName).slice(0,120)}:{}),...(it.publisherInferredFrom?{pinf:it.publisherInferredFrom}:{}),
-    ...(it.issuedAt?{iss:it.issuedAt}:{}),...(it.probe?{pr:it.probe}:{}),...(it.streamCheck?{sc:it.streamCheck}:{}),files};
+    ...(it.issuedAt?{iss:it.issuedAt}:{}),...(it.probe?{pr:it.probe}:{}),...(it.streamCheck?{sc:it.streamCheck}:{}),files,distribution_count:new Set((it.distributions||[]).filter(d=>d?.url&&/^https:/i.test(d.url)).map(d=>d.url)).size};
   return{light,detail};
 }
 

@@ -39,6 +39,7 @@ const tabular={id:"x",distributions:[d("CSV","https://a.example/x.csv")]};
 assert.equal(accessTier(tabular,{}),"download");
 assert.equal(accessTier(tabular,{"https://a.example/x.csv":{ok:true,formatMatch:true}}),"ready");
 assert.equal(accessTier(tabular,{"https://a.example/x.csv":{ok:true,formatMatch:false}}),"download");
+assert.equal(accessTier(tabular,{"https://a.example/x.csv":{ok:true,formatMatch:null}}),"download");
 assert.equal(accessTier(tabular,{"https://a.example/x.csv":{ok:false}}),"broken");
 assert.equal(accessTier({distributions:[d("WMS")]},{}),"service");
 assert.equal(accessTier({distributions:[d("PDF")]},{}),"document");

@@ -51,6 +51,45 @@ assert.equal(by[4].tier,"download");assert.equal(by[4].probe,undefined,"unprobed
 assert.equal(by[5].tier,"service");
 assert.equal(by[6].tier,"ready","one working file is enough");assert.equal(by[6].probe.n,2);assert.equal(by[6].probe.ok,1);
 annotateItems(items,byUrl);assert.equal(by[1].probe.n,1,"idempotent");
+{
+  const same="https://a.example/ok.csv",item={id:"different-format",distributions:[d(same,"XLSX")]};
+  annotateItems([item],byUrl,null,new Map([[same,{at:"2026-12-01",mismatch:false,expected_format:"CSV"}]]));
+  assert.equal(item.tier,"download");assert.equal(item.distributionChecks[same].link.applies_to_declared_format,false);
+  assert.equal(item.distributionChecks[same].format.applies_to_declared_format,false);
+}
+{
+  const {loadColumns}=await import("./apply-link-health.mjs");
+  const p1=path.join(dir,"schema-new.jsonl"),p2=path.join(dir,"schema-old.jsonl"),url="https://p.example/s.csv",invalid="https://p.example/invalid.csv";
+  const row=(url,at,name)=>({url,checkedAt:at,profile:{profile_version:"2",rows:2,columns:[{name}]}});
+  fs.writeFileSync(p1,[row(url,"2026-12-08T01:00:00Z","new"),{url:invalid,checkedAt:"2026-12-08T01:00:00Z",error:"non-delimited payload: ZIP/XLSX"}].map(JSON.stringify).join("\n"));
+  fs.writeFileSync(p2,[{...row(url,"2026-12-07T01:00:00Z","old"),full:true},row(invalid,"2026-12-07T01:00:00Z","obsolete")].map(JSON.stringify).join("\n"));
+  for(const order of [[p1,p2],[p2,p1]]){const columns=loadColumns(order);assert.equal(columns.get(url)[0].name,"new");assert.equal(columns.has(invalid),false)}
+}
+// A PAGE reachability probe is not a verified file signature. Out-of-order
+// probe logs and a later format check retain separate evidence dates.
+{
+  const url="https://p.example/table.xlsx",csv="https://p.example/old.csv",now="https://p.example/new.csv",pfile=path.join(dir,"ordered.jsonl");
+  fs.writeFileSync(pfile,[
+    {url,fmt:"PAGE",status:200,sniff:"html",checkedAt:"2026-12-06T01:00:00Z"},
+    {url,fmt:"XLSX",status:404,checkedAt:"2026-12-01T01:00:00Z"},
+    {url,fmt:"XLSX",status:403,checkedAt:"2026-12-08T01:00:00Z"}
+  ].map(JSON.stringify).join("\n"));
+  const p=loadProbes(pfile).byUrl;
+  assert.equal(p.get(url).at,"2026-12-06");
+  assert.equal(p.get(url).formatMatch,null);
+  const x={id:"page",distributions:[d(url,"XLSX")],fields:[{name:"obsolete"}],schemaOrigin:"observed-file-header",fieldsFrom:csv};
+  annotateItems([x],p,null,new Map([[url,{at:"2026-12-07T01:00:00Z",mismatch:true}]]));
+  assert.equal(x.probe.matched,0);assert.equal(x.probe.uncheckedFormat,1);
+  assert.equal(x.fields,undefined,"removed distribution cannot support current column list");
+  assert.equal(x.distributionChecks[url].link.expected_format,"PAGE");
+  assert.equal(x.distributionChecks[url].link.format_match,null);
+  assert.equal(x.distributionChecks[url].format.match,false);
+  assert.deepEqual(x.formatMismatchUrls,[url]);
+  x.distributions=[d(now)];x.streamCheck=[{url}];
+  annotateItems([x],p);
+  assert.equal(x.distributionChecks,undefined);assert.equal(x.probe,undefined);
+  assert.equal(x.streamCheck,undefined);assert.equal(x.formatMismatchUrls,undefined);
+}
 // File format and link availability are independent; compare positive evidence by time.
 {
   const url="https://a.example/indicator.csv", recovered="https://a.example/recovered.csv",

@@ -57,7 +57,7 @@ export function accessTier(item,health={}){
   const dists=item.distributions||[];
   if(!dists.length)return"metadata";
   const tab=dists.filter(d=>formatClass(d.format)==="tabular");
-  if(tab.some(d=>health[d.url]?.ok&&health[d.url]?.formatMatch!==false))return"ready";
+  if(tab.some(d=>health[d.url]?.ok&&health[d.url]?.formatMatch===true))return"ready";
   if(tab.length)return health&&tab.every(d=>health[d.url]&&!health[d.url].ok)?"broken":"download";
   if(dists.some(d=>formatClass(d.format)==="file"))return"download";
   if(dists.some(d=>formatClass(d.format)==="service"))return"service";
