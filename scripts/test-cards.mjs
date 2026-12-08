@@ -135,14 +135,14 @@ console.log(JSON.stringify({ok:true,coverage:"reporting periods only"}));
   const csv="empty;totaal\n2026-12;\n2026-11;\n2026-10;106591\n2026-09;103297\n";
   const p=profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
   const card=buildCard({id:"harvest:infrabel:total-tractie-permaand"},p);
-  assert.deepEqual(card.coverage.time,{from:"2026-09-01",to:"2026-10-01",column:"empty"});
-  assert.match(card.facts.map(f=>f.text).join(" "),/to 2026-10-01/);
+  assert.deepEqual(card.coverage.time,{from:"2026-09",to:"2026-10",column:"empty"});
+  assert.match(card.facts.map(f=>f.text).join(" "),/to 2026-10/);
   const streaming=createColumnProfiler(";");
   streaming.push(csv.slice(0,19));streaming.push(csv.slice(19,41));streaming.push(csv.slice(41));
   assert.deepEqual(buildCard({id:"train"},streaming.finish({exact:true})).coverage.time,card.coverage.time);
   const dateOnly="month\n2026-11\n2026-12\n";
   const justDates=profileColumns(dateOnly,{bytesRead:dateOnly.length,totalBytes:dateOnly.length});
-  assert.equal(justDates.columns[0].to,"2026-12-01","single-column date data must remain valid");
+  assert.equal(justDates.columns[0].to,"2026-12","single-column date data must remain valid");
 }
 
 // Regression #57: VMM agricultural reporting years use '2002-2003' rather than ISO dates.
@@ -254,4 +254,22 @@ console.log(JSON.stringify({ok:true,semantic_profile:"suppressed/unavailable mar
   assert.equal(timeCoverage({rows_exact:false,columns:[column]}),null);
   assert.equal(timeCoverage({rows_exact:true,columns:[{...column,name:"postcode"}]}),null);
   assert.equal(timeCoverage({rows_exact:true,columns:[{...column,name:"bouwjaar"}]}),null);
+}
+
+// Source month precision must survive both card generation and freshness.
+{
+  const exact=csv=>profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
+  const monthly=buildCard({id:"test:month",frequency:"MONTHLY"},exact("peildatum;value\n2026-09;1\n2026-11;2\n"),{now:"2026-12-08T00:00:00Z"});
+  assert.deepEqual(monthly.coverage.time,{from:"2026-09",to:"2026-11",column:"peildatum"});
+  assert.equal(monthly.freshness.latest_data_age_days,8);
+  const mixed=buildCard({id:"test:mixed"},exact("reporting_date;value\n2026-09-17;1\n2026-11;2\n"));
+  assert.deepEqual(mixed.coverage.time,{from:"2026-09",to:"2026-11",column:"reporting_date"});
+  const registrations=buildCard({id:"test:register",frequency:"MONTHLY"},exact("jaartal_indienstname;vermogen_kva\n2000;7.4\n2020;22\n"),{now:"2026-12-08T00:00:00Z"});
+  assert.deepEqual(registrations.coverage.time,{from:"2000",to:"2020",column:"jaartal_indienstname"});
+  assert.equal(registrations.freshness.cadence_not_met,undefined,"commissioning dates do not establish refresh cadence");
+  const storage=buildCard({id:"test:storage",frequency:"MONTHLY"},exact("maand_in_dienst;capaciteit_kwh\n2020-05;10\n2020-07;20\n"),{now:"2026-12-08T00:00:00Z"});
+  assert.equal(storage.freshness.cadence_not_met,undefined);
+  const legacy=buildCard({id:"test:legacy"}, {rows:2,rows_exact:true,column_count:1,columns:[{name:"jaartal_indienstname",type:"integer",min:2000,max:2026,filled_pct:100}]});
+  assert.deepEqual(legacy.coverage.time,{from:"2000",to:"2026",column:"jaartal_indienstname"});
+  assert.equal(legacy.coverage.observed_years,undefined,"bounds are not proof of every year label");
 }
