@@ -26,6 +26,7 @@ export default defineTool({
     if(out.error)return out;
     return {key_facts:[out.rows.length+" published observation(s) match the request in the source-checked historical preview.",
       ...(out.rows.length===1?[out.rows[0].year+": "+out.rows[0].value+" "+out.rows[0].unit+" ("+out.rows[0].scope+(out.rows[0].area_name?", "+out.rows[0].area_name:"")+")."]:[]),
+      ...(out.coverage.missing_years.length?[out.coverage.missing_years.length+" year(s) in the selected coverage interval have no matching verified observation; see coverage for reasons. Missing is not zero."]:[]),
       "Selected values digitized by Vecture BV, not an official Statbel distribution; methodological breaks apply."],
       ...out,provenance:{source:"Statbel historical publications",publisher:"Statbel",processed_by:"Vecture BV",processing:"Source-checked digitization; not an official Statbel distribution",licence:out.licence,source_pages:out.sources,version:out.version}};
   },
