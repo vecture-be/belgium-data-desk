@@ -1,7 +1,7 @@
 // Offline tests for the DOV subsurface tools (dov.mjs): coordinates, id parsing, XML layers, upstream guards and the two tool answers,
 // against recorded-shape fixtures. scripts/live-dov.mjs runs the same questions against the real services.
 import assert from "node:assert/strict";
-import { _dov, wfsCountEvidence, recordDistance, keyFacts, columnFromBands, getSubsurfaceRecord, isbt, makeDovClient, operatorName, permitAggregate, recordFacts, parseRecordId, sbtClass, subsurfaceAtLocation, summariseLevels, wgs84ToLambert72, xmlLayers } from "../dov.mjs";
+import { _dov, wfsCountEvidence, recordDistance, keyFacts, columnFromBands, getSubsurfaceRecord, isbt, makeDovClient, operatorName, permitAggregate, boreholeDepthEvidence, recordFacts, parseRecordId, sbtClass, subsurfaceAtLocation, summariseLevels, wgs84ToLambert72, xmlLayers } from "../dov.mjs";
 import { searchSubsurface, isDate, fullDate } from "../dov-search.mjs";
 import { handleMcp } from "../mcp-server.mjs";
 
@@ -282,6 +282,20 @@ assert.equal(b.interpretations[0].id,"interpretatie/1993-000011");assert.equal(b
 assert.equal(b.interpretations[0].layers[1].lid1_meaning,undefined,"unknown codes stay raw");
 assert.equal(b.interpretations[1].layers[0].description,"sable");
 assert.deepEqual(b.other_interpretations.map(i=>i.id),["interpretatie/2004-000010"]);
+assert.equal(b.depth_integrity.status,"no_discrepancy_in_returned_layers");
+const inconsistent=boreholeDepthEvidence(10.4,[
+  {id:"interpretatie/formal",type:"formal stratigraphy",layers:[{from_m:0,to_m:10.4}]},
+  {id:"interpretatie/log",type:"lithological description",layers:[{from_m:0,to_m:10.4},{from_m:10.4,to_m:10.5}]}
+]);
+assert.equal(inconsistent.status,"discrepancy");
+assert.equal(inconsistent.interpretations[0].status,"no_discrepancy_in_returned_layers");
+assert.deepEqual(inconsistent.interpretations[1].issues,[{layer_index:2,status:"beyond_declared_depth",from_m:10.4,to_m:10.5,excess_m:0.1}]);
+assert.match(recordFacts({kind:"borehole",id:"boring/example",depth_m:10.4,depth_integrity:inconsistent}).join(" "),/10\.5 m.*10\.4 m.*0\.1 m/);
+assert.equal(boreholeDepthEvidence(null,[{layers:[{from_m:0,to_m:1}]}]).status,"not_fully_checked");
+assert.equal(boreholeDepthEvidence(10,[{layers:[{from_m:0,to_m:10}],layers_omitted:1}]).status,"not_fully_checked");
+assert.deepEqual(boreholeDepthEvidence(10,[{layers:[{from_m:3,to_m:2},{from_m:null,to_m:1}]}]).interpretations[0].issues.map(i=>i.status),["reversed_interval","missing_or_invalid_endpoint"]);
+assert.equal(boreholeDepthEvidence(0.3,[{layers:[{from_m:0,to_m:0.1+0.2}]}]).status,"no_discrepancy_in_returned_layers");
+
 const cpt=await getSubsurfaceRecord(makeDovClient({fetchImpl:fakeFetch}),{id:"sondering/2015-000003"});
 assert.deepEqual(cpt.profile_per_metre.map(r=>[r.from_m,r.soil_behaviour.split(":")[0],r.fs_mean_kpa]),[[1,"sand",55],[2,"clay",27.5]]);
 assert.equal(cpt.profile_per_metre[1].friction_ratio_pct,5);assert.match(cpt.note,/fs sleeve friction in kPa/);
