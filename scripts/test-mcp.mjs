@@ -706,6 +706,8 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.deepEqual((await query("autocontrole")).results.map(v=>v.id),["national:smiley"]);
     assert.deepEqual((await query("operator registrations")).results.map(v=>v.id),["national:food"]);
     assert.deepEqual((await query("food hygiene inspections")).results,[]);
+    assert.deepEqual((await query("food safety inspections")).results,[]);
+    assert.equal((await query("FASFC - exotic vector surveillance")).results[0]?.id,"national:vector");
     assert.deepEqual((await query("Trinkwasserqualität")).results.map(v=>v.id),["national:water"]);
     assert.equal(normalizeSearchIntent("Zugpünktlichkeit"),"train punctuality");
     assert.equal(normalizeSearchIntent("Bevölkerung nach Gemeinde"),"population by municipality");

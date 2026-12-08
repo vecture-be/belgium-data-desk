@@ -140,7 +140,9 @@ const REVIEWED_CONCEPTS=[
 ];
 const phraseText=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
 const phrasePattern=xs=>new RegExp("\\b(?:"+[...new Set(xs)].sort((a,b)=>b.length-a.length).join("|")+")\\b","g");
-const QUERY_RULES=REVIEWED_CONCEPTS.map(r=>({...r,queryPattern:phrasePattern([...r.aliases,r.term])}));
+const QUERY_ALIASES=new Map(REVIEWED_CONCEPTS.flatMap(r=>[...r.aliases,r.term].map(a=>[a,r.term])));
+const QUERY_PATTERN=phrasePattern([...QUERY_ALIASES.keys()]);
+export const FASFC_TITLE_MENTION_KEY="~fasfctitlemention";
 const hasPhrase=(text,phrases)=>phrases.some(p=>(" "+text+" ").includes(" "+p+" "));
 export const reviewedConceptKey=t=>REVIEWED_CONCEPTS.find(r=>r.term===t)?.key||null;
 export function reviewedSearchQuery(query){
@@ -149,8 +151,9 @@ export function reviewedSearchQuery(query){
   // authoritative-source logic, without translating arbitrary qualifiers.
   const translations={"bevolkerung nach gemeinde":"population by municipality","bevolkerung pro gemeinde":"population by municipality","zugpunktlichkeit":"train punctuality","luftqualitat":"luchtkwaliteit"};
   if(Object.hasOwn(translations,q))return translations[q];
-  let out=q;
-  for(const r of QUERY_RULES)out=out.replace(r.queryPattern,r.term);
+  // Longest phrase wins across the entire registry, not merely within a rule.
+  // In particular, food safety inspections is not a broad food safety query.
+  const out=q.replace(QUERY_PATTERN,phrase=>QUERY_ALIASES.get(phrase));
   return out!==q?out:query;
 }
 export function reviewedConceptKeys({title="",description="",publisher=""}={}){
@@ -159,5 +162,8 @@ export function reviewedConceptKeys({title="",description="",publisher=""}={}){
     const publisherMatch=!!r.publishers?.includes(p);
     if(publisherMatch||!r.publisherOnly&&(hasPhrase(t,[...r.aliases,r.term,...(r.evidence||[])])||hasPhrase(d,[...r.aliases,r.term,...(r.evidence||[])])))keys.push(r.key);
   }
+  // Qualified queries may target an exact title published by a different
+  // institution; an unqualified publisher alias still requires publisher identity.
+  if(hasPhrase(t,FASFC_NAMES))keys.push(FASFC_TITLE_MENTION_KEY);
   return keys;
 }

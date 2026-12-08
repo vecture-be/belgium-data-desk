@@ -2,7 +2,7 @@
 // Stateless Streamable-HTTP JSON-RPC. It answers only from pre-built static shards (public/mcp/**), never fetches a user-supplied URL,
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
-import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys } from "./public/dataset-synonyms-v1.mjs";
+import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
@@ -582,7 +582,7 @@ export async function searchDatasets(reader,args){
   // Each query word stands for a concept: its Dutch/French/English equivalents are alternatives (OR); different words still all have to match.
   // The word budget per concept shrinks as the query grows so a request stays inside MAX_ASSET_READS.
   const perGroup=Math.max(4,Math.min(MAX_GROUP_WORDS,Math.floor(18/tokens.length)));
-  const groups=tokens.map(t=>reviewedConceptKey(t)?[reviewedConceptKey(t)]:isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
+  const groups=tokens.map(t=>reviewedConceptKey(t)?[reviewedConceptKey(t),...(t==="fasfc"&&tokens.length>1?[FASFC_TITLE_MENTION_KEY]:[])]:isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
   const photovoltaicConcepts=tokens.map((t,i)=>isPhotovoltaicTerm(t)?i:-1).filter(i=>i>=0);
   const pvQualifierConcepts=photovoltaicConcepts.length?tokens.map((t,i)=>/^(?:recycling|recyclage|waste|afval|dechets|subsidy|subsidies|subsidie|subsides|premie|premies|prime|primes|financing|financement|financiering|cost|costs|kosten|price|prices|prix|tariff|tariffs|tarif|tarifs|tarieven)$/.test(t)?i:-1).filter(i=>i>=0):[];
   const incomeQualifierConcepts=unsupportedIncomeMeasure?tokens.map((t,i)=>/^(?:median|mediane|mediaan|disposable|beschikbaar|beschikbare|disponible|gross|bruto|brut|salary|salaries|salaire|salaires|wage|wages|loon|lonen)$/.test(t)?i:-1).filter(i=>i>=0):[];
@@ -658,7 +658,7 @@ export async function searchDatasets(reader,args){
     const title=new Set(tokenize(d.t,{cap:30})),pub=new Set(tokenize(d.p,{cap:6}));
     // A concept named in the title counts far more than one that only appears in the description.
     const titleConcepts=reviewedConceptKeys({title:d.t}),publisherConcepts=reviewedConceptKeys({publisher:d.p});
-    const inTitle=i=>reviewedConceptKey(tokens[i])?titleConcepts.includes(reviewedConceptKey(tokens[i])):title.has(tokens[i])||(isPhotovoltaicTerm(tokens[i])?[...title].some(w=>photovoltaicEvidence(w,d.tp)):tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
+    const inTitle=i=>reviewedConceptKey(tokens[i])?groups[i].some(k=>titleConcepts.includes(k)):title.has(tokens[i])||(isPhotovoltaicTerm(tokens[i])?[...title].some(w=>photovoltaicEvidence(w,d.tp)):tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
     const match=groups.reduce((s,g,i)=>s+(own[i].has(idx)?1:related[i].has(idx)?RELATED_WEIGHT:0)*weights[i]*(inTitle(i)?TITLE_FACTOR:BODY_FACTOR),0);
     const pubHits=tokens.filter(t=>pub.has(t)||publisherConcepts.includes(reviewedConceptKey(t))).length;
     // Unless the user names the place, a city or province publication is a worse answer than national or regional coverage of the same subject.
@@ -666,7 +666,7 @@ export async function searchDatasets(reader,args){
     const coveredWords=tokens.filter((t,i)=>own[i].has(idx)||related[i].has(idx));
     if(vmmReport&&!tokens.every(t=>coveredWords.includes(t)))continue;
     const exactTitle=titleIdentity(d.t)===titleIdentity(q);
-    const concepts=reviewedSubjects.map(i=>({concept:tokens[i],evidence:publisherConcepts.includes(reviewedConceptKey(tokens[i]))?"publisher_identity_or_domain":titleConcepts.includes(reviewedConceptKey(tokens[i]))?"title_phrase":"indexed_metadata_phrase"}));
+    const concepts=reviewedSubjects.map(i=>({concept:tokens[i],evidence:publisherConcepts.includes(reviewedConceptKey(tokens[i]))?"publisher_identity_or_domain":groups[i].some(k=>titleConcepts.includes(k))?"title_phrase":"indexed_metadata_phrase"}));
     scored.push({d,idx,exactTitle,concepts,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
   }
   // Coverage is a primary ranking criterion, not merely a score bonus.
