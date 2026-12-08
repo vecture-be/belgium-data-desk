@@ -325,6 +325,25 @@ const huge=makeDovClient({fetchImpl:async()=>new Response(new Uint8Array(3<<20),
 assert.ok((await huge.get("https://www.dov.vlaanderen.be/x",{maxBytes:1<<20})).tooLarge,"bodies are cut at the byte cap");
 const slow=makeDovClient({fetchImpl:async()=>{throw Object.assign(new Error("t"),{name:"TimeoutError"})}});
 assert.match((await slow.get("https://www.dov.vlaanderen.be/x")).error,/did not answer/);
+// A 200 response may fail after headers, including after a complete-looking
+// JSON prefix. Never return that prefix as a successful source observation.
+const brokenBody=name=>new Response(new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('{"features":[]}'))},pull(controller){controller.error(Object.assign(new Error("broken stream"),{name}))}}),{status:200});
+for(const name of ["TypeError","AbortError","TimeoutError"]){
+  const client=makeDovClient({fetchImpl:async()=>brokenBody(name)});
+  const result=await client.get("https://www.dov.vlaanderen.be/x");
+  assert.equal(result.body_incomplete,true);assert.equal(result.transient,true);
+  assert.equal(result.text,undefined);assert.equal(result.bytes,undefined);
+  assert.equal(!!result.timeout,name!=="TypeError");
+  const parsed=await _dov.getJson(client,"https://www.dov.vlaanderen.be/x");
+  assert.equal(parsed.body_incomplete,true);assert.equal(parsed.json,undefined);
+}
+const mixedTransport=makeDovClient({fetchImpl:async url=>url.endsWith("/broken")?brokenBody("TypeError"):new Response('{"ok":true}')});
+const [broken,successful]=await Promise.all([_dov.getJson(mixedTransport,"https://www.dov.vlaanderen.be/broken"),_dov.getJson(mixedTransport,"https://www.dov.vlaanderen.be/good")]);
+assert.equal(broken.body_incomplete,true);assert.deepEqual(successful.json,{ok:true});
+const splitBytes=()=>new Response(new ReadableStream({start(controller){controller.enqueue(Uint8Array.of(1,2));controller.enqueue(Uint8Array.of(3,4));controller.close()}}));
+const bytesClient=makeDovClient({fetchImpl:async()=>splitBytes()});
+assert.deepEqual((await bytesClient.get("https://www.dov.vlaanderen.be/x",{binary:true,maxBytes:4})).bytes,Uint8Array.of(1,2,3,4));
+assert.equal((await bytesClient.get("https://www.dov.vlaanderen.be/x",{binary:true,maxBytes:3})).tooLarge,true);
 const budget=makeDovClient({fetchImpl:fakeFetch});for(let i=0;i<20;i++)await budget.get("https://www.dov.vlaanderen.be/none");
 assert.match((await budget.get("https://www.dov.vlaanderen.be/none")).error,/budget/);
 const down=await subsurfaceAtLocation(makeDovClient({fetchImpl:async()=>new Response("",{status:503})}),{x_lambert72:173358,y_lambert72:174387});

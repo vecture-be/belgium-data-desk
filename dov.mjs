@@ -73,21 +73,36 @@ export function makeDovClient({fetchImpl=fetch,hosts=HOSTS,maxRequests=MAX_UPSTR
       if(u.protocol!=="https:"||!allowed.has(u.hostname)||u.username||u.password||(PATH_ONLY[u.hostname]&&!u.pathname.startsWith(PATH_ONLY[u.hostname])))return{error:"upstream host not allowed"};
       if(used>=budget)return{error:"request budget for this answer is used up"};
       used++;
+      const svc=SERVICE_NAME[u.hostname]||u.hostname,signal=AbortSignal.timeout(wait);
+      const timedOut=e=>signal.aborted||e?.name==="TimeoutError"||e?.name==="AbortError";
       let r;
       try{
         r=await fetchImpl(u.href,{headers:{accept:/^[a-z]+\/[a-z0-9.+*-]+$/i.test(accept)?accept:"*/*","user-agent":"Belgium-Data-Desk/1.0 (+https://data.vecture.be)"},redirect:"manual",
-          signal:AbortSignal.timeout(wait),cf:{cacheEverything:true,cacheTtl:ttl}});
-      }catch(e){const svc=SERVICE_NAME[u.hostname]||u.hostname;const timeout=e?.name==="TimeoutError"||e?.name==="AbortError";return{error:timeout?svc+" did not answer within "+wait/1000+" s":svc+" could not be reached",transient:true,...(timeout?{timeout:true}:{})}}
+          signal,cf:{cacheEverything:true,cacheTtl:ttl}});
+      }catch(e){const timeout=timedOut(e);return{error:timeout?svc+" did not answer within "+wait/1000+" s":svc+" could not be reached",transient:true,...(timeout?{timeout:true}:{})}}
       if(r.status!==200){r.body?.cancel?.().catch(()=>{});return{error:(SERVICE_NAME[u.hostname]||u.hostname)+" answered HTTP "+r.status,status:r.status,...(r.status>=500||r.status===429?{transient:true}:{})}}
-      const reader=r.body?.getReader(),parts=[];let size=0;
-      if(reader)for(;;){
-        const {done,value}=await reader.read();if(done)break;
-        size+=value.length;if(size>maxBytes){await reader.cancel().catch(()=>{});return{error:(SERVICE_NAME[u.hostname]||u.hostname)+" answered more than "+Math.round(maxBytes/1024)+" KiB, too large to summarise here",tooLarge:true}}
-        parts.push(value);
-      }
-      const bytes=new Uint8Array(size);let o=0;for(const p of parts){bytes.set(p,o);o+=p.length}
-      if(binary)return{bytes,contentType:r.headers.get("content-type")||""};
-      return{text:new TextDecoder().decode(bytes),contentType:r.headers.get("content-type")||""};
+      // A successful HTTP status does not establish a complete response. A body
+      // can fail or time out after the headers, even after valid-looking bytes.
+      // Keep that failure local to this source instead of rejecting Promise.all.
+      let reader;const parts=[];let size=0;
+      try{
+        reader=r.body?.getReader();
+        if(reader)for(;;){
+          signal.throwIfAborted();
+          const {done,value}=await reader.read();if(done)break;
+          if(!(value instanceof Uint8Array))throw new TypeError("Non-byte response chunk");
+          size+=value.byteLength;if(size>maxBytes){reader.cancel().catch(()=>{});return{error:svc+" answered more than "+Math.round(maxBytes/1024)+" KiB, too large to summarise here",tooLarge:true}}
+          parts.push(value);
+        }
+        signal.throwIfAborted();
+        const bytes=new Uint8Array(size);let o=0;for(const p of parts){bytes.set(p,o);o+=p.byteLength}
+        if(binary)return{bytes,contentType:r.headers.get("content-type")||""};
+        return{text:new TextDecoder().decode(bytes),contentType:r.headers.get("content-type")||""};
+      }catch(e){
+        reader?.cancel().catch(()=>{});
+        const timeout=timedOut(e);
+        return{error:timeout?svc+" did not finish its response within "+wait/1000+" s":svc+" returned an incomplete or unreadable response body",transient:true,body_incomplete:true,...(timeout?{timeout:true}:{})};
+      }finally{reader?.releaseLock()}
     }
   };
 }
