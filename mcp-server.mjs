@@ -966,6 +966,9 @@ export async function previewDataset(reader,args,previewFile){
   if(!files.length)return{...base,error:"No previewable CSV/TSV file for this dataset (formats listed: "+((d.f||[]).join(", ")||"none")+"). Open the landing page or the web app link to inspect it.",web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)};
   if(!previewFile)return{...base,error:"File preview is not available on this server."};
   const file=files[0];
+  // Analysis must describe the distribution actually selected for preview, not a sibling download.
+  const card=await cardFor(reader,d.id).catch(()=>null);
+  const previewAnalysis=dialect=>analysisFor({...x,files:[file]},reader.origin,d.id,dialect,card);
   let got=await previewFile(file.r,PREVIEW_BYTES);
   if(got.error)return{...base,file:{format:file.f,url:file.u},error:"The publisher's file could not be read: "+got.error};
   let bytes=got.bytes;
@@ -1017,11 +1020,11 @@ export async function previewDataset(reader,args,previewFile){
       parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow,complete:!truncated});
     }
   }
-  if(parsed.malformedRows)return{...base,file:{format:file.f,url:file.u},error:"Malformed delimited records: "+parsed.malformedRows+" invalid records in the bytes read; preview and row-count claims withheld.",parse_evidence:{malformed_rows:parsed.malformedRows,width_errors:parsed.widthErrors,quote_errors:parsed.quoteErrors},analysis:analysisFor(x,reader.origin,d.id,{delimiter})};
+  if(parsed.malformedRows)return{...base,file:{format:file.f,url:file.u},error:"Malformed delimited records: "+parsed.malformedRows+" invalid records in the bytes read; preview and row-count claims withheld.",parse_evidence:{malformed_rows:parsed.malformedRows,width_errors:parsed.widthErrors,quote_errors:parsed.quoteErrors},analysis:previewAnalysis({delimiter})};
   if(truncated&&!parsed.rowCount)return{...base,file:{format:file.f,url:file.u},
     error:"The first data record exceeds the bounded preview size; no complete row could be read. This does not mean the dataset is empty.",
     columns:parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).map((name,i)=>({name,type:parsed.types[i]||"string"})),
-    analysis:analysisFor(x,reader.origin,d.id,{delimiter}),
+    analysis:previewAnalysis({delimiter}),
     note:"The catalogue's whole-file row count is separate evidence. Use the publisher file or browser SQL for data rows."};
   if(!parsed.headers.length)return{...base,file:{format:file.f,url:file.u},error:"The file is empty or could not be parsed as delimited text."};
   const cols=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS);
@@ -1037,7 +1040,6 @@ export async function previewDataset(reader,args,previewFile){
   // Compare only like-for-like distributions. A changed row count or a later date
   // is evidence of disagreement with the cached card, not a byte/content hash.
   // An equal row count and reporting period do not prove the file is unchanged.
-  const card=await cardFor(reader,d.id).catch(()=>null);
   const cardComparison=comparePreviewCard(card,file,parsed.rowCount,truncated,latest,latestMonth,latestYear);
   // Measures only: identifiers, codes, years and flags have no unit.
   const numeric=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).filter((h,i)=>/^(integer|number)$/.test(parsed.types[i]||"")&&!/(^|[_\s-])(id|code|nis|refnis|ins|postcode|zip|jaar|year|annee|indicator|flag|nr|nummer|number)([_\s-]|$)/i.test(String(h).trim()));
@@ -1049,7 +1051,7 @@ export async function previewDataset(reader,args,previewFile){
     columns:cols.map((h,i)=>({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
     rows:sample(available),rows_read:parsed.rowCount,whole_file_read:!truncated,
     parse_evidence:{profile_version:PROFILE_VERSION,partial_tail_discarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{header_mapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]})),note:"Column names were disambiguated for JSON display; the original headers are preserved here."}:{})},
-    ...(truncated?{analysis:analysisFor(x,reader.origin,d.id,{delimiter,decimal:commaDecimals?"comma":"point"})}:{}),
+    ...(truncated?{analysis:previewAnalysis({delimiter,decimal:commaDecimals?"comma":"point"})}:{}),
     note:(truncated?"Only the first "+Math.round(bytes.byteLength/1024)+" KiB were read: rows_read counts rows in that part, not in the whole file. ":"")+"Rows are sampled from the publisher; display clipping is disclosed separately. Types are inferred from the rows read."};
   // Report all preview-display losses explicitly. A truncated cell is not the
   // original value; the original distribution remains linked above.

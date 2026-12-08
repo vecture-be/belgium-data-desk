@@ -1489,6 +1489,19 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const orphan=(await mcpCall(dirEnv(vdir))("get_dataset",{id:"national:pv"})).structuredContent;
   assert.equal(orphan.card,undefined);assert.equal(orphan.data_profile,undefined);assert.doesNotMatch(orphan.trust.checked_by_this_service.join(" "),/Whole file read on/);
   fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
+  // A bounded live preview must describe the matching historical profile, not
+  // pretend the current read covered the whole file or a sibling distribution.
+  const boundedWithCard=()=>mcpCall(dirEnv(vdir),{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(bigCsv,{status:200})})})("preview_dataset",{id:"national:pv"});
+  const withCard=(await boundedWithCard()).structuredContent;
+  assert.equal(withCard.whole_file_read,false);
+  assert.match(withCard.analysis.whole_file,/row count is exact for that version/);
+  assert.match(withCard.analysis.whole_file,/reads a bounded portion/);
+  assert.equal(withCard.analysis.download,withCard.file.url);
+  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":{...cached,file:{...cached.file,url:"https://statbel.example/removed.csv"}}}));
+  assert.match((await boundedWithCard()).structuredContent.analysis.whole_file,/No whole-file profile is available/);
+  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":legacy}));
+  assert.match((await boundedWithCard()).structuredContent.analysis.whole_file,/not been revalidated/);
+  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
   const monthlyCsv="peildatum;value\n2026-11;1\n2026-11;2\n";
   const updated=(await mcpCall(dirEnv(vdir),{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(monthlyCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
   assert.equal(updated.whole_file_read,true);
