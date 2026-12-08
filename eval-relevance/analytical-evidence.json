@@ -635,7 +635,7 @@
       "scope": "publications"
     },
     "route": null,
-    "publisher": "Vlaamse Milieumaatschappij"
+    "publisher": "Flanders Environment Agency"
   },
   {
     "q": "annual report Vlaamse Milieumaatschappij",
@@ -643,7 +643,7 @@
       "scope": "publications"
     },
     "route": null,
-    "publisher": "Vlaamse Milieumaatschappij"
+    "publisher": "Flanders Environment Agency"
   },
   {
     "q": "financieel jaarverslag VMM 2024",
@@ -651,7 +651,7 @@
       "scope": "all"
     },
     "route": null,
-    "publisher": "Vlaamse Milieumaatschappij",
+    "publisher": "Flanders Environment Agency",
     "catalogue_ids": [
       "curated:vmm-financieel-jaarverslag-2024"
     ]
