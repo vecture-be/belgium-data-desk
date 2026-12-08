@@ -36,3 +36,17 @@ const financialReports=[
   provenance:"Official VMM publication landing page reviewed 2026-12-08. The publisher advertises a PDF download; direct PDF URL and contents not verified. Reuse licence not established."
 }));
 export const REVIEWED_PUBLICATIONS=[...waterReports,...financialReports];
+
+// Interactive public resources are discoverable maps, not tabular distributions.
+// Evidence: https://lokaal-bestuur.fluvius.be/nl/digitaal-aan-de-slag/open-data
+// and https://www.fluvius.be/nl/nieuws/netcongestiemaatregelen-in-vlaanderen/cijfers-kaarten
+export const REVIEWED_APPLICATIONS=[
+ {id:"curated:fluvius-capaciteitswijzer",provider:"Fluvius",title:"Capaciteitswijzer – beschikbare capaciteit op het middenspanningsnet",dataKind:"map-service",topic:"energy",
+ description:"Interactive distribution-grid hosting capacity map for Flanders; netcapaciteit, afname en injectie, capaciteit en aansluitbaarheid. Indicative snapshot, not observed congestion or a binding connection study. Public map, not a verified tabular API.",
+ officialUrl:"https://opendata.fluvius.be/pages/map_perceel/",languages:["nl"],license:"",licenseFamily:"unknown",formats:["HTML"],fields:[],distributions:[{name:"Official interactive map",format:"HTML",url:"https://opendata.fluvius.be/pages/map_perceel/"}],tier:"service",curated:true,
+ provenance:"Fluvius official open-data overview describes the Capaciteitswijzer; current map values and underlying API were not independently verified. Public access is not a reuse licence."},
+ {id:"curated:fluvius-netcongestie-kaarten",provider:"Fluvius",title:"Netcongestie – cijfers en kaarten aansluitingsmogelijkheden",dataKind:"map-service",topic:"energy",
+ description:"Official monthly map of connection possibilities for high and very high power by transformer supply area in Flanders. Indicates expected congestion and capacity in 2035, not a current observed congestion event or guaranteed connection. Conditions depend on the individual connection study.",
+ officialUrl:"https://www.fluvius.be/nl/nieuws/netcongestiemaatregelen-in-vlaanderen/cijfers-kaarten",languages:["nl"],license:"",licenseFamily:"unknown",formats:["HTML"],fields:[],distributions:[{name:"Official map and figures page",format:"HTML",url:"https://www.fluvius.be/nl/nieuws/netcongestiemaatregelen-in-vlaanderen/cijfers-kaarten"}],tier:"service",curated:true,
+ provenance:"Official Fluvius source reviewed 2026-12-08; no direct map data endpoint or downloadable file verified. Monthly map is indicative and non-binding."}
+];
