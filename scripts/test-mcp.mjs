@@ -714,6 +714,39 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(normalizeSearchIntent("Luftqualität"),"luchtkwaliteit");
     fs.rmSync(sdir,{recursive:true,force:true});
   }
+  // Full-file relationship evidence is version-scoped, not a claim about a
+  // newer live file. The exact distribution must still be selected.
+  {
+    const audit=JSON.parse(fs.readFileSync(new URL("../public/relationships/favv-2026-12-07.json",import.meta.url),"utf8"));
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-relationship-"));
+    const ids=["national:favv-afsca-operators","national:fasfc-activity-codes","national:afsca-smiley"];
+    const keys=["operators","pap","smiley"];
+    const records=ids.map((id,i)=>({id,title:"Reviewed record "+i,provider:"FASFC",dataKind:"dataset",topic:"health",tier:"ready",distributions:[d("CSV",audit.files[keys[i]].source_url)]}));
+    const b=buildIndex(records);
+    writeIndex(path.join(dir,"mcp"),b,{records:records.length,ranges:b.ranges});
+    fs.mkdirSync(path.join(dir,"relationships"),{recursive:true});
+    const reportPath=path.join(dir,"relationships/favv-2026-12-07.json");
+    fs.writeFileSync(reportPath,JSON.stringify(audit));
+    const call=mcpCall(dirEnv(dir));
+    const result=async id=>(await call("get_dataset",{id})).structuredContent;
+    const r=(await result(ids[0])).relationship_evidence;
+    assert.equal(r.reference_date,"2026-12-07");
+    assert.equal(r.status,"dated_whole_file_audit");
+    assert.equal(r.provenance.length,3);
+    assert.equal(r.operator_grain.activity_rows,audit.files.operators.rows);
+    assert.equal(r.relationships[0].unmatched_activity_rows,15);
+    assert.equal(r.relationships[1].matched_distinct_raw_ids,3471);
+    assert.match(r.note,/not a live join/);
+    assert.equal((await result(ids[1])).relationship_evidence.relationships.length,1);
+    assert.equal((await result(ids[2])).relationship_evidence.relationships[0].status,"candidate_key_overlap_not_confirmed_identity");
+    const {relationshipEvidence}=await import("../lib/relationship-evidence.mjs");
+    assert.equal(await relationshipEvidence({json:async()=>audit},ids[0],"https://example.test/other.csv"),null);
+    const wrong={...audit,extraction_dates_aligned:false};
+    assert.equal(await relationshipEvidence({json:async()=>wrong},ids[0],audit.files.operators.source_url),null);
+    const corrupt=structuredClone(audit);corrupt.files.pap.extraction_date_evidence.dates={"2026-12-08":394};
+    assert.equal(await relationshipEvidence({json:async()=>corrupt},ids[0],audit.files.operators.source_url),null);
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
   const curatedAssets=await loadCuratedItems();
   const popAsset=curatedAssets.find(a=>a.id==="curated:statbel-pop-residence-2026");
   assert.deepEqual(popAsset.temporal,{start:"2026-01-01",end:"2026-01-01"});

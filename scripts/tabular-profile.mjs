@@ -195,3 +195,10 @@ export function isValidityDateColumn(name){
   return /valid(?:from|to|until|through|start|end)/.test(n)||
     /^(?:date(?:de)?(?:fin|debut)|(?:begin|eind|start|stop)datum|(?:start|end)date|date(?:start|end))(?:\d+)?$/.test(n);
 }
+
+/** Explicit calendar/reporting year labels, including common Dutch compounds.
+ * Do not interpret arbitrary four-digit identifiers as years. */
+export function isReportingYearColumn(name){
+  const n=String(name??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/[\s-]+/g,"_");
+  return /^(jaar|year|annee|jahr|periode|period|yr|refyear|ref_year|cd_year|verbruiksjaar|referentiejaar|verslagjaar|rapportagejaar|meetjaar|kalenderjaar|statistiekjaar|verbrauchsjahr|berichtsjahr|referenzjahr|kalenderjahr|anneedereference|anneedeconsommation)$|(^|_)(jaar|year|annee|jahr)($|_)/.test(n);
+}

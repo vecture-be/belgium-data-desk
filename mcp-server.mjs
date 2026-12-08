@@ -5,7 +5,7 @@
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
-import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
+import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn, isReportingYearColumn } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
 import { reviewedSearchPlace, reviewedPopulationObservation, reviewedStatisticalObservation } from "./statbel.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
@@ -18,6 +18,7 @@ import { ISSUE_IDS, LANGS, contactPublisher } from "./contact.mjs";
 import { feedbackConfig, reportDataIssue } from "./feedback.mjs";
 import { repairSelectSql } from "./public/data-repair-v1.mjs";
 import { identifierKind, isExtractionDateColumn, calendarDay, semanticColumn } from "./public/column-semantics-v1.mjs";
+import { relationshipEvidence } from "./lib/relationship-evidence.mjs";
 
 export const MCP_VERSION="0.9.8";
 const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
@@ -906,6 +907,7 @@ export async function getDataset(reader,args){
   const card=candidateCard&&(x.files||[]).some(f=>!f.fm&&!f.fu&&f.u===candidateCard.file?.url)?candidateCard:null;
   const structured=rec.quarantine?null:(d.id===VAT_ID?await vatEvidence(reader,d.id):d.id===BANKRUPTCY_ID?await bankruptcyEvidence(reader,d.id):await structuredEvidence(reader,d.id));
   const analysis=analysisFor(x,reader.origin,d.id,null,card,structured);
+  const relationships=rec.quarantine?null:await relationshipEvidence(reader,d.id,analysis?.download);
   const canPreview=previewable(x).length>0;
   const mismatchedHeader=x.cm===1&&x.cf&&analysis?.download&&x.cf!==analysis.download;
   const useCardHeader=!!card?.file&&(!x.cols?.length||mismatchedHeader)&&card.file.url===analysis?.download;
@@ -941,6 +943,7 @@ export async function getDataset(reader,args){
     geography:x.g||null,landing_page:x.url||null,
     source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Publisher landing page is the indexed source link (not necessarily a direct file). Catalogue record is maintained by Vecture BV; the files array lists original distribution URLs."},contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
     ...(analysis?{analysis}:{}),
+    ...(relationships?{relationship_evidence:relationships}:{}),
     ...(auth?{authoritative_source:{need:auth.need,why:auth.why,...(auth.caveat?{caveat:auth.caveat}:{})}}:{}),
     ...(reviewedPv?{reviewed_source_scope:reviewedPv}:{}),
     preview_available:canPreview,
@@ -1018,7 +1021,7 @@ export async function previewDataset(reader,args,previewFile){
     const h=headers[i];if(!validityColumns.has(h))validityColumns.set(h,isValidityDateColumn(h));if(validityColumns.get(h))continue;const v=String(values[i]??"").trim();
     // Only explicit reporting-year columns qualify: numeric identifiers
     // are not dates. Preserve year precision rather than fabricating a day.
-    if(/^(?:jaar|year|annee|année|jahr|periode|period|yr|refyear|ref_year|cd_year)$|(^|_)(?:jaar|year|annee|année)($|_)/i.test(h)&&/^(?:18|19|20)\d{2}$/.test(v)&&+v>=1800&&+v<=2100)maxLabel(latestYear,h,v);
+    if(isReportingYearColumn(h)&&/^(?:18|19|20)\d{2}$/.test(v)&&+v>=1800&&+v<=2100)maxLabel(latestYear,h,v);
     // A publisher may report a month rather than a day (e.g. Fluvius peildatum).
     // Keep that precision separately; never fabricate an observation on the first day.
     const month=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(v);

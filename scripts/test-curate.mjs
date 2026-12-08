@@ -13,6 +13,14 @@ assert.equal(normalizeLicense("http://publications.europa.eu/resource/authority/
 assert.equal(normalizeLicense("http://publications.europa.eu/resource/authority/licence/CC_BYSA_4_0").family,"open-sharealike");
 assert.equal(normalizeLicense("http://publications.europa.eu/resource/authority/licence/CC_BYND_4_0").family,"no-derivatives");
 assert.equal(normalizeLicense("https://www.elia.be/en/grid-data/elia-open-data-license").family,"custom");
+for(const raw of ["Open data license - FLUVIUS","Fluvius open data licence","https://opendata.fluvius.be/p/licentieopendatafluvius/"]){
+  const licence=normalizeLicense(raw);
+  assert.equal(licence.id,"fluvius-open-data");
+  assert.equal(licence.family,"open");
+}
+assert.equal(normalizeLicense("Fluvius proprietary terms").family,"custom");
+assert.equal(normalizeLicense("https://example.org/licentieopendatafluvius").family,"custom");
+
 assert.equal(normalizeLicense("").family,"unknown");
 // labels produced by this very module must normalise back to the same id (the browser and SEO pages re-read them)
 for(const [label,id] of [["CC BY","cc-by"],["CC BY-SA","cc-by-sa"],["CC BY-NC","cc-by-nc"],["CC BY-NC-SA","cc-by-nc-sa"],["CC BY-NC-ND","cc-by-nc-nd"],["CC BY-ND","cc-by-nd"],["CC0 (public domain)","cc0"],["ODC-BY","odc-by"]])assert.equal(normalizeLicense(label).id,id,label);
