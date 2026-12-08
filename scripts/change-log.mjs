@@ -1,5 +1,6 @@
 import { currentProfile } from "../public/profile-evidence-v1.mjs";
 import { invalidTabularProfile } from "./tabular-profile.mjs";
+import { binaryHeader } from "../public/tabular-content-v1.mjs";
 // Public change log of the full-file check: which Belgian open datasets changed since the previous check, and how.
 //   node scripts/change-log.mjs --checks .cache/full-check.jsonl --since <ISO start of this run> --dir <data-changes checkout>
 // Writes <dir>/changes/<YYYY-MM-DD>.json (every change seen in this run) and <dir>/README.md (latest run plus history). Only
@@ -21,13 +22,35 @@ export function refusedHosts(records){
   return out;
 }
 
+// Historical XLSX-as-CSV reports can contain archive bytes in column names.
+// Retract only directly evidenced contamination and alerts attached to that
+// exact dataset/distribution comparison. Do not infer corrected row counts.
+export function contaminatedChange(c){
+  const names=[...(c?.columns_added||[]),...(c?.columns_removed||[]),...(c?.coverage||[]).map(x=>x.column),...(c?.ranges||[]).map(x=>x.column)];
+  return names.some(n=>binaryHeader(n)||/^(?:PK\\x03\\x04)|(?:docProps\\/app\\.xml|xl\\/worksheets\\/sheet\\d+\\.xml|_rels\\/\\.rels)/.test(String(n??"")));
+}
+const changeIdentity=c=>JSON.stringify([c.id,c.url]);
+export function correctHistoricalLog(log){
+  const bad=(log.changed||[]).filter(contaminatedChange);
+  if(!bad.length)return log;
+  const invalid=new Set(bad.map(changeIdentity));
+  // A format error is a defect of our read, not evidence that a publisher
+  // removed data. Preserve unrelated readability/cadence alerts.
+  const structural=new Set(["emptied","rows_dropped","columns_removed","coverage_shrank"]);
+  const withdrawnAlerts=(log.alerts||[]).filter(a=>structural.has(a.type)&&invalid.has(changeIdentity(a)));
+  const withdrawnSet=new Set(withdrawnAlerts);
+  const changed=log.changed.filter(c=>!invalid.has(changeIdentity(c))),alerts=(log.alerts||[]).filter(a=>!withdrawnSet.has(a));
+  const correction={reason:"non_delimited_binary_payload_previously_parsed_as_csv",withdrawn_changes:bad.map(c=>({id:c.id,title:c.title,publisher:c.publisher,url:c.url})),withdrawn_alert_count:withdrawnAlerts.length,
+    note:"Archive bytes in reported column names invalidate these comparisons. No corrected row counts or replacement statistics are asserted. Original run counts are retained as historical reported totals, not verified counts."};
+  return {...log,run:{...log.run,original_files_changed:log.run.original_files_changed??log.run.files_changed,original_alerts:log.run.original_alerts??log.run.alerts,files_changed:changed.length,alerts:alerts.length,withdrawn_comparisons:bad.length},changed,alerts,correction};
+}
 /** The run's change log from merged full-check records. titles: Map id -> {title, publisher}. */
 export function buildChangeLog(records,{since,titles=new Map(),date=new Date().toISOString()}={}){
   const t0=Date.parse(since);
   const thisRun=records.filter(r=>Date.parse(r.checkedAt||0)>=t0);
-  const profiled=thisRun.filter(r=>currentProfile(r.profile)&&!invalidTabularProfile(r));
+  const profiled=thisRun.filter(r=>currentProfile(r.profile)&&r.profile.rows_exact===true&&!r.error&&!r.last_error&&!invalidTabularProfile(r));
   const count=(list,f)=>{const m={};for(const r of list)for(const k of [].concat(f(r)).filter(Boolean))m[k]=(m[k]||0)+1;return m};
-  const changed=profiled.filter(r=>r.change&&Date.parse(r.change.seen_at||0)>=t0).map(r=>{
+  const changed=profiled.filter(r=>r.change&&!contaminatedChange(r.change)&&Date.parse(r.change.seen_at||0)>=t0&&Date.parse(r.change.seen_at)===Date.parse(r.checkedAt)&&r.unchanged!==true).map(r=>{
     const t=titles.get(r.ds)||{};
     return{id:r.ds,title:t.title||null,publisher:t.publisher||r.prov||null,url:r.url,...r.change,
       change_type:classifyVersionChange(r)};
@@ -78,7 +101,7 @@ export function renderAtom(entries,{title,file}){
 /** Feed entries from the published logs (newest first). */
 export function feedEntries(logs){
   const out=[];
-  for(const l of logs){const d=l.run.date;
+  for(const raw of logs){const l=correctHistoricalLog(raw),d=l.run.date;
     for(const a of l.alerts||[])out.push({date:d,kind:"alert",...a});
     for(const c of l.changed||[])out.push({date:d,kind:"change",id:c.id,title:c.title,publisher:c.publisher,url:c.url,detail:describe(c)});
   }
@@ -108,6 +131,7 @@ export function renderReadme(log,history){
     "",
     "- Files checked: "+fmt(r.files_checked)+" ("+fmt(r.files_profiled)+" read in full, "+fmt(r.files_compared)+" compared with a previous check)",
     hasBaseline?"- Changed since the previous check: **"+fmt(r.files_changed)+"**":"- Changed since the previous check: **Not yet known (no comparable baseline)**",
+    ...(r.withdrawn_comparisons?["- Correction: "+fmt(r.withdrawn_comparisons)+" invalid binary-file comparisons withdrawn. Original read/comparison totals are historical reported counts and may include invalid profiles. See the JSON correction record."]:[]),
     "- Same rows, different order on each download: "+fmt(r.row_order_unstable),
     "- Last-Modified header: "+Object.entries(r.last_modified).map(([k,v])=>k.replace("_"," ")+" "+fmt(v)).join(", "),
     ...(Object.keys(r.header_issues).length?["- Change headers that contradict the content: "+Object.entries(r.header_issues).map(([k,v])=>"`"+k+"` "+fmt(v)).join(", ")]:[]),
@@ -126,7 +150,7 @@ export function renderReadme(log,history){
     for(const c of log.changed.slice(0,100))lines.push("| ["+cell(c.title||c.id)+"]("+c.url+") | "+cell(c.publisher)+" | "+cell(c.change_type?.kind||"unassessed")+" | "+fmt(c.rows.before)+" → "+fmt(c.rows.after)+" | "+cell(describe(c))+" |");
     if(log.changed.length>100)lines.push("","… and "+fmt(log.changed.length-100)+" more in [changes/"+r.date+".json](changes/"+r.date+".json).");
   }else lines.push(hasBaseline?"No dataset changed among the "+fmt(r.files_compared)+" files compared with a previous check.":"This is an initial baseline: no files were compared with a previous check, so changes cannot yet be determined.");
-  lines.push("","## Earlier checks","",...history.map(h=>"- ["+h.date+"](changes/"+h.date+".json): "+(h.files_compared>0?fmt(h.files_changed)+" changed of "+fmt(h.files_compared)+" compared":"initial baseline (0 compared)")),"",
+  lines.push("","## Earlier checks","",...history.map(h=>"- ["+h.date+"](changes/"+h.date+".json): "+(h.files_compared>0?fmt(h.files_changed)+" changes of "+fmt(h.files_compared)+" reported comparisons":"initial baseline (0 compared)")+(h.withdrawn_comparisons?" ("+fmt(h.withdrawn_comparisons)+" invalid comparisons withdrawn; original denominator not revalidated)":"")),"",
     "## Follow it","",
     "- [Publisher scorecards](publishers.md) ([JSON](publishers.json)): per publisher, readable files, gone links, web pages served as tables, empty files and datasets that miss their declared update cadence. Files that could not be checked from our servers are listed apart and never counted against a publisher.",
     "- Atom feeds: [all changes and alerts]("+RAW+"feeds/changes.xml), [alerts only]("+RAW+"feeds/alerts.xml), and one per publisher under [feeds/publishers/](feeds/publishers/).",
@@ -145,9 +169,11 @@ async function main(){
   const checks=readJsonl(path.resolve(arg("checks")||".cache/full-check.jsonl"));
   const log=buildChangeLog(checks,{since,titles});
   fs.mkdirSync(path.join(dir,"changes"),{recursive:true});
-  const readLog=f=>{try{return JSON.parse(fs.readFileSync(path.join(dir,"changes",f),"utf8"))}catch{return null}};
+  const readLog=f=>{try{const file=path.join(dir,"changes",f),raw=JSON.parse(fs.readFileSync(file,"utf8")),corrected=correctHistoricalLog(raw);if(corrected!==raw)fs.writeFileSync(file,JSON.stringify(corrected,null,1)+"\\n");return corrected}catch{return null}};
   const files=fs.readdirSync(path.join(dir,"changes")).filter(f=>/^\d{4}-\d{2}-\d{2}\.json$/.test(f)&&f!==log.run.date+".json").sort().reverse();
-  const previous=files.length?readLog(files[0]):null;
+  // Repair all retained historical reports, not just the twelve displayed in feeds.
+  const history=files.map(readLog).filter(Boolean);
+  const previous=history[0]||null;
   // health: scorecards per publisher and this run's alerts (hosts refusing cloud access never count, see scripts/health.mjs)
   const {buildScorecards,renderScorecards}=await import("./health.mjs");
   const sc=buildScorecards(checks,records);
@@ -157,7 +183,7 @@ async function main(){
   fs.writeFileSync(path.join(dir,"changes",log.run.date+".json"),JSON.stringify(log,null,1)+"\n");
   fs.writeFileSync(path.join(dir,"publishers.json"),JSON.stringify(sc,null,1)+"\n");
   fs.writeFileSync(path.join(dir,"publishers.md"),renderScorecards(sc));
-  const logs=[log,...files.slice(0,11).map(readLog).filter(Boolean)];
+  const logs=[log,...history.slice(0,11)];
   fs.writeFileSync(path.join(dir,"README.md"),renderReadme(log,logs.map(l=>l.run)));
   // feeds: the last twelve checks
   const entries=feedEntries(logs);
