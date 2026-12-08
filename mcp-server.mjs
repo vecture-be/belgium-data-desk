@@ -86,6 +86,7 @@ const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase
 // Identity must preserve word order, repeated terms and stopwords. The
 // lexical tokenizer below intentionally does not, so never use it for identity.
 export const titleIdentity=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
+export const isVmmPublisher=s=>/^(?:flanders environment agency|vlaamse milieumaatschappij|vmm)(?: vmm)?$/.test(titleIdentity(s));
 export function tokenize(text,{cap=40}={}){
   const out=[];
   for(const w of norm(text).split(/[^a-z0-9]+/)){
@@ -343,10 +344,10 @@ export async function searchDatasets(reader,args){
   // results. Do not rank a known different edition above historical candidates.
   if(populationEvidence?.place)year=populationYear;
   const foldedIntent=norm(intentQuery);
-  const annualReportIntent=/\b(?:annual reports?|yearly reports?|jaarverslagen?|rapport[s]? annuel[s]?|rapport[s]? annuelles?)\b/.test(foldedIntent);
-  const vmmReport=annualReportIntent&&/\b(?:vmm|vlaamse milieumaatschappij)\b/.test(foldedIntent);
+  const annualReportIntent=/\b(?:annual reports?|yearly reports?|jaarverslag(?:en)?|rapports? annuels?|rapports? annuelles?)\b/.test(foldedIntent);
+  const vmmReport=annualReportIntent&&/\b(?:vmm|vlaamse milieumaatschappij|flanders environment agency)\b/.test(foldedIntent);
   const explicitConjunction=/\s+AND\s+/.test(q);
-  const reportQuery=vmmReport?foldedIntent.replace(/\bvlaamse milieumaatschappij\b/g,"vmm"):intentQuery;
+  const reportQuery=vmmReport?foldedIntent.replace(/\b(?:vlaamse milieumaatschappij|flanders environment agency)\b/g,"vmm"):intentQuery;
   if(vmmReport){
     const years=[...new Set((reportQuery.match(/\b(?:19|20)\d{2}\b/g)||[]).map(Number))];
     if(years.length===1){if(explicitYear&&years[0]!==explicitYear)return{error:"Report reference year in the query conflicts with covers_year."};year=years[0]}
@@ -595,7 +596,7 @@ export async function searchDatasets(reader,args){
   // National production/forecast series are a different measure and grain
   // from registered local installation stock. Do not rank them as fallback
   // sources for this narrowly reviewed local intent.
-  const keep=d=>d&&filterReasons(d).length===0&&!(unsupportedIncomeMeasure&&d.id==="curated:statbel-fiscal-income-municipality")&&(!vmmReport||(d.k==="publication"&&/^(?:vlaamse milieumaatschappij|vmm)(?:\b|$)/.test(norm(d.p))))&&!(localPvAuthority&&/^Elia\b/i.test(d.p)&&/forecast|estimation|voorspell|prevision/i.test(d.t))&&!(walloonPvAuthority&&/^Fluvius\b/i.test(d.p));
+  const keep=d=>d&&filterReasons(d).length===0&&!(unsupportedIncomeMeasure&&d.id==="curated:statbel-fiscal-income-municipality")&&(!vmmReport||(d.k==="publication"&&isVmmPublisher(d.p)))&&!(localPvAuthority&&/^Elia\b/i.test(d.p)&&/forecast|estimation|voorspell|prevision/i.test(d.t))&&!(walloonPvAuthority&&/^Fluvius\b/i.test(d.p));
   const pinned=[],excluded=[];
   if(authority)for(const id of authority.ids){
     const idx=manifest.pins?.[id];if(idx===undefined)continue;
@@ -750,7 +751,7 @@ export async function searchDatasets(reader,args){
     pinned.length?(primaryAuthorityUncertain?"authoritative_topic_partial":"authoritative_topic_match"):completeLexical?"all_ranked_terms_matched":"partial_matches_only";
   const publicationIntent=annualReportIntent;
   return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,
-    ...(vmmReport?{publisher_constraint:{publisher:"Vlaamse Milieumaatschappij",note:"Only matching publication records by this publisher are returned. This is not a complete list of all VMM publications."}}:{}),
+    ...(vmmReport?{publisher_constraint:{publisher:"Flanders Environment Agency",publisher_alias:"Vlaamse Milieumaatschappij (VMM)",note:"Only matching publication records by this publisher are returned. This is not a complete list of all VMM publications."}}:{}),
     ...(explicitConjunction?{conjunction_note:"Every ranked term must occur in the same catalogue record. This does not establish a joined dataset or a shared observation grain; search each subject separately if needed."}:{}),
     ...(scope==="datasets"&&publicationIntent?{scope_suggestion:{scope:"publications",why:"The query asks for annual reports. Dataset scope excludes standalone publications such as PDFs; use publications or all to include them. The current results still honour your selected scope."}}:{}),
     ...(qualifierUncertain?{authority_qualifier_note:"Reviewed authority pins establish the subject, not every query qualifier. Per-record authority_qualifiers_not_established lists terms not evidenced by the source title, indexed description or reviewed rule; verify them before using that source as an answer."}:{}),
