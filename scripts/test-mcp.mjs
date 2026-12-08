@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { buildIndex, inheritCuratedLicences, reviewedCoverage, writeIndex, loadCuratedItems } from "./build-mcp-index.mjs";
 import { handleMcp, idShard, prefixKey, publicOrigin, tokenize, tokenShard, withPrecision, normalizeSearchIntent, historicalQueryHint, mcpTrafficClass, researchHits, researchDocument } from "../mcp-server.mjs";
 import worker, { makePreviewFile } from "../worker.mjs";
-import { AUTHORITIES, authoritiesFor, vatStatisticsIntent } from "../public/dataset-authority-v1.mjs";
+import { AUTHORITIES, authoritiesFor, vatStatisticsIntent, municipalPvIntent, PV_REGIONAL_SOURCES } from "../public/dataset-authority-v1.mjs";
 import { expandWord } from "../public/dataset-synonyms-v1.mjs";
 
 assert.deepEqual(tokenize("Bevolking per gemeente — population of the Région"),["bevolking","gemeente","population","region"]);
@@ -193,6 +193,49 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
     assert.deepEqual(res.results.map(x=>x.id).sort(),["harvest:pv","harvest:pv-fr","harvest:pv-nl"],query);
   }
  }finally{fs.rmSync(cdir,{recursive:true,force:true})}
+}
+// Reviewed regional source discovery: different stock measures, geographies and
+// reporting-year evidence must not collapse into an apparent national total.
+{
+  const cdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pv-regions-"));
+  try{
+    const base={dataKind:"dataset",topic:"energy",license:"CC BY",licenseFamily:"open"};
+    const pvSources=Object.values(PV_REGIONAL_SOURCES).flat();
+    const b=buildIndex([...pvSources.map(s=>({...base,id:s.id,title:"Reviewed "+s.region+" "+s.measure,provider:s.region,temporal:{start:s.region==="flanders"?"2026-01-01":"2025-01-01",end:s.region==="flanders"?"2026-12-31":"2025-12-31"},...(s.region==="flanders"?{license:"Custom Fluvius terms",licenseFamily:"custom"}:{})})),
+      {...base,id:"national:forecast",title:"Photovoltaic forecast by municipality",provider:"Elia"},
+      {...base,id:"national:potential",title:"Photovoltaic potential by municipality",provider:"Example"},
+      {...base,id:"national:subsidy",title:"Photovoltaic subsidy by municipality",provider:"Example"},
+      {...base,id:"national:recycling",title:"Photovoltaic recycling by municipality",provider:"Example"}]);
+    writeIndex(path.join(cdir,"mcp"),b,{records:b.docs.length,ranges:b.ranges});
+    const ce={ASSETS:{fetch:async req=>{const p=path.join(cdir,new URL(req.url).pathname);return fs.existsSync(p)?new Response(fs.readFileSync(p)):new Response("",{status:404})}}};
+    const req=async args=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"search_datasets",arguments:args}})}),ce)).json()).result.structuredContent;
+    const all=await req({query:"photovoltaic installations Belgium municipality"});
+    assert.equal(all.regional_coverage.national_completeness_established,false);
+    assert.equal(all.regional_coverage.observation_verified,false);
+    assert.deepEqual(all.results.map(x=>x.id),pvSources.map(x=>x.id));
+    assert.deepEqual(researchHits(all,all.query),[]);
+    assert.equal(all.results.find(x=>x.reviewed_source_scope.measure==="producer_client_count").source_role,"related_measure");
+    const limit=await req({query:"zonnepanelen per gemeente",limit:1});
+    assert.equal(limit.regional_coverage.omitted_for_limit,3);
+    const br=await req({query:"panneaux photovoltaïques commune Bruxelles"});
+    assert.deepEqual(br.results.map(x=>x.id),[PV_REGIONAL_SOURCES.brussels[0].id]);
+    const capacity=await req({query:"puissance photovoltaïque par commune en Wallonie"});
+    assert.deepEqual(capacity.results.map(x=>x.id),[PV_REGIONAL_SOURCES.wallonia[0].id]);
+    const count=await req({query:"number of photovoltaic installations municipality Wallonia"});
+    assert.deepEqual(count.results.map(x=>x.source_role),["related_measure"]);
+    const excluded=await req({query:"photovoltaic capacity municipality Flanders",covers_year:2025});
+    assert.equal(excluded.results.length,0);
+    assert.match(excluded.regional_coverage.excluded_sources[0].reasons.join(" "),/coverage year/);
+    const open=await req({query:"photovoltaic installations Belgium municipality",open_licence_only:true});
+    assert.ok(open.results.every(x=>x.reviewed_source_scope.region!=="flanders"));
+    assert.equal(open.regional_coverage.excluded_sources.length,1);
+    assert.match((await req({query:"photovoltaic installations municipality 2025",covers_year:2026})).error,/conflicts/);
+    for(const [query,id] of [["municipal photovoltaic recycling","national:recycling"],["solar panel subsidy municipality","national:subsidy"]]){
+      const r=await req({query});
+      assert.equal(r.regional_coverage,undefined);
+      assert.deepEqual(r.results.map(x=>x.id),[id]);
+    }
+  }finally{fs.rmSync(cdir,{recursive:true,force:true})}
 }
 // The 60-candidate ceiling must be applied AFTER every requested facet.
 {
@@ -537,8 +580,9 @@ assert.ok(!expandWord("air").includes("quality"));assert.ok(!expandWord("poverty
 assert.ok(expandWord("solar").includes("photovoltaic")&&!expandWord("solar").includes("gas"));
 for(const q of ["solar panels installed by municipality","zonnepanelen per gemeente","panneaux photovoltaïques commune"]){assert.equal(authoritiesFor(tokenize(normalizeSearchIntent(q)))[0]?.ids[0],"curated:fluvius-local-production-municipality",q)}
 for(const q of ["panneaux photovoltaïques commune Wallonie","photovoltaic capacity by municipality Wallonia"]){assert.match(authoritiesFor(tokenize(normalizeSearchIntent(q)))[0]?.ids[0],/ores-electricite-puissance/,q)}
-for(const q of ["solar panel recycling","photovoltaic installations Brussels municipality","photovoltaic capacity Belgium municipality","solar thermal radiation"]){assert.ok(!authoritiesFor(tokenize(normalizeSearchIntent(q))).some(a=>a.ids.includes("curated:elia-ods087")||a.ids.includes("curated:fluvius-local-production-municipality")),q)}
+for(const q of ["solar panel recycling","municipal photovoltaic recycling","solar panel subsidies Flanders municipality","photovoltaic installations Brussels municipality","photovoltaic capacity Belgium municipality","solar thermal radiation"]){assert.ok(!authoritiesFor(tokenize(normalizeSearchIntent(q))).some(a=>a.ids.includes("curated:elia-ods087")||a.ids.includes("curated:fluvius-local-production-municipality")),q)}
 
+for(const q of ["photovoltaic production municipality","municipal photovoltaic recycling","solar panel subsidies Flanders municipality","photovoltaic capacity Ghent municipality","photovoltaic installations 2024 2025 municipality","photovoltaic installations Wallonia Flanders municipality"]){assert.equal(municipalPvIntent(tokenize(normalizeSearchIntent(q))),null,q)}
 // Authoritative sources: matching rules, and an index fixture where a weaker keyword match must not outrank the pinned source
 assert.equal(authoritiesFor(["population","municipality"])[0].need,"population counts");
 for(const query of ["construction price index","industrial price index","index of industrial production","house price index","afzetprijsindex bouwnijverheid","indice des prix de production dans la construction","construction inflation","industrial inflation","housing inflation"]){

@@ -320,7 +320,7 @@ export const AUTHORITIES=[
   {
     need:"solar power",
     when:[["solar","zonne","zonnepanelen","zonnepaneel","zonnestroom","photovoltaic","photovoltaique","fotovoltaisch","pv","solaire"]],
-    unlessExact:["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","locality","localite","recycling","recyclage","waste","afval","thermal","thermique","thermisch","potential","potentiel","potentieel","irradiance","radiation","instraling"],
+    unlessExact:["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","locality","localite","recycling","recyclage","waste","afval","thermal","thermique","thermisch","potential","potentiel","potentieel","irradiance","radiation","instraling","subsidy","subsidies","subsides","subsidie","premie","premies","prime","primes","financing","financement","financiering","cost","costs","prix","kosten","price","prices","tariff","tariffs","tarif","tarifs","tarieven"],
     ids:["curated:elia-ods087","curated:fluvius-local-production-municipality"],
     why:"Elia publishes national photovoltaic production estimates; Fluvius publishes the local production installations connected in each Flemish municipality.",
     caveat:"Elia's figures are estimates from monitored installations, upscaled to the national total."
@@ -434,6 +434,41 @@ function authorityWords(queryWords){
     return [w];
   }))];
 }
+// Reviewed, narrowly scoped PV stock/capacity discovery. No inference from
+// general solar, roof potential, recycling, subsidies, generated energy,
+// household adoption, forecasts or arbitrary extra qualifiers.
+// Query words come from the accent-folded, stopword-free tokenizer.
+const PV_WORDS=new Set(["photovoltaic","photovoltaics","photovoltaique","photovoltaiques","fotovoltaisch","fotovoltaische","zonnepanelen","zonnepaneel","pv"]);
+const PV_LOCAL=new Set(["municipality","municipalities","municipal","gemeente","gemeenten","gemeentelijk","commune","communes","communal","communale","locality","localities","localite","localites"]);
+const PV_REGIONS={
+  flanders:["flanders","vlaanderen","flandre","flemish","vlaams","vlaamse","fluvius"],
+  wallonia:["wallonia","wallonie","walloon","waals","waalse","wallonne","ores"],
+  brussels:["brussels","brussel","bruxelles","brussels-capital","brugel","sibelga","hoofdstedelijk","capitale"],
+  belgium:["belgium","belgie","belgique","national","nationaal","nationale","belgian","belgisch","belgische","belge"]
+};
+const PV_STOCK=new Set(["installation","installations","installatie","installaties","installed","installe","installee","installees","geinstalleerd","geinstalleerde","capacity","capacite","vermogen","puissance","power","stock","parc","aantal","number","nombre","count","counts","kw","kva","mw","mva","total","totale","totaux","totaal","totale","cumulative","cumulee","cumulatief","cumulatieve","production","productie","electricity","electricite","elektriciteit","solar","solaire","energie","energy","zonne","panels","panelen","panneaux","panel","paneel","region","regions","gewest","capital","capitalregion","capitale"]);
+export function municipalPvIntent(queryWords){
+  const words=queryWords.map(norm),has=xs=>words.some(w=>xs.has(w));
+  if(!has(PV_WORDS)||!has(PV_LOCAL))return null;
+  const regionWords=new Set(Object.values(PV_REGIONS).flat());
+  const years=words.filter(w=>/^(?:19|20)\d{2}$/.test(w)).map(Number);
+  if(new Set(years).size>1||words.some(w=>!PV_WORDS.has(w)&&!PV_LOCAL.has(w)&&!regionWords.has(w)&&!PV_STOCK.has(w)&&!/^(?:19|20)\d{2}$/.test(w)))return null;
+  const regions=Object.entries(PV_REGIONS).filter(([,aliases])=>words.some(w=>aliases.includes(w))).map(([region])=>region);
+  if(regions.length>1)return null; // cross-region comparisons need explicit separate selections
+  const capacity=words.some(w=>["capacity","capacite","vermogen","puissance","power","kw","kva","mw","mva"].includes(w));
+  const counts=words.some(w=>["number","nombre","aantal","count","counts"].includes(w));
+  const installation=words.some(w=>["installation","installations","installatie","installaties","installed","installe","installee","installees","geinstalleerd","geinstalleerde","stock","parc"].includes(w));
+  // Production or electricity alone is a flow, not an installed stock.
+  if(words.some(w=>["production","productie","electricity","electricite","elektriciteit"].includes(w))&&!installation&&!capacity&&!counts)return null;
+  return {region:regions[0]||"unspecified",measure:capacity&&counts?"both":capacity?"capacity":counts?"installation_count":"stock_and_capacity",year:years[0]??null};
+}
+export const PV_REGIONAL_SOURCES=Object.freeze({
+  flanders:[{id:"curated:fluvius-local-production-municipality",region:"flanders",measure:"connected_installation_count_and_apparent_capacity",capacity_unit:"kVA",scope:"Installations connected to Fluvius distribution networks; snapshot by municipality, DSO and technology.",limit:"Not individual panels, household adoption or generated energy."}],
+  wallonia:[
+    {id:"harvest:open-data-wallonie-bruxelles:ores-electricite-puissance-des-productions-decentralisees-par-localite-annuel",region:"wallonia",measure:"apparent_capacity",capacity_unit:"MVA",scope:"ORES distribution network, annual locality and technology records.",limit:"Not all Walloon DSOs. Technology classification may select the highest-power installation for a mixed-technology EAN."},
+    {id:"harvest:open-data-wallonie-bruxelles:ores-electricite-nombre-de-productions-decentralisees-par-localite-annuel",region:"wallonia",measure:"producer_client_count",scope:"ORES distribution network, annual locality and producer-client counts.",limit:"Clients are not installation or panel counts; not all Walloon DSOs."}],
+  brussels:[{id:"national:043c9a7b-b1ff-4982-8c3b-643bed04872f",region:"brussels",measure:"certified_installation_count_and_capacity",scope:"BRUGEL green-electricity statistics, certified installations by municipality and technology.",limit:"Certified installations, not necessarily every grid-connected installation. Confirm units, reporting period and workbook contents; direct download has not been independently profiled.",source_documentation:"https://brugel.brussels/actualites/mise-a-jour-des-donnees-energies-renouvelables-618"}]
+});
 export function populationDensityIntent(queryWords){
   const words=authorityWords(queryWords);
   return words.some(w=>["population","bevolking","inwoners","habitants","inhabitants"].includes(w))&&
@@ -470,6 +505,7 @@ export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(q
   const out=[];
   for(const a of AUTHORITIES){
     // Exact semantic exclusions must not exclude the shorter parent concept (bevolking).
+    if(a.need.startsWith("municipal photovoltaic")&&!municipalPvIntent(words))continue;
     if((a.unlessExact||[]).some(u=>words.includes(u))||(a.unless||[]).some(u=>words.some(w=>close(w,u))))continue;
     const used=new Set();let ok=true;
     for(const group of a.when){
