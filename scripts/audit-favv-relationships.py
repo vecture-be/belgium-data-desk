@@ -132,7 +132,7 @@ def dates_summary(counts):
     unknown = 0
     for value, n in counts.items():
         first = value.strip().split(" ")[0].split("T")[0]
-        for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%Y"):
+        for fmt in ("%Y/%m/%d", "%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%Y"):
             try:
                 parsed[datetime.strptime(first, fmt).date().isoformat()] += n
                 break
@@ -291,6 +291,7 @@ def audit(paths):
 
 
 def self_test():
+    assert dates_summary(Counter({"2026/12/07 04:14:17": 3, "2026/02/30 00:00:00": 1})) == {"dates": {"2026-12-07": 3}, "unparsed_or_missing_rows": 1}
     assert cbe_candidate("0123.456.749", "enterprise") == "0123456749"
     assert cbe_candidate("123456749", "enterprise") is None
     assert cbe_candidate("0123456748", "enterprise") is None
