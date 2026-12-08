@@ -14,7 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: python3 scripts/audit-fluvius-aggregates.py --self-test
+      - run: python3 scripts/query-fluvius-aggregates.py --self-test
       - run: python3 scripts/audit-fluvius-aggregates.py
+      - run: python3 scripts/query-fluvius-aggregates.py --report .cache/fluvius-audit/report.json --dataset street --where verbruiksjaar=2025 --where hoofdgemeente=ZOTTEGEM --where energie=Elektriciteit
       - uses: actions/upload-artifact@v4
         with:
           name: fluvius-aggregate-evidence
