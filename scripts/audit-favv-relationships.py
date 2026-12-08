@@ -86,11 +86,15 @@ def open_table(path, required):
     encoding = encoding_for(path)
     candidates = []
     for delimiter in (";", ",", "\t"):
-        with path.open(encoding=encoding, newline="") as stream:
-            header = next(csv.reader(stream, delimiter=delimiter, strict=True), [])
-            header = [v.strip() for v in header]
-            if set(required).issubset(header) and len(header) == len(set(header)):
-                candidates.append((delimiter, header))
+        try:
+            with path.open(encoding=encoding, newline="") as stream:
+                header = next(csv.reader(stream, delimiter=delimiter, strict=True), [])
+        except csv.Error:
+            # A quoted header may be invalid under the wrong delimiter.
+            continue
+        header = [v.strip() for v in header]
+        if set(required).issubset(header) and len(header) == len(set(header)):
+            candidates.append((delimiter, header))
     if len(candidates) != 1:
         raise ValueError("Expected columns not found with a unique delimiter/header")
     delimiter, header = candidates[0]
@@ -114,7 +118,7 @@ def nonblank(value):
 def cbe_candidate(value, kind):
     """Preserve leading zeros; no numeric coercion or guess/padding of short IDs."""
     s = value.strip()
-    if re.fullmatch(r"[0-9]{4}\.[0-9]{3}\.[0-9]{3}", s):
+    if re.fullmatch(r"(?:[0-9]{4}\.[0-9]{3}\.[0-9]{3}|[0-9]\.[0-9]{3}\.[0-9]{3}\.[0-9]{3})", s):
         s = s.replace(".", "")
     if not re.fullmatch(r"[0-9]{10}", s):
         return None
@@ -298,17 +302,18 @@ def self_test():
     with tempfile.TemporaryDirectory() as d:
         paths = {name: Path(d) / (name + ".csv") for name in SPECS}
         values = {
-            "pap": [["1","Bakery","Registratie","07/12/2026"],["2","Restaurant","Toelating","07/12/2026"]],
+            "pap": [["1","Café","Registratie","07/12/2026"],["2","Restaurant","Toelating","07/12/2026"]],
             "operators": [["2000000045","0123456749","1","9000","Gent","Oost-Vlaanderen","07/12/2026",""],
                           ["2000000045","0123456749","2","9000","Gent","Oost-Vlaanderen","07/12/2026","2"],
                           ["2000000099","0123456749","3","9000","Gent","Oost-Vlaanderen","07/12/2026",""]],
             "smiley": [["2000000045","9000","Gent","Oost-Vlaanderen","06/12/2026","07/12/2027"]]}
         for name, path in paths.items():
             with path.open("w", encoding="cp1252", newline="") as f:
-                writer = csv.writer(f, delimiter=";")
+                writer = csv.writer(f, delimiter=";", quoting=csv.QUOTE_ALL)
                 writer.writerow(SPECS[name][1])
                 writer.writerows(values[name])
         a = audit(paths)
+        assert a["files"]["pap"]["encoding"] == "cp1252"
         assert not a["extraction_dates_aligned"]
         assert a["pap_relationship"]["dimension_unique"]
         assert not a["pap_relationship"]["all_operator_rows_matched"]
