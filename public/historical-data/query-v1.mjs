@@ -39,6 +39,58 @@ function observationUnit(d,r){
   return d.metrics[r.metric];
 }
 
+// Coverage describes this reviewed preview, never the full Statbel archive.
+function historicalCoverage(data,args,rows) {
+  const {dataset,scope,metric,area}=args;
+  const archive=data.rows.filter(r=>r.dataset===dataset);
+  const years=archive.map(r=>r.year);
+  const archiveFrom=Math.min(...years), archiveTo=Math.max(...years);
+  const from=args.year_from??Math.min(archiveFrom,args.year_to??archiveFrom);
+  const to=args.year_to??Math.max(archiveTo,args.year_from??archiveTo);
+  const selected=archive.filter(r=>(scope===undefined||r.scope===scope)&&(metric===undefined||r.metric===metric)&&(area===undefined||r.area===area));
+  const groups=new Map();
+  for(const r of selected){
+    const key=JSON.stringify([r.scope,r.metric]);
+    if(!groups.has(key))groups.set(key,{scope:r.scope,metric:r.metric,years:new Set()});
+    groups.get(key).years.add(r.year);
+  }
+  if(!groups.size&&scope!==undefined&&metric!==undefined)
+    groups.set(JSON.stringify([scope,metric]),{scope,metric,years:new Set()});
+  const property=dataset==="property_sales"||dataset==="property_sales_regional";
+  function reason(year,g){
+    if(property&&((g.metric.includes("_bef")&&year>=1999)||(g.metric.includes("_eur")&&year<=1998)))
+      return "currency_not_applicable";
+    if(dataset==="television_registrations"&&year===1987)
+      return "withheld_source_disagreement";
+    if(dataset==="property_sales"&&((g.scope==="houses"&&[1989,1992].includes(year))||(g.scope==="building_land"&&year===1986)))
+      return "withheld_source_disagreement";
+    if(year<archiveFrom||year>archiveTo)return "outside_preview";
+    return g.years.size?"no_verified_observation":"series_not_established";
+  }
+  // Compact contiguous ranges rather than repeating hundreds of missing years.
+  function ranges(g){
+    const out=[];
+    for(let y=from;y<=to;y++){
+      if(g.years.has(y))continue;
+      const status=reason(y,g), last=out.at(-1);
+      if(last&&last.status===status&&last.year_to===y-1)last.year_to=y;
+      else out.push({year_from:y,year_to:y,status});
+    }
+    return out;
+  }
+  const available=[...new Set(rows.map(r=>r.year))].sort((a,b)=>a-b);
+  const present=new Set(available);
+  const missing=[];
+  for(let y=from;y<=to;y++)if(!present.has(y))missing.push(y);
+  const series=[...groups.values()].sort((a,b)=>a.scope.localeCompare(b.scope)||a.metric.localeCompare(b.metric)).map(g=>({
+    scope:g.scope,metric:g.metric,available_years:[...g.years].filter(y=>y>=from&&y<=to).sort((a,b)=>a-b),missing_ranges:ranges(g)
+  }));
+  return {year_from:from,year_to:to,archive_year_from:archiveFrom,archive_year_to:archiveTo,
+    ...(area!==undefined?{area}:{}),available_years:available,missing_years:missing,
+    series,year_presence_complete:missing.length===0,
+    note:"Presence means at least one verified observation for the selected filters, not complete coverage across scopes, metrics or areas. Missing observations are not zero. Currency-not-applicable means the published series uses the other currency. For an unspecified regional area, series presence is the union across areas, not coverage of each area."};
+}
+
 export function queryHistorical(data, args={}) {
   const {dataset,year_from=1800,year_to=2026,scope,metric,area}=args;
   if (!Object.hasOwn(data.datasets,dataset||"")) return {error:"Choose one of: "+[...new Set([...Object.keys(data.datasets),...Object.keys(EXTRA_FILES)])].join(", ")+"."};
@@ -54,7 +106,7 @@ export function queryHistorical(data, args={}) {
     .map(r=>({...r,unit:observationUnit(d,r),...(r.area?{area_name:d.areas[r.area].name_nl}:{})}));
   const sources=Object.fromEntries([...new Set(rows.map(r=>r.source))].map(id=>[id,data.sources[id]]));
   const meta=data.dataset_metadata?.[dataset]||metadataOf(data);
-  return {dataset,title:d.title,...meta,rows,sources,notes:d.notes};
+  return {dataset,title:d.title,...meta,rows,sources,notes:d.notes,coverage:historicalCoverage(data,args,rows)};
 }
 
 function extraction(r) {

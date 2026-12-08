@@ -75,11 +75,35 @@ assert.equal(herstappe.current_municipality.name_nl,"Herstappe");
 assert.equal(herstappe.provenance.area_sha256,undefined);
 assert.ok((await run({geography_level:"municipality",area:"99999"})).error);
 
+
+// A partially covered request retains the observed intersection and identifies
+// out-of-snapshot months separately from unpublished combinations.
+const partial=await run({month_from:"2026-01",month_to:"2026-12"});
+assert.equal(partial.rows.length,10);
+assert.equal(partial.partial_success,true);
+assert.deepEqual(partial.outside_snapshot_months,["2026-11","2026-12"]);
+assert.deepEqual(partial.missing_months,["2026-11","2026-12"]);
+assert.deepEqual(partial.missing_within_snapshot,[]);
+assert.deepEqual(partial.observation_coverage,{requested_months:12,observed_months:10,missing_within_snapshot:0,outside_snapshot:2,complete:false,snapshot_from:"2005-01",snapshot_to:"2026-10"});
+assert.deepEqual(partial.rows.at(-1),oct.rows[0]);
+assert.deepEqual(partial.methodology.canonical_job_loss_components,["full_time_workers","part_time_workers","estimated_salaried_employer_losses"]);
+assert.equal(partial.methodology.alias_fields.self_employed_workers,"estimated_salaried_employer_losses");
+for(const row of partial.rows)assert.equal(row.workers_total,partial.methodology.canonical_job_loss_components.reduce((sum,key)=>sum+row[key],0));
+const early=await run({month_from:"2004-11",month_to:"2005-02"});
+assert.deepEqual(early.outside_snapshot_months,["2004-11","2004-12"]);
+assert.deepEqual(early.rows.map(r=>r.month),["2005-01","2005-02"]);
+const late=await run({month_from:"2026-11",month_to:"2026-12"});
+assert.match(late.error,/do not intersect/);
+assert.match((await run({month_from:"1900-01",month_to:"2026-12"})).error,/at most 600 months/);
 const local={geography_level:"municipality",area:"44021",nace_section:"I",month_from:"2026-01",month_to:"2026-10"};
 const gent=await run(local);assert.equal(gent.coverage_status,"observations_available");assert.equal(gent.current_municipality.name_nl,"Gent");assert.equal(gent.rows.length,9);assert.deepEqual(gent.missing_months,["2026-08"]);assert.equal(gent.rows.at(-1).bankruptcies,2);
+ const gentPartial=await run({...local,month_to:"2026-12"});
+ assert.deepEqual(gentPartial.missing_months,["2026-08","2026-11","2026-12"]);
+ assert.deepEqual(gentPartial.missing_within_snapshot,["2026-08"]);
+ assert.deepEqual(gentPartial.outside_snapshot_months,["2026-11","2026-12"]);
 assert.equal((await run({...local,geography_level:"district",area:"44000",month_from:"2026-10"})).rows[0].bankruptcies,8);
 assert.equal((await run({...local,geography_level:"region",area:"02000",nace_section:"ALL",month_from:"2026-10"})).rows[0].bankruptcies,660);
-for(const args of [{...local,area:"44000"},{...local,area:"../xx"},{...local,nace_section:"Z"},{...local,month_to:"2026-11"},{...local,month_from:"2026-1"},{...local,month_from:"2026-10",month_to:"2026-09"}])assert.ok((await run(args)).error);
+for(const args of [{...local,area:"44000"},{...local,area:"../xx"},{...local,nace_section:"Z"},{...local,month_from:"2026-11",month_to:"2026-12"},{...local,month_from:"2026-1"},{...local,month_from:"2026-10",month_to:"2026-09"}])assert.ok((await run(args)).error);
 const meta=m.areas["country:01000"],payload=files.get(meta.file)["01000"];
 await assert.rejects(decodeBankruptcyArea(payload,{...meta,sha256:"0".repeat(64)},261),/integrity/);
 await assert.rejects(decodeBankruptcyArea(payload,{...meta,raw_bytes:2},261),/size/);

@@ -682,7 +682,61 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
 {
   const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
   const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
+  // Phrase subjects and exact publisher aliases are distinct from generic token overlap.
+  {
+    const records=[
+      {id:"national:food",title:"List of operators",provider:"Federal Agency for the Safety of the Food Chain",description:"Operators registered with the FASFC."},
+      {id:"national:smiley",title:"Smiley List",provider:"Federal Agency for the Safety of the Food Chain",description:"A reliable self-checking system certified by an independent body."},
+      {id:"national:slaughter",title:"Animal slaughtering",provider:"Statbel",description:"Number and weight of animals slaughtered."},
+      {id:"national:heat",title:"Sterfte door hitte naar geslacht",provider:"Statbel",description:"Death statistics by sex."},
+      {id:"national:bikes",title:"Stationnement vélo sécurisé",provider:"City",description:"Sécurité et alimentation électrique."},
+      {id:"national:vector",title:"FASFC - exotic vector surveillance",provider:"Institute of Tropical Medicine",description:"FASFC study."},
+      {id:"national:water",title:"Quality of water intended for human consumption",provider:"Bruxelles Environnement"},
+      {id:"national:river",title:"Surface water quality",provider:"VMM"}
+    ].map(r=>({...r,dataKind:"dataset",topic:"other",tier:"ready",distributions:[d("CSV","https://publisher.example/"+r.id+".csv")]}));
+    const sdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-phrases-")),b=buildIndex(records);
+    writeIndex(path.join(sdir,"mcp"),b,{records:records.length,ranges:b.ranges});
+    const call=mcpCall(dirEnv(sdir));
+    const query=async(q)=>(await call("search_datasets",{query:q,limit:10})).structuredContent;
+    for(const q of ["FAVV","AFSCA","FASFC","Agence fédérale pour la sécurité de la chaîne alimentaire","Lebensmittelsicherheit","sécurité alimentaire","voedselveiligheid","food safety"]){
+      const r=await query(q);assert.deepEqual(r.results.map(v=>v.id).sort(),["national:food","national:smiley"],q);
+      assert.equal(r.match_status,"reviewed_concepts_matched",q);
+    }
+    for(const q of ["Schlachtstatistik","slaughter statistics","statistiques d'abattage","slachtstatistieken"])assert.deepEqual((await query(q)).results.map(v=>v.id),["national:slaughter"],q);
+    assert.deepEqual((await query("autocontrole")).results.map(v=>v.id),["national:smiley"]);
+    assert.deepEqual((await query("operator registrations")).results.map(v=>v.id),["national:food"]);
+    assert.deepEqual((await query("food hygiene inspections")).results,[]);
+    assert.deepEqual((await query("food safety inspections")).results,[]);
+    assert.equal((await query("FASFC - exotic vector surveillance")).results[0]?.id,"national:vector");
+    assert.deepEqual((await query("Trinkwasserqualität")).results.map(v=>v.id),["national:water"]);
+    assert.equal(normalizeSearchIntent("Zugpünktlichkeit"),"train punctuality");
+    assert.equal(normalizeSearchIntent("Bevölkerung nach Gemeinde"),"population by municipality");
+    assert.equal(normalizeSearchIntent("Luftqualität"),"luchtkwaliteit");
+    fs.rmSync(sdir,{recursive:true,force:true});
+  }
   const curatedAssets=await loadCuratedItems();
+  const popAsset=curatedAssets.find(a=>a.id==="curated:statbel-pop-residence-2026");
+  assert.deepEqual(popAsset.temporal,{start:"2026-01-01",end:"2026-01-01"});
+  assert.equal(popAsset.distributions.length,2);
+  assert.ok(popAsset.distributions.some(d=>d.format==="ZIP"&&d.url.endsWith("/TF_SOC_POP_STRUCT_2026.zip")));
+  assert.ok(popAsset.distributions.some(d=>d.format==="XLSX"&&d.url.endsWith("/TF_SOC_POP_STRUCT_2026.xlsx")));
+  assert.ok(popAsset.distributions.every(d=>d.url!==popAsset.officialUrl));
+  const {curatedPeriod}=await import("./build-mcp-index.mjs");
+  assert.deepEqual(curatedPeriod({time:"reference date 2024-02-29"}),{start:"2024-02-29",end:"2024-02-29"});
+  assert.equal(curatedPeriod({time:"reference date 2025-02-29"}),null);
+  assert.deepEqual(curatedPeriod({time:"reference year 2026"}),{start:"2026-01-01",end:"2026-12-31"});
+  const popDir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pop-distributions-")),popBuilt=buildIndex([popAsset]);
+  try{
+    writeIndex(path.join(popDir,"mcp"),popBuilt,{records:1,ranges:popBuilt.ranges});
+    const detail=(await mcpCall(dirEnv(popDir))("get_dataset",{id:popAsset.id})).structuredContent;
+    assert.equal(detail.period.from,"2026-01-01");
+    assert.equal(detail.period.to,"2026-01-01");
+    assert.equal(detail.files.length,2);
+    assert.ok(detail.files.every(f=>f.access_kind==="download"||f.access_kind==="declared_download"));
+    assert.ok(detail.analysis.download.endsWith("/TF_SOC_POP_STRUCT_2026.zip")||detail.analysis.download.endsWith("/TF_SOC_POP_STRUCT_2026.xlsx"));
+    assert.equal(detail.preview_available,false);
+  }finally{fs.rmSync(popDir,{recursive:true,force:true})}
+
   const reports=curatedAssets.filter(a=>a.id.startsWith("curated:vmm-")&&a.dataKind==="publication");
   assert.equal(reports.filter(a=>a.topic==="water").length,5);
   assert.equal(reports.filter(a=>a.id.includes("financieel-jaarverslag")).length,3);
@@ -803,12 +857,13 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"curated:kbo-open-full-active",title:"Complete active-entity Open Data file",provider:"FPS Economy",dataKind:"dataset",topic:"economy",curated:true,tier:"download",distributions:[]},
     {id:"national:indicator-poverty",title:"Child poverty (i02)",provider:"Federal Planning Bureau",dataKind:"dataset",topic:"economy",tier:"download",distributions:[]},
     {id:"curated:opgroeien-childcare-capacity-2026",title:"Childcare places and locations",provider:"Opgroeien",dataKind:"dataset",topic:"education",curated:true,tier:"download",distributions:[]},
+    {id:"national:NodeID1675",title:"Real estate sales according to the nature of the property in the deed of sale - Belgium",description:"Sales of real estate, number of transactions, median prices by municipality",provider:"Statbel",dataKind:"dataset",topic:"economy",tier:"ready",distributions:[d("XLSX","https://statbel.example/modern-property.xlsx")]},
     {id:"national:NodeID674",title:"Sales of real estate by district according to the nature of the property in the land register",provider:"Statbel",dataKind:"dataset",topic:"economy",license:"CC BY",tier:"ready",distributions:[d("XLSX","https://statbel.example/property.xlsx")]},
     {id:"national:NodeID4027",title:"Monthly evolution of bankruptcies according to NACE",provider:"Statbel",dataKind:"dataset",topic:"economy",license:"CC BY",tier:"ready",distributions:[]},
     {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[FASE_ID]:pb.ids.get(FASE_ID),...Object.fromEntries(schoolAssets.map(x=>[x.id,pb.ids.get(x.id)])),"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-pop-sector-2025-new":pb.ids.get("curated:statbel-pop-sector-2025-new"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"national:NodeID1675":pb.ids.get("national:NodeID1675"),[FASE_ID]:pb.ids.get(FASE_ID),...Object.fromEntries(schoolAssets.map(x=>[x.id,pb.ids.get(x.id)])),"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-pop-sector-2025-new":pb.ids.get("curated:statbel-pop-sector-2025-new"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
   fs.mkdirSync(path.join(pdir,"statbel"),{recursive:true});
   fs.writeFileSync(path.join(pdir,"statbel","places-v1.json"),JSON.stringify({meta:{mergers_2025:{"44040":{to:"44088",nl:"Melle",fr:"Melle"}},population:{years:[2019,2026]},income:{years:[2005,2024]},boundaries:"2025 municipalities",built:"fixture"},places:{
     "44088":{nl:"Merelbeke-Melle",fr:"Merelbeke-Melle",pop:38000,prov:"40000",prov_nl:"Oost-Vlaanderen",prov_fr:"Flandre orientale",region:"02000",region_nl:"Vlaams Gewest",region_fr:"Région flamande"},
@@ -862,6 +917,16 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     const res=(await call("search_datasets",{query})).structuredContent;
     assert.equal(res.bankruptcy_observation,undefined,query);
     assert.notEqual(res.related_tool?.name,"bankruptcy_statistics",query);
+  }
+  for(const query of ["house prices by municipality","vastgoedprijzen per gemeente","prix immobilier par commune","median apartment sale prices by municipality"]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(res.results[0]?.id,"national:NodeID1675",query+" "+JSON.stringify(res));
+    assert.equal(res.results[0]?.authoritative_source,true,query);
+    assert.equal(res.results[0]?.authority_qualifiers_not_established,undefined,query);
+    assert.equal(researchHits(res,query)[0]?.id,"national:NodeID1675",query);
+  }
+  for(const query of ["rental prices by municipality","house price index by municipality","average house prices by municipality","prix immobilier par commune m2","historical house prices by municipality 1975","house prices by municipality excluding apartments"]){
+    assert.ok(!authoritiesFor(tokenize(normalizeSearchIntent(query))).some(a=>a.ids.includes("national:NodeID1675")),query);
   }
   // Genuine broad population intent retains the live shortcut.
   const populationOnly=(await call("search_datasets",{query:"population",limit:1})).structuredContent;
@@ -1476,6 +1541,37 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     coverage:{time:{column:"peildatum",from:"2026-10-01",to:"2026-10-01"}}};
   fs.mkdirSync(path.join(vdir,"cards"),{recursive:true});
   fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
+  // Distribution-specific profile beats catalogue ordering. The large
+  // profiled file stays previewable (bounded range) but not relay-downloadable.
+  {
+    const fr="https://statbel.example/gem-fr.csv",nl="https://statbel.example/gem.csv";
+    const frid="f_"+createHash("sha256").update(fr).digest("hex").slice(0,32);
+    const multiDir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-distribution-"));
+    const multi=buildIndex([{...pv[0],distributions:[d("CSV",fr),d("CSV",nl)]}],{relay:{[frid]:{},[rid]:{}}});
+    writeIndex(path.join(multiDir,"mcp"),multi,{records:1,ranges:multi.ranges});
+    fs.mkdirSync(path.join(multiDir,"cards"),{recursive:true});
+    const profiled={...cached,file:{...cached.file,total_bytes:90*1024*1024},columns:[{name:"Gemeente",type:"text"}]};
+    fs.writeFileSync(path.join(multiDir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":profiled}));
+    const requested=[];
+    const largePreview=async(r)=>{requested.push(r);return{bytes:new TextEncoder().encode("Gemeente;waarde\nGent;1\n"),truncated:true,totalBytes:90*1024*1024}};
+    const multiCall=mcpCall(dirEnv(multiDir),{previewFile:largePreview});
+    const g=(await multiCall("get_dataset",{id:"national:pv"})).structuredContent;
+    assert.equal(g.analysis.download,nl);
+    assert.equal(g.analysis.selection_basis,"profiled_distribution");
+    assert.equal(g.analysis.download_via_relay,undefined);
+    assert.equal(g.analysis.web_sql,undefined);
+    assert.ok(g.analysis.duckdb.includes(nl));
+    assert.deepEqual(g.analysis.hosts_to_allow,["statbel.example"]);
+    assert.match(g.analysis.whole_file,/row count is exact for that version/);
+    const p=(await multiCall("preview_dataset",{id:"national:pv"})).structuredContent;
+    assert.deepEqual(requested,[rid]);
+    assert.equal(p.file.url,nl);
+    assert.equal(p.analysis.download,nl);
+    assert.equal(p.analysis.download_via_relay,undefined);
+    assert.equal(p.analysis.web_sql,undefined);
+    assert.ok(p.analysis.duckdb.includes("all_varchar=true"));
+    fs.rmSync(multiDir,{recursive:true,force:true});
+  }
   const legacy={...cached,file:{...cached.file,profile_version:undefined},facts:[{text:"The file has 3 rows."}]};
   fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":legacy}));
   const historical=(await mcpCall(dirEnv(vdir))("get_dataset",{id:"national:pv"})).structuredContent;

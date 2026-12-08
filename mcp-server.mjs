@@ -2,8 +2,8 @@
 // Stateless Streamable-HTTP JSON-RPC. It answers only from pre-built static shards (public/mcp/**), never fetches a user-supplied URL,
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
-import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence } from "./public/dataset-synonyms-v1.mjs";
-import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
+import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
+import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn, isReportingYearColumn } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
@@ -43,7 +43,7 @@ export function normalizeSearchIntent(q){
   // Translate only the explicit photovoltaic compounds; generic solar radiation,
   // solar thermal energy and generic advertising panels remain distinct.
   const pv=folded.replace(/\bsolar[ -]+panels?\b|\bpanneaux?\s+photovoltaiques?\b|\bfotovoltaische?\s+panelen?\b/g,"photovoltaic");
-  return pv!==folded?pv:s;
+  return reviewedSearchQuery(pv!==folded?pv:s);
 }
 // A search whose words ask for figures or conditions, not files, is pointed at the live tool that answers it. The words come from
 // each tool's `routing` in tools/; a query word may match only one tool (scripts/test-tools.mjs checks that).
@@ -262,7 +262,7 @@ function collapseCollections(scored,year=null){
   for(const x of scored){
     const sid=x.d.sid,key=sid&&(/^(same|copy):/.test(sid)?sid+"|"+JSON.stringify(x.d.y||null)+"|"+(x.d.yb||""):sid);
     if(key&&seen.has(key)){const first=seen.get(key);first.more_in_collection=(first.more_in_collection||0)+1;continue}
-    const s={...summary(x.d,year),...(x.partial?{matches_only:x.partial}:{})};if(key)seen.set(key,s);out.push(s);
+    const s={...summary(x.d,year),...(x.partial?{matches_only:x.partial}:{}),...(x.concepts?.length?{reviewed_concept_matches:x.concepts,match_basis:x.exactTitle?"exact_title":"reviewed_catalogue_concept",catalogue_not_observation_evidence:true}:{})};if(key)seen.set(key,s);out.push(s);
   }
   return out;
 }
@@ -582,11 +582,12 @@ export async function searchDatasets(reader,args){
   // Each query word stands for a concept: its Dutch/French/English equivalents are alternatives (OR); different words still all have to match.
   // The word budget per concept shrinks as the query grows so a request stays inside MAX_ASSET_READS.
   const perGroup=Math.max(4,Math.min(MAX_GROUP_WORDS,Math.floor(18/tokens.length)));
-  const groups=tokens.map(t=>isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
+  const groups=tokens.map(t=>reviewedConceptKey(t)?[reviewedConceptKey(t),...(t==="fasfc"&&tokens.length>1?[FASFC_TITLE_MENTION_KEY]:[])]:isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
   const photovoltaicConcepts=tokens.map((t,i)=>isPhotovoltaicTerm(t)?i:-1).filter(i=>i>=0);
   const pvQualifierConcepts=photovoltaicConcepts.length?tokens.map((t,i)=>/^(?:recycling|recyclage|waste|afval|dechets|subsidy|subsidies|subsidie|subsides|premie|premies|prime|primes|financing|financement|financiering|cost|costs|kosten|price|prices|prix|tariff|tariffs|tarif|tarifs|tarieven)$/.test(t)?i:-1).filter(i=>i>=0):[];
   const incomeQualifierConcepts=unsupportedIncomeMeasure?tokens.map((t,i)=>/^(?:median|mediane|mediaan|disposable|beschikbaar|beschikbare|disponible|gross|bruto|brut|salary|salaries|salaire|salaires|wage|wages|loon|lonen)$/.test(t)?i:-1).filter(i=>i>=0):[];
-  const requiredSubjectConcepts=[...photovoltaicConcepts,...pvQualifierConcepts,...incomeQualifierConcepts];
+  const reviewedSubjects=tokens.map((t,i)=>reviewedConceptKey(t)?i:-1).filter(i=>i>=0);
+  const requiredSubjectConcepts=[...photovoltaicConcepts,...pvQualifierConcepts,...incomeQualifierConcepts,...reviewedSubjects];
   const shards=new Map();
   const postingsOf=words=>Promise.all(words.map(w=>postings(reader,w,shards)));
   // Per concept: records containing the user's own word, and records that only contain a translation or related word.
@@ -604,7 +605,7 @@ export async function searchDatasets(reader,args){
     (!args?.open_licence_only||!Array.isArray(facets.ol)||facets.ol[idx]===1));
   const complete=()=>{const c=new Map();groups.forEach((g,i)=>{for(const x of new Set([...own[i],...related[i]]))if(inRange(x)&&passes(x))c.set(x,(c.get(x)||0)+1)});return[...c.values()].filter(n=>n===tokens.length).length};
   // With few complete matches, relax each word to its 6-letter prefix so inflected or compound words still find records.
-  if(complete()<limit)await Promise.all(tokens.map(async(t,i)=>{const pk=isPhotovoltaicTerm(t)?null:prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
+  if(complete()<limit)await Promise.all(tokens.map(async(t,i)=>{const pk=isPhotovoltaicTerm(t)||reviewedConceptKey(t)?null:prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
   // A rare concept ("air") says more about what the user wants than a common one ("quality"): weight each concept by inverse document
   // frequency, capped so one very rare word cannot outweigh the rest. A record with the user's own word beats one that only has a
   // translation or a broader related word. Matching every concept comes first: "panels" alone (a lab-assay record) must not beat "solar panels".
@@ -626,7 +627,7 @@ export async function searchDatasets(reader,args){
     return docChunks.get(chunk)[idx%DOC_CHUNK];
   };
   // For a common need (population, enterprise register, air quality...) the hand-reviewed authoritative source goes first, with the reason.
-  const authority=!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
+  const authority=!reviewedSubjects.length&&!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200})),propertyPriceIntent:municipalPropertyPriceIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
   const localPvAuthority=authority?.need.startsWith("municipal photovoltaic");
   const walloonPvAuthority=localPvAuthority&&authority.need.includes("Wallonia");
   // National production/forecast series are a different measure and grain
@@ -656,15 +657,17 @@ export async function searchDatasets(reader,args){
     if(!keep(d)||pinnedIds.has(d.id))continue;
     const title=new Set(tokenize(d.t,{cap:30})),pub=new Set(tokenize(d.p,{cap:6}));
     // A concept named in the title counts far more than one that only appears in the description.
-    const inTitle=i=>title.has(tokens[i])||(isPhotovoltaicTerm(tokens[i])?[...title].some(w=>photovoltaicEvidence(w,d.tp)):tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
+    const titleConcepts=reviewedConceptKeys({title:d.t}),publisherConcepts=reviewedConceptKeys({publisher:d.p});
+    const inTitle=i=>reviewedConceptKey(tokens[i])?groups[i].some(k=>titleConcepts.includes(k)):title.has(tokens[i])||(isPhotovoltaicTerm(tokens[i])?[...title].some(w=>photovoltaicEvidence(w,d.tp)):tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
     const match=groups.reduce((s,g,i)=>s+(own[i].has(idx)?1:related[i].has(idx)?RELATED_WEIGHT:0)*weights[i]*(inTitle(i)?TITLE_FACTOR:BODY_FACTOR),0);
-    const pubHits=tokens.filter(t=>pub.has(t)).length;
+    const pubHits=tokens.filter(t=>pub.has(t)||publisherConcepts.includes(reviewedConceptKey(t))).length;
     // Unless the user names the place, a city or province publication is a worse answer than national or regional coverage of the same subject.
     const local=!pubHits&&LOCAL_PUBLISHER.test(d.p)?LOCAL_PENALTY:0;
     const coveredWords=tokens.filter((t,i)=>own[i].has(idx)||related[i].has(idx));
     if(vmmReport&&!tokens.every(t=>coveredWords.includes(t)))continue;
     const exactTitle=titleIdentity(d.t)===titleIdentity(q);
-    scored.push({d,idx,exactTitle,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
+    const concepts=reviewedSubjects.map(i=>({concept:tokens[i],evidence:publisherConcepts.includes(reviewedConceptKey(tokens[i]))?"publisher_identity_or_domain":groups[i].some(k=>titleConcepts.includes(k))?"title_phrase":"indexed_metadata_phrase"}));
+    scored.push({d,idx,exactTitle,concepts,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
   }
   // Coverage is a primary ranking criterion, not merely a score bonus.
   // A strong title hit or rare word cannot outrank a complete lexical match
@@ -704,7 +707,7 @@ export async function searchDatasets(reader,args){
   const densityIntent=populationDensityIntent(tokenize(intentQuery,{cap:40}));
   const exactLocalRate=results[0]&&titleIdentity(results[0].title)===normalizedTitle?
     AUTHORITIES.find(a=>a.need==="localised municipal unemployment rates"&&a.ids.includes(results[0].id)):null;
-  const suppressRelated=!dataScope||explicitConjunction||vmmReport||authority?.suppressRelatedTool||densityIntent||!!vatIntent||!!exactLocalRate;
+  const suppressRelated=reviewedSubjects.length>0||!dataScope||explicitConjunction||vmmReport||authority?.suppressRelatedTool||densityIntent||!!vatIntent||!!exactLocalRate;
   // Keyword routing is only discovery. The latest-only tools must not
   // receive historical periods or unsupported geographic/measure qualifiers.
   const liveQuery=foldedIntent.trim().replace(/[?.!]$/,"").trim().replace(/\s+/g," ");
@@ -745,6 +748,7 @@ export async function searchDatasets(reader,args){
   // matched authority's vocabulary, not arbitrary unmatched query qualifiers.
   const authorityWords=pinned.length?new Set(authority.when.flat()):new Set();
   if(pinned.length){
+    if(authority.need==="municipal residential property sale prices")for(const term of tokens)authorityWords.add(term);
     const normalized=" "+norm(intentQuery).replace(/[^a-z0-9]+/g," ").trim()+" ";
     for(const alias of authority.aliases||[])if(normalized.includes(" "+norm(alias).replace(/[^a-z0-9]+/g," ").trim()+" "))for(const t of tokenize(alias))authorityWords.add(t);
   }
@@ -784,9 +788,10 @@ export async function searchDatasets(reader,args){
   const exactShown=results.some(r=>titleIdentity(r.title)===normalizedTitle);
   const completeLexical=results.some(r=>!r.matches_only&&!r.authoritative_source&&r.match_basis!=="authoritative_component");
   const matchStatus=!results.length?"no_results":rawQuery.length>200||unranked.length?"query_not_fully_ranked":exactShown?"exact_title":
-    pinned.length?(primaryAuthorityUncertain?"authoritative_topic_partial":"authoritative_topic_match"):completeLexical?"all_ranked_terms_matched":"partial_matches_only";
+    pinned.length?(primaryAuthorityUncertain?"authoritative_topic_partial":"authoritative_topic_match"):completeLexical?(reviewedSubjects.length?"reviewed_concepts_matched":"all_ranked_terms_matched"):"partial_matches_only";
   const publicationIntent=annualReportIntent;
   return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,
+    ...(reviewedSubjects.length?{concept_note:"Reviewed multilingual phrase and publisher matches are catalogue discovery evidence. Publisher-domain matches identify relevant sources, not proof of specific measures, inspections or observations. Other query qualifiers must be verified separately."}:{}),
     ...(vmmReport?{publisher_constraint:{publisher:"Flanders Environment Agency",publisher_alias:"Vlaamse Milieumaatschappij (VMM)",note:"Only matching publication records by this publisher are returned. This is not a complete list of all VMM publications."}}:{}),
     ...(explicitConjunction?{conjunction_note:"Every ranked term must occur in the same catalogue record. This does not establish a joined dataset or a shared observation grain; search each subject separately if needed."}:{}),
     ...(scope==="datasets"&&publicationIntent?{scope_suggestion:{scope:"publications",why:"The query asks for annual reports. Dataset scope excludes standalone publications such as PDFs; use publications or all to include them. The current results still honour your selected scope."}}:{}),
@@ -831,6 +836,13 @@ async function loadRecord(reader,rawId){
 }
 // Files preview_dataset can read: CSV/TSV distributions that the harvest put in the catalogue relay index.
 const previewable=x=>(x.files||[]).filter(f=>f.r&&!f.fm&&!f.fu&&(!f.a||["download","declared_download"].includes(f.a)));
+// A profile belongs to a URL, not to the dataset's other language editions.
+// Keep the default preview and analysis on the same inspected distribution.
+function chooseDistribution(x,card,files){
+  const profiled=card?.validation?.status!=="historical_unvalidated"&&card?.file?.url;
+  return files.find(f=>f.u===profiled)||files.find(f=>f.u===x.cf)||files[0];
+}
+const ANALYSIS_RELAY_LIMIT=8*1024*1024;
 // EU frequency vocabulary (publications.europa.eu/resource/authority/frequency) as words. A publisher that points at an unresolved
 // RDF blank node leaves an opaque id in the harvest: that is not a cycle, so it is reported as not stated.
 const CYCLE_WORDS={"1MIN":"every minute","5MIN":"every five minutes","10MIN":"every ten minutes","15MIN":"every fifteen minutes","30MIN":"every thirty minutes",
@@ -849,30 +861,40 @@ export function updateCycle(code){
 
 /** How to analyse the whole file: preview and card read only its start. Download links (the publisher's, and the relay for sandboxes
  *  that allow few domains), the in-browser SQL page, and the exact domains a network allowlist needs. */
-function analysisFor(x,origin,id,dialect=null,card=null,structured=null){
+function analysisFor(x,origin,id,dialect=null,card=null,structured=null,selected=null){
   const files=x.files||[],downloads=files.filter(y=>!y.fm&&!y.fu&&(["download","declared_download"].includes(y.a)||(!y.a&&y.r)));
   // Do not call an access page or API documentation a whole-file download.
-  const f=downloads.find(y=>y.r)||downloads.find(y=>/csv|tsv/i.test(y.f||""))||downloads[0];
+  const f=selected||chooseDistribution(x,card,downloads.filter(y=>y.r))||chooseDistribution(x,card,downloads.filter(y=>/csv|tsv/i.test(y.f||"")))||chooseDistribution(x,card,downloads);
   if(!f)return files.length?{access_note:"No direct whole-file download has been identified. Open the publisher's access page or service, and follow its terms; an API or registration page is not the data file.",access_links:files.map(y=>({url:y.u,kind:y.a||"unknown",...(y.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:y.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(y.ac?{conditions:y.ac}:{})}))}:null;
-  const relayFile=downloads.find(y=>y.r),host=u=>{try{return new URL(u).hostname}catch{return null}};
-  const relayUrl=relayFile?origin+"/api/dataset-file/"+relayFile.r:null;
+  const host=u=>{try{return new URL(u).hostname}catch{return null}};
+  const observedSize=card?.file?.url===f.u?card.file.total_bytes:null;
+  // A bounded read may prove a lower bound above the cap even without a total.
+  // Never infer that a newer edition fits from a small historical sample.
+  const knownSizes=[f.s,observedSize,card?.file?.url===f.u?card.file.bytes_read:null,dialect?.totalBytes].filter(n=>Number.isFinite(Number(n))&&Number(n)>0).map(Number);
+  const oversized=knownSizes.some(n=>n>ANALYSIS_RELAY_LIMIT);
+  const relayUrl=f.r&&!oversized?origin+"/api/dataset-file/"+f.r:null;
   const hosts=[...new Set([host(f.u),relayUrl&&host(origin)].filter(Boolean))];
-  const src=relayUrl||f.u,delim=dialect?.delimiter,dec=dialect?.decimal==="comma";
-  const delimited=/csv|tsv/i.test(relayFile?.f||f.f);
+  const src=f.u,delim=dialect?.delimiter,dec=dialect?.decimal==="comma";
+  const delimited=/csv|tsv/i.test(f.f);
+  const knownNonUtf8=!!dialect?.encoding&&!/^utf-8$/i.test(dialect.encoding);
+  const browserRoute=delimited&&!oversized&&downloads.length===1;
+  const selection=card?.file?.url===f.u&&card.validation?.status!=="historical_unvalidated"?"profiled_distribution":x.cf===f.u?"inspected_header":"catalogue_order";
   const localFormat=String(f.f||"").toUpperCase();
   const profileNote=card?.file?.url===f.u?(card.validation?.status==="historical_unvalidated"?LEGACY_NOTE+" ":card.file.rows_exact?"The recorded dataset card read the whole file at its profiling date; its row count is exact for that version. ":"The recorded dataset card covers a bounded sample of this distribution. "):"No whole-file profile is available for this distribution. ";
   const previewNote=previewable(x).length?"preview_dataset reads a bounded portion, and whole_file_read indicates whether that read was complete. ":"preview_dataset is not available for this record. ";
-  const localNote=delimited?"Download the file for fresh whole-file analysis, or try web_sql if the file can be read in the browser (source access and size limits apply).":/XLSX|XLS|ODS/.test(localFormat)?"Download the workbook, identify the correct sheet and inspect its structure before analysing locally. The browser CSV/TSV SQL lab cannot read this workbook directly.":/ZIP/.test(localFormat)?"Download the archive, inspect its members and choose the correct data file before analysis. The browser CSV/TSV SQL lab cannot query this archive directly.":"Download the file and use a format-appropriate local reader; direct browser CSV/TSV SQL analysis is not available for this distribution.";
+  const localNote=delimited?(oversized?"Download directly from the publisher and analyse locally; the file exceeds the 8 MiB relay limit.":browserRoute?"Download the file for fresh whole-file analysis, or try web_sql if the file can be read in the browser (source access and size limits apply).":"Download the selected distribution directly for fresh whole-file analysis; the dataset-level browser link does not guarantee this edition."):/XLSX|XLS|ODS/.test(localFormat)?"Download the workbook, identify the correct sheet and inspect its structure before analysing locally. The browser CSV/TSV SQL lab cannot read this workbook directly.":/ZIP/.test(localFormat)?"Download the archive, inspect its members and choose the correct data file before analysis. The browser CSV/TSV SQL lab cannot query this archive directly.":"Download the file and use a format-appropriate local reader; direct browser CSV/TSV SQL analysis is not available for this distribution.";
   return{whole_file:profileNote+previewNote+localNote,
     ...(structured?{reviewed_query:{tool:structured.tool,snapshot_version:structured.snapshot_version,note:"For supported measures and periods, use the reviewed query; it answers from a verified snapshot, not the current publisher file."}}:{}),
-    download:f.u,download_kind:f.a||"declared_download",...(relayUrl?{download_via_relay:relayUrl,relay_note:"The same file through "+host(origin)+" (CSV/TSV up to 8 MiB), for sandboxes that cannot reach the publisher's server."}:{}),
-    ...(delimited?{web_sql:origin+"/?dataset="+encodeURIComponent(id)}:{}),
+    download:f.u,download_kind:f.a||"declared_download",
+    selection_basis:selection,...(oversized?{relay_note:"Withheld: known file size exceeds the 8 MiB relay limit. Use the original publisher distribution."}:relayUrl?{download_via_relay:relayUrl,relay_note:"Optional relay for the same file through "+host(origin)+"; only works for CSV/TSV up to 8 MiB, and the current file size may not be verified."}:{}),
+    ...(browserRoute?{web_sql:origin+"/?dataset="+encodeURIComponent(id)}:{}),
     hosts_to_allow:hosts,sandbox_note:"In a sandbox with a network allowlist the download fails unless "+(hosts.length>1?"one of these domains is":"this domain is")+" allowed: "+hosts.join(", ")+". Say so to the user rather than reporting the file as broken.",
-    ...(delimited?(()=>{
-      const rel="read_csv('"+src+"'"+(delim?", delim='"+(delim==="\t"?"\\t":delim)+"'":"")+(dec?", decimal_separator=','":"")+", header=true)";
+    ...(delimited&&knownNonUtf8?{duckdb_note:"The live preview detected "+dialect.encoding+". Download the selected file and transcode to UTF-8 before running CSV SQL, or use a reader with explicitly verified support for that encoding."}:{}),
+    ...(delimited&&!knownNonUtf8?(()=>{
+      const rel="read_csv('"+src.replace(/'/g,"''")+"'"+(delim?", delim='"+(delim==="\t"?"\\t":delim)+"'":"")+(dec?", decimal_separator=','":"")+", header=true)";
       // the card's repairs as a query: -999-style codes become NULL, coordinates written wrongly get lat_wgs84/lon_wgs84
       const clean=card?.repairs&&card.file?.url===f.u?repairSelectSql(card,rel):null;
-      return{duckdb:"SELECT COUNT(*) FROM "+rel+";",...(clean?{duckdb_repaired:clean+";",duckdb_repaired_note:"The same file with the repairs listed under card.repairs applied; the published columns stay as they are and coordinate_repair says per row what was done."}:{})};
+      return{duckdb:"SELECT COUNT(*) FROM "+rel.replace(/\)$/,", all_varchar=true)")+";",duckdb_note:"Uses the original publisher URL, not the size-limited relay. Requires network access; if encoding or delimiter is unknown, verify it with preview_dataset before running. all_varchar preserves identifier text.",...(clean?{duckdb_repaired:clean+";",duckdb_repaired_note:"The same file with the repairs listed under card.repairs applied; the published columns stay as they are and coordinate_repair says per row what was done."}:{})};
     })():{})};
 }
 
@@ -883,7 +905,10 @@ export async function getDataset(reader,args){
   const card=candidateCard&&(x.files||[]).some(f=>!f.fm&&!f.fu&&f.u===candidateCard.file?.url)?candidateCard:null;
   const structured=rec.quarantine?null:(d.id===VAT_ID?await vatEvidence(reader,d.id):d.id===BANKRUPTCY_ID?await bankruptcyEvidence(reader,d.id):await structuredEvidence(reader,d.id));
   const analysis=analysisFor(x,reader.origin,d.id,null,card,structured);
-  const canPreview=previewable(x).length>0,cols=(x.cols?.length?x.cols:(card?.columns||[]).map(c=>c.name).filter(Boolean)).filter(c=>!binaryHeader(c));
+  const canPreview=previewable(x).length>0;
+  const mismatchedHeader=x.cm===1&&x.cf&&analysis?.download&&x.cf!==analysis.download;
+  const useCardHeader=!!card?.file&&(!x.cols?.length||mismatchedHeader)&&card.file.url===analysis?.download;
+  const cols=(useCardHeader?(card?.columns||[]).map(c=>c.name).filter(Boolean):mismatchedHeader?[]:x.cols||[]).filter(c=>!binaryHeader(c));
   // Say why a field is empty, so an empty value is not read as "no columns" or "link broken".
   const fieldNotes={
     updated:"Date the publisher last changed the catalogue record, not necessarily when the data was refreshed; files are often replaced without touching the record."+(canPreview?" preview_dataset compares it with dates in the file.":""),
@@ -922,7 +947,7 @@ export async function getDataset(reader,args){
     ...(rec.quarantine?{data_quality_warning:rec.quarantine}:{web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)}),
     link_check:x.pr?{checked_on:x.pr.at,files_checked:x.pr.n,files_ok:x.pr.ok,format_mismatches:x.pr.mm,...(Number.isInteger(x.pr.matched)?{format_matches:x.pr.matched,format_not_checked:x.pr.uncheckedFormat,oldest_checked_on:x.pr.oldest||null}:{}),note:"Historical aggregate of conclusive link probes; checked_on is the newest probe date, not the date of every distribution. A reachable link does not establish matching format or whole-file content."}:null,field_notes:fieldNotes,
     distribution_evidence:{listed_count:(x.files||[]).length,declared_https_count:x.distribution_count??(x.files||[]).length,omitted_count:Math.max(0,(x.distribution_count??(x.files||[]).length)-(x.files||[]).length),note:"Per-file checks describe dated URL-specific observations when available; missing evidence means unknown, not failed. A matched signature does not establish an inspected workbook, schema, licence or observation."},
-    ...(cols.length?{column_evidence:{basis:x.cm===2?"hand_reviewed_conceptual_schema":x.cm===1?"observed_file_header":x.cols?.length?"catalogue_declared":"profiled_file_header",...(x.cf?{distribution:x.cf}:!x.cols?.length&&card?.file?.url?{distribution:card.file.url}:{}),note:"Column information is not proof of current distribution contents."}}:{}),
+    ...(cols.length?{column_evidence:{basis:useCardHeader?"profiled_file_header":x.cm===2?"hand_reviewed_conceptual_schema":x.cm===1?"observed_file_header":x.cols?.length?"catalogue_declared":"profiled_file_header",...(useCardHeader?{distribution:card.file.url}:x.cf?{distribution:x.cf}:{}),note:"Column information is not proof of current distribution contents."}}:{}),
     // LDES endpoints: "stream" = answered with LDES/TREE vocabulary when checked; not a statement about history completeness
     ...(x.sc?{stream_check:x.sc.map(s=>({endpoint:s.url,checked_on:s.at,result:s.result,...(s.status?{http_status:s.status}:{}),...(s.error?{error:s.error}:{})}))}:{}),
     files:(x.files||[]).map(f=>({format:f.f,url:f.u,size_bytes:f.s||null,access_kind:f.a||"unknown",...(f.check?{check_evidence:f.check}:{}),...(f.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:f.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(f.ac?{access_conditions:f.ac}:{})})),...(card?{card}:{}),
@@ -965,10 +990,11 @@ export async function previewDataset(reader,args,previewFile){
   if(!files.length&&structuredHint(d.id))return{...base,error:d.id===VAT_ID?"No CSV/TSV preview is available. Use vat_enterprise_statistics for reviewed 2025 regional NACE-BEL 2025 counts; get_dataset describes the snapshot coverage.":d.id===BANKRUPTCY_ID?"No CSV/TSV preview is available. Use bankruptcy_statistics for reviewed monthly counts by geography and NACE section. Use get_dataset for source coverage.":"No CSV/TSV preview is available. Use query_structured_dataset for reviewed historical transaction counts; choose xlsx, zip or compare explicitly. Use get_dataset for the source coverage.",related_tool:structuredHint(d.id)};
   if(!files.length)return{...base,error:"No previewable CSV/TSV file for this dataset (formats listed: "+((d.f||[]).join(", ")||"none")+"). Open the landing page or the web app link to inspect it.",web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)};
   if(!previewFile)return{...base,error:"File preview is not available on this server."};
-  const file=files[0];
-  // Analysis must describe the distribution actually selected for preview, not a sibling download.
   const card=await cardFor(reader,d.id).catch(()=>null);
-  const previewAnalysis=dialect=>analysisFor({...x,files:[file]},reader.origin,d.id,dialect,card);
+  const file=chooseDistribution(x,card,files);
+  // Keep the original file list so a dataset-level browser link is not
+  // advertised as a distribution-specific SQL route.
+  const previewAnalysis=dialect=>analysisFor(x,reader.origin,d.id,{...dialect,encoding,totalBytes:got.totalBytes},card,null,file);
   let got=await previewFile(file.r,PREVIEW_BYTES);
   if(got.error)return{...base,file:{format:file.f,url:file.u},error:"The publisher's file could not be read: "+got.error};
   let bytes=got.bytes;

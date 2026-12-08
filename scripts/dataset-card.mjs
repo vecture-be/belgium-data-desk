@@ -19,6 +19,27 @@ const MAX_DISTINCT=2000,MAX_TOP=5,MAX_KEY_SAMPLE=400,MAX_COLUMNS=60,MAX_ROW_HASH
 
 // ---------- values ----------
 const clean=v=>String(v??"").trim();
+// Additive evidence version: old parser-v2 profiles retain their established
+// structural facts, but do not claim these new semantic checks until reread.
+const SEMANTIC_PROFILE_VERSION="1";
+const normalizedLabel=v=>clean(v).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ");
+const IDENTIFIER_LABEL=/(?:^|[_\s-])(?:id|identifier|identifiant|identificatie|code|cd|nis|refnis|ins|postcode|kbo|bce|nummer|numero)(?:$|[_\s-])/i;
+const isIdentifierLabel=name=>IDENTIFIER_LABEL.test(normalizedLabel(name));
+const MEASURE_LABEL=/(?:^|[_\s-])(?:value|valeur|waarde|price|prix|prijs|amount|montant|bedrag|count|nombre|aantal|measure|mesure|meting|median|mediane|mediaan|average|mean|moyenne|gemiddelde)(?:$|[_\s-])/i;
+const isMeasureLabel=name=>MEASURE_LABEL.test(normalizedLabel(name))&&!isIdentifierLabel(name)&&!/(?:^|[_\s-])(?:status|flag|label|type|categorie|category)(?:$|[_\s-])/i.test(normalizedLabel(name));
+const SUPPRESSED_LABELS=new Set(["non diffuse","non diffusee","non publie","non publiee","secret statistique","niet gepubliceerd","niet vrijgegeven","niet openbaar gemaakt","statistisch geheim","not disclosed","not published","suppressed","statistical confidentiality"]);
+const UNAVAILABLE_LABELS=new Set(["non disponible","donnee non disponible","niet beschikbaar","gegevens niet beschikbaar","not available","data not available"]);
+function availabilityKind(value){
+  const v=normalizedLabel(value);
+  return SUPPRESSED_LABELS.has(v)?"suppressed":UNAVAILABLE_LABELS.has(v)?"unavailable":null;
+}
+// Explicit year-range labels can describe a single multi-year aggregate.
+// Never infer individual annual observations or accept arbitrary year-like IDs.
+const isExplicitReportingIntervalLabel=name=>/^(?:periode|period|reporting[_ -]period|referentieperiode|periode[_ -]de[_ -]reference)$/i.test(normalizedLabel(name));
+function explicitReportingInterval(value){
+  const m=/^((?:18|19|20)\d{2})\s*[-/–]\s*((?:18|19|20)\d{2})$/.exec(value);
+  return m&&Number(m[2])>Number(m[1])?{from:m[1],to:m[2]}:null;
+}
 // "3.775" or "98,125" (one separator, exactly three digits after it) is either a decimal or a thousands group. Alone it cannot
 // be told apart: toNumber reads it as a thousands group unless ambiguous==="decimal"; the column profile decides per column from its
 // other values (numberStyle) so a longitude column of 3.775 / 3.7751 reads 3.775, and a count column of 1.234 / 12.345.678 reads 1234.
@@ -144,7 +165,7 @@ export function createColumnProfiler(delimiter){
   // regression, but an unchanged header must not be misreported as columns removed.
   const initHeaders=(headers,raw=headers)=>{
     if(cols.length||!headers?.length)return;
-    headers.slice(0,MAX_COLUMNS).forEach(h=>cols.push({name:h,filled:0,distinct:new Map(),capped:false,min:null,max:null,dmin:null,dmax:null,observedMin:null,observedMax:null,pmin:null,pmax:null,observedYears:new Set(),yearLabels:0,yearEligible:0,periods:0,nums:0,ints:0,dates:0,keySample:[],style:{decimal:0,thousands:0,plain:0,plain1000:0,ambiguous:0,zeros:0},amb:{dmin:null,dmax:null,tmin:null,tmax:null}}));hdr=createHash("sha256").update(JSON.stringify(raw)).digest("hex");
+    headers.slice(0,MAX_COLUMNS).forEach(h=>cols.push({name:h,identifierLabel:isIdentifierLabel(h),measureLabel:isMeasureLabel(h),intervalLabel:isExplicitReportingIntervalLabel(h),filled:0,distinct:new Map(),capped:false,min:null,max:null,dmin:null,dmax:null,observedMin:null,observedMax:null,pmin:null,pmax:null,observedYears:new Set(),yearLabels:0,yearEligible:0,periods:0,nums:0,ints:0,dates:0,keySample:[],style:{decimal:0,thousands:0,plain:0,plain1000:0,ambiguous:0,zeros:0},amb:{dmin:null,dmax:null,tmin:null,tmax:null}}));hdr=createHash("sha256").update(JSON.stringify(raw)).digest("hex");
     const cc=coordinateColumns(headers);if(cc)coord={...cc,tally:coordinateTally()};
   };
   const a=createDelimitedAccumulator(delimiter,{sampleRows:0,inferRows:250,onHeader:initHeaders,onRow(values,headers){
@@ -166,6 +187,22 @@ export function createColumnProfiler(delimiter){
     for(let i=0;i<cols.length;i++){
       const c=cols[i],v=cells[i];if(!v)continue;
       c.filled++;
+      if(c.measureLabel){
+        const kind=availabilityKind(v);
+        if(kind){c.availability??={suppressed:0,unavailable:0};c.availability[kind]++;}
+      }
+      if(hasData&&c.intervalLabel){
+        const interval=explicitReportingInterval(v);
+        if(interval){
+          const observed=c.interval??={from:interval.from,to:interval.to,rows:0,labels:new Set(),capped:false};
+          observed.rows++;
+          if(interval.from<observed.from)observed.from=interval.from;
+          if(interval.to>observed.to)observed.to=interval.to;
+          const label=interval.from+"-"+interval.to;
+          if(observed.labels.size<100)observed.labels.add(label);
+          else if(!observed.labels.has(label))observed.capped=true;
+        }
+      }
       if(!c.capped){c.distinct.set(v,(c.distinct.get(v)||0)+1);if(c.distinct.size>MAX_DISTINCT)c.capped=true}
       else if(c.distinct.has(v))c.distinct.set(v,c.distinct.get(v)+1);
       if(c.keySample.length<MAX_KEY_SAMPLE)c.keySample.push(v);
@@ -214,6 +251,7 @@ export function createColumnProfiler(delimiter){
     const out=summarise(cols,parsed,exact,coord?{coordinates:{lat_column:coord.latName,lon_column:coord.lonName,...coord.tally.result()}}:null,exact?{duplicate_rows:duplicates,...(dupCapped?{duplicate_rows_lower_bound:true}:{}),row_set:rowSet}:{},delimiter);
     if(parsed.malformedRows)out.error="malformed delimited records: "+parsed.malformedRows+" invalid records; no exact profile";
     out.profile_version=PROFILE_VERSION;
+    out.semantic_profile_version=SEMANTIC_PROFILE_VERSION;
     out.fingerprint_version=FINGERPRINT_VERSION;
     out.source_schema_fingerprint=hdr;
     // Duplicate counts and row diffs use 64-bit hashes, not stored raw rows.
@@ -318,6 +356,17 @@ function summarise(cols,parsed,whole,repairsIn,extra,delimiter){
       out.observed_years=[...c.observedYears].sort((a,b)=>a-b);
     if(type==="text"&&!c.capped&&c.distinct.size<=50&&c.distinct.size>1&&c.distinct.size<=c.filled/2)out.top=[...c.distinct].sort((a,b)=>b[1]-a[1]).slice(0,MAX_TOP).map(([v,n])=>[v.slice(0,60),n]);
     const key=detectKey(c.name,c.keySample);if(key)out.key=key;
+    if(c.identifierLabel||["nis_code","postcode","enterprise_number"].includes(key?.kind))out.role="identifier";
+    // Require a measurement-like column and at least one numeric source value.
+    // These are exact recognized marker counts, not a claim that every other
+    // value is usable. Physical filled_pct and original strings remain intact.
+    if(c.availability&&c.nums>0&&!out.role){
+      const suppressed=c.availability.suppressed,unavailable=c.availability.unavailable;
+      out.observation_availability={version:SEMANTIC_PROFILE_VERSION,rows_read:rows,suppressed_rows:suppressed,unavailable_rows:unavailable,blank_rows:rows-c.filled,other_nonempty_rows:c.filled-suppressed-unavailable,recognized_unavailable_pct:rows?pct((suppressed+unavailable)/rows):0,scope:whole?"whole_file":"rows_read"};
+    }
+    if(c.interval&&c.interval.rows===c.filled){
+      out.reporting_intervals={version:SEMANTIC_PROFILE_VERSION,from:c.interval.from,to:c.interval.to,rows_read:c.interval.rows,labels:[...c.interval.labels].sort(),...(c.interval.capped?{labels_truncated:true}:{}),scope:whole?"whole_file":"rows_read"};
+    }
     return out;
   });
   const fingerprint=createHash("sha256").update(cols.map(c=>c.name.toLowerCase()).join("\u0001")).digest("hex").slice(0,12);
@@ -390,8 +439,7 @@ const periodRank=name=>PERIOD.test(name)?0:1;
  *  names first, then generic dates, best filled first. {from, to, column} or null. */
 export function timeCoverage(profile){
   const cols=(profile?.columns||[]).map(c=>{
-    // Reuse verified integer bounds from existing whole-file profiles. They
-    // establish a range, not a complete list of observed year labels.
+    // Exact historical integer bounds are not evidence of every year label.
     if(profile.rows_exact&&c.type==="integer"&&isReportingYearColumn(c.name)&&Number.isInteger(c.min)&&Number.isInteger(c.max)&&c.min>=1800&&c.max<=2100&&c.min<=c.max)return {...c,from:String(c.min),to:String(c.max)};
     return c;
   }).filter(c=>c.from&&c.to&&!NOT_PERIOD.test(c.name)&&!isValidityDateColumn(c.name)).sort((a,b)=>(periodRank(a.name)-periodRank(b.name))||(b.filled_pct-a.filled_pct)||String(a.from).localeCompare(String(b.from)));
@@ -435,6 +483,8 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   const fresh=freshness(record,{fileLastModified:file.lastModified,dataTo:time?.to,dataColumn:time?.column||"",dataComplete:!!profile.rows_exact,now,content:file.content||null});
   const keys=cols.filter(c=>c.key).map(c=>({column:c.name,...c.key}));
   const sparse=cols.filter(c=>c.filled_pct<50).map(c=>({column:c.name,filled_pct:c.filled_pct}));
+  const availability=cols.filter(c=>c.observation_availability).map(c=>({column:c.name,...c.observation_availability}));
+  const reportingIntervals=cols.filter(c=>c.reporting_intervals).map(c=>({column:c.name,...c.reporting_intervals}));
   const constant=cols.filter(c=>c.distinct===1&&c.filled_pct>=90).map(c=>c.name);
   const rowsWord=(profile.rows_exact?"":"at least ")+fmtInt(profile.rows)+" rows";
 
@@ -479,9 +529,11 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   else if(keys.filter(k=>k.kind==="lambert72").length>=2)add("Rows carry Belgian Lambert 72 coordinates, so it can be mapped.",{columns:keys.filter(k=>k.kind==="lambert72").map(k=>k.column)});
   const ofRows=profile.rows_exact?"rows":"rows read";   // a whole-file profile speaks about the file, a partial one about the part read
   for(const s of sparse.slice(0,3))add("Column '"+s.column+"' is empty in "+num(Math.round((100-s.filled_pct)*10)/10)+" % of the "+ofRows+".",s);
-  const cats=cols.filter(c=>c.top&&c.top.length>1&&c.filled_pct>=90).slice(0,2);
+  for(const a of availability.slice(0,3))add("Column '"+a.column+"' has "+fmtInt(a.suppressed_rows)+" suppressed and "+fmtInt(a.unavailable_rows)+" unavailable values out of "+fmtInt(a.rows_read)+" "+ofRows+"; nonempty cells are not necessarily usable observations.",a);
+  for(const p of reportingIntervals.slice(0,2))add("Column '"+p.column+"' contains reporting intervals spanning "+p.from+" to "+p.to+"; interval labels do not establish observations for each individual year.",p);
+  const cats=cols.filter(c=>c.top&&c.top.length>1&&c.filled_pct>=90&&!c.observation_availability).slice(0,2);
   for(const c of cats){const [v,n]=c.top[0];add("The most common value of '"+c.name+"' is '"+v+"' ("+fmtInt(n)+" of "+fmtInt(profile.rows)+" "+ofRows+").",{column:c.name,value:v,count:n,rows:profile.rows})}
-  const measures=cols.filter(c=>(c.type==="number"||c.type==="integer")&&!c.key&&c.min!=null&&c.min!==c.max&&c.filled_pct>=90).slice(0,2);
+  const measures=cols.filter(c=>(c.type==="number"||c.type==="integer")&&!c.key&&c.role!=="identifier"&&c.min!=null&&c.min!==c.max&&c.filled_pct>=90).slice(0,2);
   for(const c of measures)add("'"+c.name+"' ranges from "+num(c.min)+" to "+num(c.max)+" in the "+ofRows+".",{column:c.name,min:c.min,max:c.max});
   if(profile.duplicate_rows>0)add((profile.duplicate_rows_lower_bound?"At least ":"")+fmtInt(profile.duplicate_rows)+" of the "+fmtInt(profile.rows)+" rows ("+num(Math.round(profile.duplicate_rows/profile.rows*1000)/10)+" %) repeat an earlier row exactly.",
     {duplicate_rows:profile.duplicate_rows,rows:profile.rows,...(profile.duplicate_rows_lower_bound?{lower_bound:true}:{})});
@@ -519,7 +571,8 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   return{v:CARD_VERSION,id:record.id,...(record.title?{title:record.title,publisher:record.publisher||null,topic:record.topic||null}:{}),...(record.authoritative?{hand_reviewed:true}:{}),profiled_at:now.slice(0,10),
     file:{profile_version:profile.profile_version,url:file.url||null,format:file.format||null,read:profile.rows_exact?"whole file":"first bytes",bytes_read:file.bytesRead??null,total_bytes:file.totalBytes??null,rows:profile.rows,rows_exact:profile.rows_exact,...(file.sha256?{sha256:file.sha256}:{}),...(file.headerCheck?{headers:file.headerCheck}:{})},
     ...(file.change?{last_change_seen:file.change}:{}),
-    freshness:fresh,coverage:{time,keys,...(yearEvidence?{observed_years:yearEvidence}:{}),...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,
+    ...(profile.semantic_profile_version?{semantic_profile_version:profile.semantic_profile_version}:{}),
+    freshness:fresh,coverage:{time,keys,...(reportingIntervals.length?{reporting_intervals:reportingIntervals}:{}),...(yearEvidence?{observed_years:yearEvidence}:{}),...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(availability.length?{observation_availability:availability}:{}),...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,
     // how the desk reads values the publisher wrote wrongly (public/data-repair-v1.mjs); the file itself is never changed
     ...(repairs&&(notable||repairs.missing_codes)?{repairs:{...(notable?{coordinates:rc}:{}),...(repairs.missing_codes?{missing_codes:repairs.missing_codes}:{}),summary:repairFacts}}:{}),
     columns:cols.map(({key,...c})=>c).slice(0,40),facts,

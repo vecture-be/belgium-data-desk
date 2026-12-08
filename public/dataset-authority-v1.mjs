@@ -8,6 +8,15 @@ export const AUTHORITY_VERSION="1";
 
 export const AUTHORITIES=[
   {
+    need:"municipal residential property sale prices",
+    when:[["municipalpropertypriceintent"]],
+    completeTerms:true,
+    ids:["national:NodeID1675"],
+    suppressRelatedTool:true,
+    why:"Statbel publishes transaction counts and median and quartile residential sale prices from registered deeds, including municipalities.",
+    caveat:"The catalogue declaration and the reviewed statistical snapshot have separate reporting periods. For a numerical answer use real_estate_prices with the requested municipality and annual reference year; check its actual coverage. These are nominal resale prices, not rents, asking prices, property valuations, price indices, or prices per square metre."
+  },
+  {
     need:"Flemish geological 3D model (G3Dv3.1)",
     when:[["geologicalmodelintent"]],
     completeTerms:true,
@@ -505,10 +514,27 @@ export function schoolDirectoryIntent(queryWords){
   return "schooldirectorymixed";
 }
 
+// Scope-limited catalogue discovery, not an assertion about a particular year's
+// numerical observation. Require municipal grain and price subject. Do not
+// substitute these statistics for rents, price indices, asking prices or other
+// measures. Unknown qualifiers fail closed.
+export function municipalPropertyPriceIntent(queryWords){
+  const words=new Set(queryWords.map(norm));
+  const local=["municipality","municipalities","municipal","gemeente","gemeenten","gemeentelijk","commune","communes","communal","communale"];
+  const compound=["vastgoedprijs","vastgoedprijzen","woningprijs","woningprijzen","huizenprijs","huizenprijzen","appartementsprijs","appartementsprijzen"];
+  const subject=["house","houses","home","homes","housing","property","properties","real","estate","apartment","apartments","huis","huizen","woning","woningen","vastgoed","appartement","appartementen","immobilier","immobiliers","immobiliere","immobilieres","maison","maisons","logement","logements","appartements"];
+  const price=["price","prices","prijs","prijzen","prix","verkoopprijs","verkoopprijzen"];
+  const qualifiers=["median","medians","mediane","mediaan","medians","sale","sales","resale","verkoop","vente","ventes","belgium","belgian","belgie","belgisch","belgische","belgique","belge"];
+  const any=xs=>xs.some(x=>words.has(x));
+  const allowed=new Set([...local,...compound,...subject,...price,...qualifiers]);
+  return any(local)&&(any(compound)||any(subject)&&any(price))&&[...words].every(w=>allowed.has(w));
+}
+
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
-export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords),modelIntent=regionalModelIntent(queryWords),schoolIntent=schoolDirectoryIntent(queryWords)}={}){
+export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords),modelIntent=regionalModelIntent(queryWords),schoolIntent=schoolDirectoryIntent(queryWords),propertyPriceIntent=municipalPropertyPriceIntent(queryWords)}={}){
   const words=authorityWords(queryWords);
   if(schoolIntent)words.push(schoolIntent);
+  if(propertyPriceIntent)words.push("municipalpropertypriceintent");
   if(vatIntent)words.push("vatstatisticalintent",vatIntent.kind);
   if(modelIntent)words.push(modelIntent);
   const out=[];
