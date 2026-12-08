@@ -470,31 +470,43 @@ export function operatorName(p){
   if(p.exploitant_KBOnr||PUBLIC_BODY.test(n)||/^[A-Z0-9 &.'\-]{4,}$/.test(n))return cut(n,80);   // KBO-registered, a public body or legal form, or an all-capitals company name
   return null;
 }
-const PERMIT_PROPS=["vergunning","exploitant_naam","exploitant_KBOnr","vlaremrubriek","vergund_jaardebiet","vergund_dagdebiet","van_datum_termijn","tot_datum_termijn","aquifer_HCOVv2_vergunning","vergunde_diepte_m","vergund_aantal_putten","inrichtingsklasse","IIOA_nacebelcode","installatie_X_mL72","installatie_Y_mL72"];
+const PERMIT_IDENTITY_PROPS=["id","vergunning","installatie","vlaremrubriek","vergund_jaardebiet","vergund_volume_per_projectdebiet","aquifer_HCOVv2_vergunning"];
+const permitIdentity=(v,kind)=>{try{const u=new URL(String(v??""));return u.protocol==="https:"&&["www.dov.vlaanderen.be","dov.vlaanderen.be"].includes(u.hostname)&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash?new RegExp("^/data/"+kind+"/(\\d{4}-\\d{6})/?$").exec(u.pathname)?.[1]??null:null}catch{return null}};
+const volume=v=>{if(typeof v!=="number"&&typeof v!=="string")return null;const n=num(v);return n!==null&&n>=0?n:null};
+const PERMIT_PROPS=[...PERMIT_IDENTITY_PROPS,"exploitant_naam","exploitant_KBOnr","vergund_dagdebiet","van_datum_termijn","tot_datum_termijn","vergunde_diepte_m","vergund_aantal_putten","inrichtingsklasse","IIOA_nacebelcode","installatie_X_mL72","installatie_Y_mL72"];
 export const permitView=(p,d,compact=false)=>clean({distance_m:d==null?null:Math.round(d),operator:operatorName(p)||"not named (private person or unregistered operator)",sector:p.IIOA_nacebelcode&&!/^0000/.test(p.IIOA_nacebelcode)?p.IIOA_nacebelcode.replace(/^\d+:\s*/,""):null,
-  licensed_m3_per_year:num(p.vergund_jaardebiet),licensed_m3_per_day:num(p.vergund_dagdebiet),aquifer:p.aquifer_HCOVv2_vergunning,depth_m:num(p.vergunde_diepte_m),wells:num(p.vergund_aantal_putten),
-  ...(compact?{}:{class:p.inrichtingsklasse,valid:p.van_datum_termijn?p.van_datum_termijn+" to "+(p.tot_datum_termijn||"open-ended"):null,vlarem_heading:p.vlaremrubriek}),url:p.vergunning});
+  permit_id:permitIdentity(p.vergunning,"vergunning"),installation_id:permitIdentity(p.installatie,"installatie"),source_record_id:typeof p.id==="number"||typeof p.id==="string"&&/^\d+$/.test(p.id)?String(p.id):null,
+  licensed_m3_per_year:volume(p.vergund_jaardebiet),licensed_m3_per_day:volume(p.vergund_dagdebiet),licensed_m3_per_project:volume(p.vergund_volume_per_projectdebiet),aquifer:p.aquifer_HCOVv2_vergunning,depth_m:num(p.vergunde_diepte_m),wells:num(p.vergund_aantal_putten),
+  vlarem_heading:p.vlaremrubriek,...(compact?{}:{class:p.inrichtingsklasse,valid:p.van_datum_termijn?p.van_datum_termijn+" to "+(p.tot_datum_termijn||"open-ended"):null}),url:permitIdentity(p.vergunning,"vergunning")?DOV_ORIGIN+"/data/vergunning/"+permitIdentity(p.vergunning,"vergunning"):null});
 // Multiple VLAREM rows can share a permit URI, and their legal volume grain
 // is not established by this WFS. Do not silently sum or deduplicate them.
 export function permitAggregate(rows,matched,maxAquifers=8){
-  const ids=new Map();
-  for(const p of rows){const id=permkeyOf(p.vergunning);if(id)ids.set(id,(ids.get(id)||0)+1)}
-  const identified=[...ids.values()].reduce((a,b)=>a+b,0);
-  const repeated=[...ids.values()].filter(n=>n>1).length;
-  const missingVolume=rows.filter(p=>num(p.vergund_jaardebiet)===null||num(p.vergund_jaardebiet)<0).length;
+  const ids=new Map(),installations=new Map();
+  for(const p of rows){const id=permitIdentity(p.vergunning,"vergunning"),inst=permitIdentity(p.installatie,"installatie");if(id)(ids.get(id)||ids.set(id,[]).get(id)).push(p);if(inst)(installations.get(inst)||installations.set(inst,[]).get(inst)).push(p)}
+  const identified=[...ids.values()].reduce((a,b)=>a+b.length,0),installationIdentified=[...installations.values()].reduce((a,b)=>a+b.length,0);
+  const repeatedGroups=[...ids].filter(([,rs])=>rs.length>1).sort(([a],[b])=>a.localeCompare(b)),repeatedInstallations=[...installations].filter(([,rs])=>rs.length>1).sort(([a],[b])=>a.localeCompare(b));
+  const repeated=repeatedGroups.length;
+  const missingVolume=rows.filter(p=>volume(p.vergund_jaardebiet)===null).length;
+  const projectRows=rows.filter(p=>volume(p.vergund_volume_per_projectdebiet)!==null).length;
   const reasons=[];
   if(matched===null)reasons.push("the matching source count is unknown");
   else if(rows.length!==matched)reasons.push("not all matching records were retrieved");
   if(identified!==rows.length)reasons.push("some records lack a permit identity");
   if(repeated)reasons.push(repeated+" permit identifiers repeat across source rows; volume additivity is unverified");
+  if(installationIdentified!==rows.length)reasons.push("some records lack a verified installation identity");
+  if(repeatedInstallations.length)reasons.push(repeatedInstallations.length+" installation identifiers repeat across source rows; overlapping limits cannot be ruled out");
   if(missingVolume)reasons.push(missingVolume+" rows lack a valid annual volume");
-  const evidence={source_rows:rows.length,distinct_permit_ids:ids.size,repeated_permit_ids:repeated};
+  const groupView=([id,rs],kind)=>({[kind+"_id"]:id,source_rows:rs.length,headings:[...new Set(rs.map(p=>p.vlaremrubriek).filter(Boolean))].sort(),annual_values_m3:[...new Set(rs.map(p=>volume(p.vergund_jaardebiet)))].sort((a,b)=>(a??-1)-(b??-1)),distinct_other_ids:new Set(rs.map(p=>kind==="permit"?permitIdentity(p.installatie,"installatie"):permitIdentity(p.vergunning,"vergunning")).filter(Boolean)).size});
+  const evidence={source_rows:rows.length,distinct_permit_ids:ids.size,repeated_permit_ids:repeated,distinct_installation_ids:installations.size,repeated_installation_ids:repeatedInstallations.length,rows_without_permit_identity:rows.length-identified,rows_without_installation_identity:rows.length-installationIdentified,rows_with_project_volume:projectRows,
+    ...(repeated?{repeated_permit_examples:repeatedGroups.slice(0,5).map(g=>groupView(g,"permit")),repeated_permit_groups_not_listed:Math.max(0,repeated-5)}:{}),
+    ...(repeatedInstallations.length?{repeated_installation_examples:repeatedInstallations.slice(0,5).map(g=>groupView(g,"installation")),repeated_installation_groups_not_listed:Math.max(0,repeatedInstallations.length-5)}:{}),
+    volume_basis:"Annual maxima only; separate project-volume limits are not added or converted to annual volumes. Distinct identities do not independently establish legal additivity."};
   if(reasons.length)return{...evidence,aggregation_complete:false,aggregation_note:"Licensed volume total withheld: "+reasons.join("; ")+"."};
   const agg=new Map();let total=0;
   for(const p of rows){const v=num(p.vergund_jaardebiet);total+=v;const k=p.aquifer_HCOVv2_vergunning||"unknown";const a=agg.get(k)||{aquifer:k,permits:0,licensed_m3_per_year:0};a.permits++;a.licensed_m3_per_year+=v;agg.set(k,a)}
   return{...evidence,aggregation_complete:true,licensed_m3_per_year:Math.round(total),
     by_aquifer:[...agg.values()].sort((a,b)=>b.licensed_m3_per_year-a.licensed_m3_per_year).slice(0,maxAquifers).map(a=>({...a,licensed_m3_per_year:Math.round(a.licensed_m3_per_year)})),
-    aggregation_note:"Sum of published annual maxima for distinct permit identifiers; not actual abstraction."};
+    aggregation_note:"Arithmetic sum of published annual maxima for distinct permit and installation identifiers; not actual abstraction or an independently verified combined legal entitlement."};
 }
 async function permitsNear(client,x,y,radius,used){
   const r=await wfsQuery(client,"gw_vergunningen:huidige_verg",{props:PERMIT_PROPS,cql:`DWITHIN(geom,POINT(${x} ${y}),${radius},meters)`,count:MAX_POINTS,ttl:DAY});
@@ -502,8 +514,8 @@ async function permitsNear(client,x,y,radius,used){
   used.add("Grondwatervergunningen (huidige)");
   const rows=byDistance(r.rows,x,y,radius,"installatie_X_mL72","installatie_Y_mL72");
   const summary=permitAggregate(r.rows,r.matched,6);
-  const nearest=rows.slice(0,3),shown=new Set(nearest.map(o=>o.p.vergunning));
-  const largest=rows.filter(o=>!shown.has(o.p.vergunning)&&num(o.p.vergund_jaardebiet)).sort((a,b)=>b.p.vergund_jaardebiet-a.p.vergund_jaardebiet).slice(0,DEEPEST);
+  const nearest=rows.slice(0,3),shown=new Set(nearest.map(o=>o.p));
+  const largest=rows.filter(o=>!shown.has(o.p)&&volume(o.p.vergund_jaardebiet)!==null).sort((a,b)=>b.p.vergund_jaardebiet-a.p.vergund_jaardebiet).slice(0,DEEPEST);
   return {...clean({radius_m:radius,...summary,...rankEvidence(r,rows),
     nearest:nearest.map(o=>permitView(o.p,o.d,true)),largest_others:largest.map(o=>permitView(o.p,o.d,true)),
     note:"Current permits for pumping groundwater (licensed maxima, not measured abstraction). Names of private persons are withheld."+(rankNote(r,rows)?" "+rankNote(r,rows):"")}),...countEvidence(r)};
@@ -882,4 +894,4 @@ export function recordFacts(r){
 }
 
 // Internals shared with dov-search.mjs (one module per tool family; the request guards stay in this file).
-export const _dov={wfsQuery,getJson,resolveLocation,verifyDovCoverage,codeList,clean,num,round,cut,permkeyOf,provenance,byDistance,present,NEARBY,PERMIT_PROPS,permitView,SOIL_LOC_PROPS,soilLocView,fmtM3,DAY,HOUR,MAX_POINTS};
+export const _dov={wfsQuery,getJson,resolveLocation,verifyDovCoverage,codeList,clean,num,round,cut,permkeyOf,provenance,byDistance,present,NEARBY,PERMIT_PROPS,PERMIT_IDENTITY_PROPS,permitView,SOIL_LOC_PROPS,soilLocView,fmtM3,DAY,HOUR,MAX_POINTS};

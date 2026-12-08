@@ -7,7 +7,7 @@
 // DOV's own municipality labels are missing on many records and still use pre-merger names.
 import { _dov, GEO_ORIGIN, permitAggregate, countEvidence, recordDistance } from "./dov.mjs";
 import { municipalitySummary } from "./statbel.mjs";
-const {wfsQuery,getJson,resolveLocation,verifyDovCoverage,codeList,clean,num,round,provenance,byDistance,present,NEARBY,PERMIT_PROPS,permitView,SOIL_LOC_PROPS,soilLocView,fmtM3,DAY,HOUR,MAX_POINTS}=_dov;
+const {wfsQuery,getJson,resolveLocation,verifyDovCoverage,codeList,clean,num,round,provenance,byDistance,present,NEARBY,PERMIT_PROPS,PERMIT_IDENTITY_PROPS,permitView,SOIL_LOC_PROPS,soilLocView,fmtM3,DAY,HOUR,MAX_POINTS}=_dov;
 
 export const SEARCH_LIMIT={default:10,max:25},SEARCH_RADIUS={default:1000,min:25,max:5000};
 const MAX_WKT=6000;
@@ -193,23 +193,22 @@ export async function searchSubsurface(client,args,{assets}={}){
     if(matched===null)summary={aggregation_complete:false,aggregation_note:"Licensed volume total withheld: matching source count is unknown."};
     else if(matched>MAX_POINTS)summary={aggregation_complete:false,aggregation_note:"Licensed volume total withheld: too many matching source records to check additivity."};
     else{
-      const all=await wfsQuery(client,T.layer,{props:["vergunning","vergund_jaardebiet","aquifer_HCOVv2_vergunning"],cql,count:MAX_POINTS,ttl:6*HOUR});
+      const all=await wfsQuery(client,T.layer,{props:PERMIT_IDENTITY_PROPS,cql,count:MAX_POINTS,ttl:6*HOUR});
       if(all.error)summary={aggregation_complete:false,aggregation_note:"Licensed volume total withheld: full result query unavailable."};
-      else if(all.matched!==matched)summary={aggregation_complete:false,aggregation_note:"Licensed volume total withheld: matching count changed between queries."};
+      else if(all.matched!==matched||!all.complete)summary={aggregation_complete:false,aggregation_note:"Licensed volume total withheld: complete matching source count did not reconcile between queries."};
       else summary=permitAggregate(all.rows,all.matched);
     }
   }
   const where=area.municipality?"in "+area.municipality:area.radius_m?"within "+area.radius_m+" m":"in Flanders";
   const facts=[(matched===null?"At least "+outer.rows.length:matched)+" "+(type==="groundwater_permits"?"groundwater permit records":type.replace(/_/g," "))+" "+where+(Object.keys(applied).length?" matching "+Object.entries(applied).map(([k,v])=>k+"="+v).join(", "):"")+"; showing "+rows.length+" by "+(sort==="nearest"&&!nearestVerified?"distance among retrieved rankable records":sort.replace(/_/g," "))+ "."+(matched===null?" Total matching count is unknown.":"")];
   if(sort==="nearest"&&!nearestVerified)facts.push("A closer unranked record may exist; the nearest set could not be verified.");
-  if(summary?.aggregation_complete)facts.push("Licensed abstraction "+where+": "+fmtM3(summary.licensed_m3_per_year)+" a year"+(summary.by_aquifer[0]?", mostly from "+summary.by_aquifer[0].aquifer:"")+".");
+  if(summary?.aggregation_complete)facts.push("Sum of published annual maxima "+where+": "+fmtM3(summary.licensed_m3_per_year)+" a year"+(summary.by_aquifer[0]?", mostly from "+summary.by_aquifer[0].aquifer:"")+".");
   else if(summary)facts.push(summary.aggregation_note);
   return {...clean({key_facts:facts,record_type:type,area,filters:applied,sort,results:rows,summary,
     ...(sort==="nearest"?{nearest_verified:nearestVerified,ranking_radius_m:rankingRadius,distance_ranked_records:rankedRecords,unrankable_records:unrankableRecords,refinement_attempts:refinementAttempts}:{}),
     note:(sort==="nearest"?(nearestVerified?(rankingRadius<radius?"Nearest set verified in a complete "+rankingRadius+" m inner circle; count still describes the original radius. ":""):"Nearest among retrieved rankable records only; use a smaller radius_m. "):"")+
       (matched===null?"The source did not establish the matching count; count_lower_bound is the retrieved row count. ":"count is every matching DOV record satisfying the area and filters. ")+
       (sort!=="nearest"?"Records without the sort field are excluded. ":"")+
-      "Use get_subsurface_record with a result id for details; the DOV page of any id is https://www.dov.vlaanderen.be/data/<id>."+
-      (type==="groundwater_permits"?" Permits give licensed maxima, not measured abstraction; names of private persons are withheld.":""),
+      (type==="groundwater_permits"?"Follow each permit URL for the source record. Annual, daily and project limits are different quantities; they are not actual abstraction. Names of private persons are withheld.":"Use get_subsurface_record with a result id for details; the DOV page of any id is https://www.dov.vlaanderen.be/data/<id>."),
     provenance:provenance([T.dataset,...(area.municipality?["Voorlopig referentiebestand gemeentegrenzen 2025 (Digitaal Vlaanderen)"]:[])].sort(),{geocoded:!!pt?.geocoded})}),...countEvidence(outer)};
 }
