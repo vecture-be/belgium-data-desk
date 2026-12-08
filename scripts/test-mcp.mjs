@@ -729,9 +729,9 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     }
     for(const query of ["jaarverslag VMM","annual report Vlaamse Milieumaatschappij","rapport annuel VMM"]){
       const r=(await req("search_datasets",{query,scope:"publications",limit:5})).structuredContent;
-      assert.equal(r.publisher_constraint.publisher,"Vlaamse Milieumaatschappij",query);
+      assert.equal(r.publisher_constraint.publisher,"Flanders Environment Agency",query);
       assert.ok(r.results.length,query);
-      assert.ok(r.results.every(x=>x.publisher==="Vlaamse Milieumaatschappij"&&!x.matches_only),query);
+      assert.ok(r.results.every(x=>x.publisher==="Flanders Environment Agency"&&!x.matches_only),query);
       assert.equal(r.related_tool,undefined,query);
       assert.equal(r.results[0].covers_years[1],2025,query);
     }
