@@ -121,7 +121,8 @@
     "status": "place_not_established",
     "field": "property_observation",
     "route": null,
-    "compat": []
+    "compat": [],
+    "catalogue_ids": []
   },
   {
     "q": "population Zottegem 2024",
@@ -139,7 +140,8 @@
     "status": "place_not_established",
     "field": "population_observation",
     "route": null,
-    "compat": []
+    "compat": [],
+    "catalogue_ids": []
   },
   {
     "q": "population Merelbeke 2024",
@@ -216,7 +218,11 @@
   },
   {
     "q": "population of Mars",
-    "route": null
+    "route": null,
+    "catalogue_ids": [],
+    "compat": [],
+    "field": "population_observation",
+    "status": "place_not_established"
   },
   {
     "q": "population Gent",
@@ -271,15 +277,27 @@
   },
   {
     "q": "population of Ghent as of 2 January 2024",
-    "route": null
+    "route": null,
+    "catalogue_ids": [],
+    "compat": [],
+    "field": "population_observation",
+    "status": "selection_not_supported"
   },
   {
     "q": "population of Ghent 2024 and 2025",
-    "route": null
+    "route": null,
+    "catalogue_ids": [],
+    "compat": [],
+    "field": "population_observation",
+    "status": "selection_not_supported"
   },
   {
     "q": "population of Ghent 2024 excluding children",
-    "route": null
+    "route": null,
+    "catalogue_ids": [],
+    "compat": [],
+    "field": "population_observation",
+    "status": "selection_not_supported"
   },
   {
     "q": "average taxable income per inhabitant Ghent 2023",
@@ -590,5 +608,65 @@
     "editions": {
       "min_records": 8
     }
+  },
+  {
+    "q": "fiscal income Mars 2023",
+    "route": null,
+    "field": "income_observation",
+    "status": "place_not_established",
+    "catalogue_ids": [],
+    "compat": []
+  },
+  {
+    "q": "population AND air quality",
+    "route": null,
+    "conjunction": true
+  },
+  {
+    "q": "median disposable income Leuven 2024",
+    "route": null,
+    "forbidden_ids": [
+      "curated:statbel-fiscal-income-municipality"
+    ]
+  },
+  {
+    "q": "jaarverslag VMM",
+    "filters": {
+      "scope": "publications"
+    },
+    "route": null,
+    "publisher": "Vlaamse Milieumaatschappij"
+  },
+  {
+    "q": "annual report Vlaamse Milieumaatschappij",
+    "filters": {
+      "scope": "publications"
+    },
+    "route": null,
+    "publisher": "Vlaamse Milieumaatschappij"
+  },
+  {
+    "q": "financieel jaarverslag VMM 2024",
+    "filters": {
+      "scope": "all"
+    },
+    "route": null,
+    "publisher": "Vlaamse Milieumaatschappij",
+    "catalogue_ids": [
+      "curated:vmm-financieel-jaarverslag-2024"
+    ]
+  },
+  {
+    "q": "jaarverslag VMM 2035",
+    "filters": {
+      "scope": "publications"
+    },
+    "route": null,
+    "catalogue_ids": []
+  },
+  {
+    "q": "Fiscal statistics on income by Statistical sector",
+    "route": null,
+    "top_id": "national:NodeID554"
   }
 ]
