@@ -3,7 +3,7 @@
 // state and range, mix shares, partial CO2 days, the forecast horizons, past-tense days and a service that does not answer.
 import assert from "node:assert/strict";
 import { makeDovClient } from "../dov.mjs";
-import { ELIA_HOSTS, electricityGrid, dayStartUtc, localDay, localHM, addDays, co2Stats, currentBorderStats, dailyBorderStats, windRows, windCoverage, generationMixStats, energyReconciliation } from "../elia.mjs";
+import { ELIA_HOSTS, electricityGrid, dayStartUtc, localDay, localHM, addDays, co2Stats, currentBorderStats, dailyBorderStats, windRows, windCoverage, generationMixStats, energyReconciliation, reconcilePowerRows, reconcileImbalanceRows, selectCurrentMeasurements } from "../elia.mjs";
 import { atTime } from "../lib/fixtures.mjs";
 import { checkAnswer } from "../lib/tool-contract.mjs";
 
@@ -23,7 +23,7 @@ const quarters=(from,to)=>{const o=[];for(let t=from;t<to;t+=Q)o.push(t);return 
 const isoZ=t=>new Date(t).toISOString().replace(".000Z","+00:00");
 const hourUtc=t=>new Date(t).getUTCHours()+new Date(t).getUTCMinutes()/60;
 
-function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal",partialWind=false,partialMix=false,extremeImbalance=false,missingSystemImbalance=false}={}){
+function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mode="normal",partialWind=false,partialMix=false,extremeImbalance=false,missingSystemImbalance=false, conflictingPower=false, conflictingImbalance=false, missingLatestLoad=false, noImbalance=false, invalidForecastRange=false}={}){
   const calls=[];
   const fetchImpl=async url=>{
     const u=new URL(url),parts=u.pathname.split("/").filter(Boolean),ds=parts[parts.indexOf("datasets")+1],p=Object.fromEntries(u.searchParams),records=u.pathname.endsWith("/records");
@@ -34,8 +34,10 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mod
     const nowT=at(NOW);
     switch(ds){
       case"ods002":   // load today and tomorrow: measured up to the 14:00Z quarter-hour; tomorrow's peak at 10:30Z
-        return out(quarters(from,to).map(t=>({datetime:isoZ(t),measured:t<=at("2026-11-16T14:00:00Z")?(t===at("2026-11-16T11:00:00Z")?11000:10000):null,
-          mostrecentforecast:t===at("2026-11-17T10:30:00Z")?12500:9000,mostrecentconfidence10:t===at("2026-11-17T10:30:00Z")?12000:8500,mostrecentconfidence90:t===at("2026-11-17T10:30:00Z")?13000:9500})));
+        {const rows=quarters(from,to).map(t=>({datetime:isoZ(t),measured:t<=at("2026-11-16T14:00:00Z")&&!(missingLatestLoad&&t===at("2026-11-16T14:00:00Z"))?(t===at("2026-11-16T11:00:00Z")?11000:10000):null,
+          mostrecentforecast:t===at("2026-11-17T10:30:00Z")?12500:9000,mostrecentconfidence10:t===at("2026-11-17T10:30:00Z")?12000:8500,mostrecentconfidence90:t===at("2026-11-17T10:30:00Z")?(invalidForecastRange?null:13000):9500}));
+        if(conflictingPower){const row=rows.find(x=>Date.parse(x.datetime)===at("2026-11-16T14:00:00Z"));rows.push({...row,measured:20000})}
+        return out(rows);}
       case"ods001":   // a past summer day: 8,000 MW, 9,000 at 10:00Z
         return out(quarters(from,to).slice(omitLoad).map(t=>({datetime:isoZ(t),totalload:t===at("2026-06-21T10:00:00Z")?9000:8000,mostrecentforecast:8000})));
       case"ods210":case"ods209":case"ods032":{   // solar: the Belgian total, and regional rows that must never be summed in
@@ -69,8 +71,11 @@ function elia({down=[],omitLoad=0,partialImbalance=false,emptySolar=false,co2Mod
       case"ods026": // raw per-border quarter-hours; five modern borders, two historical ones
         return out(quarters(from,to).flatMap(t=>(from<at("2021-01-01T00:00:00Z")?["France","Netherlands"]:["France","Netherlands","Germany","Luxembourg","UnitedKingdom"]).map(c=>({datetime:isoZ(t),controlarea:c,physicalflowatborder:c==="France"?-4000/96:c==="Netherlands"?8000/96:0}))));
       case"ods162":
-        return out(quarters(from,Math.min(to,at("2026-11-16T14:15:00Z"))).map(t=>({datetime:isoZ(t),qualitystatus:extremeImbalance&&t===at("2026-11-16T12:30:00Z")?"DataIssue":"NotValidated",systemimbalance:t===at("2026-11-16T14:00:00Z")?(missingSystemImbalance?null:-150):20,
-          imbalanceprice:t===at("2026-11-16T03:15:00Z")?-40:t===at("2026-11-16T12:30:00Z")?(extremeImbalance?14400:300):t===at("2026-11-16T14:00:00Z")?250:100})));
+        {if(noImbalance)return out([]);
+        const rows=quarters(from,Math.min(to,at("2026-11-16T14:15:00Z"))).map(t=>({datetime:isoZ(t),qualitystatus:extremeImbalance&&t===at("2026-11-16T12:30:00Z")?"DataIssue":"NotValidated",systemimbalance:t===at("2026-11-16T14:00:00Z")?(missingSystemImbalance?null:-150):20,
+          imbalanceprice:t===at("2026-11-16T03:15:00Z")?-40:t===at("2026-11-16T12:30:00Z")?(extremeImbalance?14400:300):t===at("2026-11-16T14:00:00Z")?250:100}));
+        if(conflictingImbalance){const last=rows.at(-1);rows.push({...last,qualitystatus:"DataIssue",systemimbalance:10},{...rows[0],imbalanceprice:9999})}
+        return out(rows);}
       case"ods134":
         {const data=quarters(from,to).map((t,i)=>({datetime:isoZ(t),systemimbalance:10,imbalanceprice:i>=40&&i<45?-10:50}));
         return out(partialImbalance?[...data.slice(0,6),data[0],{...data[0],datetime:isoZ(from+1000)}]:data);}
@@ -114,6 +119,9 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.equal(out.cross_border.quarter_hour_start,"15:00");assert.equal(out.cross_border.net_export_mw,-700);assert.equal(out.cross_border.borders.length,5);
   assert.match(out.key_facts[1],/^Cross-border flows at 15:00: Belgium is a net importer, 700 MW \(importing from the Netherlands 2,000 MW, exporting to the United Kingdom 1,000 MW, exporting to France 500 MW, importing from Germany 300 MW, exporting to Luxembourg 100 MW\)\.$/);
   // today: measured where measured, forecast after; tomorrow's peak with its 80 % band
+  assert.equal(out.measurement_selection.selection,"latest_common_completed_interval");
+  assert.equal(out.tomorrow.load.measured_quarter_hours,0);
+  assert.equal(out.tomorrow.load.forecast_quarter_hours,96);
   assert.equal(out.today.load.peak_mw,11000);assert.equal(out.today.load.peak_time,"12:00");assert.equal(out.today.load.measured_until,"15:15");
   assert.deepEqual(out.tomorrow.load.peak_range_mw,[12000,13000]);assert.equal(out.tomorrow.load.peak_time,"11:30");
   assert.match(out.key_facts.find(f=>f.startsWith("Tomorrow")),/^Tomorrow \(Tuesday, 17 November, Elia's forecast\): peak load 12,500 MW around 11:30 \(80 % range 12,000–13,000 MW\), solar 7 GWh, wind 48 GWh\.$/);
@@ -135,6 +143,49 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.equal(out.co2_intensity_yesterday.complete,false);
   assert.ok(out.key_facts.some(f=>/no day-ahead electricity market price \(EPEX SPOT\)/.test(f)),"what Elia does not publish is said");
   assert.equal(out.complete,false);assert.equal(out.provenance.licence,"CC BY 4.0");assert.match(out.provenance.citation,/^Elia Transmission Belgium SA, Elia Open Data \(ods002, /);
+}
+{ // A gap at the minimum of latest timestamps is not a shared interval.
+  const from=at("2026-11-16T00:00:00Z"),end=from+4*Q;
+  const load=[{t:from,measured:100},{t:from+2*Q,measured:200},{t:from+3*Q,measured:300}];
+  const solar=[{t:from,measured:0},{t:from+Q,measured:10}];
+  const wind=[{t:from,measured:30},{t:from+3*Q,measured:50},{t:end,measured:500}];
+  const aligned=selectCurrentMeasurements(load,solar,wind,from,end);
+  assert.equal(aligned.t,from);
+  assert.equal(aligned.sr.measured,0);
+  assert.equal(aligned.evidence.latest_wind_start_utc,new Date(from+3*Q).toISOString().replace(".000Z","Z"));
+  const partial=selectCurrentMeasurements(load,solar.slice(1),wind,from,end);
+  assert.equal(partial.t,from+3*Q);assert.equal(partial.sr,undefined);
+  assert.equal(partial.evidence.all_three_co_temporal,false);
+  const none=selectCurrentMeasurements([],solar,wind,from,end);assert.equal(none.t,null);
+  const rows=[{t:from,measured:100,forecast:90},{t:from,measured:110,forecast:90},{t:from+Q,measured:0},{t:from+Q,forecast:50},{t:end,measured:1000},{t:from+1,measured:1000}];
+  const rec=reconcilePowerRows(rows,from,end);
+  assert.equal(rec.rows[0].measured,null);assert.equal(rec.rows[0].forecast,90);
+  assert.equal(rec.rows[1].measured,0);assert.equal(rec.rows[1].forecast,50);
+  assert.equal(rec.integrity.conflicting_quarter_hours_by_field.measured,1);
+  assert.equal(rec.integrity.invalid_or_outside_window_rows,2);
+  assert.deepEqual(reconcilePowerRows([...rows].reverse(),from,end),rec);
+  const prices=[{datetime:isoZ(from),imbalanceprice:100,qualitystatus:"DataIssue",systemimbalance:-20},{datetime:isoZ(from),imbalanceprice:100,qualitystatus:"NotValidated",systemimbalance:20},{datetime:isoZ(from+Q),imbalanceprice:1},{datetime:isoZ(from+Q),imbalanceprice:2},{datetime:isoZ(from+2*Q),imbalanceprice:0,systemimbalance:0}];
+  const im=reconcileImbalanceRows(prices,from,end);
+  assert.equal(im.rows.length,2);assert.equal(im.rows[0].qualitystatus,"conflicting_source_status");assert.equal(im.rows[0].systemimbalance,null);
+  assert.equal(im.rows[1].imbalanceprice,0);assert.equal(im.rows[1].systemimbalance,0);
+  assert.equal(im.integrity.conflicting_price_quarter_hours,1);assert.equal(im.integrity.conflicting_quality_quarter_hours,1);assert.equal(im.integrity.conflicting_system_imbalance_quarter_hours,1);
+  assert.deepEqual(reconcileImbalanceRows([...prices].reverse(),from,end),im);
+}
+{ // Full response tests: conflicts are neither selected by source row order nor silently counted as observations.
+  const {out}=await run({},{conflictingPower:true,conflictingImbalance:true,invalidForecastRange:true});
+  assert.equal(out.now.quarter_hour_start,"14:45");
+  assert.equal(out.power_observation_integrity.load.conflicting_quarter_hours_by_field.measured,1);
+  assert.equal(out.imbalance.last_quarter_hour.quality,"conflicting_source_status");
+  assert.equal(out.imbalance.last_quarter_hour.state,"not_reported");
+  assert.equal(out.imbalance.today_so_far.complete,false);
+  assert.equal(out.imbalance.today_so_far.observation_integrity.conflicting_price_quarter_hours,1);
+  assert.equal(out.tomorrow.load.peak_range_mw,null);
+  assert.ok(out.additional_facts?.some(f=>/estimates upscaled/.test(f))||out.key_facts.some(f=>/estimates upscaled/.test(f)));
+  const missing=(await run({},{missingLatestLoad:true})).out;
+  assert.equal(missing.now.quarter_hour_start,"14:45");
+  const empty=(await run({},{noImbalance:true})).out;
+  assert.equal(empty.complete,false);assert.equal(empty.imbalance,undefined);
+  assert.match([...empty.key_facts,...(empty.additional_facts||[])].join(" "),/No valid completed imbalance-price interval/);
 }
 { // Claude acceptance: an extreme earlier price retains its own source status.
   const {out}=await run({},{extremeImbalance:true});
