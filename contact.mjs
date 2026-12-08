@@ -61,7 +61,7 @@ export function languageFor(g){
 export function draftMessage(g,{issue,details="",evidence=[],language}){
   const lang=LANGS.includes(language)?language:languageFor(g),t=T[lang];
   // A contact draft must not assert that a different distribution was checked.
-  const files=(g.files||[]).filter(f=>typeof f.url==="string"&&/^https?:\/\//i.test(f.url));
+  const files=(g.files||[]).filter(f=>typeof f.url==="string"&&/^https?:\/\//i.test(f.url)&&f.url!==g.landing_page&&!["landing_page","restricted_access"].includes(f.access_kind));
   const evidenceText=[details,...(Array.isArray(evidence)?evidence:[evidence])].join("\n");
   const explicit=files.filter(f=>evidenceText.includes(f.url));
   const previewMention=/\bpreview_dataset\b/i.test(evidenceText);
