@@ -1,6 +1,10 @@
 // Classification tests: keep the existing row-difference engine, avoid duplicate version models.
 import assert from 'node:assert/strict';
-import {buildCards} from './build-cards.mjs';
+import {buildCards, loadProfiles, mergeFull} from './build-cards.mjs';
+import {compareContent, mergeRuns} from './full-check.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {classifyVersionChange} from './version-intelligence.mjs';
 import {buildChangeLog, correctHistoricalLog, feedEntries, renderReadme} from './change-log.mjs';
 import {isCardShardFile,validWholeFileEvidence} from './validate-version-output.mjs';
@@ -68,3 +72,30 @@ assert.equal(classify({...base,profile:{...base.profile,profile_version:undefine
  assert.equal(run.run.files_changed,1);
  assert.equal(run.run.files_profiled,4);
  assert.equal(run.changed[0].url,url);
+
+ // An old success, an intervening network failure and an invalid file read
+ // are not interchangeable. The rejection stays until a later valid read.
+ const success={...base,checkedAt:old,profile:{...base.profile,fingerprint_version:'2'}};
+ const rejection={url,checkedAt:now,error:'non-delimited payload: zip/xlsx'};
+ const failed={url,checkedAt:'2026-11-21T00:00:00Z',error:'timeout'};
+ const newer={...success,checkedAt:'2026-11-22T00:00:00Z'};
+ const map=r=>new Map([[url,r]]);
+ const merged=mergeRuns(map(rejection),[map(success),map(failed)],{now:Date.parse('2026-11-22')});
+ assert.equal(merged.get(url).error,rejection.error);
+ assert.equal(merged.get(url).last_error,'timeout');
+ assert.equal(mergeRuns(merged,[map(newer)],{now:Date.parse('2026-11-23')}).get(url).profile.rows,110);
+ assert.equal(mergeFull(map(rejection),map({...success,last_attempt:failed.checkedAt,last_error:'timeout'})).has(url),false);
+ assert.equal(mergeFull(map(rejection),map(newer)).get(url),newer);
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'profile-order-'));
+ try{
+   const file=path.join(tmp,'profiles.jsonl');
+   fs.writeFileSync(file,[rejection,success].map(x=>JSON.stringify(x)).join('\n'));
+   assert.equal(loadProfiles(file).has(url),false);
+   assert.equal(loadProfiles(file,{includeRejected:true}).get(url).error,rejection.error);
+   fs.appendFileSync(file,'\n'+JSON.stringify(newer));
+   assert.equal(loadProfiles(file).get(url).checkedAt,newer.checkedAt);
+ }finally{fs.rmSync(tmp,{recursive:true,force:true})}
+ assert.equal(compareContent(success,{...success,profile:{...success.profile,profile_version:'1'}}),'unknown');
+ assert.equal(compareContent(success,{...success,profile:{...success.profile,rows_exact:false}}),null);
+ assert.equal(compareContent(success,{...success,error:'non-delimited payload: zip/xlsx'}),null);
+ assert.equal(compareContent(newer,success),'same');
