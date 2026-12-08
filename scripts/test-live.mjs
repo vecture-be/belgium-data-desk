@@ -178,6 +178,28 @@ assert.equal(cityEstate.places[0].nis_code,"21004");
   const r=await belgianStatistics(null,{places:["Zottegem"],topic:"income",with_context:false},{assets:modified(a=>a.income.at(-1)[2]=0)});
   assert.ok(r.places[0].income.error);
   assert.match(r.key_facts.join(" "),/income for 2024 is unavailable/);
+  const partial=await belgianStatistics(null,{places:["Zottegem","Gent"],topic:"population",year:2026,with_context:false},{assets:modified(a=>a.pop.pop())});
+  assert.equal(partial.partial_success,true);
+  assert.equal(partial.observation_coverage.requested_observations,2);
+  assert.equal(partial.observation_coverage.available_observations,1);
+  assert.equal(partial.observation_coverage.unavailable_observations,1);
+  assert.equal(partial.observation_errors[0].result_index,0);
+  assert.equal(partial.observation_errors[0].year,2026);
+  assert.ok(partial.places[0].pop.error);
+  assert.equal(partial.places[1].pop.reference_date,"2026-01-01");
+  const mixedMeasure=await belgianStatistics(null,{places:["Zottegem"],year:2026,income_year:2024,with_context:false},{assets:modified(a=>a.pop.pop())});
+  assert.equal(mixedMeasure.partial_success,true);
+  assert.equal(mixedMeasure.places[0].income.income_year,2024);
+  assert.equal(mixedMeasure.observation_coverage.available_observations,1);
+  const none=await belgianStatistics(null,{places:["Zottegem"],topic:"population",year:2026,with_context:false},{assets:modified(a=>a.pop.pop())});
+  assert.match(none.error,/No usable observations/);
+  assert.equal(none.observation_coverage.available_observations,0);
+  const contextMissing={json:async url=>url==="/statbel/totals-v1.json"?null:assets.json(url)};
+  const context=await belgianStatistics(null,{places:["Zottegem"],topic:"population",year:2026},{assets:contextMissing});
+  assert.equal(context.observation_coverage.complete,true);
+  assert.equal(context.observation_coverage.context_observations_unavailable,3);
+  assert.equal(context.places[0].pop.reference_date,"2026-01-01");
+  assert.ok(context.observation_errors.every(e=>e.role==="context"));
 }
 // Exact resident denominators reconcile against the following January's
 // population in every overlapping municipality/year, not merely within 0.2%.
@@ -199,6 +221,11 @@ const estate=await realEstatePrices(null,{places:["Melle","Merelbeke-Melle","440
 assert.equal(estate.places.length,1,"do not count Merelbeke-Melle three times");
 assert.equal(estate.places[0].nis_code,"44088");
 assert.equal(estate.places[0].by_type["detached houses (4+ facades)"].sales,119);
+assert.deepEqual(estate.requested_places.map(p=>[p.requested,p.nis_code,p.result_index,p.deduplicated]),[["Melle","44088",0,false],["Merelbeke-Melle","44088",0,true],["44088","44088",0,true]]);
+assert.equal(estate.requested_places[0].merged_from,"Melle");
+assert.equal(estate.observation_coverage.annual.requested,1);
+assert.equal(estate.observation_coverage.annual.published,1);
+assert.equal(estate.observation_coverage.complete,true);
 const emptyEstate=await realEstatePrices(null,{rank_by:"median_price",within:"Limburg",year:2010,min_sales:1000000},{assets});
 assert.equal(emptyEstate.year,2010);assert.equal(emptyEstate.ranking.length,0);assert.match(emptyEstate.key_facts[0],/2010/);assert.doesNotMatch(JSON.stringify(emptyEstate),/undefined/);
 assert.match((await realEstatePrices(null,{rank_by:"median_price",places:["Gent"],within:"Limburg"},{assets})).error,/not both/);
@@ -229,6 +256,18 @@ assert.equal((await realEstatePrices(null,{places:["Zottegem","41081","ZOTTEGEM"
   assert.equal(suppressed.places[0].by_type.apartments.observation_status,"price not published");
   assert.doesNotMatch(suppressed.key_facts.join(" "),/too few sales/);
   assert.match(suppressed.key_facts.join(" "),/valid-price sample size is not supplied/);
+  assert.equal(suppressed.observation_coverage.complete,false);
+  assert.equal(suppressed.observation_coverage.annual.published,0);
+  assert.equal(suppressed.observation_errors[0].status,"price not published");
+  assert.equal(suppressed.observation_errors[0].reported_sales,20);
+  assert.notEqual(suppressed.partial_success,true);
+  const mixed=await realEstatePrices(null,{places:["Arendonk","Gent","Narnia","Gand"],type:"apartment",year:2024},{assets});
+  assert.equal(mixed.partial_success,true);
+  assert.equal(mixed.observation_coverage.annual.requested,2);
+  assert.equal(mixed.observation_coverage.annual.published,1);
+  assert.equal(mixed.observation_coverage.unknown_place_requests,1);
+  assert.equal(mixed.requested_places[3].result_index,1);
+  assert.equal(mixed.requested_places[3].deduplicated,true);
 }
 { // Missing/duplicate/corrupt periods do not fall back to another year or semester.
   const path="/statbel/immo-m-40000-v1.json",meta=(await assets.json("/statbel/immo-areas-v1.json")).meta,y=meta.years[1],p=meta.latest_half_year;
@@ -245,6 +284,9 @@ assert.equal((await realEstatePrices(null,{places:["Zottegem","41081","ZOTTEGEM"
     const f=out.places[0].by_type.apartments;
     assert.equal(f.year,y);assert.equal(f.observation_status,status);assert.equal(f.median_eur,undefined);
     assert.equal(out.places[0].by_type["houses (all)"].year,y);
+    assert.equal(out.partial_success,true);
+    assert.equal(out.observation_coverage.annual.unavailable,1);
+    assert.equal(out.observation_errors.find(e=>e.period===String(y)&&e.property_type==="apartment").status,status);
   }
   const out=await realEstatePrices(null,{places:["Zottegem"]},{assets:await edited(a=>{a.half.apartment=a.half.apartment.filter(r=>r[0]!==p)})});
   if(Number(p.slice(0,4))>y){

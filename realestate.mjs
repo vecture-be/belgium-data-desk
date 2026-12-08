@@ -112,17 +112,23 @@ export async function realEstatePrices(client,args={},{assets}={}){
       ...(r.left_out?["Left out: "+r.left_out+"."]:[]),...(r.cutoff_ties_not_shown?[r.cutoff_ties_not_shown+" additional municipalities share the last displayed rank; the result limit cuts the tie."]:[])],...r,...(!args.type||args.type==="all"?{type_selection_note:"Ranking uses all houses (excluding apartments); request apartment for a separate apartment ranking."}:{}),definitions:DEF,provenance:prov}),ranking:r.ranking};
   }
   const names=(Array.isArray(args.places)?args.places:args.places?[args.places]:["Belgium"]).slice(0,6);
-  const out=[],facts=[],annualFacts=[],placeErrors=[],seen=new Set();
+  const out=[],facts=[],annualFacts=[],placeErrors=[],requestedPlaces=[],observationErrors=[],seen=new Map();let annualPublished=0,halfPublished=0,annualExpected=0,halfExpected=0;
   for(const n of names){
-    const r=resolvePlace(P,n);if(r.error){out.push({place:String(n),error:r.error});placeErrors.push({requested:String(n),error:r.error,status:"unknown_place"});continue}
-    const identity=r.type+":"+r.key;
-    if(seen.has(identity))continue; // aliases and pre-merger names refer to one statistical unit
-    seen.add(identity);
-    const a=await areaFor(P,assets,r),name=label(P,r);
-    if(!a){const error="no real-estate figures for this place";out.push({place:name,error});placeErrors.push({requested:String(n),place:name,error,status:"observation_unavailable"});continue}
+    const r=resolvePlace(P,n);if(r.error){const e={requested:String(n),error:r.error,status:"unknown_place"};out.push({place:String(n),error:r.error});placeErrors.push(e);requestedPlaces.push({...e,result_index:out.length-1});continue}
+    const identity=r.type+":"+r.key,name=label(P,r),duplicate=seen.has(identity),index=duplicate?seen.get(identity):out.length;
+    const nis=r.type==="country"?"01000":r.key;
+    requestedPlaces.push(clean({requested:String(n),place:name,type:r.type,nis_code:nis,result_index:index,deduplicated:duplicate,merged_from:r.merged_from,merger_date:r.merged_from?"2025-01-01":undefined,note:r.merged_from?"Former municipality; historical figures use the merged 2025 geography.":r.note}));
+    if(duplicate)continue; // aliases and pre-merger names refer to one statistical unit
+    seen.set(identity,index);
+    annualExpected+=types.length;if(halfPeriod)halfExpected+=types.length;
+    const a=await areaFor(P,assets,r);
+    if(!a){const error="no real-estate figures for this place";out.push({place:name,type:r.type,nis_code:nis,error});placeErrors.push({requested:String(n),place:name,error,status:"observation_unavailable"});
+      for(const t of types){observationErrors.push({result_index:index,place:name,property_type:t,period:String(referenceYear),status:"source observation unavailable"});if(halfPeriod)observationErrors.push({result_index:index,place:name,property_type:t,period:halfPeriod,status:"source observation unavailable"})}continue}
     const by=Object.fromEntries(types.map(t=>[t,figures(a,t,referenceYear)]));
     const half=halfPeriod?Object.fromEntries(types.map(t=>[t,latestHalf(a,t,halfPeriod)])):null;
-    out.push(clean({place:name,type:r.type,...(r.type==="municipality"?{nis_code:r.key}:{}),...(r.note?{note:r.note}:{}),...(r.merged_from?{merged_from:r.merged_from}:{}),
+    for(const [t,f] of Object.entries(by)){if(f.observation_status==="published")annualPublished++;else observationErrors.push(clean({result_index:index,place:name,property_type:t,period:String(referenceYear),status:f.observation_status,reported_sales:f.sales}))}
+    for(const [t,f] of Object.entries(half||{})){if(f.observation_status==="published")halfPublished++;else observationErrors.push(clean({result_index:index,place:name,property_type:t,period:halfPeriod,status:f.observation_status,reported_sales:f.sales}))}
+    out.push(clean({place:name,type:r.type,nis_code:nis,...(r.note?{note:r.note}:{}),...(r.merged_from?{merged_from:r.merged_from}:{}),
       by_type:Object.fromEntries(Object.entries(by).map(([t,f])=>[TYPE_LABEL[t],f])),
       ...(half?{latest_half_year:Object.fromEntries(Object.entries(half).map(([t,h])=>[TYPE_LABEL[t],h]))}:{})}));
     const priced=Object.entries(by).filter(([,f])=>f.median_eur!=null),unpriced=Object.entries(by).filter(([,f])=>f.median_eur==null);
@@ -136,11 +142,13 @@ export async function realEstatePrices(client,args={},{assets}={}){
     const smallChange=priced.filter(([,f])=>f.change_small_sample).map(([t])=>TYPE_LABEL[t]);
     if(smallChange.length)facts.push(name+": the five-year change for "+smallChange.join(" and ")+" compares at least one small reported transaction count.");
   }
-  if(!annualFacts.length&&!facts.length)return{error:out.map(o=>o.error).filter(Boolean).join(" ")||"No figures found."};
+  const coverage={annual:{reference_year:referenceYear,requested:annualExpected,published:annualPublished,unavailable:annualExpected-annualPublished},...(halfPeriod?{half_year:{reference_period:halfPeriod,requested:halfExpected,published:halfPublished,unavailable:halfExpected-halfPublished}}:{}),unknown_place_requests:placeErrors.filter(e=>e.status==="unknown_place").length,complete:annualPublished===annualExpected&&halfPublished===halfExpected&&!placeErrors.length};
+  if(!annualFacts.length&&!facts.length)return{error:out.map(o=>o.error).filter(Boolean).join(" ")||"No figures found.",requested_places:requestedPlaces,observation_coverage:coverage,observation_errors:observationErrors,place_errors:placeErrors};
   const caveat="The middle half of transactions with valid prices lies between the published quartiles. Counts include transactions without valid prices. Prices cover resale, exclude new construction and additional fees, and reflect the mix of homes sold.";
-  const ordered=[...(placeErrors.length?["Some requested places could not be answered; see place_errors."]:[]),...annualFacts,...facts];
+  const duplicates=requestedPlaces.filter(p=>p.deduplicated);
+  const ordered=[...(placeErrors.length?["Some requested places could not be answered; see place_errors."]:[]),...annualFacts,...facts,...(duplicates.length?["Some requested names identify the same geography and were deduplicated; see requested_places for the mapping."]:[])];
   const keyFacts=[...ordered.slice(0,9),caveat];
-  return clean({key_facts:keyFacts,...(ordered.length>9?{additional_facts:ordered.slice(9),summary_note:"Additional summary facts are listed separately; all detailed observations remain in places."}:{}),reference_year:referenceYear,places:out,...(placeErrors.length?{partial_success:true,place_errors:placeErrors}:{}),definitions:DEF,boundaries:meta.boundaries,provenance:prov});
+  return clean({key_facts:keyFacts,...(ordered.length>9?{additional_facts:ordered.slice(9),summary_note:"Additional summary facts are listed separately; all detailed observations remain in places."}:{}),reference_year:referenceYear,places:out,requested_places:requestedPlaces,observation_coverage:coverage,...(observationErrors.length?{observation_errors:observationErrors}:{}),...((annualPublished||halfPublished)&&!coverage.complete?{partial_success:true}:{}),...(placeErrors.length?{place_errors:placeErrors}:{}),definitions:DEF,boundaries:meta.boundaries,provenance:prov});
 }
 const DEF={median_eur:"The median among transactions with valid prices: at least half are at or below it and at least half at or above it.",
   p25_eur:"First quartile of valid sale prices.",p75_eur:"Third quartile of valid sale prices.",

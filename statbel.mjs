@@ -480,9 +480,21 @@ export async function belgianStatistics(client,args,{assets}={}){
   if(a.with_context!==false&&list.length===1&&list[0].type==="municipality"){const p=P.data.places[list[0].key];if(p.prov&&p.prov!==p.region)list.push({type:"province",key:p.prov});list.push({type:"region",key:p.region},{type:"country",key:"BE"})}
   const py=year??P.data.meta.population.years[1],iy=incomeYear??P.data.meta.income.years[1];
   const figs=await Promise.all(list.map(r=>placeFigures(P,assets,r,py,iy)));
-  // a year outside the tables is an error, not a silently different year
-  const yearErr=figs.map(f=>(topic!=="income"&&year!==undefined&&f.pop?.error)||(topic!=="population"&&incomeYear!==undefined&&f.income?.error)).find(Boolean);
-  if(yearErr)return{error:"That year is not in the tables: "+yearErr+"."};
+  // Coverage is per requested geography and measure. A missing row (or
+  // missing context shard) cannot invalidate a different verified observation.
+  const measures=[...(topic!=="income"?[{key:"pop",measure:"population",year:py}]:[]),...(topic!=="population"?[{key:"income",measure:"fiscal_income",year:iy}]:[])];
+  const observationErrors=[];let requestedAvailable=0;
+  for(let i=0;i<figs.length;i++)for(const m of measures){
+    const f=figs[i],role=i<resolved.length?"requested":"context";
+    const value=f[m.key],error=f.error||value?.error||(!value?"no figures for the requested measure":null);
+    if(error)observationErrors.push({result_index:i,place:f.place,role,measure:m.measure,year:m.year,status:"observation_unavailable",error});
+    else if(role==="requested")requestedAvailable++;
+  }
+  const requestedErrors=observationErrors.filter(e=>e.role==="requested");
+  const coverage={requested_observations:resolved.length*measures.length,available_observations:requestedAvailable,unavailable_observations:requestedErrors.length,unknown_place_requests:placeErrors.length,context_observations_unavailable:observationErrors.length-requestedErrors.length,complete:!requestedErrors.length&&!placeErrors.length};
+  // Preserve the existing explicit-period error when no requested measure
+  // can be answered. Do not silently substitute another year or context.
+  if(!requestedAvailable&&(year!==undefined||incomeYear!==undefined))return{error:"No usable observations for the requested reference year(s). "+requestedErrors.map(e=>e.place+" ("+e.measure+"): "+e.error).join("; "),requested_places:requestedPlaces,observation_errors:observationErrors,observation_coverage:coverage};
   const show=(f,i)=>clean({...f,role:i<resolved.length?"requested":"context",pop:topic==="income"?undefined:f.pop,income:topic==="population"?undefined:f.income});
   const facts=figs.slice(0,resolved.length).map(f=>{
     const s=[];
@@ -497,7 +509,8 @@ export async function belgianStatistics(client,args,{assets}={}){
   if(duplicates.length)facts.push("Some requested places resolve to the same geography and are shown only once: "+duplicates.map(r=>r.requested+" → "+r.place).join("; ")+".");
   if(requestedPlaces.some(r=>r.merged_from))facts.push("Former municipalities are reported on the harmonized 2025 boundaries; the separate historical constituent figures are not returned by this view.");
   if(figs.length>resolved.length){const ctx=figs.slice(resolved.length).map(f=>(f.place||"Context area").split(" / ")[0]+" "+(topic==="income"?(f.income?.average_net_taxable_income_per_inhabitant_eur!=null?f.income.average_net_taxable_income_per_inhabitant_eur.toLocaleString("en")+" €":"unavailable"):(f.pop?.share_65_plus_pct!=null?f.pop.share_65_plus_pct+" % 65+":"unavailable")));facts.push("Context: "+ctx.join("; ")+".")}
-  return clean({key_facts:facts.filter(Boolean),topic,population_reference_year:topic==="income"?null:py,income_reference_year:topic==="population"?null:iy,places:figs.map(show),requested_places:requestedPlaces,...(placeErrors.length?{partial_success:true,place_errors:placeErrors}:{}),
+  const allFacts=facts.filter(Boolean);
+  return clean({key_facts:allFacts.slice(0,10),...(allFacts.length>10?{additional_facts:allFacts.slice(10)}:{}),topic,population_reference_year:topic==="income"?null:py,income_reference_year:topic==="population"?null:iy,places:figs.map(show),requested_places:requestedPlaces,observation_coverage:coverage,...(observationErrors.length?{observation_errors:observationErrors}:{}),...(requestedAvailable&&(placeErrors.length||requestedErrors.length)?{partial_success:true}:{}),...(placeErrors.length?{place_errors:placeErrors}:{}),
     definitions:clean({population:topic==="income"?null:DEF.population,income:topic==="population"?null:DEF.income}),
     boundaries:P.data.meta.boundaries,
     provenance:snapshotProvenance(topic==="population"?["population"]:topic==="income"?["income"]:["population","income"],P.data.meta,py,iy)});
