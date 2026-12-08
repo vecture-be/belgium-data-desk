@@ -1459,6 +1459,15 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(unit.freshness.latest_date_in_rows_read,"2026-02-28","invalid calendar dates must not count as freshness evidence");
   const validityCsv="aa_id;datefin_1;reporting_date\n1;2026-11-30;2025-01-31\n2;2031-06-30;2025-02-28\n";
   const validPreview=async csv=>(await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(csv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
+  const idsPreview=await validPreview("OP Uniek Nr Id;LNO Uniek Nr;PAP Id;PC Postcode;Vestiging Uniek nr.;amount;Datum vandaag\n2000000045;0123456749;001;0900;2000000045;12.5;2026/12/07 04:14:17\n");
+  assert.deepEqual(idsPreview.columns.slice(0,5).map(c=>c.type),Array(5).fill("string"));
+  assert.equal(idsPreview.columns[3].semantic_kind,"postal_code");
+  assert.equal(idsPreview.rows[0]["LNO Uniek Nr"],"0123456749");
+  assert.equal(idsPreview.columns[5].type,"number");
+  assert.match(idsPreview.units,/amount/);
+  assert.doesNotMatch(idsPreview.units,/Postcode/);
+  assert.equal(idsPreview.extraction_date_evidence.columns[0].to,"2026-12-07");
+  assert.equal(idsPreview.freshness.date_role,"extraction_timestamp");
   const vp=await validPreview(validityCsv);
   assert.equal(vp.freshness.column,"reporting_date");assert.equal(vp.freshness.latest_date_in_rows_read,"2025-02-28");
   assert.equal(vp.rows[1].datefin_1,"2031-06-30","validity dates remain visible as raw values");
