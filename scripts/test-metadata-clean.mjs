@@ -126,7 +126,7 @@ import { columnTokens } from "./build-mcp-index.mjs";
 import { inferPublishers as infer } from "./national-dcat.mjs";
 import os from "node:os";import fsx from "node:fs";import pathx from "node:path";
 {const f=pathx.join(fsx.mkdtempSync(pathx.join(os.tmpdir(),"cols-")),"probe.jsonl");
- fsx.writeFileSync(f,JSON.stringify({url:"https://p.example/a.csv",profile:{profile_version:"2",rows:5,columns:[{name:"code_postal",type:"postcode"},{name:"nb",type:"integer"}]}})+"\n");
+ fsx.writeFileSync(f,JSON.stringify({url:"https://p.example/a.csv",checkedAt:"2026-12-08T00:00:00Z",profile:{profile_version:"2",rows:5,columns:[{name:"code_postal",type:"postcode"},{name:"nb",type:"integer"}]}})+"\n");
  const cols=loadColumns([f]),it={distributions:[{url:"https://p.example/a.csv",format:"CSV"}]},declared={fields:[{name:"x"}],distributions:[{url:"https://p.example/a.csv"}]};
  annotate([it,declared],new Map(),cols);
  assert.deepEqual(it.fields.map(c=>c.name),["code_postal","nb"]);assert.equal(it.schemaOrigin,"observed-file-header");
