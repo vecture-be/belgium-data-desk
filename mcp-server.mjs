@@ -347,7 +347,11 @@ export async function searchDatasets(reader,args){
   const vmmReport=annualReportIntent&&/\b(?:vmm|vlaamse milieumaatschappij)\b/.test(foldedIntent);
   const explicitConjunction=/\s+AND\s+/.test(q);
   const reportQuery=vmmReport?foldedIntent.replace(/\bvlaamse milieumaatschappij\b/g,"vmm"):intentQuery;
-  if(vmmReport)tokens=tokenize(reportQuery,{cap:MAX_QUERY_TOKENS});
+  if(vmmReport){
+    const years=[...new Set((reportQuery.match(/\b(?:19|20)\d{2}\b/g)||[]).map(Number))];
+    if(years.length===1){if(explicitYear&&years[0]!==explicitYear)return{error:"Report reference year in the query conflicts with covers_year."};year=years[0]}
+    tokens=tokenize(reportQuery,{cap:MAX_QUERY_TOKENS});
+  }
   if(explicitConjunction&&tokenize(intentQuery,{cap:200}).length>MAX_QUERY_TOKENS)return{query:q,scope,match_status:"query_not_fully_ranked",results:[],reviewed_query_note:"An explicit AND query exceeds the bounded search term budget. Search each subject separately; no joined coverage is established.",note:TRUST_NOTE};
   const unsupportedIncomeMeasure=/\b(?:median|mediane|mediaan|medianeinkommen|disposable|beschikbaar|beschikbare|disponible|gross|bruto|brut|salary|salaries|salaire|salaires|wage|wages|loon|lonen)\b/.test(foldedIntent)&&/\b(?:income|incomes|inkomen|inkomens|revenu|revenus|salary|salaries|salaire|salaires|wage|wages|loon|lonen)\b/.test(foldedIntent);
   const fiscalMatch=dataScope&&rawQuery.length<=200&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="economy")&&!unsupportedIncomeMeasure?
@@ -544,7 +548,8 @@ export async function searchDatasets(reader,args){
   const groups=tokens.map(t=>isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
   const photovoltaicConcepts=tokens.map((t,i)=>isPhotovoltaicTerm(t)?i:-1).filter(i=>i>=0);
   const pvQualifierConcepts=photovoltaicConcepts.length?tokens.map((t,i)=>/^(?:recycling|recyclage|waste|afval|dechets|subsidy|subsidies|subsidie|subsides|premie|premies|prime|primes|financing|financement|financiering|cost|costs|kosten|price|prices|prix|tariff|tariffs|tarif|tarifs|tarieven)$/.test(t)?i:-1).filter(i=>i>=0):[];
-  const requiredSubjectConcepts=[...photovoltaicConcepts,...pvQualifierConcepts];
+  const incomeQualifierConcepts=unsupportedIncomeMeasure?tokens.map((t,i)=>/^(?:median|mediane|mediaan|disposable|beschikbaar|beschikbare|disponible|gross|bruto|brut|salary|salaries|salaire|salaires|wage|wages|loon|lonen)$/.test(t)?i:-1).filter(i=>i>=0):[];
+  const requiredSubjectConcepts=[...photovoltaicConcepts,...pvQualifierConcepts,...incomeQualifierConcepts];
   const shards=new Map();
   const postingsOf=words=>Promise.all(words.map(w=>postings(reader,w,shards)));
   // Per concept: records containing the user's own word, and records that only contain a translation or related word.
@@ -576,7 +581,7 @@ export async function searchDatasets(reader,args){
   // Candidates: most concepts covered, then highest weighted match, then catalogue rank (a smaller index is a better-evidenced record).
   // Period and language filters apply to every candidate (one small facet file), not just to the few documents read below.
 
-  const candidates=[...counts].filter(([idx])=>passes(idx)&&(!explicitConjunction||covered.get(idx)===tokens.length)&&requiredSubjectConcepts.every(i=>own[i].has(idx)||related[i].has(idx))).sort((x,y)=>covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
+  const candidates=[...counts].filter(([idx])=>passes(idx)&&(!(explicitConjunction||vmmReport)||covered.get(idx)===tokens.length)&&requiredSubjectConcepts.every(i=>own[i].has(idx)||related[i].has(idx))).sort((x,y)=>covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
   const docChunks=new Map(),scored=[];let skipped=0;
   const docAt=async idx=>{
     const chunk=Math.floor(idx/DOC_CHUNK);
@@ -590,12 +595,13 @@ export async function searchDatasets(reader,args){
   // National production/forecast series are a different measure and grain
   // from registered local installation stock. Do not rank them as fallback
   // sources for this narrowly reviewed local intent.
-  const keep=d=>d&&filterReasons(d).length===0&&(!vmmReport||(d.k==="publication"&&/^(?:vlaamse milieumaatschappij|vmm)(?:\b|$)/.test(norm(d.p))))&&!(localPvAuthority&&/^Elia\b/i.test(d.p)&&/forecast|estimation|voorspell|prevision/i.test(d.t))&&!(walloonPvAuthority&&/^Fluvius\b/i.test(d.p));
+  const keep=d=>d&&filterReasons(d).length===0&&!(unsupportedIncomeMeasure&&d.id==="curated:statbel-fiscal-income-municipality")&&(!vmmReport||(d.k==="publication"&&/^(?:vlaamse milieumaatschappij|vmm)(?:\b|$)/.test(norm(d.p))))&&!(localPvAuthority&&/^Elia\b/i.test(d.p)&&/forecast|estimation|voorspell|prevision/i.test(d.t))&&!(walloonPvAuthority&&/^Fluvius\b/i.test(d.p));
   const pinned=[],excluded=[];
   if(authority)for(const id of authority.ids){
     const idx=manifest.pins?.[id];if(idx===undefined)continue;
     const d=await docAt(idx);if(!d)continue;
     const reasons=filterReasons(d);
+    if(unsupportedIncomeMeasure&&d.id==="curated:statbel-fiscal-income-municipality")reasons.push("reviewed fiscal series does not supply requested measure");
     if(!reasons.length)pinned.push(d);else excluded.push({id:d.id,title:d.t,reasons});
   }
   // "dienstregeling De Lijn": the pinned source the user names (in its title or publisher) goes first.
@@ -627,7 +633,7 @@ export async function searchDatasets(reader,args){
   // A strong title hit or rare word cannot outrank a complete lexical match
   // by omitting another requested concept. Reviewed pins remain a separate tier.
   scored.sort((x,y)=>Number(y.exactTitle)-Number(x.exactTitle)||
-    (y.partial?.length??tokens.length)-(x.partial?.length??tokens.length)||y.score-x.score);
+    (y.partial?.length??tokens.length)-(x.partial?.length??tokens.length)||(vmmReport?(y.d.y?.[1]||0)-(x.d.y?.[1]||0):0)||y.score-x.score);
   // A complete, normalized title is stronger evidence of the user's target than
   // a broad authority rule. Avoid substituting a generic source for a named
   // dataset (e.g. "Child poverty (i02)" must not become childcare capacity).
@@ -644,8 +650,15 @@ export async function searchDatasets(reader,args){
     const multipleYears=(foldedIntent.match(/\b(?:18|19|20)\d{2}\b/g)||[]).length>1;
     const unsupportedDay=/\b\d{1,2}\s+(?:january|januari|janvier|february|februari|fevrier|march|maart|mars|april|avril|may|mei|mai|june|juni|juin|july|juli|juillet|august|augustus|aout|september|septembre|october|oktober|octobre|november|novembre|december|decembre)\b/.test(p);
     const extraQualifier=/\b(?:excluding|without|including|except|zonder|met uitzondering|exclusief|sauf|hors|sans|age|aged|children|kinderen|enfants)\b/.test(p);
-    return {query:q,scope,candidates_considered:counts.size,match_status:"no_results",[failedFact.field]:{...failedFact.evidence,...failedFact.selection},
+    const unsupportedSelection=multipleYears||unsupportedDay||extraQualifier;
+    return {query:q,scope,candidates_considered:counts.size,match_status:"no_results",[failedFact.field]:unsupportedSelection?{status:"selection_not_supported",requested_query:q}:{...failedFact.evidence,...failedFact.selection},
       reviewed_query_note:multipleYears?"This query contains multiple reference years; select one year per exact observation.":unsupportedDay?"The population snapshot is on 1 January; this reference day is not supported.":extraQualifier?"The requested extra population/measure qualifier is not established by this exact snapshot lookup.":"The requested geography or snapshot could not be established. No unrelated catalogue record is substituted.",results:[],note:TRUST_NOTE};
+  }
+  if(!exactRecord&&!exactPinned&&!explicitConjunction&&dataScope&&rawQuery.length<=200&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="population")){
+    const latestPlace=/^\s*(?:population|bevolking|inwoners|habitants|inhabitants|residents)\s+(?:of|in|van|de|du|des)\s+([^,!?]+?)\s*[?.!]*\s*$/i.exec(populationQuery)?.[1];
+    if(latestPlace&&!/\b(?:by|per|par|naar|age|density|grid|sector|dataset|projection|forecast|statistical|excluding|including|without|zonder|sauf|hors)\b/i.test(latestPlace)&&tokenize(latestPlace).length<=3&&!await reviewedSearchPlace(reader,latestPlace))return{query:q,scope,match_status:"no_results",population_observation:{status:"place_not_established",requested_place:latestPlace},reviewed_query_note:"The requested geography could not be established in the reviewed Belgian place registry. No unrelated catalogue record is substituted.",results:[],note:TRUST_NOTE};
+    const qualified=/^\s*(?:population|bevolking|inwoners|habitants|inhabitants|residents)\b.*\b(?:excluding|without|including|except|zonder|exclusief|sauf|hors|sans)\b/i.test(populationQuery);
+    if(qualified&&/\b(?:19|20)\d{2}\b/.test(populationQuery)&&!/\b(?:by|per|par|naar)\b/.test(populationQuery))return{query:q,scope,match_status:"no_results",population_observation:{status:"selection_not_supported",requested_query:q},reviewed_query_note:"The requested subset has not been verified by the total-population snapshot lookup. Specify the exact age band, category or dataset needed; the total is not a substitute.",results:[],note:TRUST_NOTE};
   }
   if(exactRecord&&!exactPinned&&!vatIntent){pinned.length=0;excluded.length=0}
   const results=[...pinned.map(d=>({...summary(d,year),...(authority.sourceRole?{source_role:authority.sourceRole,match_basis:"authoritative_component"}:{authoritative_source:true,match_basis:"authoritative_curated"})})),...collapseCollections(scored,year)].slice(0,limit);
