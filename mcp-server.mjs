@@ -832,6 +832,13 @@ async function loadRecord(reader,rawId){
 }
 // Files preview_dataset can read: CSV/TSV distributions that the harvest put in the catalogue relay index.
 const previewable=x=>(x.files||[]).filter(f=>f.r&&!f.fm&&!f.fu&&(!f.a||["download","declared_download"].includes(f.a)));
+// A profile belongs to a URL, not to the dataset's other language editions.
+// Keep the default preview and analysis on the same inspected distribution.
+function chooseDistribution(x,card,files){
+  const profiled=card?.validation?.status!=="historical_unvalidated"&&card?.file?.url;
+  return files.find(f=>f.u===profiled)||files.find(f=>f.u===x.cf)||files[0];
+}
+const ANALYSIS_RELAY_LIMIT=8*1024*1024;
 // EU frequency vocabulary (publications.europa.eu/resource/authority/frequency) as words. A publisher that points at an unresolved
 // RDF blank node leaves an opaque id in the harvest: that is not a cycle, so it is reported as not stated.
 const CYCLE_WORDS={"1MIN":"every minute","5MIN":"every five minutes","10MIN":"every ten minutes","15MIN":"every fifteen minutes","30MIN":"every thirty minutes",
@@ -850,30 +857,40 @@ export function updateCycle(code){
 
 /** How to analyse the whole file: preview and card read only its start. Download links (the publisher's, and the relay for sandboxes
  *  that allow few domains), the in-browser SQL page, and the exact domains a network allowlist needs. */
-function analysisFor(x,origin,id,dialect=null,card=null,structured=null){
+function analysisFor(x,origin,id,dialect=null,card=null,structured=null,selected=null){
   const files=x.files||[],downloads=files.filter(y=>!y.fm&&!y.fu&&(["download","declared_download"].includes(y.a)||(!y.a&&y.r)));
   // Do not call an access page or API documentation a whole-file download.
-  const f=downloads.find(y=>y.r)||downloads.find(y=>/csv|tsv/i.test(y.f||""))||downloads[0];
+  const f=selected||chooseDistribution(x,card,downloads.filter(y=>y.r))||chooseDistribution(x,card,downloads.filter(y=>/csv|tsv/i.test(y.f||"")))||chooseDistribution(x,card,downloads);
   if(!f)return files.length?{access_note:"No direct whole-file download has been identified. Open the publisher's access page or service, and follow its terms; an API or registration page is not the data file.",access_links:files.map(y=>({url:y.u,kind:y.a||"unknown",...(y.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:y.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(y.ac?{conditions:y.ac}:{})}))}:null;
-  const relayFile=downloads.find(y=>y.r),host=u=>{try{return new URL(u).hostname}catch{return null}};
-  const relayUrl=relayFile?origin+"/api/dataset-file/"+relayFile.r:null;
+  const host=u=>{try{return new URL(u).hostname}catch{return null}};
+  const observedSize=card?.file?.url===f.u?card.file.total_bytes:null;
+  // A bounded read may prove a lower bound above the cap even without a total.
+  // Never infer that a newer edition fits from a small historical sample.
+  const knownSizes=[f.s,observedSize,card?.file?.url===f.u?card.file.bytes_read:null,dialect?.totalBytes].filter(n=>Number.isFinite(Number(n))&&Number(n)>0).map(Number);
+  const oversized=knownSizes.some(n=>n>ANALYSIS_RELAY_LIMIT);
+  const relayUrl=f.r&&!oversized?origin+"/api/dataset-file/"+f.r:null;
   const hosts=[...new Set([host(f.u),relayUrl&&host(origin)].filter(Boolean))];
-  const src=relayUrl||f.u,delim=dialect?.delimiter,dec=dialect?.decimal==="comma";
-  const delimited=/csv|tsv/i.test(relayFile?.f||f.f);
+  const src=f.u,delim=dialect?.delimiter,dec=dialect?.decimal==="comma";
+  const delimited=/csv|tsv/i.test(f.f);
+  const knownNonUtf8=!!dialect?.encoding&&!/^utf-8$/i.test(dialect.encoding);
+  const browserRoute=delimited&&!oversized&&downloads.length===1;
+  const selection=card?.file?.url===f.u&&card.validation?.status!=="historical_unvalidated"?"profiled_distribution":x.cf===f.u?"inspected_header":"catalogue_order";
   const localFormat=String(f.f||"").toUpperCase();
   const profileNote=card?.file?.url===f.u?(card.validation?.status==="historical_unvalidated"?LEGACY_NOTE+" ":card.file.rows_exact?"The recorded dataset card read the whole file at its profiling date; its row count is exact for that version. ":"The recorded dataset card covers a bounded sample of this distribution. "):"No whole-file profile is available for this distribution. ";
   const previewNote=previewable(x).length?"preview_dataset reads a bounded portion, and whole_file_read indicates whether that read was complete. ":"preview_dataset is not available for this record. ";
-  const localNote=delimited?"Download the file for fresh whole-file analysis, or try web_sql if the file can be read in the browser (source access and size limits apply).":/XLSX|XLS|ODS/.test(localFormat)?"Download the workbook, identify the correct sheet and inspect its structure before analysing locally. The browser CSV/TSV SQL lab cannot read this workbook directly.":/ZIP/.test(localFormat)?"Download the archive, inspect its members and choose the correct data file before analysis. The browser CSV/TSV SQL lab cannot query this archive directly.":"Download the file and use a format-appropriate local reader; direct browser CSV/TSV SQL analysis is not available for this distribution.";
+  const localNote=delimited?(oversized?"Download directly from the publisher and analyse locally; the file exceeds the 8 MiB relay limit.":browserRoute?"Download the file for fresh whole-file analysis, or try web_sql if the file can be read in the browser (source access and size limits apply).":"Download the selected distribution directly for fresh whole-file analysis; the dataset-level browser link does not guarantee this edition."):/XLSX|XLS|ODS/.test(localFormat)?"Download the workbook, identify the correct sheet and inspect its structure before analysing locally. The browser CSV/TSV SQL lab cannot read this workbook directly.":/ZIP/.test(localFormat)?"Download the archive, inspect its members and choose the correct data file before analysis. The browser CSV/TSV SQL lab cannot query this archive directly.":"Download the file and use a format-appropriate local reader; direct browser CSV/TSV SQL analysis is not available for this distribution.";
   return{whole_file:profileNote+previewNote+localNote,
     ...(structured?{reviewed_query:{tool:structured.tool,snapshot_version:structured.snapshot_version,note:"For supported measures and periods, use the reviewed query; it answers from a verified snapshot, not the current publisher file."}}:{}),
-    download:f.u,download_kind:f.a||"declared_download",...(relayUrl?{download_via_relay:relayUrl,relay_note:"The same file through "+host(origin)+" (CSV/TSV up to 8 MiB), for sandboxes that cannot reach the publisher's server."}:{}),
-    ...(delimited?{web_sql:origin+"/?dataset="+encodeURIComponent(id)}:{}),
+    download:f.u,download_kind:f.a||"declared_download",
+    selection_basis:selection,...(oversized?{relay_note:"Withheld: known file size exceeds the 8 MiB relay limit. Use the original publisher distribution."}:relayUrl?{download_via_relay:relayUrl,relay_note:"Optional relay for the same file through "+host(origin)+"; only works for CSV/TSV up to 8 MiB, and the current file size may not be verified."}:{}),
+    ...(browserRoute?{web_sql:origin+"/?dataset="+encodeURIComponent(id)}:{}),
     hosts_to_allow:hosts,sandbox_note:"In a sandbox with a network allowlist the download fails unless "+(hosts.length>1?"one of these domains is":"this domain is")+" allowed: "+hosts.join(", ")+". Say so to the user rather than reporting the file as broken.",
-    ...(delimited?(()=>{
-      const rel="read_csv('"+src+"'"+(delim?", delim='"+(delim==="\t"?"\\t":delim)+"'":"")+(dec?", decimal_separator=','":"")+", header=true)";
+    ...(delimited&&knownNonUtf8?{duckdb_note:"The live preview detected "+dialect.encoding+". Download the selected file and transcode to UTF-8 before running CSV SQL, or use a reader with explicitly verified support for that encoding."}:{}),
+    ...(delimited&&!knownNonUtf8?(()=>{
+      const rel="read_csv('"+src.replace(/'/g,"''")+"'"+(delim?", delim='"+(delim==="\t"?"\\t":delim)+"'":"")+(dec?", decimal_separator=','":"")+", header=true)";
       // the card's repairs as a query: -999-style codes become NULL, coordinates written wrongly get lat_wgs84/lon_wgs84
       const clean=card?.repairs&&card.file?.url===f.u?repairSelectSql(card,rel):null;
-      return{duckdb:"SELECT COUNT(*) FROM "+rel+";",...(clean?{duckdb_repaired:clean+";",duckdb_repaired_note:"The same file with the repairs listed under card.repairs applied; the published columns stay as they are and coordinate_repair says per row what was done."}:{})};
+      return{duckdb:"SELECT COUNT(*) FROM "+rel.replace(/\)$/,", all_varchar=true)")+";",duckdb_note:"Uses the original publisher URL, not the size-limited relay. Requires network access; if encoding or delimiter is unknown, verify it with preview_dataset before running. all_varchar preserves identifier text.",...(clean?{duckdb_repaired:clean+";",duckdb_repaired_note:"The same file with the repairs listed under card.repairs applied; the published columns stay as they are and coordinate_repair says per row what was done."}:{})};
     })():{})};
 }
 
@@ -884,7 +901,10 @@ export async function getDataset(reader,args){
   const card=candidateCard&&(x.files||[]).some(f=>!f.fm&&!f.fu&&f.u===candidateCard.file?.url)?candidateCard:null;
   const structured=rec.quarantine?null:(d.id===VAT_ID?await vatEvidence(reader,d.id):d.id===BANKRUPTCY_ID?await bankruptcyEvidence(reader,d.id):await structuredEvidence(reader,d.id));
   const analysis=analysisFor(x,reader.origin,d.id,null,card,structured);
-  const canPreview=previewable(x).length>0,cols=(x.cols?.length?x.cols:(card?.columns||[]).map(c=>c.name).filter(Boolean)).filter(c=>!binaryHeader(c));
+  const canPreview=previewable(x).length>0;
+  const mismatchedHeader=x.cm===1&&x.cf&&analysis?.download&&x.cf!==analysis.download;
+  const useCardHeader=!!card?.file&&(!x.cols?.length||mismatchedHeader)&&card.file.url===analysis?.download;
+  const cols=(useCardHeader?(card?.columns||[]).map(c=>c.name).filter(Boolean):mismatchedHeader?[]:x.cols||[]).filter(c=>!binaryHeader(c));
   // Say why a field is empty, so an empty value is not read as "no columns" or "link broken".
   const fieldNotes={
     updated:"Date the publisher last changed the catalogue record, not necessarily when the data was refreshed; files are often replaced without touching the record."+(canPreview?" preview_dataset compares it with dates in the file.":""),
@@ -923,7 +943,7 @@ export async function getDataset(reader,args){
     ...(rec.quarantine?{data_quality_warning:rec.quarantine}:{web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)}),
     link_check:x.pr?{checked_on:x.pr.at,files_checked:x.pr.n,files_ok:x.pr.ok,format_mismatches:x.pr.mm,...(Number.isInteger(x.pr.matched)?{format_matches:x.pr.matched,format_not_checked:x.pr.uncheckedFormat,oldest_checked_on:x.pr.oldest||null}:{}),note:"Historical aggregate of conclusive link probes; checked_on is the newest probe date, not the date of every distribution. A reachable link does not establish matching format or whole-file content."}:null,field_notes:fieldNotes,
     distribution_evidence:{listed_count:(x.files||[]).length,declared_https_count:x.distribution_count??(x.files||[]).length,omitted_count:Math.max(0,(x.distribution_count??(x.files||[]).length)-(x.files||[]).length),note:"Per-file checks describe dated URL-specific observations when available; missing evidence means unknown, not failed. A matched signature does not establish an inspected workbook, schema, licence or observation."},
-    ...(cols.length?{column_evidence:{basis:x.cm===2?"hand_reviewed_conceptual_schema":x.cm===1?"observed_file_header":x.cols?.length?"catalogue_declared":"profiled_file_header",...(x.cf?{distribution:x.cf}:!x.cols?.length&&card?.file?.url?{distribution:card.file.url}:{}),note:"Column information is not proof of current distribution contents."}}:{}),
+    ...(cols.length?{column_evidence:{basis:useCardHeader?"profiled_file_header":x.cm===2?"hand_reviewed_conceptual_schema":x.cm===1?"observed_file_header":x.cols?.length?"catalogue_declared":"profiled_file_header",...(useCardHeader?{distribution:card.file.url}:x.cf?{distribution:x.cf}:{}),note:"Column information is not proof of current distribution contents."}}:{}),
     // LDES endpoints: "stream" = answered with LDES/TREE vocabulary when checked; not a statement about history completeness
     ...(x.sc?{stream_check:x.sc.map(s=>({endpoint:s.url,checked_on:s.at,result:s.result,...(s.status?{http_status:s.status}:{}),...(s.error?{error:s.error}:{})}))}:{}),
     files:(x.files||[]).map(f=>({format:f.f,url:f.u,size_bytes:f.s||null,access_kind:f.a||"unknown",...(f.check?{check_evidence:f.check}:{}),...(f.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:f.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(f.ac?{access_conditions:f.ac}:{})})),...(card?{card}:{}),
@@ -966,10 +986,11 @@ export async function previewDataset(reader,args,previewFile){
   if(!files.length&&structuredHint(d.id))return{...base,error:d.id===VAT_ID?"No CSV/TSV preview is available. Use vat_enterprise_statistics for reviewed 2025 regional NACE-BEL 2025 counts; get_dataset describes the snapshot coverage.":d.id===BANKRUPTCY_ID?"No CSV/TSV preview is available. Use bankruptcy_statistics for reviewed monthly counts by geography and NACE section. Use get_dataset for source coverage.":"No CSV/TSV preview is available. Use query_structured_dataset for reviewed historical transaction counts; choose xlsx, zip or compare explicitly. Use get_dataset for the source coverage.",related_tool:structuredHint(d.id)};
   if(!files.length)return{...base,error:"No previewable CSV/TSV file for this dataset (formats listed: "+((d.f||[]).join(", ")||"none")+"). Open the landing page or the web app link to inspect it.",web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)};
   if(!previewFile)return{...base,error:"File preview is not available on this server."};
-  const file=files[0];
-  // Analysis must describe the distribution actually selected for preview, not a sibling download.
   const card=await cardFor(reader,d.id).catch(()=>null);
-  const previewAnalysis=dialect=>analysisFor({...x,files:[file]},reader.origin,d.id,dialect,card);
+  const file=chooseDistribution(x,card,files);
+  // Keep the original file list so a dataset-level browser link is not
+  // advertised as a distribution-specific SQL route.
+  const previewAnalysis=dialect=>analysisFor(x,reader.origin,d.id,{...dialect,encoding,totalBytes:got.totalBytes},card,null,file);
   let got=await previewFile(file.r,PREVIEW_BYTES);
   if(got.error)return{...base,file:{format:file.f,url:file.u},error:"The publisher's file could not be read: "+got.error};
   let bytes=got.bytes;

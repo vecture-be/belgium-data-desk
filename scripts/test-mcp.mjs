@@ -1509,6 +1509,37 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     coverage:{time:{column:"peildatum",from:"2026-10-01",to:"2026-10-01"}}};
   fs.mkdirSync(path.join(vdir,"cards"),{recursive:true});
   fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
+  // Distribution-specific profile beats catalogue ordering. The large
+  // profiled file stays previewable (bounded range) but not relay-downloadable.
+  {
+    const fr="https://statbel.example/gem-fr.csv",nl="https://statbel.example/gem.csv";
+    const frid="f_"+createHash("sha256").update(fr).digest("hex").slice(0,32);
+    const multiDir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-distribution-"));
+    const multi=buildIndex([{...pv[0],distributions:[d("CSV",fr),d("CSV",nl)]}],{relay:{[frid]:{},[rid]:{}}});
+    writeIndex(path.join(multiDir,"mcp"),multi,{records:1,ranges:multi.ranges});
+    fs.mkdirSync(path.join(multiDir,"cards"),{recursive:true});
+    const profiled={...cached,file:{...cached.file,total_bytes:90*1024*1024},columns:[{name:"Gemeente",type:"text"}]};
+    fs.writeFileSync(path.join(multiDir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":profiled}));
+    const requested=[];
+    const largePreview=async(r)=>{requested.push(r);return{bytes:new TextEncoder().encode("Gemeente;waarde\nGent;1\n"),truncated:true,totalBytes:90*1024*1024}};
+    const multiCall=mcpCall(dirEnv(multiDir),{previewFile:largePreview});
+    const g=(await multiCall("get_dataset",{id:"national:pv"})).structuredContent;
+    assert.equal(g.analysis.download,nl);
+    assert.equal(g.analysis.selection_basis,"profiled_distribution");
+    assert.equal(g.analysis.download_via_relay,undefined);
+    assert.equal(g.analysis.web_sql,undefined);
+    assert.ok(g.analysis.duckdb.includes(nl));
+    assert.deepEqual(g.analysis.hosts_to_allow,["statbel.example"]);
+    assert.match(g.analysis.whole_file,/row count is exact for that version/);
+    const p=(await multiCall("preview_dataset",{id:"national:pv"})).structuredContent;
+    assert.deepEqual(requested,[rid]);
+    assert.equal(p.file.url,nl);
+    assert.equal(p.analysis.download,nl);
+    assert.equal(p.analysis.download_via_relay,undefined);
+    assert.equal(p.analysis.web_sql,undefined);
+    assert.ok(p.analysis.duckdb.includes("all_varchar=true"));
+    fs.rmSync(multiDir,{recursive:true,force:true});
+  }
   const legacy={...cached,file:{...cached.file,profile_version:undefined},facts:[{text:"The file has 3 rows."}]};
   fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":legacy}));
   const historical=(await mcpCall(dirEnv(vdir))("get_dataset",{id:"national:pv"})).structuredContent;
