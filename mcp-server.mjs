@@ -3,7 +3,7 @@
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence } from "./public/dataset-synonyms-v1.mjs";
-import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, populationDensityIntent, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
+import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
@@ -379,6 +379,34 @@ export async function searchDatasets(reader,args){
       ...(!reasons.length&&dataScope&&structuredHint(d.id)?{related_tool:structuredHint(d.id)}:{}),
       ...(reasons.length?{excluded_exact_record:{id:d.id,title:d.t,reasons},lookup_note:"The identifier exists but was excluded by your filters."}:{}),note:TRUST_NOTE};
   }
+  // Reviewed municipal stock discovery: return only source components with
+  // known scope. This is not a national harmonised observation or a forecast.
+  const localPv=dataScope&&rawQuery.length<=200?municipalPvIntent(tokenize(intentQuery,{cap:200})):null;
+  if(localPv){
+    if(localPv.year&&explicitYear&&localPv.year!==explicitYear)return{error:"PV reference year in the query conflicts with covers_year."};
+    year=explicitYear??localPv.year;
+    const crossRegion=["belgium","unspecified"].includes(localPv.region);
+    const regions=crossRegion?["flanders","wallonia","brussels"]:[localPv.region];
+    const sources=regions.flatMap(r=>PV_REGIONAL_SOURCES[r]||[]).filter(s=>localPv.measure==="capacity"?s.measure!=="producer_client_count":localPv.measure==="installation_count"?s.measure!=="apparent_capacity":true);
+    const eligible=[],excluded_sources=[];
+    for(const source of sources){
+      const rec=await loadRecord(reader,source.id);
+      if(rec.error||rec.quarantine){excluded_sources.push({id:source.id,region:source.region,reasons:[rec.quarantine||"catalogue record unavailable"]});continue}
+      const reasons=filterReasons(rec.d);
+      if(SCOPE_OF_KIND[rec.d.k])reasons.push("outside requested dataset scope");
+      if(reasons.length){excluded_sources.push({id:source.id,region:source.region,reasons});continue}
+      eligible.push({...summary(rec.d,year),match_basis:"reviewed_regional_source",reviewed_source_scope:source,
+        source_role:source.measure==="producer_client_count"?"related_measure":crossRegion?"regional_component":"reviewed_regional_source"});
+    }
+    const results=eligible.slice(0,limit);
+    return {query:q,scope,candidates_considered:sources.length,match_status:results.length?"reviewed_regional_sources":"no_results",
+      ...(intentQuery!==q?{normalized_query:intentQuery}:{}),
+      regional_coverage:{requested_region:localPv.region,requested_measure:localPv.measure,requested_year:year,status:results.length?"source_discovery_only":"no_eligible_reviewed_source",
+        national_completeness_established:false,observation_verified:false,eligible_source_count:eligible.length,returned_source_count:results.length,omitted_for_limit:eligible.length-results.length,
+        ...(excluded_sources.length?{excluded_sources}:{}),
+        note:"These are regional sources with different reporting dates, technologies, coverage, units and counting rules. Fluvius is a distribution-network inventory; ORES covers its own network and counts producer clients separately; BRUGEL covers certified installations. Do not combine as a complete Belgian count or capacity, convert kVA/MVA to active power without evidence, or infer individual panel counts. Explicit filters are applied to catalogue evidence only."},
+      ...(year?{filters:{covers_year:year}}:{}),results,note:TRUST_NOTE};
+  }
   // A narrow fact request for a resolved place is not a request for arbitrary
   // records mentioning its place/year. Prefer the actual reviewed source
   // family and keep the observation evidence separate from catalogue metadata.
@@ -475,8 +503,8 @@ export async function searchDatasets(reader,args){
   const perGroup=Math.max(4,Math.min(MAX_GROUP_WORDS,Math.floor(18/tokens.length)));
   const groups=tokens.map(t=>isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
   const photovoltaicConcepts=tokens.map((t,i)=>isPhotovoltaicTerm(t)?i:-1).filter(i=>i>=0);
-  const recyclingConcepts=photovoltaicConcepts.length?tokens.map((t,i)=>/^(?:recycling|recyclage|waste|afval|dechets)$/.test(t)?i:-1).filter(i=>i>=0):[];
-  const requiredSubjectConcepts=[...photovoltaicConcepts,...recyclingConcepts];
+  const pvQualifierConcepts=photovoltaicConcepts.length?tokens.map((t,i)=>/^(?:recycling|recyclage|waste|afval|dechets|subsidy|subsidies|subsidie|subsides|premie|premies|prime|primes|financing|financement|financiering|cost|costs|kosten|price|prices|prix|tariff|tariffs|tarif|tarifs|tarieven)$/.test(t)?i:-1).filter(i=>i>=0):[];
+  const requiredSubjectConcepts=[...photovoltaicConcepts,...pvQualifierConcepts];
   const shards=new Map();
   const postingsOf=words=>Promise.all(words.map(w=>postings(reader,w,shards)));
   // Per concept: records containing the user's own word, and records that only contain a translation or related word.
@@ -744,7 +772,7 @@ function analysisFor(x,origin,id,dialect=null,card=null,structured=null){
 
 export async function getDataset(reader,args){
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
-  const {d,x}=rec,auth=AUTHORITIES.find(a=>a.ids.includes(d.id));
+  const {d,x}=rec,auth=AUTHORITIES.find(a=>a.ids.includes(d.id)),reviewedPv=Object.values(PV_REGIONAL_SOURCES).flat().find(s=>s.id===d.id);
   const candidateCard=rec.quarantine?null:await cardFor(reader,d.id);
   const card=candidateCard&&(x.files||[]).some(f=>(f.fm||f.fu)&&f.u===candidateCard.file?.url)?null:candidateCard;
   const structured=rec.quarantine?null:(d.id===VAT_ID?await vatEvidence(reader,d.id):d.id===BANKRUPTCY_ID?await bankruptcyEvidence(reader,d.id):await structuredEvidence(reader,d.id));
@@ -782,6 +810,7 @@ export async function getDataset(reader,args){
     source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Publisher landing page is the indexed source link (not necessarily a direct file). Catalogue record is maintained by Vecture BV; the files array lists original distribution URLs."},contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
     ...(analysis?{analysis}:{}),
     ...(auth?{authoritative_source:{need:auth.need,why:auth.why,...(auth.caveat?{caveat:auth.caveat}:{})}}:{}),
+    ...(reviewedPv?{reviewed_source_scope:reviewedPv}:{}),
     preview_available:canPreview,
     ...(structured?{structured_access:structured}:{}),
     ...(rec.quarantine?{data_quality_warning:rec.quarantine}:{web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)}),
@@ -1012,7 +1041,7 @@ export function researchHits(r,query){
   }
   // These snapshots are not the current catalogue distribution. Even a valid
   // snapshot observation does not verify a catalogue document as its source.
-  if(r.population_observation||r.income_observation||r.property_observation)return [];
+  if(r.population_observation||r.income_observation||r.property_observation||r.regional_coverage)return [];
   // Exact titles must preserve order, repeated terms and stopwords. The
   // deduplicating lexical tokenizer is intentionally not an identity test.
   const exact=titleIdentity(query);
@@ -1049,6 +1078,7 @@ export function researchDocument(g){
     g.description,g.lineage?"Lineage: "+g.lineage:"",
     g.data_quality_warning?"Data quality warning: "+g.data_quality_warning:"",
     g.authoritative_source?"Reviewed source guidance: "+g.authoritative_source.why+" "+(g.authoritative_source.caveat||""):"",
+    g.reviewed_source_scope?"Reviewed regional source scope: "+JSON.stringify(g.reviewed_source_scope)+". Not evidence of a complete national observation.":"",
     g.columns?.length?"Columns: "+g.columns.join(", ")+". "+(g.field_notes?.columns||""):"",
     "CSV/TSV preview available: "+(g.preview_available?"yes (bounded sample; live access may fail)":"no"),
     g.files?.length?"Publisher links (not necessarily verified data downloads):\n"+g.files.map(f=>"- "+f.format+" "+f.url+" ["+f.access_kind+"]"+(f.format_warning?" WARNING: "+f.format_warning:"")+(f.access_conditions?" Conditions: "+f.access_conditions:"")).join("\n"):"",
