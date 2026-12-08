@@ -30,6 +30,8 @@ for(const c of cases){
   if(c.top_id&&ids[0]!==c.top_id)failures.push(c.q+": wrong leading source "+ids[0]);
   if(c.forbidden_ids?.some(id=>ids.includes(id)))failures.push(c.q+": forbidden source returned "+JSON.stringify(ids));
   if(c.scope_suggestion&&r.scope_suggestion?.scope!==c.scope_suggestion)failures.push(c.q+": missing scope suggestion");
+  for(const [k,v] of Object.entries(c.regional||{}))if(JSON.stringify(r.regional_coverage?.[k])!==JSON.stringify(v))failures.push(c.q+": wrong regional evidence "+k);
+  if(c.no_regional&&r.regional_coverage)failures.push(c.q+": unexpected regional stock intent");
   for(const [k,v] of Object.entries(c.args||{}))if(JSON.stringify(r.related_tool?.[k])!==JSON.stringify(v))failures.push(c.q+": wrong route argument "+k);
   if(c.compat){
     compatTotal++;reads=0;
