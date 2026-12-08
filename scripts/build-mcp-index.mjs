@@ -17,7 +17,7 @@ import { inferPublishers } from "./national-dcat.mjs";
 import { AUTHORITIES } from "../public/dataset-authority-v1.mjs";
 import { PV_CONCEPT_KEY, photovoltaicEvidence, reviewedConceptKeys } from "../public/dataset-synonyms-v1.mjs";
 import { distributionKind } from "./distribution-kind.mjs";
-import { REVIEWED_PUBLICATIONS } from "./reviewed-publications.mjs";
+import { REVIEWED_PUBLICATIONS, REVIEWED_APPLICATIONS } from "./reviewed-publications.mjs";
 import { DETAIL_CHUNK, DOC_CHUNK, idShard, prefixKey, tokenShard, tokenize, titleIdentity, isVmmPublisher, semanticQuarantine } from "../mcp-server.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url)),pub=path.resolve(__dirname,"../public");
@@ -327,7 +327,7 @@ export async function loadCuratedItems(){
   const [{ASSETS},{EXTRA_ATLAS_ASSETS},{COMPLETENESS_ASSETS},{COMPLETENESS_ASSETS_V2},{COMPLETENESS_ASSETS_V3},{COMPLETENESS_ASSETS_V4},{SOURCES},{EXTRA_SOURCES}]=await Promise.all([
     import("../public/dataset-atlas-v1.mjs"),import("../public/dataset-atlas-extra-v1.mjs"),import("../public/dataset-atlas-completeness-v1.mjs"),import("../public/dataset-atlas-completeness-v2.mjs"),
     import("../public/dataset-atlas-completeness-v3.mjs"),import("../public/dataset-atlas-completeness-v4.mjs"),import("../public/data.mjs"),import("../public/deep-data.mjs")]);
-  return [...curatedToItems([...ASSETS,...EXTRA_ATLAS_ASSETS,...COMPLETENESS_ASSETS,...COMPLETENESS_ASSETS_V2,...COMPLETENESS_ASSETS_V3,...COMPLETENESS_ASSETS_V4],[...SOURCES,...EXTRA_SOURCES]),...REVIEWED_PUBLICATIONS.map(x=>structuredClone(x))];
+  return [...curatedToItems([...ASSETS,...EXTRA_ATLAS_ASSETS,...COMPLETENESS_ASSETS,...COMPLETENESS_ASSETS_V2,...COMPLETENESS_ASSETS_V3,...COMPLETENESS_ASSETS_V4],[...SOURCES,...EXTRA_SOURCES]),...[...REVIEWED_PUBLICATIONS,...REVIEWED_APPLICATIONS].map(x=>structuredClone(x))];
 }
 
 async function main(){

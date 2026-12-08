@@ -747,6 +747,35 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(await relationshipEvidence({json:async()=>corrupt},ids[0],audit.files.operators.source_url),null);
     fs.rmSync(dir,{recursive:true,force:true});
   }
+  // A named publisher is not a synonym for the entire energy domain.
+  {
+    const records=[
+      {id:"national:operator",title:"Energy consumption",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:ev",title:"Aangemelde private laadpunten voor elektrische voertuigen",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:foreign",title:"Electricity capacity",provider:"Elia",description:"Fluvius capacity",dataKind:"dataset",topic:"energy"},
+      {id:"national:cityev",title:"Laadpalen",provider:"City of Ghent",dataKind:"dataset",topic:"energy"},
+      ...(await loadCuratedItems()).filter(a=>a.id==="curated:fluvius-capaciteitswijzer"||a.id==="curated:fluvius-netcongestie-kaarten")
+    ];
+    const sdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-energy-publisher-")),b=buildIndex(records);
+    writeIndex(path.join(sdir,"mcp"),b,{records:records.length,ranges:b.ranges});
+    const call=mcpCall(dirEnv(sdir));
+    const query=async(q,scope="all")=>(await call("search_datasets",{query:q,scope,limit:10})).structuredContent;
+    assert.ok((await query("Fluvius")).results.every(r=>r.publisher==="Fluvius"));
+    for(const q of ["Fluvius laadpalen","Fluvius charging points","Fluvius bornes de recharge","Fluvius Ladepunkte"]){
+      const r=await query(q);assert.deepEqual(r.results.map(v=>v.id),["national:ev"],q);
+      assert.equal(r.related_tool,undefined,q);
+    }
+    const map=await query("Fluvius Capaciteitswijzer","maps");
+    assert.equal(map.results[0]?.id,"curated:fluvius-capaciteitswijzer");
+    const scoped=await query("Fluvius Capaciteitswijzer","datasets");
+    assert.deepEqual(scoped.results,[]);
+    assert.equal(scoped.scope_suggestion.scope,"maps");
+    const detail=(await call("get_dataset",{id:"curated:fluvius-capaciteitswijzer"})).structuredContent;
+    assert.equal(detail.kind,"map-service");assert.equal(detail.preview_available,false);
+    assert.equal(detail.analysis.download,undefined);assert.equal(detail.analysis.duckdb,undefined);
+    assert.equal(detail.licence.family,"unknown");
+    fs.rmSync(sdir,{recursive:true,force:true});
+  }
   const curatedAssets=await loadCuratedItems();
   const popAsset=curatedAssets.find(a=>a.id==="curated:statbel-pop-residence-2026");
   assert.deepEqual(popAsset.temporal,{start:"2026-01-01",end:"2026-01-01"});

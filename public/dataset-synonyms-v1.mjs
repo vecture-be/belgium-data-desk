@@ -48,7 +48,7 @@ export const CONCEPTS=[
   ["weather","weer","meteo","temperature","temperatuur","climate","klimaat","climat","kmi","rmi","irm"],
   ["air","lucht","luchtkwaliteit","qualite air","air quality","pollution","vervuiling","uitstoot","emissions","emissies","emission","fijn stof","particulate","pm10","pm25","ozone","ozon"],
   ["noise","geluid","lawaai","bruit","geluidshinder","nuisance"],
-  ["energy","energie","energies","electricity","elektriciteit","electricite","strom","gas","gaz","wind","fluvius","elia","consumption","verbruik","consommation"],
+  ["energy","energie","energies","electricity","elektriciteit","electricite","strom","gas","gaz","wind","consumption","verbruik","consommation"],
   ["waste","afval","dechets","recycling","recyclage","recyclage","huisvuil","containerpark","recyparc"],
   ["quality","kwaliteit","qualite"],
   // Solar irradiance is not evidence of installed photovoltaic panels.
@@ -130,6 +130,11 @@ const FASFC_NAMES=["fasfc","favv","afsca","favv fasfc","favv afsca","afsca favv"
  "agence federale pour la securite de la chaine alimentaire",
  "foderalagentur fur die sicherheit der nahrungsmittelkette","fasnk"];
 const REVIEWED_CONCEPTS=[
+ // A named operator is publisher evidence, never a generic energy synonym.
+ {term:"fluvius",key:"~publisherfluvius",aliases:["fluvius"],publishers:["fluvius","dataroom fluvius","fluvius system operator"],publisherOnly:true},
+ {term:"elia",key:"~publisherelia",aliases:["elia"],publishers:["elia","elia transmission belgium"],publisherOnly:true},
+ {term:"capaciteitswijzer",key:"~fluviuscapacitymap",aliases:["capaciteitswijzer","fluvius capacity map","fluvius hosting capacity map","carte de capacite fluvius","fluvius kapazitatskarte"]},
+ {term:"laadpunten",key:"~evchargingpoints",aliases:["laadpunten","laadpunt","laadpalen","laadpaal","oplaadpunten","oplaadpunt","ev charging points","ev charging stations","charging points","charging stations","bornes de recharge","points de recharge","ladepunkte","ladestationen"]},
  {term:"fasfc",key:"~publisherfasfc",aliases:FASFC_NAMES,publishers:FASFC_NAMES,publisherOnly:true},
  {term:"voedselveiligheid",key:"~foodsafety",aliases:["voedselveiligheid","food safety","securite alimentaire","lebensmittelsicherheit","veiligheid van de voedselketen","securite de la chaine alimentaire"],publishers:FASFC_NAMES},
  {term:"slachtstatistieken",key:"~animalslaughter",aliases:["slachtstatistieken","slachtstatistiek","slaughter statistics","animal slaughtering","animal slaughter","slaughtered animals","geslachte dieren","statistiques d abattage","abattages d animaux","animaux abattus","schlachtstatistik","schlachtstatistiken","geschlachtete tiere"]},
