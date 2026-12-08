@@ -683,7 +683,8 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
   const curatedAssets=await loadCuratedItems();
   const reports=curatedAssets.filter(a=>a.id.startsWith("curated:vmm-")&&a.dataKind==="publication");
-  assert.equal(reports.length,5);
+  assert.equal(reports.filter(a=>a.topic==="water").length,5);
+  assert.equal(reports.filter(a=>a.id.includes("financieel-jaarverslag")).length,3);
   const rd=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-vmm-")),rb=buildIndex([...reports,...items]);
   try{
     writeIndex(path.join(rd,"mcp"),rb,{records:rb.docs.length,ranges:rb.ranges});
@@ -702,7 +703,8 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
       const byId=JSON.parse((await req("search",{query:report.id})).content[0].text);
       assert.equal(byId.results[0]?.id,report.id);
       const citation=JSON.parse((await req("fetch",{id:report.id})).content[0].text);
-      assert.match(citation.text,new RegExp("First published: "+report.issuedAt));
+      if(report.issuedAt)assert.match(citation.text,new RegExp("First published: "+report.issuedAt));
+      else assert.doesNotMatch(citation.text,/First published:/);
       assert.match(citation.text,new RegExp("Reference period: "+year+"-01-01 to "+year+"-12-31"));
       assert.match(citation.text,/CSV\/TSV preview available: no/);
       assert.match(citation.text,/linked report\/file itself was not read by fetch/);
@@ -712,19 +714,33 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
       assert.equal(citation.metadata.licence_family,"unknown");
       const detail=(await req("get_dataset",{id:report.id})).structuredContent;
       assert.equal(detail.kind,"publication");
-      assert.equal(detail.first_published,report.issuedAt);
+      assert.equal(detail.first_published,report.issuedAt||undefined);
       assert.equal(detail.period.from,year+"-01-01");
       assert.equal(detail.period.to,year+"-12-31");
       assert.equal(detail.licence.family,"unknown");
       assert.equal(detail.preview_available,false);
-      assert.equal(detail.files[0].format,"PDF");
-      assert.equal(detail.files[0].access_kind,"download");
+      if(report.distributions.length){assert.equal(detail.files[0].format,"PDF");assert.equal(detail.files[0].access_kind,"download");}
+      else{assert.equal(detail.files.length,0);assert.match(citation.text,/direct PDF URL and contents not verified/)}
       assert.equal(detail.access_tier,"document");
       for(const filters of [{scope:"datasets"},{scope:"all",covers_year:year+1},{scope:"all",language:"fr"},{scope:"all",open_licence_only:true}]){
         const excluded=(await req("search_datasets",{query:report.id,...filters})).structuredContent;
         assert.equal(excluded.results.length,0,JSON.stringify(filters));
       }
     }
+    for(const query of ["jaarverslag VMM","annual report Vlaamse Milieumaatschappij","rapport annuel VMM"]){
+      const r=(await req("search_datasets",{query,scope:"publications",limit:5})).structuredContent;
+      assert.equal(r.publisher_constraint.publisher,"Vlaamse Milieumaatschappij",query);
+      assert.ok(r.results.length,query);
+      assert.ok(r.results.every(x=>x.publisher==="Vlaamse Milieumaatschappij"&&!x.matches_only),query);
+      assert.equal(r.related_tool,undefined,query);
+      assert.equal(r.results[0].covers_years[1],2025,query);
+    }
+    const financial=(await req("search_datasets",{query:"financieel jaarverslag VMM 2024",scope:"all"})).structuredContent;
+    assert.deepEqual(financial.results.map(x=>x.id),["curated:vmm-financieel-jaarverslag-2024"]);
+    const noReports=(await req("search_datasets",{query:"jaarverslag VMM",scope:"publications",covers_year:2035})).structuredContent;
+    assert.equal(noReports.results.length,0);
+    const datasetReport=(await req("search_datasets",{query:"jaarverslag VMM"})).structuredContent;
+    assert.equal(datasetReport.results.length,0);assert.equal(datasetReport.scope_suggestion.scope,"publications");
     // Coverage order is a hard invariant across the lexical portion, even
     // when the partial match has stronger title or rarity weights.
     const all=(await req("search_datasets",{query:"water annual reports",scope:"all",limit:10})).structuredContent;
@@ -876,6 +892,13 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(res.population_observation.status,status,query);
     assert.equal(res.related_tool,undefined,query);
   }
+  for(const [query,field,status] of [["population Mars 2024","population_observation","place_not_established"],["population of Mars","population_observation","place_not_established"],["population of Ghent as of 2 January 2024","population_observation","selection_not_supported"],["population of Ghent 2024 and 2025","population_observation","selection_not_supported"],["population of Ghent 2024 excluding children","population_observation","selection_not_supported"],["fiscal income Mars 2023","income_observation","place_not_established"],["median apartment sale price Mars 2024","property_observation","place_not_established"]]){
+    const r=(await call("search_datasets",{query,limit:5})).structuredContent;
+    assert.equal(r[field]?.status,status,query);assert.deepEqual(r.results,[],query);assert.equal(r.related_tool,undefined,query);
+    assert.match(r.reviewed_query_note,/not|could not|multiple/);
+  }
+  const combined=(await call("search_datasets",{query:"population AND air quality",limit:5})).structuredContent;
+  assert.equal(combined.related_tool,undefined);assert.ok(combined.results.every(x=>!x.matches_only&&!x.authoritative_source));assert.match(combined.conjunction_note,/same catalogue record/);
   const exactYear=(await call("search_datasets",{query:"population Gent",covers_year:2024,limit:2})).structuredContent;
   assert.equal(exactYear.related_tool?.verified_observation?.reference_date,"2024-01-01");
   const conflicting=(await call("search_datasets",{query:"population Gent 2024",covers_year:2023})).structuredContent;
@@ -1216,7 +1239,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(qualifier.match_status,"authoritative_topic_partial");
   assert.ok(qualifier.results[0].authority_qualifiers_not_established.includes("chocolat"));
   assert.equal(qualifier.related_tool,undefined);
-  for(const query of ["population of Mars","population by municipality excluding fictional xyzzy","air quality sensor calibration"]){
+  for(const query of ["population by municipality excluding fictional xyzzy","air quality sensor calibration"]){
     const uncertain=(await call("search_datasets",{query,limit:1})).structuredContent;
     assert.ok(uncertain.results[0].authority_qualifiers_not_established?.length,query);
     assert.equal(uncertain.related_tool,undefined,query);
