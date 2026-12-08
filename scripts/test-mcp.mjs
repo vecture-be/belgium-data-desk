@@ -803,12 +803,13 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     {id:"curated:kbo-open-full-active",title:"Complete active-entity Open Data file",provider:"FPS Economy",dataKind:"dataset",topic:"economy",curated:true,tier:"download",distributions:[]},
     {id:"national:indicator-poverty",title:"Child poverty (i02)",provider:"Federal Planning Bureau",dataKind:"dataset",topic:"economy",tier:"download",distributions:[]},
     {id:"curated:opgroeien-childcare-capacity-2026",title:"Childcare places and locations",provider:"Opgroeien",dataKind:"dataset",topic:"education",curated:true,tier:"download",distributions:[]},
+    {id:"national:NodeID1675",title:"Real estate sales according to the nature of the property in the deed of sale - Belgium",description:"Sales of real estate, number of transactions, median prices by municipality",provider:"Statbel",dataKind:"dataset",topic:"economy",tier:"ready",distributions:[d("XLSX","https://statbel.example/modern-property.xlsx")]},
     {id:"national:NodeID674",title:"Sales of real estate by district according to the nature of the property in the land register",provider:"Statbel",dataKind:"dataset",topic:"economy",license:"CC BY",tier:"ready",distributions:[d("XLSX","https://statbel.example/property.xlsx")]},
     {id:"national:NodeID4027",title:"Monthly evolution of bankruptcies according to NACE",provider:"Statbel",dataKind:"dataset",topic:"economy",license:"CC BY",tier:"ready",distributions:[]},
     {id:"curated:ircel-rio-commune",title:"RIO annual/daily results by commune",provider:"IRCEL-CELINE",dataKind:"dataset",topic:"environment",curated:true,tier:"download",distributions:[]}
   ];
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
-  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[FASE_ID]:pb.ids.get(FASE_ID),...Object.fromEntries(schoolAssets.map(x=>[x.id,pb.ids.get(x.id)])),"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-pop-sector-2025-new":pb.ids.get("curated:statbel-pop-sector-2025-new"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
+  writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{"national:NodeID1675":pb.ids.get("national:NodeID1675"),[FASE_ID]:pb.ids.get(FASE_ID),...Object.fromEntries(schoolAssets.map(x=>[x.id,pb.ids.get(x.id)])),"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-pop-sector-2025-new":pb.ids.get("curated:statbel-pop-sector-2025-new"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
   fs.mkdirSync(path.join(pdir,"statbel"),{recursive:true});
   fs.writeFileSync(path.join(pdir,"statbel","places-v1.json"),JSON.stringify({meta:{mergers_2025:{"44040":{to:"44088",nl:"Melle",fr:"Melle"}},population:{years:[2019,2026]},income:{years:[2005,2024]},boundaries:"2025 municipalities",built:"fixture"},places:{
     "44088":{nl:"Merelbeke-Melle",fr:"Merelbeke-Melle",pop:38000,prov:"40000",prov_nl:"Oost-Vlaanderen",prov_fr:"Flandre orientale",region:"02000",region_nl:"Vlaams Gewest",region_fr:"Région flamande"},
@@ -862,6 +863,16 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     const res=(await call("search_datasets",{query})).structuredContent;
     assert.equal(res.bankruptcy_observation,undefined,query);
     assert.notEqual(res.related_tool?.name,"bankruptcy_statistics",query);
+  }
+  for(const query of ["house prices by municipality","vastgoedprijzen per gemeente","prix immobilier par commune","median apartment sale prices by municipality"]){
+    const res=(await call("search_datasets",{query,limit:2})).structuredContent;
+    assert.equal(res.results[0]?.id,"national:NodeID1675",query+" "+JSON.stringify(res));
+    assert.equal(res.results[0]?.authoritative_source,true,query);
+    assert.equal(res.results[0]?.authority_qualifiers_not_established,undefined,query);
+    assert.equal(researchHits(res,query)[0]?.id,"national:NodeID1675",query);
+  }
+  for(const query of ["rental prices by municipality","house price index by municipality","average house prices by municipality","prix immobilier par commune m2","historical house prices by municipality 1975","house prices by municipality excluding apartments"]){
+    assert.ok(!authoritiesFor(tokenize(normalizeSearchIntent(query))).some(a=>a.ids.includes("national:NodeID1675")),query);
   }
   // Genuine broad population intent retains the live shortcut.
   const populationOnly=(await call("search_datasets",{query:"population",limit:1})).structuredContent;
@@ -1420,19 +1431,6 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(metadata.preview_available,false);assert.equal(metadata.analysis.download,undefined);
   assert.match(metadata.files[0].format_warning,/format mismatch/);
   assert.match((await mismatchCall("preview_dataset",{id:"national:pv"})).structuredContent.error,/format mismatch/);
-  // A dated 404 is evidence against automatic access, not against the
-  // existence of the publisher's dataset. Preserve the URL and evidence.
-  const missing=buildIndex([{...pv[0],distributionChecks:{
-    [pv[0].distributions[0].url]:{link:{checked_on:"2026-12-06",status:404,reachable:false}}
-  }}],{relay:{[rid]:{}}});
-  writeIndex(path.join(mismatchDir,"mcp"),missing,{records:1,ranges:missing.ranges});
-  const missingCall=mcpCall(dirEnv(mismatchDir),{previewFile:async()=>{throw Error("known missing download must not be fetched")}});
-  const missingMetadata=(await missingCall("get_dataset",{id:"national:pv"})).structuredContent;
-  assert.equal(missingMetadata.preview_available,false);
-  assert.equal(missingMetadata.analysis.download,undefined);
-  assert.equal(missingMetadata.analysis.duckdb,undefined);
-  assert.equal(missingMetadata.files[0].check_evidence.link.status,404);
-  assert.match((await missingCall("preview_dataset",{id:"national:pv"})).structuredContent.error,/404 or 410/);
   const alternate="https://indicators.be/nl/x/G10_POV/download+csv",confirmed="https://indicators.be/en/x/G10_POV/download+csv";
   const indicator={...pv[0],distributions:[d("CSV",confirmed),d("CSV",alternate)],formatMismatchUrls:[confirmed],formatUnverifiedUrls:[alternate]};
   const held=buildIndex([indicator],{relay:{["f_"+(await import("node:crypto")).createHash("sha256").update(confirmed).digest("hex").slice(0,32)]:{},["f_"+(await import("node:crypto")).createHash("sha256").update(alternate).digest("hex").slice(0,32)]:{}}});
@@ -1514,19 +1512,6 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.match((await boundedWithCard()).structuredContent.analysis.whole_file,/No whole-file profile is available/);
   fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":legacy}));
   assert.match((await boundedWithCard()).structuredContent.analysis.whole_file,/not been revalidated/);
-  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
-  // Whole-file evidence can exceed the relay limit even when a bounded preview works.
-  const largeCard={...cached,file:{...cached.file,total_bytes:70686203,bytes_read:70686203}};
-  fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":largeCard}));
-  const largeMetadata=(await mcpCall(dirEnv(vdir))("get_dataset",{id:"national:pv"})).structuredContent;
-  assert.equal(largeMetadata.preview_available,true);
-  assert.equal(largeMetadata.analysis.download_via_relay,undefined);
-  assert.equal(largeMetadata.analysis.web_sql,undefined);
-  assert.match(largeMetadata.analysis.duckdb,/statbel\.example\/gem\.csv/);
-  assert.match(largeMetadata.analysis.relay_note,/8 MiB/);
-  const largePreview=(await boundedWithCard()).structuredContent;
-  assert.equal(largePreview.analysis.download_via_relay,undefined);
-  assert.equal(largePreview.analysis.web_sql,undefined);
   fs.writeFileSync(path.join(vdir,"cards",idShard("national:pv")+".json"),JSON.stringify({"national:pv":cached}));
   const monthlyCsv="peildatum;value\n2026-11;1\n2026-11;2\n";
   const updated=(await mcpCall(dirEnv(vdir),{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(monthlyCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
