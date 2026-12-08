@@ -73,6 +73,14 @@ export function curatedToItems(assets,sources){
  * reference or legal years ("index base 1920", "law of 2004").
  */
 export function curatedPeriod(a){
+  // A stock observation explicitly reviewed as of a specific day is not an
+  // annual flow or evidence of observations throughout the whole year.
+  const day=/^reference date ((?:18|19|20)\d{2}-\d{2}-\d{2})$/i.exec(String(a?.time||"").trim())?.[1];
+  if(day){
+    const date=new Date(day+"T00:00:00Z");
+    if(Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day)return{start:day,end:day};
+    return null;
+  }
   const parse=raw=>{
     // revision and metadata dates say when the record changed, not what the data covers
     const s=String(raw||"").replace(/(last )?revision[^;]*|metadata (updated|modified)[^;]*/gi," ");
