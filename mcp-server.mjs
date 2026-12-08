@@ -864,21 +864,21 @@ export async function getDataset(reader,args){
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,auth=AUTHORITIES.find(a=>a.ids.includes(d.id)),reviewedPv=Object.values(PV_REGIONAL_SOURCES).flat().find(s=>s.id===d.id);
   const candidateCard=rec.quarantine?null:await cardFor(reader,d.id);
-  const card=candidateCard&&(x.files||[]).some(f=>(f.fm||f.fu)&&f.u===candidateCard.file?.url)?null:candidateCard;
+  const card=candidateCard&&(x.files||[]).some(f=>!f.fm&&!f.fu&&f.u===candidateCard.file?.url)?candidateCard:null;
   const structured=rec.quarantine?null:(d.id===VAT_ID?await vatEvidence(reader,d.id):d.id===BANKRUPTCY_ID?await bankruptcyEvidence(reader,d.id):await structuredEvidence(reader,d.id));
   const analysis=analysisFor(x,reader.origin,d.id,null,card,structured);
   const canPreview=previewable(x).length>0,cols=(x.cols?.length?x.cols:(card?.columns||[]).map(c=>c.name).filter(Boolean)).filter(c=>!binaryHeader(c));
   // Say why a field is empty, so an empty value is not read as "no columns" or "link broken".
   const fieldNotes={
     updated:"Date the publisher last changed the catalogue record, not necessarily when the data was refreshed; files are often replaced without touching the record."+(canPreview?" preview_dataset compares it with dates in the file.":""),
-    ...(!cols.length?{columns:"The publisher declares no column list."+(canPreview?" preview_dataset reads the real columns from the file.":"")}:!x.cols?.length||x.cm?{columns:"Read from the file by the weekly check (the publisher declares none)."}:{}),
+    ...(!cols.length?{columns:"No column list is available in this record."+(canPreview?" preview_dataset reads the real columns from the file.":"")}:x.cm===2?{columns:"Hand-reviewed conceptual schema, not a file header or independently verified exact column names."}:!x.cols?.length||x.cm?{columns:"Recorded from a file inspection; not a current-file schema guarantee."}:{}),
     ...(!x.pr?{link_check:"No conclusive weekly link-check result is recorded: the last check of its files was inconclusive (timeout, rate limit or the publisher blocking the checker) or its formats are not checked. This is not a sign of a broken link."+(canPreview?" preview_dataset reads the file live.":"")}:{}),
     ...((x.files||[]).some(f=>!f.s)?{size_bytes:"Null where the publisher declares no file size."}:{}),
     units:"Check the publisher description, column names and any unit-of-measure column in the file; units may differ by row. Do not assume one."
   };
   const cycle=updateCycle(x.fq),source=x.url||d.w||null;
   // Fields the publisher's own record leaves empty: named as gaps in the source, with the page where the publisher may say more.
-  const measuredPeriod=card?.coverage?.time;
+  const measuredPeriod=card?.validation?.status==="historical_unvalidated"?null:card?.coverage?.time;
   const gaps=[!d.l&&"licence",cycle.update_cycle_declared===false&&"update cycle",(!x.cols?.length||x.cm)&&"column list",!x.ce&&!x.cu&&"contact",!d.u&&"update date",!x.tc&&!measuredPeriod&&"period covered"].filter(Boolean);
   // What the data is about in time, language, access and lineage: declared by the publisher, or read from the file (said which).
   const about={
@@ -904,10 +904,12 @@ export async function getDataset(reader,args){
     preview_available:canPreview,
     ...(structured?{structured_access:structured}:{}),
     ...(rec.quarantine?{data_quality_warning:rec.quarantine}:{web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)}),
-    link_check:x.pr?{checked_on:x.pr.at,files_checked:x.pr.n,files_ok:x.pr.ok,format_mismatches:x.pr.mm}:null,field_notes:fieldNotes,
+    link_check:x.pr?{checked_on:x.pr.at,files_checked:x.pr.n,files_ok:x.pr.ok,format_mismatches:x.pr.mm,...(Number.isInteger(x.pr.matched)?{format_matches:x.pr.matched,format_not_checked:x.pr.uncheckedFormat,oldest_checked_on:x.pr.oldest||null}:{}),note:"Historical aggregate of conclusive link probes; checked_on is the newest probe date, not the date of every distribution. A reachable link does not establish matching format or whole-file content."}:null,field_notes:fieldNotes,
+    distribution_evidence:{listed_count:(x.files||[]).length,declared_https_count:x.distribution_count??(x.files||[]).length,omitted_count:Math.max(0,(x.distribution_count??(x.files||[]).length)-(x.files||[]).length),note:"Per-file checks describe dated URL-specific observations when available; missing evidence means unknown, not failed. A matched signature does not establish an inspected workbook, schema, licence or observation."},
+    ...(cols.length?{column_evidence:{basis:x.cm===2?"hand_reviewed_conceptual_schema":x.cm===1?"observed_file_header":x.cols?.length?"catalogue_declared":"profiled_file_header",...(x.cf?{distribution:x.cf}:!x.cols?.length&&card?.file?.url?{distribution:card.file.url}:{}),note:"Column information is not proof of current distribution contents."}}:{}),
     // LDES endpoints: "stream" = answered with LDES/TREE vocabulary when checked; not a statement about history completeness
     ...(x.sc?{stream_check:x.sc.map(s=>({endpoint:s.url,checked_on:s.at,result:s.result,...(s.status?{http_status:s.status}:{}),...(s.error?{error:s.error}:{})}))}:{}),
-    files:(x.files||[]).map(f=>({format:f.f,url:f.u,size_bytes:f.s||null,access_kind:f.a||"unknown",...(f.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:f.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(f.ac?{access_conditions:f.ac}:{})})),...(card?{card}:{}),
+    files:(x.files||[]).map(f=>({format:f.f,url:f.u,size_bytes:f.s||null,access_kind:f.a||"unknown",...(f.check?{check_evidence:f.check}:{}),...(f.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:f.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(f.ac?{access_conditions:f.ac}:{})})),...(card?{card}:{}),
     trust:trustSummary(d,x,card,measuredPeriod),note:TRUST_NOTE};
 }
 
@@ -1069,7 +1071,10 @@ export async function catalogueOverview(reader){
 const KEY_NAMES={nis_code:"NIS municipality codes",enterprise_number:"enterprise numbers (KBO/BCE)",postcode:"Belgian postcodes",wgs84_point:"WGS84 points inside Belgium",latitude:"latitudes",longitude:"longitudes",lambert72:"Lambert 72 coordinates"};
 export function trustSummary(d,x,card,measuredPeriod){
   const checked=[],stated=[],disagreements=[];
-  if(x.pr)checked.push("Links: "+x.pr.ok+" of "+x.pr.n+" answered when checked on "+x.pr.at+(x.pr.mm?"; "+x.pr.mm+" did not contain the declared format":"; the bytes matched the declared format")+".");
+  if(x.pr){const p=x.pr;checked.push("Historical link probes: "+p.ok+" of "+p.n+" answered; newest conclusive check "+(p.at||"date not recorded")+(p.oldest&&p.oldest!==p.at?", oldest "+p.oldest:"")+". "+(Number.isInteger(p.matched)?p.matched+" matched the expected format signature, "+p.mm+" mismatched, "+p.uncheckedFormat+" reachable links had no format assertion.":p.mm+" recorded format mismatches; positive format-match counts are not recorded in this aggregate."));}
+  const mismatched=(x.files||[]).filter(f=>f.fm),held=(x.files||[]).filter(f=>f.fu);
+  if(mismatched.length)checked.push("Format mismatch evidence for "+mismatched.length+" listed distribution(s); automatic parsing withheld. "+mismatched.map(f=>f.u+(f.check?.format?.checked_on?" (format check "+f.check.format.checked_on.slice(0,10)+")":"")).join("; ")+".");
+  if(held.length)checked.push(held.length+" alternate export(s) withheld because an equivalent language export mismatched; their own format is not established.");
   if(card?.validation?.status==="historical_unvalidated")checked.push(LEGACY_NOTE+" Historical read dated "+card.profiled_at+".");
   else if(card?.file){
     const f=card.file;checked.push((f.rows_exact?"Whole file read on ":"First "+Math.round((f.bytes_read||0)/1024)+" KiB read on ")+card.profiled_at+": "+(f.rows_exact?"":"at least ")+Number(f.rows).toLocaleString("en-GB")+(f.rows===1?" row":" rows")+(card.columns?.length?", "+card.columns.length+" columns":"")+".");
@@ -1079,18 +1084,19 @@ export function trustSummary(d,x,card,measuredPeriod){
     else if(fr.last_change_basis==="file date"&&fr.last_change)checked.push("File Last-Modified: "+fr.last_change+".");
     for(const k of (card.coverage?.keys||[]).slice(0,3))checked.push("Column '"+k.column+"' holds "+(KEY_NAMES[k.kind]||String(k.kind).replace(/_/g," ")+" values")+".");
   }
-  if(x.cm)checked.push(card?.validation?.status==="historical_unvalidated"?"Column list from an earlier file inspection; not revalidated.":"Column names read from the file (the publisher declares none).");
+  if(x.cm===1)checked.push("Column list from an earlier file inspection"+(x.cf?" of "+x.cf:"")+"; current schema not established.");
+  if(x.cm===2)stated.push("Hand-reviewed conceptual column descriptions; exact file header not verified.");
   if(d.l)stated.push("Licence: "+d.l+(x.lsrc?" (from another record of the same dataset)":"")+".");
   if(d.u)stated.push("Catalogue last updated: "+d.u+".");
   if(x.fq)stated.push("Update frequency: "+x.fq.toLowerCase().replace(/_/g," ")+".");
-  if(x.tc&&!measuredPeriod)stated.push("Period: "+(x.tc.s||"?")+" to "+(x.tc.e||"now")+" (not checked against a file).");
+  if(x.tc&&!measuredPeriod)stated.push("Period: "+(x.tc.s||"unknown start")+" to "+(x.tc.e||(x.tc.o?"declared ongoing":"unknown end"))+" (not checked against a file).");
   if(x.g)stated.push("Geography: "+x.g+".");
   for(const g of card?.disagreements||[])disagreements.push(g.text);
   if(x.lcf)disagreements.push("Copies of this dataset in other catalogues state different licences: "+x.lcf.join("; ")+". Check the publisher's page before reuse.");
   return{checked_by_this_service:checked.length?checked:["Nothing: no file of this record could be read or link-checked (the publisher's host may block automated checks, or it has no file)."],
     stated_by_publisher_only:stated,...(disagreements.length?{disagreements}:{}),
     ...(card?.repairs?.summary?.length?{read_differently_than_published:card.repairs.summary}:{}),
-    note:"Checked facts come from this service's own downloads; stated facts are the publisher's and were not verified. Catalogue modification, observed content changes and reporting dates are separate facts; none implies the others."+
+    note:"Checked facts describe dated probes and recorded inspections, not guaranteed current contents. Stated facts include catalogue declarations and reviewed source descriptions, not independently verified observations. Catalogue modification, observed content changes and reporting dates are separate facts; none implies the others."+
       (card?.repairs?" Values the publisher wrote in a wrong form (swapped or metre coordinates, -999 for 'unknown') are read the way they were meant, as listed; the file itself is unchanged.":"")};
 }
 
@@ -1173,7 +1179,7 @@ export function researchDocument(g){
     "CSV/TSV preview available: "+(g.preview_available?"yes (bounded sample; live access may fail)":"no"),
     g.files?.length?"Publisher links (not necessarily verified data downloads):\n"+g.files.map(f=>"- "+f.format+" "+f.url+" ["+f.access_kind+"]"+(f.format_warning?" WARNING: "+f.format_warning:"")+(f.access_conditions?" Conditions: "+f.access_conditions:"")).join("\n"):"",
     g.analysis?.whole_file||g.analysis?.access_note||"",
-    g.link_check?"Link checks: "+g.link_check.files_ok+"/"+g.link_check.files_checked+" answered on "+g.link_check.checked_on+"; recorded format mismatches: "+g.link_check.format_mismatches+".":"",
+    g.link_check?"Historical link checks: "+g.link_check.files_ok+"/"+g.link_check.files_checked+" answered; newest check "+g.link_check.checked_on+"; recorded format mismatches: "+g.link_check.format_mismatches+". "+g.link_check.note:"",
     profile?"Recorded file profile: "+JSON.stringify(profile):"",
     g.trust?.checked_by_this_service?.length?"Checked evidence:\n"+g.trust.checked_by_this_service.map(v=>"- "+v).join("\n"):"",
     g.trust?.disagreements?.length?"Evidence disagreements:\n"+g.trust.disagreements.map(v=>"- "+v).join("\n"):"",
