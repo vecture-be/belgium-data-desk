@@ -59,7 +59,7 @@ export function curatedToItems(assets,sources){
       license:"",officialUrl:a.evidence?.[0]||s.url||"",updatedAt:"",frequency:/^[a-z]+$/i.test(a.cadence||"")?String(a.cadence).toUpperCase():"",
       formats:[...new Set((a.distributions||[]).map(d=>d[1]).filter(Boolean))].slice(0,5),themes:s.topics||[],fields:(a.schema||[]).map(f=>({name:f[0]})),curated:true,
       distributions:(a.distributions||[]).filter(d=>/^https:/i.test(d[4]||"")).map(d=>({name:d[0],format:d[1],url:d[4],access:d[3]})),tier:"download",
-      temporal:curatedPeriod(a)};
+      temporal:curatedPeriod(a),...(a.versioning?{provenance:a.versioning}:{})};
     // The source's topic list covers everything that publisher does (Statbel: population, economy, mobility...); judge the asset by its own title first.
     const own=topicOf({...item,themes:[]});
     item.topic=own!=="other"?own:topicOf(item);
