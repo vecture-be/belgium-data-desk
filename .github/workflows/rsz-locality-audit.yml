@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/audit-rsz-locality-reference.py'
+      - 'scripts/audit-favv-locality-coverage.py'
       - '.github/workflows/rsz-locality-audit.yml'
   workflow_dispatch:
 permissions:
@@ -10,7 +11,9 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - run: python3 scripts/audit-rsz-locality-reference.py
+
+      - run: python3 scripts/audit-favv-locality-coverage.py
