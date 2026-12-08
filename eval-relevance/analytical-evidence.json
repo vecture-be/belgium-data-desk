@@ -170,7 +170,10 @@
   },
   {
     "q": "disposable income Gent 2023",
-    "route": null
+    "route": null,
+    "forbidden_ids": [
+      "curated:statbel-fiscal-income-municipality"
+    ]
   },
   {
     "q": "apartment rent Ghent",
@@ -627,7 +630,13 @@
     "route": null,
     "forbidden_ids": [
       "curated:statbel-fiscal-income-municipality"
-    ]
+    ],
+    "field": "income_measure_source",
+    "status": "source_discovery_only",
+    "catalogue_ids": [
+      "curated:statbel-administrative-disposable-income-municipality"
+    ],
+    "compat": []
   },
   {
     "q": "jaarverslag VMM",
@@ -668,5 +677,57 @@
     "q": "Fiscal statistics on income by Statistical sector",
     "route": null,
     "top_id": "national:NodeID554"
+  },
+  {
+    "q": "mediaan beschikbaar inkomen Gent 2024",
+    "route": null,
+    "field": "income_measure_source",
+    "status": "source_discovery_only",
+    "catalogue_ids": [
+      "curated:statbel-administrative-disposable-income-municipality"
+    ],
+    "compat": []
+  },
+  {
+    "q": "revenu disponible median Gand 2024",
+    "route": null,
+    "field": "income_measure_source",
+    "status": "source_discovery_only",
+    "catalogue_ids": [
+      "curated:statbel-administrative-disposable-income-municipality"
+    ],
+    "compat": []
+  },
+  {
+    "q": "median disposable income Leuven 2025",
+    "route": null,
+    "field": "income_measure_source",
+    "status": "source_coverage_not_established",
+    "catalogue_ids": [],
+    "compat": []
+  },
+  {
+    "q": "median disposable income Mars 2024",
+    "route": null,
+    "field": "income_measure_source",
+    "status": "place_not_established",
+    "catalogue_ids": [],
+    "compat": []
+  },
+  {
+    "q": "median disposable income Belgium 2024",
+    "route": null,
+    "field": "income_measure_source",
+    "status": "geographic_scope_not_established",
+    "catalogue_ids": [],
+    "compat": []
+  },
+  {
+    "q": "median disposable income Melle 2024",
+    "route": null,
+    "field": "income_measure_source",
+    "status": "geographic_scope_not_established",
+    "catalogue_ids": [],
+    "compat": []
   }
 ]
