@@ -89,6 +89,15 @@ export const AUTHORITIES=[
     caveat:"A school establishment can have several sites, so site rows are not necessarily distinct schools. Check the directory's reference year."
   },
   {
+    need:"municipal administrative disposable income statistics",
+    when:[["disposable","disponible","beschikbaar","beschikbare"],["income","incomes","inkomen","inkomens","revenu","revenus"]],
+    unlessExact:["salary","salaries","gross","bruto","brut","taxable","imposable","belastbaar","silc","forecast","projection","forecasting"],
+    ids:["curated:statbel-administrative-disposable-income-municipality"],
+    suppressRelatedTool:true,
+    why:"Statbel DataLab publishes administrative equivalised disposable income by municipality, including municipal medians; the official open-data page declares 2015–2024.",
+    caveat:"This is a distinct administrative measure, not generic disposable income or fiscal income. Upper-geography administrative poverty figures are benchmarks, not official SILC poverty rates. The actual row and distribution contents have not been independently verified."
+  },
+  {
     need:"personal taxable income statistics",
     when:[["fiscal","fiscale","fiscaux","tax","taxable","belasting","belastbaar","imposable","impot"],["income","incomes","inkomen","inkomens","revenu","revenus","einkommen"]],
     unless:["cadastre","kadaster","cadastral","parcel","perceel","percelen","parcelles","vennootschap","corporate"],

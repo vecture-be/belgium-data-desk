@@ -772,8 +772,11 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const FASE_ID="harvest:open-data-wallonie-bruxelles:fwb-age-fichier-signaletique-des-etablissements-d-enseignement-de-la-federation-";
   const schoolAssets=curatedAssets.filter(x=>["curated:onderwijs-instellingen-v2","curated:onderwijs-locations-v1"].includes(x.id));
   assert.equal(schoolAssets.length,2);
+  const adi=curatedAssets.find(a=>a.id==="curated:statbel-administrative-disposable-income-municipality");
+  assert.ok(adi);assert.deepEqual(adi.temporal,{start:"2015-01-01",end:"2024-12-31"});assert.equal(adi.topic,"economy");
+  assert.equal(adi.distributions.length,2);assert.ok(adi.distributions.every(d=>/TF_SOC_ADI_MUNTY/.test(d.url)));
   const pinItems=[
-    ...vatAssets,vatRegional,...schoolAssets,
+    adi,...vatAssets,vatRegional,...schoolAssets,
     {id:FASE_ID,title:"FWB AGE Fichier signalétique des établissements d'enseignement de la Fédération Wallonie-Bruxelles (FASE) 2027",provider:"Fédération Wallonie-Bruxelles",dataKind:"dataset",topic:"education",license:"CC BY",tier:"ready",distributions:[]},
     {id:"national:audiovisual",title:"Les opérateurs audiovisuels soutenus par la Fédération Wallonie-Bruxelles",provider:"Fédération Wallonie-Bruxelles",dataKind:"dataset",topic:"culture",tier:"ready",distributions:[]},
     {"id":"harvest:dov:series:g3dv2","title":"G3Dv2 – Geologisch 3D-model van de Vlaamse ondergrond, versie 2","provider":"Databank Ondergrond Vlaanderen (DOV)","dataKind":"dataset","topic":"geology","tier":"download","distributions":[]},
@@ -802,7 +805,8 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const pdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-pin-")),pb=buildIndex(pinItems);
   writeIndex(path.join(pdir,"mcp"),pb,{records:pinItems.length,ranges:pb.ranges,pins:{[FASE_ID]:pb.ids.get(FASE_ID),...Object.fromEntries(schoolAssets.map(x=>[x.id,pb.ids.get(x.id)])),"harvest:dov:series:g3dv3_1":pb.ids.get("harvest:dov:series:g3dv3_1"),"harvest:dov:series:h3dv2_1":pb.ids.get("harvest:dov:series:h3dv2_1"),[LOCAL_RATE_ID]:pb.ids.get(LOCAL_RATE_ID),[BENEFIT_ID]:pb.ids.get(BENEFIT_ID),"curated:statbel-pop-residence-2026":pb.ids.get("curated:statbel-pop-residence-2026"),"curated:statbel-pop-sector-2025-new":pb.ids.get("curated:statbel-pop-sector-2025-new"),"curated:statbel-population-density-municipality":pb.ids.get("curated:statbel-population-density-municipality"),"curated:kbo-open-full-active":pb.ids.get("curated:kbo-open-full-active"),"curated:statbel-vat-legal-form-2025":pb.ids.get("curated:statbel-vat-legal-form-2025"),"curated:statbel-vat-region-sector-2025":pb.ids.get("curated:statbel-vat-region-sector-2025"),"curated:statbel-vat-employer-class-2025":pb.ids.get("curated:statbel-vat-employer-class-2025"),"national:NodeID6890":pb.ids.get("national:NodeID6890"),"national:NodeID2796":pb.ids.get("national:NodeID2796"),"national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e":pb.ids.get("national:cd04cf969202dc08d00382e22c3fda4a3d8cfd2e"),"national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf":pb.ids.get("national:19e34047ba5f0c72d4100b5b0c38e987c15c61bf"),"curated:ircel-rio-commune":pb.ids.get("curated:ircel-rio-commune"),"national:NodeID4027":pb.ids.get("national:NodeID4027"),"curated:opgroeien-childcare-capacity-2026":pb.ids.get("curated:opgroeien-childcare-capacity-2026")}});
   fs.mkdirSync(path.join(pdir,"statbel"),{recursive:true});
-  fs.writeFileSync(path.join(pdir,"statbel","places-v1.json"),JSON.stringify({meta:{mergers_2025:{},population:{years:[2019,2026]},income:{years:[2005,2024]},boundaries:"2025 municipalities",built:"fixture"},places:{
+  fs.writeFileSync(path.join(pdir,"statbel","places-v1.json"),JSON.stringify({meta:{mergers_2025:{"44040":{to:"44088",nl:"Melle",fr:"Melle"}},population:{years:[2019,2026]},income:{years:[2005,2024]},boundaries:"2025 municipalities",built:"fixture"},places:{
+    "44088":{nl:"Merelbeke-Melle",fr:"Merelbeke-Melle",pop:38000,prov:"40000",prov_nl:"Oost-Vlaanderen",prov_fr:"Flandre orientale",region:"02000",region_nl:"Vlaams Gewest",region_fr:"Région flamande"},
     "44021":{nl:"Gent",fr:"Gand",pop:270000,prov:"40000",prov_nl:"Oost-Vlaanderen",prov_fr:"Flandre orientale",region:"02000",region_nl:"Vlaams Gewest",region_fr:"Région flamande"},
     "41081":{nl:"Zottegem",fr:"Zottegem",pop:28085,prov:"40000",prov_nl:"Oost-Vlaanderen",prov_fr:"Flandre orientale",region:"02000",region_nl:"Vlaams Gewest",region_fr:"Région flamande"},
     "21004":{nl:"Brussel",fr:"Bruxelles",pop:198000,prov:"04000",region:"04000",region_nl:"Brussels Hoofdstedelijk Gewest",region_fr:"Région de Bruxelles-Capitale"}
@@ -975,6 +979,19 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(res.related_tool?.name,"belgian_statistics",query);
     assert.equal(res.related_tool.topic,topic,query);
     if(place)assert.deepEqual(res.related_tool.places,[place],query);
+  }
+  for(const query of ["median disposable income Gent 2024","mediaan beschikbaar inkomen Gent 2024","revenu disponible median Gand 2024"]){
+    const r=(await call("search_datasets",{query,limit:5})).structuredContent;
+    assert.deepEqual(r.results.map(x=>x.id),[adi.id],query);
+    assert.equal(r.income_measure_source.status,"source_discovery_only",query);
+    assert.equal(r.income_measure_source.observation_verified,false,query);
+    assert.equal(r.income_measure_source.place.nis_code,"44021",query);
+    assert.equal(r.related_tool,undefined,query);
+    assert.deepEqual(researchHits(r,query),[],query);
+  }
+  for(const [query,status] of [["median disposable income Gent 2025","source_coverage_not_established"],["median disposable income Mars 2024","place_not_established"],["median disposable income Belgium 2024","geographic_scope_not_established"],["median disposable income Melle 2024","geographic_scope_not_established"]]){
+    const r=(await call("search_datasets",{query})).structuredContent;
+    assert.equal(r.income_measure_source.status,status,query);assert.deepEqual(r.results,[],query);assert.equal(r.related_tool,undefined,query);
   }
   const missingLatest=(await call("search_datasets",{query:"fiscal income Ghent"})).structuredContent;
   assert.equal(missingLatest.income_observation.status,"observation_not_established");

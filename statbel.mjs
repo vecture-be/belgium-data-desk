@@ -177,7 +177,7 @@ function incFacts(rows,year,baseline){
 
 const DEF={
   population:"Registered population on 1 January (National Register, incl. the foreigners' register; excludes the waiting register of asylum seekers). Non-Belgian = nationality, not country of birth. Earlier years are summed onto the 2025 municipalities.",
-  income:"Net taxable income from personal income tax returns, by place of residence, for the income year (assessed the following year). Per inhabitant = total divided by residents on 1 January of the assessment year (income year + 1); per declaration = divided by declarations with non-zero taxable income (be.STAT's definition). Not disposable income, not inflation-adjusted; the median is not in this source."
+  income:"Net taxable income from personal income tax returns, by place of residence, for the income year (assessed the following year). Per inhabitant = total divided by residents on 1 January of the assessment year (income year + 1); per declaration = divided by declarations with non-zero taxable income (be.STAT's definition). Not disposable income, not inflation-adjusted. This reviewed snapshot does not contain medians; Statbel separately publishes median income per declaration, which is not median income per inhabitant."
 };
 const RANK={population:["population",p=>p.pop?.population],population_growth_pct:["population change since the first year (%)",p=>p.pop?.change_since?.change_pct],
   share_65_plus_pct:["share aged 65+ (%)",p=>p.pop?.share_65_plus_pct],share_0_17_pct:["share aged 0–17 (%)",p=>p.pop?.share_0_17_pct],
