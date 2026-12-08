@@ -1546,7 +1546,7 @@ assert.notEqual(authoritiesFor(["used","batteries","collection"])[0]?.ids[0],"cu
  fs.mkdirSync(path.dirname(fn),{recursive:true});
  fs.writeFileSync(fn,JSON.stringify({[id]:{
    id,profiled_at:"2026-11-20",facts:[],freshness:{status:"unknown"},coverage:{time:null,keys:[]},
-   quality:{},schema:{fingerprint:"fixture"},file:{profile_version:"2",read:"whole file",rows_exact:true,rows:2,bytes_read:16,sha256:"samplefingerprint"},columns:[],
+   quality:{},schema:{fingerprint:"fixture"},file:{profile_version:"2",url:"https://statbel.example/pop.csv",read:"whole file",rows_exact:true,rows:2,bytes_read:16,sha256:"samplefingerprint"},columns:[],
    last_change_seen:{distinct_rows_added:2,seen_at:"2026-11-20T00:00:00Z"}
  }}));
  const card=(await rpc("tools/call",{name:"get_dataset",arguments:{id}})).body.result.structuredContent.card;
