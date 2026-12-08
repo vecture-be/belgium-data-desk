@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {buildCards} from './build-cards.mjs';
 import {classifyVersionChange} from './version-intelligence.mjs';
+import {buildChangeLog, correctHistoricalLog, feedEntries, renderReadme} from './change-log.mjs';
 import {isCardShardFile,validWholeFileEvidence} from './validate-version-output.mjs';
 import {idShard} from '../mcp-server.mjs';
 
@@ -45,3 +46,25 @@ assert.equal(validWholeFileEvidence({rows_exact:true,rows:7,sha256:'not-a-hash'}
 console.log('change classification and lean card contracts: PASS');
 
 assert.equal(classify({...base,profile:{...base.profile,profile_version:undefined}}).kind,'not_observed');
+
+ // Withdraw only proven invalid comparisons, not all changes for a publisher.
+ const invalid={id:'bad',url:'https://example.org/a.csv',title:'Invalid binary profile',publisher:'Same publisher',rows:{before:10,after:30},columns_added:['PK\u0003\u0004\u0000'],seen_at:now};
+ const valid={id:'good',url:'https://example.org/b.csv',title:'Valid profile',publisher:'Same publisher',rows:{before:10,after:30},columns_added:['year'],seen_at:now};
+ const validOtherFile={...valid,id:'bad',url:'https://example.org/c.csv'};
+ const alerts=[{id:'bad',url:invalid.url,type:'columns_removed'},{id:'bad',url:invalid.url,type:'cadence_not_met'},{id:'good',url:valid.url,type:'rows_dropped'},{id:'bad',url:validOtherFile.url,type:'columns_removed'}];
+ const log={run:{date:'2026-11-20',files_changed:3,alerts:4},changed:[invalid,valid,validOtherFile],alerts};
+ const corrected=correctHistoricalLog(log);
+ assert.deepEqual(corrected.changed,[valid,validOtherFile]);
+ assert.deepEqual(corrected.alerts,alerts.slice(1));
+ assert.equal(corrected.run.original_files_changed,3);
+ assert.equal(corrected.run.files_changed,2);
+ assert.equal(corrected.run.withdrawn_comparisons,1);
+ assert.equal(corrected.correction.withdrawn_changes[0].id,'bad');
+ assert.equal(corrected.correction.withdrawn_changes[0].rows,undefined);
+ assert.equal(correctHistoricalLog(corrected),corrected);
+ assert.deepEqual(feedEntries([log]),feedEntries([corrected]));
+ assert.equal(log.changed.length,3,'original in-memory report is untouched');
+ const run=buildChangeLog([change(),{...change(),url:'https://example.org/partial.csv',profile:{...base.profile,rows_exact:false}},{...change(),url:'https://example.org/stale.csv',unchanged:true},{...change(),url:'https://example.org/failed.csv',last_error:'timeout'},{...change(),url:'https://example.org/binary.csv',change:{...invalid}},{...change(),url:'https://example.org/old.csv',checkedAt:'2026-11-21T01:00:00Z'}],{since:old,date:now});
+ assert.equal(run.run.files_changed,1);
+ assert.equal(run.run.files_profiled,4);
+ assert.equal(run.changed[0].url,url);
