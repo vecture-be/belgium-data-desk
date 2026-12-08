@@ -35,8 +35,8 @@ function availabilityKind(value){
 }
 // Explicit year-range labels can describe a single multi-year aggregate.
 // Never infer individual annual observations or accept arbitrary year-like IDs.
-function explicitReportingInterval(name,value){
-  if(!/^(?:periode|period|reporting[_ -]period|referentieperiode|periode[_ -]de[_ -]reference)$/i.test(normalizedLabel(name)))return null;
+const isExplicitReportingIntervalLabel=name=>/^(?:periode|period|reporting[_ -]period|referentieperiode|periode[_ -]de[_ -]reference)$/i.test(normalizedLabel(name));
+function explicitReportingInterval(value){
   const m=/^((?:18|19|20)\d{2})\s*[-/–]\s*((?:18|19|20)\d{2})$/.exec(value);
   return m&&Number(m[2])>Number(m[1])?{from:m[1],to:m[2]}:null;
 }
@@ -166,7 +166,7 @@ export function createColumnProfiler(delimiter){
   // regression, but an unchanged header must not be misreported as columns removed.
   const initHeaders=(headers,raw=headers)=>{
     if(cols.length||!headers?.length)return;
-    headers.slice(0,MAX_COLUMNS).forEach(h=>cols.push({name:h,filled:0,distinct:new Map(),capped:false,min:null,max:null,dmin:null,dmax:null,observedMin:null,observedMax:null,pmin:null,pmax:null,observedYears:new Set(),yearLabels:0,yearEligible:0,periods:0,nums:0,ints:0,dates:0,keySample:[],style:{decimal:0,thousands:0,plain:0,plain1000:0,ambiguous:0,zeros:0},amb:{dmin:null,dmax:null,tmin:null,tmax:null}}));hdr=createHash("sha256").update(JSON.stringify(raw)).digest("hex");
+    headers.slice(0,MAX_COLUMNS).forEach(h=>cols.push({name:h,identifierLabel:isIdentifierLabel(h),measureLabel:isMeasureLabel(h),intervalLabel:isExplicitReportingIntervalLabel(h),filled:0,distinct:new Map(),capped:false,min:null,max:null,dmin:null,dmax:null,observedMin:null,observedMax:null,pmin:null,pmax:null,observedYears:new Set(),yearLabels:0,yearEligible:0,periods:0,nums:0,ints:0,dates:0,keySample:[],style:{decimal:0,thousands:0,plain:0,plain1000:0,ambiguous:0,zeros:0},amb:{dmin:null,dmax:null,tmin:null,tmax:null}}));hdr=createHash("sha256").update(JSON.stringify(raw)).digest("hex");
     const cc=coordinateColumns(headers);if(cc)coord={...cc,tally:coordinateTally()};
   };
   const a=createDelimitedAccumulator(delimiter,{sampleRows:0,inferRows:250,onHeader:initHeaders,onRow(values,headers){
@@ -188,12 +188,12 @@ export function createColumnProfiler(delimiter){
     for(let i=0;i<cols.length;i++){
       const c=cols[i],v=cells[i];if(!v)continue;
       c.filled++;
-      if(isMeasureLabel(c.name)){
+      if(c.measureLabel){
         const kind=availabilityKind(v);
-        if(kind)c.availability??={suppressed:0,unavailable:0},c.availability[kind]++;
+        if(kind){c.availability??={suppressed:0,unavailable:0};c.availability[kind]++;}
       }
-      if(hasData){
-        const interval=explicitReportingInterval(c.name,v);
+      if(hasData&&c.intervalLabel){
+        const interval=explicitReportingInterval(v);
         if(interval){
           const observed=c.interval??={from:interval.from,to:interval.to,rows:0,labels:new Set(),capped:false};
           observed.rows++;
@@ -357,7 +357,7 @@ function summarise(cols,parsed,whole,repairsIn,extra,delimiter){
       out.observed_years=[...c.observedYears].sort((a,b)=>a-b);
     if(type==="text"&&!c.capped&&c.distinct.size<=50&&c.distinct.size>1&&c.distinct.size<=c.filled/2)out.top=[...c.distinct].sort((a,b)=>b[1]-a[1]).slice(0,MAX_TOP).map(([v,n])=>[v.slice(0,60),n]);
     const key=detectKey(c.name,c.keySample);if(key)out.key=key;
-    if(isIdentifierLabel(c.name)||["nis_code","postcode","enterprise_number"].includes(key?.kind))out.role="identifier";
+    if(c.identifierLabel||["nis_code","postcode","enterprise_number"].includes(key?.kind))out.role="identifier";
     // Require a measurement-like column and at least one numeric source value.
     // These are exact recognized marker counts, not a claim that every other
     // value is usable. Physical filled_pct and original strings remain intact.
