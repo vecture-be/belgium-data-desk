@@ -457,5 +457,106 @@
       "curated:elia-ods087",
       "curated:fluvius-local-production-municipality"
     ]
+  },
+  {
+    "q": "photovoltaic installations Brussels municipality",
+    "route": null,
+    "catalogue_ids": [
+      "national:043c9a7b-b1ff-4982-8c3b-643bed04872f"
+    ],
+    "regional": {
+      "requested_region": "brussels",
+      "requested_measure": "stock_and_capacity",
+      "national_completeness_established": false,
+      "observation_verified": false
+    },
+    "compat": []
+  },
+  {
+    "q": "photovoltaic installations Belgium municipality",
+    "route": null,
+    "catalogue_ids": [
+      "curated:fluvius-local-production-municipality",
+      "harvest:open-data-wallonie-bruxelles:ores-electricite-puissance-des-productions-decentralisees-par-localite-annuel",
+      "harvest:open-data-wallonie-bruxelles:ores-electricite-nombre-de-productions-decentralisees-par-localite-annuel",
+      "national:043c9a7b-b1ff-4982-8c3b-643bed04872f"
+    ],
+    "regional": {
+      "requested_region": "belgium",
+      "requested_measure": "stock_and_capacity",
+      "national_completeness_established": false,
+      "observation_verified": false
+    },
+    "compat": []
+  },
+  {
+    "q": "puissance photovoltaïque par commune en Wallonie",
+    "route": null,
+    "catalogue_ids": [
+      "harvest:open-data-wallonie-bruxelles:ores-electricite-puissance-des-productions-decentralisees-par-localite-annuel"
+    ],
+    "regional": {
+      "requested_region": "wallonia",
+      "requested_measure": "capacity",
+      "national_completeness_established": false,
+      "observation_verified": false
+    },
+    "compat": []
+  },
+  {
+    "q": "number of photovoltaic installations municipality Wallonia",
+    "route": null,
+    "catalogue_ids": [
+      "harvest:open-data-wallonie-bruxelles:ores-electricite-nombre-de-productions-decentralisees-par-localite-annuel"
+    ],
+    "regional": {
+      "requested_region": "wallonia",
+      "requested_measure": "installation_count",
+      "national_completeness_established": false,
+      "observation_verified": false
+    },
+    "compat": []
+  },
+  {
+    "q": "municipal photovoltaic recycling",
+    "route": null,
+    "no_regional": true,
+    "forbidden_ids": [
+      "curated:fluvius-local-production-municipality",
+      "harvest:open-data-wallonie-bruxelles:ores-electricite-puissance-des-productions-decentralisees-par-localite-annuel",
+      "harvest:open-data-wallonie-bruxelles:ores-electricite-nombre-de-productions-decentralisees-par-localite-annuel",
+      "national:043c9a7b-b1ff-4982-8c3b-643bed04872f",
+      "curated:elia-ods087"
+    ]
+  },
+  {
+    "q": "solar panel subsidies Flanders municipality",
+    "route": null,
+    "no_regional": true,
+    "forbidden_ids": [
+      "curated:fluvius-local-production-municipality",
+      "harvest:open-data-wallonie-bruxelles:ores-electricite-puissance-des-productions-decentralisees-par-localite-annuel",
+      "harvest:open-data-wallonie-bruxelles:ores-electricite-nombre-de-productions-decentralisees-par-localite-annuel",
+      "national:043c9a7b-b1ff-4982-8c3b-643bed04872f",
+      "curated:elia-ods087"
+    ]
+  },
+  {
+    "q": "photovoltaic production municipality",
+    "route": null,
+    "no_regional": true
+  },
+  {
+    "q": "zonnepanelen per gemeente 2025",
+    "route": null,
+    "regional": {
+      "requested_year": 2025,
+      "national_completeness_established": false,
+      "observation_verified": false
+    },
+    "forbidden_ids": [
+      "curated:fluvius-local-production-municipality",
+      "curated:elia-ods087"
+    ]
   }
 ]
