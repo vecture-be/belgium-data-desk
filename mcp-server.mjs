@@ -345,7 +345,7 @@ export async function searchDatasets(reader,args){
   if(populationEvidence?.place)year=populationYear;
   const foldedIntent=norm(intentQuery);
   const annualReportIntent=/\b(?:annual reports?|yearly reports?|jaarverslag(?:en)?|rapports? annuels?|rapports? annuelles?)\b/.test(foldedIntent);
-  const vmmReport=annualReportIntent&&/\b(?:vmm|vlaamse milieumaatschappij|flanders environment agency)\b/.test(foldedIntent);
+  const vmmReport=!/^(national|curated|harvest):\S+$/.test(q.trim())&&annualReportIntent&&/\b(?:vmm|vlaamse milieumaatschappij|flanders environment agency)\b/.test(foldedIntent);
   const explicitConjunction=/\s+AND\s+/.test(q);
   const reportQuery=vmmReport?foldedIntent.replace(/\b(?:vlaamse milieumaatschappij|flanders environment agency)\b/g,"vmm"):intentQuery;
   if(vmmReport){
