@@ -391,6 +391,22 @@ export async function searchDatasets(reader,args){
       ...(!reasons.length&&dataScope&&structuredHint(d.id)?{related_tool:structuredHint(d.id)}:{}),
       ...(reasons.length?{excluded_exact_record:{id:d.id,title:d.t,reasons},lookup_note:"The identifier exists but was excluded by your filters."}:{}),note:TRUST_NOTE};
   }
+  // Reviewed sector population editions. These are counts/area at sector
+  // grain, not the municipality snapshot and not a geometry-only record.
+  const sectorMatch=dataScope&&!explicitConjunction&&rawQuery.length<=200?
+    /^(?:population by statistical sectors?|statistical sector population|bevolking (?:per|naar) statistische sector(?:en)?|bevolking statistische sector(?:en)?|population par secteurs? statistiques?)(?:\s*[-–—,]?\s*(?:in |en )?((?:19|20)\d{2}))?\s*[?.!]*$/.exec(foldedIntent):null;
+  if(sectorMatch&&(sectorMatch[1]||explicitYear||titleIdentity(q)!=="population by statistical sector")){
+    const requestedYear=sectorMatch[1]?Number(sectorMatch[1]):explicitYear;
+    if(requestedYear&&explicitYear&&requestedYear!==explicitYear)return{error:"Statistical-sector population reference year conflicts with covers_year."};
+    const selectedYear=requestedYear??2026;
+    const ids={2011:"national:NodeID1435",2012:"national:NodeID1438",2013:"national:NodeID1439",2014:"national:NodeID1440",2015:"national:NodeID1436",2016:"national:NodeID1437",2017:"national:NodeID1709",2018:"national:NodeID2052",2019:"national:NodeID2179",2020:"national:NodeID2827",2021:"national:NodeID3484",2022:"national:NodeID4151",2023:"national:NodeID4796",2024:"national:NodeID5761",2025:"national:NodeID6475",2026:"curated:statbel-pop-sector-2026-new"};
+    year=selectedYear;
+    const id=ids[selectedYear],rec=id?await loadRecord(reader,id):null;
+    const reasons=!id?["no reviewed edition mapping"]:rec.error||rec.quarantine?["reviewed source record unavailable"]:[...filterReasons(rec.d),...(SCOPE_OF_KIND[rec.d.k]?["outside requested dataset scope"]:[])];
+    const results=reasons.length?[]:[{...summary(rec.d,year),match_basis:"reviewed_sector_population_edition",catalogue_not_observation_evidence:true}];
+    return {query:q,scope,candidates_considered:id?1:0,match_status:results.length?"reviewed_sector_population_edition":"no_results",sector_population_source:{requested_year:requestedYear,selected_year:selectedYear,geographic_grain:"statistical_sector",observation_verified:false,status:results.length?"source_discovery_only":"source_coverage_not_established",...(reasons.length?{excluded_source:{id:id??null,reasons}}:{})},
+      reviewed_query_note:"Statbel released new REDEGEO sector population data for 2026 on 22 October 2026. The 2025 edition has both old and new breakdowns; earlier years use earlier sector definitions. Use matching geography and year. The 2026 geometry page mentions 2025 boundaries; do not infer geometry vintage from publication year. Source discovery only: the actual sector row, area unit and file contents have not been independently established.",filters:{covers_year:year},results,note:TRUST_NOTE};
+  }
   // Exact municipal disposable-income requests need the correct source, not a
   // fiscal average or an unverified numerical observation. The source offers
   // administrative equivalised income, which may be narrower than the question.
@@ -1137,7 +1153,7 @@ export function researchHits(r,query){
   }
   // These snapshots are not the current catalogue distribution. Even a valid
   // snapshot observation does not verify a catalogue document as its source.
-  if(r.population_observation||r.income_observation||r.property_observation||r.regional_coverage||r.income_measure_source)return [];
+  if(r.population_observation||r.income_observation||r.property_observation||r.regional_coverage||r.income_measure_source||r.sector_population_source)return [];
   // Exact titles must preserve order, repeated terms and stopwords. The
   // deduplicating lexical tokenizer is intentionally not an identity test.
   const exact=titleIdentity(query);

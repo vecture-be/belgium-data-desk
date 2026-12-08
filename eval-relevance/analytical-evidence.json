@@ -729,5 +729,82 @@
     "status": "geographic_scope_not_established",
     "catalogue_ids": [],
     "compat": []
+  },
+  {
+    "q": "population by statistical sector 2026",
+    "route": null,
+    "field": "sector_population_source",
+    "status": "source_discovery_only",
+    "catalogue_ids": [
+      "curated:statbel-pop-sector-2026-new"
+    ],
+    "compat": []
+  },
+  {
+    "q": "bevolking statistische sector 2026",
+    "route": null,
+    "field": "sector_population_source",
+    "status": "source_discovery_only",
+    "catalogue_ids": [
+      "curated:statbel-pop-sector-2026-new"
+    ],
+    "compat": []
+  },
+  {
+    "q": "population par secteur statistique 2026",
+    "route": null,
+    "field": "sector_population_source",
+    "status": "source_discovery_only",
+    "catalogue_ids": [
+      "curated:statbel-pop-sector-2026-new"
+    ],
+    "compat": []
+  },
+  {
+    "q": "population by statistical sector 2025",
+    "route": null,
+    "field": "sector_population_source",
+    "status": "source_discovery_only",
+    "catalogue_ids": [
+      "national:NodeID6475"
+    ],
+    "compat": []
+  },
+  {
+    "q": "population by statistical sector 2024",
+    "route": null,
+    "field": "sector_population_source",
+    "status": "source_discovery_only",
+    "catalogue_ids": [
+      "national:NodeID5761"
+    ],
+    "compat": []
+  },
+  {
+    "q": "population by statistical sector 2019",
+    "route": null,
+    "field": "sector_population_source",
+    "status": "source_discovery_only",
+    "catalogue_ids": [
+      "national:NodeID2179"
+    ],
+    "compat": []
+  },
+  {
+    "q": "population by statistical sector 2027",
+    "route": null,
+    "field": "sector_population_source",
+    "status": "source_coverage_not_established",
+    "catalogue_ids": [],
+    "compat": []
+  },
+  {
+    "q": "Population by Statistical sector",
+    "route": null,
+    "top_id": "curated:statbel-pop-sector-2026-new",
+    "editions": {
+      "min_records": 15,
+      "first_year": 2026
+    }
   }
 ]

@@ -776,7 +776,11 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const adi=curatedAssets.find(a=>a.id==="curated:statbel-administrative-disposable-income-municipality");
   assert.ok(adi);assert.deepEqual(adi.temporal,{start:"2015-01-01",end:"2024-12-31"});assert.equal(adi.topic,"economy");
   assert.equal(adi.distributions.length,2);assert.ok(adi.distributions.every(d=>/TF_SOC_ADI_MUNTY/.test(d.url)));
+  const sector2026=curatedAssets.find(a=>a.id==="curated:statbel-pop-sector-2026-new");
+  assert.ok(sector2026);assert.deepEqual(sector2026.temporal,{start:"2026-01-01",end:"2026-12-31"});
+  assert.match(sector2026.provenance,/22 October 2026/);
   const pinItems=[
+    {...sector2026,provider:"Statbel"},{id:"national:NodeID5761",title:"Population by Statistical sector - 2024",provider:"Statbel",dataKind:"dataset",topic:"population",temporal:{start:"2024-01-01",end:"2024-12-31"}},{id:"national:NodeID6475",title:"Population by Statistical sector",provider:"Statbel",dataKind:"dataset",topic:"population",temporal:{start:"2025-01-01",end:"2025-12-31"}},
     adi,...vatAssets,vatRegional,...schoolAssets,
     {id:FASE_ID,title:"FWB AGE Fichier signalétique des établissements d'enseignement de la Fédération Wallonie-Bruxelles (FASE) 2027",provider:"Fédération Wallonie-Bruxelles",dataKind:"dataset",topic:"education",license:"CC BY",tier:"ready",distributions:[]},
     {id:"national:audiovisual",title:"Les opérateurs audiovisuels soutenus par la Fédération Wallonie-Bruxelles",provider:"Fédération Wallonie-Bruxelles",dataKind:"dataset",topic:"culture",tier:"ready",distributions:[]},
@@ -994,6 +998,17 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     const r=(await call("search_datasets",{query})).structuredContent;
     assert.equal(r.income_measure_source.status,status,query);assert.deepEqual(r.results,[],query);assert.equal(r.related_tool,undefined,query);
   }
+  for(const [query,id,year] of [["population by statistical sector 2026",sector2026.id,2026],["bevolking statistische sector 2026",sector2026.id,2026],["population par secteur statistique 2026",sector2026.id,2026],["population by statistical sector 2025","national:NodeID6475",2025],["population by statistical sector 2024","national:NodeID5761",2024]]){
+    const r=(await call("search_datasets",{query})).structuredContent;
+    assert.deepEqual(r.results.map(x=>x.id),[id],query);assert.equal(r.sector_population_source.selected_year,year);assert.equal(r.sector_population_source.observation_verified,false);assert.equal(r.related_tool,undefined);assert.deepEqual(researchHits(r,query),[]);
+  }
+  const edition=(await call("search_datasets",{query:"Population by Statistical sector",limit:5})).structuredContent;
+  assert.equal(edition.results[0].id,sector2026.id);assert.equal(edition.related_tool,undefined);
+  const futureSector=(await call("search_datasets",{query:"population by statistical sector 2027"})).structuredContent;
+  assert.deepEqual(futureSector.results,[]);assert.equal(futureSector.sector_population_source.status,"source_coverage_not_established");
+  assert.match((await call("search_datasets",{query:"population by statistical sector 2026",covers_year:2025})).structuredContent.error,/conflicts/);
+  const detailSector=(await call("get_dataset",{id:sector2026.id})).structuredContent;
+  assert.equal(detailSector.preview_available,false);assert.equal(detailSector.column_evidence.basis,"hand_reviewed_conceptual_schema");assert.match(detailSector.lineage,/22 October 2026/);
   const missingLatest=(await call("search_datasets",{query:"fiscal income Ghent"})).structuredContent;
   assert.equal(missingLatest.income_observation.status,"observation_not_established");
   assert.equal(missingLatest.related_tool,undefined,"do not silently choose earlier income year");
