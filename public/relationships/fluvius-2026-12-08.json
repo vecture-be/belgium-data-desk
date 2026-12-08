@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "audit_run": 48175430070,
+  "audit_commit": "7dfb63b91076953a875648f6e190126f6b584fe2",
+  "artifact_sha256": "b9c1552d528935621fe9f44f3e12fe56f16bbc896a761747cabdd855c254ab93",
+  "licence_url": "https://opendata.fluvius.be/p/licentieopendatafluvius/",
+  "datasets": [
+    {
+      "ids": [
+        "curated:fluvius-private-ev-chargepoints",
+        "harvest:fluvius:1_21-aangemelde-oplaadpunten-voor-ev"
+      ],
+      "slug": "1_21-aangemelde-oplaadpunten-voor-ev",
+      "downloaded_at": "2026-12-08T22:21:37.835641+00:00",
+      "bytes": 2648898,
+      "sha256": "67f88343be84049bfe4e3c7587a956c901455ac14d5e78d3b676aba5f4f10151",
+      "rows": 107200,
+      "groups": 4026,
+      "invalid_key_groups": 13,
+      "incomplete_measure_groups": 0,
+      "keys": [
+        "jaartal_indienstname",
+        "postcode",
+        "spanningsniveau_aansluiting"
+      ],
+      "units": {
+        "vermogen_kva": "kVA"
+      },
+      "invalid_keys": {
+        "spanningsniveau_aansluiting": 3,
+        "jaartal_indienstname": 10
+      },
+      "invalid_measures": {},
+      "source_id_evidence": {
+        "field": "counter",
+        "distinct_nonblank_raw_labels": 107200,
+        "blank_rows": 0,
+        "duplicate_nonblank_label_rows": 0
+      },
+      "period": {
+        "column": "jaartal_indienstname",
+        "from": "2000",
+        "to": "2026",
+        "distinct_labels": 24,
+        "missing_rows": 10,
+        "meaning": "commissioning year"
+      },
+      "note": "Known private charging-point register, not public infrastructure or complete historic stock. Raw unique labels are not verified persistent installation IDs."
+    },
+    {
+      "ids": [
+        "curated:fluvius-storage-systems",
+        "harvest:fluvius:1_22-energieopslagsystemen-gekoppeld-op-distributienet"
+      ],
+      "slug": "1_22-energieopslagsystemen-gekoppeld-op-distributienet",
+      "downloaded_at": "2026-12-08T22:22:21.221840+00:00",
+      "bytes": 9697209,
+      "sha256": "bda0e44f57c819affa1f3e357baf2127c8ff89f6652df477de03e2ffb77555ac",
+      "rows": 200570,
+      "groups": 31225,
+      "invalid_key_groups": 575,
+      "incomplete_measure_groups": 0,
+      "keys": [
+        "maand_in_dienst",
+        "postcode",
+        "type_technologie",
+        "spanningsniveau_aansluiting"
+      ],
+      "units": {
+        "capaciteit_kwh": "kWh",
+        "geinstalleerd_productievermogen_kva": "kVA"
+      },
+      "invalid_keys": {
+        "maand_in_dienst": 535,
+        "spanningsniveau_aansluiting": 297,
+        "postcode": 17
+      },
+      "invalid_measures": {},
+      "source_id_evidence": {
+        "field": "unieke_order_id",
+        "distinct_nonblank_raw_labels": 200570,
+        "blank_rows": 0,
+        "duplicate_nonblank_label_rows": 0
+      },
+      "period": {
+        "column": "maand_in_dienst",
+        "from": "2001-01",
+        "to": "2026-11",
+        "distinct_labels": 119,
+        "missing_rows": 535,
+        "meaning": "commissioning month"
+      },
+      "technology_row_counts": {
+        "Batterij ZHV": 1755,
+        "Thuisbatterij": 198815
+      },
+      "note": "Known storage register. Thuisbatterij is a publisher category, not proof of household ownership. Commissioning cohorts do not establish historical stock."
+    },
+    {
+      "ids": [
+        "curated:fluvius-consumption-street",
+        "harvest:fluvius:1_03-verbruiksgegevens-op-straatniveau"
+      ],
+      "slug": "1_03-verbruiksgegevens-op-straatniveau",
+      "downloaded_at": "2026-12-08T22:25:14.710590+00:00",
+      "bytes": 70686203,
+      "sha256": "df679de6b72b32cf0fe8141002916c31b3e83f3ec81cf3a40bb6b57ac9c02db6",
+      "rows": 1078602,
+      "groups": 8374,
+      "invalid_key_groups": 0,
+      "incomplete_measure_groups": 100,
+      "keys": [
+        "verbruiksjaar",
+        "hoofdgemeente",
+        "energie",
+        "richting"
+      ],
+      "units": {
+        "afname_kwh": "kWh",
+        "injectie_kwh": "kWh"
+      },
+      "invalid_keys": {},
+      "invalid_measures": {
+        "afname_kwh": 114,
+        "injectie_kwh": 6
+      },
+      "source_grain_evidence": {
+        "columns": [
+          "verbruiksjaar",
+          "hoofdgemeente",
+          "energie",
+          "richting",
+          "straat"
+        ],
+        "distinct_keys": 1078540,
+        "duplicate_key_rows": 62
+      },
+      "period": {
+        "column": "verbruiksjaar",
+        "from": "2018",
+        "to": "2025",
+        "distinct_labels": 8,
+        "missing_rows": 0,
+        "meaning": "consumption year"
+      },
+      "energy_row_counts": {
+        "Aardgas": 231997,
+        "Elektriciteit": 593091,
+        "Gas": 253514
+      },
+      "direction_row_counts": {
+        "Afname": 835329,
+        "Gecombineerd": 234136,
+        "Injectie": 9137
+      },
+      "note": "Published street rows, not distinct meters. Keep gas labels and direction categories separate pending overlap review. Repeated grain keys are not proven duplicate records. Missing measures are not zero."
+    },
+    {
+      "ids": [
+        "curated:fluvius-local-production-municipality",
+        "harvest:fluvius:1_33-lp-open-data-fluvius"
+      ],
+      "slug": "1_33-lp-open-data-fluvius",
+      "downloaded_at": "2026-12-08T22:25:25.372915+00:00",
+      "bytes": 58962,
+      "sha256": "e37bc5922bf066705668f6427cab494a9a2f8bee932e5c871271892035f7f4db",
+      "rows": 998,
+      "groups": 994,
+      "invalid_key_groups": 5,
+      "incomplete_measure_groups": 0,
+      "keys": [
+        "peildatum",
+        "dnb",
+        "hoofdgemeente",
+        "technologie"
+      ],
+      "units": {
+        "aantalinstallaties": "installations",
+        "geinstalleerdvermogen_kva": "kVA"
+      },
+      "invalid_keys": {
+        "dnb": 5,
+        "hoofdgemeente": 4
+      },
+      "invalid_measures": {},
+      "source_grain_evidence": {
+        "columns": [
+          "peildatum",
+          "dnb",
+          "hoofdgemeente",
+          "technologie"
+        ],
+        "distinct_keys": 994,
+        "duplicate_key_rows": 4
+      },
+      "period": {
+        "column": "peildatum",
+        "from": "2026-11",
+        "to": "2026-11",
+        "distinct_labels": 1,
+        "missing_rows": 0,
+        "meaning": "installed-stock snapshot month"
+      },
+      "note": "Published aggregate installation stock, not electricity generated. Repeated keys and missing operator/municipality labels require review before totals. Do not sum snapshots."
+    }
+  ]
+}

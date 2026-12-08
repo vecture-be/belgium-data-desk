@@ -1780,3 +1780,20 @@ assert.notEqual(authoritiesFor(["used","batteries","collection"])[0]?.ids[0],"cu
  assert.equal(card?.change_impact,undefined,"no duplicate impact decision");
 }
 console.log(JSON.stringify({ok:true,mcp:"search/get/preview/overview/authority",tools:12}));
+
+// Dated aggregate evidence is tied to the exact selected publisher distribution.
+{
+  const {fluviusEvidence}=await import("../lib/fluvius-evidence.mjs");
+  const report=JSON.parse(fs.readFileSync(new URL("../public/relationships/fluvius-2026-12-08.json",import.meta.url),"utf8"));
+  const reader={origin:"https://example.test",json:async()=>report};
+  for(const d of report.datasets){
+    const url="https://opendata.fluvius.be/explore/dataset/"+d.slug+"/download/?format=csv";
+    for(const id of d.ids){const e=await fluviusEvidence(reader,id,url);assert.equal(e.rows,d.rows);assert.equal(e.sha256,d.sha256);assert.equal(e.status,"dated_whole_file_audit");assert.equal(await fluviusEvidence(reader,id,url+"x"),null);}
+  }
+  const street=report.datasets.find(d=>d.slug.startsWith("1_03"));
+  const e=await fluviusEvidence(reader,street.ids[0],"https://opendata.fluvius.be/explore/dataset/"+street.slug+"/download/?format=csv");
+  assert.equal(e.invalid_measures.afname_kwh,114);assert.equal(e.incomplete_measure_groups,100);assert.equal(e.source_grain_evidence.duplicate_key_rows,62);
+  const invalid=structuredClone(report);invalid.datasets[2].source_grain_evidence.duplicate_key_rows=63;
+  assert.equal(await fluviusEvidence({...reader,json:async()=>invalid},street.ids[0],e.distribution),null);
+  assert.equal(await fluviusEvidence(reader,"unrelated",e.distribution),null);
+}
