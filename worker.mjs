@@ -1,4 +1,4 @@
-import { archivePartitionId } from "./public/dataset-archive-v1.mjs";
+import { archivePartitionId, archiveReferenceId } from "./public/dataset-archive-v1.mjs";
 import { RELAY_INDEX } from "./relay-index.mjs";
 import { DEPLOYMENT_REVISION } from "./deployment-revision.mjs";
 import { handleMcp, handleSiteApi, publicOrigin } from "./mcp-server.mjs";
@@ -143,10 +143,10 @@ export async function proxyDatasetFile(request,env={},options={}){
 export function makePreviewFile(env={},options={}){
   return async(relayId,maxBytes)=>{
     const id=String(relayId||"").toLowerCase();
-    const partition=archivePartitionId(id);
+    const partition=archivePartitionId(id),reference=archiveReferenceId(id);
     // Virtual archive IDs resolve only through the publisher directory
     // snapshot; never accept arbitrary user URLs or add browser relay routes.
-    const entry=partition?.status==="listed_at_review"?{url:partition.url,hosts:["opendata.apps.mow.vlaanderen.be"]}:/^f_[a-f0-9]{32}$/.test(id)?(options.index||RELAY_INDEX)[id]:null;
+    const entry=reference||partition?.status==="listed_at_review"?{url:(reference||partition).url,hosts:["opendata.apps.mow.vlaanderen.be"]}:/^f_[a-f0-9]{32}$/.test(id)?(options.index||RELAY_INDEX)[id]:null;
     if(!entry||!validateRelayTarget(entry))return{error:"this file is not in the catalogue relay index."};
     if(!(await rateLimit(env,id)))return{error:"the preview rate limit for this file was reached; try again in a minute."};
     const budget=Math.max(1024,Math.min(MAX_RELAY_BYTES,maxBytes));
