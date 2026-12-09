@@ -769,6 +769,29 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(z.favv_municipal_observation.status,"verified_partial_snapshot_count");
     assert.equal(z.favv_municipal_observation.count,686);
     assert.equal(z.favv_municipal_observation.complete_municipal_population,false);
+    // Guard actual JSON bytes, not an assumed tokenizer or UI billing.
+    const bytes=v=>Buffer.byteLength(JSON.stringify(v),"utf8");
+    assert.ok(bytes(z.favv_municipal_observation)<=2400,"Municipality observation exceeds compact evidence budget");
+    assert.ok(bytes(z)<=3700,"Municipality search exceeds compact response budget");
+    assert.equal(z.favv_municipal_observation.sources.operators.sha256,municipal.sources.operators.sha256);
+    assert.equal(z.favv_municipal_observation.sources.pap,undefined);
+    assert.deepEqual(z.favv_municipal_observation.coverage.operator_entity_resolution,municipal.coverage.operator_entity_resolution);
+    assert.equal(z.favv_municipal_observation.coverage.smiley_entity_resolution,undefined);
+    assert.match(z.favv_municipal_observation.snapshot_url,/favv-municipalities-2026-12-07-v2\.json$/);
+    assert.match(z.favv_municipal_observation.note,/not a complete municipal population/);
+    const detail=(await result(ids[0])).municipal_snapshot;
+    assert.ok(bytes(detail)<=3650,"Municipality metadata exceeds compact evidence budget");
+    assert.equal(detail.locality_reference.sha256,municipal.locality_reference.sha256);
+    assert.equal(detail.sources.operators.sha256,municipal.sources.operators.sha256);
+    assert.equal(detail.baseline_coverage.operator_entity_resolution.unique_candidate_municipality,196079);
+    const smileyObs=(await query("FAVV Smiley IDs in Zottegem")).favv_municipal_observation;
+    assert.deepEqual(smileyObs.coverage.smiley_entity_resolution,municipal.coverage.smiley_entity_resolution);
+    assert.match(smileyObs.note,/not inspection/);
+    assert.ok(bytes(smileyObs)<=2400);
+    const rowObs=(await query("FAVV activity rows in Zottegem")).favv_municipal_observation;
+    assert.deepEqual(rowObs.coverage.operator_row_resolution,municipal.coverage.operator_row_resolution);
+    assert.ok(bytes(rowObs)<=2800);
+
     assert.equal(z.results[0].id,ids[0]);
     assert.deepEqual(researchHits(z,"FAVV operator IDs in Zottegem"),[]);
     assert.equal((await query("AFSCA opérateurs à Zottegem")).favv_municipal_observation.count,686);
