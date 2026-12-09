@@ -31,7 +31,7 @@ for(const [role,file] of [["sites","sites.csv"],["directions","richtingen.csv"]]
   if(parsed.malformedRows||parsed.rowCount!==expected.records)throw Error("reference count mismatch");
 }
 for(const month of awvReviewedMonths()){
-  const expected=awvReviewedMonthAudit(month),audit=createAwvCalendarAudit(month,sites);
+  const expected=awvReviewedMonthAudit(month),audit=createAwvCalendarAudit(month,sites,{includeDaily:true});
   const parser=createDelimitedAccumulator(",",{headerMode:"raw",sampleRows:0,inferRows:0,onRow:v=>audit.observe(v)});
   const decoder=new TextDecoder("utf-8",{fatal:true});
   await stream(expected.source,expected,96*1024*1024,v=>parser.push(decoder.decode(v,{stream:true})));
@@ -44,6 +44,7 @@ for(const month of awvReviewedMonths()){
   console.log("AWV_CAL_META "+JSON.stringify(meta));
   for(const s of selectedSites)console.log("AWV_CAL_SITE "+JSON.stringify({month,site:s}));
   for(const row of result.rows)console.log("AWV_CAL_ROW "+JSON.stringify({month,row,direction_name:directions.get(JSON.stringify(row.slice(0,2)))||null}));
+  for(const daily of result.daily)console.log("AWV_DAILY_ROW "+JSON.stringify({month,...daily}));
   const full=result.rows.filter(r=>r[9]===0&&r[10]===0&&r[11]===0&&r[12]===0&&r[5]===0);
   console.log("AWV_CAL_SUMMARY "+JSON.stringify({month,streams:result.rows.length,complete_calendar_streams:full.length,missing_calendar_slots:result.rows.reduce((n,r)=>n+r[9],0),excess_calendar_slots:result.rows.reduce((n,r)=>n+r[10],0),off_grid_records:result.rows.reduce((n,r)=>n+r[11],0),ambiguous_records:result.rows.reduce((n,r)=>n+r[13],0),source_records:parsed.rowCount}));
 }
