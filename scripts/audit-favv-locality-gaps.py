@@ -56,6 +56,65 @@ def french_reference(root):
     return translated
 
 
+NIS6_URL="https://bruxellesdata.opendatasoft.com/explore/dataset/codes-ins6-des-parties-de-communes-belges-20250101/download/?format=csv"
+NIS6_PAGE="https://opendata.brussels.be/explore/assets/codes-ins6-des-parties-de-communes-belges-20250101/"
+NIS6_FIELDS=("cnis5_2025","t_mun_fr","t_mun_nl","c_nis6","t_nis6_fr","t_nis6_nl")
+
+
+def load_nis6(path):
+    from urllib.request import Request,urlopen
+    with urlopen(Request(NIS6_URL,headers={"Accept-Encoding":"identity","User-Agent":"BelgiumDataDesk-nis6-audit/1.0"}),timeout=45) as r:
+        if r.status!=200 or r.geturl()!=NIS6_URL or r.headers.get("Content-Encoding","identity")!="identity":
+            raise ValueError("Unexpected NIS6 response")
+        data=r.read(4*1024*1024+1)
+        declared=r.headers.get("Content-Length")
+        if not data or len(data)>4*1024*1024 or declared and len(data)!=int(declared):
+            raise ValueError("Incomplete NIS6 download")
+    path.write_bytes(data)
+    rows,metadata=FAVV["open_table"](path,NIS6_FIELDS)
+    return rows,{"url":NIS6_URL,"source_page":NIS6_PAGE,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data),
+                 "licence":"Statbel Open Data",**metadata}
+
+
+def nis6_index(rows,bypc,places):
+    """Use the explicit current parent, not a prefix of the historical NIS6 code."""
+    from collections import defaultdict
+    postcodes=defaultdict(set)
+    for pc,codes in bypc.items():
+        for nis in codes:
+            postcodes[nis].add(pc)
+    keys=defaultdict(set)
+    seen=set()
+    parents=set()
+    stats=Counter()
+    for row in rows:
+        stats["rows"]+=1
+        nis=row["cnis5_2025"].strip()
+        code=row["c_nis6"].strip()
+        labels={norm(row[k]) for k in ("t_nis6_fr","t_nis6_nl")}-{""}
+        if nis not in places or not re.fullmatch(r"\d{5}[A-Z]",code) or code in seen or not labels:
+            stats["invalid_or_duplicate_reference_rows"]+=1
+            continue
+        seen.add(code)
+        parent_labels={norm(row[k]) for k in ("t_mun_fr","t_mun_nl")}-{""}
+        valid=bool(parent_labels & GEO["names"](places[nis]))
+        if not valid:
+            stats["parent_disagreements"]+=1
+        else:
+            parents.add(nis)
+        for label in labels:
+            # Only exact subdivision labels; composite labels are not split.
+            for pc in postcodes[nis]:
+                keys[pc,label].add(nis if valid else None)
+    stats["represented_municipalities"]=len(parents)
+    if stats["invalid_or_duplicate_reference_rows"] or stats["parent_disagreements"] or parents!=set(places):
+        # An incomplete index could hide a second candidate; never apply it.
+        return {},dict(stats),set()
+    valid={k:next(iter(v)) for k,v in keys.items() if len(v)==1 and None not in v}
+    stats["corroborated_keys"]=len(valid)
+    return valid,dict(stats),set(keys)-set(valid)
+
+
 def main():
     L["self_test"]()
     assert base_label("Deurne (Antwerpen)")=="deurne"
@@ -91,6 +150,9 @@ def main():
         source_indices=[original,index(nl,base_label)]
         if fr is not None:
             source_indices.extend([index(fr),index(fr,base_label)])
+        nis6_rows,nis6_proof=load_nis6(Path(directory)/"nis6.csv")
+        nis6=nis6_index(nis6_rows,bypc,places)
+        source_indices.append(nis6)
         combined,blocked=combine(source_indices)
         baseline=L["enhanced_resolver"](GEO["resolver"](bypc,places,mergers),original[0],places)
         extra=L["enhanced_resolver"](baseline,combined,places)
@@ -111,7 +173,7 @@ def main():
         keys=("operator_row_resolution","operator_entity_resolution","smiley_row_resolution","smiley_entity_resolution","smiley_operator_geo_overlap")
         # No source labels, addresses or identifiers leave the runner.
         print("FAVV_LOCALITY_GAPS="+json.dumps({"reference_date":before["reference_date"],"french_schema_supported":fr is not None,
-            "source_indices":[x[1] for x in source_indices],"combined_keys":len(combined),"blocked_keys":len(blocked),
+            "source_indices":[x[1] for x in source_indices],"nis6_provenance":nis6_proof,"combined_keys":len(combined),"blocked_keys":len(blocked),
             "before":{k:before[k] for k in keys},"after":{k:after[k] for k in keys},
             "municipalities_before":len(before["municipalities"]),"municipalities_after":len(after["municipalities"]),
             "note":"Candidate-only audit. Additional official labels require exact postcode, parent municipality, current NIS, province and validity checks; conflicts block additional matches. No previous match is altered."},ensure_ascii=False,separators=(",",":")))
