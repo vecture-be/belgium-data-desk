@@ -13,6 +13,7 @@ import { sameProfileVersion, sameFingerprintVersion, fingerprintVersion } from "
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { encodingFor, detectDelimiter, pickTabularDistribution, safePublicUrl, binaryPayloadKind, bufferedInitialChunks, invalidTabularProfile } from "./tabular-profile.mjs";
+import { limitedDistribution } from "../public/tabular-records-v1.mjs";
 import { createColumnProfiler, setNisReference } from "./dataset-card.mjs";
 import { loadRecords } from "./build-cards.mjs";
 import { describeChange, diffSorted, readRowPack, rowKey, writeRowPack } from "./row-diff.mjs";
@@ -56,6 +57,7 @@ export function inShard(url,shard){
 export const ROWS=Symbol("rowHashes");
 export async function checkFile(w,{previous=null,prevRows=null,maxBytes=100*1024*1024,fetchImpl=fetch,timeoutMs=FILE_TIMEOUT_MS,idleMs=IDLE_TIMEOUT_MS}={}){
   const t0=Date.now(),r={url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov,full:true};
+  if(limitedDistribution(w.url)){r.error="limited API distribution: not a whole-dataset export";return finish(r,t0)}
   if(invalidTabularProfile(previous)){previous=null;prevRows=null}
   // No conditional request: ETag and Last-Modified are often missing, regenerated per request or left stale, so they are what this
   // check tests (headerCheck), not something it relies on. Every file is downloaded and compared by content hash.
