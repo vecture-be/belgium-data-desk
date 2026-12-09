@@ -638,6 +638,9 @@ for(const q of ["panneaux photovoltaïques commune Wallonie","photovoltaic capac
 for(const q of ["solar panel recycling","municipal photovoltaic recycling","solar panel subsidies Flanders municipality","photovoltaic installations Brussels municipality","photovoltaic capacity Belgium municipality","solar thermal radiation"]){assert.ok(!authoritiesFor(tokenize(normalizeSearchIntent(q))).some(a=>a.ids.includes("harvest:elia:ods210")||a.ids.includes("curated:fluvius-local-production-municipality")),q)}
 
 for(const q of ["photovoltaic production municipality","municipal photovoltaic recycling","solar panel subsidies Flanders municipality","photovoltaic capacity Ghent municipality","photovoltaic installations 2024 2025 municipality","photovoltaic installations Wallonia Flanders municipality"]){assert.equal(municipalPvIntent(tokenize(normalizeSearchIntent(q))),null,q)}
+const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
+const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
+
 // Publisher-confirmed lifecycle and cross-language search regressions.
 {
   const {datasetLifecycle,lifecycleRank,lifecycleSearchIntent,datasetTemporalSemantics,observeSeriesTime,seriesTimeEvidence}=await import("../public/dataset-lifecycle-v1.mjs");
@@ -750,8 +753,6 @@ assert.equal(authoritiesFor(["kinderopvangplaatsen","gemeente"])[0]?.need,"child
 
 for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length,a.need);for(const id of a.ids)assert.match(id,/^(curated|harvest|national):/,a.need)}
 {
-  const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
-  const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
   // Phrase subjects and exact publisher aliases are distinct from generic token overlap.
   {
     const records=[
