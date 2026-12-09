@@ -77,7 +77,7 @@ def load_nis6(path):
 
 
 def nis6_index(rows,bypc,places):
-    """Use the explicit current parent, not a prefix of the historical NIS6 code."""
+    """Use explicit current parent rather than a historical code prefix."""
     from collections import defaultdict
     postcodes=defaultdict(set)
     for pc,codes in bypc.items():
@@ -86,33 +86,60 @@ def nis6_index(rows,bypc,places):
     keys=defaultdict(set)
     seen=set()
     parents=set()
+    canonical=[]
     stats=Counter()
     for row in rows:
         stats["rows"]+=1
         nis=row["cnis5_2025"].strip()
         code=row["c_nis6"].strip()
         labels={norm(row[k]) for k in ("t_nis6_fr","t_nis6_nl")}-{""}
-        if nis not in places or not re.fullmatch(r"\d{5}[A-Z]",code) or code in seen or not labels:
+        parent_labels={norm(row[k]) for k in ("t_mun_fr","t_mun_nl")}-{""}
+        # Statbel's numeric NIS6 records represent boundary changes, not
+        # named subdivisions. Confirm the explicit label in both languages;
+        # do not generalize to arbitrary numeric identifiers.
+        boundary=bool(re.fullmatch(r"\d{6}",code)) and all(
+            norm(row[k])=="modification de limite communale" for k in ("t_nis6_fr","t_nis6_nl"))
+        if nis not in places or not (re.fullmatch(r"\d{5}[A-Z]",code) or boundary) or code in seen or not labels:
             stats["invalid_or_duplicate_reference_rows"]+=1
             continue
         seen.add(code)
-        parent_labels={norm(row[k]) for k in ("t_mun_fr","t_mun_nl")}-{""}
+        canonical.append((code,nis,sorted(parent_labels),sorted(labels),boundary))
         valid=bool(parent_labels & GEO["names"](places[nis]))
         if not valid:
             stats["parent_disagreements"]+=1
-        else:
+        if boundary:
+            stats["boundary_change_rows_excluded"]+=1
+            continue
+        if valid:
             parents.add(nis)
         for label in labels:
-            # Only exact subdivision labels; composite labels are not split.
+            # This corroborates a parent municipality, not the subdivision's
+            # exact postal boundary. Do not split composite locality labels.
             for pc in postcodes[nis]:
                 keys[pc,label].add(nis if valid else None)
     stats["represented_municipalities"]=len(parents)
+    stats["canonical_reference_sha256"]=hashlib.sha256(json.dumps(sorted(canonical),ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
     if stats["invalid_or_duplicate_reference_rows"] or stats["parent_disagreements"] or parents!=set(places):
-        # An incomplete index could hide a second candidate; never apply it.
         return {},dict(stats),set()
     valid={k:next(iter(v)) for k,v in keys.items() if len(v)==1 and None not in v}
     stats["corroborated_keys"]=len(valid)
     return valid,dict(stats),set(keys)-set(valid)
+
+
+def self_test_nis6():
+    places={"11111":{"nl":"Alpha","fr":"Alpha"},"22222":{"nl":"Beta","fr":"Beta"}}
+    bypc={"1000":{"11111","22222"},"1001":{"11111"},"1002":{"22222"}}
+    def row(code,nis,parent,label):
+        return dict(c_nis6=code,cnis5_2025=nis,t_mun_nl=parent,t_mun_fr=parent,t_nis6_nl=label,t_nis6_fr=label)
+    boundary=row("111111","11111","Alpha","MODIFICATION DE LIMITE COMMUNALE")
+    rows=[row("11111A","11111","Alpha","Village"),row("22222A","22222","Beta","Village"),boundary]
+    good,stats,blocked=nis6_index(rows,bypc,places)
+    assert stats["boundary_change_rows_excluded"]==1 and stats["represented_municipalities"]==2
+    assert ("1000","village") in blocked
+    assert good[("1001","village")]=="11111"
+    assert not any("modification" in k[1] for k in good)
+    assert not nis6_index(rows+[row("222221","22222","Beta","Invented locality")],bypc,places)[0]
+    assert not nis6_index(rows+[rows[0]],bypc,places)[0]
 
 
 def inspect_nis6():
@@ -144,6 +171,7 @@ def inspect_nis6():
 
 def main():
     L["self_test"]()
+    self_test_nis6()
     assert base_label("Deurne (Antwerpen)")=="deurne"
     assert base_label("A (B) C")=="a b c"
     assert combine([({("1000","a"):"11111"},{},set()),({("1000","a"):"22222"},{},set())])[0]=={}
@@ -191,11 +219,19 @@ def main():
         combined,blocked=combine(source_indices)
         baseline=L["enhanced_resolver"](GEO["resolver"](bypc,places,mergers),original[0],places)
         candidate=L["enhanced_resolver"](baseline,combined,places)
+        bilingual,_=combine(source_indices[:-1])
         def extra(pc,label,province):
             old=baseline(pc,label,province)
             new=candidate(pc,label,province)
             if old[0] is not None and old!=new:
                 raise ValueError("Previously resolved row changed")
+            if old[0] is None and new[0] is not None:
+                key=(pc.strip(),norm(label))
+                if bilingual.get(key)==new[0]:
+                    return new[0],"additional_bilingual_locality_corroborated_by_crosswalk"
+                if nis6[0].get(key)==new[0]:
+                    return new[0],"official_nis6_subdivision_corroborated_by_postcode_crosswalk"
+                raise ValueError("New match lacks classified evidence")
             return new
         def run(resolve):
             tables={k:FAVV["open_table"](p,FAVV["SPECS"][k][1])[0] for k,p in paths.items()}
@@ -220,7 +256,7 @@ def main():
             "source_indices":[x[1] for x in source_indices],"nis6_provenance":nis6_proof,"crosswalk_provenance":gp,"french_provenance":frproof,"combined_keys":len(combined),"blocked_keys":len(blocked),
             "before":{k:before[k] for k in keys},"after":{k:after[k] for k in keys},
             "municipalities_before":len(before["municipalities"]),"municipalities_after":len(after["municipalities"]),
-            "note":"Candidate-only audit. Additional official labels require exact postcode, parent municipality, current NIS, province and validity checks; conflicts block additional matches. No match of the reproduced baseline is altered. Different crosswalk bytes are explicitly recorded; aggregate reproduction does not establish identical historical row assignments."},ensure_ascii=False,separators=(",",":")))
+            "note":"Candidate-only audit. RSZ labels require exact postcode, parent municipality, current NIS, province and validity checks; NIS6 uses an explicit parent code with postcode and province corroboration but not the exact postal boundary of a subdivision; conflicts block additional matches. No match of the reproduced baseline is altered. Different crosswalk bytes are explicitly recorded; aggregate reproduction does not establish identical historical row assignments."},ensure_ascii=False,separators=(",",":")))
 
 
 if __name__=="__main__":
