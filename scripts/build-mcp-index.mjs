@@ -178,7 +178,7 @@ export function catalogueNameFor(name,names){
  * link the page (a geo.be record of a Statbel table said "open-data") is not evidence of the publisher's licence.
  */
 export function inheritCuratedLicences(items){
-  const key=u=>{try{const p=new URL(u),path=p.pathname.replace(/\/+$/,"");if(!path||/^\/(?:[a-z]{2}\/)?open-data$/i.test(path))return"";for(const k of [...p.searchParams.keys()])if(k==="flg"||k.startsWith("utm_"))p.searchParams.delete(k);p.searchParams.sort();return p.host.toLowerCase()+path+p.search}catch{return""}};
+  const key=u=>{try{const p=new URL(u),path=p.pathname.replace(/\/+$/,"");if(!path||/^\/(?:[a-z]{2}\/)?open-data$/i.test(path))return"";for(const k of [...p.searchParams.keys()])if(k==="flg"||k.startsWith("utm_"))p.searchParams.delete(k);p.searchParams.sort();if(/\/(?:wfs|wms|ows|wmts)\/?$/i.test(path)&&![...p.searchParams.keys()].some(k=>/^(?:typename|typenames|layers|layer)$/i.test(k)))return"";return p.host.toLowerCase()+path+p.search}catch{return""}};
   const known=x=>{const f=x.licenseFamily||normalizeLicense(x.licenseUri||x.license).family;return f&&f!=="unknown"};
   const byUrl=new Map(),byPublisher=new Map(),names=new Set();
   for(const x of items){
