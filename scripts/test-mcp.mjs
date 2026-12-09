@@ -641,6 +641,37 @@ for(const q of ["photovoltaic production municipality","municipal photovoltaic r
 const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
 const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
 
+// Local civic discovery: exact phrases, acronym collisions and limit invariance.
+{
+  const {catalogueTopicOf}=await import("../public/dataset-taxonomy-v1.mjs");
+  assert.equal(catalogueTopicOf({title:"Criminaliteitscijfers per wijk per maand Gent (2025)",topic:"health"}),"government");
+  assert.equal(catalogueTopicOf({title:"Publiek sanitair Gent",topic:"environment"}),"places");
+  assert.equal(normalizeSearchIntent("Chapelle-lez-Herlaimont"),"Chapelle-lez-Herlaimont");
+  const local=(id,title,description="")=>({id:"harvest:local:"+id,title,description,provider:"City of Ghent",dataKind:"dataset",topic:"places",tier:"ready",distributions:[d("CSV","https://publisher.example/"+id+".csv")]});
+  const rows=[
+    local("toilets","Publiek sanitair Gent"),local("lez","Lage Emissie Zone Gent"),
+    {...local("chapelle","Chapelle-lez-Herlaimont - Liaisons RCP"),provider:"Commune de Chapelle-lez-Herlaimont"},
+    local("parking","Locaties openbare parkings Gent"),
+    ...Array.from({length:5},(_,i)=>local("exact"+i,"Gent metingen "+i,"sensorwaarden")),
+    ...Array.from({length:8},(_,i)=>local("prefix"+i,"Gent sensorwaarderapport "+i))
+  ];
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-local-"));
+  try{
+    const b=buildIndex(rows);writeIndex(path.join(tmp,"mcp"),b,{records:rows.length,ranges:b.ranges});
+    const call=mcpCall(dirEnv(tmp));
+    for(const q of ["Gent openbare toiletten","Ghent public toilets","Gand toilettes publiques"]){
+      const r=(await call("search_datasets",{query:q,limit:5})).structuredContent;
+      assert.equal(r.results[0]?.id,"harvest:local:toilets",q);
+    }
+    const lez=(await call("search_datasets",{query:"Gent LEZ",limit:5})).structuredContent;
+    assert.equal(lez.results[0]?.id,"harvest:local:lez");
+    assert.ok(!lez.results.some(x=>x.id==="harvest:local:chapelle"),"a place-name particle is not LEZ evidence");
+    const ranks=[];
+    for(const limit of [1,5,10,20])ranks.push((await call("search_datasets",{query:"Gent sensorwaarden",limit})).structuredContent.results.map(x=>x.id));
+    assert.ok(ranks[3].length>5);
+    for(const r of ranks.slice(0,3))assert.deepEqual(r,ranks[3].slice(0,r.length),"limit only truncates the same ranking");
+  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+}
 // AWV partition listing and lifecycle evidence are shared between the
 // catalogue, MCP discovery, research fetch and the web inspector.
 {
@@ -1922,7 +1953,8 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const asciiRow=Array(40).fill("a".repeat(200)).join(";");
   const bounded=await validPreview(hdr+"\n"+Array(6).fill(asciiRow).join("\n")+"\n");
   assert.equal(bounded.display_evidence.sample_rows_available,6);
-  assert.ok(bounded.display_evidence.omitted_rows_for_response_budget>0);
+  assert.ok(bounded.display_evidence.cells_truncated>0);
+  assert.ok(bounded.display_evidence.max_display_cell_characters<=80);
   assert.equal(bounded.display_evidence.returned_rows+bounded.display_evidence.omitted_rows_for_response_budget,6);
   assert.ok(new TextEncoder().encode(JSON.stringify(bounded)).byteLength<=14000);
   assert.deepEqual(ranges,["bytes=0-65535","bytes=0-262143"],"wide file gets one bounded retry");
