@@ -806,5 +806,53 @@
       "min_records": 15,
       "first_year": 2026
     }
+  },
+  {
+    "q": "Belgian day-ahead electricity price",
+    "route": null,
+    "field": "analytical_capability_limit",
+    "status": "unsupported_measure"
+  },
+  {
+    "q": "prix spot électricité Belgique",
+    "route": null,
+    "field": "analytical_capability_limit",
+    "status": "unsupported_measure"
+  },
+  {
+    "q": "dagvooruitprijs elektriciteit",
+    "route": null,
+    "field": "analytical_capability_limit",
+    "status": "unsupported_measure"
+  },
+  {
+    "q": "Belgium household electricity tariffs",
+    "route": null,
+    "field": "analytical_capability_limit",
+    "status": "unsupported_measure"
+  },
+  {
+    "q": "elektriciteitstarieven huishoudens",
+    "route": null,
+    "field": "analytical_capability_limit",
+    "status": "unsupported_measure"
+  },
+  {
+    "q": "tarifs électricité ménages",
+    "route": null,
+    "field": "analytical_capability_limit",
+    "status": "unsupported_measure"
+  },
+  {
+    "q": "electricity outages",
+    "route": null,
+    "field": "analytical_capability_limit",
+    "status": "unsupported_measure"
+  },
+  {
+    "q": "stroompanne",
+    "route": null,
+    "field": "analytical_capability_limit",
+    "status": "unsupported_measure"
   }
 ]
