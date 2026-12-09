@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Measure additional locality evidence without changing the live snapshot."""
 import hashlib
+import os
 import json
 import re
 import runpy
@@ -251,6 +252,49 @@ def main():
                 raise ValueError("Version 2 coverage not reproduced: "+key)
         after=run(extra)
         keys=("operator_row_resolution","operator_entity_resolution","smiley_row_resolution","smiley_entity_resolution","smiley_operator_geo_overlap")
+        # Require the exact canonical reference relations reviewed in the
+        # independent successful audit, even if CSV row order/geometry varies.
+        if gp["semantic_mapping_sha256"]!="7d066662fe4c1bbb44f913bd81a0ffd67a1852f5bbdc316eb9e19603e90ec26a":
+            raise ValueError("Postcode/NIS relation differs from reviewed candidate")
+        if nis6[1].get("canonical_reference_sha256")!="d85552dc2eab32aecaeb577bf29406c89754cc4efb29e53beb343d8a31d75340" or nis6[1].get("boundary_change_rows_excluded")!=18 or not nis6[0]:
+            raise ValueError("NIS6 relation differs from reviewed candidate")
+        if after["operator_entity_resolution"]!={"unique_candidate_municipality":211680,"has_unresolved_row":5319} or after["smiley_entity_resolution"]!={"unique_candidate_municipality":3402,"has_unresolved_row":69}:
+            raise ValueError("Improvement differs from independently validated candidate")
+        if after["reference_date"]!=before["reference_date"] or after["extraction_date_evidence"]!=before["extraction_date_evidence"]:
+            raise ValueError("Extraction dates differ")
+        promote=runpy.run_path(str(ROOT/"scripts/promote-favv-municipalities.py"))["promote"]
+        relationship=json.loads((ROOT/"public/relationships/favv-2026-12-07.json").read_bytes())
+        report={"audit_version":1,"audited_at":FAVV["utcnow"](),"source_terms":FAVV["SOURCE"],"files":proof,
+                "geography_source":{**gp,**geo_coverage},"refnis_reference":snapshot["refnis_reference"],
+                **{k:v for k,v in after.items() if k not in ("pap_counts","authorisation_category_counts")}}
+        report["locality_reference"]=snapshot["locality_reference"]
+        report["additional_locality_references"]=[
+            {"kind":"french_rsz_annex","publisher":"RSZ/ONSS","edition":"2025/2",**frproof,
+             "reuse_terms_url":snapshot["locality_reference"]["reuse_terms_url"],"index_coverage":source_indices[2][1],
+             "note":"French locality and parent fields are read from the actual official XML, not inferred translations. Exact byte hash pinned."},
+            {"kind":"official_nis6_subdivisions","publisher":"Statbel via Brussels Open Data","edition":"2025-01-01",
+             **nis6_proof,"index_coverage":nis6[1],
+             "licence_url":snapshot["geography_source"]["licence_url"],"attribution":"City of Brussels/Data Management; Statbel",
+             "note":"18 explicit municipal boundary-change classifications excluded from name matching. NIS6 parent code is explicit; postcode is corroborated at municipality, not subdivision, level."}]
+        report["previous_snapshot"]={"version":snapshot["version"],"report_sha256":snapshot["report_sha256"],
+                                     "coverage":snapshot["coverage"],"all_municipality_aggregates_reproduced":True,
+                                     "historical_row_identity_proven":False}
+        report["note"]="Candidate municipal geography: exact names, explicit parent codes, crosswalk and province. A changed mutable export is recorded with its actual byte hash and canonical relation hash; the previous aggregate snapshot is reproduced, not asserted byte-identical."
+        result=promote(report,relationship,places)
+        raw_report=json.dumps(report,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()
+        result.update(version=3,report_sha256=hashlib.sha256(raw_report).hexdigest(),
+                      validation_run="https://github.com/vecture-be/belgium-data-desk/actions/runs/"+os.environ["GITHUB_RUN_ID"],
+                      locality_reference=report["locality_reference"],
+                      additional_locality_references=report["additional_locality_references"],
+                      baseline_coverage=snapshot["baseline_coverage"],previous_snapshot=report["previous_snapshot"],
+                      processing="Vecture BV: exact municipality/merger names or RSZ locality names with validity, or official NIS6 subdivision labels with explicit current parent. All matches require postcode/NIS and province corroboration, no conflicting locality keys, and one municipality across all rows of a raw identifier. NIS6 does not establish an exact subdivision postal boundary. Not address/CBE identity.")
+        result["geography_source"].update(semantic_mapping_sha256=gp["semantic_mapping_sha256"],
+                                          prior_sha256=gp["prior_sha256"],byte_identity=gp["byte_identity"])
+        out=ROOT/".cache/favv-locality-v3"
+        out.mkdir(parents=True,exist_ok=True)
+        (out/"report.json").write_bytes(raw_report)
+        (out/"snapshot.json").write_text(json.dumps(result,sort_keys=True,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf8")
+        print("FAVV_LOCALITY_V3_SNAPSHOT="+json.dumps(result,sort_keys=True,ensure_ascii=False,separators=(",",":")))
         # No source labels, addresses or identifiers leave the runner.
         print("FAVV_LOCALITY_GAPS="+json.dumps({"reference_date":before["reference_date"],"french_schema_supported":fr is not None,
             "source_indices":[x[1] for x in source_indices],"nis6_provenance":nis6_proof,"crosswalk_provenance":gp,"french_provenance":frproof,"combined_keys":len(combined),"blocked_keys":len(blocked),
