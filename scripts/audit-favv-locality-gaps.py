@@ -40,10 +40,10 @@ def french_reference(root):
     print("FR_ANNEX_SCHEMA="+json.dumps([{"columns":k,"rows":n} for k,n in shapes.most_common()],ensure_ascii=False))
     # The exact field names are validated in a later round if the publisher
     # uses a different schema. A French label isn't an inferred translation.
-    mapping={"Postcodes":"Postcodes","Gemeente":"Gemeente","HoofdgemeentedeN":"HoofdgemeentedeN",
+    mapping={"Postcodes":"Postcodes","Gemeente_1":"Gemeente","HoofdgemeentedeF":"HoofdgemeentedeN",
              "begin_geldigheid":"begin_geldigheid","einde_geldigheid":"einde_geldigheid","CODE_INS":"CODE_INS"}
     if any(set(k)-set(mapping) for k in shapes):
-        return None
+        raise ValueError("Unexpected French annex schema")
     translated=Element("List")
     for row in root:
         if row.tag!="ann23":
@@ -132,6 +132,8 @@ def main():
     if nlproof["sha256"]!=snapshot["locality_reference"]["sha256"]:
         raise ValueError("Dutch reference differs")
     fr=french_reference(fr)
+    if frproof["sha256"]!="3bad7fe624827ffd5ea5cf3ca5542718f48090cb7705aa024d8317849579f4e7":
+        raise ValueError("French annex bytes differ from inspected edition")
     print("FR_ANNEX_PROOF="+json.dumps(frproof))
     with tempfile.TemporaryDirectory(prefix="favv-locality-gaps-") as directory:
         paths={k:Path(directory)/(k+".csv") for k in FAVV["SPECS"]}
@@ -140,10 +142,16 @@ def main():
             raise ValueError("FAVV bytes differ from baseline")
         geo=Path(directory)/"geo.csv"
         gp=GEO["download_geography"](geo)
-        if gp["sha256"]!=snapshot["geography_source"]["sha256"]:
-            raise ValueError("Postcode crosswalk differs")
+        # The catalogue export is mutable (geometry and row order can change).
+        # A different byte hash is NOT proof of semantic equivalence. Proceed
+        # only with candidate research and reproduce every published aggregate.
+        # Do not publish a replacement snapshot under the original input hash.
+        gp["prior_sha256"]=snapshot["geography_source"]["sha256"]
+        gp["byte_identity"]=gp["sha256"]==gp["prior_sha256"]
         rows,_=FAVV["open_table"](geo,GEO["GEO_FIELDS"])
-        bypc,_=GEO["crosswalk"](rows,places)
+        bypc,geo_coverage=GEO["crosswalk"](rows,places)
+        gp["semantic_mapping_sha256"]=hashlib.sha256(json.dumps({p:sorted(v) for p,v in bypc.items()},sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        gp["validated_coverage"]=geo_coverage
         def index(root, transform=norm):
             return L["locality_index"](root,bypc,places,mergers,REF,source_label=transform,include_blocked=True)
         original=index(nl)
@@ -155,7 +163,13 @@ def main():
         source_indices.append(nis6)
         combined,blocked=combine(source_indices)
         baseline=L["enhanced_resolver"](GEO["resolver"](bypc,places,mergers),original[0],places)
-        extra=L["enhanced_resolver"](baseline,combined,places)
+        candidate=L["enhanced_resolver"](baseline,combined,places)
+        def extra(pc,label,province):
+            old=baseline(pc,label,province)
+            new=candidate(pc,label,province)
+            if old[0] is not None and old!=new:
+                raise ValueError("Previously resolved row changed")
+            return new
         def run(resolve):
             tables={k:FAVV["open_table"](p,FAVV["SPECS"][k][1])[0] for k,p in paths.items()}
             return GEO["summarise"](tables["operators"],tables["smiley"],tables["pap"],resolve)
@@ -169,14 +183,17 @@ def main():
                 raise ValueError("Version 2 municipality counts not reproduced")
         if len(before["municipalities"])!=len(snapshot["municipalities"]):
             raise ValueError("Version 2 geography differs")
+        for key, value in snapshot["coverage"].items():
+            if before[key]!=value:
+                raise ValueError("Version 2 coverage not reproduced: "+key)
         after=run(extra)
         keys=("operator_row_resolution","operator_entity_resolution","smiley_row_resolution","smiley_entity_resolution","smiley_operator_geo_overlap")
         # No source labels, addresses or identifiers leave the runner.
         print("FAVV_LOCALITY_GAPS="+json.dumps({"reference_date":before["reference_date"],"french_schema_supported":fr is not None,
-            "source_indices":[x[1] for x in source_indices],"nis6_provenance":nis6_proof,"combined_keys":len(combined),"blocked_keys":len(blocked),
+            "source_indices":[x[1] for x in source_indices],"nis6_provenance":nis6_proof,"crosswalk_provenance":gp,"french_provenance":frproof,"combined_keys":len(combined),"blocked_keys":len(blocked),
             "before":{k:before[k] for k in keys},"after":{k:after[k] for k in keys},
             "municipalities_before":len(before["municipalities"]),"municipalities_after":len(after["municipalities"]),
-            "note":"Candidate-only audit. Additional official labels require exact postcode, parent municipality, current NIS, province and validity checks; conflicts block additional matches. No previous match is altered."},ensure_ascii=False,separators=(",",":")))
+            "note":"Candidate-only audit. Additional official labels require exact postcode, parent municipality, current NIS, province and validity checks; conflicts block additional matches. No match of the reproduced baseline is altered. Different crosswalk bytes are explicitly recorded; aggregate reproduction does not establish identical historical row assignments."},ensure_ascii=False,separators=(",",":")))
 
 
 if __name__=="__main__":
