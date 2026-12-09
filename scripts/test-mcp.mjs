@@ -739,7 +739,16 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.match(r.note,/not a live join/);
     assert.equal((await result(ids[1])).relationship_evidence.relationships.length,1);
     assert.equal((await result(ids[2])).relationship_evidence.relationships[0].status,"candidate_key_overlap_not_confirmed_identity");
-    const {relationshipEvidence}=await import("../lib/relationship-evidence.mjs");
+    const {relationshipEvidence,compareReviewedProfile}=await import("../lib/relationship-evidence.mjs");
+    const cached={validation:{status:"validated"},profiled_at:"2026-12-06",file:{url:audit.files.operators.source_url,rows:311784,rows_exact:true}};
+    const comparison=compareReviewedProfile(cached,r,ids[0]);
+    assert.equal(comparison.row_count_difference_snapshot_minus_profile,133);
+    assert.equal(comparison.reviewed_snapshot.rows,311917);
+    assert.equal(comparison.cached_profile.rows,311784);
+    assert.match(comparison.note,/Do not combine column statistics/);
+    assert.equal(compareReviewedProfile({...cached,file:{...cached.file,rows_exact:false}},r,ids[0]),null);
+    assert.equal(compareReviewedProfile({...cached,file:{...cached.file,url:"https://example.test/other.csv"}},r,ids[0]),null);
+    assert.equal(compareReviewedProfile({...cached,file:{...cached.file,rows:311917}},r,ids[0]),null);
     assert.equal(await relationshipEvidence({json:async()=>audit},ids[0],"https://example.test/other.csv"),null);
     const wrong={...audit,extraction_dates_aligned:false};
     assert.equal(await relationshipEvidence({json:async()=>wrong},ids[0],audit.files.operators.source_url),null);

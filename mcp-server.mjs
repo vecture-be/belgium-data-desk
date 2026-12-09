@@ -18,7 +18,7 @@ import { ISSUE_IDS, LANGS, contactPublisher } from "./contact.mjs";
 import { feedbackConfig, reportDataIssue } from "./feedback.mjs";
 import { repairSelectSql } from "./public/data-repair-v1.mjs";
 import { identifierKind, isExtractionDateColumn, calendarDay, semanticColumn } from "./public/column-semantics-v1.mjs";
-import { relationshipEvidence } from "./lib/relationship-evidence.mjs";
+import { relationshipEvidence, compareReviewedProfile } from "./lib/relationship-evidence.mjs";
 import { fluviusEvidence } from "./lib/fluvius-evidence.mjs";
 import { favvMunicipalIntent, favvMunicipalMetadata, favvMunicipalObservation } from "./lib/favv-municipal-evidence.mjs";
 
@@ -928,6 +928,7 @@ export async function getDataset(reader,args){
   const structured=rec.quarantine?null:(d.id===VAT_ID?await vatEvidence(reader,d.id):d.id===BANKRUPTCY_ID?await bankruptcyEvidence(reader,d.id):await structuredEvidence(reader,d.id));
   const analysis=analysisFor(x,reader.origin,d.id,null,card,structured);
   const relationships=rec.quarantine?null:await relationshipEvidence(reader,d.id,analysis?.download);
+  const reviewedProfileComparison=compareReviewedProfile(card,relationships,d.id);
   const aggregateAudit=rec.quarantine?null:await fluviusEvidence(reader,d.id,analysis?.download);
   const municipalSnapshot=relationships?await favvMunicipalMetadata(reader,d.id,analysis?.download):null;
   const canPreview=previewable(x).length>0;
@@ -966,6 +967,7 @@ export async function getDataset(reader,args){
     source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Publisher landing page is the indexed source link (not necessarily a direct file). Catalogue record is maintained by Vecture BV; the files array lists original distribution URLs."},contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
     ...(analysis?{analysis}:{}),
     ...(relationships?{relationship_evidence:relationships}:{}),
+    ...(reviewedProfileComparison?{reviewed_profile_comparison:reviewedProfileComparison}:{}),
     ...(aggregateAudit?{aggregate_audit:aggregateAudit}:{}),
     ...(municipalSnapshot?{municipal_snapshot:municipalSnapshot}:{}),
     ...(auth?{authoritative_source:{need:auth.need,why:auth.why,...(auth.caveat?{caveat:auth.caveat}:{})}}:{}),
