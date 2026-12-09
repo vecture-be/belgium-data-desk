@@ -654,6 +654,19 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
   assert.equal(reviewed.samples.find(s=>s.date==="2024-07-01").observed_quarter_hours,95);
   for(const q of ["historical photovoltaic production 2025","historische zonneproductie 2025","production photovoltaïque 2025"])assert.equal(historicalSolarYear(q)?.year,2025,q);
   for(const q of ["photovoltaic installed capacity 2025","solar production by municipality 2025","solar production 2025 2026","solar production subsidy 2025"])assert.equal(historicalSolarYear(q),null,q);
+  const capabilityLimit=(await import("../mcp-server.mjs")).electricityCapabilityLimit;
+  for(const q of ["Belgian day-ahead electricity price","prix spot électricité Belgique","dagvooruitprijs elektriciteit","prix de l'électricité EPEX","electricity day ahead price Belgium"]){
+    assert.equal(capabilityLimit(q)?.measure,"day_ahead_market_price",q);
+  }
+  for(const q of ["Belgium household electricity tariffs","elektriciteitstarieven huishoudens","tarifs électricité ménages"]){
+    assert.equal(capabilityLimit(q)?.measure,"retail_electricity_tariff",q);
+  }
+  for(const q of ["electricity outages","stroompanne","coupure de courant électricité"]){
+    assert.equal(capabilityLimit(q)?.measure,"electricity_outage",q);
+  }
+  for(const q of ["day ahead electricity load forecast","Elia imbalance prices","Belgian electricity consumption","household electricity consumption","electricity generation mix"]){
+    assert.equal(capabilityLimit(q),null,q);
+  }
   const pv=datasetLifecycle("curated:elia-ods087");
   assert.equal(pv.status,"discontinued");
   assert.equal(pv.successor,"harvest:elia:ods210");
@@ -710,6 +723,11 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
     assert.match(conflict.error,/conflicts/);
     const detail=(await call("get_dataset",{id:"harvest:elia:ods032"})).structuredContent;
     assert.equal(detail.reviewed_observation_coverage.edition_end,"2026-10-25");
+    for(const q of ["Belgian day-ahead electricity price","prix spot électricité Belgique","Belgium household electricity tariffs"]){
+      const res=await query(q);
+      assert.notEqual(res.related_tool?.name,"electricity_grid",q);
+      assert.equal(res.analytical_capability_limit.status,"unsupported_measure",q);
+    }
     const solar=await query("solar power");
     assert.equal(solar.results[0]?.id,"harvest:elia:ods210");
     assert.equal(solar.results[0]?.dataset_lifecycle.status,"current_near_real_time_series");
