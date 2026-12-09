@@ -197,6 +197,17 @@ export function isValidityDateColumn(name){
     /^(?:date(?:de)?(?:fin|debut)|(?:begin|eind|start|stop)datum|(?:start|end)date|date(?:start|end))(?:\d+)?$/.test(n);
 }
 
+/** Explicit temporal roles. Commissioning dates describe the age of assets in a
+ * register, not historical stock observations. Snapshot reference dates are
+ * observed dates, not proof of a continuous series. Keep unknown names unknown.
+ * Normalize accents and separators but require an explicit field-name pattern. */
+export function temporalColumnRole(name){
+  const n=String(name??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  if(/^(?:(?:jaar|jaartal|maand|datum|date|year|month|annee|mois)(?:van|de)?(?:indienstname|indienst|commissioning|miseenservice)|commissioning(?:year|month|date|time)|indienstname(?:jaar|datum|maand)|inbetriebnahme(?:jahr|monat|datum))$/.test(n))return "commissioning_event";
+  if(/^(?:peildatum|snapshotdate|snapshotmonth|snapshotyear|stichtag|datearrete|datedesituation)$/.test(n))return "snapshot_reference";
+  return null;
+}
+
 /** Explicit calendar/reporting year labels, including common Dutch compounds.
  * Do not interpret arbitrary four-digit identifiers as years. */
 export function isReportingYearColumn(name){

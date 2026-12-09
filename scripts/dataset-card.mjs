@@ -11,7 +11,7 @@
 import { PROFILE_VERSION, FINGERPRINT_VERSION } from "../public/profile-evidence-v1.mjs";
 import { createHash } from "node:crypto";
 import { identifierKind, isExtractionDateColumn, calendarDay, semanticColumn } from "../public/column-semantics-v1.mjs";
-import { createDelimitedAccumulator, detectDelimiter, isValidityDateColumn, isReportingYearColumn } from "./tabular-profile.mjs";
+import { createDelimitedAccumulator, detectDelimiter, isValidityDateColumn, isReportingYearColumn, temporalColumnRole } from "./tabular-profile.mjs";
 import { MERGERS_2025 } from "../public/nis-mergers-2025-v1.mjs";
 import { coordinateColumns, coordinateTally, describeRepairs, isCodeCandidate, isMissingCode } from "../public/data-repair-v1.mjs";
 
@@ -443,12 +443,12 @@ const PERIOD=/periode|period|jaar|year|ann[ée]e|maand|month|mois|trimest|kwarta
 const periodRank=name=>PERIOD.test(name)?0:1;
 /** The period the data describes: never a record-keeping timestamp, a birth date or a construction year; reporting-period
  *  names first, then generic dates, best filled first. {from, to, column} or null. */
-export function timeCoverage(profile){
+export function timeCoverage(profile,{eventOnly=false}={}){
   const cols=(profile?.columns||[]).map(c=>{
     // Exact historical integer bounds are not evidence of every year label.
     if(profile.rows_exact&&c.type==="integer"&&isReportingYearColumn(c.name)&&Number.isInteger(c.min)&&Number.isInteger(c.max)&&c.min>=1800&&c.max<=2100&&c.min<=c.max)return {...c,from:String(c.min),to:String(c.max)};
     return c;
-  }).filter(c=>c.from&&c.to&&c.role!=="identifier"&&!isExtractionDateColumn(c.name)&&!NOT_PERIOD.test(c.name)&&!isValidityDateColumn(c.name)).sort((a,b)=>(periodRank(a.name)-periodRank(b.name))||(b.filled_pct-a.filled_pct)||String(a.from).localeCompare(String(b.from)));
+  }).filter(c=>c.from&&c.to&&c.role!=="identifier"&&!isExtractionDateColumn(c.name)&&!NOT_PERIOD.test(c.name)&&!isValidityDateColumn(c.name)&&(eventOnly?temporalColumnRole(c.name)==="commissioning_event":temporalColumnRole(c.name)!=="commissioning_event")).sort((a,b)=>(periodRank(a.name)-periodRank(b.name))||(b.filled_pct-a.filled_pct)||String(a.from).localeCompare(String(b.from)));
   return cols[0]?{from:cols[0].from,to:cols[0].to,column:cols[0].name}:null;
 }
 
@@ -482,7 +482,9 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   const cols=profile?.columns||[];
   // time coverage: the period the data describes, so never a record-keeping timestamp, a birth date or a construction year;
   // reporting-period names first, then generic dates, best filled first
-  const time=timeCoverage(profile);
+  const time=timeCoverage(profile),event=timeCoverage(profile,{eventOnly:true});
+  const eventTime=event?{...event,role:"commissioning_event",whole_file:!!profile.rows_exact,note:"Commissioning labels in this register; they do not establish historical installed stock or refresh cadence."}:null;
+  const timeRole=time&&temporalColumnRole(time.column);
   const observedYears=time&&cols.find(c=>c.name===time.column)?.observed_years;
   const yearEvidence=Array.isArray(observedYears)&&observedYears.length?{years:observedYears,column:time.column,whole_file:!!profile.rows_exact,
     note:"Calendar-year labels observed in data-bearing rows of this reporting column. This does not establish a nonmissing measure, municipality, category or complete year."}:null;
@@ -497,6 +499,7 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   add("The file has "+rowsWord+" and "+profile.column_count+" columns"+(profile.rows_exact?".":" in the part read ("+Math.round((file.bytesRead||0)/1024)+" KiB)."),
     {rows:profile.rows,rows_exact:profile.rows_exact,columns:profile.column_count});
   if(time)add((time.from===time.to?"The data is for "+time.from:"The data runs from "+time.from+" to "+time.to)+" (column '"+time.column+"')"+(profile.rows_exact?".":" in the rows read; later rows may extend it."),time);
+  if(eventTime)add("Commissioning labels run from "+eventTime.from+" to "+eventTime.to+" (column '"+eventTime.column+"'); these are events represented in the register, not historical stock observations."+(!profile.rows_exact?" Bounded read only.":""),eventTime);
   if(fresh.cadence_not_met)add("Declared update frequency: "+fresh.declared+". Latest reporting date in the file: "+time.to+" (column '"+time.column+"'), "+fmtInt(fresh.latest_data_age_days)+" days before the check. Consider the reporting lag for your use case.",
     {disagreement:"declared_cadence_not_met",declared:fresh.declared,latest_data_point:time.to,column:time.column,latest_data_age_days:fresh.latest_data_age_days});
   if(fresh.status==="overdue"&&fresh.at_least)add("Declared update frequency: "+fresh.declared+". Data content unchanged in checks since at least "+fresh.last_change+" ("+fmtInt(fresh.overdue_days)+" days beyond the expected interval).",
@@ -578,7 +581,7 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
     file:{profile_version:profile.profile_version,url:file.url||null,format:file.format||null,read:profile.rows_exact?"whole file":"first bytes",bytes_read:file.bytesRead??null,total_bytes:file.totalBytes??null,rows:profile.rows,rows_exact:profile.rows_exact,...(file.sha256?{sha256:file.sha256}:{}),...(file.headerCheck?{headers:file.headerCheck}:{})},
     ...(file.change?{last_change_seen:file.change}:{}),
     ...(profile.semantic_profile_version?{semantic_profile_version:profile.semantic_profile_version}:{}),
-    freshness:fresh,coverage:{time,keys,...(reportingIntervals.length?{reporting_intervals:reportingIntervals}:{}),...(yearEvidence?{observed_years:yearEvidence}:{}),...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(availability.length?{observation_availability:availability}:{}),...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,
+    freshness:fresh,coverage:{time,keys,...(eventTime?{event_time:eventTime}:{}),...(timeRole?{time_role:timeRole}:{}),...(reportingIntervals.length?{reporting_intervals:reportingIntervals}:{}),...(yearEvidence?{observed_years:yearEvidence}:{}),...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(availability.length?{observation_availability:availability}:{}),...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,
     // how the desk reads values the publisher wrote wrongly (public/data-repair-v1.mjs); the file itself is never changed
     ...(repairs&&(notable||repairs.missing_codes)?{repairs:{...(notable?{coordinates:rc}:{}),...(repairs.missing_codes?{missing_codes:repairs.missing_codes}:{}),summary:repairFacts}}:{}),
     columns:cols.map(({key,...c})=>c).slice(0,40),facts,
