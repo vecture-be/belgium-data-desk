@@ -4,6 +4,8 @@
 // Keep entries factual and about the source (who publishes it, what it is the reference for); caveats name the traps people fall into.
 // Every id must exist in the built catalogue (explicitly reviewed authoritative mapping) (scripts/test-mcp.mjs checks this against the built index).
 
+import { ELIA_SOLAR_CURRENT, lifecycleSearchIntent } from "./dataset-lifecycle-v1.mjs";
+
 export const AUTHORITY_VERSION="1";
 
 export const AUTHORITIES=[
@@ -296,6 +298,15 @@ export const AUTHORITIES=[
     caveat:"Declarations are made per region; Brussels has almost no agricultural parcels."
   },
   {
+    need:"national electricity consumption",
+    when:[["belgium","belgian","belgie","belgisch","belgische","belgique","belge","national","nationaal","nationale"],["electricity","elektriciteit","electricite","stroom"],["consumption","verbruik","consommation","usage"]],
+    completeTerms:true,
+    unlessExact:["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","province","provincie","street","straat","sector","nace","household","households","menage","menages","huishouden","huishoudens","flanders","vlaanderen","wallonia","wallonie","brussels","brussel","bruxelles","fluvius","gas","gaz","price","prices","tariff","tariffs","prijs","prijzen","prix","tarif","tarifs","annual","annuel","jaarlijks","yearly","monthly","maandelijks","mensuel"],
+    ids:["curated:elia-ods001"],
+    why:"Elia publishes measured and forecast total load of the Belgian electricity system, not regional distribution or household consumption statistics.",
+    caveat:"Total load includes estimated losses; it is not the final consumption of households or the annual energy balance."
+  },
+  {
     need:"electricity grid load and generation",
     when:[["grid","generation","load","transmission","hoogspanning","productie","production"],["electricity","elektriciteit","electricite","power","stroom","elia"]],
     ids:["curated:elia-ods001","curated:elia-ods201"],
@@ -339,9 +350,9 @@ export const AUTHORITIES=[
     need:"solar power",
     when:[["solar","zonne","zonnepanelen","zonnepaneel","zonnestroom","photovoltaic","photovoltaique","fotovoltaisch","pv","solaire"]],
     unlessExact:["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","locality","localite","recycling","recyclage","waste","afval","thermal","thermique","thermisch","potential","potentiel","potentieel","irradiance","radiation","instraling","subsidy","subsidies","subsides","subsidie","premie","premies","prime","primes","financing","financement","financiering","cost","costs","prix","kosten","price","prices","tariff","tariffs","tarif","tarifs","tarieven"],
-    ids:["curated:elia-ods087","curated:fluvius-local-production-municipality"],
-    why:"Elia publishes national photovoltaic production estimates; Fluvius publishes the local production installations connected in each Flemish municipality.",
-    caveat:"Elia's figures are estimates from monitored installations, upscaled to the national total."
+    ids:[ELIA_SOLAR_CURRENT],
+    why:"Elia publishes national photovoltaic production estimates. ODS210 replaced ODS087 on 26 October 2026; ODS209 is the successor historical series.",
+    caveat:"Elia's figures are upscaled estimates. Filter the national total rather than summing overlapping TSO, DSO and Total dimensions. The local installation stock is a different measure."
   },
   {
     need:"consumer prices and inflation",
@@ -541,6 +552,7 @@ export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(q
   for(const a of AUTHORITIES){
     // Exact semantic exclusions must not exclude the shorter parent concept (bevolking).
     if(a.need.startsWith("municipal photovoltaic")&&!municipalPvIntent(words))continue;
+    if(a.need==="solar power"&&lifecycleSearchIntent(words.join(" ")).historical)continue;
     if((a.unlessExact||[]).some(u=>words.includes(u))||(a.unless||[]).some(u=>words.some(w=>close(w,u))))continue;
     const used=new Set();let ok=true;
     for(const group of a.when){
