@@ -5,7 +5,9 @@
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { datasetLifecycle, lifecycleSearchIntent, lifecycleRank, datasetTemporalSemantics, observeSeriesTime, seriesTimeEvidence, reviewedObservationCoverage, historicalSolarYear } from "./public/dataset-lifecycle-v1.mjs";
-import { archiveEvidence, archivePartition, archivePartitionId, archiveMonthIntent, isPartitionArchive, AWV_ARCHIVE_ID } from "./public/dataset-archive-v1.mjs";
+import { awvReviewedReferenceAudit, awvReviewedMonthAudit } from "./public/awv-audit-evidence-v1.mjs";
+import { awvSchema, createAwvObservationAudit, inspectAwvReference } from "./public/awv-observation-v1.mjs";
+import { archiveEvidence, archivePartition, archivePartitionId, archiveReferenceId, archiveMonthIntent, isPartitionArchive, AWV_ARCHIVE_ID } from "./public/dataset-archive-v1.mjs";
 import { limitedDistribution, suspectDataHeader } from "./public/tabular-records-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn, isReportingYearColumn, temporalColumnRole } from "./scripts/tabular-profile.mjs";
@@ -963,12 +965,18 @@ function analysisFor(x,origin,id,dialect=null,card=null,structured=null,selected
 }
 
 export async function getDataset(reader,args){
-  const partition=archivePartitionId(args?.id);
+  const partition=archivePartitionId(args?.id),reference=archiveReferenceId(args?.id);
+  if(reference){
+    const parent=await getDataset(reader,{id:AWV_ARCHIVE_ID});
+    if(parent.error||parent.data_quality_warning)return{error:parent.error||parent.data_quality_warning};
+    const schema=awvSchema(reference.schema_role);
+    return{id:reference.reference_id,parent_dataset_id:AWV_ARCHIVE_ID,title:parent.title+" — "+reference.role,publisher:parent.publisher,kind:"dataset",topic:parent.topic,licence:parent.licence,landing_page:parent.landing_page,source_links:parent.source_links,access_tier:"download",columns:schema.fields,schema_evidence:schema,reviewed_reference_audit:awvReviewedReferenceAudit(reference.schema_role),reference_selection:reference,preview_available:true,files:[{format:"CSV",url:reference.url,access_kind:"download",size_bytes:null}],analysis:{download:reference.url,access_note:"Reference table, not a series of counts. The current reference ID namespace changed in July 2026; do not join earlier observation files without a historical mapping."},note:TRUST_NOTE};
+  }
   if(partition){
     if(partition.status!=="listed_at_review")return{error:"Requested partition was not listed in the dated publisher directory.",archive_selection:partition};
     const parent=await getDataset(reader,{id:AWV_ARCHIVE_ID});
     if(parent.error||parent.data_quality_warning)return{error:parent.error||parent.data_quality_warning};
-    return{id:partition.partition_id,parent_dataset_id:AWV_ARCHIVE_ID,title:parent.title+" — "+partition.month,publisher:parent.publisher,kind:"dataset",topic:parent.topic,licence:parent.licence,landing_page:parent.landing_page,source_links:parent.source_links,access_tier:"download",columns:[],field_notes:{columns:"Exact header and schema are not verified; raw positional preview retains the first logical record."},archive_selection:partition,preview_available:true,files:[{format:"CSV",url:partition.url,access_kind:"download",size_bytes:null}],analysis:{download:partition.url,access_note:"One monthly partition only. Direct publisher download; inspect the schema, time interval, counter direction, missing values and reference-table joins before counting or aggregating."},note:TRUST_NOTE};
+    return{id:partition.partition_id,parent_dataset_id:AWV_ARCHIVE_ID,title:parent.title+" — "+partition.month,publisher:parent.publisher,kind:"dataset",topic:parent.topic,licence:parent.licence,landing_page:parent.landing_page,source_links:parent.source_links,access_tier:"download",columns:awvSchema("observations",partition.month).fields,schema_evidence:awvSchema("observations",partition.month),...(awvReviewedMonthAudit(partition.month)?{reviewed_observation_audit:awvReviewedMonthAudit(partition.month)}:{}),field_notes:{columns:"Publisher-documented positional names; source CSV has no header. Preview checks live row shape."},archive_selection:partition,preview_available:true,files:[{format:"CSV",url:partition.url,access_kind:"download",size_bytes:null}],analysis:{download:partition.url,access_note:"One monthly partition only. Direct publisher download; inspect the schema, time interval, counter direction, missing values and reference-table joins before counting or aggregating."},note:TRUST_NOTE};
   }
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,auth=AUTHORITIES.find(a=>a.ids.includes(d.id)),reviewedPv=Object.values(PV_REGIONAL_SOURCES).flat().find(s=>s.id===d.id);
@@ -985,11 +993,11 @@ export async function getDataset(reader,args){
   const canPreview=!archive&&previewable(x).length>0;
   const mismatchedHeader=x.cm===1&&x.cf&&analysis?.download&&x.cf!==analysis.download;
   const useCardHeader=!!card?.file&&(!x.cols?.length||mismatchedHeader)&&card.file.url===analysis?.download;
-  const cols=(useCardHeader?(card?.columns||[]).map(c=>c.name).filter(Boolean):mismatchedHeader?[]:x.cols||[]).filter(c=>!binaryHeader(c));
+  const cols=archive?awvSchema("observations").fields:(useCardHeader?(card?.columns||[]).map(c=>c.name).filter(Boolean):mismatchedHeader?[]:x.cols||[]).filter(c=>!binaryHeader(c));
   // Say why a field is empty, so an empty value is not read as "no columns" or "link broken".
   const fieldNotes={
     updated:"Date the publisher last changed the catalogue record, not necessarily when the data was refreshed; files are often replaced without touching the record."+(canPreview?" preview_dataset compares it with dates in the file.":""),
-    ...(!cols.length?{columns:"No column list is available in this record."+(canPreview?" preview_dataset reads the real columns from the file.":"")}:x.cm===2?{columns:"Hand-reviewed conceptual schema, not a file header or independently verified exact column names."}:!x.cols?.length||x.cm?{columns:"Recorded from a file inspection; not a current-file schema guarantee."}:{}),
+    ...(archive?{columns:"Publisher-documented headerless positional schema; exact records are checked by partition preview."}:!cols.length?{columns:"No column list is available in this record."+(canPreview?" preview_dataset reads the real columns from the file.":"")}:x.cm===2?{columns:"Hand-reviewed conceptual schema, not a file header or independently verified exact column names."}:!x.cols?.length||x.cm?{columns:"Recorded from a file inspection; not a current-file schema guarantee."}:{}),
     ...(!x.pr?{link_check:"No conclusive weekly link-check result is recorded: the last check of its files was inconclusive (timeout, rate limit or the publisher blocking the checker) or its formats are not checked. This is not a sign of a broken link."+(canPreview?" preview_dataset reads the file live.":"")}:{}),
     ...((x.files||[]).some(f=>!f.s)?{size_bytes:"Null where the publisher declares no file size."}:{}),
     units:"Check the publisher description, column names and any unit-of-measure column in the file; units may differ by row. Do not assume one."
@@ -1041,7 +1049,7 @@ export async function getDataset(reader,args){
     ...(rec.quarantine?{data_quality_warning:rec.quarantine}:{web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)}),
     link_check:x.pr?{checked_on:x.pr.at,files_checked:x.pr.n,files_ok:x.pr.ok,format_mismatches:x.pr.mm,...(Number.isInteger(x.pr.matched)?{format_matches:x.pr.matched,format_not_checked:x.pr.uncheckedFormat,oldest_checked_on:x.pr.oldest||null}:{}),note:"Historical aggregate of conclusive link probes; checked_on is the newest probe date, not the date of every distribution. A reachable link does not establish matching format or whole-file content."}:null,field_notes:fieldNotes,
     distribution_evidence:{listed_count:(x.files||[]).length,declared_https_count:x.distribution_count??(x.files||[]).length,omitted_count:Math.max(0,(x.distribution_count??(x.files||[]).length)-(x.files||[]).length),note:"Per-file checks describe dated URL-specific observations when available; missing evidence means unknown, not failed. A matched signature does not establish an inspected workbook, schema, licence or observation."},
-    ...(cols.length?{column_evidence:{basis:useCardHeader?"profiled_file_header":x.cm===2?"hand_reviewed_conceptual_schema":x.cm===1?"observed_file_header":x.cols?.length?"catalogue_declared":"profiled_file_header",...(useCardHeader?{distribution:card.file.url}:x.cf?{distribution:x.cf}:{}),note:"Column information is not proof of current distribution contents."}}:{}),
+    ...(cols.length?{column_evidence:{basis:archive?"publisher_documented_headerless":useCardHeader?"profiled_file_header":x.cm===2?"hand_reviewed_conceptual_schema":x.cm===1?"observed_file_header":x.cols?.length?"catalogue_declared":"profiled_file_header",...(useCardHeader?{distribution:card.file.url}:x.cf?{distribution:x.cf}:{}),note:"Column information is not proof of current distribution contents."}}:{}),
     // LDES endpoints: "stream" = answered with LDES/TREE vocabulary when checked; not a statement about history completeness
     ...(x.sc?{stream_check:x.sc.map(s=>({endpoint:s.url,checked_on:s.at,result:s.result,...(s.status?{http_status:s.status}:{}),...(s.error?{error:s.error}:{})}))}:{}),
     files:(x.files||[]).map(f=>({format:f.f,url:f.u,size_bytes:f.s||null,access_kind:f.a||"unknown",...(f.check?{check_evidence:f.check}:{}),...(f.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:f.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(f.ac?{access_conditions:f.ac}:{})})),...(card?{card}:{}),
@@ -1076,26 +1084,35 @@ export function comparePreviewCard(card,file,rowCount,truncated,latest,latestMon
 /** First rows of a dataset's CSV/TSV file, read through the catalogue relay (only pre-indexed publisher URLs; never a caller-supplied URL). */
 // Raw positional sample for an explicitly selected archive partition. No
 // header inference, no schema, no observation count, no aggregate or join.
-async function previewArchivePartition(reader,partition,args,previewFile){
-  const metadata=await getDataset(reader,{id:partition.partition_id});
+async function previewArchivePartition(reader,partition,args,previewFile,reference=null){
+  const selected=reference||partition,id=reference?reference.reference_id:partition.partition_id;
+  const metadata=await getDataset(reader,{id});
   if(metadata.error)return metadata;
-  const base={id:metadata.id,parent_dataset_id:AWV_ARCHIVE_ID,title:metadata.title,publisher:metadata.publisher,landing_page:metadata.landing_page,source_links:metadata.source_links,archive_selection:partition,file:{format:"CSV",url:partition.url}};
+  const base={id:metadata.id,parent_dataset_id:AWV_ARCHIVE_ID,title:metadata.title,publisher:metadata.publisher,landing_page:metadata.landing_page,source_links:metadata.source_links,...(reference?{reference_selection:reference}:{archive_selection:partition}),file:{format:"CSV",url:selected.url}};
   if(!previewFile)return{...base,error:"File preview is not available on this server."};
-  const got=await previewFile(partition.partition_id,PREVIEW_BYTES);
+  const got=await previewFile(id,PREVIEW_BYTES);
   if(got.error)return{...base,error:"Publisher partition could not be read: "+got.error};
   const kind=binaryPayloadKind(got.bytes);
   if(kind)return{...base,error:"Publisher returned "+kind+" rather than a delimited file."};
   const {encoding,skip}=encodingFor(got.bytes),text=new TextDecoder(encoding).decode(got.bytes.subarray(skip));
   if(/^\s*</.test(text)||/html/i.test(got.contentType||""))return{...base,error:"Publisher returned markup instead of CSV."};
-  const delimiter=detectDelimiter(text,{url:partition.url,format:"CSV"});
-  const parsed=parseDelimitedText(text,{delimiter,sampleRows:Math.min(10,Math.max(1,Number(args?.rows)||5)),inferRows:0,complete:!got.truncated,headerMode:"raw"});
+  const delimiter=detectDelimiter(text,{url:selected.url,format:"CSV"});
+  const audit=reference?null:createAwvObservationAudit(partition.month),refIssues={},refKeys=new Set();let repeated=0;
+  const onRow=values=>{if(audit){audit.observe(values);return}
+    for(const issue of inspectAwvReference(values,reference.schema_role))refIssues[issue]=(refIssues[issue]||0)+1;
+    const key=JSON.stringify(reference.schema_role==="sites"?[values[0]]:values.slice(0,2));if(refKeys.has(key))repeated++;else refKeys.add(key);
+  };
+  const parsed=parseDelimitedText(text,{delimiter,sampleRows:Math.min(10,Math.max(1,Number(args?.rows)||5)),inferRows:0,complete:!got.truncated,headerMode:"raw",onRow});
   if(parsed.malformedRows||!parsed.rowCount)return{...base,error:"No reliable raw-record preview: malformed or incomplete logical records.",parse_evidence:{malformed_records:parsed.malformedRows,partial_tail_discarded:parsed.partialTail}};
+  const evidence=audit?audit.result({wholeFile:!got.truncated}):{scope:got.truncated?"bounded_prefix":"whole_reference_file",records_checked:parsed.rowCount,issues:refIssues,repeated_keys:repeated,distinct_keys:refKeys.size,note:"Current reference records only; no historical join verified."};
+  const schema=awvSchema(reference?reference.schema_role:"observations",partition?.month),conforms=parsed.headers.length===schema.fields.length&&(audit?evidence.records_with_issues===0:!Object.keys(refIssues).length&&repeated===0);
   const fields=parsed.headers.slice(0,20);
   let rows=parsed.samples.map(r=>fields.map(k=>cut(r[k],80)));
   while(rows.length>1&&JSON.stringify(rows).length>6000)rows.pop();
-  return{...base,file:{...base.file,size_bytes:got.totalBytes??null},delimiter:DELIMITER_NAMES[delimiter]||delimiter,encoding,distribution_scope:"calendar_month_partition",whole_file_read:!got.truncated,whole_series_read:false,header_status:"unverified_first_record_preserved",raw_records_read:parsed.rowCount,raw_records:rows,raw_field_count:parsed.headers.length,raw_fields_displayed:fields.length,display_evidence:{returned_records:rows.length,available_sample_records:parsed.samples.length,cell_character_limit:80},parse_evidence:{partial_tail_discarded:parsed.partialTail},note:"Positional logical records from one file. The first record may be a header or an observation; no record is removed. No schema, valid measurement count, missing-value semantics, reference join, complete month coverage or bicycle total is established. Display cells may be clipped."};
+  return{...base,file:{...base.file,size_bytes:got.totalBytes??null},delimiter:DELIMITER_NAMES[delimiter]||delimiter,encoding,distribution_scope:reference?"reference_table":"calendar_month_partition",whole_file_read:!got.truncated,whole_series_read:false,header_status:conforms?"publisher_documented_headerless":"unverified_first_record_preserved",schema_evidence:{...schema,live_row_shape:conforms?"conforms":"mismatch_or_data_issue"},...(conforms?{columns:schema.fields}:{}),...(audit?{observation_evidence:evidence}:{reference_evidence:evidence}),raw_records_read:parsed.rowCount,raw_records:rows,raw_field_count:parsed.headers.length,raw_fields_displayed:fields.length,display_evidence:{returned_records:rows.length,available_sample_records:parsed.samples.length,cell_character_limit:80},parse_evidence:{partial_tail_discarded:parsed.partialTail},note:conforms?"Publisher-documented headerless positional records; first record preserved. Columns correspond to positions in raw_records. No complete observation coverage, historical join or bicycle total is established. Display cells may be clipped.":"Raw records retained because the checked rows do not fully conform to the reviewed schema. Do not interpret positional fields as validated measurements."};
 }
 export async function previewDataset(reader,args,previewFile){
+  const reference=archiveReferenceId(args?.id);if(reference)return previewArchivePartition(reader,null,args,previewFile,reference);
   const partition=archivePartitionId(args?.id);
   if(partition)return partition.status==="listed_at_review"?previewArchivePartition(reader,partition,args,previewFile):{error:"Requested partition was not listed in the dated publisher directory.",archive_selection:partition};
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
