@@ -64,10 +64,11 @@ const sumOf=(rows,f)=>rows.reduce((s,r)=>s+(Number.isFinite(r[f])?r[f]:0),0);
 async function ods(client,ds,params,{ttl=LIVE_TTL,records=false}={}){
   const q=new URLSearchParams(Object.entries(params).filter(([,v])=>v!=null&&v!=="").map(([k,v])=>[k,String(v)]));
   const r=await getJson(client,BASE+ds+(records?"/records?":"/exports/json?")+q,{maxBytes:1<<20,ttl});
-  if(r.error)return{error:r.error};
+  const source_request={dataset:ds,response_received_at_utc:iso(Date.now()),configured_cache_ttl_seconds:ttl};
+  if(r.error)return{error:r.error,source_request};
   const rows=records?r.json?.results:r.json;
-  if(!Array.isArray(rows))return{error:"Elia Open Data answered without records"+(r.json?.message?": "+String(r.json.message).slice(0,140):"")};
-  return{rows};
+  if(!Array.isArray(rows))return{error:"Elia Open Data answered without records"+(r.json?.message?": "+String(r.json.message).slice(0,140):""),source_request};
+  return{rows,source_request};
 }
 const byTime=rows=>new Map(rows.map(r=>[r.t,r]));
 // Collapse source revisions only when their values agree. Complementary nulls
@@ -97,7 +98,7 @@ async function loadSeries(client,from,to,{history}){
   const r=await ods(client,history?"ods001":"ods002",{select:"datetime,"+(history?"totalload":"measured")+",mostrecentforecast,mostrecentconfidence10,mostrecentconfidence90",
     where:windowWhere(from,to),order_by:"datetime"},{ttl:history&&to<=Date.now()?PAST_TTL:LIVE_TTL});
   if(r.error)return r;
-  return{...reconcilePowerRows(r.rows.map(x=>({t:Date.parse(x.datetime),measured:x[history?"totalload":"measured"]??null,forecast:x.mostrecentforecast??null,lo:x.mostrecentconfidence10??null,hi:x.mostrecentconfidence90??null})),from,to),dataset:history?"ods001":"ods002"};
+  return{...reconcilePowerRows(r.rows.map(x=>({t:Date.parse(x.datetime),measured:x[history?"totalload":"measured"]??null,forecast:x.mostrecentforecast??null,lo:x.mostrecentconfidence10??null,hi:x.mostrecentconfidence90??null})),from,to),dataset:history?"ods001":"ods002",source_request:r.source_request};
 }
 /** Solar for Belgium as a whole (one row per quarter-hour, never the regions). */
 async function solarSeries(client,from,to,day){
@@ -110,7 +111,7 @@ async function solarSeries(client,from,to,day){
   let actualDataset=ds;
   if(!r.error&&!r.rows.length&&ds==="ods210"){actualDataset="ods209";r=await ods(client,"ods209",{select:"datetime,measured_upscaled as measured,mostrecentforecast,monitoredcapacity",where,order_by:"datetime"},{ttl:PAST_TTL})}
   if(r.error)return r;
-  return{dataset:actualDataset,...reconcilePowerRows(r.rows.map(x=>({t:Date.parse(x.datetime),measured:x[field]??x.measured??null,forecast:x.mostrecentforecast??null,capacity:x.monitoredcapacity??null})),from,to)};
+  return{dataset:actualDataset,source_request:r.source_request,...reconcilePowerRows(r.rows.map(x=>({t:Date.parse(x.datetime),measured:x[field]??x.measured??null,forecast:x.mostrecentforecast??null,capacity:x.monitoredcapacity??null})),from,to)};
 }
 // The current ods031/ods086 reporting identities: one offshore and four
 // onshore region × connection components (Elia/DSO). Do not use a partial
@@ -169,7 +170,7 @@ async function windSeries(client,from,to,{history}){
   const r=await ods(client,history?"ods031":"ods086",{select:"datetime,offshoreonshore,region,gridconnectiontype,"+m+",mostrecentforecast,monitoredcapacity",
     where:windowWhere(from,to),order_by:"datetime"},{ttl:history&&to<=Date.now()?PAST_TTL:LIVE_TTL});
   if(r.error)return r;
-  return {rows:windRows(r.rows,from,to,m)};
+  return {rows:windRows(r.rows,from,to,m),dataset:history?"ods031":"ods086",source_request:r.source_request};
 }
 const best=x=>x.measured??x.forecast;
 const QUARTER_MS=15*60e3;
@@ -248,8 +249,31 @@ function daySummary(rows,from,to){
   if(!d.length)return null;
   const peak=d.reduce((a,b)=>best(b)>best(a)?b:a);
   const measured=d.filter(x=>x.measured!=null);
-  return{gwh:gwh(sumOf(d.map(x=>({v:best(x)})),"v")),peak_mw:round(best(peak),0),peak_time:localHM(peak.t),peak_range_mw:peak.measured==null&&Number.isFinite(peak.lo)&&Number.isFinite(peak.hi)&&peak.lo<=peak.forecast&&peak.forecast<=peak.hi?[round(peak.lo,0),round(peak.hi,0)]:null,
-    quarter_hours:d.length,expected_quarter_hours:expected,measured_quarter_hours:measured.length,forecast_quarter_hours:d.length-measured.length,measured_until:measured.length?localHM(measured.at(-1).t+QUARTER_MS):null,complete:d.length===expected};
+  return{gwh:gwh(sumOf(d.map(x=>({v:best(x)})),"v")),peak_mw:round(best(peak),0),peak_time:localHM(peak.t),peak_time_utc:iso(peak.t),peak_range_mw:peak.measured==null&&Number.isFinite(peak.lo)&&Number.isFinite(peak.hi)&&peak.lo<=peak.forecast&&peak.forecast<=peak.hi?[round(peak.lo,0),round(peak.hi,0)]:null,
+    quarter_hours:d.length,expected_quarter_hours:expected,measured_quarter_hours:measured.length,forecast_quarter_hours:d.length-measured.length,measured_until:measured.length?localHM(measured.at(-1).t+QUARTER_MS):null,measured_until_utc:measured.length?iso(measured.at(-1).t+QUARTER_MS):null,complete:d.length===expected};
+}
+
+// The same two-local-day query window is used by today's tomorrow panel and
+// an explicit D+1 request. This aligns endpoint, forecast field and edge
+// cache key; subsequent publisher refreshes can still change either answer.
+const tomorrowWindow=today=>[dayStartUtc(today),dayStartUtc(addDays(today,2))];
+const forecastOnly=rows=>(rows||[]).map(x=>({...x,measured:null,offshore:null}));
+function forecastEvidence(sources,summaries,{from,to,ahead=null}){
+  return {
+    selection:"mostrecentforecast",
+    query_window_start_utc:iso(from),
+    query_window_end_exclusive_utc:iso(to),
+    issue_time_status:"not_available_in_selected_fields",
+    cache_age_status:"not_observed",
+    note:"Response receipt timestamps describe when the connector received the source response, not the forecast issue time or upstream refresh. Cache TTL is configured, not the age of the data. A later call can see a different forecast vintage.",
+    series:Object.fromEntries(Object.entries(sources).map(([k,r])=>{
+      const v=summaries[k],outside=ahead!=null&&ahead>HORIZON[k];
+      return [k,{status:outside?"beyond_horizon":r.error?"source_error":!v?"no_forecast_observations":v.complete?"complete":"partial",
+        horizon_days:HORIZON[k],...(outside?{}:r.source_request||{}),...(r.error?{error:r.error}:{}),
+        ...(v?{returned_quarter_hours:v.quarter_hours,expected_quarter_hours:v.expected_quarter_hours,forecast_quarter_hours:v.forecast_quarter_hours}:{}),
+      }];
+    }))
+  };
 }
 
 // ---------- the answer ----------
@@ -508,8 +532,9 @@ async function todayAnswer(client,today,now){
     else facts.push("Incomplete cross-border flows at "+borderNow.quarter_hour_start+": "+borderNow.observed_borders+" of "+borderNow.expected_borders+" expected borders observed; national net position unavailable.");
   }else if(!flows.error)facts.push("No valid completed cross-border quarter-hour was returned for today.");
   // today and tomorrow
-  const td=clean({load:daySummary(L,t0,t1),solar:daySummary(S,t0,t1),wind:daySummary(W,t0,t1)}),tm=clean({load:daySummary(L,t1,t2),solar:daySummary(S,t1,t2),wind:daySummary(W,t1,t2)});
+  const td=clean({load:daySummary(L,t0,t1),solar:daySummary(S,t0,t1),wind:daySummary(W,t0,t1)}),tm=clean({load:daySummary(forecastOnly(load.rows),t1,t2),solar:daySummary(forecastOnly(solar.rows),t1,t2),wind:daySummary(forecastOnly(wind.rows),t1,t2)});
   out.today=td;out.tomorrow=tm;
+  out.forecast_provenance=forecastEvidence({load,solar,wind},tm,{from:t0,to:t2,ahead:1});
   if(!wind.error)out.wind_component_coverage={today:windCoverage(W,t0,t1),tomorrow:windCoverage(W,t1,t2)};
   if(td.load){
     const share=td.load.complete&&td.solar?.complete&&td.wind?.complete?pctOf(td.solar.gwh+td.wind.gwh,td.load.gwh):null;
@@ -613,15 +638,17 @@ async function pastAnswer(client,day,today){
 async function futureAnswer(client,day,today){
   const f=dayStartUtc(day),t=dayStartUtc(addDays(day,1)),ahead=Math.round((Date.parse(day)-Date.parse(today))/864e5);
   const none={rows:[]};
-  const [load,solar,wind]=await Promise.all([ahead<=HORIZON.load?loadSeries(client,f,t,{history:true}):none,ahead<=HORIZON.solar?solarSeries(client,f,t,day):none,
-    ahead<=HORIZON.wind?windSeries(client,f,t,{history:false}):none]);
-  if(load.error&&solar.error&&wind.error)return{error:"Elia Open Data did not answer ("+load.error+"); try again in a minute."};
+  const [qFrom,qTo]=ahead===1?tomorrowWindow(today):[f,t];
+  const [load,solar,wind]=await Promise.all([ahead<=HORIZON.load?loadSeries(client,qFrom,qTo,{history:ahead!==1}):none,ahead<=HORIZON.solar?solarSeries(client,qFrom,qTo,ahead===1?today:day):none,
+    ahead<=HORIZON.wind?windSeries(client,qFrom,qTo,{history:false}):none]);
+  const eligible=Object.entries({load,solar,wind}).filter(([k])=>ahead<=HORIZON[k]);
+  if(eligible.every(([,r])=>r.error))return{error:"Elia Open Data did not answer ("+eligible[0][1].error+"); try again in a minute."};
   const out={mode:"forecast",date:day,days_ahead:ahead,timezone:TZ},facts=[];
   const failed=[load.error&&"load",solar.error&&"solar",wind.error&&"wind"].filter(Boolean);
-  const forecastOnly=rows=>(rows||[]).map(x=>({...x,measured:null,offshore:null}));
   const Ld=daySummary(forecastOnly(load.rows),f,t),Sd=daySummary(forecastOnly(solar.rows),f,t),Wd=daySummary(forecastOnly(wind.rows),f,t);
   out.power_observation_integrity={load:load.integrity,solar:solar.integrity};
   out.load=Ld;out.solar=Sd;out.wind=Wd;
+  out.forecast_provenance=forecastEvidence({load,solar,wind},{load:Ld,solar:Sd,wind:Wd},{from:qFrom,to:qTo,ahead});
   if(ahead<=HORIZON.wind&&!wind.error)out.wind_component_coverage=windCoverage(wind.rows||[],f,t);
   const parts=[Ld&&"peak load "+nf(Ld.peak_mw)+" MW around "+Ld.peak_time+(Ld.peak_range_mw?" (80 % range "+nf(Ld.peak_range_mw[0])+"–"+nf(Ld.peak_range_mw[1])+" MW)":"")+", consumption about "+Ld.gwh+" GWh",
     Sd&&"solar about "+Sd.gwh+" GWh (peak "+nf(Sd.peak_mw)+" MW at "+Sd.peak_time+")",Wd&&"wind about "+Wd.gwh+" GWh"].filter(Boolean);
@@ -636,5 +663,5 @@ async function futureAnswer(client,day,today){
   facts.push("Forecasts change: Elia updates them several times a day, and the further ahead, the wider the range.");
   if(failed.length)facts.push("Incomplete: Elia did not answer for "+failed.join(", ")+" just now; ask again in a minute for those.");
   facts.push(NO_DAY_AHEAD);
-  return clean({key_facts:facts,...out,complete:!(failed.length||missing.length||partial.length),definitions:DEFINITIONS,provenance:provenance(["ods001",solar.dataset||"ods210","ods086"],today)});
+  return clean({key_facts:facts,...out,complete:!(failed.length||missing.length||partial.length),definitions:DEFINITIONS,provenance:provenance(eligible.map(([k,r])=>r.source_request?.dataset||({load:ahead===1?"ods002":"ods001",solar:"ods210",wind:"ods086"})[k]),today)});
 }
