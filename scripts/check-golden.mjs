@@ -2,7 +2,7 @@
 // server through MCP, as an assistant would. Run after every deploy; a failure means an answer changed, whether through our code or
 // a source that changed meaning, format or figures.
 //   node scripts/check-golden.mjs [origin]        default https://data.vecture.be; exit code 1 on any failed check
-// Each fact: {question, tool, args, expect: [{path, equals | between: [lo, hi] | matches: "regex"}], source, why}.
+// Each fact: {question, tool, args, expect: [{path, equals | between: [lo, hi] | matches: "regex"}], optional max_bytes, source, why}.
 import fs from "node:fs";
 import { callExpectedDeployment } from "./smoke-retry.mjs";
 import path from "node:path";
@@ -51,6 +51,12 @@ async function main(){
     // being down too; a wrong value is still a failure.
     const upstream=(answer.error&&/did not answer|could not be reached|try again in a minute|answered HTTP 5\d\d|fetch failed|is not valid JSON|ECONNRESET|ETIMEDOUT|EAI_AGAIN|UND_ERR|timed? ?out|aborted/i.test(answer.error))||answer.complete===false;
     const problems=upstream?[]:answer.error?["answered an error: "+answer.error]:checkExpect(answer,f.expect);
+    // Byte budgets count the parsed tool JSON once, not the duplicate envelope
+    // or host-specific token consumption. Do not skip verified static facts.
+    if(!upstream&&Number.isSafeInteger(f.max_bytes)&&f.max_bytes>0){
+      const bytes=Buffer.byteLength(JSON.stringify(answer),"utf8");
+      if(bytes>f.max_bytes)problems.push("serialized answer exceeds byte budget: "+bytes+" > "+f.max_bytes);
+    }
     console.log((upstream?"WARN ":problems.length?"FAIL ":"PASS ")+f.question+(upstream?" (the source did not answer in full; not checked)":"")+(problems.length?"\n     "+problems.join("\n     ")+"\n     source: "+f.source:""));
     if(upstream)warned++;else if(problems.length)failed++;
   }
