@@ -1747,7 +1747,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-wfs-sample-"));
     const b=buildIndex([{...pv[0],id:"national:wfs-sample",distributions:[d("CSV",url)]}],{relay:{[rid2]:{}}});
     writeIndex(path.join(dir,"mcp"),b,{records:1,ranges:b.ranges});
-    const call=mcpCall(dirEnv(dir),{previewFile:makePreviewFile({},{index:{[rid2]:{url,hosts:["statbel.example"]}},fetchImpl:async()=>new Response("id;fabricage_jaar\\n1;2018\\n2;2020\\n".replaceAll("\\\\n","\\n"),{headers:{"content-type":"text/csv"}})})});
+    const call=mcpCall(dirEnv(dir),{previewFile:makePreviewFile({},{index:{[rid2]:{url,hosts:["statbel.example"]}},fetchImpl:async()=>new Response("id;fabricage_jaar\n1;2018\n2;2020\n",{headers:{"content-type":"text/csv"}})})});
     const g=(await call("get_dataset",{id:"national:wfs-sample"})).structuredContent;
     assert.equal(g.analysis.download_kind,"limited_api_sample");assert.equal(g.analysis.duckdb,undefined);
     const sample=(await call("preview_dataset",{id:"national:wfs-sample",rows:2})).structuredContent;
