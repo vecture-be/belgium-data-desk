@@ -128,9 +128,16 @@ assert.equal(note.status,202);
     console.info=(...parts)=>logs.push(parts.join(" "));
     const tracked={...env,MCP_TEST_TOKEN:secret,MCP_DIAGNOSTICS_SAMPLE_RATE:"1",
       MCP_USAGE:{writeDataPoint:point=>points.push(point)}};
-    assert.equal((await handleMcp(request(),tracked)).status,200);
-    assert.equal((await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body}),tracked)).status,200);
+    const signedResponse=await handleMcp(request(),tracked);
+    assert.equal(signedResponse.status,200);
+    const signedResult=(await signedResponse.json()).result;
+    const unsignedResponse=await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body}),tracked);
+    assert.equal(unsignedResponse.status,200);
+    const unsignedResult=(await unsignedResponse.json()).result;
     assert.deepEqual(points.map(x=>x.blobs[5]),["self_test","unclassified"]);
+    assert.deepEqual(points.map(x=>x.doubles[3]),[signedResult,unsignedResult].map(r=>r.content.filter(c=>c.type==="text").reduce((n,c)=>n+Buffer.byteLength(c.text,"utf8"),0)));
+    assert.ok(points.every(x=>x.doubles[3]>0));
+    assert.ok(points.every(x=>!JSON.stringify(x).includes("bevolking")&&!JSON.stringify(x).includes(secret)),"usage metrics contain no raw query or secret");
     assert.ok(logs.some(x=>x.includes("bdd.mcp.tool")&&x.includes('"tool":"search_datasets"')));
     assert.ok(logs.every(x=>!x.includes("bevolking")&&!x.includes(secret)),"diagnostic logs never expose the query or secret");
   }finally{console.info=oldInfo}
