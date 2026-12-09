@@ -1,5 +1,6 @@
 // "About this data" in the dataset inspector: fills the grid with what the weekly check measured in the file
 // (scripts/dataset-card.mjs, /cards/<shard>.json) and lists the other facts. No card means no change, not a verdict.
+import { datasetLifecycle, reviewedObservationCoverage, datasetTemporalSemantics } from "./dataset-lifecycle-v1.mjs";
 const cache=new Map();
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -34,6 +35,24 @@ export function renderCard(c){
   return historical+(dis?'<div class="card-disagree"><h4>Data checks to review</h4><ul class="card-facts">'+dis+'</ul><p class="dk-note">These checks may matter for reuse. Check the reporting period and publisher documentation for your use case.</p></div>':"")+
     (rep?'<div class="card-repaired"><h4>How the desk reads this file</h4><ul class="card-facts">'+rep+'</ul><p class="dk-note">The publisher\'s file is unchanged. Load it in the SQL Lab to get a <code>_repaired</code> view with these readings applied and a <code>coordinate_repair</code> column per row.</p></div>':"")+
     (facts?'<div class="card-measured"><h4>Measured in the file</h4><ul class="card-facts">'+facts+'</ul></div>':"");
+}
+// Shared MCP/browser source evidence, available even without a cached file card.
+export function renderReviewedSource(id,landingPage){
+  const life=datasetLifecycle(id,landingPage),coverage=reviewedObservationCoverage(id,landingPage),semantics=datasetTemporalSemantics(id,landingPage);
+  if(!life&&!coverage&&!semantics)return "";
+  const labels={discontinued:"Discontinued source",historical_archive:"Historical archive",current_historical_series:"Current historical series",current_near_real_time_series:"Current near-real-time series",simulated:"Simulated data — not observations"};
+  const items=[];
+  if(life){
+    items.push("<li><b>"+esc(labels[life.status]||life.status)+"</b>"+(life.effective_date?" · "+esc(life.effective_date):"")+(life.note?" — "+esc(life.note):"")+"</li>");
+    if(life.successor)items.push('<li>Successor: <a href="/?dataset='+encodeURIComponent(life.successor)+'">'+esc(life.successor)+'</a></li>');
+  }
+  if(coverage){
+    items.push("<li>Measured observations checked in "+esc(coverage.observed_years.join(", "))+"; not full-year coverage. Reviewed "+esc(coverage.reviewed_on)+".</li>");
+    if(coverage.edition_start||coverage.edition_end)items.push("<li>Publisher edition boundary: "+esc(coverage.edition_start?"from "+coverage.edition_start:"through "+coverage.edition_end)+".</li>");
+  }
+  if(semantics)items.push("<li>Timestamp bounds include forecast validity dates. A future timestamp does not establish a measurement.</li>");
+  const source=coverage?.source||life?.source||semantics?.source;
+  return '<div class="card-disagree"><h4>Source and time evidence</h4><ul class="card-facts">'+items.join("")+'</ul><p class="dk-note"><a href="'+esc(source)+'" target="_blank" rel="noopener">Publisher documentation</a></p></div>';
 }
 /** Replaces the catalogue's guesses in the "About this data" grid with what the weekly check measured in the file. */
 function fillGrid(section,c){
