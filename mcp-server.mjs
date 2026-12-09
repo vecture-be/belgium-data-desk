@@ -678,8 +678,8 @@ export async function searchDatasets(reader,args){
     (!args?.topic||!Array.isArray(facets.tp)||facets.tp[idx]===facets.tc?.[args.topic])&&
     (!args?.open_licence_only||!Array.isArray(facets.ol)||facets.ol[idx]===1));
   const complete=()=>{const c=new Map();groups.forEach((g,i)=>{for(const x of new Set([...own[i],...related[i]]))if(inRange(x)&&passes(x))c.set(x,(c.get(x)||0)+1)});return[...c.values()].filter(n=>n===tokens.length).length};
-  // With few complete matches, relax each word to its 6-letter prefix so inflected or compound words still find records.
-  if(complete()<limit)await Promise.all(tokens.map(async(t,i)=>{const pk=isPhotovoltaicTerm(t)||reviewedConceptKey(t)?null:prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
+  // Use a fixed recall depth, independent of the requested page size; relax to prefixes when exact recall is low.
+  if(complete()<10)await Promise.all(tokens.map(async(t,i)=>{const pk=isPhotovoltaicTerm(t)||reviewedConceptKey(t)?null:prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
   // A rare concept ("air") says more about what the user wants than a common one ("quality"): weight each concept by inverse document
   // frequency, capped so one very rare word cannot outweigh the rest. A record with the user's own word beats one that only has a
   // translation or a broader related word. Matching every concept comes first: "panels" alone (a lab-assay record) must not beat "solar panels".
@@ -1261,6 +1261,13 @@ export async function previewDataset(reader,args,previewFile){
   };
   const responseBytes=()=>new TextEncoder().encode(JSON.stringify(out)).byteLength;
   updateDisplayEvidence();
+  // Prefer complete small-table samples over verbose cell displays. Never
+  // apply this preference to a partial/API sample; clipping is disclosed.
+  if(out.whole_file_read&&out.rows.length>1){
+    while(responseBytes()>MAX_PREVIEW_TEXT&&cellCap>40){
+      cellCap=Math.max(40,Math.floor(cellCap/2));out.rows=sample(available);updateDisplayEvidence();
+    }
+  }
   while(out.rows.length>1&&responseBytes()>MAX_PREVIEW_TEXT){out.rows.pop();updateDisplayEvidence()}
   // A single row of wide, multibyte values can exceed the response budget.
   // Reduce the display cap, never silently change the original source data.

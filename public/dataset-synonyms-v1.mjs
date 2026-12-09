@@ -5,6 +5,7 @@ export const CONCEPTS=[
   ["flanders","vlaanderen","vlaams","vlaamse","flandre","flamand","flamande","flemish"],
   ["wallonia","wallonie","waals","waalse","wallon","wallonne","walloon"],
   ["brussels","brussel","bruxelles","brusselse","bruxellois","bruxelloise"],
+  ["gent","ghent","gand"],
   ["municipality","gemeente","gemeenten","commune","communes","municipal","gemeentelijk","communal","stad","ville","city"],
   ["population","bevolking","inwoners","habitants","population","demografie","demographie","demography","census","volkstelling","recensement"],
   ["household","huishouden","huishoudens","menage","menages","gezin","family","families"],
@@ -14,6 +15,7 @@ export const CONCEPTS=[
   ["accident","ongeval","ongevallen","accidents","verkeersongevallen","road safety","verkeersveiligheid"],
   ["traffic","verkeer","trafic","circulation","telling","tellingen","comptage","counts"],
   ["bicycle","bike","fiets","fietsen","velo","velos","cycling","cyclable","fietspad"],
+  ["fietstellingen","fietstelling","fietstelpaal","fietstelpalen","fietstelgegevens"],
   ["parking","parkeren","stationnement","parkings"],
   ["transport","vervoer","mobility","mobiliteit","mobilite","openbaar","public transport","transports"],
   ["train","trein","treinen","rail","spoor","sncb","nmbs","infrabel","station","gare","stations"],
@@ -131,6 +133,8 @@ const FASFC_NAMES=["fasfc","favv","afsca","favv fasfc","favv afsca","afsca favv"
  "foderalagentur fur die sicherheit der nahrungsmittelkette","fasnk"];
 const AWV_NAMES=["awv","agentschap wegen en verkeer","flemish roads and traffic agency","flemish roads agency","agence flamande des routes et de la circulation"];
 const REVIEWED_CONCEPTS=[
+ {term:"publieksanitair",key:"~publicsanitation",aliases:["publiek sanitair","openbaar sanitair","openbare toiletten","publieke toiletten","public toilets","public restrooms","toilettes publiques","sanitaires publics"]},
+ {term:"lageemissiezone",key:"~lowemissionzone",aliases:["lage emissie zone","lage emissiezone","low emission zone","low emission zones","zone de basses emissions","zones de basses emissions","zone a faibles emissions"],queryOnlyAliases:["lez"]},
  {term:"awv",key:"~publisherawv",aliases:AWV_NAMES,publishers:AWV_NAMES,publisherOnly:true},
  {term:"wegverkeersmetingen",key:"~roadtrafficcounts",aliases:["verkeersintensiteit","verkeerstellingen","verkeersmetingen","traffic counts","road traffic counts","vehicle counts","comptages routiers","comptage routier","intensite du trafic routier"],evidence:["minuutwaarden verkeersmetingen","meten in vlaanderen","road traffic detector","traffic detector live counts","vlaams dataportaal verkeersgegevens"]},
  {term:"wegenwerken",key:"~roadworks",aliases:["wegenwerken","wegwerkzaamheden","roadworks","road works","travaux routiers","travaux de voirie"],evidence:["geplande mobiliteitshinder","planned mobility disruption","actuele wegenwerken","planned roadworks"]},
@@ -156,7 +160,7 @@ const REVIEWED_CONCEPTS=[
 ];
 const phraseText=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
 const phrasePattern=xs=>new RegExp("\\b(?:"+[...new Set(xs)].sort((a,b)=>b.length-a.length).join("|")+")\\b","g");
-const QUERY_ALIASES=new Map(REVIEWED_CONCEPTS.flatMap(r=>[...r.aliases,r.term].map(a=>[a,r.term])));
+const QUERY_ALIASES=new Map(REVIEWED_CONCEPTS.flatMap(r=>[...r.aliases,...(r.queryOnlyAliases||[]),r.term].map(a=>[a,r.term])));
 const QUERY_PATTERN=phrasePattern([...QUERY_ALIASES.keys()]);
 const QUERY_CONCEPTS=new Map(REVIEWED_CONCEPTS.map(r=>[r.term,r]));
 export const FASFC_TITLE_MENTION_KEY="~fasfctitlemention";
@@ -172,6 +176,8 @@ export function reviewedSearchQuery(query){
   // In particular, food safety inspections is not a broad food safety query.
   const out=q.replace(QUERY_PATTERN,phrase=>{
     const term=QUERY_ALIASES.get(phrase),required=QUERY_CONCEPTS.get(term)?.queryPublisher;
+    // The French place-name particle in Chapelle-lez-Herlaimont is not an acronym.
+    if(phrase==="lez"&&!/(?:^|\s)lez(?:$|\s|[?.!,])/i.test(String(query)))return phrase;
     return required&&!hasPhrase(q,[required])?phrase:term;
   });
   return out!==q?out:query;

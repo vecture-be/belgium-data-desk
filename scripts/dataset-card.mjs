@@ -31,7 +31,7 @@ const SUPPRESSED_LABELS=new Set(["non diffuse","non diffusee","non publie","non 
 const UNAVAILABLE_LABELS=new Set(["non disponible","donnee non disponible","niet beschikbaar","gegevens niet beschikbaar","not available","data not available"]);
 function availabilityKind(value){
   const v=normalizedLabel(value);
-  return SUPPRESSED_LABELS.has(v)?"suppressed":UNAVAILABLE_LABELS.has(v)?"unavailable":null;
+  return SUPPRESSED_LABELS.has(v)?"suppressed":(UNAVAILABLE_LABELS.has(v)||v==="nan")?"unavailable":null;
 }
 // Explicit year-range labels can describe a single multi-year aggregate.
 // Never infer individual annual observations or accept arbitrary year-like IDs.
@@ -188,7 +188,8 @@ export function createColumnProfiler(delimiter){
     for(let i=0;i<cols.length;i++){
       const c=cols[i],v=cells[i];if(!v)continue;
       c.filled++;
-      if(c.measureLabel){
+      // NaN is a standard numeric missing marker, even for direction-named counters.
+      if(c.measureLabel||normalizedLabel(v)==="nan"){
         const kind=availabilityKind(v);
         if(kind){c.availability??={suppressed:0,unavailable:0};c.availability[kind]++;}
       }
@@ -355,6 +356,10 @@ function summarise(cols,parsed,whole,repairsIn,extra,delimiter){
       const precision=c.monthDates?7:10;
       Object.assign(out,{from:(c.observedMin||c.dmin).slice(0,precision),to:(c.observedMax||c.dmax).slice(0,precision)});
     }
+    // Explicit YYYY-MM labels retain native precision; labels are not valid observations.
+    if(c.filled&&c.monthDates===c.filled&&!c.capped&&c.distinct.size<=120){
+      out.month_labels=[...c.distinct.keys()].sort();
+    }
     if(type==="period")Object.assign(out,{from:c.pmin,to:c.pmax});
     if(type==="integer"||type==="number"){Object.assign(out,{min:c.min,max:c.max});
       if(type==="integer"&&isReportingYearColumn(c.name)&&c.min>=1800&&c.max<=2100)Object.assign(out,{type:"year",from:String(c.min),to:String(c.max)})}
@@ -366,7 +371,7 @@ function summarise(cols,parsed,whole,repairsIn,extra,delimiter){
     // Require a measurement-like column and at least one numeric source value.
     // These are exact recognized marker counts, not a claim that every other
     // value is usable. Physical filled_pct and original strings remain intact.
-    if(c.availability&&c.nums>0&&!out.role){
+    if(c.availability&&c.nums>0&&!out.role&&(c.measureLabel||c.nums>=0.9*(c.filled-c.availability.suppressed-c.availability.unavailable))){
       const suppressed=c.availability.suppressed,unavailable=c.availability.unavailable;
       out.observation_availability={version:SEMANTIC_PROFILE_VERSION,rows_read:rows,suppressed_rows:suppressed,unavailable_rows:unavailable,blank_rows:rows-c.filled,other_nonempty_rows:c.filled-suppressed-unavailable,recognized_unavailable_pct:rows?pct((suppressed+unavailable)/rows):0,scope:whole?"whole_file":"rows_read"};
     }
@@ -493,12 +498,28 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   const sparse=cols.filter(c=>c.filled_pct<50).map(c=>({column:c.name,filled_pct:c.filled_pct}));
   const availability=cols.filter(c=>c.observation_availability).map(c=>({column:c.name,...c.observation_availability}));
   const reportingIntervals=cols.filter(c=>c.reporting_intervals).map(c=>({column:c.name,...c.reporting_intervals}));
+  const monthlyLabels=cols.filter(c=>c.month_labels?.length&&!c.role&&!isValidityDateColumn(c.name)).slice(0,3).map(c=>({column:c.name,labels:c.month_labels,whole_file:!!profile.rows_exact,note:"Explicit calendar-month labels only; not evidence of valid observations or complete monthly grain."}));
   const constant=cols.filter(c=>c.distinct===1&&c.filled_pct>=90).map(c=>c.name);
   const rowsWord=(profile.rows_exact?"":"at least ")+fmtInt(profile.rows)+" rows";
 
   add("The file has "+rowsWord+" and "+profile.column_count+" columns"+(profile.rows_exact?".":" in the part read ("+Math.round((file.bytesRead||0)/1024)+" KiB)."),
     {rows:profile.rows,rows_exact:profile.rows_exact,columns:profile.column_count});
   if(time)add((time.from===time.to?"The data is for "+time.from:"The data runs from "+time.from+" to "+time.to)+" (column '"+time.column+"')"+(profile.rows_exact?".":" in the rows read; later rows may extend it."),time);
+  if(monthlyLabels.length){
+    const title=String(record.title||"");
+    const titleYears=[...new Set(title.match(/\b(?:19|20)\d{2}\b/g)||[])];
+    if(profile.rows_exact&&titleYears.length===1&&/\b(?:per maand|monthly|par mois|mensuel(?:le)?s?)\b/i.test(title)){
+      const year=titleYears[0];
+      for(const m of monthlyLabels){
+        const expected=Array.from({length:12},(_,i)=>year+"-"+String(i+1).padStart(2,"0"));
+        const absent=expected.filter(v=>!m.labels.includes(v));
+        if(absent.length&&absent.length<12){
+          m.title_year=year;m.title_year_month_labels_not_present=absent;
+          add("Column "+m.column+" has only "+(12-absent.length)+" of 12 calendar-month labels for the year named in the monthly dataset title; absent labels must not be interpreted as zero.",m);
+        }
+      }
+    }
+  }
   if(eventTime)add("Commissioning labels run from "+eventTime.from+" to "+eventTime.to+" (column '"+eventTime.column+"'); these are events represented in the register, not historical stock observations."+(!profile.rows_exact?" Bounded read only.":""),eventTime);
   if(fresh.cadence_not_met)add("Declared update frequency: "+fresh.declared+". Latest reporting date in the file: "+time.to+" (column '"+time.column+"'), "+fmtInt(fresh.latest_data_age_days)+" days before the check. Consider the reporting lag for your use case.",
     {disagreement:"declared_cadence_not_met",declared:fresh.declared,latest_data_point:time.to,column:time.column,latest_data_age_days:fresh.latest_data_age_days});
@@ -581,7 +602,7 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
     file:{profile_version:profile.profile_version,url:file.url||null,format:file.format||null,read:profile.rows_exact?"whole file":"first bytes",bytes_read:file.bytesRead??null,total_bytes:file.totalBytes??null,rows:profile.rows,rows_exact:profile.rows_exact,...(file.sha256?{sha256:file.sha256}:{}),...(file.headerCheck?{headers:file.headerCheck}:{})},
     ...(file.change?{last_change_seen:file.change}:{}),
     ...(profile.semantic_profile_version?{semantic_profile_version:profile.semantic_profile_version}:{}),
-    freshness:fresh,coverage:{time,keys,...(eventTime?{event_time:eventTime}:{}),...(timeRole?{time_role:timeRole}:{}),...(reportingIntervals.length?{reporting_intervals:reportingIntervals}:{}),...(yearEvidence?{observed_years:yearEvidence}:{}),...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(availability.length?{observation_availability:availability}:{}),...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,
+    freshness:fresh,coverage:{time,keys,...(eventTime?{event_time:eventTime}:{}),...(timeRole?{time_role:timeRole}:{}),...(reportingIntervals.length?{reporting_intervals:reportingIntervals}:{}),...(monthlyLabels.length?{monthly_label_coverage:monthlyLabels}:{}),...(yearEvidence?{observed_years:yearEvidence}:{}),...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(availability.length?{observation_availability:availability}:{}),...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,
     // how the desk reads values the publisher wrote wrongly (public/data-repair-v1.mjs); the file itself is never changed
     ...(repairs&&(notable||repairs.missing_codes)?{repairs:{...(notable?{coordinates:rc}:{}),...(repairs.missing_codes?{missing_codes:repairs.missing_codes}:{}),summary:repairFacts}}:{}),
     columns:cols.map(({key,...c})=>c).slice(0,40),facts,

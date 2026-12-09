@@ -228,6 +228,23 @@ assert.equal(profileColumns("id;postcode\n1;9000.0\n2;9050.0\n3;9031.0\n").colum
   const unrelated=profileColumns("identifier;value\n2013-2020;1\n2014-2022;2\n",{bytesRead:39,totalBytes:39});
   assert.equal(unrelated.columns[0].reporting_intervals,undefined);
 }
+{
+  const csv="jaar;jaar_maand;totaal;tegenrichting;label\n2025;2025-01;0;1;NaN\n2025;2025-02;NaN;NaN;unknown\n2025;2025-04;12;4;other\n";
+  const profile=profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
+  const cols=Object.fromEntries(profile.columns.map(c=>[c.name,c]));
+  assert.equal(cols.totaal.observation_availability.unavailable_rows,1);
+  assert.equal(cols.totaal.observation_availability.blank_rows,0);
+  assert.equal(cols.tegenrichting.observation_availability.unavailable_rows,1);
+  assert.equal(cols.label.observation_availability,undefined);
+  assert.deepEqual(cols.jaar_maand.month_labels,["2025-01","2025-02","2025-04"]);
+  const rec={title:"Criminaliteitscijfers per wijk per maand Gent (2025)"};
+  const card=buildCard(rec,profile);
+  assert.equal(card.coverage.monthly_label_coverage[0].title_year_month_labels_not_present.length,9);
+  assert.ok(card.coverage.monthly_label_coverage[0].title_year_month_labels_not_present.includes("2025-03"));
+  const partial=buildCard(rec,profileColumns(csv));
+  assert.equal(partial.coverage.monthly_label_coverage[0].whole_file,false);
+  assert.equal(partial.coverage.monthly_label_coverage[0].title_year_month_labels_not_present,undefined);
+}
 console.log(JSON.stringify({ok:true,semantic_profile:"suppressed/unavailable markers, identifier role, explicit interval labels"}));
 
 {
