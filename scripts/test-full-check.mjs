@@ -304,3 +304,10 @@ console.log(JSON.stringify({ok:true,"full-check":"stream/row-set/headers/history
   assert.equal(retained.validation.status,"validated_historical_read");
   assert.match(renderCard(retained),/latest attempt failed/);
 }
+
+// A full-file monitor must not interpret a limited service sample as a baseline.
+{
+  const result=await checkFile({url:"https://example.org/wfs?service=WFS&request=GetFeature&Count=10",fmt:"CSV"},{fetchImpl:async()=>{throw new Error("must not fetch")}});
+  assert.match(result.error,/limited API distribution/);
+  assert.equal(result.profile,undefined);
+}
