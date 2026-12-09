@@ -19,6 +19,8 @@ import { feedbackConfig, reportDataIssue } from "./feedback.mjs";
 import { repairSelectSql } from "./public/data-repair-v1.mjs";
 import { identifierKind, isExtractionDateColumn, calendarDay, semanticColumn } from "./public/column-semantics-v1.mjs";
 import { relationshipEvidence } from "./lib/relationship-evidence.mjs";
+import { fluviusEvidence } from "./lib/fluvius-evidence.mjs";
+import { favvMunicipalIntent, favvMunicipalMetadata, favvMunicipalObservation } from "./lib/favv-municipal-evidence.mjs";
 
 export const MCP_VERSION="0.9.8";
 const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
@@ -381,6 +383,23 @@ export async function searchDatasets(reader,args){
     !coversYear(d,year)?"requested coverage year not established":null,
     !inLanguage(d,lang)?"requested language not established":null
   ].filter(Boolean);
+  // Narrow reviewed FAVV municipality counts: only explicitly supported
+  // grains, dates, municipality names and catalogue records. No current totals.
+  const favvIntent=dataScope&&rawQuery.length<=200&&!explicitConjunction?favvMunicipalIntent(q):null;
+  if(favvIntent){
+    const rec=await loadRecord(reader,favvIntent.dataset_id);
+    const reasons=rec.error||rec.quarantine?["source record unavailable"]:filterReasons(rec.d);
+    if(reasons.length)return {query:q,scope,candidates_considered:1,match_status:"no_results",favv_municipal_observation:{status:"source_excluded",requested_place:favvIntent.place,measure:favvIntent.measure,reasons},results:[],note:TRUST_NOTE};
+    {
+      let e=await favvMunicipalObservation(reader,favvIntent);
+      const source=e.sources?.[favvIntent.dataset_id==="national:afsca-smiley"?"smiley":"operators"]?.url;
+      if(e.status==="verified_partial_snapshot_count"&&!(rec.x.files||[]).some(f=>f.u===source&&!f.fm&&!f.fu))e={status:"audited_distribution_not_in_catalogue",requested_place:favvIntent.place,measure:favvIntent.measure,note:"The audited edition is no longer a valid listed distribution; no count is returned through catalogue discovery."};
+      const supported=e.status==="verified_partial_snapshot_count";
+      return {query:q,scope,candidates_considered:1,match_status:supported?"reviewed_partial_snapshot_count":"no_results",favv_municipal_observation:e,
+        results:supported?[{...summary(rec.d,year),match_basis:"reviewed_favv_municipal_snapshot",catalogue_not_observation_evidence:true}]:[],
+        reviewed_query_note:"Dated partial municipality evidence from reviewed FAVV exports; the linked catalogue describes the source, not a complete or current municipal population.",note:TRUST_NOTE};
+    }
+  }
   // A pasted catalogue identifier is a lookup, not a bag of unrelated keywords.
   const modelVersion=explicitModelVersion(q);
   if(modelVersion&&!modelVersion.id)return{query:q,scope,candidates_considered:0,results:[],lookup_note:"No reviewed catalogue mapping for this exact model version; other versions are not substitutes.",note:TRUST_NOTE};
@@ -909,6 +928,8 @@ export async function getDataset(reader,args){
   const structured=rec.quarantine?null:(d.id===VAT_ID?await vatEvidence(reader,d.id):d.id===BANKRUPTCY_ID?await bankruptcyEvidence(reader,d.id):await structuredEvidence(reader,d.id));
   const analysis=analysisFor(x,reader.origin,d.id,null,card,structured);
   const relationships=rec.quarantine?null:await relationshipEvidence(reader,d.id,analysis?.download);
+  const aggregateAudit=rec.quarantine?null:await fluviusEvidence(reader,d.id,analysis?.download);
+  const municipalSnapshot=relationships?await favvMunicipalMetadata(reader,d.id,analysis?.download):null;
   const canPreview=previewable(x).length>0;
   const mismatchedHeader=x.cm===1&&x.cf&&analysis?.download&&x.cf!==analysis.download;
   const useCardHeader=!!card?.file&&(!x.cols?.length||mismatchedHeader)&&card.file.url===analysis?.download;
@@ -945,6 +966,8 @@ export async function getDataset(reader,args){
     source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Publisher landing page is the indexed source link (not necessarily a direct file). Catalogue record is maintained by Vecture BV; the files array lists original distribution URLs."},contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
     ...(analysis?{analysis}:{}),
     ...(relationships?{relationship_evidence:relationships}:{}),
+    ...(aggregateAudit?{aggregate_audit:aggregateAudit}:{}),
+    ...(municipalSnapshot?{municipal_snapshot:municipalSnapshot}:{}),
     ...(auth?{authoritative_source:{need:auth.need,why:auth.why,...(auth.caveat?{caveat:auth.caveat}:{})}}:{}),
     ...(reviewedPv?{reviewed_source_scope:reviewedPv}:{}),
     preview_available:canPreview,
@@ -1193,7 +1216,7 @@ export function researchHits(r,query){
   }
   // These snapshots are not the current catalogue distribution. Even a valid
   // snapshot observation does not verify a catalogue document as its source.
-  if(r.population_observation||r.income_observation||r.property_observation||r.regional_coverage||r.income_measure_source||r.sector_population_source)return [];
+  if(r.population_observation||r.income_observation||r.property_observation||r.regional_coverage||r.income_measure_source||r.sector_population_source||r.favv_municipal_observation)return [];
   // Exact titles must preserve order, repeated terms and stopwords. The
   // deduplicating lexical tokenizer is intentionally not an identity test.
   const exact=titleIdentity(query);

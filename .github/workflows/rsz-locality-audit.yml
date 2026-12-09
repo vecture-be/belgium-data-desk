@@ -17,3 +17,9 @@ jobs:
       - run: python3 scripts/audit-rsz-locality-reference.py
 
       - run: python3 scripts/audit-favv-locality-coverage.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: favv-locality-validated-snapshot
+          path: .cache/favv-locality/
+          retention-days: 14
+          if-no-files-found: error

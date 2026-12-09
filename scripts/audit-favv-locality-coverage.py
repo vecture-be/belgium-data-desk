@@ -5,6 +5,8 @@ RSZ 2024/3 is historical evidence, never a sole source for current geography.
 No raw FAVV identifiers or location labels are emitted.
 """
 import json
+import hashlib
+import os
 import re
 import runpy
 import tempfile
@@ -95,7 +97,10 @@ def self_test():
 
 def main():
     self_test()
-    reference = json.loads((ROOT/"public/statbel/places-v1.json").read_bytes())
+    reference_bytes = (ROOT/"public/statbel/places-v1.json").read_bytes()
+    reference = json.loads(reference_bytes)
+    previous = json.loads((ROOT/"public/relationships/favv-municipalities-2026-12-07.json").read_bytes())
+    promotion = runpy.run_path(str(ROOT/"scripts/promote-favv-municipalities.py"))
     places = reference["places"]
     mergers = reference["meta"]["mergers_2025"]
     with tempfile.TemporaryDirectory(prefix="favv-localities-") as directory:
@@ -106,9 +111,21 @@ def main():
         rows,_ = FAVV["open_table"](geo,GEO["GEO_FIELDS"])
         by_pc, coverage = GEO["crosswalk"](rows,places)
         root, rsz_proof = RSZ["load"]()
+        if rsz_proof["sha256"] != "186bbf6975df08cfc71f2dddc3d98cac4e1da23b63181640c148a2422fe835e0":
+            raise ValueError("Annex bytes differ from reviewed reference")
+        if geo_proof["sha256"] != previous["geography_source"]["sha256"]:
+            raise ValueError("Crosswalk differs from previous snapshot")
+        if hashlib.sha256(reference_bytes).hexdigest() != previous["refnis_reference"]["sha256"]:
+            raise ValueError("REFNIS reference differs from previous snapshot")
         aliases, alias_stats = locality_index(root,by_pc,places,mergers,REF)
         baseline = GEO["resolver"](by_pc,places,mergers)
-        enhanced = enhanced_resolver(baseline,aliases,places)
+        candidate = enhanced_resolver(baseline,aliases,places)
+        def enhanced(pc, label, province):
+            before = baseline(pc,label,province)
+            after = candidate(pc,label,province)
+            if before[0] is not None and before != after:
+                raise ValueError("Previously resolved row changed")
+            return after
         def run(resolve):
             tables = {k:FAVV["open_table"](p,FAVV["SPECS"][k][1])[0] for k,p in paths.items()}
             return GEO["summarise"](tables["operators"],tables["smiley"],tables["pap"],resolve)
@@ -122,6 +139,39 @@ def main():
         fields=("reference_date","operator_row_resolution","operator_entity_resolution","smiley_row_resolution","smiley_entity_resolution","smiley_operator_geo_overlap")
         out={"status":"candidate_comparison_only","reference_date":REF.isoformat(),"sources":proof,"crosswalk":{**geo_proof,**coverage},"annex":{**rsz_proof,"edition":"2024/3",**alias_stats},"baseline":{k:a[k] for k in fields},"enhanced":{k:b[k] for k in fields},"municipality_count_before":len(a["municipalities"]),"municipality_count_after":len(b["municipalities"]),"note":"Historical annex locality names corroborated by current postcode/NIS crosswalk, parent municipality, province, explicit validity and documented mergers. Not a proof of current address-level identity. Reuse and newer annex editions still need review."}
         print("FAVV_LOCALITY_COMPARISON="+json.dumps(out,ensure_ascii=False,separators=(",",":")))
+        # Reproduce every baseline municipality count before accepting a new edition.
+        fields = promotion["FIELDS"]
+        for nis, old in previous["municipalities"].items():
+            actual = [a["municipalities"].get(nis,{}).get(k) for k in fields]
+            if actual[0] is None:
+                actual[2] = None
+            if old != actual:
+                raise ValueError("Baseline municipality counts changed")
+        if len(a["municipalities"]) != len(previous["municipalities"]):
+            raise ValueError("Baseline municipality membership changed")
+        relationship = json.loads((ROOT/"public/relationships/favv-2026-12-07.json").read_bytes())
+        report = {"audit_version":1,"audited_at":FAVV["utcnow"](),"source_terms":FAVV["SOURCE"],
+                  "files":proof,"geography_source":out["crosswalk"],
+                  "refnis_reference":previous["refnis_reference"],**b}
+        for k in ("pap_counts","authorisation_category_counts"):
+            report.pop(k,None)
+        report["annex"] = {**out["annex"],"publisher":"RSZ/ONSS (DmfA structured annex 23)",
+                           "published_on":"2024-08-29",
+                           "reuse_terms_url":"https://www.socialsecurity.be/site_nl/general/open-data.htm",
+                           "reuse_basis":"Public portal reuse terms permit commercial and scientific reuse unless otherwise stated; no specific restriction identified on the annex page."}
+        report["baseline_coverage"] = previous["coverage"]
+        report["note"] = out["note"]
+        snapshot = promotion["promote"](report,relationship,places)
+        report_bytes=json.dumps(report,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()
+        snapshot.update(version=2, report_sha256=hashlib.sha256(report_bytes).hexdigest(),
+                        validation_run="https://github.com/vecture-be/belgium-data-desk/actions/runs/"+os.environ["GITHUB_RUN_ID"],
+                        locality_reference=report["annex"], baseline_coverage=previous["coverage"],
+                        processing="Vecture BV: exact current/merger municipality matches or 2024 RSZ locality labels corroborated by current postcode/NIS crosswalk, parent municipality, province, validity interval and documented mergers; unanimous location across all rows of each raw identifier. Historical labels are not proof of current address or CBE identity.")
+        dest=ROOT/".cache/favv-locality"
+        dest.mkdir(parents=True,exist_ok=True)
+        (dest/"snapshot.json").write_text(json.dumps(snapshot,ensure_ascii=False,separators=(",",":"),sort_keys=True)+"\n",encoding="utf8")
+        (dest/"report.json").write_bytes(report_bytes)
+        print("FAVV_LOCALITY_SNAPSHOT="+json.dumps(snapshot,ensure_ascii=False,separators=(",",":"),sort_keys=True))
 
 
 if __name__=="__main__":
