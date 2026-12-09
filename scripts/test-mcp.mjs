@@ -640,7 +640,7 @@ for(const q of ["solar panel recycling","municipal photovoltaic recycling","sola
 for(const q of ["photovoltaic production municipality","municipal photovoltaic recycling","solar panel subsidies Flanders municipality","photovoltaic capacity Ghent municipality","photovoltaic installations 2024 2025 municipality","photovoltaic installations Wallonia Flanders municipality"]){assert.equal(municipalPvIntent(tokenize(normalizeSearchIntent(q))),null,q)}
 // Publisher-confirmed lifecycle and cross-language search regressions.
 {
-  const {datasetLifecycle,lifecycleRank,lifecycleSearchIntent}=await import("../public/dataset-lifecycle-v1.mjs");
+  const {datasetLifecycle,lifecycleRank,lifecycleSearchIntent,datasetTemporalSemantics,observeSeriesTime,seriesTimeEvidence}=await import("../public/dataset-lifecycle-v1.mjs");
   const pv=datasetLifecycle("curated:elia-ods087");
   assert.equal(pv.status,"discontinued");
   assert.equal(pv.successor,"harvest:elia:ods210");
@@ -656,11 +656,19 @@ for(const q of ["photovoltaic production municipality","municipal photovoltaic r
     assert.ok(!authoritiesFor(tokenize(normalizeSearchIntent(q))).some(a=>a.ids.includes("harvest:elia:ods210")),q);
   }
   for(const q of ["Belgian electricity consumption","consommation électrique Belgique","Belgisch elektriciteitsverbruik"]){
-    // Compound variants are covered by the same narrowly reviewed authority
-    // where the query normalizer separates the subject and the measure.
-    if(q==="Belgisch elektriciteitsverbruik"||q==="consommation électrique Belgique")continue;
     assert.equal(authoritiesFor(tokenize(normalizeSearchIntent(q)))[0]?.ids[0],"curated:elia-ods001",q);
   }
+  const sem=datasetTemporalSemantics("harvest:elia:ods209"),state={};
+  const headers=["datetime","measured_upscaled","mostrecentforecast","dayplustenforecast"];
+  observeSeriesTime(state,sem,headers,["2026-12-08","0","2",""],"2026-12-08");
+  observeSeriesTime(state,sem,headers,["2026-12-18","","","3"],"2026-12-18");
+  observeSeriesTime(state,sem,headers,["2026-12-19","NA","",""],"2026-12-19");
+  const evidence=seriesTimeEvidence(state,sem,{wholeFile:false,rowsRead:3});
+  assert.equal(evidence.latest_measured_date,"2026-12-08");
+  assert.equal(evidence.latest_forecast_valid_date,"2026-12-18");
+  assert.equal(evidence.latest_valid_time_date,"2026-12-19");
+  assert.equal(evidence.measured_rows,1);assert.equal(evidence.forecast_rows,2);
+  assert.equal(datasetTemporalSemantics("national:unrelated"),null);
   const records=[
     {id:"curated:elia-ods087",title:"Photovoltaic production estimation & forecast — near real-time",provider:"Elia",curated:true},
     {id:"harvest:elia:ods210",title:"Photovoltaic power production estimation and forecast on Belgian grid (Near real-time)",provider:"Elia"},
