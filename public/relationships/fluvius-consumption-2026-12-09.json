@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "audit_run": 48235419207,
+  "audit_commit": "98e0162731c95290b2dc047274ed678918a93995",
+  "artifact_sha256": "e10070a0fbb325079e931b8c119e0d5e1742f11eb1e5f278fd4135a11e01987e",
+  "audited_on": "2026-12-09",
+  "total_source_rows": 2509350,
+  "licence_url": "https://opendata.fluvius.be/p/licentieopendatafluvius/",
+  "datasets": [
+    {
+      "key": "street",
+      "ids": [
+        "curated:fluvius-consumption-street",
+        "harvest:fluvius:1_03-verbruiksgegevens-op-straatniveau"
+      ],
+      "distribution": "https://opendata.fluvius.be/explore/dataset/1_03-verbruiksgegevens-op-straatniveau/download/?format=csv",
+      "sha256": "df679de6b72b32cf0fe8141002916c31b3e83f3ec81cf3a40bb6b57ac9c02db6",
+      "rows": 1078602,
+      "groups": 8374,
+      "downloaded_at": "2026-12-09T05:25:14.108132+00:00",
+      "legend": {
+        "url": "https://opendata.fluvius.be/api/explore/v2.1/catalog/datasets/1_03-verbruiksgegevens-op-straatniveau/attachments/1_03_verbruiksgegevens_op_straatniveau_legende_20240724_xlsx",
+        "sha256": "23defb972f125f2d8b762e604aea051622702ae8f182d1bbaad1c25c0f527445"
+      },
+      "privacy_rule": "Fewer than three access points per street and municipality are moved into a submunicipality residual category."
+    },
+    {
+      "key": "nace",
+      "ids": [
+        "harvest:fluvius:1_01-verbruiksgegevens-op-nace-sectorniveau000"
+      ],
+      "distribution": "https://opendata.fluvius.be/explore/dataset/1_01-verbruiksgegevens-op-nace-sectorniveau000/download/?format=csv",
+      "sha256": "ea0baece5c10c2dab878ca072521856cff3739b76b12bef85a5ac62fdbac6b2c",
+      "rows": 105939,
+      "groups": 8375,
+      "downloaded_at": "2026-12-09T05:25:39.767692+00:00",
+      "legend": {
+        "url": "https://opendata.fluvius.be/api/explore/v2.1/catalog/datasets/1_01-verbruiksgegevens-op-nace-sectorniveau000/attachments/1_01_verbruiksgegevens_op_nace_sectorniveau_legende_20240724_xlsx",
+        "sha256": "67ae88d3abb611595a604cb24286e23a9aac02c82ddb42814fdfead1601f29f2"
+      },
+      "privacy_rule": "Fewer than five access points per municipality, sector and subsector are moved into a sector-level REST subsector."
+    },
+    {
+      "key": "statistical_subsector",
+      "ids": [
+        "curated:fluvius-consumption-sector-nace",
+        "harvest:fluvius:1_06a-verbruiksgegevens-per-statistische-sector-met-nace-sector-en-nace-subsecto"
+      ],
+      "distribution": "https://opendata.fluvius.be/explore/dataset/1_06a-verbruiksgegevens-per-statistische-sector-met-nace-sector-en-nace-subsecto/download/?format=csv",
+      "sha256": "3c77692fd48d25872e9e27ed2036e11170879791bfd6ac455e085c8c57500b20",
+      "rows": 784467,
+      "groups": 8326,
+      "downloaded_at": "2026-12-09T05:28:02.623089+00:00",
+      "legend": {
+        "url": "https://opendata.fluvius.be/api/explore/v2.1/catalog/datasets/1_06a-verbruiksgegevens-per-statistische-sector-met-nace-sector-en-nace-subsecto/attachments/1_06a_verbruiksgegevens_per_statistische_sector_nace_subsecto_legende_20240724_xlsx",
+        "sha256": "9f5b4854e5cc070df033c67d6b7f08063331c512c20b3b102c8ae90def0120d5"
+      },
+      "privacy_rule": "Fewer than five access points can move to a municipal REST statistical-sector code, then municipality REST, then province REST; volumes can remain blank if the threshold is still unmet.",
+      "municipality_prefix_evidence": {
+        "year_label_pairs": 2419,
+        "multiple_prefix_pairs": 197,
+        "nonmatching_code_shape_rows": 7987,
+        "note": "Counts of exact five-digit code prefixes from nine-character source labels; not verified geography or a count of affected municipalities. REST labels may contribute."
+      }
+    },
+    {
+      "key": "statistical_sector",
+      "ids": [
+        "harvest:fluvius:1_06b-verbruiksgegevens-statistische-sector-met-nace-sector"
+      ],
+      "distribution": "https://opendata.fluvius.be/explore/dataset/1_06b-verbruiksgegevens-statistische-sector-met-nace-sector/download/?format=csv",
+      "sha256": "587a18a57c3453b3ff3287e612e2e2fb732cc78bfc98791191028134c9481d7c",
+      "rows": 540342,
+      "groups": 8326,
+      "downloaded_at": "2026-12-09T05:29:52.481716+00:00",
+      "legend": {
+        "url": "https://opendata.fluvius.be/api/explore/v2.1/catalog/datasets/1_06b-verbruiksgegevens-statistische-sector-met-nace-sector/attachments/1_06b_verbruiksgegevens_statistische_sector_met_nace_sector_legende_20240724_xlsx",
+        "sha256": "76e9d6777137e69dae0f59db75011afc61b186c504d047960a554a75953b6017"
+      },
+      "privacy_rule": "Fewer than five access points can move to a municipal REST statistical-sector code, then municipality REST, then province REST; volumes can remain blank if the threshold is still unmet.",
+      "municipality_prefix_evidence": {
+        "year_label_pairs": 2419,
+        "multiple_prefix_pairs": 197,
+        "nonmatching_code_shape_rows": 12503,
+        "note": "Counts of exact five-digit code prefixes from nine-character source labels; not verified geography or a count of affected municipalities. REST labels may contribute."
+      }
+    }
+  ],
+  "comparisons": [
+    {
+      "left": "street",
+      "right": "nace",
+      "union": 9576,
+      "matched": 7173,
+      "left_only": 1201,
+      "right_only": 1202,
+      "offtake": {
+        "equal": 2616,
+        "different": 4461,
+        "incomplete": 96,
+        "different_with_abs_delta_at_most_1000_kwh": 2091
+      },
+      "injection": {
+        "equal": 5047,
+        "different": 2122,
+        "incomplete": 4
+      },
+      "published_access_point_count": {
+        "equal": 4776,
+        "different": 2397,
+        "incomplete": 0
+      }
+    },
+    {
+      "left": "street",
+      "right": "statistical_subsector",
+      "union": 9627,
+      "matched": 7073,
+      "left_only": 1301,
+      "right_only": 1253,
+      "offtake": {
+        "equal": 2286,
+        "different": 4662,
+        "incomplete": 125,
+        "different_with_abs_delta_at_most_1000_kwh": 348
+      },
+      "injection": {
+        "equal": 3746,
+        "different": 3325,
+        "incomplete": 2
+      },
+      "published_access_point_count": {
+        "equal": 2285,
+        "different": 4788,
+        "incomplete": 0
+      }
+    },
+    {
+      "left": "nace",
+      "right": "statistical_subsector",
+      "union": 8446,
+      "matched": 8255,
+      "left_only": 120,
+      "right_only": 71,
+      "offtake": {
+        "equal": 2350,
+        "different": 5869,
+        "incomplete": 36,
+        "different_with_abs_delta_at_most_1000_kwh": 2418
+      },
+      "injection": {
+        "equal": 4929,
+        "different": 3326,
+        "incomplete": 0
+      },
+      "published_access_point_count": {
+        "equal": 4328,
+        "different": 3927,
+        "incomplete": 0
+      }
+    },
+    {
+      "left": "statistical_subsector",
+      "right": "statistical_sector",
+      "union": 8326,
+      "matched": 8326,
+      "left_only": 0,
+      "right_only": 0,
+      "offtake": {
+        "equal": 3100,
+        "different": 5179,
+        "incomplete": 47,
+        "different_with_abs_delta_at_most_1000_kwh": 4265
+      },
+      "injection": {
+        "equal": 4993,
+        "different": 3322,
+        "incomplete": 11
+      },
+      "published_access_point_count": {
+        "equal": 7302,
+        "different": 1024,
+        "incomplete": 0
+      }
+    }
+  ],
+  "common_notes": [
+    "The publisher defines annual approximated consumption using measured or estimated volumes depending on metering type. Methods changed in 2022 for annual readings and 2024 for digital readings.",
+    "Main municipality and province labels are derived from the delivery address postcode; do not assume Statbel boundary equivalence.",
+    "The legends describe offtake and injection but do not establish disjoint EAN populations for the three observed direction labels; never combine access-point counts across directions without further evidence.",
+    "The exports apply different privacy residual aggregation. Blank volumes can represent unavailable values or suppression; do not infer them by differencing or replace with zero.",
+    "Comparisons are exact raw year, municipality, market and direction labels. Neither differing nor equal sums prove equal underlying populations; rounding can explain some differences. No harmonisation of gas labels or geographic vintages is implied."
+  ]
+}

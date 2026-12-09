@@ -739,27 +739,40 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.match(r.note,/not a live join/);
     assert.equal((await result(ids[1])).relationship_evidence.relationships.length,1);
     assert.equal((await result(ids[2])).relationship_evidence.relationships[0].status,"candidate_key_overlap_not_confirmed_identity");
-    const {relationshipEvidence}=await import("../lib/relationship-evidence.mjs");
+    const {relationshipEvidence,compareReviewedProfile}=await import("../lib/relationship-evidence.mjs");
+    const cached={validation:{status:"validated"},profiled_at:"2026-12-06",file:{url:audit.files.operators.source_url,rows:311784,rows_exact:true}};
+    const comparison=compareReviewedProfile(cached,r,ids[0]);
+    assert.equal(comparison.row_count_difference_snapshot_minus_profile,133);
+    assert.equal(comparison.reviewed_snapshot.rows,311917);
+    assert.equal(comparison.cached_profile.rows,311784);
+    assert.match(comparison.note,/Do not combine column statistics/);
+    assert.equal(compareReviewedProfile({...cached,file:{...cached.file,rows_exact:false}},r,ids[0]),null);
+    assert.equal(compareReviewedProfile({...cached,file:{...cached.file,url:"https://example.test/other.csv"}},r,ids[0]),null);
+    assert.equal(compareReviewedProfile({...cached,file:{...cached.file,rows:311917}},r,ids[0]),null);
     assert.equal(await relationshipEvidence({json:async()=>audit},ids[0],"https://example.test/other.csv"),null);
     const wrong={...audit,extraction_dates_aligned:false};
     assert.equal(await relationshipEvidence({json:async()=>wrong},ids[0],audit.files.operators.source_url),null);
     const corrupt=structuredClone(audit);corrupt.files.pap.extraction_date_evidence.dates={"2026-12-08":394};
     assert.equal(await relationshipEvidence({json:async()=>corrupt},ids[0],audit.files.operators.source_url),null);
-    const municipal=JSON.parse(fs.readFileSync(new URL("../public/relationships/favv-municipalities-2026-12-07.json",import.meta.url),"utf8"));
-    fs.writeFileSync(path.join(dir,"relationships/favv-municipalities-2026-12-07.json"),JSON.stringify(municipal));
+    const municipal=JSON.parse(fs.readFileSync(new URL("../public/relationships/favv-municipalities-2026-12-07-v2.json",import.meta.url),"utf8"));
+    fs.writeFileSync(path.join(dir,"relationships/favv-municipalities-2026-12-07-v2.json"),JSON.stringify(municipal));
     fs.mkdirSync(path.join(dir,"statbel"),{recursive:true});
     fs.copyFileSync(new URL("../public/statbel/places-v1.json",import.meta.url),path.join(dir,"statbel/places-v1.json"));
     assert.equal((await result(ids[0])).municipal_snapshot.reference_date,"2026-12-07");
+    assert.equal((await result(ids[0])).municipal_snapshot.snapshot_version,2);
+    assert.equal((await result(ids[0])).municipal_snapshot.locality_reference.edition,"2024/3");
+    assert.equal(municipal.baseline_coverage.operator_entity_resolution.unique_candidate_municipality,196079);
+    assert.equal(municipal.coverage.operator_entity_resolution.unique_candidate_municipality,211182);
     assert.equal((await result(ids[1])).municipal_snapshot,undefined);
     const query=async query=>(await call("search_datasets",{query})).structuredContent;
     const z=await query("FAVV operator IDs in Zottegem");
     assert.equal(z.favv_municipal_observation.status,"verified_partial_snapshot_count");
-    assert.equal(z.favv_municipal_observation.count,589);
+    assert.equal(z.favv_municipal_observation.count,686);
     assert.equal(z.favv_municipal_observation.complete_municipal_population,false);
     assert.equal(z.results[0].id,ids[0]);
     assert.deepEqual(researchHits(z,"FAVV operator IDs in Zottegem"),[]);
-    assert.equal((await query("AFSCA opérateurs à Zottegem")).favv_municipal_observation.count,589);
-    assert.equal((await query("FASFC activity rows in Zottegem")).favv_municipal_observation.count,843);
+    assert.equal((await query("AFSCA opérateurs à Zottegem")).favv_municipal_observation.count,686);
+    assert.equal((await query("FASFC activity rows in Zottegem")).favv_municipal_observation.count,954);
     assert.equal((await query("FAVV Smiley IDs in Zottegem")).favv_municipal_observation.count,14);
     assert.equal((await query("FAVV operators in Zottegem 2025")).favv_municipal_observation.status,"reference_date_not_supported");
     assert.equal((await query("FAVV operators in Belgium")).favv_municipal_observation.status,"municipality_not_established");
@@ -767,12 +780,12 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal((await query("FAVV restaurants in Zottegem")).favv_municipal_observation,undefined);
     assert.equal((await query("FAVV operators in Zottegem and Gent")).favv_municipal_observation.status,"multiple_or_comparison_selection_not_supported");
     assert.equal((await query("FAVV operators in Zottegem today")).favv_municipal_observation.status,"current_observation_not_supported");
-    for(const wording of ["How many FAVV operators are there in Zottegem?","Hoeveel FAVV-operatoren zijn er in Zottegem?","Combien d’opérateurs AFSCA à Zottegem ?","Wie viele FASFC Betriebe gibt es in Zottegem?"]){const v=await query(wording);assert.equal(v.favv_municipal_observation?.count,589,wording);}
+    for(const wording of ["How many FAVV operators are there in Zottegem?","Hoeveel FAVV-operatoren zijn er in Zottegem?","Combien d’opérateurs AFSCA à Zottegem ?","Wie viele FASFC Betriebe gibt es in Zottegem?"]){const v=await query(wording);assert.equal(v.favv_municipal_observation?.count,686,wording);}
     assert.equal((await query("FASFC registered establishments in Ghent")).favv_municipal_observation,undefined);
-    assert.equal((await query("FAVV operators in Zottegem 2026-12-07")).favv_municipal_observation.count,589);
+    assert.equal((await query("FAVV operators in Zottegem 2026-12-07")).favv_municipal_observation.count,686);
     const filtered=(await call("search_datasets",{query:"FAVV operators in Zottegem",topic:"energy"})).structuredContent;
     assert.equal(filtered.favv_municipal_observation.status,"source_excluded");assert.deepEqual(filtered.results,[]);
-    assert.equal(Object.keys(municipal.municipalities).length,554);
+    assert.equal(Object.keys(municipal.municipalities).length,557);
     assert.equal(Object.values(municipal.municipalities).reduce((n,v)=>n+(v[0]||0),0),municipal.coverage.operator_entity_resolution.unique_candidate_municipality);
     assert.equal(Object.values(municipal.municipalities).reduce((n,v)=>n+(v[3]||0),0),municipal.coverage.smiley_entity_resolution.unique_candidate_municipality);
     assert.equal(Object.values(municipal.municipalities).reduce((n,v)=>n+(v[4]||0),0),municipal.coverage.smiley_operator_geo_overlap.same_candidate_municipality);
@@ -781,7 +794,10 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   // A named publisher is not a synonym for the entire energy domain.
   {
     const records=[
-      {id:"national:operator",title:"Energy consumption",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:operator",title:"Energy consumption",description:"Annual municipality and street electricity and gas consumption.",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:production",title:"Local electricity production by municipality",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:gasnetwork",title:"Gas grid operators by municipality",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:statconsumption",title:"Verbruiksgegevens per NACE sector",description:"Hoofdgemeente, verbruik.",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
       {id:"national:ev",title:"Aangemelde private laadpunten voor elektrische voertuigen",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
       {id:"national:foreign",title:"Electricity capacity",provider:"Elia",description:"Fluvius capacity",dataKind:"dataset",topic:"energy"},
       {id:"national:cityev",title:"Laadpalen",provider:"City of Ghent",dataKind:"dataset",topic:"energy"},
@@ -795,6 +811,14 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     for(const q of ["Fluvius laadpalen","Fluvius charging points","Fluvius bornes de recharge","Fluvius Ladepunkte"]){
       const r=await query(q);assert.deepEqual(r.results.map(v=>v.id),["national:ev"],q);
       assert.equal(r.related_tool,undefined,q);
+    }
+    for(const q of ["Fluvius gemeentelijk elektriciteitsverbruik","Fluvius electricity consumption","Fluvius consommation d’électricité","Fluvius Stromverbrauch"]){
+      const r=await query(q);assert.ok(r.results.length,q);
+      assert.ok(r.results.every(v=>["national:operator","national:statconsumption"].includes(v.id)),q+" returned "+JSON.stringify(r.results.map(v=>v.id)));
+    }
+    for(const q of ["Fluvius netcapaciteit","Fluvius grid congestion","Fluvius Netzkapazität"]){
+      const r=await query(q);assert.ok(r.results.length,q);
+      assert.ok(r.results.every(v=>v.id==="curated:fluvius-capaciteitswijzer"||v.id==="curated:fluvius-netcongestie-kaarten"),q);
     }
     const map=await query("Fluvius Capaciteitswijzer","maps");
     assert.equal(map.results[0]?.id,"curated:fluvius-capaciteitswijzer");
@@ -1802,4 +1826,25 @@ console.log(JSON.stringify({ok:true,mcp:"search/get/preview/overview/authority",
   const invalid=structuredClone(report);invalid.datasets[2].source_grain_evidence.duplicate_key_rows=63;
   assert.equal(await fluviusEvidence({...reader,json:async()=>invalid},street.ids[0],e.distribution),null);
   assert.equal(await fluviusEvidence(reader,"unrelated",e.distribution),null);
+}
+
+{
+  const {consumptionReconciliation}=await import("../lib/fluvius-consumption-evidence.mjs");
+  const report=JSON.parse(fs.readFileSync(new URL("../public/relationships/fluvius-consumption-2026-12-09.json",import.meta.url),"utf8"));
+  const reader={origin:"https://example.test",json:async()=>report};
+  for(const d of report.datasets){
+    for(const id of d.ids){
+      const e=await consumptionReconciliation(reader,id,d.distribution);
+      assert.equal(e.source.rows,d.rows);assert.equal(e.source.sha256,d.sha256);
+      assert.ok(e.comparisons.every(c=>c.left===d.key||c.right===d.key));
+      assert.equal(await consumptionReconciliation(reader,id,d.distribution+"x"),null);
+    }
+  }
+  const d=report.datasets[0],e=await consumptionReconciliation(reader,d.ids[0],d.distribution);
+  assert.equal(e.comparisons[0].offtake.different_with_abs_delta_over_1000_kwh,2370);
+  const corrupted=structuredClone(report);corrupted.comparisons[0].matched++;
+  assert.equal(await consumptionReconciliation({...reader,json:async()=>corrupted},d.ids[0],d.distribution),null);
+  const bad=structuredClone(report);bad.audit_commit=null;
+  assert.equal(await consumptionReconciliation({...reader,json:async()=>bad},d.ids[0],d.distribution),null);
+  assert.equal(await consumptionReconciliation(reader,"unrelated",d.distribution),null);
 }

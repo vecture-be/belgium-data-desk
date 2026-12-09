@@ -135,6 +135,9 @@ const REVIEWED_CONCEPTS=[
  {term:"elia",key:"~publisherelia",aliases:["elia"],publishers:["elia","elia transmission belgium"],publisherOnly:true},
  {term:"capaciteitswijzer",key:"~fluviuscapacitymap",aliases:["capaciteitswijzer","fluvius capacity map","fluvius hosting capacity map","carte de capacite fluvius","fluvius kapazitatskarte"]},
  {term:"laadpunten",key:"~evchargingpoints",aliases:["laadpunten","laadpunt","laadpalen","laadpaal","oplaadpunten","oplaadpunt","ev charging points","ev charging stations","charging points","charging stations","bornes de recharge","points de recharge","ladepunkte","ladestationen"]},
+ // Qualified distribution-operator questions must not equate measured energy use with production, network assets or capacity.
+ {term:"energieverbruiksgegevens",key:"~distributionconsumption",queryPublisher:"fluvius",aliases:["verbruiksgegevens","elektriciteitsverbruik","stroomverbruik","energieverbruik","electricity consumption","electricity use","energy consumption","consommation d electricite","consommation electrique","consommation d energie","stromverbrauch","energieverbrauch"],evidence:["consumption data","verbruiksdata"]},
+ {term:"distributienetcapaciteit",key:"~distributioncapacity",queryPublisher:"fluvius",aliases:["netcapaciteit","netcongestie","grid capacity","grid congestion","hosting capacity","network capacity","capacite du reseau","congestion du reseau","netzkapazitat","netzengpass"],evidence:["capaciteitswijzer","beschikbare capaciteit op het middenspanningsnet"]},
  {term:"fasfc",key:"~publisherfasfc",aliases:FASFC_NAMES,publishers:FASFC_NAMES,publisherOnly:true},
  {term:"voedselveiligheid",key:"~foodsafety",aliases:["voedselveiligheid","food safety","securite alimentaire","lebensmittelsicherheit","veiligheid van de voedselketen","securite de la chaine alimentaire"],publishers:FASFC_NAMES},
  {term:"slachtstatistieken",key:"~animalslaughter",aliases:["slachtstatistieken","slachtstatistiek","slaughter statistics","animal slaughtering","animal slaughter","slaughtered animals","geslachte dieren","statistiques d abattage","abattages d animaux","animaux abattus","schlachtstatistik","schlachtstatistiken","geschlachtete tiere"]},
@@ -147,6 +150,7 @@ const phraseText=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
 const phrasePattern=xs=>new RegExp("\\b(?:"+[...new Set(xs)].sort((a,b)=>b.length-a.length).join("|")+")\\b","g");
 const QUERY_ALIASES=new Map(REVIEWED_CONCEPTS.flatMap(r=>[...r.aliases,r.term].map(a=>[a,r.term])));
 const QUERY_PATTERN=phrasePattern([...QUERY_ALIASES.keys()]);
+const QUERY_CONCEPTS=new Map(REVIEWED_CONCEPTS.map(r=>[r.term,r]));
 export const FASFC_TITLE_MENTION_KEY="~fasfctitlemention";
 const hasPhrase=(text,phrases)=>phrases.some(p=>(" "+text+" ").includes(" "+p+" "));
 export const reviewedConceptKey=t=>REVIEWED_CONCEPTS.find(r=>r.term===t)?.key||null;
@@ -158,7 +162,10 @@ export function reviewedSearchQuery(query){
   if(Object.hasOwn(translations,q))return translations[q];
   // Longest phrase wins across the entire registry, not merely within a rule.
   // In particular, food safety inspections is not a broad food safety query.
-  const out=q.replace(QUERY_PATTERN,phrase=>QUERY_ALIASES.get(phrase));
+  const out=q.replace(QUERY_PATTERN,phrase=>{
+    const term=QUERY_ALIASES.get(phrase),required=QUERY_CONCEPTS.get(term)?.queryPublisher;
+    return required&&!hasPhrase(q,[required])?phrase:term;
+  });
   return out!==q?out:query;
 }
 export function reviewedConceptKeys({title="",description="",publisher=""}={}){
