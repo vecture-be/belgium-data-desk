@@ -156,3 +156,18 @@ assert.equal(partial.rowCount,1);assert.equal(partial.rowCountKind,"lower-bound"
 await assert.rejects(profileDelimitedDistribution(source,{fetchImpl:async()=>new Response(prefix)}),/malformed delimited records/);
 await assert.rejects(profileDelimitedDistribution(source,{fetchImpl:async()=>new Response("a;b\n1;2\n",{status:206,headers:{"content-range":"bytes 0-7/200"}})}),/partial HTTP/);
 await assert.rejects(profileDelimitedDistribution(source,{fetchImpl:async()=>new Response("a;b\n1;2\n",{headers:{"content-length":"200"}})}),/incomplete HTTP body/);
+
+// AWV-derived regression: a data-shaped first row must not disappear as a header.
+const headerless='100038932,100038932,3.26286,50.83066,Eco Display Classic Budastraat,Vlaamse Overheid,,,Kortrijk,15,2017-09-26\n100046096,100046096,4.4561,50.9161,Machelen_1,Vlaamse Overheid,T2110001,District Vilvoorde,Machelen,15,2018-09-18\n';
+const rejected=parseDelimitedText(headerless);
+assert.equal(rejected.headerSuspect,true);
+assert.equal(rejected.rowCount,0);
+assert.ok(rejected.malformedRows);
+for(let cut=0;cut<=headerless.length;cut++){
+  const acc=createDelimitedAccumulator(",");acc.push(headerless.slice(0,cut));acc.push(headerless.slice(cut));
+  assert.equal(acc.finish().headerSuspect,true,"header evidence must survive chunk boundaries");
+}
+assert.equal(parseDelimitedText("name,2020,2021,2022,2023,2024\nA,1,2,3,4,5\n").rowCount,1);
+await assert.rejects(profileDelimitedDistribution(source,{fetchImpl:async()=>new Response(headerless)}),/suspected data row/);
+const limitedUrl="https://example.org/ows?SERVICE=WFS&REQUEST=GetFeature&Count=10&outputFormat=CSV";
+await assert.rejects(profileDelimitedDistribution({format:"CSV",url:limitedUrl},{fetchImpl:async()=>{throw new Error("must not fetch")}}),/limited API distribution/);
