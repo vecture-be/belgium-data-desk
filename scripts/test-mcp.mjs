@@ -1895,3 +1895,24 @@ console.log(JSON.stringify({ok:true,mcp:"search/get/preview/overview/authority",
   assert.equal(await fluviusEvidence({...reader,json:async()=>invalid},street.ids[0],e.distribution),null);
   assert.equal(await fluviusEvidence(reader,"unrelated",e.distribution),null);
 }
+
+{
+  const {consumptionReconciliation}=await import("../lib/fluvius-consumption-evidence.mjs");
+  const report=JSON.parse(fs.readFileSync(new URL("../public/relationships/fluvius-consumption-2026-12-09.json",import.meta.url),"utf8"));
+  const reader={origin:"https://example.test",json:async()=>report};
+  for(const d of report.datasets){
+    for(const id of d.ids){
+      const e=await consumptionReconciliation(reader,id,d.distribution);
+      assert.equal(e.source.rows,d.rows);assert.equal(e.source.sha256,d.sha256);
+      assert.ok(e.comparisons.every(c=>c.left===d.key||c.right===d.key));
+      assert.equal(await consumptionReconciliation(reader,id,d.distribution+"x"),null);
+    }
+  }
+  const d=report.datasets[0],e=await consumptionReconciliation(reader,d.ids[0],d.distribution);
+  assert.equal(e.comparisons[0].offtake.different_with_abs_delta_over_1000_kwh,2370);
+  const corrupted=structuredClone(report);corrupted.comparisons[0].matched++;
+  assert.equal(await consumptionReconciliation({...reader,json:async()=>corrupted},d.ids[0],d.distribution),null);
+  const bad=structuredClone(report);bad.audit_commit=null;
+  assert.equal(await consumptionReconciliation({...reader,json:async()=>bad},d.ids[0],d.distribution),null);
+  assert.equal(await consumptionReconciliation(reader,"unrelated",d.distribution),null);
+}

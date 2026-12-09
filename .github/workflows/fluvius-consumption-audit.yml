@@ -1,0 +1,23 @@
+name: Fluvius consumption reconciliation
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-fluvius-consumption.py'
+      - '.github/workflows/fluvius-consumption-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 scripts/audit-fluvius-consumption.py --self-test
+      - run: python3 scripts/audit-fluvius-consumption.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fluvius-consumption-reconciliation
+          path: .cache/fluvius-consumption/reconciliation.json
+          retention-days: 14
+          if-no-files-found: error
