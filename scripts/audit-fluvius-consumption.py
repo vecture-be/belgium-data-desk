@@ -12,9 +12,10 @@ import io
 import json
 import re
 import tempfile
+import time
+from urllib.error import URLError, HTTPError
 import zipfile
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from importlib import import_module
 from pathlib import Path
@@ -178,9 +179,23 @@ def documentation(slug):
         # A documentation failure does not invalidate the CSV, but is explicit.
         return {"attachment_list_url":url,"status":"unavailable","error":str(exc)[:300]}
 
+def download_with_retry(spec,path,download=audit.download,sleep=time.sleep):
+    """Retry only transient transport failures; restart from byte zero."""
+    for attempt in range(3):
+        try:
+            return download({"slug":spec[0]},path)
+        except (TimeoutError, ConnectionError, URLError) as exc:
+            if isinstance(exc,HTTPError) and exc.code not in (408,429,500,502,503,504):
+                raise
+            path.unlink(missing_ok=True)
+            if attempt==2:
+                raise
+            print(json.dumps({"download_retry":spec[0],"attempt":attempt+1,"reason":type(exc).__name__}),flush=True)
+            sleep(2**attempt*5)
+
 def process(name,spec,root):
     p=root/(name+".csv")
-    source=audit.download({"slug":spec[0]},p)
+    source=download_with_retry(spec,p)
     with p.open(encoding="utf-8-sig",newline="") as f:
         out=partition(f,spec)
     out["source"]=source
@@ -202,6 +217,18 @@ def self_test():
     assert sum(g.get("status")=="left_only" for g in r["groups"])==1
     assert sum(g.get("status")=="right_only" for g in r["groups"])==1
     assert a["direction_evidence"][("2025","Gas","Afname")]["offtake_unavailable_rows"]==1
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/"retry.csv"
+        attempts=[]
+        def flaky(spec,p):
+            attempts.append(1)
+            assert not p.exists(),"Partial bytes must be removed before retry"
+            p.write_text("partial" if len(attempts)==1 else "complete")
+            if len(attempts)==1:
+                raise TimeoutError("fixture")
+            return {"ok":True}
+        assert download_with_retry(SPECS["street"],path,download=flaky,sleep=lambda _:None)=={"ok":True}
+        assert len(attempts)==2 and path.read_text()=="complete"
     print("Consumption reconciliation regressions passed")
 
 def main():
@@ -213,8 +240,13 @@ def main():
         self_test()
         return
     report={"version":1,"started_at":audit.now(),"licence_url":audit.LICENCE,"datasets":{},"comparisons":{}}
-    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=2) as pool:
-        data=dict(f.result() for f in [pool.submit(process,k,v,Path(tmp)) for k,v in SPECS.items()])
+    with tempfile.TemporaryDirectory() as tmp:
+        # The source stalled on concurrent large CSV exports. Serialize the
+        # requests rather than increasing pressure on the publisher.
+        data={}
+        for k,v in SPECS.items():
+            name,result=process(k,v,Path(tmp))
+            data[name]=result
         for name,d in data.items():
             report["datasets"][name]={"source":d["source"],"rows":d["rows"],"group_count":len(d["groups"]),
                 "documentation":d["documentation"],

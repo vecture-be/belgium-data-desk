@@ -273,3 +273,9 @@ console.log(JSON.stringify({ok:true,semantic_profile:"suppressed/unavailable mar
   assert.deepEqual(legacy.coverage.time,{from:"2000",to:"2026",column:"jaartal_indienstname"});
   assert.equal(legacy.coverage.observed_years,undefined,"bounds are not proof of every year label");
 }
+
+{
+  const csv="ERK Begindatum;Datum vandaag;Amount\n2026-12-07;2026/12/07 04:14:17;12\n";
+  const p=profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
+  assert.equal(buildCard({id:"test:favv-validity"},p).coverage.time,null);
+}

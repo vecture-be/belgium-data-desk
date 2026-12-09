@@ -765,7 +765,10 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal((await query("FAVV operators in Belgium")).favv_municipal_observation.status,"municipality_not_established");
     assert.equal((await query("FAVV operators in Melle")).favv_municipal_observation.status,"municipality_not_established");
     assert.equal((await query("FAVV restaurants in Zottegem")).favv_municipal_observation,undefined);
-    assert.equal((await query("FAVV operators in Zottegem and Gent")).favv_municipal_observation,undefined);
+    assert.equal((await query("FAVV operators in Zottegem and Gent")).favv_municipal_observation.status,"multiple_or_comparison_selection_not_supported");
+    assert.equal((await query("FAVV operators in Zottegem today")).favv_municipal_observation.status,"current_observation_not_supported");
+    for(const wording of ["How many FAVV operators are there in Zottegem?","Hoeveel FAVV-operatoren zijn er in Zottegem?","Combien d’opérateurs AFSCA à Zottegem ?","Wie viele FASFC Betriebe gibt es in Zottegem?"]){const v=await query(wording);assert.equal(v.favv_municipal_observation?.count,589,wording);}
+    assert.equal((await query("FASFC registered establishments in Ghent")).favv_municipal_observation,undefined);
     assert.equal((await query("FAVV operators in Zottegem 2026-12-07")).favv_municipal_observation.count,589);
     const filtered=(await call("search_datasets",{query:"FAVV operators in Zottegem",topic:"energy"})).structuredContent;
     assert.equal(filtered.favv_municipal_observation.status,"source_excluded");assert.deepEqual(filtered.results,[]);
@@ -1525,6 +1528,9 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.doesNotMatch(idsPreview.units,/Postcode/);
   assert.equal(idsPreview.extraction_date_evidence.columns[0].to,"2026-12-07");
   assert.equal(idsPreview.freshness.date_role,"extraction_timestamp");
+  const erk=await validPreview("ERK Begindatum;Datum vandaag;value\n2026-12-07;2026/12/07 04:14:17;12\n");
+  assert.equal(erk.freshness.column,"Datum vandaag");
+  assert.equal(erk.freshness.date_role,"extraction_timestamp");
   const vp=await validPreview(validityCsv);
   assert.equal(vp.freshness.column,"reporting_date");assert.equal(vp.freshness.latest_date_in_rows_read,"2025-02-28");
   assert.equal(vp.rows[1].datefin_1,"2031-06-30","validity dates remain visible as raw values");
