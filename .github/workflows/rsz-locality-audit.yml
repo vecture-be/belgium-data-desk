@@ -1,0 +1,22 @@
+name: RSZ locality reference audit
+on:
+  # Reproducibility audit of the 7 December 2026 edition; publisher URLs
+  # can change, so normal CI does not rely on a historical download.
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 scripts/audit-rsz-locality-reference.py
+
+      - run: python3 scripts/audit-favv-locality-coverage.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: favv-locality-validated-snapshot
+          path: .cache/favv-locality/
+          retention-days: 14
+          if-no-files-found: error
