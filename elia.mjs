@@ -64,7 +64,7 @@ const sumOf=(rows,f)=>rows.reduce((s,r)=>s+(Number.isFinite(r[f])?r[f]:0),0);
 async function ods(client,ds,params,{ttl=LIVE_TTL,records=false}={}){
   const q=new URLSearchParams(Object.entries(params).filter(([,v])=>v!=null&&v!=="").map(([k,v])=>[k,String(v)]));
   const r=await getJson(client,BASE+ds+(records?"/records?":"/exports/json?")+q,{maxBytes:1<<20,ttl});
-  const source_request={dataset:ds,response_received_at_utc:iso(Date.now()),configured_cache_ttl_seconds:ttl};
+  const source_request={dataset:ds,[r.error?"request_completed_at_utc":"response_received_at_utc"]:iso(Date.now()),configured_cache_ttl_seconds:ttl};
   if(r.error)return{error:r.error,source_request};
   const rows=records?r.json?.results:r.json;
   if(!Array.isArray(rows))return{error:"Elia Open Data answered without records"+(r.json?.message?": "+String(r.json.message).slice(0,140):""),source_request};
@@ -109,7 +109,7 @@ async function solarSeries(client,from,to,day){
   let r=await ods(client,ds,{select:"datetime,"+field+",mostrecentforecast,monitoredcapacity",where,order_by:"datetime"},{ttl:live?LIVE_TTL:PAST_TTL});
   // yesterday sits in the history set once the near-real-time window has moved on
   let actualDataset=ds;
-  if(!r.error&&!r.rows.length&&ds==="ods210"){actualDataset="ods209";r=await ods(client,"ods209",{select:"datetime,measured_upscaled as measured,mostrecentforecast,monitoredcapacity",where,order_by:"datetime"},{ttl:PAST_TTL})}
+  if(!r.error&&!r.rows.length&&ds==="ods210"){actualDataset="ods209";r=await ods(client,"ods209",{select:"datetime,measured_upscaled as measured,mostrecentforecast,monitoredcapacity",where,order_by:"datetime"},{ttl:LIVE_TTL});r.source_request={...r.source_request,fallback_from:"ods210",fallback_reason:"primary_source_returned_no_rows"}}
   if(r.error)return r;
   return{dataset:actualDataset,source_request:r.source_request,...reconcilePowerRows(r.rows.map(x=>({t:Date.parse(x.datetime),measured:x[field]??x.measured??null,forecast:x.mostrecentforecast??null,capacity:x.monitoredcapacity??null})),from,to)};
 }
