@@ -1,10 +1,12 @@
 // Explicit, opt-in reproducible evidence build. Only already audited, exact
 // source fingerprints are accepted. No full-file fetch on runtime requests.
 import {createHash} from "node:crypto";
+import {mkdir,writeFile} from "node:fs/promises";
+import path from "node:path";
 import {parseDelimitedText,createDelimitedAccumulator} from "../public/tabular-records-v1.mjs";
 import {AWV_SCHEMA_SHA,inspectAwvReference} from "../public/awv-observation-v1.mjs";
 import {awvReviewedMonthAudit,awvReviewedReferenceAudit,awvReviewedMonths} from "../public/awv-audit-evidence-v1.mjs";
-import {createAwvCalendarAudit} from "../public/awv-calendar-v1.mjs";
+import {createAwvCalendarAudit,AWV_DAILY_FIELDS,awvDailyShard} from "../public/awv-calendar-v1.mjs";
 const root="https://opendata.apps.mow.vlaanderen.be/fietstellingen/";
 async function stream(url,expected,limit,onChunk){
   const r=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(90000),headers:{"user-agent":"Belgium-Data-Desk/3.1 (+https://data.vecture.be)","accept-encoding":"identity"}});
@@ -30,7 +32,11 @@ for(const [role,file] of [["sites","sites.csv"],["directions","richtingen.csv"]]
   }});
   if(parsed.malformedRows||parsed.rowCount!==expected.records)throw Error("reference count mismatch");
 }
-const selectedMonths=process.argv.slice(2).length?process.argv.slice(2):awvReviewedMonths();
+// Optional output directory for reproducible publication, rather than copying logs.
+const cli=process.argv.slice(2),outputFlag=cli.find(x=>x.startsWith("--output-dir=")),outputDir=outputFlag?.slice("--output-dir=".length);
+if(outputFlag&&!outputDir)throw Error("output directory must be nonempty");
+const requested=cli.filter(x=>x!==outputFlag),selectedMonths=requested.length?requested:awvReviewedMonths();
+if(outputDir)await mkdir(outputDir,{recursive:true});
 if(selectedMonths.some(m=>!awvReviewedMonths().includes(m)))throw Error("Only independently audited analytical months are supported");
 for(const month of selectedMonths){
   const expected=awvReviewedMonthAudit(month),audit=createAwvCalendarAudit(month,sites,{includeDaily:true});
@@ -41,6 +47,15 @@ for(const month of selectedMonths){
   if(parsed.malformedRows||parsed.rowCount!==expected.records||result.rejected_records||result.other_count_type_records||result.rows.reduce((n,r)=>n+r[2],0)!==parsed.rowCount)throw Error("record reconciliation failed for "+month);
   const selectedSites=[...new Set(result.rows.map(r=>r[0]))].sort().map(id=>sites.get(id));
   const meta={version:1,reviewed_on:expected.reviewed_on,month,source:expected.source,source_sha256:expected.sha256,site_reference_sha256:expected.reference_join.site_reference_sha256,direction_reference_sha256:expected.reference_join.direction_reference_sha256,schema_sha256:AWV_SCHEMA_SHA,source_records:expected.records,fields:result.fields};
+  if(outputDir){
+    const rows=result.rows.map(row=>({row,direction_name:directions.get(JSON.stringify(row.slice(0,2)))||null}));
+    const {version,reviewed_on,source_sha256,site_reference_sha256,direction_reference_sha256,schema_sha256}=meta;
+    await writeFile(path.join(outputDir,"awv-calendar-"+month+".json"),JSON.stringify({...meta,sites:selectedSites,rows})+"\n");
+    for(let shard=0;shard<4;shard++){
+      const streams=result.daily.filter(s=>awvDailyShard(s.site_id)===shard);
+      await writeFile(path.join(outputDir,"awv-daily-"+month+"-"+shard+".json"),JSON.stringify({version,reviewed_on,month,shard,source_sha256,site_reference_sha256,direction_reference_sha256,schema_sha256,fields:AWV_DAILY_FIELDS,streams})+"\n");
+    }
+  }
   // Separate short machine-readable log records, so the exact generated
   // evidence can be committed without copying numbers by hand.
   console.log("AWV_CAL_META "+JSON.stringify(meta));
