@@ -886,5 +886,56 @@
     "q": "Luftqualität",
     "expect": "luchtkwaliteit|air quality|lucht",
     "best": "IRCEL|CELINE|measur|meetnet|meting|ozon|PM10|PM2|fijn stof"
+  },
+  {
+    "q": "solar power",
+    "expect": "Photovoltaic power production estimation and forecast on Belgian grid",
+    "required_top1": "Photovoltaic power production estimation and forecast on Belgian grid \\(Near real-time\\)\\s*\\|\\s*Elia$",
+    "required_id": "harvest:elia:ods210"
+  },
+  {
+    "q": "production photovoltaïque Belgique",
+    "expect": "Photovoltaic power production estimation and forecast on Belgian grid",
+    "required_top1": "Photovoltaic power production estimation and forecast on Belgian grid \\(Near real-time\\)\\s*\\|\\s*Elia$",
+    "required_id": "harvest:elia:ods210"
+  },
+  {
+    "q": "zonneproductie elektriciteit",
+    "expect": "Photovoltaic power production estimation and forecast on Belgian grid",
+    "required_top1": "Photovoltaic power production estimation and forecast on Belgian grid \\(Near real-time\\)\\s*\\|\\s*Elia$",
+    "required_id": "harvest:elia:ods210"
+  },
+  {
+    "q": "Belgian electricity consumption",
+    "expect": "total load on the Belgian grid",
+    "required_top1": "total load on the Belgian grid",
+    "required_id": "curated:elia-ods001"
+  },
+  {
+    "q": "Belgisch elektriciteitsverbruik",
+    "expect": "total load on the Belgian grid",
+    "required_top1": "total load on the Belgian grid",
+    "required_id": "curated:elia-ods001"
+  },
+  {
+    "q": "consommation électrique Belgique",
+    "expect": "total load on the Belgian grid",
+    "required_top1": "total load on the Belgian grid",
+    "required_id": "curated:elia-ods001"
+  },
+  {
+    "q": "Elia imbalance prices",
+    "expect": "imbalance price",
+    "required_top1": "^Imbalance prices? per (?:minute|quarter.hour)\\b.*\\|\\s*Elia$"
+  },
+  {
+    "q": "onbalansprijs elektriciteit",
+    "expect": "imbalance price",
+    "required_top1": "^Imbalance prices? per (?:minute|quarter.hour)\\b.*\\|\\s*Elia$"
+  },
+  {
+    "q": "prix de déséquilibre Elia",
+    "expect": "imbalance price",
+    "required_top1": "^Imbalance prices? per (?:minute|quarter.hour)\\b.*\\|\\s*Elia$"
   }
 ]
