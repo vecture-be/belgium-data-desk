@@ -19,7 +19,8 @@ import { createPublisherNamer, publisherReference } from "./dataset-publisher-v1
 import { summarizeChecks, trustChecks } from "./dataset-trust-v1.mjs";
 import { LICENSE_FAMILY_NOTE, normalizeLicense } from "./dataset-licence-v1.mjs";
 import { authoritiesFor } from "./dataset-authority-v1.mjs";
-import { fillCardSlots } from "./dataset-card-panel-v3.mjs";
+import { fillCardSlots, renderReviewedSource } from "./dataset-card-panel-v3.mjs";
+import { lifecycleRank, lifecycleSearchIntent } from "./dataset-lifecycle-v1.mjs";
 import { SCOPES, TOPIC_LABELS, inScope, scopeCounts, topicOf } from "./dataset-taxonomy-v1.mjs";
 import { isLdesEndpoint, isLdesDistribution, ldesCapability } from "./dataset-ldes-v1.mjs";
 
@@ -321,7 +322,7 @@ const hayCache=new WeakMap();
 function expandedSearchText(a){let h=hayCache.get(a);if(h===undefined){h=expandSearchHay(searchText(a));hayCache.set(a,h)}return h}
 function matchesBase(a){
   const terms=queryTerms(state.q);
-  return(!state.pinnedOnly||state.stack.has(a.id))&&(!state.nationalOnly||isNationalIndexed(a))&&(!terms.length||terms.every(t=>expandedSearchText(a).includes(t))||(a.depth==="modelled"&&authorityIdsFor(state.q).has("curated:"+a.id)))&&(!state.depth||a.depth===state.depth)&&(!state.source||publisherFilterKey(a)===state.source)&&(!state.kind||a.kind===state.kind)&&(!state.format||normalizedFormats(a).includes(state.format))&&(!state.delivery||matchesDelivery(a,state.delivery))&&(!state.topic||a.topic===state.topic)&&(!state.licence||licenceGroup(a)===state.licence);
+  return(!state.pinnedOnly||state.stack.has(a.id))&&(!state.nationalOnly||isNationalIndexed(a))&&(!terms.length||terms.every(t=>expandedSearchText(a).includes(t))||authorityIdsFor(state.q).has(a.depth==="modelled"?"curated:"+a.id:a.id))&&(!state.depth||a.depth===state.depth)&&(!state.source||publisherFilterKey(a)===state.source)&&(!state.kind||a.kind===state.kind)&&(!state.format||normalizedFormats(a).includes(state.format))&&(!state.delivery||matchesDelivery(a,state.delivery))&&(!state.topic||a.topic===state.topic)&&(!state.licence||licenceGroup(a)===state.licence);
 }
 function matches(a){return matchesBase(a)&&(!state.analysis||analysisReadiness(a).kind===state.analysis)}
 // Relevance depends only on the asset and the query; cache per asset object and reset when the query changes.
@@ -338,7 +339,8 @@ function computeRelevance(a){
   if(!q)return datasetEvidence(a).score*10+(depthRank[a.depth]||0);
   let score=(depthRank[a.depth]||0)*4;
   // the official reference source for a common need (population, enterprise register, air quality…) first, as in the MCP search
-  if(a.depth==="modelled"&&authorityIdsFor(state.q).has("curated:"+a.id))score+=400;
+  if(authorityIdsFor(state.q).has(a.depth==="modelled"?"curated:"+a.id:a.id))score+=400;
+  if(title!==q&&id!==q)score-=100*lifecycleRank(a.id,a.officialUrl||a.evidence?.[0],lifecycleSearchIntent(state.q));
   if(id===q)score+=120;if(title===q)score+=100;if(title.startsWith(q))score+=35;if(id.startsWith(q))score+=30;
   const titleHay=expandedTitle(a);
   for(const t of terms){if(title.includes(t))score+=14;else if(titleHay.includes(t))score+=8;   // the word's translation is in the title ("bevolking" -> population)
@@ -781,7 +783,7 @@ function renderAboutData(a){
       cell("period","Period",period?esc(period):"not stated","")+
       cell("area","Area",esc(b.geography),"")+
       cell("keys","Joins on",ids.length?esc(ids.slice(0,4).map(x=>x.label).join(", ")):"no shared code found","")+
-    '</dl><ul class="trust-checks">'+rows+'</ul><div data-card-slot="'+esc(a.id)+'"></div></section>';
+    '</dl><ul class="trust-checks">'+rows+'</ul>'+renderReviewedSource(a.id,a.officialUrl||a.evidence?.[0])+'<div data-card-slot="'+esc(a.id)+'"></div></section>';
 }
 const plainDash=v=>String(v??"").replace(/\s+[,–]\s+/g,". ").replace(/,/g,", ");
 function renderTrustPanel(a){
