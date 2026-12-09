@@ -1,0 +1,79 @@
+// Publisher-reviewed dataset lifecycle evidence. Dataset identity, not keyword
+// matching: do not infer lifecycle or observation semantics for other publishers.
+const solarSource="https://opendata.elia.be/explore/dataset/ods087/";
+const priceSource="https://opendata.elia.be/pages/new-imbalance-price-design/";
+export const ELIA_SOLAR_CURRENT="harvest:elia:ods210";
+const records={
+  ods087:{status:"discontinued",effective_date:"2026-10-26",successor:ELIA_SOLAR_CURRENT,source:solarSource,note:"The replacement adds grid connection type and changes regional dimensions; do not assume schema equivalence."},
+  ods032:{status:"historical_archive",effective_date:"2026-10-26",successor:"harvest:elia:ods209",source:"https://opendata.elia.be/explore/dataset/ods032/",note:"Retained historical series before the migration; verify boundary timestamps and dimensions before joining."},
+  ods209:{status:"current_historical_series",effective_date:"2026-10-26",predecessor:"harvest:elia:ods032",source:"https://opendata.elia.be/explore/dataset/ods209/"},
+  ods210:{status:"current_near_real_time_series",effective_date:"2026-10-26",predecessor:"harvest:elia:ods087",source:solarSource},
+  ods211:{status:"simulated",source:priceSource,note:"Consultation simulation, not observed or settlement imbalance prices."},
+  ods212:{status:"simulated",source:priceSource,note:"Consultation simulation, not observed or settlement imbalance prices."},
+};
+function eliaSourceId(id,landingPage){
+  const key=/^(?:curated:elia-|harvest:elia:)(ods\d+)$/i.exec(String(id??""))?.[1] ??
+    /^national:https:\/\/opendata\.elia\.be\/explore\/dataset\/(ods\d+)\/?$/i.exec(String(id??""))?.[1] ??
+    /^https:\/\/opendata\.elia\.be\/explore\/dataset\/(ods\d+)(?:\/|$)/i.exec(String(landingPage??""))?.[1];
+  return key?.toLowerCase()??null;
+}
+export function datasetLifecycle(id,landingPage){
+  const key=eliaSourceId(id,landingPage);
+  return key&&Object.hasOwn(records,key)?{...records[key]}:null;
+}
+const fold=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+export function lifecycleSearchIntent(query){
+  const q=fold(query);
+  return {simulation:/\b(?:simulat\w*|simul\w*|consultation|consultatie|scenario\w*|counterfactual|gesimuleerd\w*)\b/.test(q),
+    historical:/\b(?:histor\w*|archiv\w*|archief\w*|deprecated|discontinued|stopgezet|legacy|superseded|ancien\w*|vroeger|(?:19|20)\d{2})\b/.test(q)};
+}
+// Within equally covered search concepts, prefer real/current data. Exact
+// named records remain retrievable and explicit simulation/archive requests
+// are not demoted. This is a ranking signal, not a coverage claim.
+export function lifecycleRank(id,landingPage,intent){
+  const status=datasetLifecycle(id,landingPage)?.status;
+  if(status==="simulated"&&!intent.simulation)return 1;
+  if((status==="discontinued"||status==="historical_archive")&&!intent.historical)return 1;
+  return 0;
+}
+
+// Reviewed mixed observation/forecast schema. A date column alone never
+// establishes an observation. Scope this evidence to the exact source and
+// fields inspected, rather than guessing from a generic column called date.
+const mixedSolar={
+  ods209:{measurement:"measured_upscaled"},
+  ods210:{measurement:"measured"},
+};
+export function datasetTemporalSemantics(id,landingPage){
+  const key=eliaSourceId(id,landingPage);
+  if(!Object.hasOwn(mixedSolar,key??""))return null;
+  return {time_column:"datetime",time_role:"observation_or_forecast_valid_time",
+    measurement_column:mixedSolar[key].measurement,
+    forecast_columns:["mostrecentforecast","dayahead11hforecast","dayaheadforecast","dayplustenforecast"],
+    unit:"MW",source:"https://opendata.elia.be/explore/dataset/"+key+"/",
+    note:"Timestamp bounds can include future forecast validity labels. They do not establish the latest measured value, forecast issue time or complete observation coverage."};
+}
+const numericValue=v=>String(v??"").trim()!==""&&Number.isFinite(Number(v));
+export function observeSeriesTime(state,semantics,headers,values,day){
+  if(!day||!semantics)return;
+  const ix=state.indices??(state.indices={measurement:headers.indexOf(semantics.measurement_column),forecasts:semantics.forecast_columns.map(h=>headers.indexOf(h)).filter(i=>i>=0)});
+  const max=(old)=>!old||day>old?day:old;
+  state.latest_valid_time_date=max(state.latest_valid_time_date);
+  if(ix.measurement>=0&&numericValue(values[ix.measurement])){
+    state.measured_rows=(state.measured_rows||0)+1;
+    state.latest_measured_date=max(state.latest_measured_date);
+  }
+  if(ix.forecasts.some(i=>numericValue(values[i]))){
+    state.forecast_rows=(state.forecast_rows||0)+1;
+    state.latest_forecast_valid_date=max(state.latest_forecast_valid_date);
+  }
+}
+export function seriesTimeEvidence(state,semantics,{wholeFile=false,rowsRead=0}={}){
+  if(!semantics||!state.latest_valid_time_date)return null;
+  return {time_column:semantics.time_column,measurement_column:semantics.measurement_column,
+    scope:wholeFile?"whole_file":"bounded_preview",rows_read:rowsRead,
+    latest_valid_time_date:state.latest_valid_time_date,
+    latest_measured_date:state.latest_measured_date??null,measured_rows:state.measured_rows||0,
+    latest_forecast_valid_date:state.latest_forecast_valid_date??null,forecast_rows:state.forecast_rows||0,
+    note:"Rows count available numeric values, including zero, across the source dimensions; rows may contain both measurements and forecasts. No national total, distinct-interval coverage or forecast issue time is established."};
+}

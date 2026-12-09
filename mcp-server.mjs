@@ -4,6 +4,7 @@
 
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
+import { datasetLifecycle, lifecycleSearchIntent, lifecycleRank, datasetTemporalSemantics, observeSeriesTime, seriesTimeEvidence } from "./public/dataset-lifecycle-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn, isReportingYearColumn, temporalColumnRole } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
@@ -235,7 +236,7 @@ const isOpen=doc=>!doc.lc&&(doc.lf==="open"||doc.lf==="open-sharealike");
 const NOT_DECLARED="not declared by the publisher";
 const structuredHint=id=>id===VAT_ID?{name:"vat_enterprise_statistics",why:"Reviewed annual 2025 VAT counts and movements by head-office region and NACE-BEL 2025 section only. Not municipal, employer-class, legal-form, historical or NACE 2008 statistics."}:id===BANKRUPTCY_ID?{name:"bankruptcy_statistics",why:"Reviewed monthly bankruptcy and worker-loss counts (not rates) are directly queryable by REFNIS geography and NACE section; use get_dataset for source coverage and revision evidence."}:STRUCTURED_IDS.includes(id)?{name:"query_structured_dataset",why:"Reviewed historical transaction counts are directly queryable by explicit XLSX/ZIP edition. Use get_dataset for observed coverage and source comparison."}:null;
 const COVERAGE_BASIS={start_only:"Publisher start boundary only; end unknown, not evidence of later observations.",end_only:"Publisher end boundary only; start unknown, not evidence of earlier observations.",ongoing_description:"Explicit ongoing series in the reviewed description; year bounds are not proof that each year has published observations."};
-const summary=(d,year=null)=>({id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,...(d.qw?{data_quality_warning:d.qw}:{}),
+const summary=(d,year=null)=>({id:d.id,title:d.t,publisher:d.p,...(datasetLifecycle(d.id,d.w)?{dataset_lifecycle:datasetLifecycle(d.id,d.w)}:{}),...(datasetTemporalSemantics(d.id,d.w)?{time_coverage_role:"observation_or_forecast_valid_time",time_coverage_note:"Indexed date bounds may include forecasts, not just measured observations."}:{}),kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,...(d.qw?{data_quality_warning:d.qw}:{}),
   ...(d.ld?{latest_data:d.ld}:{}),...(d.et?{event_date_bounds:{...d.et,note:"Commissioning dates in the observed register, not historical stock coverage."}}:{}),...(d.tr?{temporal_role:d.tr,temporal_role_note:"Snapshot reference dates are not continuous reporting periods."}:{}),...(d.dg?{disagreements:d.dg,disagreements_note:"Data checks to review: "+d.dg+(d.dg>1?" points":" point")+"; get_dataset lists them."}:{}),
   ...(d.y?{covers_years:d.y,...(d.ym?{covers_years_from:"read from the file"}:{}),...(d.yb?{coverage_basis:d.yb,coverage_note:COVERAGE_BASIS[d.yb]}:{})}:{}),...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Reporting-year bounds from a whole-file profile; not a guarantee of observations for every intervening year."}:{}),...(d.fyv?{observed_year_labels:d.fyv,observed_year_note:"Labels in the selected whole-file reporting column, not proof of complete observations."}:{}),...(year?{requested_year_evidence:yearCoverageEvidence(d,year)}:{}),...(d.oy?{reviewed_distribution_years:d.oy,reviewed_coverage_note:"Observed year bounds per reviewed edition; not a guarantee of every category, area or period. The publisher-declared period is retained separately."}:{}),...(d.lg?{languages:d.lg}:{}),...(d.ar?{access_rights:d.ar}:{}),
   ...(structuredHint(d.id)?{structured_query:structuredHint(d.id)}:{}),hand_reviewed:!!d.c,landing_page:d.w||null,snippet:d.s||""});
@@ -695,8 +696,10 @@ export async function searchDatasets(reader,args){
   // Coverage is a primary ranking criterion, not merely a score bonus.
   // A strong title hit or rare word cannot outrank a complete lexical match
   // by omitting another requested concept. Reviewed pins remain a separate tier.
+  const lifecycleIntent=lifecycleSearchIntent(rawQuery);
   scored.sort((x,y)=>Number(y.exactTitle)-Number(x.exactTitle)||
-    (y.partial?.length??tokens.length)-(x.partial?.length??tokens.length)||(vmmReport?(y.d.y?.[1]||0)-(x.d.y?.[1]||0):0)||y.score-x.score);
+    (y.partial?.length??tokens.length)-(x.partial?.length??tokens.length)||
+    lifecycleRank(x.d.id,x.d.w,lifecycleIntent)-lifecycleRank(y.d.id,y.d.w,lifecycleIntent)||(vmmReport?(y.d.y?.[1]||0)-(x.d.y?.[1]||0):0)||y.score-x.score);
   // A complete, normalized title is stronger evidence of the user's target than
   // a broad authority rule. Avoid substituting a generic source for a named
   // dataset (e.g. "Child poverty (i02)" must not become childcare capacity).
@@ -967,6 +970,8 @@ export async function getDataset(reader,args){
   const profile=card?.validation?.status==="historical_unvalidated"?{profiled_at:card.profiled_at,validation:card.validation,historical_reported_rows:card.file.historical_rows,historical_reported_whole_file:card.file.historical_rows_exact}:card?.file?{validation:card.validation,rows:card.file.rows,rows_exact:!!card.file.rows_exact,...(card.file.rows_exact?{}:{rows_note:"Rows in the first "+Math.round((card.file.bytes_read||0)/1024)+" KiB read by the weekly check; the whole file has more."}),
     ...(measuredPeriod?{period:{from:measuredPeriod.from,to:measuredPeriod.to,column:measuredPeriod.column}}:{}),profiled_at:card.profiled_at}:null;
   return{id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,hand_reviewed:!!d.c,
+    ...(datasetLifecycle(d.id,source)?{dataset_lifecycle:datasetLifecycle(d.id,source)}:{}),
+    ...(datasetTemporalSemantics(d.id,source)?{series_time_semantics:datasetTemporalSemantics(d.id,source)}:{}),
     licence:{label:d.l||NOT_DECLARED,family:d.lf||"unknown",...(x.lcf?{conflict:"Copies of this dataset in other catalogues state different licences: "+x.lcf.join("; ")+"."}:{}),...(x.lt?{terms_text:x.lt}:{}),...(d.ls?{suggestion:{...d.ls,note:"Publisher-wide pattern only; verify this dataset’s actual terms before reuse."}}:{}),...(x.lsrc?{source:/^publisher:/.test(x.lsrc)?"The licence "+x.lsrc.slice(10)+" states on "+(x.lshare||90)+" % of its catalogue records; this hand-reviewed record has none of its own.":"The publisher's licence, from the harvested record "+x.lsrc+" of the same dataset."}:{}),...(!d.l&&source?{check:source}:{})},
     updated:d.u||null,...cycle,
     ...(gaps.length?{not_declared_by_publisher:{fields:gaps,source_page:source,note:"These are gaps in the publisher's own catalogue record, not faults in this tool. The source page may give them."}}:{}),
@@ -1050,11 +1055,13 @@ export async function previewDataset(reader,args,previewFile){
   // freshness evidence. The two have different rules for future values.
   const latest=new Map(),latestMonth=new Map(),latestYear=new Map(),validityColumns=new Map(),today=new Date().toISOString().slice(0,10);
   const freshnessDates=new Map(),extractionDates=new Map(),eventDates=new Map();
+  const seriesSemantics=datasetTemporalSemantics(d.id,x.url);let seriesState={};
   const maxLabel=(map,h,v)=>{if(!map.has(h)||map.get(h)<v)map.set(h,v)};
   const onRow=(values,headers)=>{
     // A date-only placeholder in a multi-column table is not an observation.
     // Keep a single-column calendar/list valid, as in the streamed profile.
     if(headers.length>1&&values.filter(v=>String(v??"").trim()).length<2)return;
+    if(seriesSemantics){const ix=seriesState.timeIndex??(seriesState.timeIndex=headers.indexOf(seriesSemantics.time_column));if(ix>=0)observeSeriesTime(seriesState,seriesSemantics,headers,values,calendarDay(values[ix]));}
     for(let i=0;i<values.length&&i<headers.length;i++){
     const h=headers[i];if(!validityColumns.has(h))validityColumns.set(h,isValidityDateColumn(h));if(validityColumns.get(h))continue;const v=String(values[i]??"").trim();
     if(temporalColumnRole(h)==="commissioning_event"){
@@ -1093,7 +1100,7 @@ export async function previewDataset(reader,args,previewFile){
       text=new TextDecoder(encoding).decode(bytes.subarray(skip));truncated=got.truncated;
       if(/^\s*</.test(text)||/html/i.test(got.contentType||""))return{...base,file:{format:file.f,url:file.u},error:"The publisher answered with a web page instead of a CSV file; check the landing page."};
       delimiter=detectDelimiter(text,{url:file.u,format:file.f});
-      latest.clear();latestMonth.clear();latestYear.clear();freshnessDates.clear();validityColumns.clear();extractionDates.clear();
+      latest.clear();latestMonth.clear();latestYear.clear();freshnessDates.clear();validityColumns.clear();extractionDates.clear();eventDates.clear();seriesState={};
       parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow,complete:!truncated});
     }
   }
@@ -1118,11 +1125,17 @@ export async function previewDataset(reader,args,previewFile){
   // is evidence of disagreement with the cached card, not a byte/content hash.
   // An equal row count and reporting period do not prove the file is unchanged.
   const cardComparison=comparePreviewCard(card,file,parsed.rowCount,truncated,latest,latestMonth,latestYear);
+  if(seriesSemantics&&cardComparison){
+    for(const diff of cardComparison.differences)if(diff.column===seriesSemantics.time_column&&diff.field.startsWith("latest_reporting_"))diff.field=diff.field.replace("latest_reporting_","latest_valid_time_");
+    cardComparison.note+=" For this mixed series, timestamp bounds may include forecast validity dates; they are not observed-production coverage.";
+  }
+  const seriesTime=seriesTimeEvidence(seriesState,seriesSemantics,{wholeFile:!truncated,rowsRead:parsed.rowCount});
   // Measures only: identifiers, codes, years and flags have no unit.
   const numeric=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).filter((h,i)=>/^(integer|number)$/.test(parsed.types[i]||"")&&!identifierKind(h)&&!isExtractionDateColumn(h)&&!/(^|[_\s-])(id|code|nis|refnis|ins|postcode|zip|jaar|year|annee|indicator|flag|nr|nummer|number)([_\s-]|$)/i.test(String(h).trim()));
   const unitColumns=parsed.headers.filter(h=>/^(unit|units|unit of measure|unit of measurement|unite|unites|unite de mesure|eenheid|eenheden|meeteenheid|masseinheit|uom)$/.test(String(h).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[_-]+/g," ").trim()));
   const out={...base,file:{format:file.f,url:file.u,size_bytes:got.totalBytes||file.s||null},delimiter:DELIMITER_NAMES[delimiter]||delimiter,encoding,
-    ...(commaDecimals?{decimal_separator:"comma"}:{}),...(freshness?{freshness}:{}),
+    ...(commaDecimals?{decimal_separator:"comma"}:{}),...(freshness&&!seriesSemantics?{freshness}:{}),
+    ...(seriesSemantics?{series_time_semantics:seriesSemantics}:{}),...(seriesTime?{series_time_evidence:seriesTime}:{}),
     ...(cardComparison?{card_comparison:cardComparison}:{}),
     ...(eventDates.size?{event_date_evidence:{columns:[...eventDates.values()].slice(0,3),rows_read:parsed.rowCount,scope:truncated?"bounded_preview":"whole_file",note:"Commissioning dates of registered assets; not historical stock or refresh evidence."}}:{}),
     ...(extractionDates.size?{extraction_date_evidence:{columns:[...extractionDates.values()].slice(0,3),rows_read:parsed.rowCount,scope:truncated?"bounded_preview":"whole_file",note:"Extraction dates describe when records were exported, not the observation period or proof of a content change."}}:{}),

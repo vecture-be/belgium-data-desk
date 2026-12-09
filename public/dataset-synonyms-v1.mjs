@@ -133,6 +133,7 @@ const REVIEWED_CONCEPTS=[
  // A named operator is publisher evidence, never a generic energy synonym.
  {term:"fluvius",key:"~publisherfluvius",aliases:["fluvius"],publishers:["fluvius","dataroom fluvius","fluvius system operator"],publisherOnly:true},
  {term:"elia",key:"~publisherelia",aliases:["elia"],publishers:["elia","elia transmission belgium"],publisherOnly:true},
+ {term:"onbalansprijs",key:"~imbalanceprice",aliases:["onbalansprijs","onbalansprijzen","imbalance price","imbalance prices","prix de desequilibre","prix du desequilibre","tarif de desequilibre","tarifs de desequilibre","ausgleichsenergiepreis","ausgleichsenergiepreise"]},
  {term:"capaciteitswijzer",key:"~fluviuscapacitymap",aliases:["capaciteitswijzer","fluvius capacity map","fluvius hosting capacity map","carte de capacite fluvius","fluvius kapazitatskarte"]},
  {term:"laadpunten",key:"~evchargingpoints",aliases:["laadpunten","laadpunt","laadpalen","laadpaal","oplaadpunten","oplaadpunt","ev charging points","ev charging stations","charging points","charging stations","bornes de recharge","points de recharge","ladepunkte","ladestationen"]},
  // Qualified distribution-operator questions must not equate measured energy use with production, network assets or capacity.
