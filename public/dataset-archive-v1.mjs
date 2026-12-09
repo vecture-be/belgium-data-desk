@@ -1,3 +1,4 @@
+import { awvReviewedMonths } from "./awv-audit-evidence-v1.mjs";
 import { awvSchema } from "./awv-observation-v1.mjs";
 import snapshot from "./dataset-archive-snapshot-v1.mjs";
 // Dated publisher directory evidence, not proof of data contents.
@@ -34,7 +35,7 @@ export function archiveEvidence(id){
   return {source:r.source,reviewed_on:r.reviewed_on,listing_status:r.status,...(r.last_attempt?{last_refresh_attempt:r.last_attempt}:{}),...(r.listing_sha256?{listing_sha256:r.listing_sha256}:{}),partition_unit:"calendar_month",listed_partitions:r.months.length,
     listed_from:first,listed_through:last,listing_contiguous:r.months.every((m,i)=>!i||monthNumber(m)===monthNumber(r.months[i-1])+1),
     latest_listed:archivePartition(id,last),latest_ended_calendar_month:closed?archivePartition(id,closed):null,
-    reference_tables:r.references.map(v=>({...v})),documentation:r.documentation,schema_evidence:awvSchema("observations"),
+    reference_tables:r.references.map(v=>({...v})),documentation:r.documentation,schema_evidence:awvSchema("observations"),whole_file_audited_months:awvReviewedMonths(),
     observation_completeness:"not_verified",
     note:"Listing evidence only, not a series row count or observation period. Reference tables are not observations. Refreshed during deployments; a failed refresh retains the last valid dated listing. File size and creation date, when present, are publisher directory labels, not observation dates."};
 }
