@@ -641,6 +641,57 @@ for(const q of ["photovoltaic production municipality","municipal photovoltaic r
 const mcpCall=(e,opts)=>async(name,args)=>(await (await handleMcp(new Request("https://desk.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}),e,opts)).json()).result;
 const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.url).pathname);return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("nf",{status:404})}}});
 
+// AWV partition listing and lifecycle evidence are shared between the
+// catalogue, MCP discovery, research fetch and the web inspector.
+{
+  const {archiveEvidence,archivePartition,archiveMonthIntent,AWV_ARCHIVE_ID}=await import("../public/dataset-archive-v1.mjs");
+  const {datasetLifecycle,lifecycleRank,lifecycleSearchIntent}=await import("../public/dataset-lifecycle-v1.mjs");
+  const archive=archiveEvidence(AWV_ARCHIVE_ID);
+  assert.equal(archive.listed_partitions,89);
+  assert.equal(archive.listed_from,"2019-08");assert.equal(archive.listed_through,"2026-12");
+  assert.equal(archive.latest_ended_calendar_month.month,"2026-11");
+  assert.equal(archive.latest_listed.calendar_status,"month_in_progress_at_review");
+  assert.equal(archive.latest_ended_calendar_month.observation_completeness,"not_verified");
+  assert.equal(archivePartition(AWV_ARCHIVE_ID,"2026-13"),null);
+  const missing=archivePartition(AWV_ARCHIVE_ID,"2027-01");assert.equal(missing.status,"not_listed_at_review");assert.equal(missing.url,undefined);
+  assert.equal(archiveMonthIntent("fietstellingen Zottegem 2026-11"),null);
+  assert.equal(archiveMonthIntent("bicycle counts 2026-11"),null);
+  assert.equal(archiveMonthIntent("AWV bicycle counts 2026-11").month,"2026-11");
+  const current="national:bf074674-ee4c-46aa-b018-dbea38ec6084",historic="national:7a744336-c0e9-4f81-ac61-e2a66a5a5739";
+  assert.equal(datasetLifecycle(historic).status,"historical_archive");
+  assert.equal(datasetLifecycle(current).status,"current_derived_layer");
+  assert.equal(lifecycleRank(historic,null,lifecycleSearchIntent("actuele snelheidslimieten")),1);
+  assert.equal(lifecycleRank(current,null,lifecycleSearchIntent("actuele snelheidslimieten")),0);
+  assert.equal(lifecycleRank(historic,null,lifecycleSearchIntent("historische snelheidslimieten")),0);
+  const items=(await loadCuratedItems()).filter(r=>r.id===AWV_ARCHIVE_ID||r.id==="curated:awv-vdv");
+  assert.equal(items.length,2);
+  assert.ok(items.find(r=>r.id===AWV_ARCHIVE_ID).distributions.every(d=>!/(?:sites|richtingen)\.csv$/.test(d.url)));
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-awv-archive-")),b=buildIndex(items);
+  writeIndex(path.join(dir,"mcp"),b,{records:items.length,ranges:b.ranges});
+  const call=mcpCall(dirEnv(dir));
+  const result=(await call("search_datasets",{query:"Fietstellingen AWV 2026-11"})).structuredContent;
+  assert.equal(result.match_status,"reviewed_partition_listing");
+  assert.match(result.archive_selection.url,/data-2026-11\.csv$/);
+  assert.equal(result.results[0].catalogue_not_observation_evidence,true);
+  const absent=(await call("search_datasets",{query:"AWV fietstellingen 2027-01"})).structuredContent;
+  assert.equal(absent.match_status,"no_results");assert.equal(absent.archive_selection.url,undefined);
+  const g=(await call("get_dataset",{id:AWV_ARCHIVE_ID})).structuredContent;
+  assert.equal(g.preview_available,false);assert.equal(g.data_profile,undefined);assert.equal(g.period,undefined);assert.equal(g.analysis.duckdb,undefined);
+  assert.equal(g.archive_evidence.listed_partitions,89);
+  assert.match(researchDocument(g).text,/Publisher directory listing \(not observed data coverage\)/);
+  const portal=(await call("get_dataset",{id:"curated:awv-vdv"})).structuredContent;
+  assert.equal(portal.preview_available,false);assert.equal(portal.files[0].access_kind,"restricted_access");
+  assert.match(portal.files[0].access_conditions,/digital key/);
+  const html=(await import("../public/dataset-card-panel-v3.mjs")).renderReviewedSource(AWV_ARCHIVE_ID);
+  assert.match(html,/data-2026-11\.csv/);assert.match(html,/completeness not verified/);
+  fs.rmSync(dir,{recursive:true,force:true});
+  // Shared service roots do not identify a dataset for licence inheritance.
+  const source="https://publisher.example/geo/wfs";
+  const cur={id:"curated:a",curated:true,provider:"Publisher Example",license:"",officialUrl:"https://publisher.example/dataset/a",distributions:[{url:source}]};
+  const other={id:"national:b",provider:"Publisher Example",license:"CC BY",licenseFamily:"open",officialUrl:"https://publisher.example/dataset/b",distributions:[{url:source}]};
+  assert.equal(inheritCuratedLicences([cur,other])[0].license,"");
+}
+
 // Publisher-confirmed lifecycle and cross-language search regressions.
 {
   const {datasetLifecycle,lifecycleRank,lifecycleSearchIntent,datasetTemporalSemantics,observeSeriesTime,seriesTimeEvidence,reviewedObservationCoverage,historicalSolarYear}=await import("../public/dataset-lifecycle-v1.mjs");
@@ -962,6 +1013,30 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(Object.values(municipal.municipalities).reduce((n,v)=>n+(v[3]||0),0),municipal.coverage.smiley_entity_resolution.unique_candidate_municipality);
     assert.equal(Object.values(municipal.municipalities).reduce((n,v)=>n+(v[4]||0),0),municipal.coverage.smiley_operator_geo_overlap.same_candidate_municipality);
     fs.rmSync(dir,{recursive:true,force:true});
+  }
+  // AWV publisher identity and transportation measures must not be inferred
+  // from generic road, traffic, work or safety token overlap.
+  {
+    const records=[
+      {id:"national:awv-miv",title:"Meten-in-Vlaanderen: minuutwaarden verkeersmetingen",provider:"Agentschap Wegen en Verkeer",dataKind:"dataset",topic:"transport"},
+      {id:"national:awv-work",title:"DATEX2 feed",description:"Actuele wegenwerken en incidenten",provider:"Agentschap Wegen en Verkeer",dataKind:"dataset",topic:"transport"},
+      {id:"national:other",title:"Road traffic accidents",provider:"Statbel",dataKind:"dataset",topic:"transport"},
+      {id:"national:energy",title:"Energy consumption by street",provider:"Fluvius",dataKind:"dataset",topic:"energy"}
+    ];
+    const sdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-awv-")),b=buildIndex(records);
+    writeIndex(path.join(sdir,"mcp"),b,{records:records.length,ranges:b.ranges});
+    const call=mcpCall(dirEnv(sdir));
+    const query=async(q)=>(await call("search_datasets",{query:q,scope:"all",limit:10})).structuredContent;
+    for(const q of ["AWV","Agentschap Wegen en Verkeer","Flemish roads agency"]){
+      const r=await query(q);assert.ok(r.results.length,q);assert.ok(r.results.every(x=>x.publisher==="Agentschap Wegen en Verkeer"),q);
+    }
+    for(const q of ["verkeerstellingen","traffic counts","comptages routiers"]){
+      const r=await query(q);assert.equal(r.results[0]?.id,"national:awv-miv",q);
+    }
+    for(const q of ["wegenwerken","roadworks","travaux routiers"]){
+      const r=await query(q);assert.equal(r.results[0]?.id,"national:awv-work",q);
+    }
+    fs.rmSync(sdir,{recursive:true,force:true});
   }
   // A named publisher is not a synonym for the entire energy domain.
   {
@@ -1716,6 +1791,21 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(p.rows.length,2);assert.equal(p.rows[1].Gemeente,"Antwerpen");assert.equal(p.rows_read,3);
   assert.equal(p.display_evidence.returned_rows,2);assert.equal(p.display_evidence.cells_truncated,0);assert.equal(p.source_links.publisher_landing_page,p.landing_page);
   assert.equal(seen[0].url,"https://statbel.example/gem.csv");assert.equal(seen[0].range,"bytes=0-65535","reads only the first 64 KiB");
+  // A complete response with a publisher-side WFS count is still a sample.
+  {
+    const url="https://statbel.example/wfs?SERVICE=WFS&REQUEST=GetFeature&Count=10&outputFormat=CSV";
+    const rid2="f_"+createHash("sha256").update(url).digest("hex").slice(0,32);
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-wfs-sample-"));
+    const b=buildIndex([{...pv[0],id:"national:wfs-sample",distributions:[d("CSV",url)]}],{relay:{[rid2]:{}}});
+    writeIndex(path.join(dir,"mcp"),b,{records:1,ranges:b.ranges});
+    const call=mcpCall(dirEnv(dir),{previewFile:makePreviewFile({},{index:{[rid2]:{url,hosts:["statbel.example"]}},fetchImpl:async()=>new Response("id;fabricage_jaar\n1;2018\n2;2020\n",{headers:{"content-type":"text/csv"}})})});
+    const g=(await call("get_dataset",{id:"national:wfs-sample"})).structuredContent;
+    assert.equal(g.analysis.download_kind,"limited_api_sample");assert.equal(g.analysis.duckdb,undefined);
+    const sample=(await call("preview_dataset",{id:"national:wfs-sample",rows:2})).structuredContent;
+    assert.equal(sample.rows_read,2);assert.equal(sample.whole_file_read,false);assert.equal(sample.whole_response_read,true);
+    assert.equal(sample.distribution_scope,"limited_api_sample");assert.equal(sample.card_comparison,undefined);assert.equal(sample.freshness,undefined);
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
   // Row-level units and real calendar dates are source evidence, not inferred measures.
   const unitCsv="annee;unité;value;date\n2026;Pourcentage;86;2026-02-31\n2026;Nombre;12;2026-02-28\n";
   const unit=(await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(unitCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;

@@ -287,3 +287,12 @@ console.log(JSON.stringify({ok:true,semantic_profile:"suppressed/unavailable mar
   const p=profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
   assert.equal(buildCard({id:"test:favv-validity"},p).coverage.time,null);
 }
+
+// Manufacture and inspection dates describe assets, not reporting periods.
+{
+  const csv="FID;fabricage_jaar;Opnamedatum;Wijzigingsdatum;datum_plaatsing\nA;2018;2025-10-10;2025-10-22;2019-01-08\n";
+  const p=profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
+  const c=buildCard({id:"test:asset-inventory",frequency:"DAILY"},p,{now:"2026-12-09"});
+  assert.equal(c.coverage.time,null);
+  assert.equal(c.freshness.cadence_not_met,undefined);
+}

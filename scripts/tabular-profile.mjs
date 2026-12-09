@@ -1,6 +1,6 @@
 import { binaryPayloadKind, binaryHeader, bufferedInitialChunks, encodingFor } from "../public/tabular-content-v1.mjs";
 export { binaryPayloadKind, binaryHeader, bufferedInitialChunks, encodingFor } from "../public/tabular-content-v1.mjs";
-import { detectDelimiter, createDelimitedAccumulator } from "../public/tabular-records-v1.mjs";
+import { detectDelimiter, createDelimitedAccumulator, limitedDistribution, suspectDataHeader } from "../public/tabular-records-v1.mjs";
 export { detectDelimiter, createDelimitedAccumulator, parseDelimitedText } from "../public/tabular-records-v1.mjs";
 export const TABULAR_PROFILE_VERSION="2";
 const DEFAULT_SAMPLE_ROWS=8,DEFAULT_INFER_ROWS=250;
@@ -58,7 +58,7 @@ async function fetchSafe(url,{fetchImpl=fetch,signal,headers={},maxRedirects=4}=
  * profiles after ordinary network failures. */
 export const malformedTabularProfile=r=>/^malformed delimited records:/.test(r?.error||r?.profile?.error||"");
 export function invalidTabularProfile(r){
-  return !!(malformedTabularProfile(r)||r?.error?.startsWith("non-delimited payload:")||
+  return !!(limitedDistribution(r?.url)||suspectDataHeader((r?.profile?.columns||[]).map(c=>c.name))||malformedTabularProfile(r)||r?.error?.startsWith("non-delimited payload:")||
     ((r?.formatMatch===false||/^(CSV|TSV)$/i.test(r?.fmt||""))&&["zip/xlsx","ole/xls","parquet","pdf","binary"].includes(r.sniff))||
     (r?.profile?.columns||[]).some(c=>binaryHeader(c.name)));
 }
@@ -67,7 +67,7 @@ function delimiterLabel(d){return d==="\t"?"tab":d===";"?"semicolon":d==="|"?"pi
 export async function profileDelimitedDistribution(distribution,{
   fetchImpl=fetch,timeoutMs=18000,maxBytes=16*1024*1024,sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,userAgent="Belgium-Data-Desk/3.1"
 }={}){
-  const url=distribution?.url,u=safePublicUrl(url);if(!u)throw new Error("distribution URL is not a safe public HTTP(S) URL");
+  const url=distribution?.url,u=safePublicUrl(url);if(limitedDistribution(url))throw new Error("limited API distribution: not a whole-dataset export");if(!u)throw new Error("distribution URL is not a safe public HTTP(S) URL");
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
   try{
     const r=await fetchSafe(u.href,{fetchImpl,signal:controller.signal,headers:{"user-agent":userAgent,accept:"text/csv,text/tab-separated-values,text/plain;q=0.9,*/*;q=0.2"}});
@@ -96,6 +96,7 @@ export async function profileDelimitedDistribution(distribution,{
     const identity=!r.headers.get("content-encoding")||r.headers.get("content-encoding")==="identity";
     if(!truncated&&identity&&contentLength!==null&&bytesRead!==contentLength)throw new Error("incomplete HTTP body");
     const parsed=a.finish({complete:!truncated}),exact=!truncated;
+    if(parsed.headerSuspect)throw new Error("malformed delimited records: suspected data row used as header; publisher schema required");
     if(parsed.malformedRows||!parsed.headers.length)throw new Error("malformed delimited records: "+parsed.malformedRows+" invalid records; no exact profile");
     const fields=parsed.headers.map((name,i)=>({name,label:name,type:parsed.types[i]||"string",description:"Observed from downloaded file header; type inferred from sampled values."}));
     return{

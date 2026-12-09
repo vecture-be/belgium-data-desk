@@ -1,5 +1,5 @@
 import { binaryPayloadKind, bufferedInitialChunks, encodingFor } from "./tabular-content-v1.mjs";
-import { detectDelimiter, createDelimitedAccumulator } from "./tabular-records-v1.mjs";
+import { detectDelimiter, createDelimitedAccumulator, limitedDistribution } from "./tabular-records-v1.mjs";
 import { relayIdForUrl } from "./dataset-relay-id-v1.mjs";
 const fmt=v=>String(v??"").toLowerCase();
 const clean=v=>String(v??"").trim();
@@ -135,14 +135,17 @@ export async function inspectTabularInBrowser(asset,{
     if(!partialResponse&&reportedBytes!==null&&bytesRead<reportedBytes&&!truncated&&!(relayCeiling>0&&bytesRead>=relayCeiling))
       throw new Error("Publisher response ended before its reported size.");
     const parsed=a.finish({complete:!bounded});
+    if(parsed.headerSuspect)throw new Error("The first record appears to be data, not a header; analytical profile withheld pending publisher schema.");
     if(parsed.malformedRows||!parsed.headers.length)throw new Error("Malformed or incomplete delimited records; analytical profile withheld.");
+    const sampleOnly=limitedDistribution(url),scopeBounded=bounded||sampleOnly;
     return{
+      ...(sampleOnly?{distributionScope:"limited_api_sample",wholeResponseRead:!bounded}:{}),
       url,format:d[1]||"CSV",encoding,delimiter:delimiterLabel(delimiter),transport,
-      bytesRead,reportedBytes,truncated:bounded,rowCount:parsed.rowCount,rowCountKind:bounded?"lower-bound":"exact",
-      fields:parsed.columnProfile.map(f=>bounded&&profileColumns?{...f,uniqueKind:"lower-bound",duplicateKind:"lower-bound"}:f),
+      bytesRead,reportedBytes,truncated:scopeBounded,rowCount:parsed.rowCount,rowCountKind:scopeBounded?"lower-bound":"exact",
+      fields:parsed.columnProfile.map(f=>scopeBounded&&profileColumns?{...f,uniqueKind:"lower-bound",duplicateKind:"lower-bound"}:f),
       rows:parsed.samples,
       parseEvidence:{partialTailDiscarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{headerMapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]}))}:{})},
-      businessKey:parsed.businessKey?{...parsed.businessKey,exact:!bounded&&!parsed.businessKey.capped&&!parsed.businessKey.missingFields.length}:null,
+      businessKey:parsed.businessKey?{...parsed.businessKey,exact:!scopeBounded&&!parsed.businessKey.capped&&!parsed.businessKey.missingFields.length}:null,
       contentType:r.headers?.get?.("content-type")||"",lastModified:r.headers?.get?.("last-modified")||null
     };
   }finally{clearTimeout(timer)}

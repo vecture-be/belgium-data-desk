@@ -394,7 +394,7 @@ const SUB_ANNUAL=new Set(["1MIN","CONT","DAILY","WEEKLY","WEEKLY_2","BIWEEKLY","
 // Dates of things in a register (when a sign was placed, a project started, a file was registered or last edited) say nothing
 // about whether the register is kept up to date, so they never count. Found on the first full run, where
 // road-asset inventories declared "daily" were flagged on their Begindatum / datum_plaatsing columns.
-const NOT_A_FEED_DATE=/begin|start|d[eé]but|plaatsing|inschrijving|inscription|registr|toekenning|attrib|encodage|aanvraag|demande|ingang|geldig|valid|install|aanleg|oprichting|indienstname|in[ _-]?dienst|commissioning|mise[ _-]en[ _-]service/i;
+const NOT_A_FEED_DATE=/fabricag|manufactur|fabrication|opnamedatum|survey.?date|inspection.?date|controledatum|wijzigingsdatum|begin|start|d[eé]but|plaatsing|inschrijving|inscription|registr|toekenning|attrib|encodage|aanvraag|demande|ingang|geldig|valid|install|aanleg|oprichting|indienstname|in[ _-]?dienst|commissioning|mise[ _-]en[ _-]service/i;
 export function cadenceNotMet(code,dataTo,now=new Date().toISOString(),column=""){
   if(!SUB_ANNUAL.has(code)||!dataTo||NOT_A_FEED_DATE.test(column||"")||isValidityDateColumn(column))return{};
   const s=String(dataTo),yearOnly=/^\d{4}$/.test(s);
@@ -438,7 +438,7 @@ export function freshness(record,{fileLastModified=null,dataTo=null,dataColumn="
 }
 
 // Columns whose dates describe the record or a thing, not the period the data is about.
-const NOT_PERIOD=/creat|cré|gemaakt|aangemaakt|update|bijgewerkt|mise.?[àa].?jour|changed|modif|timestamp|last_?seen|export|dob|naiss|geboort|birth|bouw|build|constr|anciennet|ordening|order|aanleg|oprich|fond[ée]|built|load|ingest|insert|apic/i;
+const NOT_PERIOD=/fabricag|manufactur|fabrication|opnamedatum|survey.?date|inspection.?date|controledatum|plaatsing|wijzigingsdatum|creat|cré|gemaakt|aangemaakt|update|bijgewerkt|mise.?[àa].?jour|changed|modif|timestamp|last_?seen|export|dob|naiss|geboort|birth|bouw|build|constr|anciennet|ordening|order|aanleg|oprich|fond[ée]|built|load|ingest|insert|apic/i;
 const PERIOD=/periode|period|jaar|year|ann[ée]e|maand|month|mois|trimest|kwarta|quarter|peildatum|referen|ref_?|rapporter|reporting|date.?d.?(?:es|onn)|date_data|exercice|exercise|semaine|week/i;
 const periodRank=name=>PERIOD.test(name)?0:1;
 /** The period the data describes: never a record-keeping timestamp, a birth date or a construction year; reporting-period

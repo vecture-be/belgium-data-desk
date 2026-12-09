@@ -3,6 +3,7 @@
 // Writes public/cards/<shard>.json ({id: card}, sharded like the MCP id index) and public/cards/summary.json. The previous probe,
 // when present, gives schema drift ("columns changed since ..."). Whole-file profiles from scripts/full-check.mjs, when present,
 // replace the probe's first-256-KiB profile of the same file. A no-op without either file, so local builds keep working.
+import { isPartitionArchive } from "../public/dataset-archive-v1.mjs";
 import { PROFILE_VERSION, currentProfile, sameProfileVersion, historicalCard } from "../public/profile-evidence-v1.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -49,7 +50,7 @@ const distFormat=d=>Array.isArray(d)?d[1]:d?.format;
 export function buildCards(records,current,previous,{now=new Date().toISOString()}={}){
   const cards=new Map();
   for(const rec of records){
-    if(!rec?.id||cards.has(rec.id))continue;
+    if(!rec?.id||cards.has(rec.id)||isPartitionArchive(rec.id))continue;
     const dists=(rec.distributions||[]).filter(d=>!d?.fm&&!d?.fu&&!d?.format_warning&&!d?.formatUnverified&&!d?.formatMismatch&&(!d?.a||["download","declared_download"].includes(d.a))).map(d=>({url:distUrl(d),format:distFormat(d),name:Array.isArray(d)?d[0]:d?.name})).filter(d=>d.url);
     const best=pickTabularDistribution({distributions:dists});
     const d=[best,...dists].find(x=>x&&current.has(x.url)&&!invalidTabularProfile(current.get(x.url))&&current.get(x.url)?.profile);if(!d)continue;
