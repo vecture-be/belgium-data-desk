@@ -45,6 +45,33 @@ function valueType(v){
   if(/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(s))return s.length>10?"datetime":"date";
   return"string";
 }
+// A strong data-shaped first record is not a verified header. Do not silently
+// consume it or invent field semantics. Deliberately conservative: legitimate
+// year-only/time-series headers and numeric column labels remain supported.
+export function suspectDataHeader(values){
+  const cells=(values||[]).map(clean).filter(Boolean);
+  if(cells.length<5)return false;
+  const kinds=cells.map(valueType);
+  return kinds.filter(k=>k==="integer").length>=1 &&
+    kinds.includes("number") && kinds.some(k=>k==="date"||k==="datetime") &&
+    kinds.filter(k=>k!=="string").length>=3 && kinds.includes("string");
+}
+
+// These parameters explicitly restrict an API result set, independent of
+// whether every byte of its HTTP body was read. Do not infer this from a
+// generic file URL containing "count" in a filename or arbitrary parameter.
+export function limitedDistribution(url){
+  try{
+    const u=new URL(url),q=new Map([...u.searchParams].map(([k,v])=>[k.toLowerCase(),v]));
+    const integer=k=>q.has(k)&&/^\d+$/.test(q.get(k));
+    const wfs=(q.get("service")||"").toLowerCase()==="wfs"||
+      (q.get("request")||"").toLowerCase()==="getfeature"||/\/wfs\/?$/i.test(u.pathname);
+    if(wfs&&(integer("count")||integer("maxfeatures")||integer("startindex")))return true;
+    return integer("$top")||integer("$skip")||
+      (/\/collections\/[^/]+\/items\/?$/i.test(u.pathname)&&(integer("limit")||integer("offset")));
+  }catch{return false}
+}
+
 function mergeType(a,b){
   if(!a)return b;if(!b||a===b)return a;
   if((a==="integer"&&b==="number")||(a==="number"&&b==="integer"))return"number";
@@ -55,7 +82,7 @@ function mergeType(a,b){
 // push(text) may be called with consecutive pieces of a file (a streamed download); finish() ends the last row.
 export function createDelimitedAccumulator(delimiter,options){return accumulator(delimiter,options)}
 function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,onRow=null,onHeader=null}={}){
-  let cell="",row=[],state="start",skipLF=false,headers=null,rawHeaders=null,rowCount=0,nonEmptyRows=0,malformed=0,widthErrors=0,quoteErrors=0,recordBad=false,recordStarted=false,partialTail=false;
+  let cell="",row=[],state="start",skipLF=false,headers=null,rawHeaders=null,rowCount=0,nonEmptyRows=0,malformed=0,widthErrors=0,quoteErrors=0,recordBad=false,recordStarted=false,partialTail=false,headerSuspect=false;
   const samples=[],types=[];
   const badQuote=()=>{recordBad=true;quoteErrors++};
   const finishRow=()=>{
@@ -69,6 +96,7 @@ function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT
       // A malformed first nonblank record is not a license to promote a
       // later data record to the header.
       if(malformed){malformed++;return}
+      if(suspectDataHeader(values)){headerSuspect=true;malformed++;return}
       rawHeaders=values;headers=uniqueHeaders(values);if(onHeader)onHeader(headers,rawHeaders);return;
     }
     if(values.length!==headers.length){malformed++;widthErrors++;return}
@@ -101,7 +129,7 @@ function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT
       else finishRow();
     }
     return{headers:headers||[],originalHeaders:rawHeaders||[],rowCount,samples,types:(headers||[]).map((_,i)=>types[i]||"string"),nonEmptyRows,
-      malformedRows:malformed,widthErrors,quoteErrors,partialTail};
+      malformedRows:malformed,widthErrors,quoteErrors,partialTail,headerSuspect};
   };
   return{push,finish};
 }
