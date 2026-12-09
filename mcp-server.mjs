@@ -1358,7 +1358,7 @@ export function researchDocument(g){
     g.languages?.length?"Declared languages: "+g.languages.join(", "):"",
     g.geography?"Geography: "+g.geography:"",
     g.access_rights?"Access conditions: "+g.access_rights.value+". "+(g.access_rights.note||""):"",
-    g.description,g.archive_evidence?"Publisher directory listing (not observed data coverage): "+JSON.stringify(g.archive_evidence):"",g.dataset_lifecycle?"Source lifecycle: "+JSON.stringify(g.dataset_lifecycle):"",g.lineage?"Lineage: "+g.lineage:"",
+    g.description,g.archive_selection?"Selected publisher partition (not observation completeness): "+JSON.stringify(g.archive_selection):"",g.archive_evidence?"Publisher directory listing (not observed data coverage): "+JSON.stringify(g.archive_evidence):"",g.dataset_lifecycle?"Source lifecycle: "+JSON.stringify(g.dataset_lifecycle):"",g.lineage?"Lineage: "+g.lineage:"",
     g.data_quality_warning?"Data quality warning: "+g.data_quality_warning:"",
     g.authoritative_source?"Reviewed source guidance: "+g.authoritative_source.why+" "+(g.authoritative_source.caveat||""):"",
     g.reviewed_source_scope?"Reviewed regional source scope: "+JSON.stringify(g.reviewed_source_scope)+". Not evidence of a complete national observation.":"",
