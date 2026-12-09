@@ -596,4 +596,131 @@
     "source": "https://statbel.fgov.be/en/themes/enterprises/vat-registered-businesses/vat-registered-enterprises",
     "why": "Independent published Statbel annual press-release anchors; classification NACE-BEL 2025."
   }
+,
+  {
+    "question": "Dated FAVV operator IDs in Zottegem (Dutch natural question)",
+    "tool": "search_datasets",
+    "args": {
+      "query": "Hoeveel FAVV-operatoren zijn er in Zottegem?",
+      "covers_year": 2026,
+      "limit": 3
+    },
+    "expect": [
+      {
+        "path": "favv_municipal_observation.status",
+        "equals": "verified_partial_snapshot_count"
+      },
+      {
+        "path": "favv_municipal_observation.count",
+        "equals": 686
+      },
+      {
+        "path": "favv_municipal_observation.reference_date",
+        "equals": "2026-12-07"
+      },
+      {
+        "path": "favv_municipal_observation.snapshot_version",
+        "equals": 3
+      },
+      {
+        "path": "favv_municipal_observation.complete_municipal_population",
+        "equals": false
+      },
+      {
+        "path": "favv_municipal_observation.coverage.operator_entity_resolution.unique_candidate_municipality",
+        "equals": 211680
+      }
+    ],
+    "max_bytes": 3800,
+    "source": "https://data.vecture.be/relationships/favv-municipalities-2026-12-07-v3.json",
+    "why": "Independently audited 7 Dec 2026 FAVV exports and corroborated municipality mapping; a catalogue year filter must not erase an established dated stock observation."
+  },
+  {
+    "question": "Compare FAVV operator IDs in Zottegem and Gent in one call",
+    "tool": "search_datasets",
+    "args": {
+      "query": "FAVV operators in Zottegem and Gent",
+      "limit": 3
+    },
+    "expect": [
+      {
+        "path": "favv_municipal_observation.status",
+        "equals": "verified_partial_snapshot_counts"
+      },
+      {
+        "path": "favv_municipal_observation.observations.0.count",
+        "equals": 686
+      },
+      {
+        "path": "favv_municipal_observation.observations.1.count",
+        "equals": 4690
+      },
+      {
+        "path": "favv_municipal_observation.complete_municipal_population",
+        "equals": false
+      },
+      {
+        "path": "results.0.id",
+        "equals": "national:favv-afsca-operators"
+      }
+    ],
+    "max_bytes": 4300,
+    "source": "https://data.vecture.be/relationships/favv-municipalities-2026-12-07-v3.json",
+    "why": "Same immutable version and measure; one response with shared evidence, no combined count."
+  },
+  {
+    "question": "Mixed valid/unknown FAVV municipalities preserve the valid observation",
+    "tool": "search_datasets",
+    "args": {
+      "query": "AFSCA opérateurs à Zottegem et Paris",
+      "limit": 3
+    },
+    "expect": [
+      {
+        "path": "favv_municipal_observation.status",
+        "equals": "partially_resolved_municipality_selection"
+      },
+      {
+        "path": "favv_municipal_observation.observations.0.count",
+        "equals": 686
+      },
+      {
+        "path": "favv_municipal_observation.observations.1.status",
+        "equals": "municipality_not_established"
+      },
+      {
+        "path": "favv_municipal_observation.verified_selections",
+        "equals": 1
+      }
+    ],
+    "max_bytes": 4300,
+    "source": "https://data.vecture.be/relationships/favv-municipalities-2026-12-07-v3.json",
+    "why": "No all-or-nothing batch failure, fabricated place or zero-filled missing observation."
+  },
+  {
+    "question": "FAVV historical date is not silently replaced by a recent export",
+    "tool": "search_datasets",
+    "args": {
+      "query": "FAVV operators in Zottegem",
+      "covers_year": 2025,
+      "limit": 3
+    },
+    "expect": [
+      {
+        "path": "favv_municipal_observation.status",
+        "equals": "reference_year_not_supported"
+      },
+      {
+        "path": "favv_municipal_observation.available_reference_date",
+        "equals": "2026-12-07"
+      },
+      {
+        "path": "results.length",
+        "equals": 0
+      }
+    ],
+    "max_bytes": 1600,
+    "source": "https://data.vecture.be/relationships/favv-municipalities-2026-12-07-v3.json",
+    "why": "A 2026 stock snapshot cannot establish the 2025 population."
+  }
 ]
