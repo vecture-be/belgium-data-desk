@@ -781,7 +781,10 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   // A named publisher is not a synonym for the entire energy domain.
   {
     const records=[
-      {id:"national:operator",title:"Energy consumption",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:operator",title:"Energy consumption",description:"Annual municipality and street electricity and gas consumption.",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:production",title:"Local electricity production by municipality",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:gasnetwork",title:"Gas grid operators by municipality",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:statconsumption",title:"Verbruiksgegevens per NACE sector",description:"Hoofdgemeente, verbruik.",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
       {id:"national:ev",title:"Aangemelde private laadpunten voor elektrische voertuigen",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
       {id:"national:foreign",title:"Electricity capacity",provider:"Elia",description:"Fluvius capacity",dataKind:"dataset",topic:"energy"},
       {id:"national:cityev",title:"Laadpalen",provider:"City of Ghent",dataKind:"dataset",topic:"energy"},
@@ -795,6 +798,14 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     for(const q of ["Fluvius laadpalen","Fluvius charging points","Fluvius bornes de recharge","Fluvius Ladepunkte"]){
       const r=await query(q);assert.deepEqual(r.results.map(v=>v.id),["national:ev"],q);
       assert.equal(r.related_tool,undefined,q);
+    }
+    for(const q of ["Fluvius gemeentelijk elektriciteitsverbruik","Fluvius electricity consumption","Fluvius consommation d’électricité","Fluvius Stromverbrauch"]){
+      const r=await query(q);assert.ok(r.results.length,q);
+      assert.ok(r.results.every(v=>["national:operator","national:statconsumption"].includes(v.id)),q+" returned "+JSON.stringify(r.results.map(v=>v.id)));
+    }
+    for(const q of ["Fluvius netcapaciteit","Fluvius grid congestion","Fluvius Netzkapazität"]){
+      const r=await query(q);assert.ok(r.results.length,q);
+      assert.ok(r.results.every(v=>v.id==="curated:fluvius-capaciteitswijzer"||v.id==="curated:fluvius-netcongestie-kaarten"),q);
     }
     const map=await query("Fluvius Capaciteitswijzer","maps");
     assert.equal(map.results[0]?.id,"curated:fluvius-capaciteitswijzer");
