@@ -1325,14 +1325,19 @@ function logMcpDiagnostics(env,{tool,status,elapsedMs,reader,trafficClass}){
     freeze_ms:Math.round(reader.stats.freeze_ms*10)/10
   }));
 }
-function writeMcpUsage(env,{method,tool="",args={},status="ok",durationMs=0,resultCount=0,trafficClass="unclassified"}={}){
+function writeMcpUsage(env,{method,tool="",args={},status="ok",durationMs=0,resultCount=0,trafficClass="unclassified",result=null}={}){
   const sink=env?.MCP_USAGE;if(!sink?.writeDataPoint)return;
   // Deliberately do not store query text, dataset ids, headers, IP addresses or conversation content.
   const query=String(args?.query||""),queryWords=query.trim().split(/\s+/).filter(Boolean).length;
-  try{sink.writeDataPoint({
+  try{
+    // Count one textual representation already serialized by the tool. Do
+    // not reserialize structuredContent, log records, or estimate model tokens.
+    const encoder=new TextEncoder();
+    const responseTextBytes=Array.isArray(result?.content)?result.content.reduce((n,c)=>n+(c?.type==="text"&&typeof c.text==="string"?encoder.encode(c.text).byteLength:0),0):0;
+    sink.writeDataPoint({
     indexes:[tool||method||"mcp"],
     blobs:[method||"",tool||"",String(args?.scope||""),status,mcpTopic(query),trafficClass],
-    doubles:[Math.max(0,Number(durationMs)||0),Math.max(0,Number(resultCount)||0),queryWords]
+    doubles:[Math.max(0,Number(durationMs)||0),Math.max(0,Number(resultCount)||0),queryWords,responseTextBytes]
   })}catch{}
 }
 
@@ -1414,14 +1419,15 @@ export async function handleMcp(request,env,options={}){
       try{
         const result=await callTool(env,origin,name,args,{...options,reader});
         const elapsedMs=Date.now()-started,status=result?.isError?"error":"ok";
-        writeMcpUsage(env,{method:"tools/call",tool:name,args,status,durationMs:elapsedMs,resultCount:usageResultCount(result),trafficClass});
+        writeMcpUsage(env,{method:"tools/call",tool:name,args,status,durationMs:elapsedMs,resultCount:usageResultCount(result),trafficClass,result});
         logMcpDiagnostics(env,{tool:name,status,elapsedMs,reader,trafficClass});
         return jsonResponse({jsonrpc:"2.0",id,result});
       }catch{
         const elapsedMs=Date.now()-started;
-        writeMcpUsage(env,{method:"tools/call",tool:name,args,status:"error",durationMs:elapsedMs,trafficClass});
+        const result={content:[{type:"text",text:"The "+name+" tool hit an internal error while reading the catalogue index. Retry once; if it persists, report it at info@vecture.be."}],isError:true};
+        writeMcpUsage(env,{method:"tools/call",tool:name,args,status:"error",durationMs:elapsedMs,trafficClass,result});
         logMcpDiagnostics(env,{tool:name,status:"error",elapsedMs,reader,trafficClass});
-        return jsonResponse({jsonrpc:"2.0",id,result:{content:[{type:"text",text:"The "+name+" tool hit an internal error while reading the catalogue index. Retry once; if it persists, report it at info@vecture.be."}],isError:true}});
+        return jsonResponse({jsonrpc:"2.0",id,result});
       }
     }
     default:return rpcError(id,-32601,"Method not found.");
