@@ -60,7 +60,7 @@ const LOCAL_PUBLISHER=/\b(city of|stad|ville de|gemeente|commune|province|provin
 export function electricityCapabilityLimit(query){
   const q=String(query??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[-’']/g," ");
   const electricity=/\b(?:electric\w*|elektric\w*|electri\w*|stroom\w*|elia|epex|belpex|energie|energy)\b/.test(q);
-  const prices=/\b(?:price\w*|prijs\w*|prijzen|prix|tariff\w*|tarie\w*|tarif\w*)\b/.test(q);
+  const prices=/\b(?:price\w*|prijs\w*|prijzen|prix|tariff\w*|tarie\w*|tarif\w*|(?:elektriciteits|stroom|energie)(?:prijs|prijz|tarie)\w*)\b/.test(q);
   if(electricity&&(prices&&/\b(?:day ahead|dayahead|spot|epex|belpex|jour suivant|veille|dag vooruit|dagvooruit)\b/.test(q)||/\b(?:spotprijs\w*|dagvooruitprijs\w*|dayaheadprijs\w*|spotmarktprijs\w*)\b/.test(q)))
     return {status:"unsupported_measure",tool:"electricity_grid",measure:"day_ahead_market_price",note:"Elia imbalance settlement prices are not day-ahead or spot-market electricity prices. electricity_grid does not supply the latter."};
   if(electricity&&(prices&&/\b(?:household\w*|residential|retail|domestic|particulier\w*|menage\w*|huishoud\w*|residentiel\w*|consumer\w*|consument\w*)\b/.test(q)||/\b(?:huishoudtarief\w*|consumententarief\w*)\b/.test(q)))
