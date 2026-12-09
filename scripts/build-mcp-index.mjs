@@ -126,8 +126,11 @@ export function toDocs(it,relay){
   // a licence written out as a paragraph (geo.be, Metawal: ~220 records) is named as the publisher's own terms; the text stays in the detail
   const termsText=lic.id==="other"&&lic.raw&&!/^https?:\/\//i.test(lic.raw)&&lic.raw.length>60;
   const licLabel=termsText?"Publisher's own terms (see source)":lic.label||"";
+  // Portal processing timestamps are not catalogue modification or observation dates.
+  const dp=validUpdated(it.dataProcessedAt),mp=validUpdated(it.metadataProcessedAt),cm=validUpdated(it.catalogueModifiedAt),up=validUpdated(it.updatedAt);
+  const updatedBasis=dp?"data_processing":up&&mp===up?"metadata_processing":up&&cm===up?"catalogue_modification":null;
   const light={id:it.id,t:clean(it.title),p:canonicalPublisher(it.provider),k:it.dataKind||"dataset",tp:catalogueTopicOf(it),f:formats,l:licLabel,lf:lic.family||"unknown",
-    u:validUpdated(it.dataProcessedAt)||validUpdated(it.updatedAt),tier:it.tier||"",...(it.quarantineWarning?{qw:it.quarantineWarning}:{}),sid:it.seriesId||"",s:cutText(desc,160),w:httpsLink(it.officialUrl||""),...(it.curated?{c:1}:{}),...(it.licenceConflict?{lc:1}:{}),...(it.licenseSuggestion?{ls:it.licenseSuggestion}:{}),
+    u:dp||up,...(updatedBasis?{ub:updatedBasis}:{}),tier:it.tier||"",...(it.quarantineWarning?{qw:it.quarantineWarning}:{}),sid:it.seriesId||"",s:cutText(desc,160),w:httpsLink(it.officialUrl||""),...(it.curated?{c:1}:{}),...(it.licenceConflict?{lc:1}:{}),...(it.licenseSuggestion?{ls:it.licenseSuggestion}:{}),
     // search filters: years the data covers (declared), languages, and access other than public
     ...(period?{y:period,...(yearBasis?{yb:yearBasis}:{})}:{}),...(it.languages?.length?{lg:it.languages.slice(0,4)}:{}),...(it.accessRights&&it.accessRights!=="PUBLIC"?{ar:it.accessRights}:{})};
   const seen=new Set();
@@ -137,7 +140,7 @@ export function toDocs(it,relay){
     const mismatch=(it.formatMismatchUrls||[]).includes(d.url),unverified=!mismatch&&(it.formatUnverifiedUrls||[]).includes(d.url);
     return{f:formatLabel(d.format||""),u:d.url,a:kind,...(it.distributionChecks?.[d.url]?{check:it.distributionChecks[d.url]}:{}),...(mismatch?{fm:1}:{}),...(unverified?{fu:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&!unverified&&relay&&relay[r]&&["download","declared_download"].includes(kind)?{r}:{})};
   });
-  const detail={fq:cleanFrequency(it.frequency),g:cityGeography(it.provider,it.geoCoverage),url:httpsLink(it.officialUrl||""),ce:it.contactEmail||"",cu:it.contactUrl||"",d:cutText(desc,600),
+  const detail={fq:cleanFrequency(it.frequency),g:cityGeography(it.provider,it.geoCoverage),url:httpsLink(it.officialUrl||""),ce:it.contactEmail||"",cu:it.contactUrl||"",d:cutText(desc,600),...(desc.length>600||/…$/.test(desc)?{dt:1}:{}),...(dp||mp||cm?{pd:{...(dp?{data_processed_at:dp}:{}),...(mp?{metadata_processed_at:mp}:{}),...(cm?{catalogue_modified_at:cm}:{})}}:{}),
     ...(termsText?{lt:cutText(lic.raw,400)}:{}),
     cols:(it.fields||[]).slice(0,30).map(f=>f.name||f.label).filter(Boolean),...(it.schemaOrigin==="observed-file-header"&&(it.fields||[]).length?{cm:1,...(it.fieldsFrom?{cf:it.fieldsFrom}:{})}:it.curated&&(it.fields||[]).length?{cm:2}:{}),...(it.licenseFrom?{lsrc:it.licenseFrom}:{}),...(it.licenceConflict?{lcf:it.licenceConflict}:{}),...(it.licenseShare?{lshare:it.licenseShare}:{}),
     ...(tc?{tc:{s:tc.start||null,e:tc.end||null,...(tc.plannedEnd?{pe:tc.plannedEnd}:{}),...(tc.ongoing?{o:true}:{})}}:{}),...(it.languages?.length?{lang:it.languages}:{}),

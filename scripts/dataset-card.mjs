@@ -415,9 +415,11 @@ export function cadenceNotMet(code,dataTo,now=new Date().toISOString(),column=""
  *  after which the file stayed byte-for-byte the same no longer counts as a change. */
 export function freshness(record,{fileLastModified=null,dataTo=null,dataColumn="",dataComplete=false,now=new Date().toISOString(),content=null}={}){
   const code=String(record.frequency||"").toUpperCase(),limit=CADENCE_DAYS[code];
-  const updated=day(record.updatedAt),processed=day(record.dataProcessedAt);
+  const processed=day(record.dataProcessedAt),metadataProcessed=day(record.metadataProcessedAt),modified=day(record.catalogueModifiedAt);
+  // OpenDataSoft's fallback updatedAt may be a data-processing timestamp.
+  const updated=processed||metadataProcessed||modified?modified:day(record.updatedAt);
   const headerDate=day(fileLastModified),file=content&&content.lastModifiedUsable===false?null:headerDate;
-  const out={declared:CADENCE_WORDS[code]||null,metadata_updated:updated,file_changed:file,...(processed?{data_processed_at:processed}:{})};
+  const out={declared:CADENCE_WORDS[code]||null,metadata_updated:updated,file_changed:file,...(processed?{data_processed_at:processed}:{}),...(metadataProcessed?{metadata_processed_at:metadataProcessed}:{})};
   if(headerDate&&!file)out.file_header_ignored=headerDate;
   if(dataComplete)Object.assign(out,cadenceNotMet(code,dataTo,now,dataColumn));   // a partial read sees only the first (often oldest) rows
   if(content?.since){

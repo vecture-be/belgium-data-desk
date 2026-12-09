@@ -72,6 +72,18 @@ assert.equal(tokenShard("~bevolk"),"be");assert.equal(idShard("national:x").leng
  const {index}=buildRelayIndex([{id:"curated:restricted",distributions:[["Complete CSV","bulk file","daily","registration + terms",kbo]]},{id:"real",distributions:[{name:"CSV",format:"CSV",url:csv}]}]);
  assert.ok(!index[relayId(kbo)]);assert.ok(index[relayId(csv)]);
 }
+{
+ const {toDocs}=await import("./build-mcp-index.mjs");
+ const {freshness}=await import("./dataset-card.mjs");
+ const r={id:"harvest:ods:date-roles",title:"Parking",provider:"City of Ghent",dataProcessedAt:"2026-12-09T10:00:00Z",metadataProcessedAt:"2026-10-01",catalogueModifiedAt:"2026-09-01",updatedAt:"2026-12-09",description:"Description ".repeat(100)};
+ const {light,detail}=toDocs(r,{});
+ assert.equal(light.u,"2026-12-09");assert.equal(light.ub,"data_processing");
+ assert.deepEqual(detail.pd,{data_processed_at:"2026-12-09",metadata_processed_at:"2026-10-01",catalogue_modified_at:"2026-09-01"});
+ assert.equal(detail.dt,1);assert.ok(detail.d.length<=600);
+ const fr=freshness(r);assert.equal(fr.metadata_updated,"2026-09-01");assert.equal(fr.data_processed_at,"2026-12-09");
+ assert.equal(freshness({...r,catalogueModifiedAt:null}).metadata_updated,null);
+ const meta=toDocs({...r,dataProcessedAt:null,updatedAt:"2026-10-01"},{});assert.equal(meta.light.ub,"metadata_processing");
+}
 const d=(format,url)=>({format,url,name:format});
 const items=[
   {id:"national:1",title:"Bevolking per gemeente",provider:"Statbel",description:"Population by municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",license:"CC BY",tier:"ready",probe:{at:"2026-10-02",n:1,ok:1,mm:0,cors:1},distributions:[d("CSV","https://statbel.example/pop.csv")],formats:["CSV"],fields:[{name:"nis"},{name:"pop"}]},
