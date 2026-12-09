@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 scripts/audit-favv-locality-gaps.py --inspect-nis6
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 15

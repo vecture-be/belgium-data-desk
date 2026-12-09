@@ -115,6 +115,33 @@ def nis6_index(rows,bypc,places):
     return valid,dict(stats),set(keys)-set(valid)
 
 
+def inspect_nis6():
+    """Diagnose public geographic reference rows, without loading FAVV data."""
+    from collections import defaultdict
+    ref=json.loads((ROOT/"public/statbel/places-v1.json").read_bytes())
+    places=ref["places"]
+    with tempfile.TemporaryDirectory(prefix="nis6-reference-") as directory:
+        rows,proof=load_nis6(Path(directory)/"nis6.csv")
+        all_codes=defaultdict(list)
+        invalid=[]
+        for row in rows:
+            code=row["c_nis6"].strip()
+            nis=row["cnis5_2025"].strip()
+            labels={norm(row[k]) for k in ("t_nis6_fr","t_nis6_nl")}-{""}
+            summary={"code":code,"parent":nis,"nl":row["t_nis6_nl"],"fr":row["t_nis6_fr"]}
+            all_codes[code].append(summary)
+            reasons=[]
+            if nis not in places: reasons.append("unknown_parent")
+            if not re.fullmatch(r"\d{5}[A-Z]",code): reasons.append("unexpected_code_shape")
+            if not labels: reasons.append("missing_subdivision_label")
+            if reasons: invalid.append({**summary,"reasons":reasons})
+        duplicates={k:v for k,v in all_codes.items() if len(v)>1}
+        print("NIS6_REFERENCE_DIAGNOSTICS="+json.dumps({"source":proof,"rows":sum(len(v) for v in all_codes.values()),
+            "distinct_codes":len(all_codes),"invalid_reference_rows":invalid[:60],
+            "duplicate_codes":dict(list(duplicates.items())[:60]),
+            "duplicate_code_count":len(duplicates)},ensure_ascii=False,separators=(",",":")))
+
+
 def main():
     L["self_test"]()
     assert base_label("Deurne (Antwerpen)")=="deurne"
@@ -197,4 +224,11 @@ def main():
 
 
 if __name__=="__main__":
-    main()
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--inspect-nis6",action="store_true")
+    args=parser.parse_args()
+    if args.inspect_nis6:
+        inspect_nis6()
+    else:
+        main()
