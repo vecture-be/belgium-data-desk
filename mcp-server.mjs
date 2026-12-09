@@ -419,7 +419,7 @@ export async function searchDatasets(reader,args){
     const partition=archivePartition(AWV_ARCHIVE_ID,awvIntent.month);
     if(reasons.length)return{query:q,scope,candidates_considered:1,match_status:"no_results",awv_observation:{...awvIntent,status:"source_excluded",reasons},results:[],note:TRUST_NOTE};
     const evidence=await reviewedAwvCalendar(reader,awvIntent,{limit});
-    const supported=["reviewed_stream_count_evidence","reviewed_municipality_stream_discovery"].includes(evidence.status);
+    const supported=["reviewed_stream_count_evidence","reviewed_municipality_stream_discovery","reviewed_daily_stream_evidence"].includes(evidence.status);
     return{query:q,scope,candidates_considered:1,match_status:supported?evidence.status:"no_results",awv_observation:evidence,
       results:supported&&partition?.partition_id?[{...summary(rec.d,null),match_basis:"dated_awv_calendar_stream_evidence",partition_id:partition.partition_id,catalogue_not_observation_evidence:true}]:[],
       note:TRUST_NOTE};
