@@ -1311,7 +1311,7 @@ export function trustSummary(d,x,card,measuredPeriod){
   if(x.cm===1)checked.push("Column list from an earlier file inspection"+(x.cf?" of "+x.cf:"")+"; current schema not established.");
   if(x.cm===2)stated.push("Hand-reviewed conceptual column descriptions; exact file header not verified.");
   if(d.l)stated.push("Licence: "+d.l+(x.lsrc?" (from another record of the same dataset)":"")+".");
-  if(d.u)stated.push((d.ub?"Publisher "+d.ub.replace(/_/g," ")+" date: ":"Publisher catalogue date: ")+d.u+".");
+  if(d.u)stated.push((d.ub?"Publisher "+d.ub.replace(/_/g," ")+" date: ":"Catalogue last updated: ")+d.u+".");
   if(x.pd)stated.push("Publisher timestamp roles are distinct; a processing date does not establish a content change.");
   if(x.fq)stated.push("Update frequency: "+x.fq.toLowerCase().replace(/_/g," ")+".");
   if(x.tc&&!measuredPeriod)stated.push("Period: "+(x.tc.s||"unknown start")+" to "+(x.tc.e||(x.tc.o?"declared ongoing":"unknown end"))+" (not checked against a file).");
