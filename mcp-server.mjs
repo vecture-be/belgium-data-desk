@@ -5,7 +5,7 @@
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { datasetLifecycle, lifecycleSearchIntent, lifecycleRank, datasetTemporalSemantics, observeSeriesTime, seriesTimeEvidence, reviewedObservationCoverage, historicalSolarYear } from "./public/dataset-lifecycle-v1.mjs";
-import { archiveEvidence, archivePartition, archiveMonthIntent, isPartitionArchive } from "./public/dataset-archive-v1.mjs";
+import { archiveEvidence, archivePartition, archivePartitionId, archiveMonthIntent, isPartitionArchive, AWV_ARCHIVE_ID } from "./public/dataset-archive-v1.mjs";
 import { limitedDistribution, suspectDataHeader } from "./public/tabular-records-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn, isReportingYearColumn, temporalColumnRole } from "./scripts/tabular-profile.mjs";
@@ -414,7 +414,7 @@ export async function searchDatasets(reader,args){
     const partition=archivePartition(monthIntent.dataset_id,monthIntent.month);
     return{query:q,scope,candidates_considered:1,match_status:reasons.length||partition.status!=="listed_at_review"?"no_results":"reviewed_partition_listing",
       ...(reasons.length?{archive_selection:{status:"source_excluded",month:monthIntent.month,reasons}}:{archive_selection:partition}),
-      results:!reasons.length&&partition.status==="listed_at_review"?[{...summary(rec.d,null),match_basis:"reviewed_partition_listing",catalogue_not_observation_evidence:true}]:[],
+      results:!reasons.length&&partition.status==="listed_at_review"?[{...summary(rec.d,null),match_basis:"reviewed_partition_listing",catalogue_not_observation_evidence:true,partition_id:partition.partition_id}]:[],
       note:TRUST_NOTE};
   }
   // Narrow reviewed FAVV municipality counts: only explicitly supported
@@ -963,6 +963,13 @@ function analysisFor(x,origin,id,dialect=null,card=null,structured=null,selected
 }
 
 export async function getDataset(reader,args){
+  const partition=archivePartitionId(args?.id);
+  if(partition){
+    if(partition.status!=="listed_at_review")return{error:"Requested partition was not listed in the dated publisher directory.",archive_selection:partition};
+    const parent=await getDataset(reader,{id:AWV_ARCHIVE_ID});
+    if(parent.error||parent.data_quality_warning)return{error:parent.error||parent.data_quality_warning};
+    return{id:partition.partition_id,parent_dataset_id:AWV_ARCHIVE_ID,title:parent.title+" — "+partition.month,publisher:parent.publisher,kind:"dataset",topic:parent.topic,licence:parent.licence,landing_page:parent.landing_page,source_links:parent.source_links,access_tier:"download",columns:[],field_notes:{columns:"Exact header and schema are not verified; raw positional preview retains the first logical record."},archive_selection:partition,preview_available:true,files:[{format:"CSV",url:partition.url,access_kind:"download",size_bytes:null}],analysis:{download:partition.url,access_note:"One monthly partition only. Direct publisher download; inspect the schema, time interval, counter direction, missing values and reference-table joins before counting or aggregating."},note:TRUST_NOTE};
+  }
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,auth=AUTHORITIES.find(a=>a.ids.includes(d.id)),reviewedPv=Object.values(PV_REGIONAL_SOURCES).flat().find(s=>s.id===d.id);
   const archive=archiveEvidence(d.id);
@@ -1067,7 +1074,30 @@ export function comparePreviewCard(card,file,rowCount,truncated,latest,latestMon
 }
 
 /** First rows of a dataset's CSV/TSV file, read through the catalogue relay (only pre-indexed publisher URLs; never a caller-supplied URL). */
+// Raw positional sample for an explicitly selected archive partition. No
+// header inference, no schema, no observation count, no aggregate or join.
+async function previewArchivePartition(reader,partition,args,previewFile){
+  const metadata=await getDataset(reader,{id:partition.partition_id});
+  if(metadata.error)return metadata;
+  const base={id:metadata.id,parent_dataset_id:AWV_ARCHIVE_ID,title:metadata.title,publisher:metadata.publisher,landing_page:metadata.landing_page,source_links:metadata.source_links,archive_selection:partition,file:{format:"CSV",url:partition.url}};
+  if(!previewFile)return{...base,error:"File preview is not available on this server."};
+  const got=await previewFile(partition.partition_id,PREVIEW_BYTES);
+  if(got.error)return{...base,error:"Publisher partition could not be read: "+got.error};
+  const kind=binaryPayloadKind(got.bytes);
+  if(kind)return{...base,error:"Publisher returned "+kind+" rather than a delimited file."};
+  const {encoding,skip}=encodingFor(got.bytes),text=new TextDecoder(encoding).decode(got.bytes.subarray(skip));
+  if(/^\s*</.test(text)||/html/i.test(got.contentType||""))return{...base,error:"Publisher returned markup instead of CSV."};
+  const delimiter=detectDelimiter(text,{url:partition.url,format:"CSV"});
+  const parsed=parseDelimitedText(text,{delimiter,sampleRows:Math.min(10,Math.max(1,Number(args?.rows)||5)),inferRows:0,complete:!got.truncated,headerMode:"raw"});
+  if(parsed.malformedRows||!parsed.rowCount)return{...base,error:"No reliable raw-record preview: malformed or incomplete logical records.",parse_evidence:{malformed_records:parsed.malformedRows,partial_tail_discarded:parsed.partialTail}};
+  const fields=parsed.headers.slice(0,20);
+  let rows=parsed.samples.map(r=>fields.map(k=>cut(r[k],80)));
+  while(rows.length>1&&JSON.stringify(rows).length>6000)rows.pop();
+  return{...base,file:{...base.file,size_bytes:got.totalBytes??null},delimiter:DELIMITER_NAMES[delimiter]||delimiter,encoding,distribution_scope:"calendar_month_partition",whole_file_read:!got.truncated,whole_series_read:false,header_status:"unverified_first_record_preserved",raw_records_read:parsed.rowCount,raw_records:rows,raw_field_count:parsed.headers.length,raw_fields_displayed:fields.length,display_evidence:{returned_records:rows.length,available_sample_records:parsed.samples.length,cell_character_limit:80},parse_evidence:{partial_tail_discarded:parsed.partialTail},note:"Positional logical records from one file. The first record may be a header or an observation; no record is removed. No schema, valid measurement count, missing-value semantics, reference join, complete month coverage or bicycle total is established. Display cells may be clipped."};
+}
 export async function previewDataset(reader,args,previewFile){
+  const partition=archivePartitionId(args?.id);
+  if(partition)return partition.status==="listed_at_review"?previewArchivePartition(reader,partition,args,previewFile):{error:"Requested partition was not listed in the dated publisher directory.",archive_selection:partition};
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,rows=Math.min(MAX_PREVIEW_ROWS,Math.max(1,Number(args?.rows)||10));
   const files=previewable(x);
