@@ -104,5 +104,5 @@ export function reviewedObservationCoverage(id,landingPage){
 export function historicalSolarYear(query){
   const q=fold(query).replace(/[?.!]$/,"").trim();
   const match=/^(?:(?:historical|historische|historique|historisch) )?(?:(?:photovoltaic|photovoltaique|fotovoltaische|solar|zonne) (?:power |energie )?(?:production|generation|productie|opwekking)|(?:production|generation|productie) (?:photovoltaique|photovoltaic|solaire|fotovoltaische)|zonneproductie|zonnestroom)(?: (?:belgium|belgie|belgique|belgian|national))?(?: (?:in|en|van))? ((?:19|20)\d{2})$/.exec(q);
-  return match?{year:Number(match[1]),query:q.slice(0,-match[1].length).replace(/\s+(?:in|en|van)\s*$/,"").trim()}:null;
+  return match?{year:Number(match[1]),query:"historical photovoltaic production"}:null;
 }
