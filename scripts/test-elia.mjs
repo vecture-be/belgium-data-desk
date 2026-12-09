@@ -260,7 +260,7 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.equal(evidence.series.load.status,"complete");
   assert.equal(evidence.series.load.forecast_quarter_hours,96);
   assert.equal(tomorrow.out.load.peak_time_utc,"2026-11-17T10:30:00Z");
-  assert.equal(tomorrow.out.load.measured_until_utc,undefined);
+  assert.equal(tomorrow.out.load.measured_until_utc,null);
   const longer=await run({date:"2026-11-22"});
   assert.equal(longer.out.forecast_provenance.series.load.dataset,"ods001");
   assert.equal(longer.out.forecast_provenance.series.wind.dataset,"ods086");
