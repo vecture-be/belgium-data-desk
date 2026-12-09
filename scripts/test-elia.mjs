@@ -241,6 +241,43 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   assert.equal(out.mode,"forecast");assert.equal(out.days_ahead,8);
   assert.match(out.key_facts.find(f=>f.startsWith("Elia does not forecast")),/^Elia does not forecast load \(up to 7 days ahead\), wind \(up to 6 days\) for 2026-11-24\.$/);
 }
+{ // D+1 in the current overview and explicitly selected tomorrow share a
+  // forecast source and query cache key, not just the same nominal day.
+  const current=await run({}),tomorrow=await run({date:"tomorrow"});
+  assert.equal(tomorrow.out.mode,"forecast");
+  assert.deepEqual(tomorrow.out.load,current.out.tomorrow.load);
+  assert.deepEqual(tomorrow.out.solar,current.out.tomorrow.solar);
+  assert.deepEqual(tomorrow.out.wind,current.out.tomorrow.wind);
+  assert.deepEqual(tomorrow.out.forecast_provenance,current.out.forecast_provenance);
+  assert.deepEqual(tomorrow.calls,current.calls.slice(0,3));
+  assert.deepEqual(tomorrow.out.provenance.datasets,["ods002","ods210","ods086"]);
+  const evidence=tomorrow.out.forecast_provenance;
+  assert.equal(evidence.issue_time_status,"not_available_in_selected_fields");
+  assert.equal(evidence.cache_age_status,"not_observed");
+  assert.equal(evidence.series.load.dataset,"ods002");
+  assert.equal(evidence.series.load.response_received_at_utc,NOW);
+  assert.equal(evidence.series.load.configured_cache_ttl_seconds,300);
+  assert.equal(evidence.series.load.status,"complete");
+  assert.equal(evidence.series.load.forecast_quarter_hours,96);
+  assert.equal(tomorrow.out.load.peak_time_utc,"2026-11-17T10:30:00Z");
+  assert.equal(tomorrow.out.load.measured_until_utc,undefined);
+  const longer=await run({date:"2026-11-22"});
+  assert.equal(longer.out.forecast_provenance.series.load.dataset,"ods001");
+  assert.equal(longer.out.forecast_provenance.series.wind.dataset,"ods086");
+  assert.equal(longer.out.forecast_provenance.series.solar.dataset,"ods210");
+  const unavailable=await run({date:"2026-11-24"},{down:["ods210"]});
+  assert.match(unavailable.out.error,/Elia Open Data did not answer/);
+  const missing=await run({date:"2026-11-26"},{emptySolar:true});
+  assert.equal(missing.out.forecast_provenance.series.solar.status,"no_forecast_observations");
+  assert.equal(missing.out.forecast_provenance.series.load.status,"beyond_horizon");
+  assert.equal(missing.out.forecast_provenance.series.wind.status,"beyond_horizon");
+  assert.deepEqual(missing.out.provenance.datasets,["ods209"]);
+  assert.equal(missing.out.forecast_provenance.series.solar.dataset,"ods209");
+  const mixed=await run({date:"tomorrow"},{down:["ods002"]});
+  assert.equal(mixed.out.forecast_provenance.series.load.status,"source_error");
+  assert.equal(mixed.out.forecast_provenance.series.solar.status,"complete");
+  assert.equal(mixed.out.complete,false);
+}
 { // dates people write, and dates out of range
   assert.equal((await run({date:"gisteren"})).out.date,"2026-11-15");
   assert.equal((await run({date:"Tomorrow"})).out.date,"2026-11-17");
