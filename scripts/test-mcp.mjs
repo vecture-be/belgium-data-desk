@@ -680,7 +680,9 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
   assert.equal(result.results[0].partition_id,part);
   const selected=(await call("get_dataset",{id:part})).structuredContent;
   assert.equal(selected.id,part);assert.equal(selected.preview_available,true);
-  assert.deepEqual(selected.columns,["site_id","richting","type","van","tot","aantal"]);assert.equal(selected.schema_evidence.header_present,false);assert.equal(selected.analysis.duckdb,undefined);
+  assert.deepEqual(selected.columns,["site_id","richting","type","van","tot","aantal"]);assert.equal(selected.schema_evidence.header_present,false);
+  assert.equal(selected.reviewed_observation_audit.records,827164);assert.equal(selected.reviewed_observation_audit.reference_join.unmatched_direction_records,4826);
+  assert.equal(selected.reviewed_observation_audit.scope,"dated_whole_partition");assert.equal(selected.analysis.duckdb,undefined);
   assert.equal(selected.files[0].url,result.archive_selection.url);
   const requested=[];
   const rawCall=mcpCall(dirEnv(dir),{previewFile:makePreviewFile({},{index:{},fetchImpl:async(url,init)=>{
@@ -707,7 +709,7 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
   assert.equal(obs.raw_records[0][5],"6");
   const sitesId=AWV_ARCHIVE_ID+"@sites",directionsId=AWV_ARCHIVE_ID+"@directions";
   const sitesMeta=(await sourceCall("get_dataset",{id:sitesId})).structuredContent;
-  assert.equal(sitesMeta.reference_selection.role,"site_reference");assert.equal(sitesMeta.columns.length,11);
+  assert.equal(sitesMeta.reference_selection.role,"site_reference");assert.equal(sitesMeta.columns.length,11);assert.equal(sitesMeta.reviewed_reference_audit.records,150);
   const sitesPreview=(await sourceCall("preview_dataset",{id:sitesId,rows:1})).structuredContent;
   assert.equal(sitesPreview.distribution_scope,"reference_table");assert.equal(sitesPreview.reference_evidence.scope,"whole_reference_file");
   assert.equal(sitesPreview.raw_records_read,1);assert.equal(sitesPreview.raw_records[0][8],"Kortrijk");
