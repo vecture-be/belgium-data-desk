@@ -5,6 +5,7 @@
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { datasetLifecycle, lifecycleSearchIntent, lifecycleRank, datasetTemporalSemantics, observeSeriesTime, seriesTimeEvidence, reviewedObservationCoverage, historicalSolarYear } from "./public/dataset-lifecycle-v1.mjs";
+import { awvCalendarIntent, awvCalendarAccess, reviewedAwvCalendar } from "./lib/awv-calendar-evidence.mjs";
 import { awvReviewedReferenceAudit, awvReviewedMonthAudit } from "./public/awv-audit-evidence-v1.mjs";
 import { awvSchema, createAwvObservationAudit, inspectAwvReference } from "./public/awv-observation-v1.mjs";
 import { archiveEvidence, archivePartition, archivePartitionId, archiveReferenceId, archiveMonthIntent, isPartitionArchive, AWV_ARCHIVE_ID } from "./public/dataset-archive-v1.mjs";
@@ -408,6 +409,21 @@ export async function searchDatasets(reader,args){
     !ignoreCoverageYear&&!coversYear(d,year)?"requested coverage year not established":null,
     !inLanguage(d,lang)?"requested language not established":null
   ].filter(Boolean);
+  // Exact reviewed site/direction lookup; municipality discovery never
+  // substitutes a city-wide count or silently mixes physical counters.
+  const awvIntent=dataScope&&rawQuery.length<=200?awvCalendarIntent(q):null;
+  if(awvIntent){
+    if(explicitYear&&explicitYear!==Number(awvIntent.month.slice(0,4)))return{error:"Requested month conflicts with covers_year."};
+    const rec=await loadRecord(reader,AWV_ARCHIVE_ID);
+    const reasons=rec.error||rec.quarantine?["source record unavailable"]:filterReasons(rec.d,{ignoreCoverageYear:true});
+    const partition=archivePartition(AWV_ARCHIVE_ID,awvIntent.month);
+    if(reasons.length)return{query:q,scope,candidates_considered:1,match_status:"no_results",awv_observation:{...awvIntent,status:"source_excluded",reasons},results:[],note:TRUST_NOTE};
+    const evidence=await reviewedAwvCalendar(reader,awvIntent,{limit});
+    const supported=["reviewed_stream_count_evidence","reviewed_municipality_stream_discovery"].includes(evidence.status);
+    return{query:q,scope,candidates_considered:1,match_status:supported?evidence.status:"no_results",awv_observation:evidence,
+      results:supported&&partition?.partition_id?[{...summary(rec.d,null),match_basis:"dated_awv_calendar_stream_evidence",partition_id:partition.partition_id,catalogue_not_observation_evidence:true}]:[],
+      note:TRUST_NOTE};
+  }
   const monthIntent=dataScope&&rawQuery.length<=200?archiveMonthIntent(q):null;
   if(monthIntent){
     if(explicitYear&&explicitYear!==Number(monthIntent.month.slice(0,4)))return{error:"Requested month conflicts with covers_year."};
@@ -976,7 +992,7 @@ export async function getDataset(reader,args){
     if(partition.status!=="listed_at_review")return{error:"Requested partition was not listed in the dated publisher directory.",archive_selection:partition};
     const parent=await getDataset(reader,{id:AWV_ARCHIVE_ID});
     if(parent.error||parent.data_quality_warning)return{error:parent.error||parent.data_quality_warning};
-    return{id:partition.partition_id,parent_dataset_id:AWV_ARCHIVE_ID,title:parent.title+" — "+partition.month,publisher:parent.publisher,kind:"dataset",topic:parent.topic,licence:parent.licence,landing_page:parent.landing_page,source_links:parent.source_links,access_tier:"download",columns:awvSchema("observations",partition.month).fields,schema_evidence:awvSchema("observations",partition.month),...(awvReviewedMonthAudit(partition.month)?{reviewed_observation_audit:awvReviewedMonthAudit(partition.month)}:{}),field_notes:{columns:"Publisher-documented positional names; source CSV has no header. Preview checks live row shape."},archive_selection:partition,preview_available:true,files:[{format:"CSV",url:partition.url,access_kind:"download",size_bytes:null}],analysis:{download:partition.url,access_note:"One monthly partition only. Direct publisher download; inspect the schema, time interval, counter direction, missing values and reference-table joins before counting or aggregating."},note:TRUST_NOTE};
+    return{id:partition.partition_id,parent_dataset_id:AWV_ARCHIVE_ID,title:parent.title+" — "+partition.month,publisher:parent.publisher,kind:"dataset",topic:parent.topic,licence:parent.licence,landing_page:parent.landing_page,source_links:parent.source_links,access_tier:"download",columns:awvSchema("observations",partition.month).fields,schema_evidence:awvSchema("observations",partition.month),...(awvReviewedMonthAudit(partition.month)?{reviewed_observation_audit:awvReviewedMonthAudit(partition.month),reviewed_analytical_access:awvCalendarAccess(partition.month)}:{}),field_notes:{columns:"Publisher-documented positional names; source CSV has no header. Preview checks live row shape."},archive_selection:partition,preview_available:true,files:[{format:"CSV",url:partition.url,access_kind:"download",size_bytes:null}],analysis:{download:partition.url,access_note:"One monthly partition only. Direct publisher download; inspect the schema, time interval, counter direction, missing values and reference-table joins before counting or aggregating."},note:TRUST_NOTE};
   }
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,auth=AUTHORITIES.find(a=>a.ids.includes(d.id)),reviewedPv=Object.values(PV_REGIONAL_SOURCES).flat().find(s=>s.id===d.id);
@@ -1387,6 +1403,8 @@ export function researchDocument(g){
     profile?"Recorded file profile: "+JSON.stringify(profile):"",
     g.trust?.checked_by_this_service?.length?"Checked evidence:\n"+g.trust.checked_by_this_service.map(v=>"- "+v).join("\n"):"",
     g.trust?.disagreements?.length?"Evidence disagreements:\n"+g.trust.disagreements.map(v=>"- "+v).join("\n"):"",
+    g.reviewed_analytical_access?"Reviewed AWV calendar-stream access: "+JSON.stringify(g.reviewed_analytical_access):"",
+    g.reviewed_observation_audit?"Dated whole-file AWV audit (not current file guarantee): "+JSON.stringify(g.reviewed_observation_audit):"",
     g.structured_access?"Reviewed structured access (dataset-level capability, not a verification of any particular requested selection): "+JSON.stringify(g.structured_access):"",
     g.structured_access?"Select the exact geography, period, category and edition/sector in the named analytical tool. Missing observations are not zero; dataset coverage does not establish joint observation coverage. This fetch has no search-query context and does not include verified observation values.":"",
     "This document describes a catalogue entry. The linked report/file itself was not read by fetch. Do not treat metadata or a link check as verification of its contents.",TRUST_NOTE];

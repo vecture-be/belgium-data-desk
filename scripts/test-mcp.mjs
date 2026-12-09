@@ -675,6 +675,14 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
   assert.equal(result.results[0].catalogue_not_observation_evidence,true);
   // Same public MCP methods accept a virtual ID returned by exact month
   // discovery. The first record is retained, whether data or a header.
+  fs.mkdirSync(path.join(dir,"relationships"),{recursive:true});
+  for(const month of ["2026-10","2026-11"])fs.copyFileSync(new URL("../public/relationships/awv-calendar-"+month+".json",import.meta.url),path.join(dir,"relationships","awv-calendar-"+month+".json"));
+  const exact=(await call("search_datasets",{query:"AWV fietstellingen site 100038932 IN 2026-11"})).structuredContent;
+  assert.equal(exact.match_status,"reviewed_stream_count_evidence");assert.equal(exact.awv_observation.rows[0].published_count_sum,58866);assert.equal(exact.awv_observation.rows[0].coverage_pct,100);
+  const unknown=(await call("search_datasets",{query:"AWV fietstellingen site 999999999999 2026-11"})).structuredContent;
+  assert.equal(unknown.match_status,"no_results");assert.equal(unknown.awv_observation.status,"no_matching_observed_stream");assert.deepEqual(unknown.results,[]);
+  const conflict=(await call("search_datasets",{query:"AWV fietstellingen site 100038932 IN 2026-11",covers_year:2025})).structuredContent;
+  assert.match(conflict.error,/conflicts/);
   const part=result.archive_selection.partition_id;
   assert.equal(part,"curated:awv-bike-counts-monthly@2026-11");
   assert.equal(result.results[0].partition_id,part);
