@@ -112,6 +112,9 @@ jobs:
           gh release download full-check-state -p full-check.jsonl.gz -D .cache
           gunzip -f .cache/full-check.jsonl.gz
 
+      - name: Refresh reviewed monthly publisher archive directory
+        run: node scripts/refresh-archive-index.mjs
+
       - name: Build search index and pages (catalogue sanity gates compare with the deployed catalogue)
         env:
           SANITY_PREVIOUS_ORIGIN: ${{ vars.PUBLIC_URL || 'https://data.vecture.be' }}
