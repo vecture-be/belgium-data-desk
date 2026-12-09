@@ -54,8 +54,9 @@ export function renderReviewedSource(id,landingPage){
     if(coverage.edition_start||coverage.edition_end)items.push("<li>Publisher edition boundary: "+esc(coverage.edition_start?"from "+coverage.edition_start:"through "+coverage.edition_end)+".</li>");
   }
   if(semantics)items.push("<li>Timestamp bounds include forecast validity dates. A future timestamp does not establish a measurement.</li>");
-  if(archive){items.push("<li>Publisher listed "+esc(archive.listed_partitions)+" monthly files from "+esc(archive.listed_from)+" through "+esc(archive.listed_through)+" on "+esc(archive.reviewed_on)+". File contents and observation completeness not verified.</li>");
+  if(archive){items.push("<li>Publisher listed "+esc(archive.listed_partitions)+" monthly files from "+esc(archive.listed_from)+" through "+esc(archive.listed_through)+" on "+esc(archive.reviewed_on)+". Whole-month observation completeness not verified.</li>");
     const p=archive.latest_ended_calendar_month;if(p)items.push('<li>Latest ended calendar month at review: <a href="'+esc(p.url)+'" rel="noopener" target="_blank">'+esc(p.month)+' CSV</a> (completeness not verified)</li>');
+    items.push("<li>Publisher-confirmed headerless CSV; Europe/Brussels local timestamps. Site IDs changed in July 2026; older IDs require a historical mapping. Repeated autumn clock labels are not necessarily duplicate observations.</li>");
     for(const ref of archive.reference_tables)items.push('<li>Reference only: <a href="'+esc(ref.url)+'" rel="noopener" target="_blank">'+esc(ref.role)+'</a></li>');}
   const source=coverage?.source||life?.source||semantics?.source||archive?.source;
   return '<div class="card-disagree"><h4>Source and time evidence</h4><ul class="card-facts">'+items.join("")+'</ul><p class="dk-note"><a href="'+esc(source)+'" target="_blank" rel="noopener">Publisher documentation</a></p></div>';
