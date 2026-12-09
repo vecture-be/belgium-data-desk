@@ -864,6 +864,9 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     const records=[
       {id:"national:operator",title:"Energy consumption",description:"Annual municipality and street electricity and gas consumption.",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
       {id:"national:production",title:"Local electricity production by municipality",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:storage",title:"Energy storage systems connected to the distribution grid",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:wastebattery",title:"Used battery collection and recycling",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
+      {id:"national:otherstorage",title:"Energy storage systems",provider:"ORES",dataKind:"dataset",topic:"energy"},
       {id:"national:gasnetwork",title:"Gas grid operators by municipality",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
       {id:"national:statconsumption",title:"Verbruiksgegevens per NACE sector",description:"Hoofdgemeente, verbruik.",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
       {id:"national:ev",title:"Aangemelde private laadpunten voor elektrische voertuigen",provider:"Fluvius",dataKind:"dataset",topic:"energy"},
@@ -888,6 +891,11 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
       const r=await query(q);assert.ok(r.results.length,q);
       assert.ok(r.results.every(v=>v.id==="curated:fluvius-capaciteitswijzer"||v.id==="curated:fluvius-netcongestie-kaarten"),q);
     }
+    for(const q of ["Fluvius thuisbatterijen","Fluvius home batteries","Fluvius batteries domestiques","Fluvius Heimspeicher","Fluvius energieopslag","Fluvius stockage d’énergie"]){
+      const r=await query(q);assert.deepEqual(r.results.map(v=>v.id),["national:storage"],q);
+      assert.equal(r.related_tool,undefined,q);
+    }
+    assert.notEqual((await query("Fluvius used battery collection")).results[0]?.id,"national:storage");
     const map=await query("Fluvius Capaciteitswijzer","maps");
     assert.equal(map.results[0]?.id,"curated:fluvius-capaciteitswijzer");
     const scoped=await query("Fluvius Capaciteitswijzer","datasets");
