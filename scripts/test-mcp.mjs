@@ -680,7 +680,7 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
   assert.equal(result.results[0].partition_id,part);
   const selected=(await call("get_dataset",{id:part})).structuredContent;
   assert.equal(selected.id,part);assert.equal(selected.preview_available,true);
-  assert.deepEqual(selected.columns,[]);assert.equal(selected.analysis.duckdb,undefined);
+  assert.deepEqual(selected.columns,["site_id","richting","type","van","tot","aantal"]);assert.equal(selected.schema_evidence.header_present,false);assert.equal(selected.analysis.duckdb,undefined);
   assert.equal(selected.files[0].url,result.archive_selection.url);
   const requested=[];
   const rawCall=mcpCall(dirEnv(dir),{previewFile:makePreviewFile({},{index:{},fetchImpl:async(url,init)=>{
@@ -696,6 +696,23 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
   assert.match(invalid.error,/not listed/);assert.equal(requested.length,1);
   const noArbitraryUrl=(await rawCall("preview_dataset",{id:"https://example.org/data.csv"})).structuredContent;
   assert.match(noArbitraryUrl.error,/Unknown dataset/);assert.equal(requested.length,1);
+  const sourceCall=mcpCall(dirEnv(dir),{previewFile:makePreviewFile({},{index:{},fetchImpl:async(url)=>{
+    const csv=url.endsWith("sites.csv")?"100038932,100038932,3.26286,50.83066,Eco Display Classic Budastraat,Vlaamse Overheid A. Wegen enVerkeer,,,Kortrijk,15,2017-09-26\n":url.endsWith("richtingen.csv")?"100038932,IN,Cyclists IN\n100038932,OUT,Cyclists OUT\n":"100038932,IN,FIETSERS,2026-11-01 00:00:00.0,2026-11-01 00:15:00.0,6\n100038932,IN,FIETSERS,2026-11-01 00:15:00.0,2026-11-01 00:30:00.0,0\n";
+    return new Response(csv,{headers:{"content-type":"text/csv"}});
+  }})});
+  const obs=(await sourceCall("preview_dataset",{id:part,rows:2})).structuredContent;
+  assert.equal(obs.header_status,"publisher_documented_headerless");
+  assert.deepEqual(obs.columns,selected.columns);
+  assert.equal(obs.observation_evidence.records_conforming,2);assert.equal(obs.observation_evidence.explicit_zero_count_fields,1);
+  assert.equal(obs.raw_records[0][5],"6");
+  const sitesId=AWV_ARCHIVE_ID+"@sites",directionsId=AWV_ARCHIVE_ID+"@directions";
+  const sitesMeta=(await sourceCall("get_dataset",{id:sitesId})).structuredContent;
+  assert.equal(sitesMeta.reference_selection.role,"site_reference");assert.equal(sitesMeta.columns.length,11);
+  const sitesPreview=(await sourceCall("preview_dataset",{id:sitesId,rows:1})).structuredContent;
+  assert.equal(sitesPreview.distribution_scope,"reference_table");assert.equal(sitesPreview.reference_evidence.scope,"whole_reference_file");
+  assert.equal(sitesPreview.raw_records_read,1);assert.equal(sitesPreview.raw_records[0][8],"Kortrijk");
+  const directionsPreview=(await sourceCall("preview_dataset",{id:directionsId,rows:2})).structuredContent;
+  assert.equal(directionsPreview.reference_evidence.distinct_keys,2);assert.equal(directionsPreview.header_status,"publisher_documented_headerless");
   const absent=(await call("search_datasets",{query:"AWV fietstellingen 2027-01"})).structuredContent;
   assert.equal(absent.match_status,"no_results");assert.equal(absent.archive_selection.url,undefined);
   const g=(await call("get_dataset",{id:AWV_ARCHIVE_ID})).structuredContent;
