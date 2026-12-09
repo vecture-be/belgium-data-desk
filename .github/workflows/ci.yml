@@ -22,11 +22,6 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
-      - name: Review AWV public source schema (non-blocking)
-        if: github.event_name == 'pull_request'
-        run: |
-          node scripts/review-awv-source.mjs
-          node scripts/audit-awv-month.mjs
       - run: python3 scripts/package-chatgpt.py
       - name: Validate latest independently anchored fiscal income release
         if: github.event_name == 'pull_request'
