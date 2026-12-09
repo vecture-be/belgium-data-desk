@@ -30,7 +30,9 @@ for(const [role,file] of [["sites","sites.csv"],["directions","richtingen.csv"]]
   }});
   if(parsed.malformedRows||parsed.rowCount!==expected.records)throw Error("reference count mismatch");
 }
-for(const month of awvReviewedMonths()){
+const selectedMonths=process.argv.slice(2).length?process.argv.slice(2):awvReviewedMonths();
+if(selectedMonths.some(m=>!awvReviewedMonths().includes(m)))throw Error("Only independently audited analytical months are supported");
+for(const month of selectedMonths){
   const expected=awvReviewedMonthAudit(month),audit=createAwvCalendarAudit(month,sites,{includeDaily:true});
   const parser=createDelimitedAccumulator(",",{headerMode:"raw",sampleRows:0,inferRows:0,onRow:v=>audit.observe(v)});
   const decoder=new TextDecoder("utf-8",{fatal:true});
