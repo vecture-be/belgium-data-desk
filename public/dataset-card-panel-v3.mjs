@@ -1,5 +1,7 @@
 // "About this data" in the dataset inspector: fills the grid with what the weekly check measured in the file
 // (scripts/dataset-card.mjs, /cards/<shard>.json) and lists the other facts. No card means no change, not a verdict.
+import { archiveEvidence, isPartitionArchive } from "./dataset-archive-v1.mjs";
+import { limitedDistribution, suspectDataHeader } from "./tabular-records-v1.mjs";
 import { datasetLifecycle, reviewedObservationCoverage, datasetTemporalSemantics } from "./dataset-lifecycle-v1.mjs";
 const cache=new Map();
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -14,7 +16,7 @@ async function shard(k){
   return cache.get(k);
 }
 export async function loadCard(id){
-  for(const key of [id,"curated:"+id]){const s=await shard(idShard(key));if(s[key])return s[key]}
+  for(const key of [id,"curated:"+id]){const s=await shard(idShard(key));if(s[key]&&!isPartitionArchive(key)&&!limitedDistribution(s[key].file?.url)&&!suspectDataHeader((s[key].columns||[]).map(c=>c.name)))return s[key]}
   return null;
 }
 
@@ -39,8 +41,9 @@ export function renderCard(c){
 // Shared MCP/browser source evidence, available even without a cached file card.
 export function renderReviewedSource(id,landingPage){
   const life=datasetLifecycle(id,landingPage),coverage=reviewedObservationCoverage(id,landingPage),semantics=datasetTemporalSemantics(id,landingPage);
-  if(!life&&!coverage&&!semantics)return "";
-  const labels={discontinued:"Discontinued source",historical_archive:"Historical archive",current_historical_series:"Current historical series",current_near_real_time_series:"Current near-real-time series",simulated:"Simulated data — not observations"};
+  const archive=archiveEvidence(id);
+  if(!life&&!coverage&&!semantics&&!archive)return "";
+  const labels={discontinued:"Discontinued source",historical_archive:"Historical archive",current_historical_series:"Current historical series",current_near_real_time_series:"Current near-real-time series",current_derived_layer:"Current derived layer",simulated:"Simulated data — not observations"};
   const items=[];
   if(life){
     items.push("<li><b>"+esc(labels[life.status]||life.status)+"</b>"+(life.effective_date?" · "+esc(life.effective_date):"")+(life.note?" — "+esc(life.note):"")+"</li>");
@@ -51,7 +54,10 @@ export function renderReviewedSource(id,landingPage){
     if(coverage.edition_start||coverage.edition_end)items.push("<li>Publisher edition boundary: "+esc(coverage.edition_start?"from "+coverage.edition_start:"through "+coverage.edition_end)+".</li>");
   }
   if(semantics)items.push("<li>Timestamp bounds include forecast validity dates. A future timestamp does not establish a measurement.</li>");
-  const source=coverage?.source||life?.source||semantics?.source;
+  if(archive){items.push("<li>Publisher listed "+esc(archive.listed_partitions)+" monthly files from "+esc(archive.listed_from)+" through "+esc(archive.listed_through)+" on "+esc(archive.reviewed_on)+". File contents and observation completeness not verified.</li>");
+    const p=archive.latest_ended_calendar_month;if(p)items.push('<li>Latest ended calendar month at review: <a href="'+esc(p.url)+'" rel="noopener" target="_blank">'+esc(p.month)+' CSV</a> (completeness not verified)</li>');
+    for(const ref of archive.reference_tables)items.push('<li>Reference only: <a href="'+esc(ref.url)+'" rel="noopener" target="_blank">'+esc(ref.role)+'</a></li>');}
+  const source=coverage?.source||life?.source||semantics?.source||archive?.source;
   return '<div class="card-disagree"><h4>Source and time evidence</h4><ul class="card-facts">'+items.join("")+'</ul><p class="dk-note"><a href="'+esc(source)+'" target="_blank" rel="noopener">Publisher documentation</a></p></div>';
 }
 /** Replaces the catalogue's guesses in the "About this data" grid with what the weekly check measured in the file. */
