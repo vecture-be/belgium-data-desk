@@ -1,0 +1,18 @@
+name: FAVV residual locality evidence audit
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-favv-locality-gaps.py'
+      - 'scripts/audit-rsz-locality-reference.py'
+      - 'scripts/audit-favv-locality-coverage.py'
+      - '.github/workflows/favv-locality-gaps.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 scripts/audit-favv-locality-gaps.py

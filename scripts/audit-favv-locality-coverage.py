@@ -22,7 +22,7 @@ norm = GEO["norm"]
 REF = date(2026, 12, 7)
 
 
-def locality_index(root, by_postcode, places, mergers, reference_date):
+def locality_index(root, by_postcode, places, mergers, reference_date, *, source_label=norm, include_blocked=False):
     """A conflicting or incomplete annex row blocks that exact locality key."""
     candidates = defaultdict(set)
     stats = Counter()
@@ -40,7 +40,7 @@ def locality_index(root, by_postcode, places, mergers, reference_date):
         if not first <= reference_date <= last:
             stats["outside_validity"] += 1
             continue
-        pc, locality = row["Postcodes"], norm(row["Gemeente"])
+        pc, locality = row["Postcodes"], source_label(row["Gemeente"])
         if not re.fullmatch(r"\d{4}", pc) or not locality:
             stats["invalid_locality_key"] += 1
             continue
@@ -63,7 +63,7 @@ def locality_index(root, by_postcode, places, mergers, reference_date):
     valid = {k: next(iter(v)) for k, v in candidates.items() if len(v) == 1 and None not in v}
     stats["unique_corroborated_locality_keys"] = len(valid)
     stats["blocked_locality_keys"] = len(candidates) - len(valid)
-    return valid, dict(stats)
+    return (valid, dict(stats), set(candidates)-set(valid)) if include_blocked else (valid, dict(stats))
 
 
 def enhanced_resolver(baseline, aliases, places):
