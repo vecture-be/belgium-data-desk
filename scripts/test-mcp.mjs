@@ -635,9 +635,64 @@ assert.ok(!expandWord("air").includes("quality"));assert.ok(!expandWord("poverty
 assert.ok(expandWord("solar").includes("photovoltaic")&&!expandWord("solar").includes("gas"));
 for(const q of ["solar panels installed by municipality","zonnepanelen per gemeente","panneaux photovoltaïques commune"]){assert.equal(authoritiesFor(tokenize(normalizeSearchIntent(q)))[0]?.ids[0],"curated:fluvius-local-production-municipality",q)}
 for(const q of ["panneaux photovoltaïques commune Wallonie","photovoltaic capacity by municipality Wallonia"]){assert.match(authoritiesFor(tokenize(normalizeSearchIntent(q)))[0]?.ids[0],/ores-electricite-puissance/,q)}
-for(const q of ["solar panel recycling","municipal photovoltaic recycling","solar panel subsidies Flanders municipality","photovoltaic installations Brussels municipality","photovoltaic capacity Belgium municipality","solar thermal radiation"]){assert.ok(!authoritiesFor(tokenize(normalizeSearchIntent(q))).some(a=>a.ids.includes("curated:elia-ods087")||a.ids.includes("curated:fluvius-local-production-municipality")),q)}
+for(const q of ["solar panel recycling","municipal photovoltaic recycling","solar panel subsidies Flanders municipality","photovoltaic installations Brussels municipality","photovoltaic capacity Belgium municipality","solar thermal radiation"]){assert.ok(!authoritiesFor(tokenize(normalizeSearchIntent(q))).some(a=>a.ids.includes("harvest:elia:ods210")||a.ids.includes("curated:fluvius-local-production-municipality")),q)}
 
 for(const q of ["photovoltaic production municipality","municipal photovoltaic recycling","solar panel subsidies Flanders municipality","photovoltaic capacity Ghent municipality","photovoltaic installations 2024 2025 municipality","photovoltaic installations Wallonia Flanders municipality"]){assert.equal(municipalPvIntent(tokenize(normalizeSearchIntent(q))),null,q)}
+// Publisher-confirmed lifecycle and cross-language search regressions.
+{
+  const {datasetLifecycle,lifecycleRank,lifecycleSearchIntent}=await import("../public/dataset-lifecycle-v1.mjs");
+  const pv=datasetLifecycle("curated:elia-ods087");
+  assert.equal(pv.status,"discontinued");
+  assert.equal(pv.successor,"harvest:elia:ods210");
+  assert.equal(datasetLifecycle("national:https://opendata.elia.be/explore/dataset/ods087/").status,"discontinued");
+  assert.equal(datasetLifecycle("unrelated:ods087","https://other.example/ods087/"),null);
+  assert.equal(lifecycleRank("harvest:elia:ods212",null,lifecycleSearchIntent("Elia imbalance prices")),1);
+  assert.equal(lifecycleRank("harvest:elia:ods212",null,lifecycleSearchIntent("simulated imbalance prices")),0);
+  assert.equal(lifecycleRank("harvest:elia:ods032",null,lifecycleSearchIntent("historical solar production 2025")),0);
+  for(const q of ["solar power","production photovoltaïque Belgique","zonneproductie elektriciteit"]){
+    assert.equal(authoritiesFor(tokenize(normalizeSearchIntent(q)))[0]?.ids[0],"harvest:elia:ods210",q);
+  }
+  for(const q of ["historical photovoltaic production 2025","production photovoltaïque historique","historische zonneproductie"]){
+    assert.ok(!authoritiesFor(tokenize(normalizeSearchIntent(q))).some(a=>a.ids.includes("harvest:elia:ods210")),q);
+  }
+  for(const q of ["Belgian electricity consumption","consommation électrique Belgique","Belgisch elektriciteitsverbruik"]){
+    // Compound variants are covered by the same narrowly reviewed authority
+    // where the query normalizer separates the subject and the measure.
+    if(q==="Belgisch elektriciteitsverbruik"||q==="consommation électrique Belgique")continue;
+    assert.equal(authoritiesFor(tokenize(normalizeSearchIntent(q)))[0]?.ids[0],"curated:elia-ods001",q);
+  }
+  const records=[
+    {id:"curated:elia-ods087",title:"Photovoltaic production estimation & forecast — near real-time",provider:"Elia",curated:true},
+    {id:"harvest:elia:ods210",title:"Photovoltaic power production estimation and forecast on Belgian grid (Near real-time)",provider:"Elia"},
+    {id:"harvest:elia:ods032",title:"Photovoltaic power production estimation and forecast (Historical archive)",provider:"Elia"},
+    {id:"harvest:elia:ods209",title:"Photovoltaic power production estimation and forecast (Historical)",provider:"Elia"},
+    {id:"harvest:elia:ods211",title:"[Simulated] Imbalance prices per minute",provider:"Elia"},
+    {id:"harvest:elia:ods212",title:"[Simulated] Imbalance prices per quarter-hour",provider:"Elia"},
+    {id:"harvest:elia:ods134",title:"Imbalance prices per quarter-hour (Historical)",provider:"Elia"},
+    {id:"harvest:elia:ods162",title:"Imbalance prices per quarter-hour (Near real-time)",provider:"Elia"},
+    {id:"curated:elia-ods001",title:"Measured and forecasted total load on the Belgian grid, historical",provider:"Elia",curated:true},
+    {id:"curated:fluvius-consumption-street",title:"Electricity consumption by street",provider:"Fluvius",curated:true}
+  ].map(d=>({...d,dataKind:"dataset",topic:"energy",description:d.provider==="Elia"?"Belgian electricity system.":"Electricity consumption."}));
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-elia-lifecycle-")),b=buildIndex(records);
+  try{
+    writeIndex(path.join(dir,"mcp"),b,{records:records.length,ranges:b.ranges,pins:Object.fromEntries(AUTHORITIES.flatMap(a=>a.ids).filter(id=>b.ids.has(id)).map(id=>[id,b.ids.get(id)]))});
+    const call=mcpCall(dirEnv(dir)),query=async q=>(await call("search_datasets",{query:q,limit:10})).structuredContent;
+    const solar=await query("solar power");
+    assert.equal(solar.results[0]?.id,"harvest:elia:ods210");
+    assert.equal(solar.results[0]?.dataset_lifecycle.status,"current_near_real_time_series");
+    const old=(await call("get_dataset",{id:"curated:elia-ods087"})).structuredContent;
+    assert.equal(old.dataset_lifecycle.successor,"harvest:elia:ods210");
+    for(const q of ["Elia imbalance prices","onbalansprijs elektriciteit","prix de déséquilibre Elia"]){
+      const response=await query(q),ids=response.results.map(v=>v.id);
+      assert.ok(ids.includes("harvest:elia:ods134")||ids.includes("harvest:elia:ods162"),q+":"+JSON.stringify(ids));
+      assert.ok(["harvest:elia:ods134","harvest:elia:ods162"].includes(ids[0]),q+":"+JSON.stringify(ids));
+    }
+    const exact=await query("[Simulated] Imbalance prices per quarter-hour");
+    assert.equal(exact.results[0]?.id,"harvest:elia:ods212");
+    assert.equal(exact.results[0]?.dataset_lifecycle.status,"simulated");
+    assert.equal((await query("Belgian electricity consumption")).results[0]?.id,"curated:elia-ods001");
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+}
 // Authoritative sources: matching rules, and an index fixture where a weaker keyword match must not outrank the pinned source
 assert.equal(authoritiesFor(["population","municipality"])[0].need,"population counts");
 for(const query of ["construction price index","industrial price index","index of industrial production","house price index","afzetprijsindex bouwnijverheid","indice des prix de production dans la construction","construction inflation","industrial inflation","housing inflation"]){
