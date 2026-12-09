@@ -17,7 +17,11 @@ function eliaSourceId(id,landingPage){
     /^https:\/\/opendata\.elia\.be\/explore\/dataset\/(ods\d+)(?:\/|$)/i.exec(String(landingPage??""))?.[1];
   return key?.toLowerCase()??null;
 }
+const AWV_CURRENT="national:bf074674-ee4c-46aa-b018-dbea38ec6084";
+const awvHistoric=new Set(["curated:awv-speed-regimes-archive","awv-speed-regimes-archive","national:7a744336-c0e9-4f81-ac61-e2a66a5a5739"]);
 export function datasetLifecycle(id,landingPage){
+  if(awvHistoric.has(id))return{status:"historical_archive",successor:AWV_CURRENT,source:"https://www.vlaanderen.be/datavindplaats/catalogus/snelheidsregimes-langs-de-genummerde-wegen-in-beheer-van-awv",note:"Publisher marks this layer historical. The current derived layer differs in network scope and method; it is not legal proof of a speed limit or a schema-equivalent replacement."};
+  if(id===AWV_CURRENT)return{status:"current_derived_layer",source:"https://www.vlaanderen.be/datavindplaats/catalogus/afgeleide-snelheidsregimes-vlaams-gewest",note:"Publisher marks the derived layer continuously updated; its quality depends on the road and traffic-sign registers. Not legal proof of a speed limit; consult the applicable signs and rules. Publisher metadata also states reuse conditions."};
   const key=eliaSourceId(id,landingPage);
   return key&&Object.hasOwn(records,key)?{...records[key]}:null;
 }
