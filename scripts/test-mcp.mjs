@@ -677,6 +677,19 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
   // discovery. The first record is retained, whether data or a header.
   fs.mkdirSync(path.join(dir,"relationships"),{recursive:true});
   for(const month of ["2026-10","2026-11"])fs.copyFileSync(new URL("../public/relationships/awv-calendar-"+month+".json",import.meta.url),path.join(dir,"relationships","awv-calendar-"+month+".json"));
+  for(const month of ["2026-10","2026-11"])for(let shard=0;shard<4;shard++){
+    const name="awv-daily-"+month+"-"+shard+".json";
+    fs.copyFileSync(new URL("../public/relationships/"+name,import.meta.url),path.join(dir,"relationships",name));
+  }
+  const exactDay=(await call("search_datasets",{query:"AWV fietstellingen site 100038932 IN 2026-10-25"})).structuredContent;
+  assert.equal(exactDay.match_status,"reviewed_daily_stream_evidence");assert.equal(exactDay.awv_observation.rows[0].published_count_sum,989);
+  assert.deepEqual(exactDay.awv_observation.autumn_02_start_multiplicity,[1,1,1,1]);assert.equal(exactDay.awv_observation.rows[0].missing_calendar_slots,4);
+  const dailySeries=(await call("search_datasets",{query:"AWV fietstellingen site 100038932 IN 2026-11 per dag"})).structuredContent;
+  assert.equal(dailySeries.match_status,"reviewed_daily_stream_evidence");assert.equal(dailySeries.awv_observation.daily_series.length,30);
+  const missingDay=(await call("search_datasets",{query:"AWV fietstellingen site 300026110 IN 2026-11-27"})).structuredContent;
+  assert.equal(missingDay.awv_observation.rows[0].published_count_sum,null);assert.equal(missingDay.awv_observation.rows[0].matched_calendar_slots,0);
+  const invalidDate=(await call("search_datasets",{query:"AWV fietstellingen site 100038932 IN 2026-11-31"})).structuredContent;
+  assert.equal(invalidDate.match_status,"no_results");assert.equal(invalidDate.awv_observation.status,"invalid_calendar_date");
   const exact=(await call("search_datasets",{query:"AWV fietstellingen site 100038932 IN 2026-11"})).structuredContent;
   assert.equal(exact.match_status,"reviewed_stream_count_evidence");assert.equal(exact.awv_observation.rows[0].published_count_sum,58866);assert.equal(exact.awv_observation.rows[0].coverage_pct,100);
   const unknown=(await call("search_datasets",{query:"AWV fietstellingen site 999999999999 2026-11"})).structuredContent;

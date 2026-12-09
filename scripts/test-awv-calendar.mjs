@@ -22,8 +22,9 @@ audit.observe(row("2026-10-01 00:00:00","2026-10-01 00:15:00","3","OUT","AUTOS")
 const a=audit.finish(),r=a.rows[0];
 assert.equal(r[2],5);assert.equal(r[3],2);assert.equal(r[4],1);assert.equal(r[5],1);assert.equal(r[6],null);assert.equal(r[8],3);assert.equal(r[9],2977);assert.equal(r[10],1);assert.equal(r[11],1);assert.equal(a.other_count_type_records,1);assert.equal(a.rows[1][6],3);
 assert.deepEqual(awvCalendarIntent("AWV fietstellingen site 100038932 IN 2026-11"),{month:"2026-11",site_id:"100038932",direction:"IN"});
+assert.deepEqual(awvCalendarIntent("AWV fietstellingen site 1 IN 2026-11 per dag"),{month:"2026-11",site_id:"1",direction:"IN",daily:true});
 assert.deepEqual(awvCalendarIntent("AWV bicycle counts municipality Kortrijk 2026-11"),{month:"2026-11",municipality:"kortrijk"});
-for(const q of ["AWV fietstellingen site 100038932 IN 2026-11 versus 2026-10","AWV fietstellingen site 1 2026-11 2026-10","AWV fietstellingen site 1 IN 2026-11 per dag","AWV fietstellingen gemeente Kortrijk 2026-11 excluding weekends","AWV fietstellingen site 1 TOTAL 2026-11","AWV fietstellingen 2026-11"])assert.equal(awvCalendarIntent(q),null,q);
+for(const q of ["AWV fietstellingen site 100038932 IN 2026-11 versus 2026-10","AWV fietstellingen site 1 2026-11 2026-10","AWV fietstellingen gemeente Kortrijk 2026-11 excluding weekends","AWV fietstellingen site 1 TOTAL 2026-11","AWV fietstellingen 2026-11"])assert.equal(awvCalendarIntent(q),null,q);
 const assets={};
 for(const month of ["2026-10","2026-11"]){
   const asset=JSON.parse(await fs.readFile(new URL("../public/relationships/awv-calendar-"+month+".json",import.meta.url),"utf8"));
