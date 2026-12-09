@@ -50,6 +50,8 @@ export function inspectAwvObservation(values,month){
   const countState=count===""?"blank":integer(count)?"nonnegative_integer":"invalid";
   if(countState==="invalid")issues.push("count");
   if(a&&a.month!==month)issues.push("start_outside_partition");
+  const [year,mon]=String(month||"").split("-").map(Number),endBoundary=Date.UTC(year,mon,1);
+  if(b&&Number.isFinite(endBoundary)&&b.wall>endBoundary)issues.push("end_outside_partition");
   const clock=a&&b?[localClock(a),localClock(b)]:[];
   const dst=clock.some(c=>c!=="ordinary");
   const wallMinutes=a&&b?(b.wall-a.wall)/60000:null;
@@ -59,11 +61,11 @@ export function inspectAwvObservation(values,month){
   const transition=dst||springJump;
   if(wallMinutes!==null&&!transition&&wallMinutes<=0)issues.push("nonpositive_interval");
   if(clock.includes("spring_nonexistent_label"))issues.push("nonexistent_local_label");
-  return {shape:true,issues,countState,zero:countState==="nonnegative_integer"&&Number(count)===0,site,direction,type,from,to,wallMinutes,transition,ambiguous:clock.includes("autumn_ambiguous_label")};
+  return {shape:true,issues,countState,zero:countState==="nonnegative_integer"&&Number(count)===0,site,direction,type,from,to,fromWall:a?.wall,toWall:b?.wall,wallMinutes,transition,ambiguous:clock.includes("autumn_ambiguous_label")};
 }
 export function createAwvObservationAudit(month,{maxKeys=20000}={}){
   const issueCounts={},directions=new Set(),types=new Set(),sites=new Set(),wallDurations=new Map(),keys=new Set();
-  let records=0,validShape=0,blanks=0,zeros=0,invalid=0,ambiguous=0,transition=0,duplicateLabels=0,keyBudgetExceeded=false,earliest=null,latest=null;
+  let records=0,validShape=0,blanks=0,zeros=0,invalid=0,ambiguous=0,transition=0,duplicateLabels=0,keyBudgetExceeded=false,earliest=null,latest=null,earliestWall=Infinity,latestWall=-Infinity;
   return {observe(values){
     records++;const v=inspectAwvObservation(values,month);
     for(const k of v.issues)issueCounts[k]=(issueCounts[k]||0)+1;
@@ -75,9 +77,9 @@ export function createAwvObservationAudit(month,{maxKeys=20000}={}){
     if(DIRECTIONS.has(v.direction))directions.add(v.direction);
     if(TYPES.has(v.type))types.add(v.type);
     if(v.issues.length)return;
-    if(!earliest||v.from<earliest)earliest=v.from;if(!latest||v.to>latest)latest=v.to;
+    if(v.fromWall<earliestWall){earliest=v.from;earliestWall=v.fromWall}if(v.toWall>latestWall){latest=v.to;latestWall=v.toWall}
     if(!v.transition&&v.wallMinutes!==null)wallDurations.set(v.wallMinutes,(wallDurations.get(v.wallMinutes)||0)+1);
-    const key=JSON.stringify([v.site,v.direction,v.type,v.from,v.to]);
+    const key=JSON.stringify([v.site,v.direction,v.type,v.fromWall,v.toWall]);
     if(keys.has(key)){if(!v.ambiguous)duplicateLabels++}
     else if(keys.size<maxKeys)keys.add(key);else keyBudgetExceeded=true;
   },result({wholeFile=false}={}){
@@ -86,7 +88,7 @@ export function createAwvObservationAudit(month,{maxKeys=20000}={}){
       distinct_site_ids_in_checked_rows:sites.size,directions_seen:[...directions].sort(),count_types_seen:[...types].sort(),
       ...(earliest?{earliest_start_label:earliest,latest_end_label:latest}:{}),
       ordinary_wall_interval_minutes:[...wallDurations.entries()].sort((a,b)=>a[0]-b[0]).slice(0,8).map(([minutes,records])=>({minutes,records})),
-      dst_transition_records:transition,ambiguous_autumn_records:ambiguous,non_dst_repeated_local_keys:duplicateLabels,duplicate_check_complete:!keyBudgetExceeded,
+      dst_transition_records:transition,ambiguous_autumn_records:ambiguous,non_dst_repeated_local_keys:duplicateLabels,duplicate_check_complete:!keyBudgetExceeded,...(keyBudgetExceeded?{duplicate_note:"Key budget reached; repeated non-DST key count is a lower bound."}:{}),
       note:"Checks describe only parsed records, not counter uptime, completeness of all expected intervals or official reporting eligibility. Blank counts are not zero; local autumn labels may repeat legitimately."};
   }};
 }
