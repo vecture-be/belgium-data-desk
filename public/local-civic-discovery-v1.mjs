@@ -2,7 +2,7 @@
 // separately from generic traffic, parking, bicycle and crime vocabulary.
 // These keys describe metadata, never verified observations.
 const subjects=[
- {id:"bicycle_counts",key:"~civicbikecounts",queries:["fietstellingen","fietstelling","fietstelpalen","fietstelpaal","fietstelgegevens","bicycle counts","bike counts","cycling counts","bicycle counters","bike counters","cyclist counts","comptages velos","comptage velo","comptages cyclistes","comptage cycliste","comptage des velos","comptage des cyclistes","radverkehrszahlung"],evidence:["bornes de comptage cyclistes","comptages statiques des flux cyclistes","automatic bicycle counts","bicycle counter history","fietstelpunt","fietstelpunten"]},
+ {id:"bicycle_counts",key:"~civicbikecounts",queries:["fietstellingen","fietstelling","fietstelpalen","fietstelpaal","fietstelgegevens","bicycle counts","bike counts","cycling counts","bicycle counters","bike counters","cyclist counts","comptages velos","comptage velos","comptages velo","comptage velo","comptages cyclistes","comptage cycliste","comptage des velos","comptage des cyclistes","radverkehrszahlung"],evidence:["bornes de comptage cyclistes","comptages statiques des flux cyclistes","automatic bicycle counts","bicycle counter history","fietstelpunt","fietstelpunten"]},
  {id:"crime_statistics",key:"~civiccrime",queries:["criminaliteitscijfers","criminaliteitsstatistieken","misdaadcijfers","crime statistics","crime figures","recorded crime","statistiques de criminalite","chiffres de criminalite"],evidence:["recorded criminal facts","statistiques policieres de criminalite","geregistreerde criminele feiten"]},
  {id:"bicycle_parking",key:"~civicbikeparking",queries:["fietsparkings","fietsparking","fietsenstallingen","fietsenstalling","bicycle parking","bike parking","cycle parking","parkings velos","parking velo","stationnement velo","stationnement des velos"],evidence:["secured parking supply for bicycles","parking for bicycles"]},
  {id:"public_toilets",key:"~civictoilets",queries:["publiek sanitair","openbaar sanitair","openbare toiletten","publieke toiletten","public toilets","public restrooms","toilettes publiques","sanitaires publics"],evidence:[]},
@@ -30,7 +30,7 @@ export function localCivicIntent(query){
   }
   return null;
 }
-export function civicTitleSupportsIntent(title,intent){
+export function civicTitleSupportsIntent(title,intent,description=""){
   if(!civicSubjectKeys(title).includes(intent.key))return false;
   // An inventory of counter locations is useful for a counter search, but
   // is not a measurement series. Require more than the word "comptage"
@@ -40,6 +40,11 @@ export function civicTitleSupportsIntent(title,intent){
     const locations=/\b(?:emplacements?|localisations?|locaties?|locations?|coordinates?|coordonnees|standorte|positions?|ligging|inventaris|inventory|inventaire)\b/.test(t);
     const measurements=/\b(?:chiffres|donnees|mesures|metingen|cijfers|waarden|measurements|observations|counts|tellingen|fietstellingen|intensiteit|data)\b/.test(t);
     if(locations&&!measurements)return false;
+    // Some publishers use a count-like title for a point inventory. Recognize
+    // narrowly explicit location-only descriptions, not incidental mentions.
+    const desc=civicPhrase(description);
+    const pointInventory=/\b(?:localise les points de comptage|localisation des points de comptage|locaties van (?:de )?fietstel(?:palen|punten)|locations of (?:the )?(?:bicycle |bike )?count(?:ing)? points)\b/.test(desc);
+    if(pointInventory&&!measurements)return false;
   }
   return true;
 }

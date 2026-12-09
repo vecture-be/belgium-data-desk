@@ -702,7 +702,7 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
     make("harvest:counter-inventory","Locaties fietstelpalen Gent"),
     make("harvest:liege-counts","Bornes de comptage cyclistes et piétons - Chiffres","City of Liège"),
     make("harvest:liege-inventory","Bornes de comptage cyclistes et piétons - Emplacements","City of Liège"),
-    make("harvest:mons","Comptage vélos à tube","City of Mons"),
+    {...make("harvest:mons","Comptage vélos à tube","City of Mons"),description:"Ce jeu de données localise les points de comptage à tube réalisé deux fois par an."},
     make("curated:awv-bike-counts-monthly","Automatic bicycle counts — monthly CSV archive","Agentschap Wegen en Verkeer"),
     make("harvest:crime","Criminaliteitscijfers per wijk per maand Gent (2025)","City of Ghent","government"),
     make("harvest:crime-other","Crime statistics Leuven","City of Leuven","government"),
@@ -725,6 +725,8 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
     assert.deepEqual((await query("Ghent bicycle counts 2025")).results.map(v=>v.id),["harvest:bike:2025"]);
     assert.ok((await query("Ghent bicycle counters")).results.some(v=>v.id==="harvest:counter-inventory"));
     assert.deepEqual((await query("Liège bicycle counts")).results.map(v=>v.id),["harvest:liege-counts"]);
+    assert.deepEqual((await query("Mons bicycle counts")).results,[]);
+    assert.deepEqual((await query("Mons bicycle counters")).results.map(v=>v.id),["harvest:mons"]);
     assert.equal((await query("Ghent bicycle counts 2025",{covers_year:2024})).error,"Requested civic edition year conflicts with covers_year.");
     assert.deepEqual((await query("Ghent crime statistics")).results.map(v=>v.id),["harvest:crime"]);
     assert.deepEqual((await query("Gent fietsparkings")).results.map(v=>v.id),["harvest:parking"]);

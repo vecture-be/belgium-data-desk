@@ -866,6 +866,7 @@
   {"q":"Gand toilettes publiques","route":null,"top_id":"harvest:city-of-ghent:publiek-sanitair-gent","municipal":{"nis":"44021","subject":"public_toilets","min_results":1,"title_pattern":"sanitair|toiletten|toilets|toilettes"}},
   {"q":"Gent LEZ","route":null,"top_id":"harvest:city-of-ghent:lage-emissie-zone-gent","municipal":{"nis":"44021","subject":"low_emission_zone","min_results":1,"title_pattern":"lage emissie zone|low emission zone"}},
   {"q":"Liège bicycle counts","route":null,"municipal":{"nis":"62063","subject":"bicycle_counts","min_results":1,"title_pattern":"comptage|fietstel|bicycle counts","forbidden_title_pattern":"emplacements|locaties"}},
-  {"q":"Mons bicycle counts","route":null,"municipal":{"nis":"53053","subject":"bicycle_counts","min_results":1,"title_pattern":"comptage|fietstel|bicycle counts","forbidden_title_pattern":"stationnements|emplacements"}},
+  {"q":"Mons bicycle counts","route":null,"municipal":{"nis":"53053","subject":"bicycle_counts","title_pattern":"comptage|fietstel|bicycle counts","forbidden_title_pattern":"stationnements|emplacements"},"forbidden_ids":["national:https://www.odwb.be/explore/dataset/comptage-velos-a-tube-a-mons/"]},
+  {"q":"Mons bicycle counters","route":null,"municipal":{"nis":"53053","subject":"bicycle_counts","min_results":1,"title_pattern":"comptage|fietstel|bicycle counts|bicycle counters"}},
   {"q":"Zottegem bicycle counts","route":null,"municipal":{"nis":"41081","subject":"bicycle_counts","title_pattern":"fietstel|fietstelling|bicycle counts|bike counts|comptage","forbidden_title_pattern":"deelfiets|blue bike"}}
 ]

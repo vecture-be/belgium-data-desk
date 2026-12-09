@@ -681,7 +681,7 @@ export async function searchDatasets(reader,args){
         }
         const d=chunks.get(chunk)?.[idx%DOC_CHUNK];if(!d){skipped++;continue}
         const basis=localCivicGeography(d,aliases);
-        if(!basis||!civicTitleSupportsIntent(d.t,civic)||filterReasons(d).length)continue;
+        if(!basis||!civicTitleSupportsIntent(d.t,civic,d.s)||filterReasons(d).length)continue;
         const edition=civicEditionYear(d.t);
         if(civic.year&&edition!==civic.year&&!coversYear(d,civic.year))continue;
         matched.push({d,basis,edition});
