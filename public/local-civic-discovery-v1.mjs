@@ -25,9 +25,23 @@ export function localCivicIntent(query){
     let place=null;
     if(q.startsWith(a+" "))place=q.slice(a.length+1).replace(/^(?:in|of|van|de|du|a|te|pour|voor) /,"");
     else if(q.endsWith(" "+a))place=q.slice(0,-a.length-1).replace(/ (?:in|of|van|de|du|a|te|pour|voor)$/,"");
-    if(place&&place.split(" ").length<=7&&!/\d/.test(place))return{subject:s.id,key:s.key,place,year};
+    if(place&&place.split(" ").length<=7&&!/\d/.test(place))return{subject:s.id,key:s.key,place,year,
+      ...(s.id==="bicycle_counts"?{measurement_requested:!["bicycle counters","bike counters","fietstelpalen","fietstelpaal"].includes(a)}:{})};
   }
   return null;
+}
+export function civicTitleSupportsIntent(title,intent){
+  if(!civicSubjectKeys(title).includes(intent.key))return false;
+  // An inventory of counter locations is useful for a counter search, but
+  // is not a measurement series. Require more than the word "comptage"
+  // in the name of the counter when its title explicitly says locations.
+  if(intent.measurement_requested){
+    const t=civicPhrase(title);
+    const locations=/\b(?:emplacements?|localisations?|locaties?|locations?|coordinates?|coordonnees|standorte|positions?|ligging|inventaris|inventory|inventaire)\b/.test(t);
+    const measurements=/\b(?:chiffres|donnees|mesures|metingen|cijfers|waarden|measurements|observations|counts|tellingen|fietstellingen|intensiteit|data)\b/.test(t);
+    if(locations&&!measurements)return false;
+  }
+  return true;
 }
 export function localCivicGeography(doc,aliases){
   // Publisher identity and title mention are distinct. Neither proves row coverage.

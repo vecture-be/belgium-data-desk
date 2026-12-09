@@ -29,6 +29,16 @@ for(const c of cases){
   if(c.catalogue_ids&&JSON.stringify(ids)!==JSON.stringify(c.catalogue_ids))failures.push(c.q+": wrong catalogue source IDs "+JSON.stringify(ids));
   if(c.top_id&&ids[0]!==c.top_id)failures.push(c.q+": wrong leading source "+ids[0]);
   if(c.forbidden_ids?.some(id=>ids.includes(id)))failures.push(c.q+": forbidden source returned "+JSON.stringify(ids));
+  if(c.municipal){
+    const m=r.municipal_discovery,results=r.results||[];
+    if(!m||m.nis_code!==c.municipal.nis||m.subject!==c.municipal.subject)failures.push(c.q+": missing or wrong municipality/subject evidence");
+    if(results.length<(c.municipal.min_results||0))failures.push(c.q+": too few matching municipal records");
+    if(results.some(x=>x.match_basis!=="municipal_civic_catalogue_match"||!["title_place_name","municipal_publisher_identity"].includes(x.geography_match)))failures.push(c.q+": non-municipal catalogue match returned");
+    if(c.municipal.title_pattern&&results.some(x=>!new RegExp(c.municipal.title_pattern,"i").test(x.title)))failures.push(c.q+": unrelated subject returned");
+    if(c.municipal.forbidden_title_pattern&&results.some(x=>new RegExp(c.municipal.forbidden_title_pattern,"i").test(x.title)))failures.push(c.q+": incompatible title returned");
+    if(c.municipal.edition_year&&results.some(x=>x.title_edition_year!==c.municipal.edition_year))failures.push(c.q+": unexpected named edition");
+    if(m?.unevaluated_candidates)failures.push(c.q+": candidate budget exhausted");
+  }
   if(c.scope_suggestion&&r.scope_suggestion?.scope!==c.scope_suggestion)failures.push(c.q+": missing scope suggestion");
   for(const [k,v] of Object.entries(c.regional||{}))if(JSON.stringify(r.regional_coverage?.[k])!==JSON.stringify(v))failures.push(c.q+": wrong regional evidence "+k);
   if(c.no_regional&&r.regional_coverage)failures.push(c.q+": unexpected regional stock intent");
