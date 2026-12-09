@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCard } from "./dataset-card.mjs";
-import { pickTabularDistribution, invalidTabularProfile } from "./tabular-profile.mjs";
+import { pickTabularDistribution, invalidTabularProfile, temporalColumnRole } from "./tabular-profile.mjs";
 import { idShard } from "../mcp-server.mjs";
 import { buildScorecards } from "./health.mjs";
 import { facetsOf } from "./build-mcp-index.mjs";
@@ -81,14 +81,18 @@ export function backfillDocs(docs,cards){
   for(const d of docs){
     if(!d)continue;
     // Clear earlier derived values before recomputing from validated evidence.
-    delete d.dg;delete d.ld;delete d.fy;delete d.fyv;if(d.ym){delete d.y;delete d.ym;}
+    delete d.dg;delete d.ld;delete d.fy;delete d.fyv;delete d.et;delete d.tr;if(d.ym){delete d.y;delete d.ym;}
     const c=cards.get(d.id);if(!c||!currentProfile(c.file)||c.validation?.status==="validated_historical_read")continue;
     // search results carry what we verified: how many publisher statements the file contradicts, and the newest date in it
     if(c.disagreements?.length)d.dg=c.disagreements.length;else delete d.dg;
-    if(c.file?.rows_exact&&c.coverage?.time?.to)d.ld=String(c.coverage.time.to).slice(0,10);
+    const raw=c.coverage?.time,legacyEvent=temporalColumnRole(raw?.column)==="commissioning_event";
+    const t=legacyEvent?null:raw;
+    const event=c.coverage?.event_time||(legacyEvent?raw:null);
+    if(c.file?.rows_exact&&event)d.et={from:event.from,to:event.to,column:event.column,role:"commissioning_event"};
+    if(t&&temporalColumnRole(t.column)==="snapshot_reference")d.tr="snapshot_reference";
+    if(c.file?.rows_exact&&t?.to)d.ld=String(t.to).slice(0,10);
     // only from a whole-file read: the first 256 KiB of a file sorted newest-first gives the wrong period
     // (Elia "historical data as of 22/05/2024" read as 2026)
-    const t=c.coverage?.time;
     const evidence=c.coverage?.observed_years;
     if(c.file?.rows_exact&&evidence?.whole_file&&evidence.column===t?.column&&Array.isArray(evidence.years)&&evidence.years.length&&evidence.years.every(y=>Number.isInteger(y)&&y>=1800&&y<=2100))
       d.fyv=[...new Set(evidence.years)].sort((a,b)=>a-b);

@@ -1787,6 +1787,12 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(extended.card_comparison.differences[0].live,"2090-01-03");
   const placeholder=await forecastPreview("forecast_valid_time;value\n2090-01-02;1\n2090-01-03;\n");
   assert.equal(placeholder.card_comparison,undefined,"blank placeholder is not reporting evidence");
+  const eventPreview=await validPreview("maand_in_dienst;capacity\n2020-05;1\n2021-12;2\n");
+  assert.equal(eventPreview.freshness,undefined);
+  assert.deepEqual(eventPreview.event_date_evidence.columns,[{column:"maand_in_dienst",role:"commissioning_event",from:"2020-05",to:"2021-12",recognised_rows:2}]);
+  const eventYear=await validPreview("jaartal_indienstname;capacity\n2000;1\n2025;2\n");
+  assert.equal(eventYear.event_date_evidence.columns[0].to,"2025");
+  assert.equal(eventYear.freshness,undefined);
   const past=await validPreview("reporting_date;value\n2025-01-01;1\n2025-02-01;\n");
   assert.equal(past.freshness.latest_date_in_rows_read,"2025-01-01");
 

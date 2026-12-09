@@ -265,12 +265,20 @@ console.log(JSON.stringify({ok:true,semantic_profile:"suppressed/unavailable mar
   const mixed=buildCard({id:"test:mixed"},exact("reporting_date;value\n2026-09-17;1\n2026-11;2\n"));
   assert.deepEqual(mixed.coverage.time,{from:"2026-09",to:"2026-11",column:"reporting_date"});
   const registrations=buildCard({id:"test:register",frequency:"MONTHLY"},exact("jaartal_indienstname;vermogen_kva\n2000;7.4\n2020;22\n"),{now:"2026-12-08T00:00:00Z"});
-  assert.deepEqual(registrations.coverage.time,{from:"2000",to:"2020",column:"jaartal_indienstname"});
+  assert.equal(registrations.coverage.time,null);
+  assert.deepEqual([registrations.coverage.event_time.from,registrations.coverage.event_time.to,registrations.coverage.event_time.role],["2000","2020","commissioning_event"]);
+  assert.equal(registrations.coverage.observed_years,undefined);
   assert.equal(registrations.freshness.cadence_not_met,undefined,"commissioning dates do not establish refresh cadence");
   const storage=buildCard({id:"test:storage",frequency:"MONTHLY"},exact("maand_in_dienst;capaciteit_kwh\n2020-05;10\n2020-07;20\n"),{now:"2026-12-08T00:00:00Z"});
   assert.equal(storage.freshness.cadence_not_met,undefined);
+  assert.equal(storage.coverage.time,null);
+  assert.deepEqual([storage.coverage.event_time.from,storage.coverage.event_time.to],["2020-05","2020-07"]);
+  assert.equal(monthly.coverage.time_role,"snapshot_reference");
+  const both=buildCard({id:"test:both"},exact("commissioning_year;peildatum;capacity\n2000;2026-11;1\n2020;2026-11;2\n"));
+  assert.equal(both.coverage.time.column,"peildatum");assert.equal(both.coverage.event_time.column,"commissioning_year");
   const legacy=buildCard({id:"test:legacy"}, {rows:2,rows_exact:true,column_count:1,columns:[{name:"jaartal_indienstname",type:"integer",min:2000,max:2026,filled_pct:100}]});
-  assert.deepEqual(legacy.coverage.time,{from:"2000",to:"2026",column:"jaartal_indienstname"});
+  assert.equal(legacy.coverage.time,null);
+  assert.deepEqual([legacy.coverage.event_time.from,legacy.coverage.event_time.to],["2000","2026"]);
   assert.equal(legacy.coverage.observed_years,undefined,"bounds are not proof of every year label");
 }
 
