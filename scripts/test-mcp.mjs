@@ -79,7 +79,7 @@ assert.equal(tokenShard("~bevolk"),"be");assert.equal(idShard("national:x").leng
  const {light,detail}=toDocs(r,{});
  assert.equal(light.u,"2026-12-09");assert.equal(light.ub,"data_processing");
  assert.deepEqual(detail.pd,{data_processed_at:"2026-12-09",metadata_processed_at:"2026-10-01",catalogue_modified_at:"2026-09-01"});
- assert.equal(detail.dt,1);assert.ok(detail.d.length<=700);
+ assert.equal(detail.dt,1);assert.ok(detail.d.length<=600);
  const fr=freshness(r);assert.equal(fr.metadata_updated,"2026-09-01");assert.equal(fr.data_processed_at,"2026-12-09");
  assert.equal(freshness({...r,catalogueModifiedAt:null}).metadata_updated,null);
  const meta=toDocs({...r,dataProcessedAt:null,updatedAt:"2026-10-01"},{});assert.equal(meta.light.ub,"metadata_processing");
