@@ -171,3 +171,19 @@ assert.equal(parseDelimitedText("name,2020,2021,2022,2023,2024\nA,1,2,3,4,5\n").
 await assert.rejects(profileDelimitedDistribution(source,{fetchImpl:async()=>new Response(headerless)}),/suspected data row/);
 const limitedUrl="https://example.org/ows?SERVICE=WFS&REQUEST=GetFeature&Count=10&outputFormat=CSV";
 await assert.rejects(profileDelimitedDistribution({format:"CSV",url:limitedUrl},{fetchImpl:async()=>{throw new Error("must not fetch")}}),/limited API distribution/);
+
+// Raw inspection must never silently discard the first record or infer a header.
+const positional='id;date;count\r\n1;2026-11-01;0\r\n2;2026-11-01;\r\n3;"partial';
+const raw=parseDelimitedText(positional,{delimiter:";",headerMode:"raw",complete:false,inferRows:0});
+assert.deepEqual(raw.headers,["field_1","field_2","field_3"]);
+assert.deepEqual(raw.originalHeaders,[]);
+assert.equal(raw.rowCount,3);
+assert.equal(raw.samples[0].field_1,"id");
+assert.equal(raw.samples[1].field_3,"0");
+assert.equal(raw.samples[2].field_3,"");
+assert.equal(raw.partialTail,true);
+for(let cut=0;cut<=positional.length;cut++){
+  const a=createDelimitedAccumulator(";",{headerMode:"raw",inferRows:0});a.push(positional.slice(0,cut));a.push(positional.slice(cut));
+  const {delimiter,...expected}=raw;assert.deepEqual(a.finish({complete:false}),expected);
+}
+assert.equal(parseDelimitedText("a;b\n1;2;3\n",{delimiter:";",headerMode:"raw"}).malformedRows,1);

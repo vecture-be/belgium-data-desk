@@ -673,6 +673,29 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
   assert.equal(result.match_status,"reviewed_partition_listing");
   assert.match(result.archive_selection.url,/data-2026-11\.csv$/);
   assert.equal(result.results[0].catalogue_not_observation_evidence,true);
+  // Same public MCP methods accept a virtual ID returned by exact month
+  // discovery. The first record is retained, whether data or a header.
+  const part=result.archive_selection.partition_id;
+  assert.equal(part,"curated:awv-bike-counts-monthly@2026-11");
+  assert.equal(result.results[0].partition_id,part);
+  const selected=(await call("get_dataset",{id:part})).structuredContent;
+  assert.equal(selected.id,part);assert.equal(selected.preview_available,true);
+  assert.deepEqual(selected.columns,[]);assert.equal(selected.analysis.duckdb,undefined);
+  assert.equal(selected.files[0].url,result.archive_selection.url);
+  const requested=[];
+  const rawCall=mcpCall(dirEnv(dir),{previewFile:makePreviewFile({},{index:{},fetchImpl:async(url,init)=>{
+    requested.push([url,init.headers.range]);
+    return new Response("counter;2026-11-01T00:00:00;0\nnext;2026-11-01T00:15:00;\n",{headers:{"content-type":"text/csv"}});
+  }})});
+  const raw=(await rawCall("preview_dataset",{id:part,rows:2})).structuredContent;
+  assert.equal(raw.header_status,"unverified_first_record_preserved");
+  assert.deepEqual(raw.raw_records,[["counter","2026-11-01T00:00:00","0"],["next","2026-11-01T00:15:00",""]]);
+  assert.equal(raw.raw_records_read,2);assert.equal(raw.rows_read,undefined);assert.equal(raw.whole_series_read,false);
+  assert.deepEqual(requested,[[result.archive_selection.url,"bytes=0-65535"]]);
+  const invalid=(await rawCall("preview_dataset",{id:"curated:awv-bike-counts-monthly@2027-01"})).structuredContent;
+  assert.match(invalid.error,/not listed/);assert.equal(requested.length,1);
+  const noArbitraryUrl=(await rawCall("preview_dataset",{id:"https://example.org/data.csv"})).structuredContent;
+  assert.match(noArbitraryUrl.error,/Unknown dataset/);assert.equal(requested.length,1);
   const absent=(await call("search_datasets",{query:"AWV fietstellingen 2027-01"})).structuredContent;
   assert.equal(absent.match_status,"no_results");assert.equal(absent.archive_selection.url,undefined);
   const g=(await call("get_dataset",{id:AWV_ARCHIVE_ID})).structuredContent;

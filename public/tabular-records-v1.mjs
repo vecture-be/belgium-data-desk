@@ -81,7 +81,7 @@ function mergeType(a,b){
 // onRow(values, headers) is called for every data row (after the header), e.g. by scripts/dataset-card.mjs for column statistics.
 // push(text) may be called with consecutive pieces of a file (a streamed download); finish() ends the last row.
 export function createDelimitedAccumulator(delimiter,options){return accumulator(delimiter,options)}
-function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,onRow=null,onHeader=null}={}){
+function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,onRow=null,onHeader=null,headerMode="present"}={}){
   let cell="",row=[],state="start",skipLF=false,headers=null,rawHeaders=null,rowCount=0,nonEmptyRows=0,malformed=0,widthErrors=0,quoteErrors=0,recordBad=false,recordStarted=false,partialTail=false,headerSuspect=false;
   const samples=[],types=[];
   const badQuote=()=>{recordBad=true;quoteErrors++};
@@ -96,8 +96,14 @@ function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT
       // A malformed first nonblank record is not a license to promote a
       // later data record to the header.
       if(malformed){malformed++;return}
-      if(suspectDataHeader(values)){headerSuspect=true;malformed++;return}
-      rawHeaders=values;headers=uniqueHeaders(values);if(onHeader)onHeader(headers,rawHeaders);return;
+      if(headerMode==="raw"){
+        // Positional inspection, not schema inference: preserve the first
+        // logical record exactly, whether it contains names or observations.
+        headers=values.map((_,i)=>"field_"+(i+1));rawHeaders=[];if(onHeader)onHeader(headers,rawHeaders);
+      }else{
+        if(suspectDataHeader(values)){headerSuspect=true;malformed++;return}
+        rawHeaders=values;headers=uniqueHeaders(values);if(onHeader)onHeader(headers,rawHeaders);return;
+      }
     }
     if(values.length!==headers.length){malformed++;widthErrors++;return}
     rowCount++;
@@ -133,6 +139,6 @@ function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT
   };
   return{push,finish};
 }
-export function parseDelimitedText(text,{delimiter=detectDelimiter(text),sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,onRow=null,complete=true}={}){
-  const a=accumulator(delimiter,{sampleRows,inferRows,onRow});a.push(String(text||""));return{delimiter,...a.finish({complete})};
+export function parseDelimitedText(text,{delimiter=detectDelimiter(text),sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,onRow=null,complete=true,headerMode="present"}={}){
+  const a=accumulator(delimiter,{sampleRows,inferRows,onRow,headerMode});a.push(String(text||""));return{delimiter,...a.finish({complete})};
 }
