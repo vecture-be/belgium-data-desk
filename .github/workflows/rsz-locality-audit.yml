@@ -1,10 +1,7 @@
 name: RSZ locality reference audit
 on:
-  pull_request:
-    paths:
-      - 'scripts/audit-rsz-locality-reference.py'
-      - 'scripts/audit-favv-locality-coverage.py'
-      - '.github/workflows/rsz-locality-audit.yml'
+  # Reproducibility audit of the 7 December 2026 edition; publisher URLs
+  # can change, so normal CI does not rely on a historical download.
   workflow_dispatch:
 permissions:
   contents: read
