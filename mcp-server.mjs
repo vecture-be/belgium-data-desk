@@ -14,6 +14,7 @@ import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn, isReportingYearColumn, temporalColumnRole } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
 import { reviewedSearchPlace, reviewedPopulationObservation, reviewedStatisticalObservation } from "./statbel.mjs";
+import {localCivicIntent,localCivicGeography,civicEditionYear,civicSubjectKeys} from "./public/local-civic-discovery-v1.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
 import { reviewedPropertyObservation } from "./realestate.mjs";
 import { structuredEvidence, reviewedDistrictArea, reviewedDistrictObservation, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
@@ -653,6 +654,48 @@ export async function searchDatasets(reader,args){
   }
   const range=scope==="all"?null:manifest.ranges?.[scope];
   const inRange=i=>!range||(i>=range[0]&&i<range[1]);
+  // Explicit municipal civic requests require a subject AND the named place.
+  // Never substitute a different city or a national authority for this query.
+  const civic=dataScope&&!explicitConjunction?localCivicIntent(q):null;
+  if(civic){
+    const place=await reviewedSearchPlace(reader,civic.place);
+    if(place?.type==="municipality"&&!place.merged_from){
+      if(civic.year&&explicitYear&&civic.year!==explicitYear)return{error:"Requested civic edition year conflicts with covers_year."};
+      const aliases=[...new Set([civic.place,...place.place.split(" / ")])];
+      const shards=new Map(),subject=await postings(reader,civic.key,shards);
+      const geographic=new Set();
+      // Intersect all words of a name before unioning reviewed language aliases.
+      for(const alias of aliases){
+        const words=tokenize(alias,{cap:8});if(!words.length)continue;
+        const lists=await Promise.all(words.map(w=>postings(reader,w,shards)));
+        const rest=lists.slice(1).map(l=>new Set(l));
+        for(const idx of lists[0])if(rest.every(set=>set.has(idx)))geographic.add(idx);
+      }
+      const candidates=subject.filter(i=>inRange(i)&&geographic.has(i));
+      const chunks=new Map(),matched=[];let skipped=0;
+      for(const idx of candidates){
+        const chunk=Math.floor(idx/DOC_CHUNK);
+        if(!chunks.has(chunk)){
+          if(reader.reads>=MAX_ASSET_READS-1||chunks.size>=MAX_DOC_CHUNKS*2){skipped++;continue}
+          chunks.set(chunk,await reader.json("/mcp/d/"+chunk+".json"));
+        }
+        const d=chunks.get(chunk)?.[idx%DOC_CHUNK];if(!d){skipped++;continue}
+        const basis=localCivicGeography(d,aliases);
+        if(!basis||!civicSubjectKeys(d.t).includes(civic.key)||filterReasons(d).length)continue;
+        const edition=civicEditionYear(d.t);
+        if(civic.year&&edition!==civic.year&&!coversYear(d,civic.year))continue;
+        matched.push({d,basis,edition});
+      }
+      matched.sort((a,b)=>Number(b.basis==="title_place_name")-Number(a.basis==="title_place_name")||
+        (b.edition??0)-(a.edition??0)||a.d.t.localeCompare(b.d.t)||a.d.id.localeCompare(b.d.id));
+      const results=matched.slice(0,limit).map(({d,basis,edition})=>({...summary(d,year),match_basis:"municipal_civic_catalogue_match",geography_match:basis,...(edition?{title_edition_year:edition}:{})}));
+      return{query:q,scope,candidates_considered:candidates.length,match_status:results.length?"municipal_civic_catalogue_match":"no_results",
+        municipal_discovery:{subject:civic.subject,place:place.place,nis_code:place.nis_code,...(civic.year?{requested_edition_year:civic.year}:{}),matching_records:matched.length,...(skipped?{unevaluated_candidates:skipped}:{}),
+          note:"Exact municipal identity and title subject evidence; a place mention or municipal publisher does not establish row-level geography, observations or complete coverage. Edition year in the title is not verified observation coverage."},
+        ...(!results.length?{match_note:skipped?"No matching record established within the bounded search; remaining candidates were not evaluated.":"No matching municipal catalogue record established. No other city or national source is substituted. Try an unqualified subject search for regional or national sources."}:{}),
+        ...(year||lang?{filters:{...(year?{covers_year:year}:{}),...(lang?{language:lang}:{})}}:{}),results,note:TRUST_NOTE};
+    }
+  }
   // Each query word stands for a concept: its Dutch/French/English equivalents are alternatives (OR); different words still all have to match.
   // The word budget per concept shrinks as the query grows so a request stays inside MAX_ASSET_READS.
   const perGroup=Math.max(4,Math.min(MAX_GROUP_WORDS,Math.floor(18/tokens.length)));

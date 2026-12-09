@@ -672,6 +672,53 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
     for(const r of ranks.slice(0,3))assert.deepEqual(r,ranks[3].slice(0,r.length),"limit only truncates the same ranking");
   }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
+// Municipal civic intent: strict geography, language aliases, edition selection,
+ // no accidental national or shared-bike substitution, bounded result ordering.
+{
+  const {localCivicIntent,civicSubjectKeys}=await import("../public/local-civic-discovery-v1.mjs");
+  assert.equal(localCivicIntent("bike counts"),null);
+  assert.equal(localCivicIntent("Ghent bicycle counts 2025").year,2025);
+  assert.equal(localCivicIntent("bike counts Ghent and Leuven"),null);
+  assert.equal(localCivicIntent("Chapelle-lez-Herlaimont"),null);
+  assert.deepEqual(civicSubjectKeys("Blue Bike deelfietsen Gent"),[]);
+  const make=(id,title,provider="City of Ghent",topic="transport")=>({id,title,provider,topic,dataKind:"dataset",tier:"ready",distributions:[d("CSV","https://publisher.example/"+id+".csv")]});
+  const rows=[
+    make("harvest:bike:2024","Fietstelpaal Bataviabrug 2024 Gent"),
+    make("harvest:bike:2025","Fietstelpaal Coupure-Links 2025 Gent"),
+    make("harvest:bike:2026","Fietstelpaal Dampoort 2026 Gent"),
+    make("harvest:share","Blue Bike deelfietsen Gent"),
+    make("harvest:mons","Comptage vélos à tube","City of Mons"),
+    make("curated:awv-bike-counts-monthly","Automatic bicycle counts — monthly CSV archive","Agentschap Wegen en Verkeer"),
+    make("harvest:crime","Criminaliteitscijfers per wijk per maand Gent (2025)","City of Ghent","government"),
+    make("harvest:crime-other","Crime statistics Leuven","City of Leuven","government"),
+    make("harvest:parking","Fietsenstallingen Gent"),
+    make("harvest:toilets","Publiek sanitair Gent"),
+    make("harvest:toilets-other","Toilettes publiques","City of Liège"),
+    make("harvest:antwerp","Fietstellingen Antwerpen","Stad Antwerpen")
+  ];
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-civic-"));
+  try{
+    fs.mkdirSync(path.join(tmp,"statbel"),{recursive:true});
+    fs.copyFileSync(new URL("../public/statbel/places-v1.json",import.meta.url),path.join(tmp,"statbel/places-v1.json"));
+    const b=buildIndex(rows);writeIndex(path.join(tmp,"mcp"),b,{records:rows.length,ranges:b.ranges,pins:Object.fromEntries(b.docs.map((d,i)=>[d.id,i]))});
+    const call=mcpCall(dirEnv(tmp));
+    const query=async(query,extra={})=>(await call("search_datasets",{query,limit:5,...extra})).structuredContent;
+    for(const q of ["Gent fietstellingen","Ghent bicycle counts","Gand comptages vélos","bicycle counts in Ghent"]){
+      const r=await query(q);assert.deepEqual(r.results.map(v=>v.id),["harvest:bike:2026","harvest:bike:2025","harvest:bike:2024"],q);
+      assert.equal(r.municipal_discovery.nis_code,"44021");
+    }
+    assert.deepEqual((await query("Ghent bicycle counts 2025")).results.map(v=>v.id),["harvest:bike:2025"]);
+    assert.equal((await query("Ghent bicycle counts 2025",{covers_year:2024})).error,"Requested civic edition year conflicts with covers_year.");
+    assert.deepEqual((await query("Ghent crime statistics")).results.map(v=>v.id),["harvest:crime"]);
+    assert.deepEqual((await query("Gent fietsparkings")).results.map(v=>v.id),["harvest:parking"]);
+    assert.deepEqual((await query("Gand toilettes publiques")).results.map(v=>v.id),["harvest:toilets"]);
+    assert.deepEqual((await query("Antwerp bicycle counts")).results.map(v=>v.id),["harvest:antwerp"]);
+    assert.deepEqual((await query("Zottegem bicycle counts")).results,[]);
+    assert.deepEqual((await query("Ghent bicycle counts",{topic:"health"})).results,[]);
+    assert.deepEqual((await query("Ghent bicycle counts",{open_licence_only:true})).results,[]);
+    assert.deepEqual((await query("Ghent bicycle counts",{limit:1})).results.map(v=>v.id),["harvest:bike:2026"]);
+  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+}
 // AWV partition listing and lifecycle evidence are shared between the
 // catalogue, MCP discovery, research fetch and the web inspector.
 {
