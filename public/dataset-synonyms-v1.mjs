@@ -129,7 +129,12 @@ const FASFC_NAMES=["fasfc","favv","afsca","favv fasfc","favv afsca","afsca favv"
  "federaal agentschap voor de veiligheid van de voedselketen",
  "agence federale pour la securite de la chaine alimentaire",
  "foderalagentur fur die sicherheit der nahrungsmittelkette","fasnk"];
+const AWV_NAMES=["awv","agentschap wegen en verkeer","flemish roads and traffic agency","flemish roads agency","agence flamande des routes et de la circulation"];
 const REVIEWED_CONCEPTS=[
+ {term:"awv",key:"~publisherawv",aliases:AWV_NAMES,publishers:AWV_NAMES,publisherOnly:true},
+ {term:"wegverkeersmetingen",key:"~roadtrafficcounts",aliases:["verkeersintensiteit","verkeerstellingen","verkeersmetingen","traffic counts","road traffic counts","vehicle counts","comptages routiers","comptage routier","intensite du trafic routier"],evidence:["minuutwaarden verkeersmetingen","meten in vlaanderen","road traffic detector","traffic detector live counts"]},
+ {term:"wegenwerken",key:"~roadworks",aliases:["wegenwerken","wegwerkzaamheden","roadworks","road works","travaux routiers","travaux de voirie"],evidence:["geplande mobiliteitshinder","planned mobility disruption","actuele wegenwerken","planned roadworks"]},
+ {term:"snelheidsregimes",key:"~roadspeedlimits",aliases:["snelheidsregimes","snelheidslimieten","speed limits","speed limit","limitations de vitesse","limites de vitesse"],evidence:["maximum speed","maximale snelheid","snelheidsbeperkingen"]},
  // A named operator is publisher evidence, never a generic energy synonym.
  {term:"fluvius",key:"~publisherfluvius",aliases:["fluvius"],publishers:["fluvius","dataroom fluvius","fluvius system operator"],publisherOnly:true},
  {term:"elia",key:"~publisherelia",aliases:["elia"],publishers:["elia","elia transmission belgium"],publisherOnly:true},
