@@ -299,7 +299,7 @@ export const AUTHORITIES=[
   },
   {
     need:"national electricity consumption",
-    when:[["belgium","belgian","belgie","belgisch","belgische","belgique","belge","national","nationaal","nationale"],["electricity","elektriciteit","electricite","stroom"],["consumption","verbruik","consommation","usage"]],
+    when:[["belgium","belgian","belgie","belgisch","belgische","belgique","belge","national","nationaal","nationale"],["electricity","elektriciteit","electricite","electrique","stroom"],["consumption","verbruik","consommation","usage"]],
     completeTerms:true,
     unlessExact:["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes","province","provincie","street","straat","sector","nace","household","households","menage","menages","huishouden","huishoudens","flanders","vlaanderen","wallonia","wallonie","brussels","brussel","bruxelles","fluvius","gas","gaz","price","prices","tariff","tariffs","prijs","prijzen","prix","tarif","tarifs","annual","annuel","jaarlijks","yearly","monthly","maandelijks","mensuel"],
     ids:["curated:elia-ods001"],
@@ -458,6 +458,7 @@ function authorityWords(queryWords){
     if(/^(?:werkloosheidsgraad|werkloosheidsgraden|werkloosheidspercentages?)$/.test(w))return [w,"werkloosheid","graad"];
     if(/^(?:faillissementsgraad|faillissementsgraden|faillissementspercentages?)$/.test(w))return [w,"faillissementen","graad"];
     if(/^bevolkingsdichthe(?:id|den)$/.test(w))return [w,"bevolking","dichtheid"];
+    if(/^(?:elektriciteitsverbruik|stroomverbruik)$/.test(w))return [w,"elektriciteit","verbruik"];
     if(w==="densities")return [w,"density"];
     if(w==="densites")return [w,"densite"];
     return [w];
