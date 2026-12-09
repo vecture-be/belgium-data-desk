@@ -937,5 +937,30 @@
     "q": "prix de déséquilibre Elia",
     "expect": "imbalance price",
     "required_top1": "^Imbalance prices? per (?:minute|quarter.hour)\\b.*\\|\\s*Elia$"
+  },
+  {
+    "q": "historical photovoltaic production 2025",
+    "expect": "Photovoltaic power production",
+    "required_top1": "Photovoltaic power production.*up to 25/10/2026",
+    "required_id": "harvest:elia:ods032"
+  },
+  {
+    "q": "historische zonneproductie 2025",
+    "expect": "Photovoltaic power production",
+    "required_top1": "Photovoltaic power production.*up to 25/10/2026",
+    "required_id": "harvest:elia:ods032"
+  },
+  {
+    "q": "production photovoltaïque 2025",
+    "expect": "Photovoltaic power production",
+    "required_top1": "Photovoltaic power production.*up to 25/10/2026",
+    "required_id": "harvest:elia:ods032"
+  },
+  {
+    "q": "historical photovoltaic production",
+    "covers_year": 2025,
+    "expect": "Photovoltaic power production",
+    "required_top1": "Photovoltaic power production.*up to 25/10/2026",
+    "required_id": "harvest:elia:ods032"
   }
 ]

@@ -643,7 +643,17 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
 
 // Publisher-confirmed lifecycle and cross-language search regressions.
 {
-  const {datasetLifecycle,lifecycleRank,lifecycleSearchIntent,datasetTemporalSemantics,observeSeriesTime,seriesTimeEvidence}=await import("../public/dataset-lifecycle-v1.mjs");
+  const {datasetLifecycle,lifecycleRank,lifecycleSearchIntent,datasetTemporalSemantics,observeSeriesTime,seriesTimeEvidence,reviewedObservationCoverage,historicalSolarYear}=await import("../public/dataset-lifecycle-v1.mjs");
+  const sourceCard=(await import("../public/dataset-card-panel-v3.mjs")).renderReviewedSource;
+  assert.match(sourceCard("elia-ods087"),/Discontinued source/);
+  assert.match(sourceCard("harvest:elia:ods032"),/not full-year coverage/);
+  assert.match(sourceCard("harvest:elia:ods209"),/forecast validity/);
+  assert.equal(sourceCard("unrelated"),"");
+  const reviewed=reviewedObservationCoverage("harvest:elia:ods032");
+  assert.deepEqual(reviewed.observed_years,[2020,2021,2022,2023,2024,2025,2026]);
+  assert.equal(reviewed.samples.find(s=>s.date==="2024-07-01").observed_quarter_hours,95);
+  for(const q of ["historical photovoltaic production 2025","historische zonneproductie 2025","production photovoltaïque 2025"])assert.equal(historicalSolarYear(q)?.year,2025,q);
+  for(const q of ["photovoltaic installed capacity 2025","solar production by municipality 2025","solar production 2025 2026","solar production subsidy 2025"])assert.equal(historicalSolarYear(q),null,q);
   const pv=datasetLifecycle("curated:elia-ods087");
   assert.equal(pv.status,"discontinued");
   assert.equal(pv.successor,"harvest:elia:ods210");
@@ -688,6 +698,18 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
   try{
     writeIndex(path.join(dir,"mcp"),b,{records:records.length,ranges:b.ranges,pins:Object.fromEntries(AUTHORITIES.flatMap(a=>a.ids).filter(id=>b.ids.has(id)).map(id=>[id,b.ids.get(id)]))});
     const call=mcpCall(dirEnv(dir)),query=async q=>(await call("search_datasets",{query:q,limit:10})).structuredContent;
+    for(const q of ["historical photovoltaic production 2025","historische zonneproductie 2025","production photovoltaïque 2025"]){
+      const res=await query(q);
+      assert.equal(res.results[0]?.id,"harvest:elia:ods032",q);
+      assert.equal(res.results[0]?.requested_year_evidence.status,"reviewed_observation_sample",q);
+      assert.ok(!res.results.some(x=>x.id==="harvest:elia:ods209"),q);
+    }
+    const selected=(await call("search_datasets",{query:"historical photovoltaic production",covers_year:2025,limit:10})).structuredContent;
+    assert.equal(selected.results[0]?.id,"harvest:elia:ods032");
+    const conflict=(await call("search_datasets",{query:"historical photovoltaic production 2025",covers_year:2026})).structuredContent;
+    assert.match(conflict.error,/conflicts/);
+    const detail=(await call("get_dataset",{id:"harvest:elia:ods032"})).structuredContent;
+    assert.equal(detail.reviewed_observation_coverage.edition_end,"2026-10-25");
     const solar=await query("solar power");
     assert.equal(solar.results[0]?.id,"harvest:elia:ods210");
     assert.equal(solar.results[0]?.dataset_lifecycle.status,"current_near_real_time_series");

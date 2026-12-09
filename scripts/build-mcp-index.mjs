@@ -15,6 +15,7 @@ import { normalizeLicense } from "../public/dataset-licence-v1.mjs";
 import { annotateItems, loadProbes, loadFormatEvidence } from "./apply-link-health.mjs";
 import { inferPublishers } from "./national-dcat.mjs";
 import { AUTHORITIES } from "../public/dataset-authority-v1.mjs";
+import { reviewedObservationCoverage } from "../public/dataset-lifecycle-v1.mjs";
 import { PV_CONCEPT_KEY, photovoltaicEvidence, reviewedConceptKeys } from "../public/dataset-synonyms-v1.mjs";
 import { distributionKind } from "./distribution-kind.mjs";
 import { REVIEWED_PUBLICATIONS, REVIEWED_APPLICATIONS } from "./reviewed-publications.mjs";
@@ -240,6 +241,8 @@ export function buildIndex(rawItems,{relay=null,observedCoverage={}}={}){
   const built=ranked.map(it=>toDocs(it,relay)),docs=built.map(b=>b.light),details=built.map(b=>b.detail),postings=new Map(),ids=new Map();
   docs.forEach((d,i)=>{
     if(Object.hasOwn(observedCoverage,d.id))d.oy=observedCoverage[d.id];
+    const reviewed=reviewedObservationCoverage(d.id,d.w);
+    if(reviewed)d.ry=reviewed.observed_years;
     ids.set(d.id,i);for(const alias of ranked[i].aliases||[])if(!ids.has(alias))ids.set(alias,i);
     const toks=new Set([...tokenize(d.t,{cap:30}),...tokenize(d.p,{cap:6}),...tokenize(details[i].d.slice(0,240),{cap:20}),...tokenize(TOPIC_LABELS[d.tp]||"",{cap:4}),...columnTokens(details[i].cols)]);
     // Exact publisher alias: do not infer VMM from a description mentioning it.
@@ -267,10 +270,11 @@ export const facetsOf=docs=>{
   const fy=Object.fromEntries(docs.flatMap((d,i)=>d.fy?[[i,d.fy]]:[]));
   const fyv=Object.fromEntries(docs.flatMap((d,i)=>d.fyv?[[i,d.fyv]]:[]));
   const ym=Object.fromEntries(docs.flatMap((d,i)=>d.ym?[[i,1]]:[]));
+  const ry=Object.fromEntries(docs.flatMap((d,i)=>d.ry?[[i,d.ry]]:[]));
   // Topic and verified open-licence flags must participate before the
   // candidate cap, just like language and year. Encode one integer per record.
   const topicCodes=Object.fromEntries(Object.keys(TOPIC_LABELS).map((t,i)=>[t,i+1]));
-  return {y:docs.map(d=>d.y||0),...(Object.keys(oy).length?{oy}:{}),...(Object.keys(fy).length?{fy}:{}),...(Object.keys(fyv).length?{fyv}:{}),...(Object.keys(ym).length?{ym}:{}),lg:docs.map(d=>(d.lg||[]).reduce((b,l)=>b|(LANG_BITS[l]||0),0)),
+  return {y:docs.map(d=>d.y||0),...(Object.keys(oy).length?{oy}:{}),...(Object.keys(fy).length?{fy}:{}),...(Object.keys(fyv).length?{fyv}:{}),...(Object.keys(ym).length?{ym}:{}),...(Object.keys(ry).length?{ry}:{}),lg:docs.map(d=>(d.lg||[]).reduce((b,l)=>b|(LANG_BITS[l]||0),0)),
     tc:topicCodes,tp:docs.map(d=>topicCodes[d.tp]||0),ol:docs.map(d=>!d.lc&&(d.lf==="open"||d.lf==="open-sharealike")?1:0)};
 };
 function writeJson(file,obj){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(obj))}

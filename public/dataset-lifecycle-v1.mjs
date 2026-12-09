@@ -12,7 +12,7 @@ const records={
   ods212:{status:"simulated",source:priceSource,note:"Consultation simulation, not observed or settlement imbalance prices."},
 };
 function eliaSourceId(id,landingPage){
-  const key=/^(?:curated:elia-|harvest:elia:)(ods\d+)$/i.exec(String(id??""))?.[1] ??
+  const key=/^(?:curated:elia-|harvest:elia:|elia-)(ods\d+)$/i.exec(String(id??""))?.[1] ??
     /^national:https:\/\/opendata\.elia\.be\/explore\/dataset\/(ods\d+)\/?$/i.exec(String(id??""))?.[1] ??
     /^https:\/\/opendata\.elia\.be\/explore\/dataset\/(ods\d+)(?:\/|$)/i.exec(String(landingPage??""))?.[1];
   return key?.toLowerCase()??null;
@@ -76,4 +76,33 @@ export function seriesTimeEvidence(state,semantics,{wholeFile=false,rowsRead=0}=
     latest_measured_date:state.latest_measured_date??null,measured_rows:state.measured_rows||0,
     latest_forecast_valid_date:state.latest_forecast_valid_date??null,forecast_rows:state.forecast_rows||0,
     note:"Rows count available numeric values, including zero, across the source dimensions; rows may contain both measurements and forecasts. No national total, distinct-interval coverage or forecast issue time is established."};
+}
+
+// Dated, source-specific evidence, not an extrapolation of annual coverage.
+// Reviewed through electricity_grid on 2026-12-09; the analytical tool
+// selected region=Belgium and (after cutover) gridconnectiontype=Total.
+// The publisher declares the cutover independently of those spot checks.
+const solarObservations={
+  ods032:{edition_end:"2026-10-25",samples:[
+    ["2020-12-01",96,96],["2021-07-01",96,96],["2022-07-01",96,96],
+    ["2023-07-01",96,96],["2024-07-01",95,96],["2025-07-01",96,96],["2026-10-25",100,100]]},
+  ods209:{edition_start:"2026-10-26",samples:[["2026-10-26",96,96]]}
+};
+export function reviewedObservationCoverage(id,landingPage){
+  const key=eliaSourceId(id,landingPage);
+  if(!Object.hasOwn(solarObservations,key??""))return null;
+  const r=solarObservations[key];
+  return {source:"https://opendata.elia.be/explore/dataset/"+key+"/",reviewed_on:"2026-12-09",
+    measure:"Belgian national photovoltaic power estimates",timezone:"Europe/Brussels",
+    ...(r.edition_start?{edition_start:r.edition_start}:{}),...(r.edition_end?{edition_end:r.edition_end}:{}),
+    observed_years:[...new Set(r.samples.map(s=>Number(s[0].slice(0,4))))],
+    samples:r.samples.map(([date,observed_quarter_hours,expected_quarter_hours])=>({date,observed_quarter_hours,expected_quarter_hours})),
+    note:"Dated daily analytical spot checks, not whole-file or full-year verification. A year is supported by at least one measured interval; missing days or intervals remain unknown. Edition boundaries are publisher-declared."};
+}
+// Narrow, unambiguous historical PV discovery: a single trailing year may
+// become a coverage facet, never an arbitrary number or publication year.
+export function historicalSolarYear(query){
+  const q=fold(query).replace(/[?.!]$/,"").trim();
+  const match=/^(?:(?:historical|historische|historique|historisch) )?(?:(?:photovoltaic|photovoltaique|fotovoltaische|solar|zonne) (?:power |energie )?(?:production|generation|productie|opwekking)|(?:production|generation|productie) (?:photovoltaique|photovoltaic|solaire|fotovoltaische)|zonneproductie|zonnestroom)(?: (?:belgium|belgie|belgique|belgian|national))?(?: (?:in|en|van))? ((?:19|20)\d{2})$/.exec(q);
+  return match?{year:Number(match[1]),query:"historical photovoltaic production"}:null;
 }
