@@ -1,0 +1,41 @@
+// Narrow, reviewed municipal catalogue intents. Phrase evidence is indexed
+// separately from generic traffic, parking, bicycle and crime vocabulary.
+// These keys describe metadata, never verified observations.
+const subjects=[
+ {id:"bicycle_counts",key:"~civicbikecounts",queries:["fietstellingen","fietstelling","fietstelpalen","fietstelpaal","fietstelgegevens","bicycle counts","bike counts","cycling counts","bicycle counters","bike counters","cyclist counts","comptages velos","comptage velo","comptages cyclistes","comptage cycliste","comptage des velos","comptage des cyclistes","radverkehrszahlung"],evidence:["bornes de comptage cyclistes","comptages statiques des flux cyclistes","automatic bicycle counts","bicycle counter history","fietstelpunt","fietstelpunten"]},
+ {id:"crime_statistics",key:"~civiccrime",queries:["criminaliteitscijfers","criminaliteitsstatistieken","misdaadcijfers","crime statistics","crime figures","recorded crime","statistiques de criminalite","chiffres de criminalite"],evidence:["recorded criminal facts","statistiques policieres de criminalite","geregistreerde criminele feiten"]},
+ {id:"bicycle_parking",key:"~civicbikeparking",queries:["fietsparkings","fietsparking","fietsenstallingen","fietsenstalling","bicycle parking","bike parking","cycle parking","parkings velos","parking velo","stationnement velo","stationnement des velos"],evidence:["secured parking supply for bicycles","parking for bicycles"]},
+ {id:"public_toilets",key:"~civictoilets",queries:["publiek sanitair","openbaar sanitair","openbare toiletten","publieke toiletten","public toilets","public restrooms","toilettes publiques","sanitaires publics"],evidence:[]},
+ {id:"low_emission_zone",key:"~civiclez",queries:["lez","lage emissie zone","lage emissiezone","lageemissiezone","low emission zone","low emission zones","zone de basses emissions","zone a faibles emissions"],evidence:[]}
+];
+export const civicPhrase=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+export const civicContains=(text,phrase)=>(" "+civicPhrase(text)+" ").includes(" "+civicPhrase(phrase)+" ");
+export function civicSubjectKeys(title){
+  return subjects.filter(s=>[...s.queries.filter(q=>q!=="lez"),...s.evidence].some(q=>civicContains(title,q))).map(s=>s.key);
+}
+// Accept only a subject and an exact candidate place, optionally one year.
+// Do not swallow arbitrary extra qualifiers, conjunctions or year ranges.
+export function localCivicIntent(query){
+  const raw=String(query??"");
+  if(raw.length>200||/\blez-/i.test(raw)||/\b(?:and|en|et|versus|vs)\b/i.test(raw)||/[;,]/.test(raw))return null;
+  let q=civicPhrase(raw),year=null;
+  const y=/ (?:in |en )?((?:18|19|20)\d{2})$/.exec(q);
+  if(y){year=Number(y[1]);q=q.slice(0,y.index)}
+  for(const s of subjects)for(const a of [...s.queries].sort((a,b)=>b.length-a.length)){
+    let place=null;
+    if(q.startsWith(a+" "))place=q.slice(a.length+1).replace(/^(?:in|of|van|de|du|a|te|pour|voor) /,"");
+    else if(q.endsWith(" "+a))place=q.slice(0,-a.length-1).replace(/ (?:in|of|van|de|du|a|te|pour|voor)$/,"");
+    if(place&&place.split(" ").length<=7&&!/\d/.test(place))return{subject:s.id,key:s.key,place,year};
+  }
+  return null;
+}
+export function localCivicGeography(doc,aliases){
+  // Publisher identity and title mention are distinct. Neither proves row coverage.
+  const title=aliases.some(a=>civicContains(doc.t,a));
+  const publisher=/^(?:city of|ville de|ville d |stad|gemeente|commune de|commune d |municipality of) /i.test(civicPhrase(doc.p))&&aliases.some(a=>civicContains(doc.p,a));
+  return title?"title_place_name":publisher?"municipal_publisher_identity":null;
+}
+export function civicEditionYear(title){
+  const years=[...new Set(String(title??"").match(/\b(?:18|19|20)\d{2}\b/g)||[])];
+  return years.length===1?Number(years[0]):null;
+}
