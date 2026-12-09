@@ -377,10 +377,10 @@ export async function searchDatasets(reader,args){
   if(propertyEvidence?.place&&explicitYear&&propertyYear!=null&&propertyYear!==explicitYear)return{error:"Property sale reference year in the query conflicts with covers_year."};
   if(propertyEvidence?.place&&propertyYear!=null)year=propertyYear;
   const lang=["nl","fr","en","de"].includes(args?.language)?args.language:null;
-  const filterReasons=d=>[
+  const filterReasons=(d,{ignoreCoverageYear=false}={})=>[
     args?.topic&&d.tp!==args.topic?"topic":null,
     args?.open_licence_only&&!isOpen(d)?"no verified open licence":null,
-    !coversYear(d,year)?"requested coverage year not established":null,
+    !ignoreCoverageYear&&!coversYear(d,year)?"requested coverage year not established":null,
     !inLanguage(d,lang)?"requested language not established":null
   ].filter(Boolean);
   // Narrow reviewed FAVV municipality counts: only explicitly supported
@@ -388,15 +388,16 @@ export async function searchDatasets(reader,args){
   const favvIntent=dataScope&&rawQuery.length<=200&&!explicitConjunction?favvMunicipalIntent(q):null;
   if(favvIntent){
     const rec=await loadRecord(reader,favvIntent.dataset_id);
-    const reasons=rec.error||rec.quarantine?["source record unavailable"]:filterReasons(rec.d);
+    const reasons=rec.error||rec.quarantine?["source record unavailable"]:filterReasons(rec.d,{ignoreCoverageYear:true});
     if(reasons.length)return {query:q,scope,candidates_considered:1,match_status:"no_results",favv_municipal_observation:{status:"source_excluded",requested_place:favvIntent.place,measure:favvIntent.measure,reasons},results:[],note:TRUST_NOTE};
     {
-      let e=await favvMunicipalObservation(reader,favvIntent);
+      let e=await favvMunicipalObservation(reader,{...favvIntent,referenceYear:explicitYear});
+      const verifiedStatuses=["verified_partial_snapshot_count","verified_partial_snapshot_counts","partially_resolved_municipality_selection"];
       const source=e.sources?.[favvIntent.dataset_id==="national:afsca-smiley"?"smiley":"operators"]?.url;
-      if(e.status==="verified_partial_snapshot_count"&&!(rec.x.files||[]).some(f=>f.u===source&&!f.fm&&!f.fu))e={status:"audited_distribution_not_in_catalogue",requested_place:favvIntent.place,measure:favvIntent.measure,note:"The audited edition is no longer a valid listed distribution; no count is returned through catalogue discovery."};
-      const supported=e.status==="verified_partial_snapshot_count";
+      if(verifiedStatuses.includes(e.status)&&!(rec.x.files||[]).some(f=>f.u===source&&!f.fm&&!f.fu))e={status:"audited_distribution_not_in_catalogue",requested_place:favvIntent.place,measure:favvIntent.measure,note:"The audited edition is no longer a valid listed distribution; no count is returned through catalogue discovery."};
+      const supported=verifiedStatuses.includes(e.status);
       return {query:q,scope,candidates_considered:1,match_status:supported?"reviewed_partial_snapshot_count":"no_results",favv_municipal_observation:e,
-        results:supported?[{...summary(rec.d,year),match_basis:"reviewed_favv_municipal_snapshot",catalogue_not_observation_evidence:true}]:[],
+        results:supported?[{...summary(rec.d,null),match_basis:"reviewed_favv_municipal_snapshot",catalogue_not_observation_evidence:true}]:[],
         reviewed_query_note:"Dated partial municipality evidence from reviewed FAVV exports; the linked catalogue describes the source, not a complete or current municipal population.",note:TRUST_NOTE};
     }
   }
