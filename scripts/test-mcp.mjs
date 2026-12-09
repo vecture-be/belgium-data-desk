@@ -963,6 +963,30 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(Object.values(municipal.municipalities).reduce((n,v)=>n+(v[4]||0),0),municipal.coverage.smiley_operator_geo_overlap.same_candidate_municipality);
     fs.rmSync(dir,{recursive:true,force:true});
   }
+  // AWV publisher identity and transportation measures must not be inferred
+  // from generic road, traffic, work or safety token overlap.
+  {
+    const records=[
+      {id:"national:awv-miv",title:"Meten-in-Vlaanderen: minuutwaarden verkeersmetingen",provider:"Agentschap Wegen en Verkeer",dataKind:"dataset",topic:"transport"},
+      {id:"national:awv-work",title:"DATEX2 feed",description:"Actuele wegenwerken en incidenten",provider:"Agentschap Wegen en Verkeer",dataKind:"dataset",topic:"transport"},
+      {id:"national:other",title:"Road traffic accidents",provider:"Statbel",dataKind:"dataset",topic:"transport"},
+      {id:"national:energy",title:"Energy consumption by street",provider:"Fluvius",dataKind:"dataset",topic:"energy"}
+    ];
+    const sdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-awv-")),b=buildIndex(records);
+    writeIndex(path.join(sdir,"mcp"),b,{records:records.length,ranges:b.ranges});
+    const call=mcpCall(dirEnv(sdir));
+    const query=async(q)=>(await call("search_datasets",{query:q,scope:"all",limit:10})).structuredContent;
+    for(const q of ["AWV","Agentschap Wegen en Verkeer","Flemish roads agency"]){
+      const r=await query(q);assert.ok(r.results.length,q);assert.ok(r.results.every(x=>x.publisher==="Agentschap Wegen en Verkeer"),q);
+    }
+    for(const q of ["verkeerstellingen","traffic counts","comptages routiers"]){
+      const r=await query(q);assert.equal(r.results[0]?.id,"national:awv-miv",q);
+    }
+    for(const q of ["wegenwerken","roadworks","travaux routiers"]){
+      const r=await query(q);assert.equal(r.results[0]?.id,"national:awv-work",q);
+    }
+    fs.rmSync(sdir,{recursive:true,force:true});
+  }
   // A named publisher is not a synonym for the entire energy domain.
   {
     const records=[
