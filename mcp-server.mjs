@@ -4,7 +4,7 @@
 
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
-import { datasetLifecycle, lifecycleSearchIntent, lifecycleRank, datasetTemporalSemantics, observeSeriesTime, seriesTimeEvidence } from "./public/dataset-lifecycle-v1.mjs";
+import { datasetLifecycle, lifecycleSearchIntent, lifecycleRank, datasetTemporalSemantics, observeSeriesTime, seriesTimeEvidence, reviewedObservationCoverage, historicalSolarYear } from "./public/dataset-lifecycle-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn, isReportingYearColumn, temporalColumnRole } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
@@ -238,7 +238,7 @@ const structuredHint=id=>id===VAT_ID?{name:"vat_enterprise_statistics",why:"Revi
 const COVERAGE_BASIS={start_only:"Publisher start boundary only; end unknown, not evidence of later observations.",end_only:"Publisher end boundary only; start unknown, not evidence of earlier observations.",ongoing_description:"Explicit ongoing series in the reviewed description; year bounds are not proof that each year has published observations."};
 const summary=(d,year=null)=>({id:d.id,title:d.t,publisher:d.p,...(datasetLifecycle(d.id,d.w)?{dataset_lifecycle:datasetLifecycle(d.id,d.w)}:{}),...(datasetTemporalSemantics(d.id,d.w)?{time_coverage_role:"observation_or_forecast_valid_time",time_coverage_note:"Indexed date bounds may include forecasts, not just measured observations."}:{}),kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,...(d.qw?{data_quality_warning:d.qw}:{}),
   ...(d.ld?{latest_data:d.ld}:{}),...(d.et?{event_date_bounds:{...d.et,note:"Commissioning dates in the observed register, not historical stock coverage."}}:{}),...(d.tr?{temporal_role:d.tr,temporal_role_note:"Snapshot reference dates are not continuous reporting periods."}:{}),...(d.dg?{disagreements:d.dg,disagreements_note:"Data checks to review: "+d.dg+(d.dg>1?" points":" point")+"; get_dataset lists them."}:{}),
-  ...(d.y?{covers_years:d.y,...(d.ym?{covers_years_from:"read from the file"}:{}),...(d.yb?{coverage_basis:d.yb,coverage_note:COVERAGE_BASIS[d.yb]}:{})}:{}),...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Reporting-year bounds from a whole-file profile; not a guarantee of observations for every intervening year."}:{}),...(d.fyv?{observed_year_labels:d.fyv,observed_year_note:"Labels in the selected whole-file reporting column, not proof of complete observations."}:{}),...(year?{requested_year_evidence:yearCoverageEvidence(d,year)}:{}),...(d.oy?{reviewed_distribution_years:d.oy,reviewed_coverage_note:"Observed year bounds per reviewed edition; not a guarantee of every category, area or period. The publisher-declared period is retained separately."}:{}),...(d.lg?{languages:d.lg}:{}),...(d.ar?{access_rights:d.ar}:{}),
+  ...(d.y?{covers_years:d.y,...(d.ym?{covers_years_from:"read from the file"}:{}),...(d.yb?{coverage_basis:d.yb,coverage_note:COVERAGE_BASIS[d.yb]}:{})}:{}),...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Reporting-year bounds from a whole-file profile; not a guarantee of observations for every intervening year."}:{}),...(d.fyv?{observed_year_labels:d.fyv,observed_year_note:"Labels in the selected whole-file reporting column, not proof of complete observations."}:{}),...(d.ry?{reviewed_observation_years:d.ry,reviewed_observation_note:"Dated measured-value spot checks, not full-year coverage."}:{}),...(year?{requested_year_evidence:yearCoverageEvidence(d,year)}:{}),...(d.oy?{reviewed_distribution_years:d.oy,reviewed_coverage_note:"Observed year bounds per reviewed edition; not a guarantee of every category, area or period. The publisher-declared period is retained separately."}:{}),...(d.lg?{languages:d.lg}:{}),...(d.ar?{access_rights:d.ar}:{}),
   ...(structuredHint(d.id)?{structured_query:structuredHint(d.id)}:{}),hand_reviewed:!!d.c,landing_page:d.w||null,snippet:d.s||""});
 /** Search filters on the period a record covers and its language. Records that declare neither are left out when the filter is set. */
 const yearInRange=(range,year)=>Array.isArray(range)&&range[0]<=year&&year<=range[1];
@@ -248,10 +248,11 @@ export function yearCoverageEvidence(d,year){
   const declared=!d?.ym&&yearInRange(d?.y,year);
   const observed=labels?.includes(year)||false;
   const reviewed=Object.values(d?.oy||{}).some(r=>yearInRange(r,year));
+  const sampled=d?.ry?.includes(year)||false;
   const bounds=!labels&&(yearInRange(d?.fy,year)||d?.ym&&yearInRange(d?.y,year));
-  return {requested_year:year,status:observed?"observed_label":reviewed?"reviewed_edition_bounds":declared?"declared_period":bounds?"profile_bounds_only":"not_established",
+  return {requested_year:year,status:sampled?"reviewed_observation_sample":observed?"observed_label":reviewed?"reviewed_edition_bounds":declared?"declared_period":bounds?"profile_bounds_only":"not_established",
     ...(labels&&!observed?{selected_file_label_not_observed:true}:{}),
-    note:"A reporting-year label or period bound does not establish a nonmissing value for a requested geography, measure or category."};
+    note:sampled?"A measured-value spot check establishes some observations in this year, not complete year coverage or other geographic/measure selections.":"A reporting-year label or period bound does not establish a nonmissing value for a requested geography, measure or category."};
 }
 export const coversYear=(d,year)=>!year||yearCoverageEvidence(d,year).status!=="not_established";
 export const inLanguage=(d,lang)=>!lang||(d?.lg||[]).includes(lang);
@@ -334,6 +335,9 @@ export async function searchDatasets(reader,args){
   const vatIntent=vatStatisticsIntent(norm(intentQuery).split(/[^a-z0-9]+/).filter(w=>w&&!STOP.has(w)),{referenceYear:explicitYear});
   if(vatIntent?.year&&explicitYear&&vatIntent.year!==explicitYear)return{error:"The VAT statistics reference year in the query conflicts with covers_year. NACE vintage is not a reference year."};
   let year=explicitYear??vatIntent?.year??null;
+  const solarYear=dataScope&&rawQuery.length<=200?historicalSolarYear(q):null;
+  if(solarYear&&explicitYear&&solarYear.year!==explicitYear)return{error:"Solar production reference year conflicts with covers_year."};
+  if(solarYear){year=solarYear.year;tokens=tokenize(normalizeSearchIntent(solarYear.query),{cap:MAX_QUERY_TOKENS});}
   // A deliberately narrow dated population lookup. Do not strip arbitrary
   // qualifiers or treat a reference year as a catalogue edition filter.
   // Population is a stock on 1 January. Normalize only that exact
@@ -623,7 +627,7 @@ export async function searchDatasets(reader,args){
   const facets=year||lang||args?.topic||args?.open_licence_only?await reader.json("/mcp/f.json"):null;
   const LANG_BIT={nl:1,fr:2,en:4,de:8};
   // Legacy indexes without the new arrays retain document-level validation.
-  const passes=idx=>!facets||(coversYear({y:facets.y?.[idx],fy:facets.fy?.[idx],fyv:facets.fyv?.[idx],ym:facets.ym?.[idx],oy:facets.oy?.[idx]},year)&&
+  const passes=idx=>!facets||(coversYear({y:facets.y?.[idx],fy:facets.fy?.[idx],fyv:facets.fyv?.[idx],ym:facets.ym?.[idx],oy:facets.oy?.[idx],ry:facets.ry?.[idx]},year)&&
     (!lang||((facets.lg?.[idx]||0)&LANG_BIT[lang]))&&
     (!args?.topic||!Array.isArray(facets.tp)||facets.tp[idx]===facets.tc?.[args.topic])&&
     (!args?.open_licence_only||!Array.isArray(facets.ol)||facets.ol[idx]===1));
@@ -651,7 +655,7 @@ export async function searchDatasets(reader,args){
     return docChunks.get(chunk)[idx%DOC_CHUNK];
   };
   // For a common need (population, enterprise register, air quality...) the hand-reviewed authoritative source goes first, with the reason.
-  const authority=!reviewedSubjects.length&&!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200})),propertyPriceIntent:municipalPropertyPriceIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
+  const authority=!(solarYear||(year&&/\b(?:solar|zonne\w*|photovolta\w*|fotovolta\w*)\b/i.test(intentQuery)))&&!reviewedSubjects.length&&!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200})),propertyPriceIntent:municipalPropertyPriceIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
   const localPvAuthority=authority?.need.startsWith("municipal photovoltaic");
   const walloonPvAuthority=localPvAuthority&&authority.need.includes("Wallonia");
   // National production/forecast series are a different measure and grain
@@ -699,7 +703,8 @@ export async function searchDatasets(reader,args){
   const lifecycleIntent=lifecycleSearchIntent(rawQuery);
   scored.sort((x,y)=>Number(y.exactTitle)-Number(x.exactTitle)||
     (y.partial?.length??tokens.length)-(x.partial?.length??tokens.length)||
-    lifecycleRank(x.d.id,x.d.w,lifecycleIntent)-lifecycleRank(y.d.id,y.d.w,lifecycleIntent)||(vmmReport?(y.d.y?.[1]||0)-(x.d.y?.[1]||0):0)||y.score-x.score);
+    (year?Number(!!y.d.ry?.includes(year))-Number(!!x.d.ry?.includes(year)):0)||
+    lifecycleRank(x.d.id,x.d.w,{...lifecycleIntent,historical:lifecycleIntent.historical||!!year})-lifecycleRank(y.d.id,y.d.w,{...lifecycleIntent,historical:lifecycleIntent.historical||!!year})||(vmmReport?(y.d.y?.[1]||0)-(x.d.y?.[1]||0):0)||y.score-x.score);
   // A complete, normalized title is stronger evidence of the user's target than
   // a broad authority rule. Avoid substituting a generic source for a named
   // dataset (e.g. "Child poverty (i02)" must not become childcare capacity).
@@ -972,6 +977,7 @@ export async function getDataset(reader,args){
   return{id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,hand_reviewed:!!d.c,
     ...(datasetLifecycle(d.id,source)?{dataset_lifecycle:datasetLifecycle(d.id,source)}:{}),
     ...(datasetTemporalSemantics(d.id,source)?{series_time_semantics:datasetTemporalSemantics(d.id,source)}:{}),
+    ...(reviewedObservationCoverage(d.id,source)?{reviewed_observation_coverage:reviewedObservationCoverage(d.id,source)}:{}),
     licence:{label:d.l||NOT_DECLARED,family:d.lf||"unknown",...(x.lcf?{conflict:"Copies of this dataset in other catalogues state different licences: "+x.lcf.join("; ")+"."}:{}),...(x.lt?{terms_text:x.lt}:{}),...(d.ls?{suggestion:{...d.ls,note:"Publisher-wide pattern only; verify this dataset’s actual terms before reuse."}}:{}),...(x.lsrc?{source:/^publisher:/.test(x.lsrc)?"The licence "+x.lsrc.slice(10)+" states on "+(x.lshare||90)+" % of its catalogue records; this hand-reviewed record has none of its own.":"The publisher's licence, from the harvested record "+x.lsrc+" of the same dataset."}:{}),...(!d.l&&source?{check:source}:{})},
     updated:d.u||null,...cycle,
     ...(gaps.length?{not_declared_by_publisher:{fields:gaps,source_page:source,note:"These are gaps in the publisher's own catalogue record, not faults in this tool. The source page may give them."}}:{}),
