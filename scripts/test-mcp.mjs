@@ -1740,6 +1740,21 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(p.rows.length,2);assert.equal(p.rows[1].Gemeente,"Antwerpen");assert.equal(p.rows_read,3);
   assert.equal(p.display_evidence.returned_rows,2);assert.equal(p.display_evidence.cells_truncated,0);assert.equal(p.source_links.publisher_landing_page,p.landing_page);
   assert.equal(seen[0].url,"https://statbel.example/gem.csv");assert.equal(seen[0].range,"bytes=0-65535","reads only the first 64 KiB");
+  // A complete response with a publisher-side WFS count is still a sample.
+  {
+    const url="https://statbel.example/wfs?SERVICE=WFS&REQUEST=GetFeature&Count=10&outputFormat=CSV";
+    const rid2="f_"+createHash("sha256").update(url).digest("hex").slice(0,32);
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-wfs-sample-"));
+    const b=buildIndex([{...pv[0],id:"national:wfs-sample",distributions:[d("CSV",url)]}],{relay:{[rid2]:{}}});
+    writeIndex(path.join(dir,"mcp"),b,{records:1,ranges:b.ranges});
+    const call=mcpCall(dirEnv(dir),{previewFile:makePreviewFile({},{index:{[rid2]:{url,hosts:["statbel.example"]}},fetchImpl:async()=>new Response("id;fabricage_jaar\\n1;2018\\n2;2020\\n".replaceAll("\\\\n","\\n"),{headers:{"content-type":"text/csv"}})})});
+    const g=(await call("get_dataset",{id:"national:wfs-sample"})).structuredContent;
+    assert.equal(g.analysis.download_kind,"limited_api_sample");assert.equal(g.analysis.duckdb,undefined);
+    const sample=(await call("preview_dataset",{id:"national:wfs-sample",rows:2})).structuredContent;
+    assert.equal(sample.rows_read,2);assert.equal(sample.whole_file_read,false);assert.equal(sample.whole_response_read,true);
+    assert.equal(sample.distribution_scope,"limited_api_sample");assert.equal(sample.card_comparison,undefined);assert.equal(sample.freshness,undefined);
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
   // Row-level units and real calendar dates are source evidence, not inferred measures.
   const unitCsv="annee;unité;value;date\n2026;Pourcentage;86;2026-02-31\n2026;Nombre;12;2026-02-28\n";
   const unit=(await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(unitCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
