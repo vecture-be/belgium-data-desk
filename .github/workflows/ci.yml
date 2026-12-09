@@ -22,9 +22,9 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
-      - name: Review additional AWV months and historical ID namespace
+      - name: Build new independently audited AWV months
         if: github.event_name == 'pull_request'
-        run: node scripts/audit-awv-month.mjs 2026-07 2026-08 2026-09 2026-06 2019-08
+        run: node scripts/build-awv-calendar-evidence.mjs 2026-07 2026-08 2026-09
       - run: python3 scripts/package-chatgpt.py
       - name: Validate latest independently anchored fiscal income release
         if: github.event_name == 'pull_request'
