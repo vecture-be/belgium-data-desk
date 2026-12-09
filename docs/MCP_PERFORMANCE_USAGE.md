@@ -89,3 +89,36 @@ forecasts are served as a fallback.** Run `npm test`, especially
 `scripts/test-rivers-weather.mjs`, before deploying. After deployment,
 check upstream error and p95 latency by tool, and revert the lower timeouts
 if legitimate upstream responses are systematically being abandoned.
+
+## Tool response size (not model token consumption)
+
+The fourth numeric field in `MCP_USAGE` (`double4`) records the UTF-8 byte
+length of the textual MCP result content, counting the already-serialized text
+representation once. It excludes the duplicate structuredContent object,
+JSON-RPC envelope, tool declarations, user input, conversation context and model
+output. It measures successful and returned-error payloads; earlier events and
+non-tool events have no size observation (zero). It adds no query/record
+logging and no response schema fields. The existing diagnostic sample and
+Cloudflare CPU monitoring remain separate.
+
+Example weighted mean by tool (Analytics Engine may sample rows):
+
+```sql
+SELECT blob2 AS tool, blob4 AS status,
+       SUM(_sample_interval) AS observed_calls,
+       SUM(double4 * _sample_interval) / SUM(_sample_interval) AS avg_text_bytes
+FROM belgium_data_desk_mcp_usage
+WHERE timestamp > NOW() - INTERVAL '7' DAY
+  AND blob1 = 'tools/call' AND double4 > 0
+  AND blob6 = 'unclassified'
+GROUP BY tool, status
+ORDER BY avg_text_bytes DESC
+FORMAT JSON
+```
+
+Unclassified traffic is not proven external usage. Compare distributions over
+time and representative fixtures; do not treat changing query mix as a response
+size regression. Hosts differ in their handling of text/structuredContent;
+actual model token use and plan limits are not observable from these metrics.
+See [response efficiency](response-efficiency.md) for measured before/after
+examples and the compatibility policy.
