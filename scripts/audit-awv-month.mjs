@@ -60,7 +60,7 @@ async function audit(month,reference){
 }
 try{
   const reference=await refs();console.log(JSON.stringify({kind:"awv_reference_audit",valid:reference.valid,files:reference.results}));
-  for(const month of ["2026-10","2026-11"]){
+  for(const month of (process.argv.slice(2).length?process.argv.slice(2):["2026-10","2026-11"])){
     try{console.log(JSON.stringify({kind:"awv_month_audit",...await audit(month,reference)}))}
     catch(e){console.log(JSON.stringify({kind:"awv_month_audit",month,status:"unavailable",reason:String(e.message||e)}))}
   }

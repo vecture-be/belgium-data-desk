@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import {awvReviewedMonths} from "../public/awv-audit-evidence-v1.mjs";
 import {createAwvCalendarAudit,expectedAwvCalendar} from "../public/awv-calendar-v1.mjs";
 import {awvCalendarIntent,validateAwvCalendarAsset,reviewedAwvCalendar} from "../lib/awv-calendar-evidence.mjs";
 assert.equal(expectedAwvCalendar("2026-03",15).expected,2972);
@@ -26,7 +27,7 @@ assert.deepEqual(awvCalendarIntent("AWV fietstellingen site 1 IN 2026-11 per dag
 assert.deepEqual(awvCalendarIntent("AWV bicycle counts municipality Kortrijk 2026-11"),{month:"2026-11",municipality:"kortrijk"});
 for(const q of ["AWV fietstellingen site 100038932 IN 2026-11 versus 2026-10","AWV fietstellingen site 1 2026-11 2026-10","AWV fietstellingen gemeente Kortrijk 2026-11 excluding weekends","AWV fietstellingen site 1 TOTAL 2026-11","AWV fietstellingen 2026-11"])assert.equal(awvCalendarIntent(q),null,q);
 const assets={};
-for(const month of ["2026-10","2026-11"]){
+for(const month of awvReviewedMonths()){
   const asset=JSON.parse(await fs.readFile(new URL("../public/relationships/awv-calendar-"+month+".json",import.meta.url),"utf8"));
   assert.ok(validateAwvCalendarAsset(asset,month),month);
   assert.equal(validateAwvCalendarAsset({...asset,source_sha256:"0".repeat(64)},month),null);
@@ -45,6 +46,10 @@ const missing=await reviewedAwvCalendar(reader,{month:"2026-11",site_id:"9999999
 assert.equal(missing.status,"no_matching_observed_stream");assert.equal(missing.rows,undefined);
 const place=await reviewedAwvCalendar(reader,{month:"2026-11",municipality:"kortrijk"},{limit:1});
 assert.equal(place.status,"reviewed_municipality_stream_discovery");assert.equal(place.returned_streams,1);assert.ok(place.omitted_streams>0);
+for(const [month,sum] of [["2026-07",74580],["2026-08",70916],["2026-09",85860]]){
+  const r=await reviewedAwvCalendar(reader,{month,site_id:"100038932",direction:"IN"});
+  assert.equal(r.status,"reviewed_stream_count_evidence");assert.equal(r.rows[0].published_count_sum,sum);assert.equal(r.rows[0].coverage_pct,100);
+}
 const before=reads;
 assert.equal((await reviewedAwvCalendar(reader,{month:"2026-06",site_id:"1"})).status,"historical_id_mapping_not_verified");
 assert.equal((await reviewedAwvCalendar(reader,{month:"2026-12",site_id:"100038932"})).status,"month_not_audited");assert.equal(reads,before);

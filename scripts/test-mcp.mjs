@@ -676,11 +676,18 @@ const dirEnv=dir=>({ASSETS:{fetch:async req=>{const f=path.join(dir,new URL(req.
   // Same public MCP methods accept a virtual ID returned by exact month
   // discovery. The first record is retained, whether data or a header.
   fs.mkdirSync(path.join(dir,"relationships"),{recursive:true});
-  for(const month of ["2026-10","2026-11"])fs.copyFileSync(new URL("../public/relationships/awv-calendar-"+month+".json",import.meta.url),path.join(dir,"relationships","awv-calendar-"+month+".json"));
-  for(const month of ["2026-10","2026-11"])for(let shard=0;shard<4;shard++){
+  for(const month of ["2026-07","2026-08","2026-09","2026-10","2026-11"])fs.copyFileSync(new URL("../public/relationships/awv-calendar-"+month+".json",import.meta.url),path.join(dir,"relationships","awv-calendar-"+month+".json"));
+  for(const month of ["2026-07","2026-08","2026-09","2026-10","2026-11"])for(let shard=0;shard<4;shard++){
     const name="awv-daily-"+month+"-"+shard+".json";
     fs.copyFileSync(new URL("../public/relationships/"+name,import.meta.url),path.join(dir,"relationships",name));
   }
+  const july=(await call("search_datasets",{query:"AWV fietstellingen site 100038932 IN 2026-07"})).structuredContent;
+  assert.equal(july.awv_observation.rows[0].published_count_sum,74580);
+  const julyDaily=(await call("search_datasets",{query:"AWV fietstellingen site 100038932 IN 2026-07 per dag"})).structuredContent;
+  assert.equal(julyDaily.awv_observation.daily_series.length,31);assert.equal(julyDaily.awv_observation.daily_series.reduce((n,r)=>n+r[1],0),74580);
+  const historicalPartition=(await call("get_dataset",{id:AWV_ARCHIVE_ID+"@2026-06"})).structuredContent;
+  assert.equal(historicalPartition.reviewed_observation_audit.blank_count_fields,11134);assert.equal(historicalPartition.reviewed_analytical_access,undefined);
+  assert.equal(historicalPartition.reviewed_observation_audit.reference_join.status,"historical_namespace_mapping_not_available");
   const exactDay=(await call("search_datasets",{query:"AWV fietstellingen site 100038932 IN 2026-10-25"})).structuredContent;
   assert.equal(exactDay.match_status,"reviewed_daily_stream_evidence");assert.equal(exactDay.awv_observation.rows[0].published_count_sum,989);
   assert.deepEqual(exactDay.awv_observation.autumn_02_start_multiplicity,[1,1,1,1]);assert.equal(exactDay.awv_observation.rows[0].missing_calendar_slots,4);

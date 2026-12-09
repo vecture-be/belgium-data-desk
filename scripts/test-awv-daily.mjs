@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import {awvReviewedMonths,awvReviewedMonthAudit} from "../public/awv-audit-evidence-v1.mjs";
 import {createAwvCalendarAudit,awvDailyShard} from "../public/awv-calendar-v1.mjs";
 import {awvDailySelection,validateAwvDailyStream} from "../lib/awv-daily-evidence.mjs";
 import {validateAwvCalendarAsset,reviewedAwvCalendar} from "../lib/awv-calendar-evidence.mjs";
 const assets={};
 const load=async path=>assets[path]=JSON.parse(await fs.readFile(new URL("../public"+path,import.meta.url),"utf8"));
 let streams=0;
-for(const month of ["2026-10","2026-11"]){
+for(const month of awvReviewedMonths()){
   const monthly=await load("/relationships/awv-calendar-"+month+".json");
   const checked=validateAwvCalendarAsset(monthly,month);assert.ok(checked);
   for(let shard=0;shard<4;shard++)await load("/relationships/awv-daily-"+month+"-"+shard+".json");
@@ -23,7 +24,8 @@ for(const month of ["2026-10","2026-11"]){
   assert.equal(unique.size,monthly.rows.length);
   if(month==="2026-10")assert.deepEqual(multiplicities,{"[1,1,1,1]":284,"[0,0,0,0]":6,"[1]":2});
 }
-assert.equal(streams,584);
+assert.equal(streams,awvReviewedMonths().reduce((n,m)=>n+awvReviewedMonthAudit(m).distinct_site_ids*2,0));
+assert.equal(streams,1442);
 const reader={origin:"https://data.vecture.be",json:async p=>assets[p]};
 const get=q=>reviewedAwvCalendar(reader,awvDailySelection(q));
 const oct=await get("AWV fietstellingen site 100038932 IN 2026-10-25");
@@ -43,4 +45,4 @@ assert.equal(validateAwvDailyStream({...assets[path],source_sha256:"0".repeat(64
 const a=createAwvCalendarAudit("2026-10",new Map([["1",{interval:15}]]),{includeDaily:true});
 for(const n of ["0","3"])a.observe(["1","IN","FIETSERS","2026-10-25 02:00:00","2026-10-25 02:15:00",n]);
 const d=a.finish().daily[0];assert.deepEqual(d.autumn_02_start_multiplicity,[2,0,0,0]);assert.deepEqual(d.days[24],[3,2,2,1,2]);assert.equal(d.days[23][0],null);
-console.log("AWV daily evidence tests passed: 584 complete stream reconciliations, real zero vs missing days, autumn multiplicities and tamper rejection");
+console.log("AWV daily evidence tests passed: "+streams+" complete stream reconciliations, real zero vs missing days, autumn multiplicities and tamper rejection");
