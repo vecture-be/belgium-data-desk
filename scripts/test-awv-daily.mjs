@@ -36,7 +36,7 @@ assert.equal((await get("AWV fietstellingen site 100038932 IN 2026-11-31")).stat
 assert.equal((await get("AWV fietstellingen site 99999999999 IN 2026-11-01")).status,"no_matching_observed_stream");
 assert.equal((await get("AWV fietstellingen site 100038932 IN 2026-12-01")).status,"month_not_audited");
 for(const q of ["AWV fietstellingen site 1 2026-11-01","AWV fietstellingen site 1 IN 2026-11-01 vs 2026-11-02","AWV fietstellingen gemeente Kortrijk 2026-11-01","AWV fietstellingen site 1 IN 2026-11-01 per uur"])assert.equal(awvDailySelection(q),null);
-const monthly=assets["/relationships/awv-calendar-2026-11.json"],site=monthly.sites.find(s=>s.site_id==="100038932"),stream=monthly.rows.find(x=>x.row[0]===site.site_id&&x.row[1]==="IN").row,path="/relationships/awv-daily-2026-11-0.json";
+const monthly=assets["/relationships/awv-calendar-2026-11.json"],site=monthly.sites.find(s=>s.site_id==="100038932"),stream=monthly.rows.find(x=>x.row[0]===site.site_id&&x.row[1]==="IN").row,path="/relationships/awv-daily-2026-11-"+awvDailyShard(site.site_id)+".json";
 const corrupt=structuredClone(assets[path]);corrupt.streams.find(s=>s.site_id===site.site_id&&s.direction==="IN").days[0][0]++;
 assert.equal(validateAwvDailyStream(corrupt,monthly,site,stream),null);
 assert.equal(validateAwvDailyStream({...assets[path],source_sha256:"0".repeat(64)},monthly,site,stream),null);
