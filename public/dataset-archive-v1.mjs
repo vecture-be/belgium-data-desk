@@ -23,7 +23,7 @@ export function archivePartition(id,month){
   const r=lookup(id);if(!r||!validMonth(month))return null;
   const entry=r.entries.get(month),listed=!!entry;
   return {month,status:listed?"listed_at_review":"not_listed_at_review",reviewed_on:r.reviewed_on,source:r.source,listing_status:r.status,...(r.last_attempt?{last_refresh_attempt:r.last_attempt}:{}),
-    ...(listed?{url:r.url_for(month),...(entry.display_size?{publisher_display_size:entry.display_size}:{}),...(entry.publisher_creation_date?{publisher_creation_date:entry.publisher_creation_date}:{}),calendar_status:month===r.reviewed_on.slice(0,7)?"month_in_progress_at_review":"calendar_month_ended_at_review"}:{}),
+    ...(listed?{partition_id:AWV_ARCHIVE_ID+"@"+month,url:r.url_for(month),...(entry.display_size?{publisher_display_size:entry.display_size}:{}),...(entry.publisher_creation_date?{publisher_creation_date:entry.publisher_creation_date}:{}),calendar_status:month===r.reviewed_on.slice(0,7)?"month_in_progress_at_review":"calendar_month_ended_at_review"}:{}),
     observation_completeness:"not_verified",
     note:listed?"Publisher directory lists this observation file. Its contents, header, counter coverage and completeness were not verified. An ended calendar month is not proof of a complete file.":"No matching file was listed at the review date. This is not a claim that the current publisher directory has no file."};
 }
@@ -36,6 +36,12 @@ export function archiveEvidence(id){
     reference_tables:r.references.map(v=>({...v})),documentation:r.documentation,
     observation_completeness:"not_verified",
     note:"Listing evidence only, not a series row count or observation period. Reference tables are not observations. Refreshed during deployments; a failed refresh retains the last valid dated listing. File size and creation date, when present, are publisher directory labels, not observation dates."};
+}
+// Only exact listed months become usable virtual partition IDs. The caller
+// cannot pass a URL or select a future/unlisted path.
+export function archivePartitionId(id){
+  const match=/^curated:awv-bike-counts-monthly@((?:19|20)\d{2}-(?:0[1-9]|1[0-2]))$/.exec(String(id??""));
+  return match?archivePartition(AWV_ARCHIVE_ID,match[1]):null;
 }
 // Exact named archive + month, without discarding place, direction or measure
 // qualifiers. Month lookup is discovery, never an analytical count.
