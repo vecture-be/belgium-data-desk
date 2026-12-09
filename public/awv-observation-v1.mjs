@@ -36,7 +36,7 @@ function localClock(t){
 export function awvSchema(role,month=null){
   if(!Object.hasOwn(AWV_FIELDS,role))return null;
   return {source:AWV_SCHEMA_SOURCE,reviewed_on:AWV_SCHEMA_DATE,documentation_sha256:AWV_SCHEMA_SHA,header_present:false,fields:[...AWV_FIELDS[role]],role,
-    ...(role==="observations"?{timezone:"Europe/Brussels",timestamp_kind:"local_wall_clock_without_offset",site_id_namespace:month&&month<AWV_CUTOVER?"pre_2026_07_internal_sequence":"ecocounter_site_id",site_id_cutover:AWV_CUTOVER,
+    ...(role==="observations"?{timezone:"Europe/Brussels",timestamp_kind:"local_wall_clock_without_offset",site_id_namespace:month?(month<AWV_CUTOVER?"pre_2026_07_internal_sequence":"ecocounter_site_id"):"changes_at_cutover",site_id_cutover:AWV_CUTOVER,
       direction_values:[...DIRECTIONS],count_types:[...TYPES],note:"Count type must be selected explicitly; IN/OUT may be a combined direction, not an additional disjoint stream. Repeated local times in the autumn transition are documented; do not deduplicate them. Earlier internal IDs cannot be joined to the current EcoCounter IDs without a dated mapping."}:{note:"Current reference snapshot; historical applicability is not established by the current file alone."})};
 }
 export function inspectAwvObservation(values,month){
