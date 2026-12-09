@@ -39,6 +39,6 @@ export function archiveEvidence(id){
 // qualifiers. Month lookup is discovery, never an analytical count.
 export function archiveMonthIntent(query){
   const q=String(query??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
-  const match=/^(?:awv\s+)?(?:fietstellingen|bicycle counts|bike counts|comptages cyclistes)(?:\s+awv)?\s+((?:19|20)\d{2}-(?:0[1-9]|1[0-2]))[?.!]?$/.exec(q);
+  const match=/^(?:awv\s+(?:fietstellingen|bicycle counts|bike counts|comptages cyclistes)|(?:fietstellingen|bicycle counts|bike counts|comptages cyclistes)\s+awv)\s+((?:19|20)\d{2}-(?:0[1-9]|1[0-2]))[?.!]?$/.exec(q);
   return match?{dataset_id:AWV_ARCHIVE_ID,month:match[1]}:null;
 }
