@@ -48,7 +48,7 @@ class WeblexEvidenceTests(unittest.TestCase):
 
     def test_response_identity_and_size(self):
         for url in (URL.replace("PC791", "LB961"), URL.replace("base=1", "base=2"),
-                    URL + "&base=1", URL.replace("https:", "http:"),
+                    URL + "&base=1", URL + "&montitre=A-380/1-20/21", URL.replace("https:", "http:"),
                     URL.replace("www.parlement.brussels", "www.parlement.brussels.example")):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 inspect("<h1>A-380/1-20/21</h1>", url)
@@ -63,8 +63,13 @@ class WeblexEvidenceTests(unittest.TestCase):
         s = w.summarize([fr])
         self.assertIsNone(s["controls"][0]["document_link_sets_equal"])
         s = w.summarize([fr, nl])
-        self.assertTrue(s["controls"][0]["both_language_views_observed"])
-        self.assertTrue(s["controls"][0]["document_link_sets_equal"])
+        self.assertTrue(s["controls"][0]["both_requested_language_views_observed"])
+        self.assertIsNone(s["controls"][0]["document_link_sets_equal"])
+        link = [["crb", "2024-25", "152061"]]
+        fr = {**fr, "same_scope_document_identities": link}
+        nl = {**nl, "same_scope_document_identities": link}
+        self.assertTrue(w.summarize([fr, nl])["controls"][0]["document_link_sets_equal"])
+        self.assertFalse(w.matches_detail(URL, "1", "PC791", "nl"))
         self.assertFalse(s["source_identity_promotable"])
         s = w.summarize([fr, {**nl, "document_identities_truncated": True}])
         self.assertIsNone(s["controls"][0]["document_link_sets_equal"])
