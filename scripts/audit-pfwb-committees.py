@@ -1,4 +1,4 @@
-"""Research-only, bounded PFWB committee directory audit; no raw payload retention."""
+"""PFWB committee detail and event relationship evidence; no directory ingestion."""
 import argparse
 import hashlib
 import json
@@ -10,11 +10,9 @@ from datetime import datetime, timezone
 from urllib.parse import urlencode
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
-BASE = "https://back.pfwb.be/opendata/commission/"
+BASE = "https://back.pfwb.be/opendata/"
 MAX_BYTES = 2 * 1024 * 1024
-MAX_REQUESTS = 24
-PAGE_SIZE = 4
-MAX_PAGES = 12
+MAX_REQUESTS = 18
 
 
 class EvidenceError(ValueError):
@@ -31,15 +29,14 @@ def require(ok, reason):
         raise EvidenceError(reason)
 
 
-def identifier(value):
-    require(isinstance(value, str) and re.fullmatch(r"[0-9]{1,20}", value),
+def native_id(value):
+    require(isinstance(value, str) and re.fullmatch(r"[0-9]{1,24}", value) and int(value) > 0,
             "invalid_native_identifier")
     return value
 
 
 def label(value):
-    require(isinstance(value, str) and 0 < len(value.strip()) <= 2000,
-            "invalid_label")
+    require(isinstance(value, str) and 0 < len(value.strip()) <= 4000, "invalid_label")
     return value
 
 
@@ -51,48 +48,25 @@ def strict_object(pairs):
     return result
 
 
-def digest(value):
-    return hashlib.sha256(json.dumps(value, ensure_ascii=False,
-                                     sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+def types(value):
+    require(isinstance(value, list) and 0 < len(value) <= 64, "invalid_type_list")
+    result = {}
+    for item in value:
+        require(isinstance(item, dict), "invalid_type")
+        key = native_id(item.get("id"))
+        require(key not in result, "duplicate_type_id")
+        result[key] = label(item.get("name"))
+    return result
 
 
-def normalize(row):
-    require(isinstance(row, dict), "invalid_committee_row")
-    native_id = identifier(row.get("id"))
-    active = row.get("is_active")
-    require(active in ("Oui", "non"), "unknown_active_label")
-    kinds = row.get("type")
-    require(isinstance(kinds, list) and 0 < len(kinds) <= 32, "invalid_type_list")
-    types = {}
-    for kind in kinds:
-        require(isinstance(kind, dict), "invalid_type")
-        key = identifier(kind.get("id"))
-        require(key not in types, "duplicate_type_id")
-        types[key] = label(kind.get("name"))
-    return {
-        "sourceId": "pfwb:committee:" + native_id,
-        "nativeId": native_id,
-        "institution": "PFWB",
-        "jurisdiction": "Belgian French Community",
-        "name": label(row.get("name")),
-        "publisherActiveLabel": active,
-        "publisherActive": active == "Oui",
-        "types": [{"id": key, "name": types[key]} for key in sorted(types)],
-        "sourceUrl": BASE + native_id + "?_format=json",
-    }
-
-
-def normalize_list(payload, expected_active=None):
-    require(isinstance(payload, list), "unexpected_list_envelope")
-    require(len(payload) <= PAGE_SIZE * MAX_PAGES, "row_budget_exceeded")
+def rows(payload, limit):
+    require(isinstance(payload, list) and len(payload) <= limit, "unexpected_list_or_limit")
     result = {}
     for row in payload:
-        record = normalize(row)
-        key = record["nativeId"]
-        require(key not in result, "duplicate_committee_id")
-        require(expected_active is None or record["publisherActiveLabel"] == expected_active,
-                "active_filter_disagreement")
-        result[key] = record
+        require(isinstance(row, dict), "invalid_row")
+        key = native_id(row.get("id"))
+        require(key not in result, "duplicate_id")
+        result[key] = row
     return result
 
 
@@ -101,17 +75,41 @@ class Client:
         self.opener = build_opener(NoRedirect())
         self.evidence = []
 
-    def fetch(self, native_id=None, **params):
+    def get(self, kind, key=None, **params):
         require(len(self.evidence) < MAX_REQUESTS, "request_budget_exceeded")
-        path = "list" if native_id is None else identifier(native_id)
-        require(set(params) <= {"isActive", "limit", "offset"}, "unsupported_parameter")
+        if kind == "committee_list":
+            require(key is None and not params, "invalid_committee_list_control")
+            path, params = "commission/list", {"isActive": 1}
+        elif kind == "committee_detail":
+            require(not params, "unexpected_detail_params")
+            path = "commission/" + native_id(key)
+        elif kind == "event_types":
+            require(key is None and not params, "unexpected_type_params")
+            path = "event/types"
+        elif kind == "event_list":
+            require(key is None and set(params) <= {"type", "limit", "commissionId", "year"},
+                    "invalid_event_control_params")
+            native_id(params.get("type"))
+            require(type(params.get("limit")) is int and 1 <= params["limit"] <= 10,
+                    "invalid_event_limit")
+            if "commissionId" in params:
+                native_id(params["commissionId"])
+            if "year" in params:
+                require(type(params["year"]) is int and 1900 <= params["year"] <= 2100,
+                        "invalid_event_year")
+            path = "event/list"
+        elif kind == "event_detail":
+            require(not params, "unexpected_detail_params")
+            path = "event/" + native_id(key)
+        else:
+            raise EvidenceError("unsupported_control")
         url = BASE + path + "?" + urlencode({"_format": "json", **params})
         observation = {"url": url, "observedAt": datetime.now(timezone.utc).isoformat()}
         self.evidence.append(observation)
         with self.opener.open(Request(url, headers={"Accept": "application/json",
                                                    "User-Agent": "BelgiumDataDesk-source-audit/1"}),
                               timeout=15) as response:
-            require(response.geturl() == url, "unexpected_response_url")
+            require(response.geturl() == url and response.status == 200, "unexpected_response")
             require(response.headers.get_content_type() == "application/json", "unexpected_content_type")
             data = response.read(MAX_BYTES + 1)
             require(len(data) <= MAX_BYTES, "byte_budget_exceeded")
@@ -121,56 +119,11 @@ class Client:
                           parse_constant=lambda _: (_ for _ in ()).throw(EvidenceError("invalid_json_constant")))
 
 
-def scan_active(fetch):
-    """Prove agreement between independently obtained active representations, not full historical coverage."""
-    before = normalize_list(fetch(isActive=1), "Oui")
-    require(bool(before), "empty_active_control")
-    paged = {}
-    terminal = False
-    for page in range(MAX_PAGES):
-        rows = normalize_list(fetch(isActive=1, limit=PAGE_SIZE, offset=page * PAGE_SIZE), "Oui")
-        require(len(rows) <= PAGE_SIZE, "limit_not_respected")
-        require(not (set(paged) & set(rows)), "overlapping_pages")
-        if not rows:
-            terminal = True
-            break
-        paged.update(rows)
-        if len(rows) < PAGE_SIZE:
-            # Verify the next offset explicitly, rather than assuming a short page terminates.
-            tail = normalize_list(fetch(isActive=1, limit=PAGE_SIZE,
-                                        offset=page * PAGE_SIZE + len(rows)), "Oui")
-            require(not tail, "nonempty_after_short_page")
-            terminal = True
-            break
-    require(terminal, "page_budget_exhausted")
-    after = normalize_list(fetch(isActive=1), "Oui")
-    require(before == after, "active_directory_changed_during_audit")
-    require(before == paged, "paged_and_unpaged_disagree")
-    return before
-
-
-def status_observation(row):
-    if "is_active" not in row:
-        return "absent"
-    value = row["is_active"]
-    if value is None:
-        return "null"
-    if isinstance(value, str):
-        if len(value) <= 32 and all(ch.isalpha() or ch in " -_0123456789" for ch in value):
-            return "string:" + repr(value)
-        return "other:str"
-    if isinstance(value, bool):
-        return "boolean:" + str(value)
-    if type(value) is int and value in (0, 1):
-        return "integer:" + str(value)
-    return "other:" + type(value).__name__
-
-
-def field_shape(row, key):
-    if key not in row:
-        return "absent"
-    value = row[key]
-    return "null" if value is None else type(value).__name__
+def active_control(row):
+    """Minimal comparison fields, not another normalized directory or snapshot."""
+    require(isinstance(row, dict) and row.get("is_active") == "Oui", "not_active_control")
+    return {"id": native_id(row.get("id")), "name": label(row.get("name")),
+            "active": row["is_active"], "types": types(row.get("type"))}
 
 
 def scalar_evidence(row, key, expected, validator):
@@ -183,230 +136,199 @@ def scalar_evidence(row, key, expected, validator):
     return "matched" if actual == expected else "disagrees"
 
 
-def detail_evidence(fetch, record):
-    """Report each verified identity field independently; no member payloads enter logs."""
-    payload = fetch(native_id=record["nativeId"])
-    envelope = type(payload).__name__
-    if isinstance(payload, list) and len(payload) == 1:
-        payload = payload[0]
+def pair_evidence(row, key, expected):
+    return scalar_evidence(row, key, expected, types)
+
+
+def committee_detail_evidence(payload, control, registry):
     if not isinstance(payload, dict):
-        return {"status": "unexpected_detail_envelope", "envelope": envelope}
+        return {"identity": "unverified", "reason": "unexpected_detail_envelope"}
     fields = {
-        "id": scalar_evidence(payload, "id", record["nativeId"], identifier),
-        "name": scalar_evidence(payload, "name", record["name"], label),
-        "is_active": scalar_evidence(payload, "is_active", record["publisherActiveLabel"], label),
+        "id": scalar_evidence(payload, "id", control["id"], native_id),
+        "name": scalar_evidence(payload, "name", control["name"], label),
+        "is_active": scalar_evidence(payload, "is_active", control["active"], label),
     }
-    try:
-        minimal = {"id": record["nativeId"], "name": record["name"],
-                   "is_active": record["publisherActiveLabel"], "type": payload.get("type")}
-        types = normalize(minimal)["types"]
-        fields["type"] = "matched" if types == record["types"] else "disagrees"
-    except EvidenceError:
-        fields["type"] = "unverified_shape" if "type" in payload else "absent"
-    identity_fields = [fields[key] for key in ("id", "name", "is_active")]
-    identity = ("disagreement" if "disagrees" in identity_fields
-                else "corroborated" if all(value == "matched" for value in identity_fields)
+    identity = ("disagreement" if "disagrees" in fields.values()
+                else "corroborated" if all(value == "matched" for value in fields.values())
                 else "unverified")
-    status = ("detail_disagreement" if "disagrees" in fields.values()
-              else "matched" if all(value == "matched" for value in fields.values())
-              else "identity_matched_type_not_declared"
-              if identity == "corroborated" and fields["type"] == "absent"
-              else "detail_schema_unverified")
-    # event_type is a separate publisher field; do not silently substitute it for type.
-    event_type = payload.get("event_type")
-    event_observation = {"shape": field_shape(payload, "event_type")}
-    if isinstance(event_type, list) and len(event_type) <= 32:
-        try:
-            event_types = normalize({"id": record["nativeId"], "name": record["name"],
-                                     "is_active": record["publisherActiveLabel"],
-                                     "type": event_type})["types"]
-            event_observation["ids"] = [item["id"] for item in event_types]
-            event_observation["sameIdLabelPairsAsListType"] = event_types == record["types"]
-        except EvidenceError:
-            event_observation["status"] = "unverified_shape"
-    elif isinstance(event_type, dict):
-        event_observation["fields"] = {key: field_shape(event_type, key) for key in ("id", "name")}
-        try:
-            event_observation["id"] = identifier(event_type.get("id"))
-        except EvidenceError:
-            event_observation["status"] = "unverified_shape"
     return {
-        "status": status, "envelope": envelope, "fields": fields,
-        "identityStatus": identity, "eventTypeEvidence": event_observation,
-        "fieldShapes": {key: field_shape(payload, key) for key in fields},
-        "publisherActiveLabel": status_observation(payload),
-        "topLevelKeys": sorted(key for key in payload
-                               if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]{0,63}", key))[:32],
+        "identity": identity, "fields": fields,
+        "listTypeField": pair_evidence(payload, "type", control["types"]),
+        "detailEventTypeField": pair_evidence(payload, "event_type", control["types"]),
+        "registryTypePairs": "matched" if all(registry.get(key) == value
+                                             for key, value in control["types"].items()) else "disagrees",
+        "classificationEvidence": "same_publisher_id_label_pairs_only",
     }
 
 
-def detail_check(fetch, record):
-    return detail_evidence(fetch, record)["status"]
-
-
-def inactive_probe(payload, active_ids):
-    """Filter membership is observed, not equivalent to verified inactive status."""
-    require(isinstance(payload, list) and len(payload) <= PAGE_SIZE, "invalid_inactive_sample")
+def explicit_commissions(row):
+    """Only explicit publisher IDs qualify. Titles and filter membership never create links."""
+    if "commission" not in row:
+        return "absent", None
+    relations = row["commission"]
+    if not isinstance(relations, list) or len(relations) > 64:
+        return "unverified_shape", None
     ids = set()
-    labels = Counter()
-    for row in payload:
-        require(isinstance(row, dict), "invalid_inactive_row")
-        key = identifier(row.get("id"))
-        require(key not in ids, "duplicate_inactive_id")
-        ids.add(key)
-        observed = status_observation(row)
-        labels[observed] += 1
-    require(not (set(active_ids) & ids), "active_inactive_identity_overlap")
-    require("string:'Oui'" not in labels, "inactive_filter_returned_active_label")
-    known = labels.get("string:'non'", 0)
-    normalized = 0
-    for row in payload:
-        if row.get("is_active") == "non":
-            try:
-                normalize(row)
-                normalized += 1
-            except EvidenceError:
-                pass
-    return {"records": len(ids), "publisherActiveLabels": dict(labels),
-            "publisherInactiveLabelRecords": known, "normalizedRecords": normalized,
-            "coverage": "bounded_sample_only",
-            "statusInterpretation": "publisher_label_non_corroborated_by_filter"
-            if ids and known == len(ids) else "unverified"}
-
-
-def audit():
-    client = Client()
-    try:
-        active = scan_active(client.fetch)
-    except EvidenceError as exc:
-        raise EvidenceError("active_replay:" + str(exc)) from exc
-    # The live inactive sample uses lowercase non; preserve unknown labels separately.
-    inactive = inactive_probe(client.fetch(isActive=0, limit=PAGE_SIZE, offset=0), active)
-    controls = {}
-    detailed = {}
-    # Compare one representative of each observed type, bounded to five detail requests.
-    selected_types = set()
-    for key, record in sorted(active.items()):
-        kinds = {kind["id"] for kind in record["types"]}
-        if not kinds - selected_types:
-            continue
-        if len(controls) >= 5:
-            break
+    for item in relations:
         try:
-            detailed[key] = detail_evidence(client.fetch, record)
-            controls[key] = detailed[key]["status"]
-        except (OSError, ValueError):
-            controls[key] = "detail_unavailable"
+            require(isinstance(item, dict) and item.get("type") == "commission",
+                    "unexpected_relation_kind")
+            key = native_id(item.get("id"))
+            require(key not in ids, "duplicate_relation")
+        except EvidenceError:
+            return "unverified_shape", None
+        ids.add(key)
+    return ("declared" if ids else "explicit_empty"), sorted(ids)
+
+
+def event_evidence(row, requested_type, requested_committee=None):
+    key = native_id(row.get("id"))
+    try:
+        type_status = "matched" if requested_type in types(row.get("type")) else "disagrees"
+    except EvidenceError:
+        type_status = "unverified"
+    shape, ids = explicit_commissions(row)
+    membership = "not_requested"
+    if requested_committee is not None:
+        membership = ("unverified" if ids is None else
+                      "matched" if requested_committee in ids else
+                      "disagrees" if ids else "explicit_empty")
+    return {"eventId": key, "eventSourceId": "pfwb:event:" + key,
+            "typeFilter": type_status, "commissionField": shape,
+            "committeeFilter": membership,
+            "explicitCommissionIds": ids,
+            "explicitCommissionSourceIds": None if ids is None else ["pfwb:commission:" + i for i in ids]}
+
+
+def summarize_events(payload, requested_type, limit, requested_committee=None):
+    observed = [event_evidence(row, requested_type, requested_committee)
+                for row in rows(payload, limit).values()]
+    return {"rows": len(observed), "scope": "bounded_sample_only",
+            "typeFilterCounts": dict(Counter(row["typeFilter"] for row in observed)),
+            "committeeFilterCounts": dict(Counter(row["committeeFilter"] for row in observed)),
+            "commissionFieldCounts": dict(Counter(row["commissionField"] for row in observed)),
+            "events": observed}
+
+
+def event_detail_evidence(payload, expected):
+    if not isinstance(payload, dict):
+        return {"identity": "unverified", "relations": "unverified"}
+    identity = scalar_evidence(payload, "id", expected["eventId"], native_id)
+    _, ids = explicit_commissions(payload)
+    previous = expected["explicitCommissionIds"]
+    relation = ("unverified" if identity != "matched" or ids is None or previous is None
+                else "matched" if ids == previous else "disagrees")
+    return {"identity": identity, "relations": relation}
+
+
+def audit(get):
+    # Directory completeness, page stability and inactive semantics belong to PR #427.
+    # This one active list is only an identity control for the detail requests.
+    controls = {key: active_control(row)
+                for key, row in rows(get("committee_list"), 64).items()}
+    require(bool(controls), "empty_committee_control")
+    registry = types(get("event_types"))
+    detail = {}
+    selected_types = set()
+    for key, record in sorted(controls.items()):
+        kinds = set(record["types"])
+        if not kinds - selected_types or len(detail) >= 5:
+            continue
+        detail[key] = committee_detail_evidence(get("committee_detail", key), record, registry)
         selected_types.update(kinds)
-    types = Counter(kind["id"] for record in active.values() for kind in record["types"])
+    permanent = next((record for record in controls.values() if "186" in record["types"]), None)
+    require(permanent is not None, "no_permanent_committee_control")
+    # Publisher documentation gives this type-filter example; verify rather than trust.
+    type_control = summarize_events(get("event_list", type="186", limit=10), "186", 10)
+    # The publisher defines year as web publication year, not meeting year.
+    year = datetime.now(timezone.utc).year
+    filtered = summarize_events(get("event_list", type="186", limit=5,
+                                    commissionId=permanent["id"], year=year),
+                                "186", 5, permanent["id"])
+    event_details = {}
+    for event in filtered["events"]:
+        if event["committeeFilter"] == "matched" and len(event_details) < 2:
+            event_details[event["eventId"]] = event_detail_evidence(
+                get("event_detail", event["eventId"]), event)
     return {
-        "activeRecords": len(active),
-        "activeIdentityReplay": "paged_unpaged_bracket_agreement",
-        "activeIds": sorted(active),
-        "activeMetadataSha256": digest(active),
-        "typeCounts": dict(sorted(types.items())),
-        "inactiveSampleRecords": inactive["records"],
-        "inactiveEvidence": inactive,
-        "inactiveCoverage": "bounded_sample_only",
-        "detailControls": controls,
-        "detailFieldEvidence": detailed,
-        "observedDetailTypes": sorted(selected_types),
-        "detailCoverage": "bounded_sample_only",
-        "publisherHistoryCoverage": "unverified",
+        "activeIdentityControls": len(controls),
+        "committeeDetails": detail,
+        "eventTypeRegistryRecords": len(registry),
+        "typeFilteredEventControl": type_control,
+        "committeeFilteredEventControl": {"requestedCommitteeId": permanent["id"],
+                                          "websitePublicationYear": year, **filtered},
+        "eventDetailControls": event_details,
+        "coverage": "bounded source controls only; no meeting completion or historical completeness",
         "reuseClearance": "unverified",
-        "observations": client.evidence,
     }
 
 
-def sample(key="498001", active="Oui"):
-    # Shape observed in official active JSON on 2026-12-10; other IDs are synthetic.
-    return {"id": key, "name": "commission des Poursuites", "is_active": active,
+# Fixtures reproduce only reviewed structural fields, not complete source payloads.
+def committee_row():
+    return {"id": "498001", "name": "commission des Poursuites", "is_active": "Oui",
             "type": [{"id": "188", "name": "Commissions des poursuites"}]}
 
 
-class Tests(unittest.TestCase):
-    def test_native_scope_and_unknown_members_ignored(self):
-        row = sample()
-        row["members"] = [{"ignored": "not retained"}]
-        rec = normalize(row)
-        self.assertEqual(rec["sourceId"], "pfwb:committee:498001")
-        self.assertNotIn("members", rec)
-        self.assertEqual(normalize(sample("0001"))["nativeId"], "0001")
+def event_row(key="6216", kind="186", ids=("498097",)):
+    row = {"id": key, "type": [{"id": kind, "name": "source label"}]}
+    if ids is not None:
+        row["commission"] = [{"id": i, "type": "commission"} for i in ids]
+    return row
 
-    def test_bad_rows(self):
-        for row in [dict(sample(), id=12), dict(sample(), id="../12"),
-                    dict(sample(), is_active="unknown"), dict(sample(), type=[]),
-                    dict(sample(), type=sample()["type"] * 2)]:
-            with self.subTest(row=row), self.assertRaises(EvidenceError):
-                normalize(row)
+
+class Tests(unittest.TestCase):
+    def test_detail_identity_and_separate_type_field(self):
+        row = committee_row()
+        control = active_control(row)
+        row["event_type"] = row.pop("type")
+        row["members"] = [{"private": "do not log"}]
+        observed = committee_detail_evidence(row, control, {"188": "Commissions des poursuites"})
+        self.assertEqual(observed["identity"], "corroborated")
+        self.assertEqual(observed["listTypeField"], "absent")
+        self.assertEqual(observed["detailEventTypeField"], "matched")
+        self.assertEqual(observed["registryTypePairs"], "matched")
+        self.assertNotIn("do not log", json.dumps(observed))
+        self.assertEqual(committee_detail_evidence(dict(row, id="9"), control, {})["identity"],
+                         "disagreement")
+
+    def test_filter_membership_does_not_invent_links(self):
+        missing = event_evidence(event_row(ids=None), "186", "498097")
+        self.assertIsNone(missing["explicitCommissionIds"])
+        self.assertEqual(missing["committeeFilter"], "unverified")
+        self.assertEqual(event_evidence(event_row(ids=()), "186", "498097")["committeeFilter"],
+                         "explicit_empty")
+        mismatch = event_evidence(event_row(kind="7", ids=("498098",)), "186", "498097")
+        self.assertEqual(mismatch["typeFilter"], "disagrees")
+        self.assertEqual(mismatch["committeeFilter"], "disagrees")
+
+    def test_native_relationships(self):
+        matched = event_evidence(event_row(ids=("498097", "498098")), "186", "498097")
+        self.assertEqual(matched["committeeFilter"], "matched")
+        self.assertEqual(matched["explicitCommissionSourceIds"],
+                         ["pfwb:commission:498097", "pfwb:commission:498098"])
+        bad = event_row(ids=("498097", "498097"))
+        self.assertEqual(explicit_commissions(bad), ("unverified_shape", None))
+        bad["commission"] = [{"id": "498097", "type": "deputy"}]
+        self.assertEqual(explicit_commissions(bad), ("unverified_shape", None))
+
+    def test_detail_requires_exact_identity(self):
+        expected = event_evidence(event_row(), "186", "498097")
+        self.assertEqual(event_detail_evidence(event_row(), expected),
+                         {"identity": "matched", "relations": "matched"})
+        self.assertEqual(event_detail_evidence(event_row(key="9"), expected)["relations"], "unverified")
+        self.assertEqual(event_detail_evidence(event_row(ids=None), expected)["relations"], "unverified")
+        self.assertEqual(event_detail_evidence(event_row(ids=("9",)), expected)["relations"], "disagrees")
+
+    def test_bounded_sample(self):
+        result = summarize_events([event_row(), event_row("6221", "7", None)], "186", 2)
+        self.assertEqual(result["typeFilterCounts"], {"matched": 1, "disagrees": 1})
+        self.assertEqual(result["commissionFieldCounts"], {"declared": 1, "absent": 1})
         with self.assertRaises(EvidenceError):
-            normalize_list([sample(), sample()])
+            summarize_events([event_row(), event_row()], "186", 2)
         with self.assertRaises(EvidenceError):
-            normalize_list([sample(active="non")], "Oui")
+            summarize_events([event_row(), event_row("2")], "186", 1)
         with self.assertRaises(EvidenceError):
             json.loads('{"id":"1","id":"2"}', object_pairs_hook=strict_object)
-
-    def test_paged_replay(self):
-        rows = [sample(str(i)) for i in range(1, 10)]
-        def fetch(**params):
-            offset = params.get("offset", 0)
-            return rows[offset:offset + params.get("limit", len(rows))]
-        self.assertEqual(len(scan_active(fetch)), 9)
-
-    def test_limit_ignored(self):
-        rows = [sample(str(i)) for i in range(1, 10)]
-        with self.assertRaisesRegex(EvidenceError, "limit_not_respected"):
-            scan_active(lambda **_: rows)
-
-    def test_overlap(self):
-        rows = [sample(str(i)) for i in range(1, 9)]
-        with self.assertRaisesRegex(EvidenceError, "overlapping_pages"):
-            scan_active(lambda **p: rows[:4] if "offset" in p else rows)
-
-    def test_edition_changes(self):
-        rows = [sample(str(i)) for i in range(1, 3)]
-        calls = 0
-        def fetch(**p):
-            nonlocal calls
-            if "offset" in p:
-                return rows[p["offset"]:p["offset"] + p["limit"]]
-            calls += 1
-            return rows if calls == 1 else [dict(rows[0], name="changed"), rows[1]]
-        with self.assertRaisesRegex(EvidenceError, "changed_during_audit"):
-            scan_active(fetch)
-
-    def test_inactive_control_does_not_invent_status(self):
-        rows = [dict(sample("9"), is_active=None), dict(sample("10"), is_active="")]
-        observed = inactive_probe(rows, {"1"})
-        self.assertEqual(observed["publisherActiveLabels"], {"null": 1, "string:''": 1})
-        self.assertEqual(observed["statusInterpretation"], "unverified")
-        confirmed = inactive_probe([sample("9", "non")], {"1"})
-        self.assertEqual(confirmed["normalizedRecords"], 1)
-        self.assertEqual(confirmed["statusInterpretation"], "publisher_label_non_corroborated_by_filter")
-        self.assertFalse(normalize(sample("9", "non"))["publisherActive"])
-        with self.assertRaisesRegex(EvidenceError, "identity_overlap"):
-            inactive_probe(rows, {"9"})
-        with self.assertRaisesRegex(EvidenceError, "returned_active_label"):
-            inactive_probe([sample("9")], {"1"})
-
-    def test_detail_evidence(self):
-        rec = normalize(sample())
-        self.assertEqual(detail_check(lambda **_: [sample()], rec), "matched")
-        self.assertEqual(detail_check(lambda **_: sample("9"), rec), "detail_disagreement")
-        self.assertEqual(detail_check(lambda **_: {"id": "498001"}, rec), "detail_schema_unverified")
-        partial = detail_evidence(lambda **_: {"id": "498001", "members": [{"private": "do not log"}]}, rec)
-        self.assertEqual(partial["fields"]["id"], "matched")
-        self.assertEqual(partial["fields"]["name"], "absent")
-        self.assertNotIn("do not log", json.dumps(partial))
-        identity_only = sample()
-        identity_only["event_type"] = identity_only.pop("type")
-        result = detail_evidence(lambda **_: identity_only, rec)
-        self.assertEqual(result["status"], "identity_matched_type_not_declared")
-        self.assertEqual(result["identityStatus"], "corroborated")
-        self.assertTrue(result["eventTypeEvidence"]["sameIdLabelPairsAsListType"])
-        self.assertEqual(result["fields"]["type"], "absent")
-        changed = detail_evidence(lambda **_: {"id": "9"}, rec)
-        self.assertEqual(changed["status"], "detail_disagreement")
 
 
 if __name__ == "__main__":
@@ -417,10 +339,13 @@ if __name__ == "__main__":
         unittest.main(argv=[sys.argv[0]])
     else:
         try:
-            print(json.dumps(audit(), ensure_ascii=False, indent=2))
+            client = Client()
+            report = audit(client.get)
+            report["observations"] = client.evidence
+            print(json.dumps(report, ensure_ascii=False, indent=2))
         except EvidenceError as exc:
             print("Audit withheld: " + str(exc), file=sys.stderr)
             sys.exit(1)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             print("Audit withheld: transport or invalid JSON", file=sys.stderr)
             sys.exit(1)
