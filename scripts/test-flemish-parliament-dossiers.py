@@ -93,5 +93,27 @@ class AuditTests(unittest.TestCase):
         for value in ("2026-02-30", "2026-06-03T00:00:00", "2026-06-03 garbage", None):
             self.assertIsNone(audit.publisher_day(value))
 
+    def test_independent_gazette_match_requires_identity_and_dates(self):
+        control = audit.GAZETTE_CONTROLS[2020891]
+        lifecycle = {"dates": {k: control[k] for k in ("adopted", "sanctioned", "published")},
+                     "gazette_entries": [{"reference": control["numac"], "publication_day": control["published"]}],
+                     "publication_metadata_state": "corroborated_in_parliament_feed"}
+        matched = audit.reconcile_reviewed_gazette(lifecycle, control)
+        self.assertEqual(matched["state"], "matches_independently_reviewed_gazette")
+        self.assertTrue(matched["commencement"]["earlier_dates_per_provision_possible"])
+        self.assertEqual(matched["legal_force"], "not_established")
+        lifecycle["gazette_entries"][0]["reference"] = "2026000000"
+        self.assertIsNone(audit.reconcile_reviewed_gazette(lifecycle, control)["commencement"])
+        lifecycle["gazette_entries"] = []
+        self.assertEqual(audit.reconcile_reviewed_gazette(lifecycle, control)["state"], "unresolved")
+
+    def test_meeting_probe_rejects_mismatched_identity(self):
+        raw = b'{"id":123,"agenda":[{"parlementair-initiatief":{"id":456},"stemming":[{"stem":"voor"}]}]}'
+        result = audit.inspect_meeting(raw, 123, 456)
+        self.assertFalse(result["vote_identity_confirmed"])
+        self.assertTrue(any(x["kind"] == "exact_id_candidate" for x in result["candidate_paths"]))
+        with self.assertRaises(ValueError):
+            audit.inspect_meeting(raw, 124, 456)
+
 if __name__ == "__main__":
     unittest.main()
