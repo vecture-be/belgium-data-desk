@@ -6,7 +6,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from html.parser import HTMLParser
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
@@ -115,7 +115,8 @@ def normalize(raw, leg, number, language):
         if not match or len(cells) != 3 or not cells[1]:
             raise ValueError("unrecognized document row")
         a, b, sub = map(int, match.groups())
-        if (a, b) != (leg, number) or sub <= 0 or cells[0] in records:
+        if ((a, b) != (leg, number) or sub <= 0 or
+                cells[0] != f"{a}-{b}/{sub}" or cells[0] in records):
             raise ValueError("foreign or duplicate document identity")
         try:
             date = datetime.strptime(cells[2], "%d/%m/%Y").date().isoformat()
@@ -140,10 +141,46 @@ def reconcile(nl, fr):
     match = not (conflicts or only_nl or only_fr) and chamber_match
     return {"dossier": nl["dossier"], "mirror_agreement": match,
             "matching_document_ids": sorted(common - set(conflicts)),
+            "matching_documents": {k: a[k] for k in sorted(common - set(conflicts))},
             "date_conflicts": conflicts, "only_nl": only_nl, "only_fr": only_fr,
             "publisher_chamber_reference": nl["chamber_reference"] if match else None,
             "chamber_reference_agreement": chamber_match,
             "legal_force": "not_assessed", "historical_completeness": "not_established"}
+
+
+
+def corroborate_chamber(mirrors, cover):
+    """Check a reviewed cover observation, not an automatically parsed PDF.
+
+    A dossier cross-reference alone does not establish a document relation.
+    Cover observations must explicitly distinguish joint document and transmission.
+    No assumption about corresponding suffixes or legal effect.
+    """
+    senate = cover["senate_document"]
+    chamber = cover["chamber_document"]
+    relation = cover["relationship"]
+    match = re.fullmatch(r"(\d+)K(\d{4})(\d{3})", chamber)
+    url = urlsplit(cover["source_url"])
+    if not match or relation not in ("joint_document", "transmitted_to_chamber"):
+        raise ValueError("invalid reviewed cover evidence")
+    leg, number, suffix = match.groups()
+    path = re.fullmatch(r"/(?:doc/)?flwb/pdf/(\d+)/(\d+)/([0-9]+K[0-9]+)\.pdf",
+                        url.path, re.IGNORECASE)
+    if (url.scheme != "https" or url.netloc != "www.dekamer.be" or
+            url.query or url.fragment or not path or
+            path.groups()[:2] != (leg, number) or path.group(3).upper() != chamber or
+            cover["page"] != 1 or int(number) == 0 or int(suffix) == 0):
+        raise ValueError("unscoped cover citation")
+    expected = f"{int(leg)}-{int(number)}"
+    if (not mirrors["mirror_agreement"] or mirrors["publisher_chamber_reference"] != expected or
+            mirrors["matching_documents"].get(senate) != cover["date"] or
+            senate.rsplit("/", 1)[0] != mirrors["dossier"]):
+        return {"state": "not_corroborated", "legal_force": "not_assessed"}
+    return {"state": "reviewed_cover_corroborated",
+            "senate_document": senate, "chamber_document": chamber,
+            "relationship": relation, "source_url": cover["source_url"], "page": 1,
+            "date": cover["date"], "legal_force": "not_assessed",
+            "text_equivalence": "not_assessed"}
 
 
 class NoRedirect(HTTPRedirectHandler):
