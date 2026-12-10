@@ -1,11 +1,12 @@
 import {readFileSync} from 'node:fs';
-import {buildLegislativeRelationshipIndex,walloonEventRelationshipClaims,pfwbCommitteeRelationshipClaims} from '../lib/legislative-relationship-index.mjs';
-function verify(fixture,build,walloonClaims,pfwbClaims){
+import {buildLegislativeRelationshipIndex,walloonEventRelationshipClaims,pfwbCommitteeRelationshipClaims,buildRelationshipIndexFromReports} from '../lib/legislative-relationship-index.mjs';
+function verify(fixture,build,walloonClaims,pfwbClaims,fromReports){
   let assertions=0;
   const eq=(actual,expected,label)=>{assertions++;if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error(label+": "+JSON.stringify(actual)+" != "+JSON.stringify(expected));};
   const throws=(fn,label)=>{assertions++;try{fn();}catch{return;}throw Error(label);};
   const all=[...fixture.walloon.flatMap(x=>walloonClaims(x.report,x.evidence)),...fixture.pfwb.flatMap(x=>pfwbClaims(x.event,x.detailControl,x.evidence))];
   const index=build(all);
+  eq(fromReports(fixture).summary(),index.summary(),"canonical report composition");
   const event=(institution,nativeId)=>({institution,kind:"event",nativeId});
   const doc=nativeId=>({institution:"be-walloon-parliament",kind:"document",nativeId});
   const committee={institution:"be-pfwb",kind:"committee",nativeId:"498003"};
@@ -51,7 +52,27 @@ function verify(fixture,build,walloonClaims,pfwbClaims){
   throws(()=>walloonClaims({...fixture.walloon[0].report,completeResponse:false},fixture.walloon[0].evidence),"partial report cannot promote");
   throws(()=>walloonClaims(fixture.walloon[0].report,{...fixture.walloon[0].evidence,scope:"pw_unknown"}),"collection mismatch");
   throws(()=>pfwbClaims({...fixture.pfwb[0].event,eventSourceId:"wrong"},fixture.pfwb[0].detailControl,fixture.pfwb[0].evidence),"PFWB identity mismatch");
+  eq(index.query(old,{scope:"pw_agenda"}).relationships.map(e=>e.observations.length),[1,1,1,1],"scope projection only selected provenance");
+  eq(index.query(old,{scope:"pw_publications"}).total,4,"same observed relation in second source");
+  eq(index.query(newer,{scope:"pw_publications"}).nodeObservedInSelection,false,"absence in selected collection");
+  eq(index.query(newer,{scope:"pw_publications"}).nodeObservedInIndex,true,"known outside scope");
+  eq(index.traverse(newer,{scope:"pw_publications"}).nodes.length,0,"unknown within traversal scope");
+  const isolated=build([positive,{...positive,state:"contradicted",reason:"synthetic_mismatch",evidence:{...positive.evidence,observationId:"synthetic-later-edition"}}]);
+  eq(isolated.query(positive.from,{observationId:positive.evidence.observationId}).total,1,"historical observation can be inspected separately");
+  eq(isolated.query(positive.from,{observationId:"synthetic-later-edition",includeUnresolved:true}).relationships[0].status,"contradicted","explicit evidence selection");
+  eq(isolated.traverse(positive.from,{observationId:"synthetic-later-edition"}).relationships.length,0,"no traversal of contradicted relation");
+  const wc=fixture.walloon[0],pc=fixture.pfwb[0];
+  const evidenceWithWrongWalloonUrl={...wc.evidence,sources:wc.evidence.sources.map(e=>e.role==="event_export"?{...e,url:"https://www.odwb.be/explore/dataset/pw_publicationsdetail/download/?format=csv"}:e)};
+  throws(()=>walloonClaims(wc.report,evidenceWithWrongWalloonUrl),"wrong collection evidence digest binding");
+  throws(()=>walloonClaims({...wc.report,declaredPublicationCount:0},wc.evidence),"membership count disagreement");
+  const wrongDetail={...pc.evidence,sources:pc.evidence.sources.map(e=>e.role==="event_detail"?{...e,url:"https://back.pfwb.be/opendata/event/999?_format=json"}:e)};
+  throws(()=>pfwbClaims(pc.event,pc.detailControl,wrongDetail),"unrelated event detail cannot corroborate");
+  const wrongFilter={...pc.evidence,sources:pc.evidence.sources.map(e=>e.role==="filtered_event_list"?{...e,url:e.url.replace("commissionId=498003","commissionId=999")}:e)};
+  throws(()=>pfwbClaims(pc.event,pc.detailControl,wrongFilter),"filter scope mismatch");
+  eq(pfwbClaims(pc.event,{identity:"matched",relations:"disagrees"},pc.evidence)[0].state,"unresolved","set disagreement not fabricated negative");
+  eq(index.query(old,{observationId:"nonexistent"}).nodeObservedInSelection,false,"unknown edition");
+  throws(()=>build(Array.from({length:129},(_,i)=>({...positive,evidence:{...positive.evidence,observationId:"synthetic:"+i}}))),"per-edge observation budget");
   return {assertions,summary:index.summary()};
 }
 const fixture=JSON.parse(readFileSync(new URL('../research/legislation/relationships/verified-controls.json',import.meta.url),'utf8'));
-console.log(JSON.stringify(verify(fixture,buildLegislativeRelationshipIndex,walloonEventRelationshipClaims,pfwbCommitteeRelationshipClaims),null,2));
+console.log(JSON.stringify(verify(fixture,buildLegislativeRelationshipIndex,walloonEventRelationshipClaims,pfwbCommitteeRelationshipClaims,buildRelationshipIndexFromReports),null,2));
