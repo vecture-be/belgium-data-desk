@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 import { parseWalloonPublicationExport, SOURCE } from "../lib/walloon-publications.mjs";
 import { buildPublicationIndex } from "../lib/legislative-publication-index.mjs";
 import { searchWalloonPublicationMetadata } from "../lib/walloon-metadata-search.mjs";
+import { auditWalloonEventCollections } from "../lib/walloon-event-links.mjs";
+import { parseDelimitedText } from "../public/tabular-records-v1.mjs";
 
 const maxBytes=20*1024*1024;
 const metadataUrl="https://www.odwb.be/api/explore/v2.1/catalog/datasets/pw_publicationsdetail";
@@ -54,7 +56,7 @@ function multilingualProbes(index) {
 
 // Transport integrity and row-count corroboration are not historical coverage.
 // Counts must come from the same unfiltered collection, before and after export.
-export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export",publisherMetadata=null,publisherMetadataAfter=null}={}) {
+export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export",publisherMetadata=null,publisherMetadataAfter=null,eventCollections=[]}={}) {
   if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>maxBytes)throw new RangeError("Export exceeds byte budget or is empty");
   for(const count of [countBefore,countAfter])if(count!==null&&(!Number.isSafeInteger(count)||count<0))throw new TypeError("Invalid source count");
   const csv=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
@@ -117,6 +119,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     retrieval:{indexed:index.size,idFailures,referenceFailures,referenceReplayTruncated,
       scopedReferencesReplayed,scopedReferenceFailures,scopedReplayTruncated,
       ...referenceDiagnostics,searchExamples,multilingualSearch:multilingualProbes(index)},
+    eventRelationshipAudit:auditWalloonEventCollections(eventCollections,records),
     source:normalized.source, rawSha256:hash(bytes), bytes:bytes.length,
     normalizedRecordsSha256:hash(JSON.stringify(records)),
     // DateEvidence depends on observation date, not just publisher content.
@@ -160,8 +163,8 @@ async function boundedDownload(url,limit,fetchImpl=fetch) {
   }
   throw Error("Source redirect limit exceeded");
 }
-async function readCount(){
-  const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await boundedDownload(countUrl,1024*1024)));
+async function readCount(url=countUrl){
+  const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await boundedDownload(url,1024*1024)));
   if(!Number.isSafeInteger(data.total_count)||data.total_count<0)throw Error("Unexpected count response");
   return data.total_count;
 }
@@ -180,6 +183,25 @@ async function readPublisherMetadata(){
     recordsCount:Number.isSafeInteger(m.records_count)&&m.records_count>=0?m.records_count:null,
     modifiedOnDataChange:typeof m.modified_updates_on_data_change==="boolean"?m.modified_updates_on_data_change:null,
     modifiedOnMetadataChange:typeof m.modified_updates_on_metadata_change==="boolean"?m.modified_updates_on_metadata_change:null};
+}
+// Both event datasets were whole-file profiled at ~2.6 MB; bound each at 8 MiB.
+async function readEventCollection(sourceCollection){
+  const sourceUrl="https://www.odwb.be/explore/dataset/"+sourceCollection+"/download/?format=csv";
+  const countEndpoint="https://www.odwb.be/api/explore/v2.1/catalog/datasets/"+sourceCollection+"/records?limit=1";
+  try{
+    let countBefore=null,countAfter=null;
+    try{countBefore=await readCount(countEndpoint);}catch{}
+    const bytes=await boundedDownload(sourceUrl,8*1024*1024);
+    try{countAfter=await readCount(countEndpoint);}catch{}
+    const csv=new TextDecoder("utf-8",{fatal:true}).decode(bytes),rows=[];
+    const required=["event_id","event_count_pub_event","event_publications","publication_pub_type","publication_pub_lien",
+      sourceCollection==="pw_agenda"?"publication":"publication_pub_id"];
+    const parsed=parseDelimitedText(csv.replace(/^\uFEFF/,""),{delimiter:";",sampleRows:0,inferRows:0,
+      onRow:(values,headers)=>rows.push(Object.fromEntries(headers.map((h,i)=>[h,values[i]])))});
+    if(parsed.malformedRows||parsed.headerSuspect||new Set(parsed.originalHeaders).size!==parsed.originalHeaders.length||
+      required.some(k=>!parsed.originalHeaders.includes(k))||!parsed.rowCount||rows.length>10000)throw Error("Unusable event export");
+    return {status:"observed",sourceCollection,sourceUrl,rawSha256:hash(bytes),bytes:bytes.length,countBefore,countAfter,rows};
+  }catch(e){return {status:"unavailable",sourceCollection,sourceUrl,error:e.message};}
 }
 async function main(){
   const args=process.argv.slice(2);
@@ -202,7 +224,8 @@ async function main(){
     Number.isFinite(Date.parse(processing))&&new Date(processing.slice(0,10)).toISOString().slice(0,10)===processing.slice(0,10)){
     publisherProcessingDate=processing.slice(0,10);
   }
-  const report=auditExport(bytes,{observedOn,countBefore,countAfter,publisherMetadata,publisherMetadataAfter,publisherProcessingDate,inputScope:args.length?"local_export":"publisher_export"});
+  const eventCollections=args.length?[]:await Promise.all(["pw_agenda","pw_publications"].map(readEventCollection));
+  const report=auditExport(bytes,{observedOn,countBefore,countAfter,publisherMetadata,publisherMetadataAfter,publisherProcessingDate,eventCollections,inputScope:args.length?"local_export":"publisher_export"});
   console.log(JSON.stringify(report,null,2));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

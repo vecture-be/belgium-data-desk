@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import {searchWalloonPublicationMetadata} from "../lib/walloon-metadata-search.mjs";
+import {reconcileWalloonEvent,auditWalloonEventCollections} from "../lib/walloon-event-links.mjs";
 import {createHash} from "node:crypto";
 import {auditExport,comparePublisherMetadata} from "./audit-walloon-publications.mjs";
 import {buildPublicationIndex} from "../lib/legislative-publication-index.mjs";
-import {searchWalloonPublicationMetadata} from "../lib/walloon-metadata-search.mjs";
 import {normalizeWalloonPublications,parseWalloonPublicationExport} from "../lib/walloon-publications.mjs";
 import {rows,headers} from "../research/legislation/walloon-publications-sample.mjs";
 const evidence={observedOn:"2026-12-10",publisherProcessingDate:"2026-12-09"};
@@ -158,3 +159,29 @@ assert.equal(changed.integrity,"edition_changed_during_export");
 assert.deepEqual(changed.metadataComparison.changedFields,["licenseUrl"]);
 assert.equal(changed.reviewRequired,true);
 console.log("Walloon publication adapter: live-sample replay, grain, temporal and integrity checks passed");
+
+// Live preview IDs and fields; nested list is deliberately synthetic because preview clipped it.
+const eventDoc=result.records.find(r=>r.nativeId==="53655");
+const eventRow={event_id:"32035",event_count_pub_event:"1",event_publications:JSON.stringify([{pub_id:"53655",pub_type:eventDoc.sourceType}]),publication_pub_id:"53655",publication_pub_type:eventDoc.sourceType,publication_pub_lien:eventDoc.documentUrl};
+const linked=reconcileWalloonEvent("32035",[eventRow],result.records,{reportedTotal:1});
+assert.deepEqual(linked.corroboratedLinks,[{eventId:"be:walloon-parliament:event:32035",publicationId:eventDoc.id,relation:"publisher_lists_document_for_event"}]);
+assert.equal(reconcileWalloonEvent("32035",[eventRow],result.records,{reportedTotal:2}).corroboratedLinks.length,0);
+assert.deepEqual(reconcileWalloonEvent("32035",[{...eventRow,publication_pub_lien:"different"}],result.records,{reportedTotal:1}).unresolved[0].issues,["detail_url_mismatch"]);
+assert.equal(reconcileWalloonEvent("32035",[eventRow,{...eventRow,event_publications:"[]"}],result.records,{reportedTotal:2}).corroboratedLinks.length,0);
+
+const agendaRow={...eventRow,publication:JSON.stringify({pub_id:"53655",pub_type:eventDoc.sourceType})};
+delete agendaRow.publication_pub_id;
+assert.equal(reconcileWalloonEvent("32035",[agendaRow],result.records,{reportedTotal:1,sourceCollection:"pw_agenda"}).corroboratedLinks.length,1);
+assert.deepEqual(reconcileWalloonEvent("32035",[],result.records,{reportedTotal:0}).anomalies,{no_rows_observed:1});
+
+const otherDoc=result.records.find(r=>r.nativeId==="53582");
+const embeddedRow={...agendaRow,event_count_pub_event:"2",event_publications:JSON.stringify([
+  {pub_id:eventDoc.nativeId,pub_type:eventDoc.sourceType,pub_lien:eventDoc.documentUrl},
+  {pub_id:otherDoc.nativeId,pub_type:otherDoc.sourceType,pub_lien:otherDoc.documentUrl}])};
+const eventAudit=auditWalloonEventCollections([
+  {status:"observed",sourceCollection:"pw_agenda",rows:[embeddedRow],countBefore:1,countAfter:1},
+  {status:"observed",sourceCollection:"pw_publications",rows:[eventRow],countBefore:1,countAfter:1}
+],result.records);
+assert.equal(eventAudit.collections[0].embeddedOnlyCorroborated,1);
+assert.equal(eventAudit.crossCollection.differingMembership,1);
+assert.equal(auditWalloonEventCollections([{status:"observed",sourceCollection:"pw_agenda",rows:[embeddedRow],countBefore:2,countAfter:1}],result.records).collections[0].embeddedOnlyCorroborated,0);

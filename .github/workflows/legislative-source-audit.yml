@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'lib/walloon-publications.mjs'
+      - 'lib/walloon-event-links.mjs'
       - 'lib/legislative-publication-index.mjs'
       - 'lib/walloon-metadata-search.mjs'
       - 'scripts/audit-walloon-publications.mjs'
