@@ -22,13 +22,21 @@ assert.equal(reference.groups.length,1);
 assert.equal(reference.groups[0].match,"exact_document");
 assert.equal(reference.groups[0].results[0].record.id,sample.id);
 assert.equal(ask(engine,"DOC 56 1580/002","en").returnedCount,0);
-assert.equal(ask(engine,"be:codex:article:1327027","nl").identityScope,"unsupported");
-assert.equal(ask(engine,"be:chamber:dossier:56:1580","nl",{source:"walloon"}).groups.length,0);
+assert.equal(ask(engine,"be:codex:article:1327027","nl").routing,"unsupported_identity_source");
+assert.equal(ask(engine,"be:chamber:dossier:56:1580","nl",{source:"walloon"}).routing,"source_identity_conflict");
 
 const nl=ask(engine,"aftrekbaarheid bedrijfsvoertuigen");
 assert.equal(get(nl,"chamber").results[0].matchEvidence.mode,"metadata");
 assert.deepEqual(get(nl,"chamber").results[0].matchEvidence.languages,["nl"]);
 assert.equal(ask(engine,"aftrekbaarheid véhicules").returnedCount,0);
+const commonDutch=get(ask(engine,"fiscale aftrekbaarheid bedrijfswagens"),"chamber");
+assert.equal(commonDutch.match,"editorial_metadata");
+assert.equal(commonDutch.results[0].matchEvidence.language,"nl");
+const both=get(ask(engine,"aftrekbaarheid"),"chamber");
+assert.equal(both.total,1);
+assert.equal(both.results[0].matchEvidence.mode,"metadata");
+assert.equal(both.results[0].additionalMatchEvidence[0].mode,"reviewed_editorial_label");
+assert.equal(ask(engine,"bedrijfsvoertuigen bedrijfswagens").returnedCount,0);
 const english=ask(engine,"company car tax deductibility","en");
 const e=get(english,"chamber").results[0];
 assert.equal(e.matchEvidence.mode,"reviewed_editorial_label");
@@ -78,6 +86,7 @@ if(process.argv.includes("--live-chamber")){
     ["aftrekbaarheid bedrijfsvoertuigen","nl","chamber","metadata",sample.id],
     ["déductibilité véhicules société","fr","chamber","metadata",sample.id],
     ["company car tax deductibility","en","chamber","editorial_metadata",sample.id],
+    ["fiscale aftrekbaarheid bedrijfswagens","nl","chamber","editorial_metadata",sample.id],
     ["general expenditure budget","en","walloon","metadata","be:walloon-parliament:publication:53663"],
     ["algemene uitgavenbegroting","nl","walloon","metadata","be:walloon-parliament:publication:53663"]
   ];
