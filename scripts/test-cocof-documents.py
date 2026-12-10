@@ -72,9 +72,13 @@ class TestCOCOF(unittest.TestCase):
 
     def test_duplicate_links_and_conflicts(self):
         edge = link(TARGET, "Proposition - 24 (2024 - 2025) - N° 1")
-        self.assertEqual(len(a.parse_detail(html(edges=edge + edge), URL)["numberedAssociations"]), 1)
-        with self.assertRaises(ValueError):
-            a.parse_detail(html(edges=edge + link(TARGET, "Proposition - 25 (2024 - 2025) - N° 1")), URL)
+        repeated = a.parse_detail(html(edges=edge + edge), URL)
+        self.assertEqual(len(repeated["numberedAssociations"]), 1)
+        self.assertEqual(repeated["numberedAssociations"][0]["occurrences"], 2)
+        conflicting = a.parse_detail(html(edges=edge + link(TARGET, "Proposition - 25 (2024 - 2025) - N° 1")), URL)
+        self.assertEqual(conflicting["conflictingAssociationTargets"], [TARGET])
+        self.assertEqual(a.corroborate(conflicting, a.parse_detail(html(number="24 (2024 - 2025) - N° 1"), TARGET)),
+                         "conflicting_claims")
         with self.assertRaises(ValueError):
             a.parse_detail(html(extra="<dt>Session</dt><dd>2025 - 2026</dd>"), URL)
 
@@ -85,6 +89,29 @@ class TestCOCOF(unittest.TestCase):
                 a.parse_detail(body, URL)
         with self.assertRaises(ValueError):
             a.parse_detail(html(edges=link(TARGET, "Proposition - 24 (2024 - 2025) - N° 1") * 101), URL)
+
+    def test_partial_control_verification(self):
+        records = {
+            a.PROPOSAL_21: a.parse_detail(html(edges=link(a.MINUTES_16,
+                "Compte rendu de séance et commission plénière - 16 (2024 - 2025)")), a.PROPOSAL_21),
+            a.MINUTES_16: a.parse_detail(html(kind="Compte rendu de séance et commission plénière",
+                number="16 (2024 - 2025)", edges=link(a.PROPOSAL_21,
+                "Proposition - 21 (2024 - 2025) - N° 1")), a.MINUTES_16),
+            a.BULLETIN: a.parse_detail(html(kind="Bulletin des Travaux", period="2025 - 2026", number=None,
+                edges=link(a.PROPOSAL_24, "Proposition - 24 (2024 - 2025) - N° 1")), a.BULLETIN),
+        }
+        result = a.verify(records, planned=a.CONTROL_URLS[:3])
+        self.assertEqual((result["detailControls"], result["matchedDirectedAssociations"],
+                          result["unobservedTargetAssociations"]), (3, 2, 1))
+        self.assertFalse(result["allReviewedControlsVerified"])
+        self.assertEqual(result["missingPlannedDetailControls"], 0)
+        self.assertEqual(a.verify(records)["missingPlannedDetailControls"], 1)
+        records[a.PROPOSAL_24] = a.parse_detail(html(number="24 (2024 - 2025) - N° 1"), a.PROPOSAL_24)
+        self.assertTrue(a.verify(records)["allReviewedControlsVerified"])
+        self.assertEqual(a.verify(records)["matchedDirectedAssociations"], 3)
+        records[a.PROPOSAL_24] = a.parse_detail(html(number="25 (2024 - 2025) - N° 1"), a.PROPOSAL_24)
+        with self.assertRaises(ValueError):
+            a.verify(records)
 
     def test_no_personal_or_title_replication(self):
         row = a.parse_detail(html(extra="<dt>Auteurs</dt><dd>Synthetic Person</dd>"), URL)

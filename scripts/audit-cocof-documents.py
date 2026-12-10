@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Bounded, transient COCOF research audit. No source corpus or production integration."""
 import argparse
+from datetime import datetime, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
 import json
@@ -177,7 +178,7 @@ def extract_fields(runs):
     return {key: values[0] for key, values in fields.items()}
 
 
-def parse_detail(raw, url):
+def parse_detail(raw, url, *, observed_at=None):
     url = document_url(url)
     if not isinstance(raw, bytes) or len(raw) > MAX_BYTES or not raw:
         raise ValueError("invalid HTML size")
@@ -194,6 +195,7 @@ def parse_detail(raw, url):
     number = fields.get("Numéro du document")
     ref = reference(number, source_session) if number else None
     links = {}
+    claims_by_target = {}
     unnumbered = rejected = 0
     for href, label in parser.links:
         try:
@@ -215,13 +217,17 @@ def parse_detail(raw, url):
         except ValueError:
             rejected += 1
             continue
-        edge = {"url": target, "type": match[1], "reference": target_ref}
-        if target in links and links[target] != edge:
-            raise ValueError("conflicting associated document reference")
-        links[target] = edge
+
+        key = (target, match[1], target_ref["session"], target_ref["number"], target_ref["part"])
+        if key not in links:
+            links[key] = {"url": target, "type": match[1], "reference": target_ref, "occurrences": 0}
+            claims_by_target.setdefault(target, set()).add(key)
+        links[key]["occurrences"] += 1
+    conflicting_targets = [target for target, claims in claims_by_target.items() if len(claims) > 1]
     return {"url": url, "type": fields["Type"], "session": source_session,
             "reference": ref, "referenceState": "observed" if ref else "not_displayed",
-            "numberedAssociations": list(links.values()), "unnumberedAssociationOccurrences": unnumbered,
+            "numberedAssociations": list(links.values()), "conflictingAssociationTargets": conflicting_targets,
+            "observedAt": observed_at, "unnumberedAssociationOccurrences": unnumbered,
             "rejectedAssociationOccurrences": rejected, "sha256": sha256(raw).hexdigest(),
             "legalForce": "not_established", "historicalCoverage": "not_established",
             "rights": "commercial_reuse_requires_permission"}
@@ -232,6 +238,8 @@ def corroborate(record, target):
     edges = [edge for edge in record["numberedAssociations"] if edge["url"] == target["url"]]
     if not edges:
         return "not_observed"
+    if len(edges) > 1:
+        return "conflicting_claims"
     if target["reference"] is None:
         return "target_reference_not_displayed"
     edge = edges[0]
@@ -257,48 +265,91 @@ def fetch(url):
     return raw
 
 
-def verify(records):
-    expected = [(PROPOSAL_21, "Proposition", "2024-2025", "21", "1"),
-                (MINUTES_16, "Compte rendu de séance et commission plénière", "2024-2025", "16", None),
-                (BULLETIN, "Bulletin des Travaux", "2025-2026", None, None),
-                (PROPOSAL_24, "Proposition", "2024-2025", "24", "1")]
-    for url, kind, period, number, part in expected:
-        record = records[url]
-        ref = record["reference"]
+CONTROL_URLS = (PROPOSAL_21, MINUTES_16, BULLETIN, PROPOSAL_24)
+EXPECTED = {
+    PROPOSAL_21: ("Proposition", "2024-2025", "21", "1"),
+    MINUTES_16: ("Compte rendu de séance et commission plénière", "2024-2025", "16", None),
+    BULLETIN: ("Bulletin des Travaux", "2025-2026", None, None),
+    PROPOSAL_24: ("Proposition", "2024-2025", "24", "1"),
+}
+EXPECTED_PAIRS = ((PROPOSAL_21, MINUTES_16), (MINUTES_16, PROPOSAL_21), (BULLETIN, PROPOSAL_24))
+
+
+def expected_reference(url):
+    kind, period, number, part = EXPECTED[url]
+    return {"number": number, "session": period, "part": part} if number else None
+
+
+def verify(records, *, planned=CONTROL_URLS):
+    """Distinguish verified controls, unobserved destinations and missing planned pages."""
+    if set(planned) - set(CONTROL_URLS) or set(records) - set(planned):
+        raise ValueError("unexpected control scope")
+    for url, record in records.items():
+        kind, period, _, _ = EXPECTED[url]
         if (record["type"] != kind or record["session"] != period or
-            (ref != {"number": number, "session": period, "part": part} if number else ref is not None)):
+                record["reference"] != expected_reference(url)):
             raise ValueError("reviewed detail control mismatch")
-    pairs = [(PROPOSAL_21, MINUTES_16), (MINUTES_16, PROPOSAL_21), (BULLETIN, PROPOSAL_24)]
-    if any(corroborate(records[a], records[b]) != "matched" for a, b in pairs):
-        raise ValueError("reviewed numbered association mismatch")
-    return {"detailControls": len(expected), "matchedDirectedAssociations": len(pairs),
-            "missingNumberControls": 1, "sourceCoverage": "four_reviewed_pages_only"}
+    matched = unresolved = declarations = 0
+    for source, target in EXPECTED_PAIRS:
+        if source not in records:
+            continue
+        observed = records[source]
+        candidates = [e for e in observed["numberedAssociations"] if e["url"] == target]
+        if (len(candidates) != 1 or candidates[0]["type"] != EXPECTED[target][0] or
+                candidates[0]["reference"] != expected_reference(target)):
+            raise ValueError("reviewed numbered association declaration mismatch")
+        declarations += 1
+        if target not in records:
+            unresolved += 1
+        elif corroborate(observed, records[target]) == "matched":
+            matched += 1
+        else:
+            raise ValueError("reviewed numbered association mismatch")
+    return {"detailControls": len(records), "plannedDetailControls": len(planned),
+            "allReviewedDetailControls": len(CONTROL_URLS),
+            "missingPlannedDetailControls": len(set(planned) - set(records)),
+            "declaredDirectedAssociations": declarations,
+            "matchedDirectedAssociations": matched, "unobservedTargetAssociations": unresolved,
+            "missingNumberControls": int(BULLETIN in records),
+            "sourceCoverage": "bounded_reviewed_pages_only",
+            "allReviewedControlsVerified": len(records) == len(CONTROL_URLS),
+            "sourceDigests": [{"sha256": records[url]["sha256"], "observedAt": records[url]["observedAt"]}
+                              for url in CONTROL_URLS if url in records]}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--research-live", action="store_true", required=True,
                         help="Explicit bounded noncommercial research audit; no retention")
-    parser.parse_args()
+    parser.add_argument("--scope", choices=("all-four", "three-page"), default="all-four",
+                        help="Explicit bounded scope; three-page excludes the previously unavailable fourth page")
+    args = parser.parse_args()
+    planned = CONTROL_URLS if args.scope == "all-four" else CONTROL_URLS[:3]
     records = {}
+    transport = None
     try:
-        for url in (PROPOSAL_21, MINUTES_16, BULLETIN, PROPOSAL_24):
-            records[url] = parse_detail(fetch(url), url)
-        result = verify(records)
+        for url in planned:
+            raw = fetch(url)
+            records[url] = parse_detail(raw, url, observed_at=datetime.now(timezone.utc).isoformat())
     except HTTPError as exc:
-        print(json.dumps({"status": "transport_blocked", "httpStatus": exc.code,
-                          "parsedBeforeFailure": len(records)}))
-        return 2
+        transport = {"status": "transport_blocked", "httpStatus": exc.code}
     except (URLError, TimeoutError, OSError):
-        print(json.dumps({"status": "transport_unavailable", "parsedBeforeFailure": len(records)}))
-        return 2
+        transport = {"status": "transport_unavailable"}
     except (ValueError, KeyError) as exc:
         print(json.dumps({"status": "source_shape_or_control_failed",
                           "parsedBeforeFailure": len(records), "errorType": type(exc).__name__}))
         return 1
-    print(json.dumps({"status": "observed", **result, "sourceDigests": [r["sha256"] for r in records.values()],
+    try:
+        result = verify(records, planned=planned)
+    except (ValueError, KeyError) as exc:
+        print(json.dumps({"status": "source_shape_or_control_failed",
+                          "parsedBeforeFailure": len(records), "errorType": type(exc).__name__}))
+        return 1
+    status = transport or {"status": "observed" if result["allReviewedControlsVerified"] else "observed_partial"}
+    print(json.dumps({**status, **result, "requestedScope": args.scope,
                       "rights": "commercial_reuse_requires_permission", "rawRetained": False}))
-    return 0
+    return 2 if transport else 0
+
 
 
 if __name__ == "__main__":
