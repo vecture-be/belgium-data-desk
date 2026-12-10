@@ -11,6 +11,7 @@ on:
       - scripts/audit-senate-dossiers.py
       - scripts/test-senate-dossiers.py
       - .github/workflows/legislation-senate-evidence.yml
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -21,5 +22,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Offline regressions
         run: python3 scripts/test-senate-dossiers.py
+  source-audit:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
       - name: Reviewed official source sample
         run: python3 scripts/audit-senate-dossiers.py
