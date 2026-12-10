@@ -13,7 +13,11 @@ for (const row of rows) {
   const numac=expected.get(reference);
   if (!numac) throw new Error('Unexpected or duplicate control identity');
   expected.delete(reference);
-  if (row.error) {console.log(JSON.stringify({reference,error:row.error}));failures++;continue;}
+  if (row.error) {
+    const stage=['summary_fetch','summary_parse','article_fetch','article_parse'].includes(row.stage)?row.stage:'unknown';
+    const error=typeof row.error==='string' && /^[A-Za-z_]{1,80}$/.test(row.error)?row.error:'unclassified_error';
+    console.log(JSON.stringify({reference,stage,error}));failures++;continue;
+  }
   const result=reconcileGazettePublication(row.dossier,row.evidence);
   const hashesValid=['article','summary'].every(k=>/^[a-f0-9]{64}$/.test(row.hashes?.[k]||''));
   const valid=hashesValid && result.publication?.numac===numac &&
