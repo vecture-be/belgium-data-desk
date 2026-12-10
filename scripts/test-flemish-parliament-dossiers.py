@@ -68,5 +68,30 @@ class AuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.corroborate_related(parent, raw, 124)
 
+    def test_lifecycle_reconciliation_and_conflicts(self):
+        procedure = [
+            {"status": "aangenomen in commissie", "datum": "2026-05-12"},
+            {"status": "aangenomen in plenaire vergadering", "datum": "2026-06-03T00:00:00+0200"},
+            {"status": "bekrachtigd en afgekondigd", "datum": "2026-06-05T00:00:00+0200"},
+            {"status": "bekendgemaakt in Belgisch Staatsblad", "datum": "2026-06-17T00:00:00+0200"},
+        ]
+        gazette = [{"nummer": "131", "referentieNr": "example", "publicatieDatum": "2026-06-17", "url": "https://example.invalid"}]
+        result = audit.assess_lifecycle(procedure, gazette)
+        self.assertEqual(result["dates"]["adopted"], "2026-06-03")
+        self.assertEqual(result["publication_metadata_state"], "corroborated_in_parliament_feed")
+        self.assertEqual(result["legal_force"], "not_established")
+        self.assertEqual(audit.assess_lifecycle(procedure, [])["publication_metadata_state"], "not_observed")
+        self.assertEqual(audit.assess_lifecycle(procedure, gazette * 2)["publication_metadata_state"], "unresolved_or_conflicting")
+        conflicting = procedure + [{"status": "aangenomen in plenaire vergadering", "datum": "2026-06-04"}]
+        self.assertIsNone(audit.assess_lifecycle(conflicting, gazette)["dates"]["adopted"])
+        reversed_dates = [dict(i) for i in procedure]
+        reversed_dates[2]["datum"] = "2026-07-01"
+        self.assertFalse(audit.assess_lifecycle(reversed_dates, gazette)["chronology_consistent"])
+
+    def test_publisher_day_keeps_local_day_and_rejects_bad_dates(self):
+        self.assertEqual(audit.publisher_day("2026-06-03T00:00:00+0200"), "2026-06-03")
+        for value in ("2026-02-30", "2026-06-03T00:00:00", "2026-06-03 garbage", None):
+            self.assertIsNone(audit.publisher_day(value))
+
 if __name__ == "__main__":
     unittest.main()
