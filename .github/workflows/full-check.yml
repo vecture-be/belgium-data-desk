@@ -21,6 +21,9 @@ on:
       limit:
         description: Files per shard (0 = all); for a quick trial run
         default: '0'
+      dataset_ids:
+        description: Exact comma-separated dataset IDs (1–20); blank = normal weekly scope
+        default: ''
       publish_log:
         description: Publish the change log to the data-changes branch (scheduled runs always do)
         type: boolean
@@ -87,11 +90,16 @@ jobs:
           gh release download "$STATE_TAG" -p "rows-${{ matrix.shard }}.*" -D .cache/rows-prev 2>/dev/null || echo "no row baseline yet"
           ls -la .cache/rows-prev
       - name: Check files
-        run: >
-          node --max-old-space-size=6144 scripts/full-check.mjs --shard ${{ matrix.shard }}/6
-          --previous .cache/full-check-prev.jsonl --out .cache/shard-${{ matrix.shard }}.jsonl
-          --rows-prev .cache/rows-prev --rows-out .cache/rows-new
-          --budget-minutes 300 --limit ${{ inputs.limit || '0' }}
+        env:
+          DATASET_IDS: ${{ inputs.dataset_ids }}
+          CHECK_LIMIT: ${{ inputs.limit || '0' }}
+        run: |
+          args=()
+          if [ -n "$DATASET_IDS" ]; then args+=(--dataset-ids "$DATASET_IDS"); fi
+          node --max-old-space-size=6144 scripts/full-check.mjs --shard ${{ matrix.shard }}/6 \
+            --previous .cache/full-check-prev.jsonl --out .cache/shard-${{ matrix.shard }}.jsonl \
+            --rows-prev .cache/rows-prev --rows-out .cache/rows-new \
+            --budget-minutes 300 --limit "$CHECK_LIMIT" "${args[@]}"
       - uses: actions/upload-artifact@v6
         with:
           name: full-check-${{ matrix.shard }}
@@ -99,7 +107,11 @@ jobs:
           retention-days: 3
       # index first is safe: readRowPack ignores a pair whose sizes do not match
       - name: Save row baselines
+        env:
+          DATASET_IDS: ${{ inputs.dataset_ids }}
         run: |
+          # Unselected shards must not replace their durable row baselines.
+          if [ -n "$DATASET_IDS" ] && [ ! -s .cache/shard-${{ matrix.shard }}.jsonl ]; then exit 0; fi
           gh release view "$STATE_TAG" >/dev/null 2>&1 || gh release create "$STATE_TAG" --prerelease --title "Full-file check state" \
             --notes "Working state of the weekly full-file check: hashes of each file's distinct rows (rows-<shard>.json/.bin) and the merged results (full-check.jsonl.gz). Not a software release." || true
           gh release upload "$STATE_TAG" .cache/rows-new/rows-${{ matrix.shard }}.json .cache/rows-new/rows-${{ matrix.shard }}.bin --clobber
@@ -132,9 +144,14 @@ jobs:
           merge-multiple: true
       # a failed or unreached file keeps last week's profile; nothing is cached if no shard produced output
       - name: Merge shards
+        env:
+          DATASET_IDS: ${{ inputs.dataset_ids }}
         run: |
+          set -o pipefail
           ls .cache/shards/*.jsonl >/dev/null
-          node scripts/full-check.mjs --merge .cache/full-check.jsonl .cache/full-check-prev.jsonl .cache/shards/*.jsonl | tee .cache/merge.log
+          args=()
+          if [ -n "$DATASET_IDS" ]; then args+=(--preserve-unselected); fi
+          node scripts/full-check.mjs --merge .cache/full-check.jsonl .cache/full-check-prev.jsonl .cache/shards/*.jsonl "${args[@]}" | tee .cache/merge.log
           node -e '
             const fs=require("fs");
             const line=fs.readFileSync(".cache/merge.log","utf8").split("\n").find(l=>l.startsWith("[full-check] "));
