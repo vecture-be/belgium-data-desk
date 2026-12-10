@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Bounded opt-in audit of known Belgian ELI coordinates, not a discovery scraper."""
+import argparse
 import hashlib
 import json
 import re
@@ -59,7 +60,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class Evidence(HTMLParser):
-    """Only explicit head metadata is interpreted; body data is not logged."""
+    """Collect bounded structural evidence; never emit the raw body."""
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.head = False
@@ -338,8 +339,11 @@ def probe_article():
 
 
 def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--probe-eli", action="store_true", help="Repeat the eight exploratory ELI route controls")
+    args = cli.parse_args()
     report = {"observed_at": datetime.now(timezone.utc).isoformat(), "controls": []}
-    for label, act, numac, publication in CONTROLS:
+    for label, act, numac, publication in (CONTROLS if args.probe_eli else []):
         for language in ("fr", "nl"):
             for edition in ("gazette", "consolidated"):
                 url = url_for(act, numac, language, edition)
@@ -351,6 +355,8 @@ def main():
                 report["controls"].append(row)
     report["explicit_metadata_matches"] = sum(x["evidence"]["status"] == "explicit_metadata_match" for x in report["controls"])
     report["gazette_article_control"] = probe_article()
+    report["gazette_article_url"] = article_url("2026005724", "2026-07-29")
+    report["eli_controls_requested"] = args.probe_eli
     print(json.dumps(report, ensure_ascii=False, indent=2))
     # Transport success must not be interpreted as source verification.
     return 0 if report["gazette_article_control"]["status"] == "publisher_note_and_heading_match" else 2
