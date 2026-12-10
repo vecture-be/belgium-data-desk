@@ -119,5 +119,19 @@ class AuditTests(unittest.TestCase):
         self.assertFalse(mismatch["vote_identity_confirmed"])
         self.assertNotIn("candidate_paths", mismatch)
 
+    def test_explicit_agenda_journal_link_requires_both_scopes(self):
+        ref = {"id": 456, "nummer": "797", "zittingsjaar": "2025-2026", "volgnr": "1"}
+        line = {"parlementair-initiatief": [dict(ref)]}
+        meeting = {"agenda-item": [{"agenda-lijn": [line]}],
+                   "journaallijn": [{"parlementair-initiatief": [dict(ref)]}]}
+        expected = {k: ref[k] for k in ("nummer", "zittingsjaar", "volgnr")}
+        result = audit.meeting_initiative_occurrences(meeting, 456, expected)
+        self.assertTrue(result["link_corroborated"])
+        self.assertFalse(result["vote_link_corroborated"])
+        meeting["journaallijn"][0]["parlementair-initiatief"][0]["volgnr"] = "2"
+        self.assertFalse(audit.meeting_initiative_occurrences(meeting, 456, expected)["link_corroborated"])
+        meeting["journaallijn"] = [{"unrelated": {"id": 456}}]
+        self.assertFalse(audit.meeting_initiative_occurrences(meeting, 456, expected)["link_corroborated"])
+
 if __name__ == "__main__":
     unittest.main()
