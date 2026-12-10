@@ -2,7 +2,7 @@
 // Stateless Streamable-HTTP JSON-RPC. It answers only from pre-built static shards (public/mcp/**), never fetches a user-supplied URL,
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
-import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionalToolBlocked,mapEditionEvidence,normalizeEnvironmentalGeography,environmentalGeographyNote,geospatialAccess} from "./public/environment-discovery-v1.mjs";
+import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionalToolBlocked,mapEditionEvidence,normalizeEnvironmentalGeography,environmentalGeographyNote,geospatialAccess,namedMapEditionIntent} from "./public/environment-discovery-v1.mjs";
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { datasetLifecycle, lifecycleSearchIntent, lifecycleRank, datasetTemporalSemantics, observeSeriesTime, seriesTimeEvidence, reviewedObservationCoverage, historicalSolarYear } from "./public/dataset-lifecycle-v1.mjs";
@@ -702,8 +702,8 @@ export async function searchDatasets(reader,args){
   // Each query word stands for a concept: its Dutch/French/English equivalents are alternatives (OR); different words still all have to match.
   // The word budget per concept shrinks as the query grows so a request stays inside MAX_ASSET_READS.
   const perGroup=Math.max(4,Math.min(MAX_GROUP_WORDS,Math.floor(18/tokens.length)));
-  const regionalIntent=environmentalRegionIntent(q,tokens),geographyNote=environmentalGeographyNote(q,tokens);
-  const groups=tokens.map(t=>regionalIntent&&requestedRegion(t)===regionalIntent?[regionPostingKey(regionalIntent)]:reviewedConceptKey(t)?[reviewedConceptKey(t),...(t==="fasfc"&&tokens.length>1?[FASFC_TITLE_MENTION_KEY]:[])]:isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
+  const regionalIntent=environmentalRegionIntent(q,tokens),geographyNote=environmentalGeographyNote(q,tokens),namedEdition=namedMapEditionIntent(tokens,regionalIntent,year);
+  const groups=tokens.map(t=>namedEdition&&t===String(namedEdition)?["~mapedition"+namedEdition]:regionalIntent&&requestedRegion(t)===regionalIntent?[regionPostingKey(regionalIntent)]:reviewedConceptKey(t)?[reviewedConceptKey(t),...(t==="fasfc"&&tokens.length>1?[FASFC_TITLE_MENTION_KEY]:[])]:isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
   const photovoltaicConcepts=tokens.map((t,i)=>isPhotovoltaicTerm(t)?i:-1).filter(i=>i>=0);
   const pvQualifierConcepts=photovoltaicConcepts.length?tokens.map((t,i)=>/^(?:recycling|recyclage|waste|afval|dechets|subsidy|subsidies|subsidie|subsides|premie|premies|prime|primes|financing|financement|financiering|cost|costs|kosten|price|prices|prix|tariff|tariffs|tarif|tarifs|tarieven)$/.test(t)?i:-1).filter(i=>i>=0):[];
   const incomeQualifierConcepts=unsupportedIncomeMeasure?tokens.map((t,i)=>/^(?:median|mediane|mediaan|disposable|beschikbaar|beschikbare|disponible|gross|bruto|brut|salary|salaries|salaire|salaires|wage|wages|loon|lonen)$/.test(t)?i:-1).filter(i=>i>=0):[];
@@ -945,6 +945,7 @@ export async function searchDatasets(reader,args){
     ...(excludedMapEditions.length?{excluded_map_editions:excludedMapEditions,edition_note:"These are discovery alternatives, not matches to covers_year. Remove the coverage filter and search for the named edition if that is what you intended."}:{}),
     ...(alternateScopes.length?{alternate_scopes:{scopes:alternateScopes,note:"Indexed subject matches exist outside the selected scope; use an explicit scope or all. No other scope was substituted."}}:{}),
     ...(geographyNote?{geographic_query_note:geographyNote}:{}),
+    ...(namedEdition?{requested_map_edition:{year:namedEdition,note:"The requested year is matched against the indexed map title edition, not observation coverage. Use covers_year to filter documented coverage."}}:{}),
     ...(regionalIntent?{geography_constraint:{region:regionalIntent,note:"Regional catalogue evidence is required for these environmental concepts. Other regions are not substituted. A title, publisher or declared coverage does not establish row-level geography."}}:{}),
     ...(reviewedSubjects.length?{concept_note:"Reviewed multilingual phrase and publisher matches are catalogue discovery evidence. Publisher-domain matches identify relevant sources, not proof of specific measures, inspections or observations. Other query qualifiers must be verified separately."}:{}),
     ...(vmmReport?{publisher_constraint:{publisher:"Flanders Environment Agency",publisher_alias:"Vlaamse Milieumaatschappij (VMM)",note:"Only matching publication records by this publisher are returned. This is not a complete list of all VMM publications."}}:{}),
