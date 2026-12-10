@@ -58,6 +58,26 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(result["events"][0]["plenary_adoption_phrase"])
         self.assertEqual(result["legal_force"],"not_established")
         self.assertNotIn("Verabschiedung",str(result))
+    def test_observed_missing_session_and_source_typo(self):
+        for number in ("9-HH2023-2025","9-HH 2023-2025"):
+            parsed=ref("Dokument "+number+" Nr. 3 - Beispiel")
+            self.assertEqual(parsed["number"],number)
+            self.assertIsNone(parsed["session"])
+            self.assertEqual(parsed["part"],"3")
+        parsed=ref("Dokument 5-3-HH20230(2024-2025) - Beispiel")
+        self.assertEqual(parsed["number"],"5-3-HH20230")
+        self.assertEqual(parsed["session"],"2024-2025")
+    def test_explicit_undated_marker(self):
+        expected=index(page(a(1,NORMAL)))[0][0]
+        raw=detail(NORMAL,"<tr><td>22.06.2026</td><td>Event</td></tr>"
+                   "<tr><td>-</td><td>Undated event</td></tr>")
+        result=chronology(raw,expected)
+        self.assertEqual(result["event_rows"],1)
+        self.assertEqual(result["malformed_rows"],0)
+        self.assertFalse(result["all_rows_have_dates"])
+        self.assertTrue(result["all_nonempty_rows_parsed"])
+        self.assertIsNone(result["undated_rows"][0]["date"])
+        self.assertEqual(result["undated_rows"][0]["source_date_marker"],"-")
     def test_unknown_date_is_not_inherited(self):
         expected=index(page(a(1,NORMAL)))[0][0]
         raw=detail(NORMAL,"<tr><td>22.06.2026</td><td>Event</td></tr>"
