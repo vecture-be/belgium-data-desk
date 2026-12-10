@@ -41,14 +41,17 @@ def detail_url(href):
 class Parser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.links, self.headings, self.rows = [], [], []
+        self.links, self.headings, self.tables = [], [], []
+        self.table = None
         self.anchor = self.heading = self.row = self.cell = None
     def handle_starttag(self, tag, attrs):
         if tag == "a":
             self.anchor = [dict(attrs).get("href", ""), []]
         elif tag in ("h1", "h2", "h3"):
             self.heading = [tag, []]
-        elif tag == "tr":
+        elif tag == "table":
+            self.table = []
+        elif tag == "tr" and self.table is not None:
             self.row = []
         elif tag in ("td", "th") and self.row is not None:
             self.cell = []
@@ -71,8 +74,12 @@ class Parser(HTMLParser):
             self.row.append(clean("".join(self.cell)))
             self.cell = None
         elif tag == "tr" and self.row is not None:
-            self.rows.append(self.row)
+            if self.table is not None:
+                self.table.append(self.row)
             self.row = self.cell = None
+        elif tag == "table" and self.table is not None:
+            self.tables.append(self.table)
+            self.table = None
 
 def parse(raw):
     if not raw or len(raw) > MAX_BYTES:
@@ -123,18 +130,13 @@ def chronology(raw, expected):
         refs[0][key] == expected[key] for key in ("number", "session", "part", "title"))
     if not identity_matches:
         raise ValueError("detail heading does not uniquely match index reference and title")
-    # Only accept dated rows in a table whose column headings identify the chronology.
-    # HTML parser above is deliberately simple; reset at every non-chronology header.
-    active = False
-    headers = 0
+    # Restrict extraction to the identified chronology table, never adjacent tables.
+    tables = [t for t in p.tables if ["Datum", "Arbeitsablauf"] in t]
+    if len(tables) != 1 or tables[0].count(["Datum", "Arbeitsablauf"]) != 1:
+        raise ValueError("missing or ambiguous chronology table")
+    table = tables[0]
     events, malformed = [], 0
-    for row in p.rows:
-        if row == ["Datum", "Arbeitsablauf"]:
-            active = True
-            headers += 1
-            continue
-        if not active:
-            continue
+    for row in table[table.index(["Datum", "Arbeitsablauf"]) + 1:]:
         if len(row) != 2 or not DATE.fullmatch(row[0]):
             if any(row):
                 malformed += 1
@@ -149,7 +151,7 @@ def chronology(raw, expected):
             continue
         events.append({"date": date, "text_sha256": digest(row[1].encode("utf-8")),
                        "plenary_adoption_phrase": row[1] == "Verabschiedung im Plenum"})
-    if headers != 1 or not events:
+    if not events:
         raise ValueError("missing or ambiguous dated chronology")
     return {"native_page_id": expected["native_page_id"], "event_rows": len(events),
             "malformed_rows": malformed, "events": events,
