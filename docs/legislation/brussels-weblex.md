@@ -15,18 +15,36 @@ Known selector/reference controls (URLs cited by independent documents; not proo
 | 2 | LB871 | B-145/1-2018/2019 | [Data Protection Authority opinion 83/2019](https://www.dataprotectionauthority.be/publications/advies-nr.-83-2019.pdf) |
 | 1 | QB281 | A-808/1-2023/2024 | [Published reference link](https://wearenature.brussels/campagne-communale-de-wearenature-un-silence-impose-par-decret-regional/) |
 
-Actual publisher document URL examples: [A-129/1](https://weblex.brussels/data/crb/doc/2024-25/152061/images.pdf), [A-129/2](https://weblex.brussels/data/crb/doc/2024-25/152154/images.pdf), [A-138/4](https://weblex.brussels/data/crb/doc/2024-25/152372/images.pdf). They demonstrate separate document storage IDs, not dossier IDs. The audit never guesses these from reference numbers. Other-institution link paths are treated separately; the arccc/doc form still needs real verification.
+Actual publisher document URL examples: [A-129/1](https://weblex.brussels/data/crb/doc/2024-25/152061/images.pdf), [A-129/2](https://weblex.brussels/data/crb/doc/2024-25/152154/images.pdf), [A-138/4](https://weblex.brussels/data/crb/doc/2024-25/152372/images.pdf). They demonstrate separate document storage IDs, not dossier IDs. The audit never guesses these from reference numbers. Other-institution link paths are treated separately; the live audit below also observed the arccc/doc form.
 
 ## Run
 
 ```sh
 python3 scripts/test-brussels-weblex.py
 python3 scripts/audit-brussels-weblex.py --live
+python3 scripts/audit-brussels-weblex.py --documents  # requires Poppler utilities
 ```
 
 The dedicated GitHub workflow runs focused tests and eight fixed, sequential HTML probes (four known selectors, FR/NL requested). No arbitrary search, crawling, personal records, or raw payload retention. Request title omitted to avoid circular reference confirmation. Redirects require the same HTTPS publisher dossier identity and requested language selector; response body limited to 2 MiB. Visible text and link labels yield explicit scoped reference observations, not dossier identity assertions. PDF link identity is separate from textual document reference; other-scope links are counted, not merged. Report includes raw response SHA-256, observation time, byte count and bounded document-link identities. Equality is withheld if either requested-language view has no same-scope links or truncated link output. Language selector is not proof of actual content language.
 
-Direct source browser access was unsuccessful at discovery; local repository checkout also unavailable due to DNS. Inspect exact workflow logs before claiming live source access; failed controls exit nonzero and do not imply absence. Neither successful reference observation nor identical language link sets establishes dossier membership, full coverage, status, adoption, publication or legal force.
+Direct source browser access was unsuccessful at discovery; local repository checkout also unavailable due to DNS. GitHub-hosted runner access was successful, as documented below. Failed controls exit nonzero and do not imply absence. Neither successful reference observation nor identical language link sets establishes dossier membership, full coverage, status, adoption, publication or legal force.
+
+## Verified HTML control replay — 2026-12-10
+
+[Run 48653905524](https://github.com/vecture-be/belgium-data-desk/actions/runs/48653905524) at commit 06d058b2d8c7b59a50b070f9a7b9c1cab6af61e5: offline job 149536388616 passed six tests; live job 149536704199 observed all eight expected references, with one distinct same-scope document storage identity per requested-language page, identical FR/NL sets for all four controls, and zero cross-institution links. Observed 2026-12-10T21:40:52–21:41:03 UTC.
+
+| Selector | Reference | Observed storage identity in both views |
+| --- | --- | --- |
+| 1/PC791 | A-380/1-2020/2021 | crb/2020-21/142274 |
+| 2/LB961 | B-45/1-2020/2021 | arccc/2020-21/107363 |
+| 2/LB871 | B-145/1-2018/2019 | arccc/2018-19/106373 |
+| 1/QB281 | A-808/1-2023/2024 | crb/2023-24/149132 |
+
+The live production MCP catalogue returned 23,057 records; a Weblex dossier query returned partial_matches_only, with no Weblex match. No production changes were made.
+
+## Additional document-cover evidence
+
+Three fixed publisher PDFs are retrieved with an 8 MiB cap; Poppler extracts only page one and URL annotations in a temporary directory, with per-process timeouts and bounded accepted extraction. The cover parser separately checks the printed document header and explicitly labelled FR/NL dossier reference, withholding contradictory or missing evidence. Same-scope URL annotations are candidate links only; uniqueness is not proof of their target label. No PDF text, annotations containing personal data, or raw documents are retained or printed. The initial cover job is tracked in [run 48654282396](https://github.com/vecture-be/belgium-data-desk/actions/runs/48654282396) at 8f0603fafdf9339c3f637257919bc548c40f43f2; do not infer success before inspecting actual results.
 
 ## Next gates
 
