@@ -18,6 +18,8 @@ CONTROLS = {
     2021864: "804 (2025-2026)",
     1987756: "674 (2025-2026)",
 }
+# Observed in live audit 48653788002, not guessed from document numbers.
+RELATED_CONTROLS = {2084504: 2099991, 2021864: 2084650, 1987756: 1998448}
 MAX_BYTES = 2 * 1024 * 1024
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -131,12 +133,36 @@ def normalize_initiative(data, identity):
             "gazette_entries": len(data["staatsblad"]), "vote_entries": len(data["stemming"]),
             "legal_force": "not_established"}
 
-def inspect_payload(raw, identity):
-    """Report shape and exact native ID candidates, not a guessed schema."""
+def decode_object(raw):
     data = json.loads(raw.decode("utf-8", errors="strict"),
                       object_pairs_hook=unique_object, parse_constant=reject_constant)
     if not isinstance(data, dict) or not data:
         raise ValueError("expected nonempty JSON object")
+    return data
+
+def corroborate_related(parent, raw, expected_id):
+    """Compare the explicit embedded record to its independent API detail."""
+    matches = [item for item in parent["related_initiatives"]
+               if item["native_id"] == expected_id and not item["self_reference"]]
+    if len(matches) != 1:
+        raise ValueError("reviewed relation missing from parent")
+    embedded = matches[0]
+    detail = decode_object(raw)
+    if type(detail.get("id")) is not int or detail["id"] != expected_id:
+        raise ValueError("related detail identity mismatch")
+    fields = {"number": "nummer", "session": "zittingsjaar", "sequence": "volgnr"}
+    agreement = {field: isinstance(embedded[field], str) and bool(embedded[field])
+                 and embedded[field] == detail.get(native)
+                 for field, native in fields.items()}
+    return {"native_id": expected_id, "source_url": API + str(expected_id),
+            "sha256": digest(raw), "field_agreement": agreement,
+            "detail_identity_corroborated": all(agreement.values()),
+            "document_type": source_scalar(detail.get("objecttype", {}).get("naam"))
+                if isinstance(detail.get("objecttype"), dict) else None}
+
+def inspect_payload(raw, identity):
+    """Report observed shape plus schema-specific evidence for reviewed controls."""
+    data = decode_object(raw)
     # Only root scalar identifiers; nested authors/document IDs are not dossier identity.
     keys = sorted(data)
     id_fields = [k for k in keys if re.search(r"id$|^id", k, re.I)]
@@ -153,12 +179,13 @@ def inspect_payload(raw, identity):
         elif isinstance(value, dict):
             entry["keys"] = sorted(value)[:60]
         shapes[key] = entry
+    normalized = normalize_initiative(data, identity) if "nummer" in data and identity in CONTROLS else None
     return {
         "source_url": API + str(identity), "sha256": digest(raw),
         "bytes": len(raw), "root_key_count": len(keys), "root_shape": shapes,
         "matching_root_id_candidates": candidates,
-        "identity_confirmed": False,
-        "normalized": normalize_initiative(data, identity) if "nummer" in data and identity in CONTROLS else None,
+        "identity_confirmed": normalized is not None,
+        "normalized": normalized,
     }
 
 def audit_pair(identity, page_raw, api_raw):
@@ -198,7 +225,18 @@ def main():
             except (OSError, ValueError, RecursionError) as exc:
                 report[kind] = {"error_type": type(exc).__name__}
         report["source_link_corroborated"] = bool(report["page"].get("api_link_matches") and report["page"].get("reviewed_reference_present"))
+        parent = report["api"].get("normalized")
+        related_id = RELATED_CONTROLS[identity]
+        if parent:
+            try:
+                raw = bounded_file(args.replay_dir / f"{related_id}.json") if args.replay_dir else fetch(API + str(related_id), "application/json")
+                report["related_detail"] = corroborate_related(parent, raw, related_id)
+            except urllib.error.HTTPError as exc:
+                report["related_detail"] = {"error_type": "HTTPError", "status": exc.code}
+            except (OSError, ValueError, RecursionError) as exc:
+                report["related_detail"] = {"error_type": type(exc).__name__}
         reports.append(report)
+    related_ok = all(r.get("related_detail", {}).get("detail_identity_corroborated") for r in reports)
     api_ok = all(r["api"].get("normalized") for r in reports)
     ok = all(r.get("source_link_corroborated") and r["api"].get("normalized") for r in reports)
     print(json.dumps({"observed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -206,9 +244,10 @@ def main():
                       "publisher": "Vlaams Parlement", "licence_source": LICENSE,
                       "licence_declared": "Modellicentie voor Gratis Hergebruik Vlaanderen v1.0",
                       "coverage": "three reviewed controls, no enumeration",
-                      "all_controls_corroborated": bool(ok), "all_api_controls_validated": bool(api_ok), "results": reports},
+                      "all_controls_corroborated": bool(ok), "all_api_controls_validated": bool(api_ok),
+                      "all_related_details_corroborated": bool(related_ok), "results": reports},
                      ensure_ascii=False, sort_keys=True))
-    return 0 if api_ok else 1
+    return 0 if api_ok and related_ok else 1
 
 if __name__ == "__main__":
     sys.exit(main())
