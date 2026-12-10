@@ -112,8 +112,10 @@ class AuditTests(unittest.TestCase):
         result = audit.inspect_meeting(raw, 123, 456)
         self.assertFalse(result["vote_identity_confirmed"])
         self.assertTrue(any(x["kind"] == "exact_id_candidate" for x in result["candidate_paths"]))
-        with self.assertRaises(ValueError):
-            audit.inspect_meeting(raw, 124, 456)
+        mismatch = audit.inspect_meeting(raw, 124, 456)
+        self.assertEqual(mismatch["error_type"], "meeting_identity_mismatch")
+        self.assertFalse(mismatch["vote_identity_confirmed"])
+        self.assertNotIn("candidate_paths", mismatch)
 
 if __name__ == "__main__":
     unittest.main()
