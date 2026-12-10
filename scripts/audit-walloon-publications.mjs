@@ -4,6 +4,7 @@ import { readFile, stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { parseWalloonPublicationExport, SOURCE } from "../lib/walloon-publications.mjs";
 import { buildPublicationIndex } from "../lib/legislative-publication-index.mjs";
+import { searchWalloonPublicationMetadata } from "../lib/walloon-metadata-search.mjs";
 import { auditWalloonEventCollections } from "../lib/walloon-event-links.mjs";
 import { parseDelimitedText } from "../public/tabular-records-v1.mjs";
 
@@ -22,6 +23,35 @@ export function comparePublisherMetadata(before,after) {
   const keys=["datasetId","dataProcessed","metadataProcessed","modified","license","licenseUrl","attributions","publisher","sourceDataset","sourceDomain","recordsCount","modifiedOnDataChange","modifiedOnMetadataChange"];
   const changedFields=keys.filter(key=>JSON.stringify(before[key]??null)!==JSON.stringify(after[key]??null));
   return {status:changedFields.length?"changed":before.dataProcessed&&after.dataProcessed?"matched_declarations":"unverified",changedFields};
+}
+
+// Reviewed, source-metadata smoke cases from the six unclipped live sample rows
+// (2026-12-10). Fixed dates and kinds make the expected native IDs inspectable.
+// Equality with the French query measures translation fidelity, not recall.
+function multilingualProbes(index) {
+  const cases=[
+    {nativeId:"53663",kind:"budget_document",date:"2026-12-04",
+      fr:"budget général des dépenses 2027",nl:"algemene uitgavenbegroting 2027",en:"general expenditure budget 2027"},
+    {nativeId:"53660",kind:"questions_answers_bulletin",date:"2026-12-07",
+      fr:"questions et réponses",nl:"vragen en antwoorden",en:"questions and answers"},
+    {nativeId:"53584",kind:"agenda",date:"2026-12-11",
+      fr:"aménagement du territoire pouvoirs locaux",nl:"ruimtelijke ordening lokale besturen",en:"spatial planning local authorities"}
+  ];
+  const results=cases.flatMap(({nativeId,kind,date,fr,...queries})=>{
+    const filters={kind,from:date,to:date,limit:50};
+    const baseline=searchWalloonPublicationMetadata(index,{...filters,query:fr});
+    const ids=baseline.results.map(r=>r.id);
+    return Object.entries(queries).map(([queryLanguage,query])=>{
+      const hit=searchWalloonPublicationMetadata(index,{...filters,query,queryLanguage});
+      const resultIds=hit.results.map(r=>r.id);
+      return {queryLanguage,query,kind,sourceDate:date,expectedNativeId:nativeId,
+        literalTotal:hit.queryEvidence.literalTotal,total:hit.total,
+        equivalentToFrench:hit.total===baseline.total&&JSON.stringify(resultIds)===JSON.stringify(ids),
+        targetReturned:hit.results.some(r=>r.nativeId===nativeId),executedQuery:hit.queryEvidence.executedQuery};
+    });
+  });
+  const negative=searchWalloonPublicationMetadata(index,{query:"general expenditure budget zyxnonexistent",queryLanguage:"en"});
+  return {cases:results,negativeTotal:negative.total};
 }
 
 // Transport integrity and row-count corroboration are not historical coverage.
@@ -88,7 +118,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
   return {
     retrieval:{indexed:index.size,idFailures,referenceFailures,referenceReplayTruncated,
       scopedReferencesReplayed,scopedReferenceFailures,scopedReplayTruncated,
-      ...referenceDiagnostics,searchExamples},
+      ...referenceDiagnostics,searchExamples,multilingualSearch:multilingualProbes(index)},
     eventRelationshipAudit:auditWalloonEventCollections(eventCollections,records),
     source:normalized.source, rawSha256:hash(bytes), bytes:bytes.length,
     normalizedRecordsSha256:hash(JSON.stringify(records)),

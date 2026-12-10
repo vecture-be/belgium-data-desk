@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {searchWalloonPublicationMetadata} from "../lib/walloon-metadata-search.mjs";
 import {reconcileWalloonEvent,auditWalloonEventCollections} from "../lib/walloon-event-links.mjs";
 import {createHash} from "node:crypto";
 import {auditExport,comparePublisherMetadata} from "./audit-walloon-publications.mjs";
@@ -128,6 +129,17 @@ assert.equal(audited.retrieval.idFailures,0);
 assert.equal(audited.retrieval.referenceFailures,0);
 assert.equal(audited.retrieval.scopedReferenceFailures,0);
 assert.equal(audited.retrieval.referenceReplayTruncated,0);
+// Exercise the same six real source-metadata probes as the full live audit.
+assert.equal(audited.retrieval.multilingualSearch.cases.length,6);
+assert.ok(audited.retrieval.multilingualSearch.cases.every(c=>c.equivalentToFrench&&c.targetReturned&&c.literalTotal===0));
+assert.equal(audited.retrieval.multilingualSearch.negativeTotal,0);
+const nativeReference=searchWalloonPublicationMetadata(indexed,{query:"ODJC 69 (2026-2027)",queryLanguage:"en"});
+assert.equal(nativeReference.match,"exact_reference");
+assert.deepEqual(nativeReference.queryEvidence.appliedMappings,[]);
+const unknown=searchWalloonPublicationMetadata(indexed,{query:"unsupportedtopic",queryLanguage:"nl"});
+assert.equal(unknown.queryEvidence.mode,"literal_only");
+assert.equal(unknown.total,0);
+assert.throws(()=>searchWalloonPublicationMetadata(indexed,{query:"budget",queryLanguage:"xx"}));
 assert.equal(auditExport(bytes,{...evidence,inputScope:"publisher_export"}).coverage.inputScope,"publisher_export");
 assert.equal(audited.rawSha256,createHash("sha256").update(bytes).digest("hex"));
 const nextDay=auditExport(bytes,{...evidence,observedOn:"2026-12-11"});

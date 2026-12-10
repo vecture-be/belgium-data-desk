@@ -677,6 +677,13 @@ def self_test():
 if __name__ == "__main__":
     self_test()
     reports = {str(a): probe_codex(a, replay_adapter=True) for a in (1327027, 1370373, 1249379)}
-    print(json.dumps({"chamber": probe_chamber(), "chamberControls": probe_chamber_controls(), "codex": reports,
+    chamber = probe_chamber()
+    # Existing source observation, not a second publisher request.
+    result = subprocess.run(["node", str(Path(__file__).with_name("audit-chamber-search.mjs"))],
+                            input=json.dumps(chamber, ensure_ascii=False).encode("utf-8"),
+                            capture_output=True, timeout=30, check=False)
+    if result.returncode:
+        raise RuntimeError("Chamber search adapter replay failed")
+    print(json.dumps({"chamber": chamber, "chamberSearchReplay": json.loads(result.stdout), "chamberControls": probe_chamber_controls(), "codex": reports,
                       "codexBoundaryChecks": probe_codex_boundaries(reports["1327027"])},
                      ensure_ascii=False, indent=2))
