@@ -1,3 +1,4 @@
+import {limitedDistribution,isFeatureCountRequest} from "../public/tabular-records-v1.mjs";
 // Catalogue distribution semantics: a source's description of a format is not
 // evidence that an information page or registration portal returns those bytes.
 export function distributionKind({name="",format="",url="",access=""}={},curated=false){
@@ -11,7 +12,7 @@ export function distributionKind({name="",format="",url="",access=""}={},curated
   const operation=params.get("request");
   if(["getcapabilities","describefeaturetype","getmap","getfeatureinfo","getcoverage","gettile"].includes(operation))return"service";
   // A filtered or bounded WFS response is not a whole-dataset export.
-  if(operation==="getfeature"&&["count","maxfeatures","startindex","bbox","filter","cql_filter","featureid","resourceid","propertyname","resulttype"].some(key=>params.has(key)))return"service";
+  if(isFeatureCountRequest(url)||limitedDistribution(url))return"service";
   // VMM's official Plone publication attachments are extensionless PDF downloads.
   if(u.protocol==="https:"&&u.hostname==="vmm.vlaanderen.be"&&/^\/publicaties\/[a-z0-9-]+\/(?:@@|%40%40)download\/attachment$/.test(p)&&/^pdf$/i.test(format))return"download";
   if(/\.(?:csv|tsv|txt|zip|gz|xlsx?|ods|json|geojson|xml|gml|kml|kmz|pdf|parquet|gpkg|shp|tiff?|ttl|rdf)$/i.test(p)||/^(csv|tsv|xlsx|json|geojson|zip)$/i.test(u.searchParams.get("format")||"")&&/download|export/.test(p))return"download";
@@ -20,4 +21,10 @@ export function distributionKind({name="",format="",url="",access=""}={},curated
   if(/\/open-data(?:\/|$)|\/explore\/dataset\/[^/]+\/?$|\/dataset\/[^/]+\/?$|\.html?$|\/catalogue\/?$/.test(p)||/\b(?:page|browser|documentation|portal|explorer|html)\b/.test(label))return"landing_page";
   if(!curated&&/^(?:csv|tsv|xlsx?|zip|json|geojson|xml|pdf|txt|parquet|gpkg|gml|kml|kmz|geotiff|shapefile)$/i.test(format))return"declared_download";
   return"unknown";
+}
+
+// Permit bounded previews only for explicitly indexed delimited feature responses.
+// This is separate from the complete-download classification.
+export function isPreviewableService(d){
+ return distributionKind(d)==="service"&&limitedDistribution(d.url)&&!isFeatureCountRequest(d.url)&&/\b(?:csv|tsv)\b/i.test(String(d.format||""));
 }
