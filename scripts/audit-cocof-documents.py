@@ -3,6 +3,7 @@ import argparse
 import json
 import re
 from collections import Counter
+from datetime import date
 from urllib.parse import urlsplit
 
 HOST = "www.parlementfrancophone.brussels"
@@ -41,9 +42,19 @@ def type_label(value):
         raise ValueError("invalid_type")
     return " ".join(value.split())
 
+def review_date(value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise ValueError("invalid_review_date")
+    return date.fromisoformat(value).isoformat()
+
+def metadata(record):
+    return {"session": record["session"], "type": record["type"],
+            "reference": record["reference"], "reviewed_on": record["reviewed_on"]}
+
 def normalize(row):
     """Identity is the official page locator, never the number alone."""
     url = locator(row["url"])
+    observed_on = review_date(row["reviewed_on"])
     period = session(row["session"])
     kind = type_label(row["type"])
     ref = reference(row.get("number"), period)
@@ -59,7 +70,7 @@ def normalize(row):
         target_ref = reference(link.get("number"), target_session)
         occurrences[(target, target_session, type_label(link["type"]), target_ref)] += 1
     return {"source": "cocof", "url": url, "session": period, "type": kind,
-            "reference": ref, "claims": occurrences}
+            "reference": ref, "reviewed_on": observed_on, "claims": occurrences}
 
 def reconcile(rows):
     """Emit bounded diagnostics, retaining conflicting and unresolved claims."""
@@ -86,7 +97,10 @@ def reconcile(rows):
                     reciprocal = (source, record["session"], record["type"], record["reference"]) in observed["claims"]
             claims.append({"source_url": source, "target_url": target,
                            "relation": "publisher_association", "status": status,
-                           "reciprocal": reciprocal, "occurrences": count})
+                           "reciprocal": reciprocal, "occurrences": count,
+                           "source_observation": metadata(record),
+                           "declared_target": {"session": period, "type": kind, "reference": ref},
+                           "target_observation": metadata(observed) if observed is not None else None})
     return {"documents": len(index), "claims": claims, "coverage": "reviewed_subset",
             "legal_effect": "not_assessed", "activation": "blocked_pending_rights"}
 
