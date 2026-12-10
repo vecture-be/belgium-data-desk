@@ -15,3 +15,23 @@ Baseline: main b0ed190; #399 at d2325ab had CI 48651106722 and source audit 4865
 [Audit 48652739952](https://github.com/vecture-be/belgium-data-desk/actions/runs/48652739952), Walloon job 149532222528; [full CI 48652739870](https://github.com/vecture-be/belgium-data-desk/actions/runs/48652739870) passed including unchanged 24-tool lock. Agenda event 32036 had 3 embedded documents, one flat row, all three ID/type/URL matched detail; 32035 timed out (not zero). Event 28916 had five embedded IDs in both collections; four matched detail by ID/type/URL, 49702 absent. The selected flat document differs between collections (49702 vs 48771), illustrating why flat-row joins miss relationships. Current live catalogue whole-file cards (profiled 2026-12-06): pw_publications 713 distinct event rows, publication_pub_date 2020-12-01–2025-02-26, 2.61 MB; pw_agenda 704 distinct event rows, event_datetime 2024-01-08–2026-12-10, 2.50 MB. Distinct date roles; not comparable coverage windows. Both event_count_pub_event max 164. Thus bounded complete CSV exports replace repeated event API probes. Full audit reconciles count probes, unique event IDs, embedded declared list counts, exact document IDs/types/URLs, flat vs embedded evidence, and cross-collection membership differences. Emits only aggregate counts and three fixed event examples. No union promotion, historical coverage assertion, or dossier/status inference. New CI/live audit pending.
 
 Concurrent foundation advanced to 828bb60 with multilingual Walloon metadata search and Chamber search. Preserved their audit and regression code in this stacked branch; collection-derived event group sizes are explicitly distinguished from API-reported event counts, and group diagnostics iterate deterministically. No production changes.
+
+## Full event collection replay — verified 2026-12-10
+
+Exact code commit [356eaf5](https://github.com/vecture-be/belgium-data-desk/commit/356eaf580134e772759e6b1ac89eb4cefea5cae3): [full CI 48653651978](https://github.com/vecture-be/belgium-data-desk/actions/runs/48653651978) and [source audit 48653651997](https://github.com/vecture-be/belgium-data-desk/actions/runs/48653651997) both completed SUCCESS. Test job 149535491472 verified unchanged 24-tool public fingerprint babb133aeb81cb124db93ef2cf06ce3c4d68aec7bdbdca756a53162c4f41d747. Walloon job 149535490848 read all three bounded exports. Detail hash c0392f6ce020bfb98cfe826dbcae31b892c19f4bd1c59dee4f561208f11eebbe (normalized publication content) unchanged.
+
+| Measure | pw_agenda | pw_publications |
+| --- | ---: | ---: |
+| count before / CSV / after | 704 / 704 / 704 | 713 / 713 / 713 |
+| distinct event IDs | 704 | 713 |
+| consistent event lists | 704 | 711 |
+| embedded memberships parsed | 7059 | 8387 |
+| flat corroborated relationships | 453 | 709 |
+| additional embedded-only corroborated | 4382 | 7633 |
+| distinct linked publications | 3272 | 5850 |
+| embedded-only detail IDs not observed (association count) | 1973 | 43 |
+| flat detail IDs not observed (association count) | 251 | 2 |
+
+Raw agenda SHA-256 8d65cfbe13d17f9eb470ff16ddd86dbee02962f57e61cd8dd21d43f403f8757e (2503872 bytes); publications db440631835f162e827e0a0b6a8d871a91e377d08010191353172dac971dc6ac (2609945 bytes). All 220 overlapping event IDs have consistent and identical embedded membership sets; 484 agenda-only and 493 publications-only event IDs (1197 observed union IDs). This is membership equality, not identical full metadata or historical completeness. Relationship counts overlap; do not add them as unique associations. Agenda 32035, whose targeted request timed out, yielded 11 of 11 corroborated relationships in the full export. No URL or type mismatch among embedded-only detail records in either export; absence is a coverage gap, not deletion. Two publications events have invalid embedded lists and are withheld; exact failure causes not yet inspected. No raw corpus retained, no automatic promotion, no public exposure. Collection counts do not prove same-time atomic snapshots.
+
+Next: diagnose the two invalid lists with bounded native-ID/reason examples; stratify missing detail IDs by event date/type and verify publisher source coverage; retain evidence-backed relation sets and distinguish union vs intersection across editions before building bidirectional event retrieval. Verify event metadata/time semantics and source update attribution, then connect dossiers only with native source links. Coordinate with #402 edition comparison and the independent Chamber/Codex work. Do not infer meetings occurred, proposals were considered, or laws enacted from these associations.

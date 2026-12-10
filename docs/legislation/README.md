@@ -175,3 +175,7 @@ The isolated French publication index now has an opt-in NL/EN query-phrase wrapp
 ## Source-grounded Chamber metadata search
 
 New [chamber-search.md](chamber-search.md) records exact dossier/document matching, bilingual original-title retrieval, focused regression and replay evidence, and measured recall limitations. Commits 02a96cd and 57d7e7d preserved concurrent work. Exact code head 57d7e7d passed full ordinary CI 48652849258; 9 offline + 8 real-query assertions passed on actual normalized source evidence in isolate. New live source audit 48652849242 pending when observed. No production integration. Next: verify current live workflow; join editorial/PDF evidence by exact document identity, broaden multilingual retrieval benchmark and source coverage; continue reviewed immutable edition promotion and rights review. Do not equate catalogue partial matches or source metadata search with complete legislative intelligence.
+
+## Event-to-publication relationship audit
+
+See [event-relationships.md](event-relationships.md) and stacked PR #407 for verified full export evidence at 356eaf5: 704 agenda events and 713 publications events, 220 shared identical membership sets, 4835 and 8342 corroborated associations respectively (overlapping, not additive); full CI and all source audit jobs passed. Embedded publication lists, not flattened selected rows, are the relation grain. Two invalid publication lists and missing detail evidence remain explicit coverage gaps. No production release or rights clearance. Next priorities recorded in the linked handover.
