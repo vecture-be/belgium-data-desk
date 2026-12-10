@@ -67,7 +67,7 @@ export function createSpatialSample(){
    if(!columns?.length||!checked)return null;
    const complete=wholeFile&&checked===rowsRead;
    return{scope:complete?"all_rows_of_read_file":"bounded_sample",rows_inspected:checked,rows_read:rowsRead,rows_with_geometry_fields_seen:seen,
-     columns:columns.map(c=>({column:c.name,parse_counts:c.counts,...(Object.keys(c.types).length?{geojson_type_labels:c.types}:{}),...(c.bounds?{raw_coordinate_bounds_xy:c.bounds.map(x=>Math.round(x*1e6)/1e6)}:{})})),
+     columns:columns.map(c=>({column:c.name,parse_counts:c.counts,...(Object.keys(c.types).length?{geojson_type_labels:c.types}:{}),...(c.bounds?{raw_coordinate_bounds_xy:c.bounds.map(x=>Math.abs(x)<1e9?Math.round(x*1e6)/1e6:x)}:{})})),
      ...(pairs.size?{paired_point_axis_evidence:[...pairs.values()],comparison_tolerance:1e-6}:{}),
      note:"Structural inspection only, using at most 64 rows and three explicitly named geometry columns. Raw x/y bounds and paired-axis comparisons do not verify a CRS, geometry validity, spatial coverage, coordinate accuracy or a complete feature count."};
   }
