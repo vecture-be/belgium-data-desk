@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {mkdtemp,rm,readFile,writeFile,readdir,chmod} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {prepareWalloonEdition,retainWalloonEdition,replayWalloonEdition} from "./legislative-edition-store.mjs";
+import {prepareWalloonEdition,retainWalloonEdition,replayWalloonEdition,readActiveWalloonEdition,activateWalloonEdition} from "./legislative-edition-store.mjs";
 import {headers,rows} from "../research/legislation/walloon-publications-sample.mjs";
 
 // Real captured source metadata sample; bracket counts and capture times are
@@ -46,3 +46,56 @@ try{
   await assert.rejects(retainWalloonEdition(root,bytes,capture),/private/);
 }finally{await rm(root,{recursive:true,force:true});}
 console.log("Legislative edition store: private atomic retention, audit replay, revision and integrity gates passed");
+
+import {reviewEvidenceSha256,reviewManifest,verifyManifest,compareEditionEvidence} from "../lib/legislative-edition-manifest.mjs";
+import {refreshReviewedWalloonEdition} from "./refresh-legislative-editions.mjs";
+const activationRoot=await mkdtemp(join(tmpdir(),"bdd-private-activation-"));
+try{
+  const a=await retainWalloonEdition(activationRoot,bytes,capture);
+  const laterCapture={...capture,startedAt:"2026-12-10T21:01:00.000Z",completedAt:"2026-12-10T21:01:03.000Z"};
+  const b=await retainWalloonEdition(activationRoot,bytes,laterCapture);
+  const replayA=await replayWalloonEdition(activationRoot,a.editionId,{normalizerRevision:revision});
+  const replayB=await replayWalloonEdition(activationRoot,b.editionId,{normalizerRevision:revision});
+  const reviewFor=replay=>({decision:"approved_internal_activation",evidenceSha256:reviewEvidenceSha256(replay),
+    reviewer:"synthetic test reviewer",recordId:"synthetic-test-review",reviewedAt:"2026-12-10T21:02:00.000Z",
+    rights:{decision:"approved_private_retention_and_internal_use",licenseUrl:meta.licenseUrl,
+      basis:"synthetic fixture only",attribution:"Parlement de Wallonie",recordId:"synthetic-test-rights"}});
+  const reviewA=reviewFor(replayA),reviewB=reviewFor(replayB);
+  const manifestA=reviewManifest(replayA,reviewA),manifestB=reviewManifest(replayB,reviewB);
+  assert.throws(()=>reviewManifest(replayB,reviewA),/mismatched/);
+  assert.throws(()=>reviewManifest(replayA,{...reviewA,rights:null}),/mismatched/);
+  assert.throws(()=>verifyManifest(replayA,{...manifestA,evidence:{...manifestA.evidence,rawSha256:"0".repeat(64)}}),/differs/);
+  assert.equal(compareEditionEvidence(replayA,replayB).interpretation,"same_reported_content");
+  assert.equal(await readActiveWalloonEdition(activationRoot),null);
+  const at="2026-12-10T21:03:00.000Z";
+  const first=await activateWalloonEdition(activationRoot,{manifest:manifestA,expectedCurrent:null,activatedAt:at});
+  assert.equal(first.pointer.generation,1);
+  assert.equal((await readActiveWalloonEdition(activationRoot)).token,first.token);
+  const candidate={editionId:b.editionId,normalizerRevision:revision,review:reviewB,expectedCurrent:first.token,activatedAt:at};
+  const rejected=await refreshReviewedWalloonEdition(activationRoot,{...candidate,review:reviewA});
+  assert.equal(rejected.status,"quarantined_candidate");
+  assert.equal((await readActiveWalloonEdition(activationRoot)).token,first.token);
+  // A preexisting writer lock models an interrupted process before pointer replacement.
+  await writeFile(join(activationRoot,".activation.lock"),"interrupted",{mode:0o600});
+  await assert.rejects(refreshReviewedWalloonEdition(activationRoot,candidate),/EEXIST/);
+  assert.equal((await readActiveWalloonEdition(activationRoot)).token,first.token);
+  await rm(join(activationRoot,".activation.lock"));
+  const concurrent=await Promise.allSettled([refreshReviewedWalloonEdition(activationRoot,candidate),
+    refreshReviewedWalloonEdition(activationRoot,candidate)]);
+  assert.equal(concurrent.filter(x=>x.status==="fulfilled").length,1);
+  const second=await readActiveWalloonEdition(activationRoot);
+  assert.equal(second.pointer.generation,2);
+  assert.equal(second.pointer.previousEditionId,a.editionId);
+  await assert.rejects(activateWalloonEdition(activationRoot,{manifest:manifestA,expectedCurrent:second.token,activatedAt:at}),/later nonoverlapping/);
+  const back=await activateWalloonEdition(activationRoot,{manifest:manifestA,expectedCurrent:second.token,activatedAt:at,operation:"rollback"});
+  assert.equal(back.pointer.generation,3);
+  assert.notEqual(back.token,first.token);
+  await assert.rejects(refreshReviewedWalloonEdition(activationRoot,candidate),/Expected-current/);
+  const missing=await refreshReviewedWalloonEdition(activationRoot,{...candidate,editionId:"0".repeat(64)});
+  assert.equal(missing.status,"quarantined_candidate");
+  await writeFile(join(activationRoot,b.editionId+".json"),"corrupted",{mode:0o600});
+  assert.equal((await refreshReviewedWalloonEdition(activationRoot,{...candidate,expectedCurrent:back.token})).status,"quarantined_candidate");
+  assert.equal((await readActiveWalloonEdition(activationRoot)).token,back.token);
+  assert.equal((await readdir(activationRoot)).filter(x=>x.startsWith(".activation")).length,0);
+}finally{await rm(activationRoot,{recursive:true,force:true});}
+console.log("Reviewed edition activation: binding, quarantine, concurrent CAS and rollback tests passed");
