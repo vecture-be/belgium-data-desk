@@ -24,6 +24,7 @@ CONTROLS = {
 # Independent UNION branches avoid multiplying expressions by dates and types.
 PATTERNS = {
     "identity": "BIND(?work AS ?value)",
+    "eli": "?work cdm:resource_legal_eli ?value .",
     "work_alias": '?work owl:sameAs ?value . FILTER(STRSTARTS(STR(?value), "http://data.europa.eu/eli/") || STRSTARTS(STR(?value), "http://publications.europa.eu/resource/celex/") || STRSTARTS(STR(?value), "http://publications.europa.eu/resource/oj/"))',
     "journal_alias": '?work cdm:resource_legal_published_in_official-journal ?journal . ?journal owl:sameAs ?value . FILTER(STRSTARTS(STR(?value), "http://publications.europa.eu/resource/oj/"))',
     "type": "?work cdm:resource_legal_type ?value .",
@@ -39,6 +40,10 @@ EXPECTED_TYPE = {"32019L1024": "L", "32024R1689": "R", "52018PC0234": "PC"}
 EXPECTED_ELI = {
     "32019L1024": "http://data.europa.eu/eli/dir/2019/1024/oj",
     "32024R1689": "http://data.europa.eu/eli/reg/2024/1689/oj",
+}
+EXPECTED_OJ = {
+    "32019L1024": ("JOL_2019_172_R_0003", "JOL_2019_172_R", "issue_level"),
+    "32024R1689": ("L_202401689", None, "act_level"),
 }
 UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 DATE_FIELDS = {"document_date", "journal_date", "act_publication_date", "linked_act_publication_date"}
@@ -114,6 +119,8 @@ def normalize(celex, payload):
         raise EvidenceError("missing or ambiguous work identity")
     work = next(iter(works))
     aliases = values["work_alias"]
+    if any(not v.startswith("http://data.europa.eu/eli/") for v in values["eli"]):
+        raise EvidenceError("unexpected ELI representation")
     celex_alias = ROOT + "celex/" + celex
     if celex_alias not in aliases:
         raise EvidenceError("requested CELEX alias absent")
@@ -140,6 +147,7 @@ def normalize(celex, payload):
             "issue_level" if values["journal_date"] else "not_observed"
         ) if not issues else "unresolved",
         "eli_aliases": sorted(v for v in aliases if v.startswith("http://data.europa.eu/eli/")),
+        "eli_identifiers": sorted(values["eli"]),
         "source_type": next(iter(values["type"])) if len(values["type"]) == 1 else None,
         "languages": sorted(x.rsplit("/", 1)[-1] for x in values["language"]),
         "evidence": {k: sorted(v) for k, v in values.items()},
@@ -150,12 +158,19 @@ def normalize(celex, payload):
 
 def check_control(record):
     expected_document, expected_publication = CONTROLS[record["celex"]]
+    expected_oj = EXPECTED_OJ.get(record["celex"])
     if (record["issues"] or record["document_date"] != expected_document
             or record["publication_date"] != expected_publication
             or not {"ENG", "FRA", "NLD"}.issubset(record["languages"])
             or record["source_type"] != EXPECTED_TYPE[record["celex"]]
-            or EXPECTED_ELI.get(record["celex"]) and EXPECTED_ELI[record["celex"]] not in record["eli_aliases"]):
+            or EXPECTED_ELI.get(record["celex"]) and record["eli_identifiers"] != [EXPECTED_ELI[record["celex"]]]):
         raise EvidenceError("reviewed control mismatch: " + record["celex"])
+    if expected_oj:
+        work_oj, journal_oj, model = expected_oj
+        if (ROOT + "oj/" + work_oj not in record["evidence"]["work_alias"]
+                or journal_oj and ROOT + "oj/" + journal_oj not in record["evidence"]["journal_alias"]
+                or model != record["publication_model"]):
+            raise EvidenceError("reviewed OJ identity mismatch: " + record["celex"])
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -193,7 +208,9 @@ def fixture(work=None):
             row("document_date", "2019-06-20", datatype=XSD + "date"),
             row("journal_date", "2019-06-26", datatype=XSD + "date")]
     rows += [row("type", "L"), row("work_alias", ROOT + "celex/32019L1024", "uri"),
-             row("work_alias", EXPECTED_ELI["32019L1024"], "uri")]
+             row("eli", EXPECTED_ELI["32019L1024"]),
+             row("work_alias", ROOT + "oj/JOL_2019_172_R_0003", "uri"),
+             row("journal_alias", ROOT + "oj/JOL_2019_172_R", "uri")]
     rows += [row("language", ROOT + "authority/language/" + lang, "uri") for lang in ("ENG", "FRA", "NLD")]
     return {"head": {"vars": ["work", "field", "value"]}, "results": {"bindings": rows}}, row
 
@@ -245,6 +262,10 @@ class EvidenceTests(unittest.TestCase):
         record = normalize("32019L1024", data)
         self.assertIsNone(record["source_type"])
         self.assertIsNone(record["publication_date"])
+        data, _ = fixture()
+        data["results"]["bindings"] = [r for r in data["results"]["bindings"] if r["field"]["value"] != "eli"]
+        with self.assertRaises(ValueError):
+            check_control(normalize("32019L1024", data))
 
     def test_post_2023_model_and_impossible_chronology(self):
         data, row = fixture()
