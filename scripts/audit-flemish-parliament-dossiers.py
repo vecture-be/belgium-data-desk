@@ -208,9 +208,60 @@ def bounded_file(path):
 
 # Independently reviewed public initiative pages, not search-derived status guesses.
 LIFECYCLE_CONTROLS = {
-    2061362: {"number": "943", "sequence": "1", "adopted": "2026-07-15", "sanctioned": "2026-07-17", "published": "2026-07-29", "gazette_number": "167", "votes": [114, 0, 1]},
-    2020891: {"number": "797", "sequence": "1", "adopted": "2026-06-03", "sanctioned": "2026-06-05", "published": "2026-06-17", "gazette_number": "131", "votes": [63, 1, 40]},
+    2061362: {"number": "943", "sequence": "1", "adopted": "2026-07-15", "sanctioned": "2026-07-17", "published": "2026-07-29", "gazette_number": "167", "reviewed_vote_scopes": {"community": [114, 0, 1], "region": [109, 0, 1]}},
+    2020891: {"number": "797", "sequence": "1", "adopted": "2026-06-03", "sanctioned": "2026-06-05", "published": "2026-06-17", "gazette_number": "131", "reviewed_vote_scopes": {"unlabelled": [63, 1, 40]}},
 }
+LIFECYCLE_LABELS = {
+    "aangenomen in plenaire vergadering": "adopted",
+    "bekrachtigd en afgekondigd": "sanctioned",
+    "bekendgemaakt in Belgisch Staatsblad": "published",
+}
+
+def publisher_day(value):
+    # Source timestamps retain offsets; use the stated local calendar date, not UTC.
+    if not isinstance(value, str):
+        return None
+    try:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            return dt.date.fromisoformat(value).isoformat()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:?\d{2})", value):
+            return None
+        timestamp = dt.datetime.fromisoformat(value)
+        return timestamp.date().isoformat() if timestamp.tzinfo else None
+    except ValueError:
+        return None
+
+def assess_lifecycle(procedure, gazette):
+    dates = {stage: [] for stage in LIFECYCLE_LABELS.values()}
+    for item in procedure:
+        stage = LIFECYCLE_LABELS.get(item.get("status"))
+        if stage:
+            dates[stage].append(publisher_day(item.get("datum")))
+    # Repeated identical dated observations are not conflicting; distinct or missing dates are.
+    unique = {stage: values[0] if values and values[0] is not None and len(set(values)) == 1 else None
+              for stage, values in dates.items()}
+    conflicting = [stage for stage, values in dates.items() if values and (None in values or len(set(values)) > 1)]
+    chronology = None
+    if all(unique.values()):
+        chronology = unique["adopted"] <= unique["sanctioned"] <= unique["published"]
+    entries = []
+    for item in gazette:
+        raw_date = source_scalar(item.get("publicatieDatum"))
+        entries.append({"number": source_scalar(item.get("nummer")),
+                        "reference": source_scalar(item.get("referentieNr")),
+                        "publication_date_raw": raw_date,
+                        "publication_day": publisher_day(raw_date),
+                        "url": source_scalar(item.get("url"))})
+    # This is corroboration within the Parliament feed only, not independent Gazette verification.
+    matching = [e for e in entries if unique["published"] and e["publication_day"] == unique["published"]]
+    return {"dates": unique, "conflicting_stages": conflicting, "chronology_consistent": chronology,
+            "gazette_entries": entries, "publication_metadata_state": (
+                "not_observed" if not entries else
+                "corroborated_in_parliament_feed" if len(entries) == 1 and len(matching) == 1
+                and matching[0]["number"] and matching[0]["reference"] and chronology is True
+                else "unresolved_or_conflicting"),
+            "legal_force": "not_established"}
+
 def inspect_lifecycle(raw, identity):
     data = decode_object(raw)
     control = LIFECYCLE_CONTROLS[identity]
@@ -229,6 +280,17 @@ def inspect_lifecycle(raw, identity):
             result[key] = [{"keys": sorted(item), "fields": {
                 k: {"type": type(v).__name__, **({"count": len(v)} if isinstance(v, list) else {"keys": sorted(v)} if isinstance(v, dict) else {})}
                 for k, v in item.items()}} for item in items]
+    result["lifecycle"] = assess_lifecycle(data["procedureverloop"], data["staatsblad"])
+    result["html_control_agreement"] = {stage: result["lifecycle"]["dates"][stage] == control[stage]
+                                        for stage in LIFECYCLE_LABELS.values()}
+    result["html_control_agreement"]["gazette_number"] = any(
+        entry["number"] == control["gazette_number"] for entry in result["lifecycle"]["gazette_entries"])
+    result["root_vote_evidence"] = "not_observed" if not data["stemming"] else "unmapped"
+    # Identify the grain of explicit meeting/agenda objects without exposing personal data.
+    result["procedure_link_shape"] = [
+        {"position": i, "fields": {k: {"type": type(v).__name__, "keys": sorted(v) if isinstance(v, dict) else []}
+                                    for k, v in item.items() if k in ("vergadering", "agendalijn")}}
+        for i, item in enumerate(data["procedureverloop"]) if "vergadering" in item or "agendalijn" in item]
     return result
 
 def audit_lifecycle(replay_dir):
@@ -241,7 +303,7 @@ def audit_lifecycle(replay_dir):
             results.append({"native_id": identity, "error_type": "HTTPError", "status": exc.code})
         except (OSError, ValueError, RecursionError) as exc:
             results.append({"native_id": identity, "error_type": type(exc).__name__})
-    ok = all("sha256" in r for r in results)
+    ok = all("sha256" in r and all(r["html_control_agreement"].values()) and r["lifecycle"]["publication_metadata_state"] == "corroborated_in_parliament_feed" for r in results)
     print(json.dumps({"observed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
                       "mode": "private_replay" if replay_dir else "live",
                       "lifecycle_controls_retrieved": ok, "promotion_allowed": False,
