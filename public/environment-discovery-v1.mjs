@@ -9,16 +9,29 @@ const REGIONS={
 };
 const matches=s=>Object.entries(REGIONS).filter(([,re])=>re.test(fold(s))).map(([k])=>k);
 const PUB={
- brussels:/^(?:bruxelles environnement|leefmilieu brussel|brussels environment|brussels mobility|bruxelles mobilite|brussel mobiliteit|hydria|city of brussels|ville de bruxelles|stad brussel)$/,
+ brussels:/^(?:bruxelles environnement|leefmilieu brussel|brussels environment|brussels mobility|bruxelles mobilite|brussel mobiliteit|hydria|paradigm|perspective brussels|perspective bruxelles|city of brussels|ville de bruxelles|stad brussel)$/,
  flanders:/^(?:flanders environment agency|vlaamse milieumaatschappij|vmm|departement omgeving|agentschap wegen en verkeer|agentschap digitaal vlaanderen|databank ondergrond vlaanderen|city of ghent|stad gent)$/,
  wallonia:/^(?:spw(?: .*)?|service public de wallonie(?: spw)?|iweps(?: walstat)?)$/
 };
-const SUBJECTS=new Set(["roadnoiseexposure","soilconditioninventory","floodhazardconcept","greenspaceconcept","publicgreenspaceconcept","urbanheatconcept","impervioussurfaceconcept","energycertificateconcept","householdwasteconcept"]);
+const SUBJECTS=new Set(["roadnoiseexposure","soilconditioninventory","floodhazardconcept","greenspaceconcept","publicgreenspaceconcept","urbanheatconcept","impervioussurfaceconcept","energycertificateconcept","householdwasteconcept","floodriskconcept","treeinventoryconcept","groundwaterlevelconcept","environmentalpermitconcept","noisestationconcept","noiseobservationconcept","surfacewaterqualityconcept","groundwaterqualityconcept"]);
 export function requestedRegion(q){
  const rs=matches(q);
  return rs.length===1?rs[0]:null;
 }
+// Explicit regional phrases are one geographic selection, not additional
+// unrelated lexical qualifiers. Preserve city names and comparisons.
+export function normalizeEnvironmentalGeography(normalized,raw){
+ if(!String(normalized).split(/\s+/).some(t=>SUBJECTS.has(t))||!requestedRegion(raw))return normalized;
+ return String(normalized).replace(/\b(?:brussels capital region|brussels capital|region de bruxelles capitale|region bruxelles capitale|region bruxelloise|brussels hoofdstedelijk gewest|brussels gewest)\b/g,"brussels")
+  .replace(/\b(?:vlaams gewest|region flamande|flemish region)\b/g,"flanders")
+  .replace(/\b(?:waals gewest|region wallonne|walloon region)\b/g,"wallonia");
+}
+export function regionalToolBlocked(query,name){
+ return matches(query).some(region=>regionBlocksTool(region,name));
+}
 export function environmentalRegionIntent(q,tokens){
+ // An exclusion or comparison is not a request for the excluded region.
+ if(/\b(?:except|excluding|outside|without|hors|sauf|sans|behalve|buiten|zonder|exclusief)\b/.test(fold(q)))return null;
  return tokens.some(t=>SUBJECTS.has(t))?requestedRegion(q):null;
 }
 export function regionalCatalogueEvidence({geography,title,publisher}={}){
