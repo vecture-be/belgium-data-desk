@@ -3,6 +3,8 @@ import hashlib
 from datetime import date, datetime, timezone
 import json
 import re
+import subprocess
+from pathlib import Path
 import urllib.request
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -358,25 +360,51 @@ def probe_chamber_controls(read_source=read):
     return result
 
 
-def probe_codex(article, read_source=read):
+def replay_codex_adapter(article, envelope, evidence, details):
+    """Run the actual JS adapter, never emit raw detail text or process stderr."""
+    script = Path(__file__).with_name("replay-codex-adapter.mjs")
+    payload = {"article": article, "envelope": envelope, "listEvidence": evidence,
+               "details": details, "asOf": evidence["observedOn"]}
+    try:
+        result = subprocess.run(["node", str(script)], input=json.dumps(payload).encode(),
+                                capture_output=True, timeout=20, check=True)
+        report = json.loads(result.stdout)
+        if report.get("status") != "replayed" or report.get("article") != article:
+            raise ValueError("unexpected adapter report")
+        return report
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {"status": "failed", "reason": "adapter_replay_failed_raw_payload_withheld"}
+
+
+def probe_codex(article, read_source=read, replay=False):
     path = "/api/WetgevingArtikel/" + str(article) + "/Versies"
     try:
         body, evidence = read_source(CODEX + path, "codex.opendata.api.vlaanderen.be")
         value = json.loads(body)
         total, rows = codex_version_list(value)
         details = []
+        replay_details = []
+        list_evidence = {"observedOn": datetime.now(timezone.utc).date().isoformat(),
+                         "sha256": evidence.get("sha256")}
         for row in rows[:MAX_DETAILS]:
             version = row["Id"]
             try:
                 raw, ev = read_source(CODEX + "/api/WetgevingArtikelVersie/" + str(version), "codex.opendata.api.vlaanderen.be")
                 detail = json.loads(raw)
                 agreement = detail_agreement(row, detail, article)
+                metadata = version_metadata(detail)
                 details.append({"status": "observed", "id": version, **ev, "shape": json_shape(detail),
-                                "metadata": version_metadata(detail), "agreement": agreement})
+                                "metadata": metadata, "agreement": agreement})
+                if replay:
+                    replay_details.append({"detail": detail, "expectedTextSha256": metadata.get("Tekst", {}).get("sha256"),
+                                           "evidence": {"observedOn": datetime.now(timezone.utc).date().isoformat(),
+                                                        "sha256": ev.get("sha256")}})
             except (OSError, ValueError) as error:
                 details.append({"status": "unavailable", "id": version, "error": str(error)[:200]})
         observed = sum(d["status"] == "observed" for d in details)
+        adapter = replay_codex_adapter(article, value, list_evidence, replay_details) if replay else None
         return {"status": "observed", **evidence, "shape": json_shape(value),
+                "adapterReplay": adapter,
                 "coverage": {"reportedTotal": total, "listed": len(rows),
                              "listCountMatched": total == len(rows), "detailBudget": MAX_DETAILS,
                              "detailAttempts": len(details), "detailObserved": observed,
@@ -500,7 +528,10 @@ def self_test():
 
 if __name__ == "__main__":
     self_test()
-    reports = {str(a): probe_codex(a) for a in (1327027, 1370373, 1249379)}
+    reports = {str(a): probe_codex(a, replay=True) for a in (1327027, 1370373, 1249379)}
     print(json.dumps({"chamber": probe_chamber(), "chamberControls": probe_chamber_controls(), "codex": reports,
                       "codexBoundaryChecks": probe_codex_boundaries(reports["1327027"])},
                      ensure_ascii=False, indent=2))
+
+    if any((r.get("adapterReplay") or {}).get("status") == "failed" for r in reports.values()):
+        raise SystemExit("Observed Codex payload failed JS adapter replay")
