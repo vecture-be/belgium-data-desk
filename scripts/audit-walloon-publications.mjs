@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { parseWalloonPublicationExport, SOURCE } from "../lib/walloon-publications.mjs";
+import { buildPublicationIndex } from "../lib/legislative-publication-index.mjs";
 
 const maxBytes=20*1024*1024;
 const countUrl="https://www.odwb.be/api/explore/v2.1/catalog/datasets/pw_publicationsdetail/records?limit=1";
@@ -20,7 +21,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
   const {coverage,records,conflicts,rejected}=normalized;
   const countsMatch=countBefore!==null&&countBefore===countAfter&&countBefore===coverage.inputRows;
   const kinds=new Map(), conflictFields=new Map(), sourceTypes=new Map(), unclassifiedLabels=new Map(), rejectedFields=new Map();
-  let futureDates=0,mediaVariants=0,unresolvedMedia=0,missingDocumentUrls=0;
+  let futureDates=0,mediaVariants=0,unresolvedMedia=0,missingDocumentUrls=0,missingTitles=0;
   let earliest=null,latest=null;
   for(const r of records){
     increment(kinds,r.kind);increment(sourceTypes,r.sourceType);
@@ -31,19 +32,33 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     if(r.sourceRowCount>1)mediaVariants++;
     unresolvedMedia+=r.unresolvedMediaReferenceCount;
     if(!r.documentUrl)missingDocumentUrls++;
+    if(!r.title)missingTitles++;
   }
   for(const c of conflicts){
     for(const field of Object.keys(c.fields))increment(conflictFields,field);
     if(c.reason)increment(conflictFields,c.reason);
   }
   for(const row of rejected)for(const field of row.invalidFields)increment(rejectedFields,field);
+  const index=buildPublicationIndex(records);
+  // Replay every indexed ID and reference, including records without titles.
+  let idFailures=0,referenceFailures=0,ambiguousReferences=0;
+  for(const r of records){
+    const byId=index.search({query:r.id});
+    if(byId.total!==1||byId.results[0]?.id!==r.id)idFailures++;
+    if(r.reference){
+      const byRef=index.search({query:r.reference,limit:50});
+      if(byRef.total>1)ambiguousReferences++;
+      if(!byRef.results.some(hit=>hit.id===r.id))referenceFailures++;
+    }
+  }
   return {
+    retrieval:{indexed:index.size,idFailures,referenceFailures,recordsWithAmbiguousReference:ambiguousReferences},
     source:normalized.source, rawSha256:hash(bytes), bytes:bytes.length,
     normalizedRecordsSha256:hash(JSON.stringify(records)),
     coverage:{...coverage, countBefore,countAfter, countCorroboration:countsMatch?"matched":"unverified_or_changed"},
     quality:{kinds:sorted(kinds),sourceTypes:sorted(sourceTypes),conflictFields:sorted(conflictFields),rejectedFields:sorted(rejectedFields),
       unclassifiedTypeLabels:[...unclassifiedLabels].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,count])=>{const [sourceType,sourceTypeLabel]=JSON.parse(key);return {sourceType,sourceTypeLabel,count};}),futureDates,
-      multiRowPublications:mediaVariants,unresolvedMediaReferences:unresolvedMedia,missingDocumentUrls,earliestSourceDate:earliest,latestSourceDate:latest},
+      multiRowPublications:mediaVariants,unresolvedMediaReferences:unresolvedMedia,missingDocumentUrls,missingTitles,earliestSourceDate:earliest,latestSourceDate:latest},
     // No implicit promotion, even when counts agree: rights, scope and
     // reconciliation of conflicts still require review.
     reviewRequired:true,

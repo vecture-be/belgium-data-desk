@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'lib/walloon-publications.mjs'
+      - 'lib/legislative-publication-index.mjs'
       - 'scripts/audit-walloon-publications.mjs'
       - '.github/workflows/legislative-source-audit.yml'
   workflow_dispatch:

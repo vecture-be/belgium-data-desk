@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {auditExport} from "./audit-walloon-publications.mjs";
+import {buildPublicationIndex} from "../lib/legislative-publication-index.mjs";
 import {normalizeWalloonPublications,parseWalloonPublicationExport} from "../lib/walloon-publications.mjs";
 import {rows,headers} from "../research/legislation/walloon-publications-sample.mjs";
 const evidence={observedOn:"2026-12-10",publisherProcessingDate:"2026-12-09"};
@@ -31,6 +32,27 @@ assert.equal(unrelatedInvalid.records.length,1);
 const url=normalizeWalloonPublications([{...a,pub_lien:"https://example.invalid",pub_audiovideo:"123"}],evidence);
 assert.equal(url.records[0].documentUrl,null);
 assert.equal(url.records[0].unresolvedMediaReferenceCount,1);
+// Observed blank title: preserve identifiable metadata and leave the title absent.
+const blank=normalizeWalloonPublications([{...a,pub_titre:"   "}],evidence);
+assert.equal(blank.records[0].title,null);
+assert.equal(blank.records[0].metadataQuality,"title_missing");
+assert.equal(blank.coverage.rejectedRows,0);
+const roi=normalizeWalloonPublications([
+  {...a,pub_type:"ROI",pub_typecomplet:"Règlement d'ordre intérieur"},
+  {...a,pub_id:"999999",pub_type:"ROI",pub_typecomplet:"Proposition de modification du Règlement d'ordre intérieur"},
+  {...a,pub_id:"999998",pub_type:"ROI",pub_typecomplet:"unknown label"}
+],evidence);
+assert.deepEqual(roi.records.map(r=>r.kind),["rules_of_procedure_document","unclassified_publication","rules_of_procedure_amendment_proposal"]);
+const indexed=buildPublicationIndex(result.records);
+assert.equal(indexed.search({query:result.records[0].id}).results[0].id,result.records[0].id);
+assert.equal(indexed.search({query:"budget général"}).results[0].nativeId,"53663");
+assert.equal(indexed.search({query:"budget zyxnonexistent"}).total,0);
+assert.equal(indexed.search({kind:"agenda",from:"2026-12-11"}).results[0].nativeId,"53584");
+assert.equal(indexed.search({query:"ODJC 69 (2026-2027)",jurisdiction:"be-flanders"}).total,0);
+assert.equal(indexed.search({query:"!!!"}).total,0);
+assert.throws(()=>indexed.search({}));
+assert.throws(()=>buildPublicationIndex([result.records[0],result.records[0]]));
+assert.equal(buildPublicationIndex(blank.records).search({query:blank.records[0].reference}).total,1);
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
 const csv=[headers.join(";"),...rows.map(r=>headers.map(h=>quote(r[h])).join(";"))].join("\r\n");
 const parsed=parseWalloonPublicationExport(csv,evidence);
@@ -43,6 +65,8 @@ const bytes=Buffer.from(csv);
 const audited=auditExport(bytes,{...evidence,countBefore:rows.length,countAfter:rows.length});
 assert.equal(audited.integrity,"count_corroborated");
 assert.equal(audited.reviewRequired,true);
+assert.equal(audited.retrieval.idFailures,0);
+assert.equal(audited.retrieval.referenceFailures,0);
 assert.equal(auditExport(bytes,{...evidence,inputScope:"publisher_export"}).coverage.inputScope,"publisher_export");
 assert.equal(audited.rawSha256,createHash("sha256").update(bytes).digest("hex"));
 assert.equal(auditExport(bytes,{...evidence,countBefore:rows.length,countAfter:rows.length+1}).integrity,"coverage_unverified");
