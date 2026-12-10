@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {auditExport} from "./audit-walloon-publications.mjs";
 import {normalizeWalloonPublications,parseWalloonPublicationExport} from "../lib/walloon-publications.mjs";
 import {rows,headers} from "../research/legislation/walloon-publications-sample.mjs";
 const evidence={observedOn:"2026-12-10",publisherProcessingDate:"2026-12-09"};
@@ -21,7 +23,10 @@ assert.deepEqual(typed.records.map(r=>r.kind),["draft_or_proposal","adopted_text
 assert.ok(typed.records.every(r=>r.legalForce==="not_established"));
 const malformed=normalizeWalloonPublications([{...a,pub_datum:"2026-02-30"},a],evidence);
 assert.equal(malformed.rejected.length,1);
-assert.equal(malformed.records.length,1);
+assert.equal(malformed.records.length,0);
+assert.equal(malformed.conflicts[0].reason,"invalid_row_for_same_publication");
+const unrelatedInvalid=normalizeWalloonPublications([{...a,pub_id:"999999",pub_datum:"2026-02-30"},a],evidence);
+assert.equal(unrelatedInvalid.records.length,1);
 const url=normalizeWalloonPublications([{...a,pub_lien:"https://example.invalid",pub_audiovideo:"123"}],evidence);
 assert.equal(url.records[0].documentUrl,null);
 assert.equal(url.records[0].unresolvedMediaReferenceCount,1);
@@ -32,4 +37,13 @@ assert.deepEqual(parsed.records,result.records);
 assert.equal(parsed.coverage.inputScope,"local_export");
 assert.throws(()=>parseWalloonPublicationExport(csv+'\r\n"unterminated',evidence));
 assert.throws(()=>parseWalloonPublicationExport("pub_id;pub_titre\n1;Title",evidence));
+// Test the exact offline audit path with the observed sample; counts here are synthetic.
+const bytes=Buffer.from(csv);
+const audited=auditExport(bytes,{...evidence,countBefore:rows.length,countAfter:rows.length});
+assert.equal(audited.integrity,"count_corroborated");
+assert.equal(audited.reviewRequired,true);
+assert.equal(audited.rawSha256,createHash("sha256").update(bytes).digest("hex"));
+assert.equal(auditExport(bytes,{...evidence,countBefore:rows.length,countAfter:rows.length+1}).integrity,"coverage_unverified");
+assert.equal(auditExport(bytes,evidence).coverage.countCorroboration,"unverified_or_changed");
+assert.throws(()=>auditExport(Buffer.from([0xff]),evidence));
 console.log("Walloon publication adapter: live-sample replay, grain, temporal and integrity checks passed");
