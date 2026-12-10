@@ -5,6 +5,10 @@ import hashlib
 import json
 import re
 import sys
+import subprocess
+import tempfile
+from pathlib import Path
+from urllib.error import HTTPError
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
@@ -25,6 +29,13 @@ CONTROLS = [
     ("1", "QB281", "A-808/1-2023/2024"),
 ]
 REF = re.compile(r"(?<![\w-])([AB])\s*[-–]\s*([1-9][0-9]{0,5})\s*/\s*([1-9][0-9]{0,3})\s*[-–]\s*(20[0-9]{2}|[0-9]{2})\s*[/–-]\s*(20[0-9]{2}|[0-9]{2})(?![\w/])")
+DOCUMENT_CONTROLS = [
+    ("https://weblex.brussels/data/crb/doc/2024-25/152061/images.pdf", "A-129/1-2024/2025", "A-129/1-2024/2025"),
+    ("https://weblex.brussels/data/crb/doc/2024-25/152154/images.pdf", "A-129/2-2024/2025", "A-129/1-2024/2025"),
+    ("https://weblex.brussels/data/crb/doc/2024-25/152372/images.pdf", "A-138/4-2024/2025", "A-138/1-2024/2025"),
+]
+MAX_PDF_BYTES = 8 * 1024 * 1024
+MAX_EXTRACT_BYTES = 256 * 1024
 PDF = re.compile(r"/data/(crb|arccc)/doc/(20[0-9]{2})-([0-9]{2})/([0-9]{1,12})/images\.pdf", re.I)
 
 
@@ -175,7 +186,8 @@ def probe(base, code, expected, lang):
                 **evidence}
     except Exception as exc:
         # No HTML, exception URLs, personal names or raw payloads are logged.
-        return {**result, "state": "source_unverified", "error_type": type(exc).__name__}
+        return {**result, "state": "source_unverified", "error_type": type(exc).__name__,
+                **({"http_status": exc.code} if isinstance(exc, HTTPError) else {})}
 
 
 def summarize(rows):
@@ -197,10 +209,107 @@ def summarize(rows):
             "source_identity_promotable": False}
 
 
+
+def cover_evidence(text, expected_document, expected_dossier):
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    header_refs = references(" ".join(lines[:10]))
+    # Only references following an explicit publisher dossier label on the same
+    # physical line are considered. No fuzzy title or number-only linkage.
+    label = re.compile(r"Fiche\s+(?:du\s+dossier|van\s+het\s+dossier)\s*:", re.I)
+    dossier_refs = set()
+    for line in lines:
+        matches = list(label.finditer(line))
+        for i, match in enumerate(matches):
+            end = matches[i + 1].start() if i + 1 < len(matches) else len(line)
+            dossier_refs.update(references(line[match.end():end]))
+    header_match = header_refs == [expected_document]
+    dossier_match = sorted(dossier_refs) == [expected_dossier]
+    return {"cover_document_reference_observed": header_match,
+            "cover_dossier_reference_observed": dossier_match,
+            "header_reference_count": len(header_refs),
+            "dossier_reference_count": len(dossier_refs),
+            "cover_reference_pair_observed": header_match and dossier_match,
+            "legal_force": "not_assessed"}
+
+
+def annotation_candidates(text, base):
+    """First-page URL annotations are candidate links, not proven label targets."""
+    found = set()
+    for raw_url in re.findall(r"https?://[^\s]+", text):
+        p = urlsplit(raw_url)
+        if p.netloc not in ("www.parlement.brussels", "parlement.brussels") or p.path.rstrip("/") != DETAIL.rstrip("/"):
+            continue
+        q = parse_qs(p.query, keep_blank_values=True)
+        codes = q.get("moncode", [])
+        if (q.get("base") == [base] and len(codes) == 1
+                and re.fullmatch(r"[A-Z]{2}[0-9]{1,8}", codes[0])):
+            found.add(codes[0])
+    return {"same_scope_dossier_annotation_count": len(found),
+            "unique_dossier_annotation_code": next(iter(found)) if len(found) == 1 else None}
+
+
+class SameDocumentRedirect(HTTPRedirectHandler):
+    def __init__(self, identity):
+        self.identity = identity
+
+    def redirect_request(self, req, fp, status, msg, headers, newurl):
+        if urlsplit(newurl).scheme != "https" or document_link(newurl, req.full_url) != self.identity:
+            raise ValueError("unexpected document redirect")
+        return super().redirect_request(req, fp, status, msg, headers, newurl)
+
+
+def probe_document(url, expected_document, expected_dossier):
+    result = {"url": url, "expected_document": expected_document, "expected_dossier": expected_dossier,
+              "observed_at": datetime.now(timezone.utc).isoformat()}
+    try:
+        identity = document_link(url, url)
+        if identity is None or urlsplit(url).scheme != "https":
+            raise ValueError("unknown source document path")
+        opener = build_opener(SameDocumentRedirect(identity))
+        req = Request(url, headers={"Accept": "application/pdf", "User-Agent": "BelgiumDataDesk-source-audit/1.0"})
+        with opener.open(req, timeout=20) as response:
+            if (response.status != 200 or urlsplit(response.geturl()).scheme != "https"
+                    or document_link(response.geturl(), url) != identity
+                    or response.headers.get_content_type() not in ("application/pdf", "application/octet-stream")):
+                raise ValueError("unexpected source document response")
+            raw = response.read(MAX_PDF_BYTES + 1)
+        if len(raw) > MAX_PDF_BYTES or not raw.startswith(b"%PDF-"):
+            raise ValueError("unexpected PDF bytes")
+        with tempfile.TemporaryDirectory() as work:
+            pdf = Path(work) / "document.pdf"
+            cover = Path(work) / "cover.txt"
+            annotations = Path(work) / "annotations.txt"
+            pdf.write_bytes(raw)
+            subprocess.run(["pdftotext", "-f", "1", "-l", "1", "-layout", str(pdf), str(cover)],
+                           check=True, timeout=15, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            with annotations.open("wb") as out:
+                subprocess.run(["pdfinfo", "-f", "1", "-l", "1", "-url", str(pdf)],
+                               check=True, timeout=15, stdout=out, stderr=subprocess.DEVNULL)
+            if cover.stat().st_size > MAX_EXTRACT_BYTES or annotations.stat().st_size > MAX_EXTRACT_BYTES:
+                raise ValueError("first-page extraction exceeds budget")
+            evidence = cover_evidence(cover.read_text(encoding="utf-8"), expected_document, expected_dossier)
+            base = "1" if identity[0] == "crb" else "2"
+            links = annotation_candidates(annotations.read_text(encoding="utf-8"), base)
+        return {**result, "state": "cover_reference_pair_observed" if evidence["cover_reference_pair_observed"] else "cover_reference_unconfirmed",
+                "document_identity": list(identity), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
+                **evidence, **links}
+    except Exception as exc:
+        return {**result, "state": "source_unverified", "error_type": type(exc).__name__,
+                **({"http_status": exc.code} if isinstance(exc, HTTPError) else {})}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--live", action="store_true", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--live", action="store_true")
+    mode.add_argument("--documents", action="store_true")
     args = parser.parse_args()
+    if args.documents:
+        documents = [probe_document(*control) for control in DOCUMENT_CONTROLS]
+        observed = sum(row.get("cover_reference_pair_observed") is True for row in documents)
+        print(json.dumps({"documents": documents, "observed": observed, "attempts": len(documents),
+                          "dossier_identity_promotable": False}, ensure_ascii=False, indent=2))
+        return 0 if observed == len(documents) else 1
     rows = [probe(base, code, expected, lang) for base, code, expected in CONTROLS for lang in ("fr", "nl")]
     summary = summarize(rows)
     print(json.dumps({"results": rows, "summary": summary}, ensure_ascii=False, indent=2))
