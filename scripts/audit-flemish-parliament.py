@@ -200,21 +200,78 @@ def summary(record):
             "vote_entry_count": record.get("stemming_entry_count"),
             "document_present": "document" in record, "legal_force": record["legal_force"]}
 
+MAX_LINKED_TARGETS = 12
+
+def reconcile_relations(records, fetch_target, limit=MAX_LINKED_TARGETS):
+    """One-hop check of native identity and supplied reference fields; never recurse."""
+    if type(limit) is not int or not 0 <= limit <= MAX_LINKED_TARGETS:
+        raise ValueError("Invalid relation audit limit")
+    targets = {record["source_native_id"]: record for record in records
+               if record["source_kind"] == "pi"}
+    linked = sorted({rel["target_native_id"] for record in records
+                     for rel in record.get("relations", [])
+                     if not rel["self_reference"] and rel["target_native_id"] not in targets})
+    failures = {}
+    fetched = []
+    for target in linked[:limit]:
+        try:
+            obj, evidence = fetch_target("pi", target)
+            targets[target] = normalize(obj, "pi", target, evidence)
+            fetched.append({"target_native_id": target, "source": evidence,
+                            "reference": targets[target]["reference"],
+                            "source_type": targets[target]["source_type"]})
+        except (OSError, ValueError, KeyError, RecursionError) as err:
+            failures[target] = type(err).__name__
+    checks = []
+    for record in records:
+        for rel in record.get("relations", []):
+            target = rel["target_native_id"]
+            check = {"source_id": record["id"], "target_id": rel["target_id"],
+                     "source_path": rel["source_path"], "source_role": rel["source_role"]}
+            if rel["self_reference"]:
+                check["state"] = "self_membership_not_edge"
+            elif target in failures:
+                check.update(state="target_unverified", error_type=failures[target])
+            elif target not in targets:
+                check["state"] = "not_checked_budget"
+            else:
+                observed = targets[target]["reference"]
+                supplied = rel["reference"]
+                compared = [k for k, v in supplied.items()
+                            if v not in (None, "") and observed.get(k) not in (None, "")]
+                disagreements = [k for k in compared if supplied[k] != observed[k]]
+                check.update(state=("reference_conflict" if disagreements else
+                                    "reference_confirmed" if len(compared) == 3 else
+                                    "identity_confirmed_partial_reference"),
+                             compared_fields=compared, disagreements=disagreements)
+                if disagreements:
+                    check.update(embedded_reference=supplied, target_reference=observed)
+            checks.append(check)
+    return {"distinct_external_targets": len(linked), "target_fetches": len(linked[:limit]),
+            "target_failures": len(failures), "unfetched_budget": max(0, len(linked)-limit),
+            "fetched_targets": fetched, "checks": checks,
+            "coverage": "one_hop_sample_only", "legal_force": "not_established"}
+
 def audit():
     failed = 0
+    records = []
     for kind, native_id in SAMPLES:
         try:
             obj, evidence = load(kind, native_id)
             record = normalize(obj, kind, native_id, evidence)
+            records.append(record)
             report = summary(record)
             if not report["reference_matches_page"]:
                 failed += 1
             print(json.dumps({"evidence": evidence, "normalized": report},
                              ensure_ascii=False, sort_keys=True))
-        except (OSError, ValueError, RecursionError) as err:
+        except (OSError, ValueError, KeyError, RecursionError) as err:
             failed += 1
             print(json.dumps({"requested_kind": kind, "requested_id": native_id,
                               "error_type": type(err).__name__}))
+    relation_report = reconcile_relations(records, load)
+    failed += relation_report["target_failures"]
+    print(json.dumps({"relation_audit": relation_report}, ensure_ascii=False, sort_keys=True))
     print(json.dumps({"sample_count": len(SAMPLES), "failures": failed,
                       "coverage": "purposeful_sample_only", "publisher": "Vlaams Parlement",
                       "declared_reuse_terms": LICENSE}))
@@ -259,6 +316,21 @@ def self_test():
             pass
         else:
             raise AssertionError("Invalid publisher record accepted")
+    # Repeated target evidence must not create repeated upstream requests.
+    pi["basis-initiatief"].update(nummer="592", volgnr="1", zittingsjaar="1993-1994")
+    calls = []
+    def fetch(kind, target):
+        calls.append((kind, target))
+        return {"id": target, "nummer": "592", "volgnr": "2",
+                "zittingsjaar": "1993-1994", "objecttype": {"naam": "Ontwerp"}}, {}
+    result = reconcile_relations([normalize(pi, "pi", 123, {})], fetch)
+    assert calls == [("pi", 122)]
+    assert [c["state"] for c in result["checks"]] == [
+        "reference_conflict", "self_membership_not_edge", "identity_confirmed_partial_reference"]
+    assert result["checks"][0]["disagreements"] == ["sequence"]
+    limited = reconcile_relations([normalize(pi, "pi", 123, {})], fetch, 0)
+    assert limited["unfetched_budget"] == 1 and len(calls) == 1
+    assert limited["checks"][0]["state"] == "not_checked_budget"
     print("Flemish source audit offline checks passed")
 
 if __name__ == "__main__":
