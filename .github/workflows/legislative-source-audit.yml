@@ -8,6 +8,8 @@ on:
       - 'scripts/audit-legislative-sources.py'
       - 'scripts/audit-codex-adapter.mjs'
       - 'lib/codex-versions.mjs'
+      - 'lib/codex-retrieval.mjs'
+      - 'scripts/audit-codex-retrieval.mjs'
       - 'lib/legislation.mjs'
       - 'scripts/audit-chamber-outcomes.py'
       - '.github/workflows/legislative-source-audit.yml'
@@ -38,6 +40,16 @@ jobs:
           node-version: 22
       - name: Inspect bounded official XML and article-version JSON
         run: python3 scripts/audit-legislative-sources.py
+  codex-selected-retrieval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Verify selected historical text and list consistency
+        run: node scripts/audit-codex-retrieval.mjs
   federal-outcome-sample:
     runs-on: ubuntu-latest
     timeout-minutes: 3
