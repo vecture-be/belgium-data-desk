@@ -66,6 +66,11 @@ function runTests() {
   check(exact.text===detail.Tekst&&exact.textRepresentation==="publisher_Tekst_exact"&&exact.source.notOfficialGazette,"raw publisher representation retained");
   rejects(()=>attachCodexVersionDetail(codex.versions[3],{...detail,Id:1537794},evidence),"detail identity mismatch");
   rejects(()=>attachCodexVersionDetail(codex.versions[3],{...detail,EindDatum:"2027-01-01"},evidence),"detail date mismatch");
+  rejects(()=>selectCodexVersion({...codex,nativeArticleId:1249379},"2026-12-10"),"list identity must agree with native article");
+  rejects(()=>selectCodexVersion({...codex,versions:[{...codex.versions[3],articleId:"be:flemish-codex:article:1249379"}]},"2026-12-10"),"foreign version must not resolve under list identity");
+  const altered={...codex.versions[3],start:{kind:"date",day:"2020-01-01"}};
+  rejects(()=>attachCodexVersionDetail(altered,detail,evidence),"derived date must agree with source fields");
+  rejects(()=>selectCodexVersion({...codex,versions:[{...codex.versions[3],id:"forged"}]},"2026-12-10"),"version identity must agree with native ID");
   return n;
 }
 console.log(`Legislation: ${runTests()} assertions passed`);
