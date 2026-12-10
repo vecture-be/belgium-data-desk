@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildFederatedLegislativeSearch } from "../lib/legislative-federated-search.mjs";
-import { auditFederatedEdition } from "./check-federated-legislative-edition.mjs";
+import { auditFederatedEdition, benchmarkFederatedEdition } from "./check-federated-legislative-edition.mjs";
 import { normalizeWalloonPublications } from "../lib/walloon-publications.mjs";
 import { rows } from "../research/legislation/walloon-publications-sample.mjs";
 import { dossier as editorial } from "../research/legislation/company-car-proposal.mjs";
@@ -79,6 +79,41 @@ assert.notEqual(ask(engine,"be:chamber:dossier:56:1580").groups[0].results[0].re
 const editionGate=auditFederatedEdition({status:"observed",sha256:"a".repeat(64),dossier:sample},walloon);
 assert.equal(editionGate.walloonPublicationCount,walloon.records.length);
 assert.equal(editionGate.checks.length,8);
+const benchmark=editionGate.benchmark;
+assert.equal(benchmark.status,"measured",JSON.stringify(benchmark.failures));
+assert.equal(benchmark.results.length,26);
+assert.equal(benchmark.boundaryCounts.outsideSample,2);
+assert.equal(benchmark.boundaryCounts.unsupported,2);
+assert.equal(benchmark.boundaryCounts.unavailable,0);
+assert.equal(benchmark.metricsBySourceLanguageKind["chamber:de:identity"].knownTargetRecallAt[1],1);
+assert.equal(benchmark.metricsBySourceLanguageKind["walloon:de:boundary"].knownTargetRecallAt[50],null);
+assert.ok(benchmark.results.filter(r=>r.score!==null).every(r=>r.score[1]<=r.score[5]&&r.score[5]<=r.score[10]&&r.score[10]<=r.score[50]));
+assert.ok(Number.isFinite(benchmark.buildMs));
+assert.equal(benchmark.editionEvidence.reviewState,"not_established_by_retrieval_benchmark");
+const unavailable=benchmarkFederatedEdition(buildFederatedLegislativeSearch({chamber:[sample],editorial:[editorial]}),{walloonScope:"sample"});
+assert.equal(unavailable.status,"incomplete");
+assert.ok(unavailable.boundaryCounts.unavailable>0);
+assert.ok(unavailable.results.filter(r=>r.status==="unavailable").every(r=>r.score===null));
+// Synthetic collision only tests evaluator semantics; never pass it as actual
+// full-export evidence or substitute it for the two reviewed ambiguity cases.
+const collisionRows=[{...rows[0],pub_id:"1",pub_type:"DOC",pub_typecomplet:"Document",pub_reference:"DOC 0 (test)"},
+  {...rows[0],pub_id:"2",pub_type:"DOC",pub_typecomplet:"Document",pub_reference:"DOC 0 (test)"}];
+const collision=normalizeWalloonPublications(collisionRows,{observedOn:"2026-12-10"});
+const collisionControl={id:"synthetic-collision",source:"walloon",language:"de",query:"DOC 0 (test)",kind:"ambiguity",
+  expect:"searched",mode:"exact_reference",targets:["be:walloon-parliament:publication:1","be:walloon-parliament:publication:2"],observedMultiplicity:2};
+const collisionBench=benchmarkFederatedEdition(buildFederatedLegislativeSearch({walloon:collision}),{walloonScope:"sample",controls:[collisionControl]});
+assert.equal(collisionBench.status,"measured");
+assert.deepEqual(collisionBench.results[0].score,{1:.5,5:1,10:1,50:1});
+assert.equal(collisionBench.results[0].multiplicityChanged,false);
+const detached=structuredClone(walloon), detachedEngine=buildFederatedLegislativeSearch({walloon:detached});
+detached.records[0].title="mutated";detached.source.observedOn="2000-01-01";detached.coverage.publicationCount=0;
+const detachedHit=get(ask(detachedEngine,walloon.records[0].id,"de"),"walloon");
+assert.equal(detachedHit.results[0].record.title,walloon.records[0].title);
+assert.equal(detachedHit.editionSource.observedOn,"2026-12-10");
+assert.equal(detachedHit.coverage.publicationCount,walloon.records.length);
+assert.equal(get(ask(engine,"tierwohl","de"),"walloon").languageCoverage.topicMode,"not_supported");
+assert.equal(get(ask(engine,"company car tax deductibility","en"),"chamber").languageCoverage.topicMode,"reviewed_labels_only");
+assert.equal(get(ask(engine,"algemene uitgavenbegroting","nl"),"walloon").languageCoverage.comprehensiveTranslation,false);
 assert.throws(()=>auditFederatedEdition({status:"unavailable"},walloon),/Federated edition gate/);
 console.log("Federated retrieval: identity, language, editorial provenance, scope, coverage, caps, isolation and edition gate passed");
 
