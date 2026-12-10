@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { replayCodexAdapter } from "./audit-codex-adapter.mjs";
 import { normalizeCodexVersionList, selectCodexVersion, attachCodexVersionDetail } from "../lib/codex-versions.mjs";
 import { selectArticleVersion, selectArticleVersionMetadata, compareArticleVersions, searchDossiers } from "../lib/legislation.mjs";
 import { dossier } from "../research/legislation/company-car-proposal.mjs";
@@ -66,6 +68,26 @@ function runTests() {
   check(exact.text===detail.Tekst&&exact.textRepresentation==="publisher_Tekst_exact"&&exact.source.notOfficialGazette,"raw publisher representation retained");
   rejects(()=>attachCodexVersionDetail(codex.versions[3],{...detail,Id:1537794},evidence),"detail identity mismatch");
   rejects(()=>attachCodexVersionDetail(codex.versions[3],{...detail,EindDatum:"2027-01-01"},evidence),"detail date mismatch");
+  // Actual list boundaries, synthetic text. Replay must never compare across
+  // incomplete coverage or a competing version on either boundary day.
+  const entries=codexRows.map(row=>{
+    const payload={...row,Tekst:"Synthetic version "+row.Id};
+    return {payload,evidence,textSha256:createHash("sha256").update(payload.Tekst).digest("hex")};
+  });
+  const replay=(rows,total,details=entries)=>replayCodexAdapter({article:1327027,
+    envelope:{TotaalAantal:total,ResultatenLijst:rows},listEvidence:evidence,
+    details,queries:["2026-09-08"]});
+  const complete=replay(codexRows,4);
+  check(complete.allReportedDetailsAttached&&complete.comparisons.length===3&&
+    complete.selections[0].detailObserved,"complete live replay chronology");
+  const partialReplay=replay(codexRows,5);
+  check(!partialReplay.listCountMatched&&partialReplay.comparisons.length===0&&
+    partialReplay.selections[0].status==="indeterminate_coverage","partial list must not imply adjacent changes");
+  const missingDetail=replay(codexRows,4,entries.slice(0,3));
+  check(!missingDetail.allReportedDetailsAttached&&missingDetail.comparisons.length===2&&
+    missingDetail.selections[0].detailObserved===false,"missing detail differs from missing selection");
+  const competing={...codexRows[3],Id:999,StartDatumConditie:"DateToBeDeterminedByMinister"};
+  check(replay([...codexRows,competing],5).comparisons.length===0,"conditional competing version prevents definite transition");
   return n;
 }
 console.log(`Legislation: ${runTests()} assertions passed`);
