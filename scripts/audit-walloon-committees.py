@@ -16,6 +16,7 @@ BASE = "https://www.odwb.be"
 DATASET = BASE + "/api/explore/v2.1/catalog/datasets/pw_commissions"
 RECORDS = DATASET + "/records?limit=1"
 EXPORT = BASE + "/explore/dataset/pw_commissions/download/?format=csv"
+PRIMARY = "https://www.parlement-wallonie.be/opendata/commissions_od.php?f=json"
 FIELDS = ("com_id", "com_nom", "com_nom_leg", "com_type")
 MAX_BYTES = 1024 * 1024
 MAX_ROWS = 10000
@@ -43,7 +44,7 @@ def page_url(offset):
     return DATASET + "/records?limit=100&order_by=com_id&offset=" + str(offset)
 
 def fetch(url):
-    if url not in (DATASET, RECORDS, EXPORT) and url not in {
+    if url not in (DATASET, RECORDS, EXPORT, PRIMARY) and url not in {
         page_url(offset) for offset in range(0, MAX_API_ROWS, API_PAGE_SIZE)
     }:
         raise ValueError("unreviewed source")
@@ -139,6 +140,9 @@ def api_rows(raw, expected_count, offset):
     rows = obj.get("results")
     if not isinstance(rows, list) or len(rows) != min(API_PAGE_SIZE, expected_count - offset):
         raise ValueError("publisher API page length mismatch")
+    return normalize_json_rows(rows)
+
+def normalize_json_rows(rows):
     normalized = []
     for row in rows:
         if not isinstance(row, dict) or not set(FIELDS).issubset(row):
@@ -157,6 +161,17 @@ def api_rows(raw, expected_count, offset):
         normalized.append(dict(id=SOURCE + ":" + ident, nativeId=ident,
                                name=values[0], legislatureLabel=values[1], sourceType=values[2]))
     return normalized
+
+def primary_rows(raw):
+    obj = json.loads(raw)
+    count = obj.get("commissions_infos", {}).get("nb_com")
+    if not isinstance(count, str) or not re.fullmatch(r"[0-9]{1,6}", count):
+        raise ValueError("unreviewed primary count schema")
+    count = int(count)
+    rows = obj.get("commissions")
+    if not 0 < count <= MAX_API_ROWS or not isinstance(rows, list) or len(rows) != count:
+        raise ValueError("primary count does not corroborate list")
+    return normalize_json_rows(rows)
 
 def compare_api(records, pages):
     csv_by_id = {r["nativeId"]: r for r in records}
@@ -188,7 +203,7 @@ def audit_api(expected_count):
         pages.extend(api_rows(fetch(page_url(offset)), expected_count, offset))
     return pages
 
-def report(raw, before, after, metadata_before, metadata_after, pages=None):
+def report(raw, before, after, metadata_before, metadata_after, pages=None, primary=None):
     records, accounting = normalize(raw)
     names = collections.Counter(textkey(r["name"]) for r in records if r["name"])
     same_scope_names = collections.Counter((textkey(r["name"]), r["legislatureLabel"])
@@ -202,6 +217,7 @@ def report(raw, before, after, metadata_before, metadata_after, pages=None):
         for meta in (metadata_before, metadata_after)
     )
     api_evidence = compare_api(records, pages) if pages is not None else {"status": "not_checked"}
+    primary_evidence = compare_api(records, primary) if primary is not None else {"status": "not_checked"}
     scope_groups = collections.defaultdict(list)
     for r in records:
         if r["name"]:
@@ -221,6 +237,7 @@ def report(raw, before, after, metadata_before, metadata_after, pages=None):
         "bytes": len(raw), **accounting, "countBefore": before, "countAfter": after,
         "countMatches": matched, "metadataDeclarationsMatch": stable,
         "metadataDeclarationsComplete": metadata_complete, "apiEvidence": api_evidence,
+        "primaryEvidence": {"source": PRIMARY, **primary_evidence},
         "declarationsBefore": metadata_before, "declarationsAfter": metadata_after,
         "missingName": sum(r["name"] is None for r in records),
         "missingLegislature": sum(r["legislatureLabel"] is None for r in records),
@@ -231,7 +248,7 @@ def report(raw, before, after, metadata_before, metadata_after, pages=None):
         "ambiguousNameWithinScopeGroups": sum(n > 1 for n in same_scope_names.values()),
         "sameScopeAmbiguityExamples": ambiguity_examples,
         "nativeIdReplayFailures": failed_ids,
-        "integrity": "count_corroborated" if clean and matched and stable and metadata_complete and not failed_ids and api_evidence["status"] in ("matched", "not_checked") else "review_required",
+        "integrity": "count_corroborated" if clean and matched and stable and metadata_complete and not failed_ids and api_evidence["status"] in ("matched", "not_checked") and primary_evidence["status"] in ("matched", "not_checked") else "review_required",
         "historicalCompleteness": "unverified", "activeMembership": "not established",
         "reuseClearance": "not established", "automaticPromotion": False,
     }
@@ -264,6 +281,17 @@ def self_test():
         {"com_id": 81, "com_nom": "Commission du Règlement et de Comptabilité", "com_nom_leg": "1980-1981", "com_type": "Commission"},
     ]}), 3, 0)
     assert report(raw, 3, 3, meta, meta, api)["apiEvidence"]["status"] == "matched"
+    primary = primary_rows(canonical({"commissions_infos": {"nb_com": "1"}, "commissions": [
+        {"com_id":"2","com_nom":"Colloque","com_nom_leg":None,"com_type":"Colloque"}
+    ]}))
+    assert compare_api([records[0]], primary)["status"] == "matched"
+    assert report(raw, 3, 3, meta, meta, api, primary)["integrity"] == "review_required"
+    try:
+        primary_rows(canonical({"commissions_infos":{"nb_com":"2"},"commissions":[]}))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("incorrect primary count accepted")
     assert report(raw, 3, 3, meta, meta, api[:-1] + [api[0]])["integrity"] == "review_required"
     assert compare_api(records, api[:-1] + [dict(api[-1], name="different")])["mismatchedFieldsIds"] == 1
     try:
@@ -294,9 +322,10 @@ def main():
     before = source_count(fetch(RECORDS))
     raw = fetch(EXPORT)
     pages = audit_api(before)
+    primary = primary_rows(fetch(PRIMARY))
     after = source_count(fetch(RECORDS))
     ma = declarations(fetch(DATASET))
-    result = report(raw, before, after, mb, ma, pages)
+    result = report(raw, before, after, mb, ma, pages, primary)
     print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
     return 0 if result["integrity"] == "count_corroborated" else 1
 
