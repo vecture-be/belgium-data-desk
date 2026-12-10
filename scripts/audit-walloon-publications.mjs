@@ -33,7 +33,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
   const countsMatch=countBefore!==null&&countBefore===countAfter&&countBefore===coverage.inputRows;
   const metadataComparison=comparePublisherMetadata(publisherMetadata,publisherMetadataAfter);
   const kinds=new Map(), conflictFields=new Map(), sourceTypes=new Map(), unclassifiedLabels=new Map(), rejectedFields=new Map();
-  let futureDates=0,mediaVariants=0,unresolvedMedia=0,missingDocumentUrls=0,missingTitles=0;
+  let futureDates=0,mediaVariants=0,unresolvedMedia=0,missingDocumentUrls=0,missingTitles=0,nonIdentifyingReferences=0;
   let earliest=null,latest=null;
   for(const r of records){
     increment(kinds,r.kind);increment(sourceTypes,r.sourceType);
@@ -45,6 +45,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     unresolvedMedia+=r.unresolvedMediaReferenceCount;
     if(!r.documentUrl)missingDocumentUrls++;
     if(!r.title)missingTitles++;
+    if(r.referenceQuality==="non_identifying")nonIdentifyingReferences++;
   }
   for(const c of conflicts){
     for(const field of Object.keys(c.fields))increment(conflictFields,field);
@@ -105,7 +106,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     coverage:{...coverage, countBefore,countAfter, countCorroboration:countsMatch?"matched":"unverified_or_changed"},
     quality:{kinds:sorted(kinds),sourceTypes:sorted(sourceTypes),conflictFields:sorted(conflictFields),rejectedFields:sorted(rejectedFields),
       unclassifiedTypeLabels:[...unclassifiedLabels].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,count])=>{const [sourceType,sourceTypeLabel]=JSON.parse(key);return {sourceType,sourceTypeLabel,count};}),futureDates,
-      multiRowPublications:mediaVariants,unresolvedMediaReferences:unresolvedMedia,missingDocumentUrls,missingTitles,earliestSourceDate:earliest,latestSourceDate:latest},
+      multiRowPublications:mediaVariants,unresolvedMediaReferences:unresolvedMedia,missingDocumentUrls,missingTitles,nonIdentifyingReferences,earliestSourceDate:earliest,latestSourceDate:latest},
     // No implicit promotion, even when counts agree: rights, scope and
     // reconciliation of conflicts still require review.
     reviewRequired:true,
