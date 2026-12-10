@@ -1,0 +1,43 @@
+# Legislative intelligence integration checkpoint — 2026-12-10
+
+Parent [#399](https://github.com/vecture-be/belgium-data-desk/pull/399), branch `legislation/evidence-foundation`. Research only. No public MCP declarations, registry, catalogue, production imports or deployment changed. Owner approval remains required for a public release. Keep the existing 24-tool lock frozen.
+
+## Verified baseline before this increment
+
+Combined commit [4c25165](https://github.com/vecture-be/belgium-data-desk/commit/4c25165a96fb63690998daa5db63dd289c6b883d) passed [CI 48656870144](https://github.com/vecture-be/belgium-data-desk/actions/runs/48656870144), [source audit 48656869903](https://github.com/vecture-be/belgium-data-desk/actions/runs/48656869903), [federated retrieval 48656869849](https://github.com/vecture-be/belgium-data-desk/actions/runs/48656869849) and [committee audit 48656869979](https://github.com/vecture-be/belgium-data-desk/actions/runs/48656869979). Integrated #439 (retrieval), #426 (committee), #407 (events), #402 (observed changes), #406 (Codex invariants) and #408 (private retention). The shared npm test command adds the federated, change and retention regressions; the default full event audit is preserved. Private publication retention intentionally excludes independent event editions.
+
+This increment integrates three disjoint, source-tested research additions: #430 EU CELLAR exact work/publication evidence (offline and live 48654373260); #427 PFWB commission directory replay (48654384587); #436 PFWB committee detail/event corroboration (48654652191, subsequent head documentation-only, full CI 48654885361). GitHub reported non-mergeable after base movement; all ten changed paths were verified absent at the current base, so the exact source blobs and three parent histories are included without replacing shared files. The directory and detail/event probes have distinct scopes. Their combined-head checks still require observation.
+
+## Canonical architecture
+
+1. Bounded source capture by verified publisher adapters. Immutable private source editions, native identifiers and observation evidence. Transport/count agreement is not reuse clearance, coverage or legal effect.
+2. Source-specific normalization preserving original language, identity and separate date roles; reject/quarantine conflicts. No synthetic cross-source identity.
+3. Independent metadata indexes plus `lib/legislative-federated-search.mjs`: source-local ranking, exact identity routing, explicit availability, coverage and language state; no global total. Optional reviewed editorial labels are distinct from original titles.
+4. Evidence-backed relation index (future #442), exact linked-document/event IDs; procedural, publication and effective-law status are separate. Codex selected-version retrieval preserves exact text and refuses incomplete/ambiguous evidence.
+5. Reviewed edition activation/refresh (future #440) and internal API; public MCP integration only after rights, evidence, coverage and existing-client contract approval (#443).
+
+### Executable end-to-end gate
+
+`npm test` exercises the existing tool contract and offline legislative regressions. The shared legislative-source-audit workflow now pipes a bounded actual Chamber report (the existing XML adapter) into the existing full Walloon export audit. The same normalized full Walloon records feed federation, not a second corpus or downloader. The audit checks matched count/declaration bracket, no quarantine, native identity and metadata retrieval, NL/FR/EN reviewed phrase equivalence, negative document/topic controls and unsupported German topic status; does not emit full source rows. It replaces the dedicated sample-only federated workflow; its standalone sample tests remain in npm test. Federal/Codex source audit remains an independent job. The new combined-head full-corpus gate is pending actual CI observation; prior sample-only replay is not proof of this gate. No reviewed edition promotion or production search.
+
+## Parallel workstream ownership
+
+New issues: [#440](https://github.com/vecture-be/belgium-data-desk/issues/440) edition manifest/refresh/atomic activation; [#441](https://github.com/vecture-be/belgium-data-desk/issues/441) edition-aware multilingual retrieval benchmark; [#442](https://github.com/vecture-be/belgium-data-desk/issues/442) canonical relationship index; [#443](https://github.com/vecture-be/belgium-data-desk/issues/443) public release/client compatibility. Claim one issue, branch from current foundation, keep exclusive files, and provide exact-head CI plus source results. Coordinator owns shared package, workflows, source-audit wiring, this checkpoint and public boundary. Do not start overlapping adapters.
+
+Remaining institutional consolidation:
+- Flemish Parliament #424/#425 (claim #410): one canonical initiative adapter; preserve written-question, one-hop, lifecycle, Gazette and meeting controls. No duplicate transport workflows. Official API controls observed, HTML access denied; do not bypass.
+- PDG #432/#434 (claims #423/#418): one native portal article identity, preserve different committee views and literal incomplete references; distinguish missing session from invalid source labels and unknown chronology. Reuse licence not established.
+- Senate #429/#437 have identical parser/test paths; #428 register is a different scope. Claims #416/#419/#420: permitted machine access or rights-cleared original replay first. Actual 403, no workaround. Do not merge competing parser implementations on offline CI alone.
+- Gazette #431/#433 (claims #414/#412): canonical publication evidence pipeline, retain conflicting dates and exact source reference, distinguish browser review from automated retrieval and official PDF. Live transport unresolved; no legal-force inference.
+- Brussels #435 (claim #422): HTML references verified, PDF retrieval failed. No full dossier identity or rights proof.
+- PFWB #427/#436 (claims #415/#411): directory pagination and explicit event-to-committee links are complementary; active/inactive filter semantics unreliable, reuse unresolved. Keep separate probes until unified reviewed snapshot.
+- EU #430 (claim #421): three exact source controls, not general search; verify corrigenda, consolidations and relations before extending.
+- Walloon #426/#407 (claim #417): explicit committee relations and event edition scope; coordinate with #442, never fuzzy name joins.
+
+## Release blockers
+
+Reviewed source rights and attribution/update semantics; private retention of actual editions and approved activation/rollback; broader official collection coverage and stable refresh; source-specific relation and legal-date corroboration; full multilingual relevance and resource benchmarks; public client compatibility and owner approval. Do not merge #399 to main or deploy based on research CI alone. Treat 403/failed transport as blocked, not absence. No source raw artifacts, third-party access workarounds, or speculative public functionality.
+
+## Verification rule
+
+Check the exact latest foundation head, run/job conclusions and source output before asserting stability. A green offline workflow can intentionally skip blocked live access; do not confuse it with verified ingestion. Append exact-head results here after observing them; leave pending if unavailable.

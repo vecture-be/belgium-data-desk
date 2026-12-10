@@ -6,6 +6,7 @@ import { parseWalloonPublicationExport, SOURCE } from "../lib/walloon-publicatio
 import { buildPublicationIndex } from "../lib/legislative-publication-index.mjs";
 import { searchWalloonPublicationMetadata } from "../lib/walloon-metadata-search.mjs";
 import { auditWalloonEventCollections } from "../lib/walloon-event-links.mjs";
+import { auditFederatedEdition } from "./check-federated-legislative-edition.mjs";
 import { parseDelimitedText } from "../public/tabular-records-v1.mjs";
 
 const maxBytes=20*1024*1024;
@@ -56,7 +57,7 @@ function multilingualProbes(index) {
 
 // Transport integrity and row-count corroboration are not historical coverage.
 // Counts must come from the same unfiltered collection, before and after export.
-export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export",publisherMetadata=null,publisherMetadataAfter=null,eventCollections=[]}={}) {
+export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export",publisherMetadata=null,publisherMetadataAfter=null,eventCollections=[],chamberReport=null}={}) {
   if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>maxBytes)throw new RangeError("Export exceeds byte budget or is empty");
   for(const count of [countBefore,countAfter])if(count!==null&&(!Number.isSafeInteger(count)||count<0))throw new TypeError("Invalid source count");
   const csv=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
@@ -64,6 +65,8 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
   const {coverage,records,conflicts,rejected}=normalized;
   const countsMatch=countBefore!==null&&countBefore===countAfter&&countBefore===coverage.inputRows;
   const metadataComparison=comparePublisherMetadata(publisherMetadata,publisherMetadataAfter);
+  if(chamberReport!==null&&(!countsMatch||metadataComparison.status!=="matched_declarations"||coverage.rejectedRows||coverage.conflictingPublications))
+    throw Error("Federated source replay requires count and declaration corroboration without quarantine");
   const kinds=new Map(), conflictFields=new Map(), sourceTypes=new Map(), unclassifiedLabels=new Map(), rejectedFields=new Map();
   let futureDates=0,mediaVariants=0,unresolvedMedia=0,missingDocumentUrls=0,missingTitles=0,nonIdentifyingReferences=0;
   let earliest=null,latest=null;
@@ -120,6 +123,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
       scopedReferencesReplayed,scopedReferenceFailures,scopedReplayTruncated,
       ...referenceDiagnostics,searchExamples,multilingualSearch:multilingualProbes(index)},
     eventRelationshipAudit:auditWalloonEventCollections(eventCollections,records),
+    ...(chamberReport===null?{}:{federatedRetrievalAudit:auditFederatedEdition(chamberReport,normalized)}),
     source:normalized.source, rawSha256:hash(bytes), bytes:bytes.length,
     normalizedRecordsSha256:hash(JSON.stringify(records)),
     // DateEvidence depends on observation date, not just publisher content.
@@ -207,7 +211,18 @@ async function main(){
   const args=process.argv.slice(2);
   const local=args.length===2&&args[0]==="--file";
   const retain=args.length===4&&args[0]==="--retain-dir"&&args[2]==="--revision"&&/^[a-f0-9]{40}$/.test(args[3]);
-  if(args.length&&!local&&!retain)throw Error("Usage: node scripts/audit-walloon-publications.mjs [--file local.csv | --retain-dir private-directory --revision git-sha]");
+  const federated=args.length===1&&args[0]==="--federated-chamber";
+  if(args.length&&!local&&!retain&&!federated)throw Error("Usage: node scripts/audit-walloon-publications.mjs [--file local.csv | --retain-dir private-directory --revision git-sha | --federated-chamber]");
+  let chamberReport=null;
+  if(federated){
+    const chunks=[];let size=0;
+    for await(const chunk of process.stdin){
+      size+=chunk.length;if(size>2*1024*1024)throw Error("Chamber report exceeds byte budget");
+      chunks.push(chunk);
+    }
+    chamberReport=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks,size)));
+    if(chamberReport?.status!=="observed")throw Error("Chamber source unavailable for federated audit");
+  }
   if(retain&&process.env.GITHUB_ACTIONS==="true")throw Error("Private retention is disabled in GitHub Actions");
   let retentionDirectory=null;
   if(retain){
@@ -243,7 +258,7 @@ async function main(){
   const eventCollections=local||retain?[]:await Promise.all(["pw_agenda","pw_publications"].map(readEventCollection));
   const completedAt=new Date().toISOString();
   const evidence={observedOn,countBefore,countAfter,publisherMetadata,publisherMetadataAfter,publisherProcessingDate,inputScope:local?"local_export":"publisher_export"};
-  const report=auditExport(bytes,{...evidence,eventCollections});
+  const report=auditExport(bytes,{...evidence,eventCollections,chamberReport});
   if(retain){
     const {retainWalloonEdition}=await import("./legislative-edition-store.mjs");
     const retained=await retainWalloonEdition(retentionDirectory,bytes,{startedAt,completedAt,evidence,normalizerRevision:args[3]});

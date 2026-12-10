@@ -6,6 +6,11 @@ on:
       - 'lib/walloon-event-links.mjs'
       - 'lib/legislative-publication-index.mjs'
       - 'lib/walloon-metadata-search.mjs'
+      - 'lib/legislative-federated-search.mjs'
+      - 'scripts/check-federated-legislative-edition.mjs'
+      - 'scripts/test-legislative-federated-search.mjs'
+      - 'scripts/legislative-edition-store.mjs'
+      - 'lib/legislative-publication-changes.mjs'
       - 'scripts/audit-walloon-publications.mjs'
       - 'scripts/audit-legislative-sources.py'
       - 'lib/chamber-dossier-search.mjs'
@@ -31,8 +36,11 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Audit unfiltered publisher export (no deployment or raw-data artifact)
-        run: node scripts/audit-walloon-publications.mjs
+      - name: Audit full Walloon export with bounded real Chamber federated replay
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 -c 'import json,runpy; m=runpy.run_path("scripts/audit-legislative-sources.py"); print(json.dumps(m["probe_chamber"]()))' | node scripts/audit-walloon-publications.mjs --federated-chamber
   federal-and-codex:
     runs-on: ubuntu-latest
     timeout-minutes: 5

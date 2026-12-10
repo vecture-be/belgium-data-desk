@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildFederatedLegislativeSearch } from "../lib/legislative-federated-search.mjs";
+import { auditFederatedEdition } from "./check-federated-legislative-edition.mjs";
 import { normalizeWalloonPublications } from "../lib/walloon-publications.mjs";
 import { rows } from "../research/legislation/walloon-publications-sample.mjs";
 import { dossier as editorial } from "../research/legislation/company-car-proposal.mjs";
@@ -75,7 +76,11 @@ assert.deepEqual([capped.total,capped.lowerBound,capped.truncated,capped.results
 const mutable=ask(engine,"be:chamber:dossier:56:1580");
 mutable.groups[0].results[0].record.labels.nl="altered";
 assert.notEqual(ask(engine,"be:chamber:dossier:56:1580").groups[0].results[0].record.labels.nl,"altered");
-console.log("Federated retrieval: identity, language, editorial provenance, scope, coverage, caps and isolation passed");
+const editionGate=auditFederatedEdition({status:"observed",sha256:"a".repeat(64),dossier:sample},walloon);
+assert.equal(editionGate.walloonPublicationCount,walloon.records.length);
+assert.equal(editionGate.checks.length,8);
+assert.throws(()=>auditFederatedEdition({status:"unavailable"},walloon),/Federated edition gate/);
+console.log("Federated retrieval: identity, language, editorial provenance, scope, coverage, caps, isolation and edition gate passed");
 
 if(process.argv.includes("--live-chamber")){
   const report=JSON.parse(readFileSync(0,"utf8"));

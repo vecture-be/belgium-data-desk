@@ -1,5 +1,7 @@
 # Legislative intelligence — current handover
 
+**Integration checkpoint:** see [integration-baseline.md](integration-baseline.md) for the current consolidated architecture, exact verification state, source work ownership and release blockers. Earlier round notes below remain historical evidence.
+
 ## Re-entry and release boundary
 
 Before work, inspect main, active PRs/issues, latest branch head and actual CI/source-audit logs. Continue open legislative PR #399 (legislation/evidence-foundation) unless merged/superseded; never overwrite concurrent changes. Main at round 4 start: b0ed190eeca62b751340c9e1a3c4f1ba0c50cb85. Production catalogue_overview returned 23,057 records. Public MCP endpoint https://data.vecture.be/mcp, server 0.9.8, frozen 24-tool declaration SHA-256 babb133aeb81cb124db93ef2cf06ce3c4d68aec7bdbdca756a53162c4f41d747. AGENTS.md governs release. No production imports, declarations, auth, registry or deployment changed. Raw live tools/list fingerprint and Claude client tests still pending; #196 records marketplace description staleness.
