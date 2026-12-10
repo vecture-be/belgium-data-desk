@@ -60,7 +60,7 @@ def normalize(row):
     require(isinstance(row, dict), "invalid_committee_row")
     native_id = identifier(row.get("id"))
     active = row.get("is_active")
-    require(active in ("Oui", "Non"), "unknown_active_label")
+    require(active in ("Oui", "non"), "unknown_active_label")
     kinds = row.get("type")
     require(isinstance(kinds, list) and 0 < len(kinds) <= 32, "invalid_type_list")
     types = {}
@@ -76,6 +76,7 @@ def normalize(row):
         "jurisdiction": "Belgian French Community",
         "name": label(row.get("name")),
         "publisherActiveLabel": active,
+        "publisherActive": active == "Oui",
         "types": [{"id": key, "name": types[key]} for key in sorted(types)],
         "sourceUrl": BASE + native_id + "?_format=json",
     }
@@ -202,11 +203,36 @@ def detail_evidence(fetch, record):
         fields["type"] = "matched" if types == record["types"] else "disagrees"
     except EvidenceError:
         fields["type"] = "unverified_shape" if "type" in payload else "absent"
+    identity_fields = [fields[key] for key in ("id", "name", "is_active")]
+    identity = ("disagreement" if "disagrees" in identity_fields
+                else "corroborated" if all(value == "matched" for value in identity_fields)
+                else "unverified")
     status = ("detail_disagreement" if "disagrees" in fields.values()
               else "matched" if all(value == "matched" for value in fields.values())
+              else "identity_matched_type_not_declared"
+              if identity == "corroborated" and fields["type"] == "absent"
               else "detail_schema_unverified")
+    # event_type is a separate publisher field; do not silently substitute it for type.
+    event_type = payload.get("event_type")
+    event_observation = {"shape": field_shape(payload, "event_type")}
+    if isinstance(event_type, list) and len(event_type) <= 32:
+        try:
+            event_types = normalize({"id": record["nativeId"], "name": record["name"],
+                                     "is_active": record["publisherActiveLabel"],
+                                     "type": event_type})["types"]
+            event_observation["ids"] = [item["id"] for item in event_types]
+            event_observation["sameIdLabelPairsAsListType"] = event_types == record["types"]
+        except EvidenceError:
+            event_observation["status"] = "unverified_shape"
+    elif isinstance(event_type, dict):
+        event_observation["fields"] = {key: field_shape(event_type, key) for key in ("id", "name")}
+        try:
+            event_observation["id"] = identifier(event_type.get("id"))
+        except EvidenceError:
+            event_observation["status"] = "unverified_shape"
     return {
         "status": status, "envelope": envelope, "fields": fields,
+        "identityStatus": identity, "eventTypeEvidence": event_observation,
         "fieldShapes": {key: field_shape(payload, key) for key in fields},
         "publisherActiveLabel": status_observation(payload),
         "topLevelKeys": sorted(key for key in payload
@@ -232,8 +258,20 @@ def inactive_probe(payload, active_ids):
         labels[observed] += 1
     require(not (set(active_ids) & ids), "active_inactive_identity_overlap")
     require("string:'Oui'" not in labels, "inactive_filter_returned_active_label")
+    known = labels.get("string:'non'", 0)
+    normalized = 0
+    for row in payload:
+        if row.get("is_active") == "non":
+            try:
+                normalize(row)
+                normalized += 1
+            except EvidenceError:
+                pass
     return {"records": len(ids), "publisherActiveLabels": dict(labels),
-            "coverage": "bounded_sample_only", "statusInterpretation": "unverified"}
+            "publisherInactiveLabelRecords": known, "normalizedRecords": normalized,
+            "coverage": "bounded_sample_only",
+            "statusInterpretation": "publisher_label_non_corroborated_by_filter"
+            if ids and known == len(ids) else "unverified"}
 
 
 def audit():
@@ -242,8 +280,7 @@ def audit():
         active = scan_active(client.fetch)
     except EvidenceError as exc:
         raise EvidenceError("active_replay:" + str(exc)) from exc
-    # Inactive field semantics were not observed in the initial browser sample.
-    # Preserve the shape and identity evidence separately, without coercing unknown labels.
+    # The live inactive sample uses lowercase non; preserve unknown labels separately.
     inactive = inactive_probe(client.fetch(isActive=0, limit=PAGE_SIZE, offset=0), active)
     controls = {}
     detailed = {}
@@ -305,7 +342,7 @@ class Tests(unittest.TestCase):
         with self.assertRaises(EvidenceError):
             normalize_list([sample(), sample()])
         with self.assertRaises(EvidenceError):
-            normalize_list([sample(active="Non")], "Oui")
+            normalize_list([sample(active="non")], "Oui")
         with self.assertRaises(EvidenceError):
             json.loads('{"id":"1","id":"2"}', object_pairs_hook=strict_object)
 
@@ -343,6 +380,10 @@ class Tests(unittest.TestCase):
         observed = inactive_probe(rows, {"1"})
         self.assertEqual(observed["publisherActiveLabels"], {"null": 1, "string:''": 1})
         self.assertEqual(observed["statusInterpretation"], "unverified")
+        confirmed = inactive_probe([sample("9", "non")], {"1"})
+        self.assertEqual(confirmed["normalizedRecords"], 1)
+        self.assertEqual(confirmed["statusInterpretation"], "publisher_label_non_corroborated_by_filter")
+        self.assertFalse(normalize(sample("9", "non"))["publisherActive"])
         with self.assertRaisesRegex(EvidenceError, "identity_overlap"):
             inactive_probe(rows, {"9"})
         with self.assertRaisesRegex(EvidenceError, "returned_active_label"):
@@ -357,6 +398,13 @@ class Tests(unittest.TestCase):
         self.assertEqual(partial["fields"]["id"], "matched")
         self.assertEqual(partial["fields"]["name"], "absent")
         self.assertNotIn("do not log", json.dumps(partial))
+        identity_only = sample()
+        identity_only["event_type"] = identity_only.pop("type")
+        result = detail_evidence(lambda **_: identity_only, rec)
+        self.assertEqual(result["status"], "identity_matched_type_not_declared")
+        self.assertEqual(result["identityStatus"], "corroborated")
+        self.assertTrue(result["eventTypeEvidence"]["sameIdLabelPairsAsListType"])
+        self.assertEqual(result["fields"]["type"], "absent")
         changed = detail_evidence(lambda **_: {"id": "9"}, rec)
         self.assertEqual(changed["status"], "detail_disagreement")
 
