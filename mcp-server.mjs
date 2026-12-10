@@ -3,6 +3,7 @@
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
 import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionalToolBlocked,mapEditionEvidence,normalizeEnvironmentalGeography,environmentalGeographyNote,geospatialAccess,namedMapEditionIntent} from "./public/environment-discovery-v1.mjs";
+import {createSpatialSample} from "./public/spatial-sample-v1.mjs";
 import {environmentalSourceEvidence} from "./public/environment-source-evidence-v1.mjs";
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
@@ -1251,9 +1252,10 @@ export async function previewDataset(reader,args,previewFile){
   // freshness evidence. The two have different rules for future values.
   const latest=new Map(),latestMonth=new Map(),latestYear=new Map(),validityColumns=new Map(),today=new Date().toISOString().slice(0,10);
   const freshnessDates=new Map(),extractionDates=new Map(),eventDates=new Map();
-  const seriesSemantics=datasetTemporalSemantics(d.id,x.url);let seriesState={};
+  const seriesSemantics=datasetTemporalSemantics(d.id,x.url);let seriesState={},spatialSample=createSpatialSample();
   const maxLabel=(map,h,v)=>{if(!map.has(h)||map.get(h)<v)map.set(h,v)};
   const onRow=(values,headers)=>{
+    spatialSample.observe(values,headers);
     // A date-only placeholder in a multi-column table is not an observation.
     // Keep a single-column calendar/list valid, as in the streamed profile.
     if(headers.length>1&&values.filter(v=>String(v??"").trim()).length<2)return;
@@ -1296,7 +1298,7 @@ export async function previewDataset(reader,args,previewFile){
       text=new TextDecoder(encoding).decode(bytes.subarray(skip));truncated=got.truncated;
       if(/^\s*</.test(text)||/html/i.test(got.contentType||""))return{...base,file:{format:file.f,url:file.u},error:"The publisher answered with a web page instead of a CSV file; check the landing page."};
       delimiter=detectDelimiter(text,{url:file.u,format:file.f});
-      latest.clear();latestMonth.clear();latestYear.clear();freshnessDates.clear();validityColumns.clear();extractionDates.clear();eventDates.clear();seriesState={};
+      latest.clear();latestMonth.clear();latestYear.clear();freshnessDates.clear();validityColumns.clear();extractionDates.clear();eventDates.clear();seriesState={};spatialSample=createSpatialSample();
       parsed=parseDelimitedText(text,{delimiter,sampleRows:rows,inferRows:1000,onRow,complete:!truncated});
     }
   }
@@ -1337,6 +1339,7 @@ export async function previewDataset(reader,args,previewFile){
     ...(eventDates.size?{event_date_evidence:{columns:[...eventDates.values()].slice(0,3),rows_read:parsed.rowCount,scope:limited?"limited_api_sample":truncated?"bounded_preview":"whole_file",note:"Commissioning dates of registered assets; not historical stock or refresh evidence."}}:{}),
     ...(extractionDates.size?{extraction_date_evidence:{columns:[...extractionDates.values()].slice(0,3),rows_read:parsed.rowCount,scope:limited?"limited_api_sample":truncated?"bounded_preview":"whole_file",note:"Extraction dates describe when records were exported, not the observation period or proof of a content change."}}:{}),
     ...(unitColumns.length?{unit_columns:unitColumns,units:"The file contains possible unit-of-measure columns ("+unitColumns.join(", ")+"). Check their values for each measure and row before comparing or aggregating; do not assume a uniform unit."}:numeric.length?{units:"No dedicated unit-of-measure column was recognized. Numeric columns ("+numeric.slice(0,6).join(", ")+(numeric.length>6?", ...":"")+") may have units in their column names, data values or publisher metadata; if none is stated, say the unit is not declared rather than guessing."}:{}),
+    ...(spatialSample.result({wholeFile:!truncated&&!limited,rowsRead:parsed.rowCount})?{spatial_sample:spatialSample.result({wholeFile:!truncated&&!limited,rowsRead:parsed.rowCount})}:{}),
     columns:cols.map((h,i)=>semanticColumn({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
     rows:sample(available),rows_read:parsed.rowCount,whole_file_read:!truncated&&!limited,
     ...(limited?{distribution_scope:"limited_api_sample",whole_response_read:!truncated,analysis:previewAnalysis({delimiter})}:{}),
