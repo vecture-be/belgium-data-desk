@@ -6,6 +6,9 @@ on:
       - 'lib/legislative-publication-index.mjs'
       - 'scripts/audit-walloon-publications.mjs'
       - 'scripts/audit-legislative-sources.py'
+      - 'scripts/audit-codex-adapter.mjs'
+      - 'lib/codex-versions.mjs'
+      - 'lib/legislation.mjs'
       - 'scripts/audit-chamber-outcomes.py'
       - '.github/workflows/legislative-source-audit.yml'
   workflow_dispatch:
@@ -30,6 +33,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
       - name: Inspect bounded official XML and article-version JSON
         run: python3 scripts/audit-legislative-sources.py
   federal-outcome-sample:
