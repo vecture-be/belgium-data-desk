@@ -5,6 +5,7 @@ import datetime as dt
 import hashlib
 import json
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 import unittest
@@ -27,25 +28,30 @@ PATTERNS = {
     "class": "?work a ?value .",
     "document_date": "?work cdm:work_date_document ?value .",
     "journal": "?work cdm:resource_legal_published_in_official-journal ?value .",
+    "linked_act_publication_date": "?work cdm:resource_legal_published_in_official-journal ?journal . ?journal cdm:official-journal-act_date_publication ?value .",
     "journal_date": "?work cdm:resource_legal_published_in_official-journal ?journal . ?journal cdm:work_date_document ?value .",
     "act_publication_date": "?work cdm:official-journal-act_date_publication ?value .",
     "language": "?expression cdm:expression_belongs_to_work ?work ; cdm:expression_uses_language ?value .",
 }
-DATE_FIELDS = {"document_date", "journal_date", "act_publication_date"}
+DATE_FIELDS = {"document_date", "journal_date", "act_publication_date", "linked_act_publication_date"}
 URI_FIELDS = {"identity", "class", "journal", "language"}
+
+
+class EvidenceError(ValueError):
+    """Controlled error message safe to log without response content."""
 
 
 def query(celex):
     if celex not in CONTROLS:
-        raise ValueError("unreviewed CELEX control")
+        raise EvidenceError("unreviewed CELEX control")
+    anchor = f"?work owl:sameAs <{ROOT}celex/{celex}> . "
     branches = " UNION ".join(
-        '{ ' + pattern + ' BIND("' + name + '" AS ?field) }'
+        '{ ' + anchor + pattern + ' BIND("' + name + '" AS ?field) }'
         for name, pattern in PATTERNS.items()
     )
     return (
         f"PREFIX cdm: <{CDM}>\nPREFIX owl: <http://www.w3.org/2002/07/owl#>\n"
         "SELECT DISTINCT ?work ?field ?value WHERE {\n"
-        f"?work owl:sameAs <{ROOT}celex/{celex}> .\n"
         f"{{ {branches} }}\n}} ORDER BY ?work ?field ?value LIMIT {LIMIT + 1}"
     )
 
@@ -53,51 +59,54 @@ def query(celex):
 def binding(row, name, types):
     term = row.get(name)
     if not isinstance(term, dict) or term.get("type") not in types:
-        raise ValueError("missing or unexpected RDF binding: " + name)
+        raise EvidenceError("missing or unexpected RDF binding: " + name)
     value = term.get("value")
     if not isinstance(value, str) or not value or len(value) > 2048:
-        raise ValueError("invalid RDF value: " + name)
+        raise EvidenceError("invalid RDF value: " + name)
     return term
 
 
 def date_value(term):
     value = term["value"]
     if term.get("datatype") != XSD + "date" or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value, re.ASCII):
-        raise ValueError("unsupported date representation")
-    return dt.date.fromisoformat(value).isoformat()
+        raise EvidenceError("unsupported date representation")
+    try:
+        return dt.date.fromisoformat(value).isoformat()
+    except ValueError:
+        raise EvidenceError("invalid calendar date") from None
 
 
 def normalize(celex, payload):
     if celex not in CONTROLS:
-        raise ValueError("unreviewed CELEX control")
+        raise EvidenceError("unreviewed CELEX control")
     if not isinstance(payload, dict) or set(payload.get("head", {}).get("vars", [])) != {"work", "field", "value"}:
-        raise ValueError("unexpected SPARQL result head")
+        raise EvidenceError("unexpected SPARQL result head")
     rows = payload.get("results", {}).get("bindings")
     if not isinstance(rows, list) or not rows or len(rows) > LIMIT:
-        raise ValueError("empty or truncated result")
+        raise EvidenceError("empty or truncated result")
     works = set()
     values = {name: set() for name in PATTERNS}
     for row in rows:
         work = binding(row, "work", {"uri"})["value"]
         if not re.fullmatch(re.escape(ROOT) + r"cellar/[0-9a-fA-F-]{36}", work):
-            raise ValueError("unexpected CELLAR work URI")
+            raise EvidenceError("unexpected CELLAR work URI")
         works.add(work)
         field = binding(row, "field", {"literal"})["value"]
         if field not in PATTERNS:
-            raise ValueError("unexpected evidence field")
+            raise EvidenceError("unexpected evidence field")
         types = {"uri"} if field in URI_FIELDS else {"literal", "typed-literal"} if field in DATE_FIELDS else {"uri", "literal", "typed-literal"}
         term = binding(row, "value", types)
         value = date_value(term) if field in DATE_FIELDS else term["value"]
         if field == "identity" and value != work:
-            raise ValueError("identity mismatch")
+            raise EvidenceError("identity mismatch")
         if field == "language" and not re.fullmatch(re.escape(ROOT) + r"authority/language/[A-Z]{3}", value):
-            raise ValueError("unexpected language authority")
+            raise EvidenceError("unexpected language authority")
         values[field].add(value)
     if len(works) != 1 or values["identity"] != works:
-        raise ValueError("missing or ambiguous work identity")
+        raise EvidenceError("missing or ambiguous work identity")
     work = next(iter(works))
     document_dates = sorted(values["document_date"])
-    publication_dates = sorted(values["journal_date"] | values["act_publication_date"])
+    publication_dates = sorted(values["journal_date"] | values["act_publication_date"] | values["linked_act_publication_date"])
     issues = []
     if len(document_dates) != 1:
         issues.append("missing_or_multiple_document_dates")
@@ -125,7 +134,7 @@ def check_control(record):
             or record["publication_date"] != expected_publication
             or not {"ENG", "FRA", "NLD"}.issubset(record["languages"])
             or not record["evidence"]["type"] and not record["evidence"]["class"]):
-        raise ValueError("reviewed control mismatch: " + record["celex"])
+        raise EvidenceError("reviewed control mismatch: " + record["celex"])
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -142,10 +151,10 @@ def fetch(celex):
     })
     with urllib.request.build_opener(NoRedirect()).open(request, timeout=25) as response:
         if response.status != 200 or response.headers.get_content_type() not in ("application/sparql-results+json", "application/json"):
-            raise ValueError("unexpected upstream response")
+            raise EvidenceError("unexpected upstream response")
         raw = response.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
-        raise ValueError("response exceeds bound")
+        raise EvidenceError("response exceeds bound")
     record = normalize(celex, json.loads(raw.decode("utf-8", errors="strict")))
     record["raw_sha256"] = hashlib.sha256(raw).hexdigest()
     record["observed_at"] = dt.datetime.now(dt.timezone.utc).isoformat()
@@ -211,6 +220,7 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             query("unknown")
         self.assertIn("LIMIT 513", query("32019L1024"))
+        self.assertEqual(query("32019L1024").count("owl:sameAs"), len(PATTERNS))
 
 
 def main():
@@ -228,7 +238,12 @@ def main():
                 print(json.dumps(record, sort_keys=True), flush=True)
                 check_control(record)
             except (ValueError, OSError, TypeError, AttributeError) as error:
-                print(json.dumps({"celex": celex, "error_type": type(error).__name__, "status": "audit_failed"}), flush=True)
+                diagnostic = {"celex": celex, "error_type": type(error).__name__, "status": "audit_failed"}
+                if isinstance(error, EvidenceError):
+                    diagnostic["reason"] = str(error)
+                elif isinstance(error, urllib.error.HTTPError):
+                    diagnostic["http_status"] = error.code
+                print(json.dumps(diagnostic), flush=True)
                 failed = True
         return int(failed)
     return 0
