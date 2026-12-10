@@ -19,12 +19,14 @@ assert.equal(searchChamberDossiers([sample],"déductibilité",{language:"nl"}).m
 assert.equal(searchChamberDossiers([{...sample,mainDocument:{...sample.mainDocument,number:"56K1580002"}}],"DOC 56 1580/002").match,"none");
 assert.throws(()=>searchChamberDossiers([{...sample,sourceDossierId:"123"}],"DOC 56 1580"));
 assert.throws(()=>searchChamberDossiers([sample,sample],"DOC 56 1580"));
+const ambiguous={...sample,fieldEvidence:{...sample.fieldEvidence,mainDocumentSequence:{state:"multiple",occurrences:2}}};
+assert.equal(searchChamberDossiers([ambiguous],"DOC 56 1580/001").match,"none");
 if(process.argv.includes("--self-test")){
-  console.log("Chamber search: eight focused offline assertions passed");
+  console.log("Chamber search: nine focused offline assertions passed");
 }else{
   const report=JSON.parse(readFileSync(0,"utf8"));
   if(report?.status!=="observed"||!report.dossier){
-    console.log(JSON.stringify({status:"source_unavailable",offlineAssertions:8}));
+    console.log(JSON.stringify({status:"source_unavailable",offlineAssertions:9}));
   }else{
     const cases=[
       ["56K1580","exact_dossier"],["DOC 56 1580","exact_dossier"],
@@ -38,6 +40,6 @@ if(process.argv.includes("--self-test")){
       if(expected!=="none")assert.equal(hit.results[0]?.id,"be:chamber:dossier:56:1580");
       return {query,match:hit.match,ids:hit.results.map(r=>r.id),languages:hit.results[0]?.matchedLanguages??null};
     });
-    console.log(JSON.stringify({status:"observed",offlineAssertions:8,sourceSha256:report.sha256,checks}));
+    console.log(JSON.stringify({status:"observed",offlineAssertions:9,sourceSha256:report.sha256,checks}));
   }
 }
