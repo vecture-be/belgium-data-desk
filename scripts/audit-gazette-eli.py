@@ -6,7 +6,7 @@ import re
 from datetime import date, datetime, timezone
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ORIGIN = "https://www.ejustice.just.fgov.be"
@@ -69,10 +69,14 @@ class Evidence(HTMLParser):
         self.metadata_keys = set()
         self.body_tokens = []
         self.token_chars = 0
-        self.structural_labels = set()
         self.document_links = set()
+        self.tail = ""
+        self.prefix = ""
+        self.hidden = 0
 
     def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style"}:
+            self.hidden += 1
         if tag == "head":
             self.head = True
             self.head_seen = True
@@ -99,13 +103,16 @@ class Evidence(HTMLParser):
                     self.fields.setdefault(key, set()).add(value.strip())
 
     def handle_data(self, data):
-        if not self.body_seen or self.token_chars >= 12000:
+        if not self.body_seen or self.hidden:
             return
         value = " ".join(data.split())
         if not value:
             return
-        self.token_chars += len(value)
-        self.body_tokens.append(value[:300])
+        self.prefix = (self.prefix + " " + value)[:3000]
+        self.tail = (self.tail + " " + value)[-3000:]
+        if self.token_chars < 12000:
+            self.token_chars += len(value)
+            self.body_tokens.append(value[:300])
 
     def diagnostics(self):
         # Shape discovery only. Do not treat generic labels or text as evidence.
@@ -127,6 +134,8 @@ class Evidence(HTMLParser):
         return {"body_label_patterns": results, "document_link_types": sorted(self.document_links)}
 
     def handle_endtag(self, tag):
+        if tag in {"script", "style"}:
+            self.hidden = max(0, self.hidden - 1)
         if tag == "head":
             self.head = False
 
@@ -219,6 +228,96 @@ def probe(url):
         return {"status": "unparseable_response"}
 
 
+# Official article HTML route independently observed for 56K1243.
+# It is not the authenticated image of the Gazette issue.
+NL_MONTHS = ("januari", "februari", "maart", "april", "mei", "juni",
+             "juli", "augustus", "september", "oktober", "november", "december")
+
+
+def article_url(numac, publication_date):
+    publication_date = day(publication_date)
+    if not publication_date.startswith("20") or not re.fullmatch(r"[0-9]{4}[0-9A-Z]{6}", numac):
+        raise ValueError("unreviewed article locator")
+    return ORIGIN + "/cgi/article_body.pl?" + urlencode({
+        "caller": "summary", "language": "nl", "numac": numac,
+        "pub_date": publication_date[2:]})
+
+
+def article_coordinate(url):
+    p = urlsplit(url)
+    if p.scheme != "https" or p.netloc != "www.ejustice.just.fgov.be" or p.path != "/cgi/article_body.pl" or p.fragment:
+        raise ValueError("unexpected article origin")
+    fields = parse_qs(p.query, strict_parsing=True)
+    if set(fields) != {"caller", "language", "numac", "pub_date"} or any(len(x) != 1 for x in fields.values()):
+        raise ValueError("unexpected article parameters")
+    numac, published = fields["numac"][0], "20" + fields["pub_date"][0]
+    canonical = article_url(numac, published)
+    if parse_qs(urlsplit(canonical).query) != fields:
+        raise ValueError("unexpected article values")
+    return {"numac_locator": numac, "publication_date_locator": published, "language": "nl"}
+
+
+def assess_article(requested_url, final_url, raw, expected_act_date, expected_dossier, charset="utf-8"):
+    locator = article_coordinate(requested_url)
+    actual = article_coordinate(final_url)
+    expected_act_date = day(expected_act_date)
+    if not re.fullmatch(r"K[0-9]{2}-[0-9]{4}", expected_dossier):
+        raise ValueError("invalid expected dossier")
+    p = Evidence()
+    p.feed(raw.decode(charset, errors="strict"))
+    p.close()
+    # Restrict act identity to the opening law heading and native Chamber
+    # reference to an explicitly marked parliamentary note near document end.
+    heading = re.compile(r"\b([0-9]{1,2}) (" + "|".join(NL_MONTHS) + r") ([0-9]{4})\s*\.\s*[-–]\s*Wet\b", re.I)
+    headings = list(heading.finditer(p.prefix[:800]))
+    act_dates = set()
+    for m in headings:
+        try:
+            act_dates.add(date(int(m[3]), NL_MONTHS.index(m[2].lower()) + 1, int(m[1])).isoformat())
+        except ValueError:
+            pass
+    notes = re.compile(r"\bNota\s*\(1\)\s*Kamer van volksvertegenwoordigers\s*\(\s*www\.dekamer\.be\s*\)\s*Stukken\s*:\s*(K[0-9]{2}-[0-9]{4})\b", re.I)
+    refs = {m.upper() for m in notes.findall(p.tail)}
+    problems = []
+    if locator != actual:
+        problems.append("article_locator_mismatch")
+    if len(headings) != 1 or act_dates != {expected_act_date}:
+        problems.append("act_heading_not_corroborated")
+    if refs != {expected_dossier}:
+        problems.append("chamber_note_not_corroborated")
+    if not p.head_seen or not p.body_seen:
+        problems.append("missing_html_structure")
+    if locator["publication_date_locator"] < expected_act_date:
+        problems.append("publication_locator_precedes_act")
+    return {"status": "publisher_note_and_heading_match" if not problems else "unverified",
+            "source": "gazette_html_not_authenticated_pdf",
+            "locator": locator, "observed_act_heading_dates": sorted(act_dates),
+            "observed_chamber_note_references": sorted(refs), "problems": problems,
+            "publication_date_evidence": "publisher_url_locator_only",
+            "legal_force": "not_assessed",
+            "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+
+
+def probe_article():
+    url = article_url("2026005724", "2026-07-29")
+    try:
+        req = Request(url, headers={"User-Agent": "BelgiumDataDesk-source-audit/1.0", "Accept": "text/html"})
+        with build_opener(NoRedirect()).open(req, timeout=15) as response:
+            if response.status != 200 or response.headers.get_content_type() != "text/html":
+                return {"status": "unverified_response", "http_status": response.status}
+            raw = response.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES:
+                return {"status": "oversized_response"}
+            return assess_article(url, response.geturl(), raw, "2026-07-15", "K56-1243",
+                                  response.headers.get_content_charset() or "utf-8")
+    except HTTPError as e:
+        return {"status": "http_error", "http_status": e.code}
+    except (URLError, TimeoutError, OSError):
+        return {"status": "transport_error"}
+    except (ValueError, LookupError):
+        return {"status": "unparseable_response"}
+
+
 def main():
     report = {"observed_at": datetime.now(timezone.utc).isoformat(), "controls": []}
     for label, act, numac, publication in CONTROLS:
@@ -232,9 +331,10 @@ def main():
                     row["external_expected_publication_date"] = publication
                 report["controls"].append(row)
     report["explicit_metadata_matches"] = sum(x["evidence"]["status"] == "explicit_metadata_match" for x in report["controls"])
+    report["gazette_article_control"] = probe_article()
     print(json.dumps(report, ensure_ascii=False, indent=2))
     # Transport success must not be interpreted as source verification.
-    return 0 if report["explicit_metadata_matches"] else 2
+    return 0 if report["gazette_article_control"]["status"] == "publisher_note_and_heading_match" else 2
 
 
 if __name__ == "__main__":
