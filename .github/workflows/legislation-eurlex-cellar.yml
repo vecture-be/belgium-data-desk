@@ -1,0 +1,26 @@
+name: Legislative EUR-Lex CELLAR evidence
+on:
+  push:
+    branches: [legislation/eur-lex-cellar-evidence]
+    paths:
+      - scripts/audit-eurlex-cellar.py
+      - .github/workflows/legislation-eurlex-cellar.yml
+  pull_request:
+    paths:
+      - scripts/audit-eurlex-cellar.py
+      - .github/workflows/legislation-eurlex-cellar.yml
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/audit-eurlex-cellar.py
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/audit-eurlex-cellar.py --live
