@@ -1,0 +1,16 @@
+name: Flemish Parliament source audit
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-flemish-parliament.py'
+      - '.github/workflows/legislative-flemish-parliament.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 scripts/audit-flemish-parliament.py
