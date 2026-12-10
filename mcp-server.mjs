@@ -2,7 +2,7 @@
 // Stateless Streamable-HTTP JSON-RPC. It answers only from pre-built static shards (public/mcp/**), never fetches a user-supplied URL,
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
-import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionBlocksTool,mapEditionEvidence} from "./public/environment-discovery-v1.mjs";
+import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionalToolBlocked,mapEditionEvidence,normalizeEnvironmentalGeography} from "./public/environment-discovery-v1.mjs";
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { datasetLifecycle, lifecycleSearchIntent, lifecycleRank, datasetTemporalSemantics, observeSeriesTime, seriesTimeEvidence, reviewedObservationCoverage, historicalSolarYear } from "./public/dataset-lifecycle-v1.mjs";
@@ -57,7 +57,7 @@ export function normalizeSearchIntent(q){
   // Translate only the explicit photovoltaic compounds; generic solar radiation,
   // solar thermal energy and generic advertising panels remain distinct.
   const pv=folded.replace(/\bsolar[ -]+panels?\b|\bpanneaux?\s+photovoltaiques?\b|\bfotovoltaische?\s+panelen?\b/g,"photovoltaic");
-  return reviewedSearchQuery(pv!==folded?pv:s);
+  return normalizeEnvironmentalGeography(reviewedSearchQuery(pv!==folded?pv:s),s);
 }
 // A search whose words ask for figures or conditions, not files, is pointed at the live tool that answers it. The words come from
 // each tool's `routing` in tools/; a query word may match only one tool (scripts/test-tools.mjs checks that).
@@ -708,7 +708,8 @@ export async function searchDatasets(reader,args){
   const pvQualifierConcepts=photovoltaicConcepts.length?tokens.map((t,i)=>/^(?:recycling|recyclage|waste|afval|dechets|subsidy|subsidies|subsidie|subsides|premie|premies|prime|primes|financing|financement|financiering|cost|costs|kosten|price|prices|prix|tariff|tariffs|tarif|tarifs|tarieven)$/.test(t)?i:-1).filter(i=>i>=0):[];
   const incomeQualifierConcepts=unsupportedIncomeMeasure?tokens.map((t,i)=>/^(?:median|mediane|mediaan|disposable|beschikbaar|beschikbare|disponible|gross|bruto|brut|salary|salaries|salaire|salaires|wage|wages|loon|lonen)$/.test(t)?i:-1).filter(i=>i>=0):[];
   const reviewedSubjects=tokens.map((t,i)=>reviewedConceptKey(t)?i:-1).filter(i=>i>=0);
-  const requiredSubjectConcepts=[...photovoltaicConcepts,...pvQualifierConcepts,...incomeQualifierConcepts,...reviewedSubjects];
+  const editionQualifiers=regionalIntent&&tokens.some(t=>["floodhazardconcept","floodriskconcept","roadnoiseexposure"].includes(t))?tokens.map((t,i)=>/^(?:19|20)\d{2}$/.test(t)?i:-1).filter(i=>i>=0):[];
+  const requiredSubjectConcepts=[...photovoltaicConcepts,...pvQualifierConcepts,...incomeQualifierConcepts,...reviewedSubjects,...editionQualifiers];
   const shards=new Map();
   const postingsOf=words=>Promise.all(words.map(w=>postings(reader,w,shards)));
   // Per concept: records containing the user's own word, and records that only contain a translation or related word.
@@ -843,7 +844,7 @@ export async function searchDatasets(reader,args){
   const latestPrices=!year&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="economy")&&/^(?:(?:latest|current|actuele|huidige|dernier|actuel) )?(?:inflation(?: rate)?|inflatie|cpi|gezondheidsindex|consumptieprijsindex|health index|smoothed health index|consumer price index|indice des prix a la consommation)(?:(?: (?:in|of|van|en|de))? (?:belgium|belgie|belgique))?$/.test(liveQuery);
   const genericProperty=!year&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="economy")&&/^(?:median (?:house|apartment|property) (?:sale )?prices?|(?:house|apartment) sale prices?|mediane (?:woningprijzen|verkoopprijzen)|prix de vente medians?)$/.test(liveQuery);
   const electricityLimit=electricityCapabilityLimit(q);
-  const capabilityBlocked=name=>regionBlocksTool(requestedRegion(q),name)|| (name==="real_estate_prices"?!genericProperty:name==="belgian_statistics"?(unsupportedIncomeMeasure||labourSubject&&!latestLabour||priceSubject&&!latestPrices):name==="electricity_grid"?!!electricityLimit:false);
+  const capabilityBlocked=name=>regionalToolBlocked(q,name)|| (name==="real_estate_prices"?!genericProperty:name==="belgian_statistics"?(unsupportedIncomeMeasure||labourSubject&&!latestLabour||priceSubject&&!latestPrices):name==="electricity_grid"?!!electricityLimit:false);
   const live=authority?.need==="localised municipal unemployment rates"||suppressRelated?null:ROUTING.find(([re,name])=>!capabilityBlocked(name)&&tokens.some(t=>re.test(t)));
   // A district-level sales lookup is not a request for modern municipal
   // median prices. Offer the reviewed transaction-count tool when the exact
@@ -1020,7 +1021,7 @@ function analysisFor(x,origin,id,dialect=null,card=null,structured=null,selected
   const files=x.files||[],downloads=files.filter(y=>!y.fm&&!y.fu&&(["download","declared_download"].includes(y.a)||(!y.a&&y.r)));
   // Do not call an access page or API documentation a whole-file download.
   const f=selected||chooseDistribution(x,card,downloads.filter(y=>y.r))||chooseDistribution(x,card,downloads.filter(y=>/csv|tsv/i.test(y.f||"")))||chooseDistribution(x,card,downloads);
-  if(!f)return files.length?{access_note:"No direct whole-file download has been identified. Open the publisher's access page or service, and follow its terms; an API or registration page is not the data file.",access_links:files.map(y=>({url:y.u,kind:y.a||"unknown",...(y.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:y.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(y.ac?{conditions:y.ac}:{})}))}:null;
+  if(!f)return files.length?{access_note:"No direct whole-file download has been identified. Open the publisher's access page or service, and follow its terms; an API or registration page is not the data file.",access_links:files.map(y=>({url:y.u,kind:y.a||"unknown",...(y.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:y.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(y.ac?{conditions:y.ac}:{})}))}:x.url?{access_note:"No direct distribution is indexed. Consult the publisher landing page for actual access, formats and reuse terms; this is not a verified data file or API.",access_links:[{url:x.url,kind:"landing_page"}]}:null;
   const host=u=>{try{return new URL(u).hostname}catch{return null}};
   const observedSize=card?.file?.url===f.u?card.file.total_bytes:null;
   // A bounded read may prove a lower bound above the cap even without a total.
@@ -1175,7 +1176,7 @@ export function comparePreviewCard(card,file,rowCount,truncated,latest,latestMon
   }
   }
   return differences.length?{status:"difference_detected",card_profiled_at:card.profiled_at,differences,
-    note:"The live preview disagrees with the cached card for this distribution. Treat cached statistics as historical; row-count and date-label differences do not establish a content fingerprint comparison."}:null;
+    note:"The live preview disagrees with the cached card for this distribution. Treat cached statistics as historical; this is row-count and date-label evidence, not a content fingerprint comparison."}:null;
 }
 
 /** First rows of a dataset's CSV/TSV file, read through the catalogue relay (only pre-indexed publisher URLs; never a caller-supplied URL). */
