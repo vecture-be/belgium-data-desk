@@ -82,5 +82,31 @@ class GazetteTests(unittest.TestCase):
         self.assertEqual(outcome["relationship"], "unverified")
 
 
+    def test_native_note_and_heading_from_gazette_article(self):
+        url = gazette.article_url("2026005724", "2026-07-29")
+        raw = b"<html><head><title>Belgisch Staatsblad</title></head><body><h2>15 JULI 2026. - Wet tot hervorming van de personenbelasting (1)</h2><p>Article body</p><p>Nota<br>(1) Kamer van volksvertegenwoordigers (www.dekamer.be)<br>Stukken: K56-1243</p></body></html>"
+        result = gazette.assess_article(url, url, raw, "2026-07-15", "K56-1243")
+        self.assertEqual(result["status"], "publisher_note_and_heading_match")
+        self.assertEqual(result["observed_chamber_note_references"], ["K56-1243"])
+        self.assertEqual(result["publication_date_evidence"], "publisher_url_locator_only")
+        self.assertEqual(result["legal_force"], "not_assessed")
+        self.assertNotIn("Article body", str(result))
+        for changed, flag in [(raw.replace(b"K56-1243", b"K56-1244"), "chamber_note_not_corroborated"),
+                              (raw.replace(b"15 JULI", b"16 JULI"), "act_heading_not_corroborated"),
+                              (raw.replace(b"Nota", b"Article"), "chamber_note_not_corroborated")]:
+            with self.subTest(flag=flag):
+                result = gazette.assess_article(url, url, changed, "2026-07-15", "K56-1243")
+                self.assertEqual(result["status"], "unverified")
+                self.assertIn(flag, result["problems"])
+
+    def test_article_locator_rejects_repeated_or_mismatched_values(self):
+        url = gazette.article_url("2026005724", "2026-07-29")
+        for bad in [url + "&numac=2026005725", url.replace("language=nl", "language=fr"),
+                    url.replace("26-07-29", "26-02-30"), url.replace("caller=summary", "caller=unknown")]:
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    gazette.article_coordinate(bad)
+
+
 if __name__ == "__main__":
     unittest.main()
