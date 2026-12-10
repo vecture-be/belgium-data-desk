@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {reconcileWalloonEvent} from "../lib/walloon-event-links.mjs";
 import {createHash} from "node:crypto";
 import {auditExport,comparePublisherMetadata} from "./audit-walloon-publications.mjs";
 import {buildPublicationIndex} from "../lib/legislative-publication-index.mjs";
@@ -146,3 +147,12 @@ assert.equal(changed.integrity,"edition_changed_during_export");
 assert.deepEqual(changed.metadataComparison.changedFields,["licenseUrl"]);
 assert.equal(changed.reviewRequired,true);
 console.log("Walloon publication adapter: live-sample replay, grain, temporal and integrity checks passed");
+
+// Live preview IDs and fields; nested list is deliberately synthetic because preview clipped it.
+const eventDoc=result.records.find(r=>r.nativeId==="53655");
+const eventRow={event_id:"32035",event_count_pub_event:"1",event_publications:JSON.stringify([{pub_id:"53655",pub_type:eventDoc.sourceType}]),publication_pub_id:"53655",publication_pub_type:eventDoc.sourceType,publication_pub_lien:eventDoc.documentUrl};
+const linked=reconcileWalloonEvent("32035",[eventRow],result.records,{reportedTotal:1});
+assert.deepEqual(linked.corroboratedLinks,[{eventId:"be:walloon-parliament:event:32035",publicationId:eventDoc.id,relation:"publisher_lists_document_for_event"}]);
+assert.equal(reconcileWalloonEvent("32035",[eventRow],result.records,{reportedTotal:2}).corroboratedLinks.length,0);
+assert.deepEqual(reconcileWalloonEvent("32035",[{...eventRow,publication_pub_lien:"different"}],result.records,{reportedTotal:1}).unresolved[0].issues,["detail_url_mismatch"]);
+assert.equal(reconcileWalloonEvent("32035",[eventRow,{...eventRow,event_publications:"[]"}],result.records,{reportedTotal:2}).corroboratedLinks.length,0);
