@@ -17,7 +17,7 @@ import { inferPublishers } from "./national-dcat.mjs";
 import { AUTHORITIES } from "../public/dataset-authority-v1.mjs";
 import { reviewedObservationCoverage } from "../public/dataset-lifecycle-v1.mjs";
 import { PV_CONCEPT_KEY, photovoltaicEvidence, reviewedConceptKeys } from "../public/dataset-synonyms-v1.mjs";
-import {regionalCatalogueEvidence,regionPostingKey} from "../public/environment-discovery-v1.mjs";
+import {regionalCatalogueEvidence,regionPostingKey,mapEditionEvidence} from "../public/environment-discovery-v1.mjs";
 import {civicSubjectKeys} from "../public/local-civic-discovery-v1.mjs";
 import {publisherDescriptionEvidence} from "../public/publisher-description-evidence-v1.mjs";
 import { distributionKind } from "./distribution-kind.mjs";
@@ -255,6 +255,8 @@ export function buildIndex(rawItems,{relay=null,observedCoverage={}}={}){
     // Exact publisher alias: do not infer VMM from a description mentioning it.
     if(isVmmPublisher(d.p))toks.add("vmm");
     for(const key of reviewedConceptKeys({title:d.t,description:details[i].d,publisher:d.p}))toks.add(key);
+    const mapEdition=mapEditionEvidence(d.t,d.y);
+    if(mapEdition)toks.add("~mapedition"+mapEdition.title_edition_year);
     for(const region of regionalCatalogueEvidence({geography:details[i].g,title:d.t,publisher:d.p}))toks.add(regionPostingKey(region));
     for(const key of civicSubjectKeys(d.t))toks.add(key);
     if([...toks].some(t=>photovoltaicEvidence(t,d.tp)))toks.add(PV_CONCEPT_KEY);
