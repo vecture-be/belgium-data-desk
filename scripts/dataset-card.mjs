@@ -10,7 +10,7 @@
 // docs/reference/dataset-cards.md.
 import { PROFILE_VERSION, FINGERPRINT_VERSION } from "../public/profile-evidence-v1.mjs";
 import { createHash } from "node:crypto";
-import { identifierKind, isExtractionDateColumn, calendarDay, semanticColumn } from "../public/column-semantics-v1.mjs";
+import { identifierKind, isExtractionDateColumn, isRefreshDateColumn, calendarDay, semanticColumn } from "../public/column-semantics-v1.mjs";
 import { createDelimitedAccumulator, detectDelimiter, isValidityDateColumn, isReportingYearColumn, temporalColumnRole } from "./tabular-profile.mjs";
 import { MERGERS_2025 } from "../public/nis-mergers-2025-v1.mjs";
 import { coordinateColumns, coordinateTally, describeRepairs, isCodeCandidate, isMissingCode } from "../public/data-repair-v1.mjs";
@@ -477,7 +477,7 @@ export function timeCoverage(profile,{eventOnly=false}={}){
     // Exact historical integer bounds are not evidence of every year label.
     if(profile.rows_exact&&c.type==="integer"&&isReportingYearColumn(c.name)&&Number.isInteger(c.min)&&Number.isInteger(c.max)&&c.min>=1800&&c.max<=2100&&c.min<=c.max)return {...c,from:String(c.min),to:String(c.max)};
     return c;
-  }).filter(c=>c.from&&c.to&&c.role!=="identifier"&&!isExtractionDateColumn(c.name)&&!NOT_PERIOD.test(c.name)&&!isValidityDateColumn(c.name)&&(eventOnly?temporalColumnRole(c.name)==="commissioning_event":temporalColumnRole(c.name)!=="commissioning_event")).sort((a,b)=>(periodRank(a.name)-periodRank(b.name))||(b.filled_pct-a.filled_pct)||String(a.from).localeCompare(String(b.from)));
+  }).filter(c=>c.from&&c.to&&c.role!=="identifier"&&!isExtractionDateColumn(c.name)&&!isRefreshDateColumn(c.name)&&!NOT_PERIOD.test(c.name)&&!isValidityDateColumn(c.name)&&(eventOnly?temporalColumnRole(c.name)==="commissioning_event":temporalColumnRole(c.name)!=="commissioning_event")).sort((a,b)=>(periodRank(a.name)-periodRank(b.name))||(b.filled_pct-a.filled_pct)||String(a.from).localeCompare(String(b.from)));
   return cols[0]?{from:cols[0].from,to:cols[0].to,column:cols[0].name}:null;
 }
 
@@ -512,6 +512,8 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   // time coverage: the period the data describes, so never a record-keeping timestamp, a birth date or a construction year;
   // reporting-period names first, then generic dates, best filled first
   const time=timeCoverage(profile),event=timeCoverage(profile,{eventOnly:true});
+  const refresh=cols.find(c=>c.from&&c.to&&isRefreshDateColumn(c.name));
+  const refreshTime=refresh?{column:refresh.name,from:refresh.from,to:refresh.to,role:"record_refresh_timestamp",whole_file:!!profile.rows_exact,note:"Inventory refresh labels, not observation dates or proof of a content change."}:null;
   // Preserve explicit start/end validity bounds as separate evidence, without
   // treating them as reporting coverage, freshness, or active events today.
   const validityBounds=cols.filter(c=>c.from&&c.to&&/^(?:hindrance|disruption|roadworks|workzone)(?:start|end)(?:date|time)?$/.test(String(c.name).toLowerCase().replace(/[^a-z0-9]/g,""))).slice(0,4).map(c=>({column:c.name,from:c.from,to:c.to,whole_file:!!profile.rows_exact}));
@@ -633,7 +635,7 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
     file:{profile_version:profile.profile_version,url:file.url||null,format:file.format||null,read:profile.rows_exact?"whole file":"first bytes",bytes_read:file.bytesRead??null,total_bytes:file.totalBytes??null,rows:profile.rows,rows_exact:profile.rows_exact,...(file.sha256?{sha256:file.sha256}:{}),...(file.headerCheck?{headers:file.headerCheck}:{})},
     ...(file.change?{last_change_seen:file.change}:{}),
     ...(profile.semantic_profile_version?{semantic_profile_version:profile.semantic_profile_version}:{}),
-    freshness:fresh,coverage:{time,keys,...(validityBounds.length?{event_validity_bounds:validityBounds}:{}),...(eventTime?{event_time:eventTime}:{}),...(timeRole?{time_role:timeRole}:{}),...(reportingIntervals.length?{reporting_intervals:reportingIntervals}:{}),...(monthlyLabels.length?{monthly_label_coverage:monthlyLabels}:{}),...(yearEvidence?{observed_years:yearEvidence}:{}),...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(cumulativeColumns.length?{potential_cumulative_columns:cumulativeColumns}:{}),...(availability.length?{observation_availability:availability}:{}),...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,
+    freshness:fresh,coverage:{time,keys,...(refreshTime?{refresh_time:refreshTime}:{}),...(validityBounds.length?{event_validity_bounds:validityBounds}:{}),...(eventTime?{event_time:eventTime}:{}),...(timeRole?{time_role:timeRole}:{}),...(reportingIntervals.length?{reporting_intervals:reportingIntervals}:{}),...(monthlyLabels.length?{monthly_label_coverage:monthlyLabels}:{}),...(yearEvidence?{observed_years:yearEvidence}:{}),...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(cumulativeColumns.length?{potential_cumulative_columns:cumulativeColumns}:{}),...(availability.length?{observation_availability:availability}:{}),...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,
     // how the desk reads values the publisher wrote wrongly (public/data-repair-v1.mjs); the file itself is never changed
     ...(repairs&&(notable||repairs.missing_codes)?{repairs:{...(notable?{coordinates:rc}:{}),...(repairs.missing_codes?{missing_codes:repairs.missing_codes}:{}),summary:repairFacts}}:{}),
     columns:cols.map(({key,...c})=>c).slice(0,40),facts,
