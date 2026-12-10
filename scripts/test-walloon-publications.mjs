@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {auditExport} from "./audit-walloon-publications.mjs";
+import {auditExport,publisherMetadataEvidence,corroboratePublisherMetadata} from "./audit-walloon-publications.mjs";
 import {buildPublicationIndex} from "../lib/legislative-publication-index.mjs";
 import {normalizeWalloonPublications,parseWalloonPublicationExport} from "../lib/walloon-publications.mjs";
 import {rows,headers} from "../research/legislation/walloon-publications-sample.mjs";
@@ -83,4 +83,22 @@ assert.notEqual(nextDay.normalizedRecordsSha256,audited.normalizedRecordsSha256)
 assert.equal(auditExport(bytes,{...evidence,countBefore:rows.length,countAfter:rows.length+1}).integrity,"coverage_unverified");
 assert.equal(auditExport(bytes,evidence).coverage.countCorroboration,"unverified_or_changed");
 assert.throws(()=>auditExport(Buffer.from([0xff]),evidence));
+// The same row count cannot prove an unchanged edition or rights declaration.
+const metadata=publisherMetadataEvidence({dataset_id:"pw_publicationsdetail",metas:{default:{
+  data_processed:"2026-12-10T11:32:26Z",license:"CC BY",license_url:"https://creativecommons.org/licenses/by/4.0/",
+  attributions:["Parlement de Wallonie"],modified_updates_on_data_change:true,modified_updates_on_metadata_change:false
+}}});
+assert.deepEqual(metadata.attributions,["Parlement de Wallonie"]);
+assert.equal(metadata.modifiedUpdatesOnMetadataChange,false);
+assert.equal(corroboratePublisherMetadata(metadata,{...metadata}).status,"matched_declared_metadata");
+assert.deepEqual(corroboratePublisherMetadata(metadata,{...metadata,license:"changed",dataProcessed:"2026-12-11T00:00:00Z"}),
+  {status:"changed_during_observation",changedFields:["dataProcessed","license"]});
+assert.equal(corroboratePublisherMetadata(metadata,null).status,"unverified");
+assert.equal(corroboratePublisherMetadata({...metadata,dataProcessed:null},{...metadata,dataProcessed:null}).status,"unverified");
+const changedEdition=auditExport(bytes,{...evidence,countBefore:rows.length,countAfter:rows.length,
+  publisherMetadata:metadata,publisherMetadataAfter:{...metadata,licenseUrl:null}});
+assert.equal(changedEdition.coverage.countCorroboration,"matched");
+assert.deepEqual(changedEdition.metadataCorroboration,{status:"changed_during_observation",changedFields:["licenseUrl"]});
+assert.equal(changedEdition.reviewRequired,true);
+assert.throws(()=>publisherMetadataEvidence({dataset_id:"other",metas:{default:{}}}));
 console.log("Walloon publication adapter: live-sample replay, grain, temporal and integrity checks passed");
