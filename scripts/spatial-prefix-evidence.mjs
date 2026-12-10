@@ -3,6 +3,47 @@
 const MAX=32768,MAX_NAMES=8;
 const short=s=>String(s??"").slice(0,120);
 const cleanName=s=>short(s).replace(/[\u0000-\u001f\u007f]/g,"");
+// Read only literal XML names, not expanded entities or arbitrary text.
+// Remove comments and CDATA before collecting complete declarations; if
+// either is truncated, discard the incomplete tail.
+const qname=/^[A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?$/;
+const literalName=s=>typeof s==="string"&&s.length<=120&&qname.test(s)?s:null;
+function xmlVisible(s){
+ return s.replace(/<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)/g,"");
+}
+function attribute(attrs,name){
+ const m=new RegExp("(?:^|\\s)"+name+"\\s*=\\s*(['\"])([^'\"<>]{1,120})\\1").exec(attrs);
+ return m?m[2]:null;
+}
+function featureNames(s){
+ const found=new Set();
+ for(const m of xmlVisible(s).matchAll(/<(?:[\w.-]+:)?FeatureType\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?FeatureType\s*>/g)){
+  const name=literalName(/<(?:[\w.-]+:)?Name\s*>\s*([^<>]{1,120})\s*<\/(?:[\w.-]+:)?Name\s*>/.exec(m[1])?.[1]?.trim());
+  if(name)found.add(name);
+  if(found.size>=MAX_NAMES)break;
+ }
+ return [...found];
+}
+function schemaElements(s){
+ const found=new Map();
+ for(const m of xmlVisible(s).matchAll(/<(?:[\w.-]+:)?element\b([^>]{0,2048})\/?>/g)){
+  const name=literalName(attribute(m[1],"name")),type=literalName(attribute(m[1],"type"));
+  if(!name)continue;
+  const key=name+":"+String(type||"");
+  if(!found.has(key))found.set(key,{name,...(type?{declared_type:type}:{})});
+  if(found.size>=MAX_NAMES)break;
+ }
+ return [...found.values()];
+}
+function observedSrsNames(s){
+ const found=new Set();
+ for(const m of xmlVisible(s).matchAll(/\bsrsName\s*=\s*(['"])([^'"<>]{1,120})\1/g)){
+  const v=m[2];
+  if(/^(?:EPSG:\d{1,8}|urn:ogc:def:crs:[\w.:-]+|https?:\/\/www\.opengis\.net\/def\/crs\/[\w./:-]+)$/i.test(v))found.add(v);
+  if(found.size>=MAX_NAMES)break;
+ }
+ return [...found];
+}
 export function spatialPrefixEvidence(input,{complete=false}={}){
  const b=Buffer.from(input.subarray(0,MAX));
  const prefix={bytes_inspected:b.length,scope:"bounded_prefix",complete_response:!!complete&&input.length<=MAX};
@@ -58,13 +99,14 @@ export function spatialPrefixEvidence(input,{complete=false}={}){
   const svc=/^WFS_/i.test(name)?"WFS":/^(?:WMS_|WMT_MS_)/i.test(name)?"WMS":/\bxmlns(?::\w+)?\s*=\s*["']https?:\/\/www\.opengis\.net\/wmts\//i.test(attrs)?"WMTS":/\bxmlns(?::\w+)?\s*=\s*["']https?:\/\/www\.opengis\.net\/wcs\//i.test(attrs)?"WCS":null;
   if(!svc)return null;
   const version=/\bversion\s*=\s*["']([0-9.]{1,12})["']/i.exec(attrs)?.[1];
-  return result("ogc_capabilities",{service:svc,...(version?{version}:{}),root_element:name,note:"Capabilities root observed; layer inventory, operations, schema and feature coverage are not validated."});
+  const names=svc==="WFS"?featureNames(s):[];
+  return result("ogc_capabilities",{service:svc,...(version?{version}:{}),root_element:name,...(names.length?{advertised_feature_type_names_seen:names}:{}),note:"Capabilities root and any listed feature-type names observed in prefix; complete layer inventory, operations, schema and feature coverage are not validated."});
  }
  if(name==="FeatureCollection"&&/\bxmlns(?::[\w.-]+)?\s*=\s*["']https?:\/\/www\.opengis\.net\/(?:gml|wfs)(?:\/[^"']*)?["']/i.test(attrs))
-  return result("gml_feature_collection",{root_element:name,note:"Feature collection root observed; feature count, CRS, schema and completeness not established."});
+  {const crs=observedSrsNames(s);return result("gml_feature_collection",{root_element:name,...(crs.length?{declared_srs_names_seen:crs}:{}),note:"Feature collection root and any literal srsName declarations observed; feature count, coordinate correctness, schema and completeness not established."});}
  if(name==="kml"&&/\bxmlns\s*=\s*["']https?:\/\/www\.opengis\.net\/kml\//i.test(attrs))
   return result("kml_document",{root_element:name,note:"KML root observed; geometry and coverage not inspected."});
  if(name==="schema"&&/\bxmlns(?::[\w.-]+)?\s*=\s*["']http:\/\/www\.w3\.org\/2001\/XMLSchema["']/i.test(attrs))
-  return result("xml_schema",{root_element:name,note:"Schema document, not observations."});
+  {const fields=schemaElements(s);return result("xml_schema",{root_element:name,...(fields.length?{element_declarations_seen:fields}:{}),note:"Literal named element declarations in prefix, not a resolved schema, complete field list or observations."});}
  return null;
 }
