@@ -21,7 +21,7 @@ def payload(rows):
 class AuditTests(unittest.TestCase):
     def setUp(self):
         self.active = [row(str(i)) for i in range(1, 10)]
-        self.inactive = [row(str(i), "Non") for i in range(10, 23)]
+        self.inactive = [row(str(i), "non") for i in range(10, 23)]
 
     def get(self, params):
         rows = self.active if params["isActive"] == 1 else self.inactive
@@ -34,6 +34,8 @@ class AuditTests(unittest.TestCase):
         self.assertEqual([p["rows"] for p in report["active_pages_size_4"]], [4, 4, 1, 0])
         self.assertEqual([p["rows"] for p in report["active_pages_size_5"]], [5, 4, 0])
         self.assertEqual(report["inactive_sample_count"], 10)
+        self.assertEqual(report["inactive_source_state_labels"], ["non"])
+        self.assertEqual(report["active_source_state_labels"], ["Oui"])
         self.assertFalse(report["inactive_sample_reached_empty_page"])
         self.assertEqual(report["duplicate_active_title_groups"], 1)
         self.assertEqual(report["promotion"], "not_authorized")
@@ -80,6 +82,16 @@ class AuditTests(unittest.TestCase):
         self.inactive[0] = row("1", "Non")
         with self.assertRaisesRegex(pfwb.EvidenceError, "overlap"):
             pfwb.audit(self.get)
+
+    def test_status_preserves_observed_spelling(self):
+        inactive = pfwb.normalize(row("1", "non"), False)
+        self.assertEqual(inactive["source_active"], "non")
+        self.assertIs(inactive["active_label_interpreted"], False)
+        self.assertIs(pfwb.normalize(row("1", "Oui"), True)["active_label_interpreted"], True)
+        for invalid in [None, "", "0", " Oui ", True]:
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(pfwb.EvidenceError):
+                    pfwb.normalize(row("1", invalid))
 
     def test_no_guessed_identity_or_type(self):
         for invalid in [None, 1, "0", "1/2", "١", " 12", ""]:
