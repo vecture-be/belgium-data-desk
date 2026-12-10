@@ -173,7 +173,7 @@ def primary_rows(raw):
         raise ValueError("primary count does not corroborate list")
     return normalize_json_rows(rows)
 
-def compare_api(records, pages):
+def compare_api(records, pages, *, allow_name_boundary_whitespace=False):
     csv_by_id = {r["nativeId"]: r for r in records}
     api_by_id = {}
     duplicates = set()
@@ -184,6 +184,17 @@ def compare_api(records, pages):
         api_by_id[ident] = r
     shared = csv_by_id.keys() & api_by_id.keys()
     mismatches = sorted(k for k in shared if csv_by_id[k] != api_by_id[k])
+    representation = []
+    conflicts = []
+    for k in mismatches:
+        left, right = csv_by_id[k], api_by_id[k]
+        changed = [field for field in left if left[field] != right[field]]
+        if (allow_name_boundary_whitespace and changed == ["name"]
+                and isinstance(left["name"], str) and isinstance(right["name"], str)
+                and left["name"].strip(" \t\r\n") == right["name"].strip(" \t\r\n")):
+            representation.append(k)
+        else:
+            conflicts.append({"nativeId": k, "fields": changed})
     only_csv = sorted(csv_by_id.keys() - api_by_id.keys())
     only_api = sorted(api_by_id.keys() - csv_by_id.keys())
     return {
@@ -191,8 +202,12 @@ def compare_api(records, pages):
         "matchingIds": len(shared) - len(mismatches),
         "duplicateApiIds": len(duplicates), "onlyCsvIds": len(only_csv),
         "onlyApiIds": len(only_api), "mismatchedFieldsIds": len(mismatches),
+        "nameBoundaryWhitespaceIds": len(representation),
+        "sampleNameBoundaryWhitespaceIds": representation[:20],
+        "conflictingFieldsIds": len(conflicts), "sampleConflictingFields": conflicts[:20],
         "sampleAffectedIds": sorted(set(only_csv + only_api + mismatches) | duplicates)[:20],
-        "status": "matched" if not (duplicates or only_csv or only_api or mismatches) else "review_required",
+        "status": ("review_required" if duplicates or only_csv or only_api or conflicts
+                   else "matched_with_name_boundary_whitespace" if representation else "matched"),
     }
 
 def audit_api(expected_count):
@@ -217,7 +232,7 @@ def report(raw, before, after, metadata_before, metadata_after, pages=None, prim
         for meta in (metadata_before, metadata_after)
     )
     api_evidence = compare_api(records, pages) if pages is not None else {"status": "not_checked"}
-    primary_evidence = compare_api(records, primary) if primary is not None else {"status": "not_checked"}
+    primary_evidence = compare_api(records, primary, allow_name_boundary_whitespace=True) if primary is not None else {"status": "not_checked"}
     scope_groups = collections.defaultdict(list)
     for r in records:
         if r["name"]:
@@ -248,7 +263,7 @@ def report(raw, before, after, metadata_before, metadata_after, pages=None, prim
         "ambiguousNameWithinScopeGroups": sum(n > 1 for n in same_scope_names.values()),
         "sameScopeAmbiguityExamples": ambiguity_examples,
         "nativeIdReplayFailures": failed_ids,
-        "integrity": "count_corroborated" if clean and matched and stable and metadata_complete and not failed_ids and api_evidence["status"] in ("matched", "not_checked") and primary_evidence["status"] in ("matched", "not_checked") else "review_required",
+        "integrity": "count_corroborated" if clean and matched and stable and metadata_complete and not failed_ids and api_evidence["status"] in ("matched", "not_checked") and primary_evidence["status"] in ("matched", "matched_with_name_boundary_whitespace", "not_checked") else "review_required",
         "historicalCompleteness": "unverified", "activeMembership": "not established",
         "reuseClearance": "not established", "automaticPromotion": False,
     }
@@ -286,6 +301,19 @@ def self_test():
     ]}))
     assert compare_api([records[0]], primary)["status"] == "matched"
     assert report(raw, 3, 3, meta, meta, api, primary)["integrity"] == "review_required"
+    whitespace = [dict(api[0], name="Colloque\r"), *api[1:]]
+    strict = compare_api(records, whitespace)
+    assert strict["status"] == "review_required"
+    relaxed = compare_api(records, whitespace, allow_name_boundary_whitespace=True)
+    assert relaxed["status"] == "matched_with_name_boundary_whitespace"
+    assert relaxed["matchingIds"] == 2 and relaxed["mismatchedFieldsIds"] == 1
+    assert relaxed["sampleNameBoundaryWhitespaceIds"] == ["2"] and relaxed["conflictingFieldsIds"] == 0
+    assert report(raw, 3, 3, meta, meta, api, whitespace)["integrity"] == "count_corroborated"
+    for altered in (dict(api[0], name="Col loque"), dict(api[0], name="colloque"),
+                    dict(api[0], name="Colloque ", sourceType="Commission"),
+                    dict(api[0], legislatureLabel="2024-2029")):
+        result = compare_api(records, [altered, *api[1:]], allow_name_boundary_whitespace=True)
+        assert result["status"] == "review_required" and result["conflictingFieldsIds"] == 1
     try:
         primary_rows(canonical({"commissions_infos":{"nb_com":"2"},"commissions":[]}))
     except ValueError:
