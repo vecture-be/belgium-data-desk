@@ -1,7 +1,6 @@
 """Bounded read-only source probes; metadata evidence, no corpus or deployment."""
 import hashlib
-from datetime import datetime, timezone
-import datetime
+from datetime import date, datetime, timezone
 import json
 import re
 import urllib.request
@@ -53,10 +52,10 @@ CHAMBER_FIELDS = {
     "dossierReference": "SDOCNAME",
     "nativeDossierId": "ID",
     "legislature": "LEG",
-    "dossierStatusChamberNl": "SITU/SITUK_textN",
-    "dossierStatusChamberFr": "SITU/SITUK_textF",
-    "dossierStatusSenateNl": "SITU/SITUS_textN",
-    "dossierStatusSenateFr": "SITU/SITUS_textF",
+    "situationKTextNl": "SITU/SITUK_textN",
+    "situationKTextFr": "SITU/SITUK_textF",
+    "situationSTextNl": "SITU/SITUS_textN",
+    "situationSTextFr": "SITU/SITUS_textF",
     "mainDocumentReference": "BICAM/MAINDOC/BICAM_SDOCNAME",
     "mainDocumentNumber": "BICAM/MAINDOC/DOCNR",
     "mainDocumentSequence": "BICAM/MAINDOC/MAIN_VOLGNR",
@@ -101,7 +100,7 @@ def chamber_field_evidence(root):
                     try:
                         if not re.fullmatch(r"\d{8}", raw):
                             raise ValueError("unexpected date encoding")
-                        observation["calendarDay"] = datetime.date.fromisoformat(
+                        observation["calendarDay"] = date.fromisoformat(
                             raw[:4] + "-" + raw[4:6] + "-" + raw[6:]).isoformat()
                     except ValueError:
                         observation["calendarDay"] = None
@@ -116,8 +115,6 @@ def parse_dossier(body):
     root = ET.fromstring(body)
     if root.tag != "DOSSIER":
         raise ValueError("unexpected dossier XML root")
-    if root.tag != "DOSSIER":
-        raise ValueError("unexpected dossier root")
     return root
 
 
@@ -148,8 +145,11 @@ def normalize_chamber(body, expected, evidence):
     root = parse_dossier(body)
 
     def text(node, path):
-        value = node.findtext(path) if node is not None else None
-        return (value.strip() or None) if value is not None else None
+        nodes = node.findall(path) if node is not None else []
+        # Never choose the first of conflicting scalar fields.
+        if len(nodes) != 1 or len(nodes[0]):
+            return None
+        return (nodes[0].text or "").strip() or None
 
     def labels(node, nl, fr):
         return {"nl": text(node, nl), "fr": text(node, fr)}
@@ -168,10 +168,12 @@ def normalize_chamber(body, expected, evidence):
     if native != expected or not re.fullmatch(r"\d{2}K\d{4}", expected):
         raise ValueError("dossier identity does not match request")
     legislature, number = expected.split("K")
-    main = root.find("BICAM/MAINDOC")
-    if main is None:
-        raise ValueError("missing main document")
-    vote = main.find("VOTE")
+    mains = root.findall("BICAM/MAINDOC")
+    if len(mains) != 1:
+        raise ValueError("missing or ambiguous main document")
+    main = mains[0]
+    votes = main.findall("VOTE")
+    vote = votes[0] if len(votes) == 1 else None
     events = []
     for field, event in (("DEPOTDAT", "deposit"), ("CONSID", "consideration"),
                          ("DISTRIBUTION_DATE", "distribution"), ("ENVOI", "referral")):
@@ -195,8 +197,8 @@ def normalize_chamber(body, expected, evidence):
         "jurisdiction": "be-federal",
         "titles": labels(root, "TITLE/TITLE_LONG/TITLE_LONG_textN", "TITLE/TITLE_LONG/TITLE_LONG_textF"),
         "sourceSituation": {
-            "short": labels(root, "SITU/SITUK_textN", "SITU/SITUK_textF"),
-            "long": labels(root, "SITU/SITUS_textN", "SITU/SITUS_textF")
+            "sourceK": labels(root, "SITU/SITUK_textN", "SITU/SITUK_textF"),
+            "sourceS": labels(root, "SITU/SITUS_textN", "SITU/SITUS_textF")
         },
         "mainDocument": {
             "number": text(main, "DOCNR"), "sequence": text(main, "MAIN_VOLGNR"),
@@ -220,6 +222,7 @@ def normalize_chamber(body, expected, evidence):
             "lawDate": dated(root, "PUBLIC/MONITEUR/LAWDAT"),
             "gazetteNumber": text(root, "PUBLIC/MONITEUR/MONITEUR_nr")
         },
+        "fieldEvidence": chamber_field_evidence(root),
         "legalForce": "not_established",
         "coverage": "observed_dossier_fields_not_complete_history",
         "source": evidence
@@ -374,6 +377,10 @@ def self_test():
     check(dossier["events"][0]["date"] == "2026-06-04")
     check(dossier["mainDocument"]["vote"]["date"] is None and dossier["mainDocument"]["vote"]["raw"] == "00000000")
     check(dossier["legalForce"] == "not_established")
+    check(dossier["fieldEvidence"]["nativeDossierId"]["raw"] == "000123")
+    conflicting = raw.replace(b"<CONSID>20260604</CONSID>", b"<CONSID>20260604</CONSID><CONSID>20260605</CONSID>")
+    ambiguous = normalize_chamber(conflicting, "56K1580", {})
+    check(not ambiguous["events"] and ambiguous["fieldEvidence"]["considerationDate"]["state"] == "multiple")
     for bad, expected in ((raw, "56K1581"), (b"<!DOCTYPE DOSSIER><DOSSIER/>", "56K1580")):
         try:
             normalize_chamber(bad, expected, {})
