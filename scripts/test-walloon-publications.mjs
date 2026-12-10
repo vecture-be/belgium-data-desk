@@ -67,7 +67,11 @@ const scopedIndex=buildPublicationIndex([
   {...result.records[0],id:"be:walloon-parliament:publication:999999",legislatureId:"1",sessionId:"3"}
 ]);
 assert.equal(scopedIndex.search({query:result.records[0].reference,legislatureId:"1"}).total,2);
-assert.equal(scopedIndex.search({query:result.records[0].reference,legislatureId:"1",sessionId:"2"}).results[0].id,result.records[0].id);
+const scopedHit=scopedIndex.search({query:result.records[0].reference,legislatureId:"1",sessionId:"2"});
+assert.equal(scopedHit.results[0].id,result.records[0].id);
+assert.deepEqual([scopedHit.total,scopedHit.referenceAmbiguous,scopedHit.referenceTotalBeforeFilters],[1,false,2]);
+const excluded=scopedIndex.search({query:result.records[0].reference,sessionId:"999"});
+assert.deepEqual([excluded.total,excluded.referenceTotalBeforeFilters],[0,2]);
 assert.equal(scopedIndex.search({sessionId:"3"}).total,1);
 assert.throws(()=>scopedIndex.search({sessionId:3}));
 assert.equal(indexed.search({query:"be:walloon-parliament:publication:999999"}).total,0);
