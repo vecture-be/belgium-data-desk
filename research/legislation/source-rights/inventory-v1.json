@@ -1,0 +1,459 @@
+{
+  "schemaVersion": 1,
+  "reviewedOn": "2026-12-10",
+  "records": [
+    {
+      "id": "walloon.publications.metadata",
+      "publisher": "Parlement de Wallonie",
+      "scope": "ODWB pw_publicationsdetail metadata only",
+      "policyStatus": "conditional",
+      "licence": "publisher terms + CC BY 4.0 declaration",
+      "evidence": [
+        {
+          "url": "https://www.parlement-wallonie.be/opendata/",
+          "observedOn": "2026-12-10",
+          "summary": "Publisher offers open reuse to individuals and companies under decree and implementing order; requires credit, latest data update date, integrity and nature of data.",
+          "publishedOn": null
+        },
+        {
+          "url": "https://www.odwb.be/explore/dataset/pw_publicationsdetail/",
+          "observedOn": "2026-12-10",
+          "summary": "Exact collection identified; previous actual metadata bracket declared CC BY 4.0, but last content update attribution not established.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [
+        "publisher_credit",
+        "source_content_update_date",
+        "integrity"
+      ],
+      "blockers": [
+        "source_update_date_unverified",
+        "exact_edition_scope_review"
+      ],
+      "exclusions": [
+        "linked PDFs",
+        "media",
+        "member personal data"
+      ]
+    },
+    {
+      "id": "walloon.events.metadata",
+      "publisher": "Parlement de Wallonie",
+      "scope": "ODWB pw_agenda event metadata only",
+      "policyStatus": "conditional",
+      "licence": "publisher terms",
+      "evidence": [
+        {
+          "url": "https://www.parlement-wallonie.be/opendata/",
+          "observedOn": "2026-12-10",
+          "summary": "Publisher offers open reuse to individuals and companies under decree and implementing order; requires credit, latest data update date, integrity and nature of data.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [
+        "publisher_credit",
+        "source_content_update_date",
+        "integrity"
+      ],
+      "blockers": [
+        "source_update_date_unverified",
+        "exact_collection_licence_review"
+      ],
+      "exclusions": [
+        "linked media",
+        "attendance or personal profiles"
+      ]
+    },
+    {
+      "id": "walloon.committees.metadata",
+      "publisher": "Parlement de Wallonie",
+      "scope": "ODWB pw_commissions committee metadata only",
+      "policyStatus": "conditional",
+      "licence": "publisher terms",
+      "evidence": [
+        {
+          "url": "https://www.parlement-wallonie.be/opendata/",
+          "observedOn": "2026-12-10",
+          "summary": "Publisher offers open reuse to individuals and companies under decree and implementing order; requires credit, latest data update date, integrity and nature of data.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [
+        "publisher_credit",
+        "source_content_update_date",
+        "integrity"
+      ],
+      "blockers": [
+        "source_update_date_unverified",
+        "exact_collection_licence_review"
+      ],
+      "exclusions": [
+        "membership profiles",
+        "linked content"
+      ]
+    },
+    {
+      "id": "flemish.parliament.api.metadata",
+      "publisher": "Vlaams Parlement",
+      "scope": "Offered parliamentary webservice initiative metadata",
+      "policyStatus": "conditional",
+      "licence": "Flemish free reuse model licence v1.0",
+      "evidence": [
+        {
+          "url": "https://www.vlaamsparlement.be/nl/parlementair-werk/dossiers/dossiers/open-data",
+          "observedOn": "2026-12-10",
+          "summary": "Model licence v1.0 arts 3–4 allows lawful commercial reuse of offered products, requires source credit and where possible release year/date; third-party imagery and graphics excluded.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [
+        "publisher_credit",
+        "release_date_if_available",
+        "no_endorsement",
+        "privacy"
+      ],
+      "blockers": [
+        "exact_product_scope_review",
+        "privacy_field_review"
+      ],
+      "exclusions": [
+        "third-party images",
+        "website graphics",
+        "unreviewed linked files"
+      ]
+    },
+    {
+      "id": "flemish.codex.api.text",
+      "publisher": "Vlaamse Codex",
+      "scope": "API consolidated/versioned text and metadata",
+      "policyStatus": "unresolved",
+      "licence": null,
+      "evidence": [
+        {
+          "url": "https://codex.opendata.api.vlaanderen.be/",
+          "observedOn": "2026-12-10",
+          "summary": "Official API description establishes access, not an explicit applicable reuse licence.",
+          "publishedOn": null
+        },
+        {
+          "url": "https://www.vlaanderen.be/departement-kanselarij-en-buitenlandse-zaken/ondersteuning-van-de-vlaamse-regering-voor-een-betrouwbare-en-transparante-overheid/kwaliteitsvolle-regelgeving",
+          "observedOn": "2026-12-10",
+          "summary": "Administration describes API integration into external applications.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [],
+      "blockers": [
+        "applicable_licence_unverified",
+        "exact_versioned_product_scope_review"
+      ],
+      "exclusions": [
+        "third-party content",
+        "official authenticity claims"
+      ]
+    },
+    {
+      "id": "federal.chamber.dossier.metadata",
+      "publisher": "Kamer van volksvertegenwoordigers",
+      "scope": "FLWB dossier XML metadata/database",
+      "policyStatus": "unresolved",
+      "licence": null,
+      "evidence": [
+        {
+          "url": "https://www.dekamer.be/kvvcr/showpage.cfm?html=%2Fsite%2Fwwwroot%2Fsearchlist%2FfaqN.html&language=nl&section=%2Fsearchlist",
+          "observedOn": "2026-12-10",
+          "summary": "FAQ distinguishes official acts (laws, proposals, circulated reports) from website, brochures and third-party works; separate publication of speeches requires speaker permission.",
+          "publishedOn": null
+        },
+        {
+          "url": "https://data.dekamer.be/",
+          "observedOn": "2026-12-10",
+          "summary": "Beta site explicitly describes test data and potentially incomplete or stale records.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [],
+      "blockers": [
+        "database_reuse_scope_unverified",
+        "xml_scope_distinct_from_beta"
+      ],
+      "exclusions": [
+        "website content",
+        "third-party works",
+        "linked PDFs"
+      ]
+    },
+    {
+      "id": "federal.chamber.official.acts",
+      "publisher": "Kamer van volksvertegenwoordigers",
+      "scope": "Individually classified official acts only",
+      "policyStatus": "conditional",
+      "licence": "publisher FAQ official acts exception",
+      "evidence": [
+        {
+          "url": "https://www.dekamer.be/kvvcr/showpage.cfm?html=%2Fsite%2Fwwwroot%2Fsearchlist%2FfaqN.html&language=nl&section=%2Fsearchlist",
+          "observedOn": "2026-12-10",
+          "summary": "FAQ distinguishes official acts (laws, proposals, circulated reports) from website, brochures and third-party works; separate publication of speeches requires speaker permission.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [
+        "publisher_credit_recommended"
+      ],
+      "blockers": [
+        "document_classification_review",
+        "third_party_attachment_review"
+      ],
+      "exclusions": [
+        "website",
+        "brochures",
+        "separately published speeches",
+        "third-party works"
+      ]
+    },
+    {
+      "id": "federal.gazette.publication.metadata",
+      "publisher": "Belgian Official Gazette",
+      "scope": "NUMAC/ELI publication metadata and database",
+      "policyStatus": "unresolved",
+      "licence": null,
+      "evidence": [
+        {
+          "url": "https://belgiumlex.be/en/belgian-official-gazette/",
+          "observedOn": "2026-12-10",
+          "summary": "Official institutional portal describes publication corpus and full text access; no exact database reuse permission established.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [],
+      "blockers": [
+        "database_reuse_scope_unverified",
+        "source_transport_unresolved"
+      ],
+      "exclusions": [
+        "non-legislative publications",
+        "third-party content",
+        "full PDFs"
+      ]
+    },
+    {
+      "id": "federal.justel.consolidated.text",
+      "publisher": "Justel",
+      "scope": "Consolidated legal text and modification index",
+      "policyStatus": "unresolved",
+      "licence": null,
+      "evidence": [
+        {
+          "url": "https://belgiumlex.be/en/belgian-consolidated-legislation/",
+          "observedOn": "2026-12-10",
+          "summary": "Official portal distinguishes index and consolidated text and describes coverage; no explicit exact corpus licence established.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [],
+      "blockers": [
+        "database_reuse_scope_unverified",
+        "exact_corpus_scope_review"
+      ],
+      "exclusions": [
+        "official publication authenticity",
+        "third-party content"
+      ]
+    },
+    {
+      "id": "federal.senate.dossier.metadata",
+      "publisher": "Senaat",
+      "scope": "Dossier/document register HTML metadata",
+      "policyStatus": "unresolved",
+      "licence": null,
+      "evidence": [
+        {
+          "url": "https://senate.be/contact/copyright_nl.html",
+          "observedOn": "2026-12-10",
+          "summary": "Copyright page reviewed; disclaimer provides no express reuse grant for dossier database.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [],
+      "blockers": [
+        "database_reuse_scope_unverified",
+        "machine_access_blocked"
+      ],
+      "exclusions": [
+        "third-party documents",
+        "raw HTML corpus"
+      ]
+    },
+    {
+      "id": "pfwb.committees.events.metadata",
+      "publisher": "Parlement de la Fédération Wallonie-Bruxelles",
+      "scope": "Commission and event API metadata",
+      "policyStatus": "unresolved",
+      "licence": null,
+      "evidence": [
+        {
+          "url": "https://www.pfwb.be/mentions-legales",
+          "observedOn": "2026-12-10",
+          "summary": "Website terms reserve database and other rights; debates and recordings may be reproduced with source and faithful context; other uses require prior request.",
+          "publishedOn": null
+        },
+        {
+          "url": "https://www.pfwb.be/opendata",
+          "observedOn": "2026-12-10",
+          "summary": "API documents commission and event data access, no explicit dataset licence found.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [],
+      "blockers": [
+        "api_specific_reuse_confirmation",
+        "privacy_field_review"
+      ],
+      "exclusions": [
+        "debate recordings have separate conditions",
+        "photographs",
+        "embedded pages"
+      ]
+    },
+    {
+      "id": "pdg.documents.metadata",
+      "publisher": "Parlament der Deutschsprachigen Gemeinschaft",
+      "scope": "Portal document index and committee chronology metadata",
+      "policyStatus": "unresolved",
+      "licence": null,
+      "evidence": [
+        {
+          "url": "https://pdg.be/desktopdefault.aspx/tabid-4059/vid-36626/desktopdefault.aspx/7142_read-41417/",
+          "observedOn": "2026-12-10",
+          "summary": "Impressum allows requesting original image/sound material with credit; no document database reuse grant observed.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [],
+      "blockers": [
+        "database_reuse_scope_unverified"
+      ],
+      "exclusions": [
+        "stock images",
+        "recordings",
+        "linked files"
+      ]
+    },
+    {
+      "id": "brussels.weblex.metadata",
+      "publisher": "Brussels Capital Region Parliament",
+      "scope": "Weblex dossier and document reference metadata",
+      "policyStatus": "unresolved",
+      "licence": null,
+      "evidence": [
+        {
+          "url": "https://belgiumlex.be/en/brussels-capital-region-parliament-legislative-file/",
+          "observedOn": "2026-12-10",
+          "summary": "Institutional fact sheet describes dossier and document links, not applicable reuse terms.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [],
+      "blockers": [
+        "publisher_terms_unverified",
+        "pdf_access_unresolved",
+        "institution_scope_review"
+      ],
+      "exclusions": [
+        "linked documents",
+        "other Brussels institutions"
+      ]
+    },
+    {
+      "id": "wallonia.wallex.text",
+      "publisher": "Service public de Wallonie",
+      "scope": "Wallex website legal information, subject to item-specific exceptions",
+      "policyStatus": "conditional",
+      "licence": "publisher terms dated 2026-12-08",
+      "evidence": [
+        {
+          "url": "https://wallex.wallonie.be/contents/djas/1/1043.html",
+          "observedOn": "2026-12-10",
+          "summary": "New notice expressly permits private, scientific, associative and commercial reuse unless contrary notice; source and reuse date recommended. Framing that obscures origin requires written permission.",
+          "publishedOn": "2026-12-08"
+        }
+      ],
+      "conditions": [
+        "source_credit_recommended",
+        "reuse_date_recommended",
+        "preserve_origin"
+      ],
+      "blockers": [
+        "item_exception_review",
+        "machine_access_and_corpus_scope_review"
+      ],
+      "exclusions": [
+        "explicitly restricted items",
+        "framing that obscures origin",
+        "official authenticity claims"
+      ]
+    },
+    {
+      "id": "eu.cellar.metadata",
+      "publisher": "Publications Office of the European Union",
+      "scope": "CELLAR RDF legal-work metadata only",
+      "policyStatus": "conditional",
+      "licence": "CC0-1.0",
+      "evidence": [
+        {
+          "url": "https://op.europa.eu/en/web/cellar/legal-notice",
+          "observedOn": "2026-12-10",
+          "summary": "CELLAR notice dedicates data and metadata to CC0 1.0; logo requires prior consent.",
+          "publishedOn": null
+        },
+        {
+          "url": "https://op.europa.eu/en/web/cellar/cellar-data/metadata/knowledge-graph",
+          "observedOn": "2026-12-10",
+          "summary": "Official machine access documentation identifies RDF work metadata and SPARQL.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [
+        "provenance_recommended"
+      ],
+      "blockers": [
+        "exact_metadata_scope_review",
+        "privacy_field_review"
+      ],
+      "exclusions": [
+        "logo",
+        "full-text manifestations",
+        "third-party assets"
+      ]
+    },
+    {
+      "id": "eu.eurlex.editorial.text",
+      "publisher": "Publications Office of the European Union",
+      "scope": "EU-owned editorial summaries and consolidated texts only",
+      "policyStatus": "conditional",
+      "licence": "CC BY 4.0",
+      "evidence": [
+        {
+          "url": "https://eur-lex.europa.eu/content/legal-notice/legal-notice.html?locale=en",
+          "observedOn": "2026-12-10",
+          "summary": "Indexed official notice distinguishes EU-owned editorial content, summaries and consolidated texts under CC BY 4.0 from CC0 metadata; direct page extraction was unavailable.",
+          "publishedOn": null
+        }
+      ],
+      "conditions": [
+        "publisher_credit",
+        "licence_notice",
+        "changes_indicated"
+      ],
+      "blockers": [
+        "direct_policy_recheck",
+        "third_party_exception_review"
+      ],
+      "exclusions": [
+        "third-party assets",
+        "CELLAR metadata is a distinct scope"
+      ]
+    }
+  ]
+}
