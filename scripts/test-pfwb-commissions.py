@@ -24,7 +24,7 @@ class AuditTests(unittest.TestCase):
         self.inactive = [row(str(i), "non") for i in range(10, 23)]
 
     def get(self, params):
-        rows = self.active if params["isActive"] == 1 else self.inactive
+        rows = self.active if params.get("isActive") == 1 else self.inactive if params.get("isActive") == 0 else self.active + self.inactive
         offset = params.get("offset", 0)
         return payload(rows[offset:offset + params.get("limit", len(rows))])
 
@@ -34,6 +34,8 @@ class AuditTests(unittest.TestCase):
         self.assertEqual([p["rows"] for p in report["active_pages_size_4"]], [4, 4, 1, 0])
         self.assertEqual([p["rows"] for p in report["active_pages_size_5"]], [5, 4, 0])
         self.assertEqual(report["inactive_sample_count"], 10)
+        self.assertTrue(report["inactive_filter_sample_consistent"])
+        self.assertFalse(report["inactive_filter_first_page_matches_unfiltered"])
         self.assertEqual(report["inactive_source_state_labels"], ["non"])
         self.assertEqual(report["active_source_state_labels"], ["Oui"])
         self.assertFalse(report["inactive_sample_reached_empty_page"])
@@ -80,8 +82,24 @@ class AuditTests(unittest.TestCase):
         with self.assertRaisesRegex(pfwb.EvidenceError, "within page"):
             pfwb.parse_page(payload([row("1"), row("1")]))
         self.inactive[0] = row("1", "Non")
-        with self.assertRaisesRegex(pfwb.EvidenceError, "overlap"):
-            pfwb.audit(self.get)
+        report = pfwb.audit(self.get)
+        self.assertFalse(report["inactive_filter_sample_consistent"])
+        self.assertIsNone(report["inactive_sample_count"])
+        self.assertEqual(report["inactive_filter_active_id_overlap"], 1)
+
+    def test_inactive_filter_ignored(self):
+        def get(params):
+            if params.get("isActive") == 0:
+                params = {k: v for k, v in params.items() if k != "isActive"}
+            return self.get(params)
+        report = pfwb.audit(get)
+        self.assertEqual(report["active_count_observed"], 9)
+        self.assertFalse(report["inactive_filter_sample_consistent"])
+        self.assertTrue(report["inactive_filter_first_page_matches_unfiltered"])
+        self.assertEqual(report["inactive_filter_active_label_count"], 9)
+        self.assertEqual(report["inactive_filter_active_id_overlap"], 9)
+        self.assertIsNone(report["inactive_sample_count"])
+        self.assertIsNone(report["inactive_sample_reached_empty_page"])
 
     def test_status_preserves_observed_spelling(self):
         inactive = pfwb.normalize(row("1", "non"), False)
