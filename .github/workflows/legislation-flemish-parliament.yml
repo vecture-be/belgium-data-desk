@@ -1,0 +1,24 @@
+name: Flemish Parliament evidence audit
+on:
+  push:
+    branches:
+      - legislation/flemish-parliament-dossier-probe
+    paths:
+      - 'scripts/*flemish-parliament-dossiers.py'
+      - '.github/workflows/legislation-flemish-parliament.yml'
+  pull_request:
+    branches:
+      - legislation/evidence-foundation
+    paths:
+      - 'scripts/*flemish-parliament-dossiers.py'
+      - '.github/workflows/legislation-flemish-parliament.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-flemish-parliament-dossiers.py
+      - run: python3 scripts/audit-flemish-parliament-dossiers.py
