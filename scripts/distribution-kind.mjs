@@ -9,10 +9,12 @@ export function distributionKind({name="",format="",url="",access=""}={},curated
   if(/\/queryables\/?$/.test(p)||/\bjson\s+schema\b/.test(label))return"service";
   // VMM's official Plone publication attachments are extensionless PDF downloads.
   if(u.protocol==="https:"&&u.hostname==="vmm.vlaanderen.be"&&/^\/publicaties\/[a-z0-9-]+\/(?:@@|%40%40)download\/attachment$/.test(p)&&/^pdf$/i.test(format))return"download";
-  if(/\.(?:csv|tsv|txt|zip|gz|xlsx?|ods|json|geojson|xml|pdf|parquet|gpkg|shp|tiff?|ttl|rdf)$/i.test(p)||/^(csv|tsv|xlsx|json|geojson|zip)$/i.test(u.searchParams.get("format")||"")&&/download|export/.test(p))return"download";
-  if((u.searchParams.get("request")||"").toLowerCase()==="getfeature"&&/csv|tsv/i.test(u.searchParams.get("outputFormat")||u.searchParams.get("outputformat")||"")&&!/[?&](?:count|maxfeatures|startindex)=/i.test(u.search))return"download";
+  if(/\.(?:csv|tsv|txt|zip|gz|xlsx?|ods|json|geojson|xml|gml|kml|kmz|pdf|parquet|gpkg|shp|tiff?|ttl|rdf)$/i.test(p)||/^(csv|tsv|xlsx|json|geojson|zip)$/i.test(u.searchParams.get("format")||"")&&/download|export/.test(p))return"download";
+  const params=new Map([...u.searchParams].map(([k,v])=>[k.toLowerCase(),v.toLowerCase()]));
+  if(["getcapabilities","describefeaturetype","getmap","getfeatureinfo","getcoverage"].includes(params.get("request")))return"service";
+  if((params.get("request")||"").toLowerCase()==="getfeature"&&/csv|tsv/i.test(u.searchParams.get("outputFormat")||u.searchParams.get("outputformat")||"")&&!/[?&](?:count|maxfeatures|startindex)=/i.test(u.search))return"download";
   if(/\/(?:api|docs|documentation|developer-portal)\/?$/.test(p)||/\b(?:wfs|wms|wmts|sparql|sdmx|rest|api|service|feed|ldes)\b/.test(label))return"service";
   if(/\/open-data(?:\/|$)|\/explore\/dataset\/[^/]+\/?$|\/dataset\/[^/]+\/?$|\.html?$|\/catalogue\/?$/.test(p)||/\b(?:page|browser|documentation|portal|explorer|html)\b/.test(label))return"landing_page";
-  if(!curated&&/^(?:csv|tsv|xlsx?|zip|json|geojson|xml|pdf|txt|parquet|gpkg|shapefile)$/i.test(format))return"declared_download";
+  if(!curated&&/^(?:csv|tsv|xlsx?|zip|json|geojson|xml|pdf|txt|parquet|gpkg|gml|kml|kmz|geotiff|shapefile)$/i.test(format))return"declared_download";
   return"unknown";
 }
