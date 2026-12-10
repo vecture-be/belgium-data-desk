@@ -66,7 +66,12 @@ def normalize(row, active=None):
     identifier = native_id(row.get("id"))
     state = row.get("is_active")
     if state not in ("Oui", "Non"):
-        raise EvidenceError("unrecognized active-state label")
+        # This is a declared status field, not a person/name field.
+        # Report only a small bounded token or the JSON value type.
+        token = repr(state) if state is None or type(state) in (bool, int) or (
+            isinstance(state, str) and len(state) <= 16 and re.fullmatch(r"[A-Za-z0-9 _-]*", state)
+        ) else type(state).__name__
+        raise EvidenceError("unrecognized active-state label: " + token)
     if active is not None and (state == "Oui") != active:
         raise EvidenceError("publisher active filter disagrees with row")
     types = row.get("type")
@@ -126,7 +131,10 @@ def walk(get, active, size, max_pages=MAX_PAGES):
     offset = 0
     for _ in range(max_pages):
         raw = get({"isActive": int(active), "limit": size, "offset": offset})
-        page = parse_page(raw, active)
+        try:
+            page = parse_page(raw, active)
+        except EvidenceError as exc:
+            raise EvidenceError(f"filter={int(active)} offset={offset}: {exc}") from None
         pages.append({"offset": offset, "rows": len(page), "sha256": hashlib.sha256(raw).hexdigest()})
         if len(page) > size:
             raise EvidenceError("publisher exceeded requested page limit")
