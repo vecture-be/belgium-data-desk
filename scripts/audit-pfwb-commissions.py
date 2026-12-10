@@ -65,14 +65,14 @@ def normalize(row, active=None):
         raise EvidenceError("commission row is not an object")
     identifier = native_id(row.get("id"))
     state = row.get("is_active")
-    if state not in ("Oui", "Non"):
+    if not isinstance(state, str) or state.casefold() not in ("oui", "non"):
         # This is a declared status field, not a person/name field.
         # Report only a small bounded token or the JSON value type.
-        token = repr(state) if state is None or type(state) in (bool, int) or (
+        token = repr(state) if state is None or type(state) is bool or (
             isinstance(state, str) and len(state) <= 16 and re.fullmatch(r"[A-Za-z0-9 _-]*", state)
         ) else type(state).__name__
         raise EvidenceError("unrecognized active-state label: " + token)
-    if active is not None and (state == "Oui") != active:
+    if active is not None and (state.casefold() == "oui") != active:
         raise EvidenceError("publisher active filter disagrees with row")
     types = row.get("type")
     if not isinstance(types, list) or not types or len(types) > 20:
@@ -87,7 +87,7 @@ def normalize(row, active=None):
         by_id[key] = label(item.get("name"))
     # Project only reviewed fields. No membership, contact, or nested detail fields.
     return {"id": "pfwb:commission:" + identifier, "native_id": identifier,
-            "name": label(row.get("name")), "source_active": state,
+            "name": label(row.get("name")), "source_active": state, "active_label_interpreted": state.casefold() == "oui",
             "types": [{"id": key, "name": by_id[key]} for key in sorted(by_id)],
             "source": ORIGIN + identifier + "?_format=json",
             "institution": "PFWB", "language": "fr"}
@@ -186,6 +186,8 @@ def audit(get=fetch):
         "unpaged_after_sha256": hashlib.sha256(raw_after).hexdigest(),
         "active_pages_size_4": pages1, "active_pages_size_5": pages2,
         "inactive_sample_count": len(inactive),
+        "inactive_source_state_labels": sorted({r["source_active"] for r in inactive.values()}),
+        "active_source_state_labels": sorted({r["source_active"] for r in first.values()}),
         "inactive_pages": inactive_pages, "inactive_sample_reached_empty_page": inactive_ended,
         "active_type_counts": type_counts,
         "duplicate_active_title_groups": sum(count > 1 for count in names.values()),
