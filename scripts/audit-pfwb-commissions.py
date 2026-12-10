@@ -121,7 +121,7 @@ def fetch(params):
     return raw
 
 
-def walk(get, active, size, max_pages=MAX_PAGES):
+def walk(get, active, size, max_pages=MAX_PAGES, *, enforce_filter=True):
     if type(size) is not int or not 1 <= size <= 50 or type(max_pages) is not int or not 1 <= max_pages <= MAX_PAGES:
         raise EvidenceError("invalid page budget")
     if type(active) is not bool:
@@ -132,7 +132,7 @@ def walk(get, active, size, max_pages=MAX_PAGES):
     for _ in range(max_pages):
         raw = get({"isActive": int(active), "limit": size, "offset": offset})
         try:
-            page = parse_page(raw, active)
+            page = parse_page(raw, active if enforce_filter else None)
         except EvidenceError as exc:
             raise EvidenceError(f"filter={int(active)} offset={offset}: {exc}") from None
         pages.append({"offset": offset, "rows": len(page), "sha256": hashlib.sha256(raw).hexdigest()})
@@ -156,17 +156,21 @@ def audit(get=fetch):
         raise EvidenceError("active baseline is unexpectedly empty")
     first, pages1, ended1 = walk(get, True, 4)
     second, pages2, ended2 = walk(get, True, 5)
-    inactive, inactive_pages, inactive_ended = walk(get, False, 5, max_pages=2)
+    # isActive=0 is not trusted: the live endpoint returned an active row.
+    # Preserve the sample, but never treat it as an inactive-only result.
+    inactive, inactive_pages, inactive_ended = walk(get, False, 5, max_pages=2, enforce_filter=False)
+    unfiltered_first = parse_page(get({"limit": 5, "offset": 0}))
+    inactive_first = list(inactive.values())[:inactive_pages[0]["rows"]]
+    inactive_first_map = {r["id"]: r for r in inactive_first}
+    inactive_mismatches = sum(r["active_label_interpreted"] for r in inactive.values())
+    inactive_overlap = len(first.keys() & inactive.keys())
+    inactive_filter_consistent = bool(inactive) and inactive_mismatches == 0 and inactive_overlap == 0
     raw_after = get({"isActive": 1})
     after = parse_page(raw_after, True)
     if not ended1 or not ended2:
         raise EvidenceError("active pagination budget exhausted before empty page")
     if not baseline == first == second == after:
         raise EvidenceError("active unpaged and paged representations disagree")
-    if first.keys() & inactive.keys():
-        raise EvidenceError("active and inactive sample identities overlap")
-    if not inactive:
-        raise EvidenceError("inactive filter sample unexpectedly empty")
     # A title is not an identity; multiple committees may have the same title.
     names = {}
     type_counts = {}
@@ -185,13 +189,19 @@ def audit(get=fetch):
         "unpaged_before_sha256": hashlib.sha256(raw_before).hexdigest(),
         "unpaged_after_sha256": hashlib.sha256(raw_after).hexdigest(),
         "active_pages_size_4": pages1, "active_pages_size_5": pages2,
-        "inactive_sample_count": len(inactive),
+        "is_active_0_sample_count": len(inactive),
+        "inactive_sample_count": len(inactive) if inactive_filter_consistent else None,
+        "inactive_filter_sample_consistent": inactive_filter_consistent,
+        "inactive_filter_active_label_count": inactive_mismatches,
+        "inactive_filter_active_id_overlap": inactive_overlap,
+        "inactive_filter_first_page_matches_unfiltered": inactive_first_map == unfiltered_first,
         "inactive_source_state_labels": sorted({r["source_active"] for r in inactive.values()}),
         "active_source_state_labels": sorted({r["source_active"] for r in first.values()}),
-        "inactive_pages": inactive_pages, "inactive_sample_reached_empty_page": inactive_ended,
+        "inactive_pages": inactive_pages, "is_active_0_sample_reached_empty_page": inactive_ended,
+        "inactive_sample_reached_empty_page": inactive_ended if inactive_filter_consistent else None,
         "active_type_counts": type_counts,
         "duplicate_active_title_groups": sum(count > 1 for count in names.values()),
-        "coverage": "observed API representations only; no historical completeness or mandate dates",
+        "coverage": "observed API representations only; no historical completeness or mandate dates; an inconsistent inactive filter is withheld",
         "promotion": "not_authorized",
     }
 
