@@ -507,35 +507,60 @@ def probe_codex(article, read_source=read, replay_adapter=False):
         return {"status": "unavailable", "path": path, "error": str(error)[:200]}
 
 
-def probe_codex_boundaries(report, read_source=read):
-    """Cross-check reviewed adjacent day boundaries using the dated endpoint.
+def classify_codex_dated_response(value, expected_id, expected_detail):
+    """The documented dated route returns WetgevingArtikelDetail, not necessarily
+    WetgevingArtikelVersieDetail. An article Id is not a version identity."""
+    if not isinstance(value, dict):
+        raise ValueError("unexpected dated response root")
+    metadata = version_metadata(value)
+    actual_text = metadata.get("Tekst")
+    is_version = all(key in value for key in DATE_FIELDS) and isinstance(value.get("Tekst"), str)
+    if not is_version:
+        return {"responseRole": "article_or_other_metadata_only", "metadata": metadata,
+                "expectedIdMatched": None, "expectedTextHashMatched": None,
+                "boundaryEvidence": "not_established"}
+    expected_metadata = expected_detail.get("metadata", {}) if expected_detail else {}
+    id_matched = metadata.get("Id") == expected_id if expected_id is not None else None
+    expected_text = expected_metadata.get("Tekst")
+    text_matched = actual_text == expected_text if actual_text and expected_text else None
+    dates_matched = (all(key in expected_metadata and metadata.get(key) == expected_metadata[key]
+                         for key in DATE_FIELDS) if expected_metadata else None)
+    return {"responseRole": "article_version_detail", "metadata": metadata,
+            "expectedIdMatched": id_matched, "expectedTextHashMatched": text_matched,
+            "expectedDatesMatched": dates_matched,
+            "boundaryEvidence": "version_detail_corroborated" if id_matched and text_matched and dates_matched
+                                else "not_established"}
 
-    These are observations, not the general date conversion policy. The API
-    documentation and historical coverage still require review.
-    """
+
+def probe_codex_boundaries(report, read_source=read):
+    """Bounded read-only comparison. HTTP errors are not evidence of absence."""
     article = 1327027
     expected = {"2023-09-07": None, "2024-06-26": 1483297,
                 "2024-06-27": 1507241, "2026-09-08": 1544788}
     details = {d["id"]: d for d in report.get("details", []) if d.get("status") == "observed"}
     results = []
     for day, expected_id in expected.items():
-        path = f"/api/WetgevingArtikel/{article}/Versies/{day}T00:00:00"
-        record = {"day": day, "expectedFromReviewedList": expected_id}
-        try:
-            body, evidence = read_source(CODEX + path, "codex.opendata.api.vlaanderen.be")
-            value = json.loads(body)
-            if not isinstance(value, dict):
-                raise ValueError("unexpected dated response root")
-            metadata = version_metadata(value)
-            version_id = metadata.get("Id")
-            expected_text = details.get(expected_id, {}).get("metadata", {}).get("Tekst")
-            actual_text = metadata.get("Tekst")
-            results.append({**record, "status": "observed", **evidence,
-                            "shape": json_shape(value), "metadata": metadata,
-                            "expectedIdMatched": version_id == expected_id if expected_id is not None else None,
-                            "expectedTextHashMatched": actual_text == expected_text if actual_text and expected_text else None})
-        except (OSError, ValueError) as error:
-            results.append({**record, "status": "unavailable", "error": str(error)[:200]})
+        record = {"day": day, "expectedFromReviewedList": expected_id, "attempts": []}
+        # Swagger declares date-time; try ISO UTC first, then date-only if
+        # rejected as a bad request. No fallback on other source failures.
+        for date_param in (day + "T00:00:00Z", day):
+            path = f"/api/WetgevingArtikel/{article}/Versies/" + urllib.parse.quote(date_param, safe="")
+            try:
+                body, evidence = read_source(CODEX + path, "codex.opendata.api.vlaanderen.be")
+                value = json.loads(body)
+                classified = classify_codex_dated_response(value, expected_id, details.get(expected_id))
+                record.update(status="observed", **evidence, shape=json_shape(value), **classified)
+                break
+            except urllib.error.HTTPError as error:
+                record["attempts"].append({"dateParameter": date_param, "httpStatus": error.code})
+                if error.code != 400:
+                    break
+            except (OSError, ValueError) as error:
+                record["attempts"].append({"dateParameter": date_param, "error": str(error)[:200]})
+                break
+        if "status" not in record:
+            record.update(status="unavailable", boundaryEvidence="not_established")
+        results.append(record)
     return results
 
 
@@ -580,6 +605,16 @@ def self_test():
         return fake_read(url, origin) if url.endswith("/Versies") else (b'{"Id":11}', {"url":url})
     check(probe_codex(1, wrong_detail)["coverage"]["detailObserved"] == 0)
     check(detail_agreement(row, {**row, "EindDatum": "2026-01-01"}, 1)["differentFields"] == ["EindDatum"])
+
+    # The documented dated response is article metadata. Never compare its ID
+    # to version IDs even if the integer happens to coincide.
+    metadata_only = classify_codex_dated_response({"Id": 10, "Titel": "synthetic"}, 10, None)
+    check(metadata_only["expectedIdMatched"] is None and metadata_only["boundaryEvidence"] == "not_established")
+    exact_detail = {**row, "Tekst": "synthetic"}
+    corroborated = classify_codex_dated_response(exact_detail, 10, {"metadata": version_metadata(exact_detail)})
+    check(corroborated["boundaryEvidence"] == "version_detail_corroborated")
+    check(classify_codex_dated_response({**exact_detail, "EindDatum": "2026-01-01"}, 10,
+          {"metadata": version_metadata(exact_detail)})["boundaryEvidence"] == "not_established")
 
 
     # Synthetic XML regression: preserve leading-zero ID and missing date;
