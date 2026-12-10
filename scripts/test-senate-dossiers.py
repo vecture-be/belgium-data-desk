@@ -2,6 +2,11 @@
 import importlib.util
 import pathlib
 import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+from contextlib import redirect_stdout
+from io import StringIO
+import json
 
 spec = importlib.util.spec_from_file_location("senate", pathlib.Path(__file__).with_name("audit-senate-dossiers.py"))
 senate = importlib.util.module_from_spec(spec)
@@ -65,6 +70,49 @@ class SenateTests(unittest.TestCase):
         result = senate.reconcile(self.parse(chamber=None), self.parse("fr", chamber=None))
         self.assertTrue(result["mirror_agreement"])
         self.assertIsNone(result["publisher_chamber_reference"])
+
+    def test_cross_chamber_cover_evidence(self):
+        mirrors = senate.reconcile(self.parse(), self.parse("fr"))
+        cover = {"senate_document": "8-148/8", "chamber_document": "56K1481001",
+                 "relationship": "transmitted_to_chamber", "date": "2026-04-03",
+                 "source_url": "https://www.dekamer.be/FLWB/PDF/56/1481/56K1481001.pdf", "page": 1}
+        result = senate.corroborate_chamber(mirrors, cover)
+        self.assertEqual(result["state"], "reviewed_cover_corroborated")
+        self.assertEqual(result["relationship"], "transmitted_to_chamber")
+        self.assertEqual(result["text_equivalence"], "not_assessed")
+        self.assertEqual(senate.corroborate_chamber(mirrors, {**cover, "senate_document": "8-148/9"})["state"],
+                         "not_corroborated")
+        with self.assertRaises(ValueError):
+            senate.corroborate_chamber(mirrors, {**cover, "chamber_document": "56K1481008"})
+
+    def test_joint_document_is_distinct_from_transmission(self):
+        records = [("7-280/2", "14/3/2022"), ("7-280/3", "14/3/2022")] + [
+            (f"7-280/{i}", "23/5/2022") for i in (1, 4, 5, 6, 7)]
+        mirrors = senate.reconcile(*[
+            senate.normalize(page(lang, records, dossier="7-280", chamber="55-2602"), 7, 280, lang)
+            for lang in ("nl", "fr")])
+        cover = {"senate_document": "7-280/5", "chamber_document": "55K2602005",
+                 "relationship": "joint_document", "date": "2022-05-23",
+                 "source_url": "https://www.dekamer.be/doc/FLWB/Pdf/55/2602/55K2602005.pdf", "page": 1}
+        self.assertEqual(len(mirrors["matching_document_ids"]), 7)
+        self.assertEqual(senate.corroborate_chamber(mirrors, cover)["relationship"], "joint_document")
+
+    def test_information_report_no_chamber_link(self):
+        records = [("8-160/1", "12/11/2025")]
+        mirrors = senate.reconcile(*[
+            senate.normalize(page(lang, records, dossier="8-160", chamber=None), 8, 160, lang)
+            for lang in ("nl", "fr")])
+        self.assertEqual(mirrors["matching_documents"], {"8-160/1": "2025-11-12"})
+        self.assertIsNone(mirrors["publisher_chamber_reference"])
+
+    def test_access_refusal_stops_all_requests(self):
+        with patch.object(senate, "fetch", side_effect=HTTPError(senate.ORIGIN, 403, "Forbidden", {}, None)) as fetch:
+            with patch.object(senate.time, "sleep"), redirect_stdout(StringIO()) as output:
+                self.assertEqual(senate.main(), 1)
+        self.assertEqual(fetch.call_count, 1)
+        report = json.loads(output.getvalue())["dossiers"]
+        self.assertEqual(report[0]["errors"]["nl"]["status"], 403)
+        self.assertEqual(report[2]["errors"]["fr"]["kind"], "skipped_after_access_refusal")
 
     def test_only_reviewed_urls(self):
         with self.assertRaises(ValueError):
