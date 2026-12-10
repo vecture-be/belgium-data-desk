@@ -39,5 +39,23 @@ class AuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.audit_pair(42, self.page, self.api)
 
+    def test_normalization_preserves_grain(self):
+        data = {"id": self.identity, "nummer": "1039", "zittingsjaar": "2026-2027", "volgnr": "1",
+                "parlementair-initiatief": [{"id": self.identity}, {"id": 123}],
+                "procedureverloop": [{"datum": "2026-10-26", "status": "Ingediend"},
+                                      {"datum": "2026-10-26", "status": "Verwezen"}],
+                "status": [{"status": "In behandeling"}], "staatsblad": [], "stemming": []}
+        normalized = audit.normalize_initiative(data, self.identity)
+        self.assertEqual(len(normalized["procedure_observations"]), 2)
+        self.assertTrue(normalized["related_initiatives"][0]["self_reference"])
+        self.assertEqual(normalized["legal_force"], "not_established")
+        data["parlementair-initiatief"].append({"id": 123})
+        with self.assertRaises(ValueError):
+            audit.normalize_initiative(data, self.identity)
+        data["parlementair-initiatief"].pop()
+        data["zittingsjaar"] = "2025-2026"
+        with self.assertRaises(ValueError):
+            audit.normalize_initiative(data, self.identity)
+
 if __name__ == "__main__":
     unittest.main()
