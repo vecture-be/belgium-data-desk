@@ -74,6 +74,24 @@ const excluded=scopedIndex.search({query:result.records[0].reference,sessionId:"
 assert.deepEqual([excluded.total,excluded.referenceTotalBeforeFilters],[0,2]);
 assert.equal(scopedIndex.search({sessionId:"3"}).total,1);
 assert.throws(()=>scopedIndex.search({sessionId:3}));
+// Large collision buckets must not turn a result cap into missing records or
+// understated title/URL counts. One scoped singleton remains non-identifying.
+const many=Array.from({length:53},(_,i)=>({...placeholders[0],
+  id:"be:walloon-parliament:publication:"+(900000+i),legislatureId:"1",
+  sessionId:i<51?"2":i===51?"3":null,title:"Report "+i,
+  documentUrl:"https://www.parlement-wallonie.be/report/"+i}));
+const crowded=buildPublicationIndex(many);
+const all=crowded.search({query:many[0].reference,limit:50});
+assert.deepEqual([all.total,all.results.length,all.truncated,all.referenceTotalBeforeFilters],[53,50,true,53]);
+const unique=crowded.search({query:many[0].reference,legislatureId:"1",sessionId:"3"});
+assert.deepEqual([unique.total,unique.referenceTotalBeforeFilters,unique.referenceAmbiguous,unique.referenceNonIdentifying,unique.results[0].id],
+  [1,53,false,true,many[51].id]);
+const groups=crowded.referenceDiagnostics();
+assert.deepEqual([groups.ambiguousReferenceGroups,groups.recordsWithAmbiguousReference,groups.largestAmbiguousGroup,
+  groups.resolvedByScope,groups.stillAmbiguousInScope,groups.missingScope,groups.nonIdentifyingScopeSingletons],
+  [1,53,53,1,51,1,1]);
+assert.deepEqual([groups.ambiguousGroupExamples[0].distinctTitles,groups.ambiguousGroupExamples[0].distinctDocumentUrls],[53,53]);
+assert.deepEqual(buildPublicationIndex([...many].reverse()).referenceDiagnostics(),groups);
 assert.equal(indexed.search({query:"be:walloon-parliament:publication:999999"}).total,0);
 assert.equal(indexed.search({query:"budget général"}).results[0].nativeId,"53663");
 assert.equal(indexed.search({query:"budget zyxnonexistent"}).total,0);
@@ -107,6 +125,8 @@ assert.equal(audited.integrity,"count_corroborated");
 assert.equal(audited.reviewRequired,true);
 assert.equal(audited.retrieval.idFailures,0);
 assert.equal(audited.retrieval.referenceFailures,0);
+assert.equal(audited.retrieval.scopedReferenceFailures,0);
+assert.equal(audited.retrieval.referenceReplayTruncated,0);
 assert.equal(auditExport(bytes,{...evidence,inputScope:"publisher_export"}).coverage.inputScope,"publisher_export");
 assert.equal(audited.rawSha256,createHash("sha256").update(bytes).digest("hex"));
 const nextDay=auditExport(bytes,{...evidence,observedOn:"2026-12-11"});
