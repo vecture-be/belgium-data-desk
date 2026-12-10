@@ -993,12 +993,13 @@ async function loadRecord(reader,rawId){
   return{d,x};
 }
 // Files preview_dataset can read: CSV/TSV distributions that the harvest put in the catalogue relay index.
-const previewable=x=>(x.files||[]).filter(f=>f.r&&!f.fm&&!f.fu&&(!f.a||["download","declared_download"].includes(f.a)));
+const previewable=x=>(x.files||[]).filter(f=>f.r&&!f.fm&&!f.fu&&(!f.a||["download","declared_download"].includes(f.a)||f.a==="service"&&limitedDistribution(f.u)));
 // A profile belongs to a URL, not to the dataset's other language editions.
 // Keep the default preview and analysis on the same inspected distribution.
 function chooseDistribution(x,card,files){
   const profiled=card?.validation?.status!=="historical_unvalidated"&&card?.file?.url;
-  return files.find(f=>f.u===profiled)||files.find(f=>f.u===x.cf)||files[0];
+  const complete=files.filter(f=>!limitedDistribution(f.u)),eligible=complete.length?complete:files;
+  return eligible.find(f=>f.u===profiled)||eligible.find(f=>f.u===x.cf)||eligible[0];
 }
 const ANALYSIS_RELAY_LIMIT=8*1024*1024;
 // EU frequency vocabulary (publications.europa.eu/resource/authority/frequency) as words. A publisher that points at an unresolved
@@ -1022,7 +1023,7 @@ export function updateCycle(code){
 function analysisFor(x,origin,id,dialect=null,card=null,structured=null,selected=null){
   const files=x.files||[],downloads=files.filter(y=>!y.fm&&!y.fu&&(["download","declared_download"].includes(y.a)||(!y.a&&y.r)));
   // Do not call an access page or API documentation a whole-file download.
-  const f=selected||chooseDistribution(x,card,downloads.filter(y=>y.r))||chooseDistribution(x,card,downloads.filter(y=>/csv|tsv/i.test(y.f||"")))||chooseDistribution(x,card,downloads);
+  const f=selected||chooseDistribution(x,card,downloads.filter(y=>y.r))||chooseDistribution(x,card,downloads.filter(y=>/csv|tsv/i.test(y.f||"")))||chooseDistribution(x,card,downloads)||chooseDistribution(x,card,previewable(x).filter(y=>limitedDistribution(y.u)));
   if(!f)return files.length?{access_note:"No direct whole-file download has been identified. Open the publisher's access page or service, and follow its terms; an API or registration page is not the data file.",access_links:files.map(y=>({url:y.u,kind:y.a||"unknown",...(y.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:y.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(y.ac?{conditions:y.ac}:{})}))}:x.url?{access_note:"No direct distribution is indexed. Consult the publisher landing page for actual access, formats and reuse terms; this is not a verified data file or API.",access_links:[{url:x.url,kind:"landing_page"}]}:null;
   const host=u=>{try{return new URL(u).hostname}catch{return null}};
   const observedSize=card?.file?.url===f.u?card.file.total_bytes:null;
