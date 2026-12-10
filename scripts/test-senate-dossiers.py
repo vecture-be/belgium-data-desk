@@ -3,6 +3,10 @@
 import importlib.util
 from pathlib import Path
 import unittest
+import json
+import subprocess
+import sys
+import tempfile
 
 spec = importlib.util.spec_from_file_location("senate", Path(__file__).with_name("audit-senate-dossiers.py"))
 senate = importlib.util.module_from_spec(spec)
@@ -64,6 +68,22 @@ class SenateTest(unittest.TestCase):
                     old.replace("www.senate.be", "example.com"), old.replace("https:", "http:"),
                     old + "&NR=127"):
             self.assertFalse(senate.same_dossier_redirect(old, new))
+
+    def test_private_replay_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            capture = Path(tmp) / "capture.html"
+            capture.write_text(fixture(), encoding="utf-8")
+            cmd = [sys.executable, spec.origin, "--file", str(capture), "--reference", "8-127", "--language", "nl"]
+            result = subprocess.run(cmd, check=True, capture_output=True, text=True)
+            data = json.loads(result.stdout)
+            self.assertEqual(data["evidenceMode"], "private_capture_replay")
+            self.assertIsNone(data["observedAt"])
+            self.assertNotIn("private name", result.stdout)
+            self.assertEqual(len(data["rawSha256"]), 64)
+            capture.write_bytes(b"x" * (senate.MAX_BYTES + 1))
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("capture.html", result.stdout)
 
     def test_fixed_sample(self):
         with self.assertRaises(ValueError):
