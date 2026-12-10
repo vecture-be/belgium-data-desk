@@ -10,6 +10,7 @@ spec.loader.exec_module(m)
 BASE = "https://www.parlementfrancophone.brussels"
 def row(path, period, kind, number=None, links=()):
     return {"url": BASE + path, "session": period, "type": kind, "number": number,
+            "reviewed_on": "2026-12-10",
             "associated": list(links)}
 
 # Native reference and explicit URL association controls reviewed 2026-12-10.
@@ -52,7 +53,9 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(result["claims"][0]["reciprocal"])
 
     def test_invalid_identity_and_period(self):
-        for bad in [{**BUDGET, "session": "2026 - 2028"},
+        for bad in [{**BUDGET, "reviewed_on": "2026-02-30"},
+                    {**BUDGET, "reviewed_on": "20261210"},
+                    {**BUDGET, "session": "2026 - 2028"},
                     {**BUDGET, "number": "64 (2025 - 2026) - N° 1"},
                     {**BUDGET, "url": "https://www.parlementfrancophone.brussels.example/documents/x"},
                     {**BUDGET, "url": BASE + "/documents/documents-parlementaires"},
@@ -78,6 +81,9 @@ class EvidenceTests(unittest.TestCase):
         b = m.reconcile([REGULATION, linked(BUDGET, REGULATION, wrong)])
         self.assertEqual(a, b)
         self.assertEqual({c["status"] for c in a["claims"]}, {"target_metadata_matches", "target_metadata_mismatch"})
+        self.assertEqual({c["declared_target"]["reference"] for c in a["claims"]}, {(64, 3), (64, 4)})
+        self.assertTrue(all(c["target_observation"]["reference"] == (64, 3) for c in a["claims"]))
+        self.assertTrue(all(c["source_observation"]["reviewed_on"] == "2026-12-10" for c in a["claims"]))
 
 if __name__ == "__main__":
     unittest.main()
