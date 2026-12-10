@@ -80,7 +80,7 @@ class TestCOCOF(unittest.TestCase):
 
     def test_wrong_content_and_limits(self):
         for body in [b"<h1>Access denied</h1>", b"\xff", b"x" * (a.MAX_BYTES + 1),
-                     html() + b"<h1>Unexpected heading</h1>"]:
+                     html().replace(b"<dl>", b"<h1>Unexpected heading</h1><dl>")]:
             with self.assertRaises(ValueError):
                 a.parse_detail(body, URL)
         with self.assertRaises(ValueError):
