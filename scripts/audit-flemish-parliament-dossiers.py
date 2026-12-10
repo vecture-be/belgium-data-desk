@@ -206,10 +206,55 @@ def bounded_file(path):
         raise ValueError("replay exceeds size limit")
     return raw
 
+# Independently reviewed public initiative pages, not search-derived status guesses.
+LIFECYCLE_CONTROLS = {
+    2061362: {"number": "943", "sequence": "1", "adopted": "2026-07-15", "sanctioned": "2026-07-17", "published": "2026-07-29", "gazette_number": "167", "votes": [114, 0, 1]},
+    2020891: {"number": "797", "sequence": "1", "adopted": "2026-06-03", "sanctioned": "2026-06-05", "published": "2026-06-17", "gazette_number": "131", "votes": [63, 1, 40]},
+}
+def inspect_lifecycle(raw, identity):
+    data = decode_object(raw)
+    control = LIFECYCLE_CONTROLS[identity]
+    if type(data.get("id")) is not int or data["id"] != identity or any(data.get(k) != v for k, v in (("nummer", control["number"]), ("volgnr", control["sequence"]), ("zittingsjaar", "2025-2026"))):
+        raise ValueError("lifecycle control identity mismatch")
+    result = {"native_id": identity, "source_url": API + str(identity), "sha256": digest(raw),
+              "reference": control["number"] + " (2025-2026)", "legal_force": "not_established"}
+    for key in ("procedureverloop", "status", "staatsblad", "stemming"):
+        items = data.get(key)
+        if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
+            raise ValueError("lifecycle collection shape mismatch")
+        if key in ("procedureverloop", "status"):
+            result[key] = [{"status": source_scalar(item.get("status")), "datum": source_scalar(item.get("datum"))} for item in items]
+        else:
+            # Only schema and explicitly reviewed numeric/date fields. Never log individual voters.
+            result[key] = [{"keys": sorted(item), "fields": {
+                k: {"type": type(v).__name__, **({"count": len(v)} if isinstance(v, list) else {"keys": sorted(v)} if isinstance(v, dict) else {})}
+                for k, v in item.items()}} for item in items]
+    return result
+
+def audit_lifecycle(replay_dir):
+    results = []
+    for identity in LIFECYCLE_CONTROLS:
+        try:
+            raw = bounded_file(replay_dir / f"{identity}.json") if replay_dir else fetch(API + str(identity), "application/json")
+            results.append(inspect_lifecycle(raw, identity))
+        except urllib.error.HTTPError as exc:
+            results.append({"native_id": identity, "error_type": "HTTPError", "status": exc.code})
+        except (OSError, ValueError, RecursionError) as exc:
+            results.append({"native_id": identity, "error_type": type(exc).__name__})
+    ok = all("sha256" in r for r in results)
+    print(json.dumps({"observed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                      "mode": "private_replay" if replay_dir else "live",
+                      "lifecycle_controls_retrieved": ok, "promotion_allowed": False,
+                      "results": results}, ensure_ascii=False, sort_keys=True))
+    return 0 if ok else 1
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--replay-dir", type=Path, help="Local private <id>.html and <id>.json pairs")
+    parser.add_argument("--lifecycle", action="store_true", help="Audit adopted and published initiative controls")
     args = parser.parse_args()
+    if args.lifecycle:
+        return audit_lifecycle(args.replay_dir)
     reports = []
     for identity in CONTROLS:
         report = {"native_id_requested": identity, "promotion_allowed": False}
