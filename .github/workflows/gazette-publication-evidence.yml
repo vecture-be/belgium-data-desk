@@ -15,3 +15,15 @@ jobs:
           node-version: '22'
       - run: node --check lib/gazette-publication-evidence.mjs
       - run: node scripts/test-gazette-publication-evidence.mjs
+      - run: python3 scripts/audit-gazette-publication-evidence.py --self-test
+  source-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          python3 scripts/audit-gazette-publication-evidence.py --live > "$RUNNER_TEMP/gazette-audit.json"
+          node scripts/check-gazette-publication-audit.mjs "$RUNNER_TEMP/gazette-audit.json"
