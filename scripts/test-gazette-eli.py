@@ -99,6 +99,14 @@ class GazetteTests(unittest.TestCase):
                 self.assertEqual(result["status"], "unverified")
                 self.assertIn(flag, result["problems"])
 
+    def test_explicit_legacy_charset_and_strict_decoding(self):
+        raw = b'<html><head><meta charset="windows-1252"></head><body>\x80</body></html>'
+        self.assertEqual(gazette.html_charset(raw, None), "windows-1252")
+        self.assertEqual(gazette.html_charset(raw, "utf-8"), "utf-8")
+        self.assertEqual(gazette.html_charset(b"<html></html>", None), "utf-8")
+        with self.assertRaises(UnicodeError):
+            gazette.assess(URL, URL, raw, "utf-8")
+
     def test_article_locator_rejects_repeated_or_mismatched_values(self):
         url = gazette.article_url("2026005724", "2026-07-29")
         for bad in [url + "&numac=2026005725", url.replace("language=nl", "language=fr"),
