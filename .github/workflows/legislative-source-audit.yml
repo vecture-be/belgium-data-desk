@@ -6,6 +6,9 @@ on:
       - 'lib/legislative-publication-index.mjs'
       - 'scripts/audit-walloon-publications.mjs'
       - 'scripts/audit-legislative-sources.py'
+      - 'scripts/replay-codex-adapter.mjs'
+      - 'lib/codex-versions.mjs'
+      - 'lib/legislation.mjs'
       - '.github/workflows/legislative-source-audit.yml'
   workflow_dispatch:
 permissions:
@@ -29,5 +32,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
-      - name: Inspect bounded official XML and article-version JSON
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Inspect bounded official XML and article-version JSON and replay adapter
         run: python3 scripts/audit-legislative-sources.py
