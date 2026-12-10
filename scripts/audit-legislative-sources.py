@@ -143,10 +143,12 @@ def xml_shape(body):
 
 
 # Exact combinations corroborated against public Chamber HTML and XML controls
-# in source audit 48651964963. Unknown combinations remain unclassified.
+# in source audits 48651964963 and 48652224075. Unknown combinations remain unclassified.
 CHAMBER_OUTCOMES = {
     ("HANGEND KAMER", "00"): "pending_in_chamber",
     ("INGETROKKEN KAMER", "13"): "withdrawn_in_chamber",
+    ("ZONDER VOORWERP KAMER", "14"): "without_object_in_chamber",
+    ("VERWORPEN KAMER", "15"): "rejected_by_chamber",
     ("AANGENOMEN KAMER", "16"): "adopted_by_chamber",
 }
 
@@ -166,6 +168,10 @@ def chamber_lifecycle(dossier):
     zero_number = isinstance(number, str) and bool(re.fullmatch(r"0+", number))
     if law and gazette and gazette < law:
         flags.append("reported_gazette_date_precedes_reported_law_date")
+    non_adopted_publication = bool((law or gazette) and status in (
+        "withdrawn_in_chamber", "without_object_in_chamber", "rejected_by_chamber"))
+    if non_adopted_publication:
+        flags.append("publication_dates_with_non_adopted_situation")
     if zero_number:
         flags.append("zero_gazette_number")
     if status == "unclassified" and (situation in {k[0] for k in CHAMBER_OUTCOMES}
@@ -178,6 +184,7 @@ def chamber_lifecycle(dossier):
         "outcomeDate": outcome["date"],
         "outcomeDateRole": date_role,
         "publicationFields": ("chronology_inconsistent" if law and gazette and gazette < law
+                              else "procedurally_inconsistent" if non_adopted_publication
                               else "reported" if law and gazette and number and not zero_number
                               else "incomplete_or_unreported"),
         "qualityFlags": flags,
@@ -608,6 +615,11 @@ def self_test():
     control["sourceSituation"]["sourceK"]["nl"] = "AANGENOMEN KAMER"
     check(chamber_lifecycle(control)["chamberStatus"] == "unclassified")
     check("unmatched_reviewed_procedural_pair" in chamber_lifecycle(control)["qualityFlags"])
+    control["sourceSituation"]["sourceK"]["nl"] = "VERWORPEN KAMER"
+    control["mainDocument"]["vote"]["code"] = "15"
+    control["publicationEvidence"]["gazetteDate"]["date"] = "2026-07-30"
+    check(chamber_lifecycle(control)["publicationFields"] == "procedurally_inconsistent")
+    check("publication_dates_with_non_adopted_situation" in chamber_lifecycle(control)["qualityFlags"])
     check(compare_chamber_control({"status": "unavailable"}, {})["status"] == "source_unavailable")
     check(probe_chamber("56K1580", lambda url, origin: (raw, {"url": url}))["status"] == "observed")
     check(probe_chamber("56K1581", lambda url, origin: (raw, {"url": url}))["status"] == "unavailable")
