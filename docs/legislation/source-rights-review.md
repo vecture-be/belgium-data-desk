@@ -20,7 +20,7 @@ node scripts/check-legislative-source-rights.mjs --self-test
 node scripts/check-legislative-source-rights.mjs --as-of 2026-12-10
 ```
 
-Validation rejects missing/duplicate scopes, invented approval fields, inconsistent status/licence, missing blockers and exclusions, invalid or future evidence dates, duplicate evidence URLs and insecure URL syntax. It does not cryptographically attest publisher policy or validate arbitrary sites as official; URLs were manually reviewed. Output includes a SHA-256 of the checked-in inventory, not a publisher response hash. The default CLI is a report, not a release gate; stale evidence is explicit. No network calls, raw captures or owner approval.
+Validation rejects missing/duplicate scopes, invented approval fields, inconsistent status/licence, missing blockers and exclusions, invalid or future evidence dates, duplicate evidence URLs and insecure URL syntax. It does not cryptographically attest publisher policy. Exact scope-specific publisher host allowlists and required host coverage reject cross-source substitution; URLs and content were manually reviewed. Each observation distinguishes direct page inspection, direct page plus earlier CI evidence, and indexed official excerpt. Indexed excerpts require a direct-recheck blocker. Each blocker has a deterministic concrete review action, and the report carries evidence dates and methods. Output includes a SHA-256 of the checked-in inventory, not a publisher response hash. The default CLI is a report, not a release gate; stale evidence is explicit. No network calls, raw captures or owner approval.
 
 ## Integration next actions
 
@@ -30,3 +30,7 @@ Validation rejects missing/duplicate scopes, invented approval fields, inconsist
 4. Prefer CEL­LAR metadata and offered Flemish Parliament metadata for a narrow reviewed pilot, not automatic promotion. Wallex is a newly promising research candidate, not an implemented adapter.
 
 Exact-head CI results to be recorded in the PR and issue after observation.
+
+## First exact-head verification
+
+Code 324d6a7806aa449a1770c08c77d642d7814279bd: [push inventory CI 48660266320](https://github.com/vecture-be/belgium-data-desk/actions/runs/48660266320) completed SUCCESS; actual job 149558979962 logged 24 checks, 16 scopes (8 conditional, 8 unresolved), zero approvals, inventory digest b88abbd4a495d4d1b822a1f288ca3a4fab3a3c57e6f29c28a2d3c213e5e4201d. [Draft PR #452](https://github.com/vecture-be/belgium-data-desk/pull/452), initially mergeable and exactly four added files; no shared paths. Follow-up tightens evidence host/scope binding and observation methods and adds actionable blocker mapping; check new head separately.
