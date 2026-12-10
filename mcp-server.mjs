@@ -916,8 +916,33 @@ export async function searchDatasets(reader,args){
   const completeLexical=results.some(r=>!r.matches_only&&!r.authoritative_source&&r.match_basis!=="authoritative_component");
   const matchStatus=!results.length?"no_results":rawQuery.length>200||unranked.length?"query_not_fully_ranked":exactShown?"exact_title":
     pinned.length?(primaryAuthorityUncertain?"authoritative_topic_partial":"authoritative_topic_match"):completeLexical?(reviewedSubjects.length?"reviewed_concepts_matched":"all_ranked_terms_matched"):"partial_matches_only";
+  // Edition labels are useful alternatives, never evidence satisfying the
+  // explicit covers_year observation filter. Restrict by region, subject and
+  // remaining facets, and keep the extra reads within the existing budget.
+  const excludedMapEditions=[];
+  if(year&&regionalIntent&&reader.reads<MAX_ASSET_READS-3){
+    const labels=await postings(reader,"~mapedition"+year,shards);
+    for(const idx of labels.filter(i=>inRange(i)&&regionalCandidates.has(i)&&groups.every((g,j)=>own[j].has(i)||related[j].has(i)||tokens[j]===String(year))).slice(0,6)){
+      if(reader.reads>=MAX_ASSET_READS-2||excludedMapEditions.length>=3)break;
+      const d=await docAt(idx),edition=d&&mapEditionEvidence(d.t,d.y);
+      if(!edition||edition.title_edition_year!==year||coversYear(d,year)||filterReasons(d,{ignoreCoverageYear:true}).length)continue;
+      excludedMapEditions.push({id:d.id,title:d.t,publisher:d.p,landing_page:d.w,edition,declared_or_indexed_period:d.y||null,reason:"Named edition matches; observation coverage year is not established."});
+    }
+  }
+  // Alternate scope suggestions reuse already-read postings, not a second
+  // search or an implicit scope switch. Require all ranked concepts.
+  const alternateScopes=[];
+  if(scope!=="all"&&(!results.length||matchStatus==="partial_matches_only")&&(reviewedSubjects.length||tokens.length===1)){
+    const smallest=own.map((s,i)=>[...new Set([...s,...related[i]])]).sort((a,b)=>a.length-b.length)[0]||[];
+    for(const [kind,bounds] of Object.entries(manifest.ranges||{})){
+      if(kind===scope||!Array.isArray(bounds))continue;
+      if(smallest.some(i=>i>=bounds[0]&&i<bounds[1]&&passes(i)&&groups.every((g,j)=>own[j].has(i)||related[j].has(i))))alternateScopes.push(kind);
+    }
+  }
   const publicationIntent=annualReportIntent;
   return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,
+    ...(excludedMapEditions.length?{excluded_map_editions:excludedMapEditions,edition_note:"These are discovery alternatives, not matches to covers_year. Remove the coverage filter and search for the named edition if that is what you intended."}:{}),
+    ...(alternateScopes.length?{alternate_scopes:{scopes:alternateScopes,note:"Indexed subject matches exist outside the selected scope; use an explicit scope or all. No other scope was substituted."}}:{}),
     ...(regionalIntent?{geography_constraint:{region:regionalIntent,note:"Regional catalogue evidence is required for these environmental concepts. Other regions are not substituted. A title, publisher or declared coverage does not establish row-level geography."}}:{}),
     ...(reviewedSubjects.length?{concept_note:"Reviewed multilingual phrase and publisher matches are catalogue discovery evidence. Publisher-domain matches identify relevant sources, not proof of specific measures, inspections or observations. Other query qualifiers must be verified separately."}:{}),
     ...(vmmReport?{publisher_constraint:{publisher:"Flanders Environment Agency",publisher_alias:"Vlaamse Milieumaatschappij (VMM)",note:"Only matching publication records by this publisher are returned. This is not a complete list of all VMM publications."}}:{}),
