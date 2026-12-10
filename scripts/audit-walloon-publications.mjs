@@ -33,7 +33,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
   const countsMatch=countBefore!==null&&countBefore===countAfter&&countBefore===coverage.inputRows;
   const metadataComparison=comparePublisherMetadata(publisherMetadata,publisherMetadataAfter);
   const kinds=new Map(), conflictFields=new Map(), sourceTypes=new Map(), unclassifiedLabels=new Map(), rejectedFields=new Map();
-  let futureDates=0,mediaVariants=0,unresolvedMedia=0,missingDocumentUrls=0,missingTitles=0;
+  let futureDates=0,mediaVariants=0,unresolvedMedia=0,missingDocumentUrls=0,missingTitles=0,nonIdentifyingReferences=0;
   let earliest=null,latest=null;
   for(const r of records){
     increment(kinds,r.kind);increment(sourceTypes,r.sourceType);
@@ -45,6 +45,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     unresolvedMedia+=r.unresolvedMediaReferenceCount;
     if(!r.documentUrl)missingDocumentUrls++;
     if(!r.title)missingTitles++;
+    if(r.referenceQuality==="non_identifying")nonIdentifyingReferences++;
   }
   for(const c of conflicts){
     for(const field of Object.keys(c.fields))increment(conflictFields,field);
@@ -64,7 +65,18 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
       if(byRef.referenceAmbiguous){
         ambiguousReferences++;
         const groupKey=JSON.stringify(byRef.results.map(hit=>hit.id));
-        ambiguityGroups.set(groupKey,byRef.total);
+        if(!ambiguityGroups.has(groupKey)){
+          const hits=byRef.results;
+          ambiguityGroups.set(groupKey,{
+            reference:r.reference,total:byRef.total,
+            sampleTruncated:hits.length<byRef.total,
+            kinds:[...new Set(hits.map(hit=>hit.kind))].sort(),
+            sourceTypes:[...new Set(hits.map(hit=>hit.sourceType))].sort(),
+            distinctDocumentUrls:new Set(hits.map(hit=>hit.documentUrl).filter(Boolean)).size,
+            distinctTitles:new Set(hits.map(hit=>hit.title).filter(Boolean)).size,
+            sampleIds:hits.slice(0,3).map(hit=>hit.id)
+          });
+        }
         if(!r.legislatureId||!r.sessionId)missingScope++;
         else {
           const scoped=index.search({query:r.reference,jurisdiction:r.jurisdiction,legislatureId:r.legislatureId,sessionId:r.sessionId,limit:50});
@@ -85,7 +97,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     return {request,total:hit.total,match:hit.match,firstIds:hit.results.map(r=>r.id)};
   });
   return {
-    retrieval:{indexed:index.size,idFailures,referenceFailures,recordsWithAmbiguousReference:ambiguousReferences,ambiguousReferenceGroups:ambiguityGroups.size,resolvedByScope,stillAmbiguousInScope,missingScope,largestAmbiguousGroup:Math.max(0,...ambiguityGroups.values()),searchExamples},
+    retrieval:{indexed:index.size,idFailures,referenceFailures,recordsWithAmbiguousReference:ambiguousReferences,ambiguousReferenceGroups:ambiguityGroups.size,resolvedByScope,stillAmbiguousInScope,missingScope,largestAmbiguousGroup:Math.max(0,...[...ambiguityGroups.values()].map(g=>g.total)),ambiguousGroupExamples:[...ambiguityGroups.values()].sort((a,b)=>b.total-a.total||(a.reference<b.reference?-1:a.reference>b.reference?1:0)).slice(0,10),searchExamples},
     source:normalized.source, rawSha256:hash(bytes), bytes:bytes.length,
     normalizedRecordsSha256:hash(JSON.stringify(records)),
     // DateEvidence depends on observation date, not just publisher content.
@@ -94,7 +106,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     coverage:{...coverage, countBefore,countAfter, countCorroboration:countsMatch?"matched":"unverified_or_changed"},
     quality:{kinds:sorted(kinds),sourceTypes:sorted(sourceTypes),conflictFields:sorted(conflictFields),rejectedFields:sorted(rejectedFields),
       unclassifiedTypeLabels:[...unclassifiedLabels].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,count])=>{const [sourceType,sourceTypeLabel]=JSON.parse(key);return {sourceType,sourceTypeLabel,count};}),futureDates,
-      multiRowPublications:mediaVariants,unresolvedMediaReferences:unresolvedMedia,missingDocumentUrls,missingTitles,earliestSourceDate:earliest,latestSourceDate:latest},
+      multiRowPublications:mediaVariants,unresolvedMediaReferences:unresolvedMedia,missingDocumentUrls,missingTitles,nonIdentifyingReferences,earliestSourceDate:earliest,latestSourceDate:latest},
     // No implicit promotion, even when counts agree: rights, scope and
     // reconciliation of conflicts still require review.
     reviewRequired:true,

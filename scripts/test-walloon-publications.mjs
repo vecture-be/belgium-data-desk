@@ -43,6 +43,16 @@ const roi=normalizeWalloonPublications([
   {...a,pub_id:"999998",pub_type:"ROI",pub_typecomplet:"unknown label"}
 ],evidence);
 assert.deepEqual(roi.records.map(r=>r.kind),["rules_of_procedure_document","unclassified_publication","rules_of_procedure_amendment_proposal"]);
+// Observed placeholders remain discoverable, but cannot identify a document even
+// when a filter leaves exactly one result.
+const placeholders=normalizeWalloonPublications([
+  {...a,pub_type:"RAPPORT",pub_reference:"RAPPORT  (2021-2022)"},
+  {...a,pub_id:"999999",pub_type:"DOC",pub_reference:"DOC 0 (se2024)"}
+],evidence).records;
+assert.ok(placeholders.every(r=>r.referenceQuality==="non_identifying"));
+const placeholderIndex=buildPublicationIndex(placeholders);
+assert.equal(placeholderIndex.search({query:"DOC 0 (se2024)"}).referenceNonIdentifying,true);
+assert.equal(placeholderIndex.search({query:placeholders[0].id}).match,"exact_id");
 const indexed=buildPublicationIndex(result.records);
 assert.equal(indexed.search({query:result.records[0].id}).results[0].id,result.records[0].id);
 assert.equal(indexed.search({query:result.records[0].id}).match,"exact_id");
@@ -68,6 +78,16 @@ assert.equal(indexed.search({query:"ODJC 69 (2026-2027)",jurisdiction:"be-flande
 assert.equal(indexed.search({query:"!!!"}).total,0);
 assert.throws(()=>indexed.search({}));
 assert.throws(()=>buildPublicationIndex([result.records[0],result.records[0]]));
+// An index is an edition, not a mutable view over caller-owned records.
+const input=structuredClone(result.records[0]);
+const stable=buildPublicationIndex([input]);
+const original=structuredClone(input);
+input.title="changed externally";input.id="different";input.mediaReferences.push("external mutation");
+const returned=stable.search({query:original.id}).results[0];
+assert.deepEqual(returned,original);
+returned.title="changed via result";returned.mediaReferences.push("result mutation");
+assert.deepEqual(stable.search({query:original.id}).results[0],original);
+assert.throws(()=>buildPublicationIndex([original,{...original,id:original.id.toUpperCase()}]),/Ambiguous normalized publication identity/);
 assert.equal(buildPublicationIndex(blank.records).search({query:blank.records[0].reference}).total,1);
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
 const csv=[headers.join(";"),...rows.map(r=>headers.map(h=>quote(r[h])).join(";"))].join("\r\n");

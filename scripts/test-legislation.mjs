@@ -1,4 +1,4 @@
-import { selectArticleVersion, compareArticleVersions, searchDossiers } from "../lib/legislation.mjs";
+import { selectArticleVersion, selectArticleVersionMetadata, compareArticleVersions, searchDossiers } from "../lib/legislation.mjs";
 import { dossier } from "../research/legislation/company-car-proposal.mjs";
 
 function runTests() {
@@ -19,6 +19,15 @@ function runTests() {
   rejects(()=>selectArticleVersion([a,a],"2026-01-01"),"duplicate");
   rejects(()=>selectArticleVersion([a,{...b,language:"fr"}],"2026-01-01"),"mixed language");
   rejects(()=>selectArticleVersion([{...a,end:{kind:"date",day:"2020-01-01"}}],"2026-01-01"),"empty interval");
+  // The documented Codex list contains intervals but no article text.
+  const metadata=[a,b].map(({text,...row})=>row);
+  const selected=selectArticleVersionMetadata(metadata,"2026-12-10",{reportedTotal:2});
+  check(selected.status==="matched"&&selected.version.id==="v1"&&selected.listCoverage==="reported_count_matched","metadata first, text fetched separately");
+  check(selectArticleVersionMetadata([metadata[0]],"2026-12-10",{reportedTotal:2}).status==="indeterminate_coverage","partial list cannot resolve a definite match");
+  check(selectArticleVersionMetadata([],"2026-12-10").status==="indeterminate_coverage","unknown count is not evidence of absence");
+  check(selectArticleVersionMetadata([],"2026-12-10",{reportedTotal:0}).status==="not_found_in_supplied_versions","explicit empty reported list");
+  rejects(()=>selectArticleVersionMetadata(metadata,"2026-12-10",{reportedTotal:1}),"inconsistent reported count");
+  rejects(()=>selectArticleVersion(metadata,"2026-12-10"),"legacy text selection still requires exact text");
   check(compareArticleVersions(a,b).status==="changed"&&compareArticleVersions(a,b).before.text==="A.\n","exact whitespace preserved");
   check(compareArticleVersions(a,{...b,text:a.text}).status==="unchanged","identical text");
   rejects(()=>compareArticleVersions(a,{...b,articleId:"another"}),"different article");

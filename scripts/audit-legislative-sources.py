@@ -1,11 +1,11 @@
 """Bounded read-only source probes; metadata evidence, no corpus or deployment."""
 import hashlib
+from datetime import date, datetime, timezone
 import json
 import re
 import urllib.request
 import urllib.parse
 import xml.etree.ElementTree as ET
-from chamber_dossier import dossier_evidence
 
 MAX_BYTES = 2 * 1024 * 1024
 CODEX = "https://codex.opendata.api.vlaanderen.be"
@@ -45,13 +45,83 @@ def local(tag):
     return tag.rsplit("}", 1)[-1]
 
 
-def xml_shape(body):
+# Extract explicit source fields by full XML path. Keep absent, blank and
+# conflicting values distinct; do not infer adoption from an empty VOTE or
+# Gazette publication from an empty MONITEUR element.
+CHAMBER_FIELDS = {
+    "dossierReference": "SDOCNAME",
+    "nativeDossierId": "ID",
+    "legislature": "LEG",
+    "dossierStatusChamberNl": "SITU/SITUK_textN",
+    "dossierStatusChamberFr": "SITU/SITUK_textF",
+    "dossierStatusSenateNl": "SITU/SITUS_textN",
+    "dossierStatusSenateFr": "SITU/SITUS_textF",
+    "mainDocumentReference": "BICAM/MAINDOC/BICAM_SDOCNAME",
+    "mainDocumentNumber": "BICAM/MAINDOC/DOCNR",
+    "mainDocumentSequence": "BICAM/MAINDOC/MAIN_VOLGNR",
+    "mainDocumentLegislature": "BICAM/MAINDOC/LEGISL",
+    "mainDocumentSession": "BICAM/MAINDOC/SESSION",
+    "mainDocumentType": "BICAM/MAINDOC/MAINDOC_TYPE/MAINDOC_TYPE_KODE",
+    "mainDocumentVoteCode": "BICAM/MAINDOC/VOTE/VOTE_TYPE/VOTE_TYPE_KOD",
+    "mainDocumentVoteNl": "BICAM/MAINDOC/VOTE/VOTE_TYPE/VOTE_TYPE_NL",
+    "mainDocumentVoteFr": "BICAM/MAINDOC/VOTE/VOTE_TYPE/VOTE_TYPE_FR",
+    "depositDate": "BICAM/MAINDOC/DEPOTDAT",
+    "distributionDate": "BICAM/MAINDOC/DISTRIBUTION_DATE",
+    "considerationDate": "BICAM/MAINDOC/CONSID",
+    "mainDocumentVoteDate": "BICAM/MAINDOC/VOTE/VOTE_DATE",
+    "gazettePublicationDate": "PUBLIC/MONITEUR/MONITEUR_DATE",
+    "lawDate": "PUBLIC/MONITEUR/LAWDAT",
+    "gazetteNumber": "PUBLIC/MONITEUR/MONITEUR_nr",
+}
+
+
+def chamber_field_evidence(root):
+    # The observed dossier XML is non-namespaced. A changed schema should
+    # produce absent observations, not guessed matches on local tag names.
+    result = {}
+    for key, path in CHAMBER_FIELDS.items():
+        nodes = root.findall(path)
+        observation = {"path": "/DOSSIER/" + path}
+        if not nodes:
+            observation["state"] = "absent"
+        elif len(nodes) != 1:
+            observation.update(state="multiple", occurrences=len(nodes))
+        elif len(nodes[0]):
+            observation["state"] = "unexpected_structure"
+        else:
+            raw = (nodes[0].text or "").strip()
+            if not raw:
+                observation["state"] = "blank"
+            elif len(raw) > 120:
+                observation["state"] = "oversized"
+            else:
+                observation.update(state="present", raw=raw)
+                if key.endswith("Date"):
+                    try:
+                        if not re.fullmatch(r"\d{8}", raw):
+                            raise ValueError("unexpected date encoding")
+                        observation["calendarDay"] = date.fromisoformat(
+                            raw[:4] + "-" + raw[4:6] + "-" + raw[6:]).isoformat()
+                    except ValueError:
+                        observation["calendarDay"] = None
+        result[key] = observation
+    return result
+
+
+def parse_dossier(body):
     # Reject DTD/entity declarations before parsing, including UTF-16/NUL input.
+    if not isinstance(body, bytes) or not body or len(body) > MAX_BYTES:
+        raise ValueError("invalid dossier byte budget")
     if b"\x00" in body or re.search(br"<!\s*(?:DOCTYPE|ENTITY)\b", body, re.I):
         raise ValueError("unsupported XML declarations")
     root = ET.fromstring(body)
-    if local(root.tag).lower() == "html":
-        raise ValueError("HTML instead of dossier XML")
+    if root.tag != "DOSSIER":
+        raise ValueError("unexpected dossier XML root")
+    return root
+
+
+def xml_shape(body):
+    root = parse_dossier(body)
     counts = {}
     examples = {}
     # Report short scalar values only for procedural/identifier/date fields;
@@ -68,7 +138,101 @@ def xml_shape(body):
         for child in node:
             walk(child, path, depth + 1)
     walk(root)
-    return {"root": local(root.tag), "paths": counts, "scalarExamples": examples}
+    return {"root": local(root.tag), "paths": counts, "scalarExamples": examples,
+            "fieldEvidence": chamber_field_evidence(root)}
+
+
+def normalize_chamber(body, expected, evidence):
+    """Observed dossier metadata; absence is not evidence of adoption or rejection."""
+    root = parse_dossier(body)
+
+    def text(node, path):
+        nodes = node.findall(path) if node is not None else []
+        if len(nodes) > 1 or (nodes and len(nodes[0])):
+            raise ValueError("ambiguous or non-scalar dossier field: " + path)
+        value = nodes[0].text if nodes else None
+        return (value.strip() or None) if value is not None else None
+
+    def labels(node, nl, fr):
+        return {"nl": text(node, nl), "fr": text(node, fr)}
+
+    def dated(node, path):
+        raw = text(node, path)
+        value = None
+        if raw and re.fullmatch(r"\d{8}", raw):
+            try:
+                value = datetime.strptime(raw, "%Y%m%d").date().isoformat()
+            except ValueError:
+                pass
+        return {"date": value, "raw": raw}
+
+    native = text(root, "SDOCNAME")
+    if native != expected or not re.fullmatch(r"\d{2}K\d{4}", expected):
+        raise ValueError("dossier identity does not match request")
+    legislature, number = expected.split("K")
+    native_id = text(root, "ID")
+    if not native_id or not re.fullmatch(r"[0-9]{1,20}", native_id):
+        raise ValueError("missing or invalid native dossier identity")
+    main_docs = root.findall("BICAM/MAINDOC")
+    if len(main_docs) != 1:
+        raise ValueError("single main document required; multiple documents not yet normalized")
+    main = main_docs[0]
+    votes = main.findall("VOTE")
+    if len(votes) > 1:
+        raise ValueError("ambiguous main document vote")
+    vote = votes[0] if votes else None
+    events = []
+    for field, event in (("DEPOTDAT", "deposit"), ("CONSID", "consideration"),
+                         ("DISTRIBUTION_DATE", "distribution"), ("ENVOI", "referral")):
+        d = dated(main, field)
+        if d["raw"]:
+            events.append({"kind": event, **d, "sourceField": field})
+    committees = []
+    for committee in root.findall("COMMISSIES/COMMISSIE"):
+        committees.append({
+            "nativeId": text(committee, "SLEUTEL"),
+            "labels": labels(committee, "COMMISSIE_NAAM/COMMISSIE_NAAM_textN",
+                             "COMMISSIE_NAAM/COMMISSIE_NAAM_textF"),
+            "calendar": [{"code": text(entry, "KALENDER_kode"),
+                          "labels": labels(entry, "KALENDER_textN", "KALENDER_textF"),
+                          **dated(entry, "KALENDER_DATUM")} for entry in committee.findall("KALENDER")]
+        })
+    return {
+        "id": f"be:chamber:dossier:{legislature}:{number}",
+        "sourceDossierId": native_id,
+        "nativeReference": native,
+        "jurisdiction": "be-federal",
+        "titles": labels(root, "TITLE/TITLE_LONG/TITLE_LONG_textN", "TITLE/TITLE_LONG/TITLE_LONG_textF"),
+        "sourceSituation": {
+            "chamber": labels(root, "SITU/SITUK_textN", "SITU/SITUK_textF"),
+            "senate": labels(root, "SITU/SITUS_textN", "SITU/SITUS_textF")
+        },
+        "mainDocument": {
+            "number": text(main, "DOCNR"), "sequence": text(main, "MAIN_VOLGNR"),
+            "typeCode": text(main, "MAINDOC_TYPE/MAINDOC_TYPE_KODE"),
+            "typeLabels": labels(main, "MAINDOC_TYPE/MAINDOC_TYPE_KODE_textN", "MAINDOC_TYPE/MAINDOC_TYPE_KODE_textF"),
+            "pdfReference": text(main, "MAIN_PDFDOC/DOCLINK"),
+            "pdfDate": dated(main, "MAIN_PDFDOC/DOCDATE"),
+            "authors": [{"nativeId": text(author, "AUTEURM_SLEUTEL"),
+                         "familyName": text(author, "AUTEURM_FAMNAAM"),
+                         "givenName": text(author, "AUTEURM_FORNAAM"),
+                         "affiliationAsRecorded": text(author, "AUTEURM_PARTY")}
+                        for author in main.findall("AUTEURM")],
+            "vote": {"code": text(vote, "VOTE_TYPE/VOTE_TYPE_KOD"),
+                     "labels": labels(vote, "VOTE_TYPE/VOTE_TYPE_NL", "VOTE_TYPE/VOTE_TYPE_FR"),
+                     **dated(vote, "VOTE_DATE")}
+        },
+        "events": events,
+        "committees": committees,
+        "publicationEvidence": {
+            "gazetteDate": dated(root, "PUBLIC/MONITEUR/MONITEUR_DATE"),
+            "lawDate": dated(root, "PUBLIC/MONITEUR/LAWDAT"),
+            "gazetteNumber": text(root, "PUBLIC/MONITEUR/MONITEUR_nr")
+        },
+        "legalForce": "not_established",
+        "coverage": "observed_dossier_fields_not_complete_history",
+        "source": evidence
+    }
 
 
 def json_shape(value, depth=0):
@@ -134,8 +298,7 @@ def probe_chamber():
     for path in ("/flwb/xml/56/56K1580.xml", "/doc/flwb/xml/56/56K1580.xml"):
         try:
             body, evidence = read(CHAMBER + path, "www.dekamer.be")
-            return {"status": "observed", **evidence, **xml_shape(body),
-                    "dossierEvidence": dossier_evidence(body, "56K1580")}
+            return {"status": "observed", **evidence, "dossier": normalize_chamber(body, "56K1580", {**evidence, "observedAt": datetime.now(timezone.utc).isoformat()})}
         except (OSError, ValueError, ET.ParseError) as error:
             errors.append({"path": path, "error": str(error)[:200]})
     return {"status": "unavailable", "attempts": errors}
@@ -175,6 +338,18 @@ def self_test():
         if not condition:
             raise AssertionError("Codex source probe regression")
 
+    chamber = xml_shape(b"""<DOSSIER><ID>000123</ID><BICAM><MAINDOC>
+      <DISTRIBUTION_DATE>20260526</DISTRIBUTION_DATE><CONSID>20260230</CONSID>
+      <VOTE><VOTE_DATE/><VOTE_TYPE><VOTE_TYPE_KOD>00</VOTE_TYPE_KOD></VOTE_TYPE></VOTE>
+      </MAINDOC></BICAM><PUBLIC><MONITEUR><MONITEUR_DATE/><MONITEUR_nr>1</MONITEUR_nr>
+      <MONITEUR_nr>2</MONITEUR_nr></MONITEUR></PUBLIC></DOSSIER>""")["fieldEvidence"]
+    check(chamber["nativeDossierId"]["raw"] == "000123")
+    check(chamber["distributionDate"]["calendarDay"] == "2026-05-26")
+    check(chamber["considerationDate"]["calendarDay"] is None)
+    check(chamber["mainDocumentVoteCode"]["raw"] == "00" and chamber["mainDocumentVoteDate"]["state"] == "blank")
+    check(chamber["gazettePublicationDate"]["state"] == "blank" and chamber["gazetteNumber"]["state"] == "multiple")
+    check(chamber["lawDate"]["state"] == "absent")
+
     row = {"Id": 10, "StartDatum": "2020-01-01", "EindDatum": None,
            "StartDatumConditie": "SpecifiedDate", "EindDatumConditie": "Unspecified"}
     envelope = {"TotaalAantal": 2, "ResultatenLijst": [row]}
@@ -198,6 +373,26 @@ def self_test():
         return fake_read(url, origin) if url.endswith("/Versies") else (b'{"Id":11}', {"url":url})
     check(probe_codex(1, wrong_detail)["coverage"]["detailObserved"] == 0)
     check(detail_agreement(row, {**row, "EindDatum": "2026-01-01"}, 1)["differentFields"] == ["EindDatum"])
+
+
+    # Synthetic XML regression: preserve leading-zero ID and missing date;
+    # reject wrong identity and unsupported XML before interpreting status.
+    raw = b"<DOSSIER><SDOCNAME>56K1580</SDOCNAME><ID>000123</ID><BICAM><MAINDOC><CONSID>20260604</CONSID><VOTE><VOTE_DATE>00000000</VOTE_DATE></VOTE></MAINDOC></BICAM></DOSSIER>"
+    dossier = normalize_chamber(raw, "56K1580", {})
+    check(dossier["sourceDossierId"] == "000123")
+    check(dossier["events"][0]["date"] == "2026-06-04")
+    check(dossier["mainDocument"]["vote"]["date"] is None and dossier["mainDocument"]["vote"]["raw"] == "00000000")
+    check(dossier["legalForce"] == "not_established")
+    for bad, expected in ((raw, "56K1581"), (b"<!DOCTYPE DOSSIER><DOSSIER/>", "56K1580"),
+                          (raw.replace(b"<ID>000123</ID>", b"<ID>000123</ID><ID>000124</ID>"), "56K1580"),
+                          (raw.replace(b"</BICAM>", b"<MAINDOC/></BICAM>"), "56K1580"),
+                          (raw.replace(b"<ID>000123</ID>", b"<ID/>"), "56K1580")):
+        try:
+            normalize_chamber(bad, expected, {})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid dossier accepted")
 
 
 if __name__ == "__main__":
