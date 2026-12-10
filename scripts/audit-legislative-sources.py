@@ -338,6 +338,30 @@ def detail_agreement(row, detail, article):
             "differentFields": [key for key in shared if row[key] != detail[key]]}
 
 
+def chamber_lifecycle_structure(body):
+    """Report bounded structural evidence for subdocuments and lapse fields.
+
+    Discover source schema without inferring status or logging arbitrary text.
+    """
+    root = parse_dossier(body)
+    result = {}
+    for parent_path in ("BICAM/MAINDOC/SUBDOCS", "BICAM/MAINDOC/CADUC",
+                        "BICAM/MAINDOC/EXCADUC"):
+        parents = root.findall(parent_path)
+        counts = {}
+        def visit(node, path, depth):
+            if depth > 4:
+                return
+            counts[path] = counts.get(path, 0) + 1
+            for child in node:
+                visit(child, path + "/" + local(child.tag), depth + 1)
+        for parent in parents:
+            visit(parent, parent_path, 0)
+        result[parent_path] = {"occurrences": len(parents),
+                               "paths": dict(sorted(counts.items()))}
+    return result
+
+
 def probe_chamber(reference="56K1580", read_source=read):
     if not re.fullmatch(r"[0-9]{2}K[0-9]{4}", reference):
         raise ValueError("invalid Chamber dossier reference")
@@ -347,7 +371,9 @@ def probe_chamber(reference="56K1580", read_source=read):
         path = f"{prefix}/{legislature}/{reference}.xml"
         try:
             body, evidence = read_source(CHAMBER + path, "www.dekamer.be")
-            return {"status": "observed", **evidence, "dossier": normalize_chamber(body, reference, {**evidence, "observedAt": datetime.now(timezone.utc).isoformat()})}
+            return {"status": "observed", **evidence,
+                    "lifecycleStructure": chamber_lifecycle_structure(body),
+                    "dossier": normalize_chamber(body, reference, {**evidence, "observedAt": datetime.now(timezone.utc).isoformat()})}
         except (OSError, ValueError, ET.ParseError) as error:
             errors.append({"path": path, "error": str(error)[:200]})
     return {"status": "unavailable", "attempts": errors}
@@ -357,6 +383,11 @@ def probe_chamber(reference="56K1580", read_source=read):
 # Control selection deliberately covers proposal/bill, adopted/withdrawn and
 # a reported Gazette date preceding the reported law date. No legal inference.
 CHAMBER_CONTROLS = {
+    # Rejection of a non-bill and lapse in a prior legislature: separate
+    # source outcome from law/publication and preserve the native reference.
+    "56K1351": {"situation": "VERWORPEN KAMER", "voteCode": "15",
+                "voteDate": "2026-04-30", "typeCode": "21"},
+    "55K3730": {"situation": "VERVALLEN KAMER", "typeCode": "05"},
     "56K0877": {"situation": "INGETROKKEN KAMER", "voteCode": "13",
                 "voteDate": "2026-03-30", "typeCode": "05"},
     "56K1240": {"situation": "AANGENOMEN KAMER", "voteCode": "16",
@@ -543,6 +574,10 @@ def self_test():
     # Synthetic XML regression: preserve leading-zero ID and missing date;
     # reject wrong identity and unsupported XML before interpreting status.
     raw = b"<DOSSIER><SDOCNAME>56K1580</SDOCNAME><ID>000123</ID><BICAM><MAINDOC><CONSID>20260604</CONSID><VOTE><VOTE_DATE>00000000</VOTE_DATE></VOTE></MAINDOC></BICAM></DOSSIER>"
+    lifecycle = chamber_lifecycle_structure(raw.replace(b"</MAINDOC>", b"<SUBDOCS><SUBDOC/><SUBDOC/></SUBDOCS><CADUC/></MAINDOC>"))
+    check(lifecycle["BICAM/MAINDOC/SUBDOCS"]["paths"]["BICAM/MAINDOC/SUBDOCS/SUBDOC"] == 2)
+    check(lifecycle["BICAM/MAINDOC/CADUC"]["occurrences"] == 1)
+    check(lifecycle["BICAM/MAINDOC/EXCADUC"]["occurrences"] == 0)
     dossier = normalize_chamber(raw, "56K1580", {})
     check(dossier["sourceDossierId"] == "000123")
     for invalid_id in (b"<ID/>", b"<ID>000123</ID><ID>000124</ID>", b"<ID>not-an-id</ID>"):
