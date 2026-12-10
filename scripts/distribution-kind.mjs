@@ -26,5 +26,15 @@ export function distributionKind({name="",format="",url="",access=""}={},curated
 // Permit bounded previews only for explicitly indexed delimited feature responses.
 // This is separate from the complete-download classification.
 export function isPreviewableService(d){
- return distributionKind(d)==="service"&&limitedDistribution(d.url)&&!isFeatureCountRequest(d.url)&&/\b(?:csv|tsv)\b/i.test(String(d.format||""));
+ if(distributionKind(d)!=="service"||!limitedDistribution(d.url)||isFeatureCountRequest(d.url)||!/\b(?:csv|tsv)\b/i.test(String(d.format||"")))return false;
+ try{
+  const u=new URL(d.url),params=new Map([...u.searchParams].map(([k,v])=>[k.toLowerCase(),v.toLowerCase()]));
+  const operation=params.get("request"),service=params.get("service");
+  // An explicit map/schema operation or a service of another type never
+  // qualifies, even if it carries a count parameter or claims CSV.
+  if(operation&&operation!=="getfeature")return false;
+  if(service&&service!=="wfs")return false;
+  if(service==="wfs"||/\/wfs\/?$/i.test(u.pathname))return operation==="getfeature";
+  return operation==="getfeature"||params.has("$top")||params.has("$skip")||/\/collections\/[^/]+\/items\/?$/i.test(u.pathname);
+ }catch{return false}
 }
