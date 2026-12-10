@@ -12,11 +12,12 @@ import { encodingFor } from "./tabular-profile.mjs";
 import { profileColumns, setNisReference } from "./dataset-card.mjs";
 import { loadCuratedItems } from "./build-mcp-index.mjs";
 import { canonicalFormat } from "./national-dcat.mjs";
+import {spatialPrefixEvidence} from "./spatial-prefix-evidence.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url)),pub=path.resolve(__dirname,"../public");
 const args=Object.fromEntries(process.argv.slice(2).reduce((a,x,i,all)=>x.startsWith("--")?[...a,[x.slice(2),all[i+1]&&!all[i+1].startsWith("--")?all[i+1]:"1"]]:a,[]));
 const outFile=path.resolve(args.out||path.join(__dirname,"../.cache/link-probe.jsonl")),limit=Number(args.limit||0);
-const FORMATS=new Set((args.formats||"CSV,TSV,JSON,GeoJSON,XLSX,XLS,Parquet,XML,LDES").split(","));
+const FORMATS=new Set((args.formats||"CSV,TSV,JSON,GeoJSON,XLSX,XLS,Parquet,XML,LDES,GML,KML,GeoPackage,Shapefile,GEOTIFF,ZIP,WFS,WMS,WMTS,WCS").split(","));
 const UA="Belgium-Data-Desk-QA/1.0 (+https://data.vecture.be)";
 
 export function sniff(buf){
@@ -34,15 +35,21 @@ export function sniff(buf){
 // Hand-reviewed links are often landing pages or APIs rather than files: those are checked for answering only (format "PAGE").
 // A declared format counts only when the URL is a file (extension or download/format parameter): the atlas lists landing pages
 // such as ".../fietstellingen/index.html" under "CSV", and their HTML is not a format mismatch.
-const FILE_URL=/\.(csv|tsv|json|geojson|xlsx?|zip|parquet|xml)(\?|$)|[?&](format|f|outputformat)=|\/download\b|@@download/i;
-export const curatedFormat=(f,url)=>{const c=canonicalFormat(f||"",url||"");return FORMATS.has(c)&&FILE_URL.test(url||"")?c:"PAGE"};
+const FILE_URL=/\.(csv|tsv|json|geojson|xlsx?|zip|parquet|xml|gml|kml|gpkg|shp|tiff?)(\?|$)|[?&](format|f|outputformat)=|\/download\b|@@download/i;
+const spatialFormats=new Set(["WFS","WMS","WMTS","WCS"]);
+export const curatedFormat=(f,url)=>{const c=canonicalFormat(f||"",url||"");return FORMATS.has(c)&&(FILE_URL.test(url||"")||spatialFormats.has(c))?c:"PAGE"};
 /** The URL to check for a hand-reviewed link: never an API template ("…/{objectId}"); an OGC service is asked for its capabilities. */
 export function curatedProbeUrl(url){
   if(/[{}]/.test(url))return null;
-  if(/\/(wfs|wms|wmts)\b|\/(MapServer|FeatureServer)\/(WFSServer|WMSServer)|\/geoserver\/[^?]*\/(wfs|wms)/i.test(url)&&!/[?&]request=/i.test(url)){
-    const svc=/wms/i.test(url)&&!/wfs/i.test(url)?"WMS":"WFS";
-    return url+(url.includes("?")?"&":"?")+"service="+svc+"&request=GetCapabilities";
-  }
+  try{
+    const u=new URL(url),q=new Map([...u.searchParams].map(([k,v])=>[k.toLowerCase(),v]));
+    const svc=(q.get("service")||/\/(wfs|wms|wmts|wcs)(?:\/|$)/i.exec(u.pathname)?.[1]||/\/(WFS|WMS)Server(?:\/|$)/i.exec(u.pathname)?.[1]||"").toUpperCase();
+    if(spatialFormats.has(svc)&&!q.has("request")){
+      if(!q.has("service"))u.searchParams.set("service",svc);
+      u.searchParams.set("request","GetCapabilities");
+      return u.toString();
+    }
+  }catch{}
   return url;
 }
 export async function loadCuratedWork(){
@@ -64,8 +71,11 @@ async function loadWork(){
   if(fs.existsSync(hv))items.push(...(JSON.parse(fs.readFileSync(hv,"utf8")).items||[]));
   const seen=new Map();
   for(const it of items)for(const d of it.distributions||[]){
-    if(!d?.url||!/^https:\/\//i.test(d.url)||!FORMATS.has(d.format)||seen.has(d.url))continue;
-    seen.set(d.url,{url:d.url,fmt:d.format,ds:it.id,prov:it.provider});
+    if(!d?.url||!/^https:\/\//i.test(d.url)||seen.has(d.url))continue;
+    const fmt=FORMATS.has(d.format)?d.format:/^(?:geo ?tiff?|tiff?)$/i.test(d.format||"")?"GEOTIFF":null;
+    if(!fmt||!FORMATS.has(fmt))continue;
+    const probeUrl=spatialFormats.has(fmt)?curatedProbeUrl(d.url):d.url;
+    if(probeUrl)seen.set(d.url,{url:d.url,probeUrl,fmt,ds:it.id,prov:it.provider});
   }
   for(const w of await loadCuratedWork())if(!seen.has(w.url))seen.set(w.url,w);
   return [...seen.values()];
@@ -94,7 +104,7 @@ export function createHostGate({after=REFUSE_AFTER}={}){
 }
 
 export async function probe(w,{fetchImpl=fetch,timeoutMs=20000}={}){
-  const t0=Date.now(),r={url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov};
+  const t0=Date.now(),r={url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov,...(w.probeUrl&&w.probeUrl!==w.url?{probe_url:w.probeUrl}:{})};
   // LDES pages can put their stream vocabulary after large JSON-LD contexts or members: read 128 KiB
   const want=w.fmt==="CSV"||w.fmt==="TSV"?PROFILE_BYTES:w.fmt==="LDES"?128*1024:SNIFF_BYTES;
   try{
@@ -119,6 +129,9 @@ export async function probe(w,{fetchImpl=fetch,timeoutMs=20000}={}){
     r.complete=eof&&(res.status===200||res.status===206&&rangeTotal!==null&&rangeLength===rangeTotal);
     try{await reader.cancel()}catch{}
     const buf=Buffer.concat(chunks.map(c=>Buffer.from(c))).subarray(0,want);r.bytes=buf.length;r.sniff=sniff(buf);
+    // Record independent bounded evidence even for a mislabeled distribution.
+    const spatial=spatialPrefixEvidence(buf,{complete:r.complete});
+    if(spatial)r.spatial=spatial;
     // an LDES endpoint answers with a stream description: LDES or TREE vocabulary (https://w3id.org/ldes, https://w3id.org/tree)
     if(w.fmt==="LDES"&&LDES_TERMS.test(buf.toString("utf8")))r.sniff="ldes";
     if(r.sniff==="delimited"){

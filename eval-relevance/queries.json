@@ -962,5 +962,101 @@
     "expect": "Photovoltaic power production",
     "required_top1": "Photovoltaic power production.*up to 25/10/2026",
     "required_id": "harvest:elia:ods032"
+  },
+  {
+    "q": "geluidsoverlast wegverkeer Brussel",
+    "expect": "road traffic noise|bruit routier",
+    "required_id": "national:999f37c9-44d3-4633-9e00-42463efb9228"
+  },
+  {
+    "q": "bruit routier Bruxelles",
+    "expect": "road traffic noise|bruit routier",
+    "required_id": "national:999f37c9-44d3-4633-9e00-42463efb9228"
+  },
+  {
+    "q": "inventaris bodemtoestand Brussel",
+    "expect": "soil condition|soil condtion|bodemtoestand",
+    "required_id": "national:37621d46-9117-4b18-938e-dcac98ce346e"
+  },
+  {
+    "q": "îlots de chaleur Bruxelles",
+    "expect": "urban heat island|îlots de chaleur",
+    "required_id": "national:73b4f29a-cff0-4d6a-a239-cb99d3140531"
+  },
+  {
+    "q": "espaces verts accessibles au public Bruxelles",
+    "expect": "public green spaces|espaces verts",
+    "required_id": "national:espaces_verts_region_bruxelloise.xml"
+  },
+  {
+    "q": "aléa inondation Bruxelles",
+    "expect": "flood hazard|aléa",
+    "required_id": "national:5b0aca75-af4c-4e2f-86ad-8f5bc56ee0e4",
+    "required_top1": "^Flood hazard 2025\\s*\\|\\s*Bruxelles Environnement$"
+  },
+  {
+    "q": "BruWater",
+    "expect": "BruWater",
+    "required_id": "curated:brussels-bruwater"
+  },
+  {
+    "q": "Flowbru",
+    "expect": "Flowbru",
+    "required_id": "curated:brussels-flowbru"
+  },
+  {
+    "q": "WebNoise",
+    "expect": "Noisemonitoring",
+    "required_id": "curated:brussels-noisemonitoring"
+  },
+  {
+    "q": "flood hazard Brussels",
+    "expect": "Flood hazard",
+    "required_top1": "^Flood hazard 2025\\s*\\|\\s*Bruxelles Environnement$",
+    "required_id": "national:5b0aca75-af4c-4e2f-86ad-8f5bc56ee0e4"
+  },
+  {
+    "q": "flood hazard Brussels 2019",
+    "expect": "Flood hazard 2019",
+    "required_id": "national:2f75f24b-961a-45f1-a2ca-0eed6b55d812"
+  },
+  {
+    "q": "aléa inondation Région de Bruxelles-Capitale",
+    "expect": "Flood hazard",
+    "required_top1": "^Flood hazard 2025\\s*\\|\\s*Bruxelles Environnement$",
+    "required_id": "national:5b0aca75-af4c-4e2f-86ad-8f5bc56ee0e4"
+  },
+  {
+    "q": "Brussels tree inventory",
+    "expect": "Arbres gérés|trees managed",
+    "required_id": "harvest:brussels-open-data:arbres-bomen-vbx-be-bm"
+  },
+  {
+    "q": "bomeninventaris Brussel",
+    "expect": "Arbres gérés|trees managed",
+    "required_id": "harvest:brussels-open-data:arbres-bomen-vbx-be-bm"
+  },
+  {
+    "q": "inventaire des arbres Bruxelles",
+    "expect": "Arbres gérés|trees managed",
+    "required_id": "harvest:brussels-open-data:arbres-bomen-vbx-be-bm"
+  },
+  {
+    "q": "groundwater levels Brussels",
+    "scope": "all",
+    "expect": "Groundwater level|BruWater",
+    "required_id": "national:stationsGW_controles_2007.xml"
+  },
+  {
+    "q": "grondwaterstanden Brussel",
+    "scope": "all",
+    "expect": "Groundwater level|BruWater",
+    "required_id": "national:stationsGW_controles_2007.xml"
+  },
+  {
+    "q": "milieuvergunningen Brussel",
+    "scope": "all",
+    "expect": "environmental permit",
+    "required_id": "national:4bb69523-e833-11ee-8100-00090ffe0001"
   }
 ]

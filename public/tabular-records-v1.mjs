@@ -66,9 +66,18 @@ export function limitedDistribution(url){
     const integer=k=>q.has(k)&&/^\d+$/.test(q.get(k));
     const wfs=(q.get("service")||"").toLowerCase()==="wfs"||
       (q.get("request")||"").toLowerCase()==="getfeature"||/\/wfs\/?$/i.test(u.pathname);
-    if(wfs&&(integer("count")||integer("maxfeatures")||integer("startindex")))return true;
+    if(wfs&&(integer("count")||integer("maxfeatures")||integer("startindex")||
+      ["bbox","filter","cql_filter","featureid","resourceid","propertyname","resulttype"].some(k=>q.has(k))))return true;
     return integer("$top")||integer("$skip")||
       (/\/collections\/[^/]+\/items\/?$/i.test(u.pathname)&&(integer("limit")||integer("offset")));
+  }catch{return false}
+}
+
+// A count-only WFS request returns metadata rather than feature rows.
+export function isFeatureCountRequest(url){
+  try{
+    const q=new Map([...new URL(url).searchParams].map(([k,v])=>[k.toLowerCase(),v.toLowerCase()]));
+    return q.get("request")==="getfeature"&&q.get("resulttype")==="hits";
   }catch{return false}
 }
 

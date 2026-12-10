@@ -63,6 +63,7 @@ const ALIASES=[
   [/^(le )?forem$/i,"Le Forem"],
   // product or portal names used as publisher by direct harvests and hand-reviewed sources
   [/^(agentschap )?digitaal vlaanderen(:.*)?$/i,"Agentschap Digitaal Vlaanderen"],
+  [/^(?:leefmilieu brussel|brussels environment|bruxelles environnement|institut bruxellois pour la gestion de l[’\' ]environnement|brussels instituut voor milieubeheer)$/i,"Bruxelles Environnement"],
   [/^brussels mobility(:.*| open data)?$|^bruxelles mobilit[ée]$/i,"Brussels Mobility"],
   [/^vlaamse milieumaatschappij|^vmm\b|^flanders environment agency/i,"Flanders Environment Agency"],
   [/^(belgian interregional environment agency|ircel ?[-\/]? ?celine|irceline)\b/i,"IRCEL-CELINE"],
