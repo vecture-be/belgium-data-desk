@@ -4,6 +4,7 @@ on:
     paths:
       - 'lib/walloon-publications.mjs'
       - 'lib/legislative-publication-index.mjs'
+      - 'lib/walloon-metadata-search.mjs'
       - 'scripts/audit-walloon-publications.mjs'
       - 'scripts/audit-legislative-sources.py'
       - 'lib/chamber-dossier-search.mjs'
