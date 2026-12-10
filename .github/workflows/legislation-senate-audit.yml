@@ -7,16 +7,31 @@ on:
       - scripts/audit-senate-dossiers.py
       - scripts/test-senate-dossiers.py
       - .github/workflows/legislation-senate-audit.yml
+  pull_request:
+    branches:
+      - legislation/evidence-foundation
+    paths:
+      - scripts/audit-senate-dossiers.py
+      - scripts/test-senate-dossiers.py
+      - .github/workflows/legislation-senate-audit.yml
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  senate:
+  offline:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Offline invariants
+      - name: Offline invariants and private capture replay
         run: python3 scripts/test-senate-dossiers.py
+  live:
+    # Publisher refused the runner (403); do not automatically repeat.
+    if: github.event_name == 'workflow_dispatch'
+    needs: offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
       - name: Official bounded bilingual sample
         run: python3 scripts/audit-senate-dossiers.py --live
