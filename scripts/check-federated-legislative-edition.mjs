@@ -80,9 +80,11 @@ export function benchmarkFederatedEdition(engine,{walloonScope,controls=cases}={
     results.push(result);
   }
   const strata=[...new Set(results.map(r=>r.source+":"+r.language))].sort();
-  return {status:failures.length?"failed":"measured",evidence:benchmarkEvidence,
+  return {status:failures.length?"failed":results.some(r=>r.status==="unavailable")?"incomplete":"measured",evidence:benchmarkEvidence,
     scope:"known_targets_in_supplied_metadata_only",cutoffs,walloonScope,
     metricsBySourceLanguage:Object.fromEntries(strata.map(key=>[key,metrics(results.filter(r=>r.source+":"+r.language===key))])),
+    metricsBySourceLanguageKind:Object.fromEntries([...new Set(results.map(r=>r.source+":"+r.language+":"+r.kind))].sort()
+      .map(key=>[key,metrics(results.filter(r=>r.source+":"+r.language+":"+r.kind===key))])),
     boundaryCounts:{unavailable:results.filter(r=>r.status==="unavailable").length,
       outsideSample:results.filter(r=>r.status==="not_in_sample_scope").length,
       unsupported:results.filter(r=>r.status==="language_not_supported").length},
