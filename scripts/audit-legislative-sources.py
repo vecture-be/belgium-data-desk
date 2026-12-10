@@ -1,5 +1,6 @@
 """Bounded read-only source probes; metadata evidence, no corpus or deployment."""
 import hashlib
+import datetime
 import json
 import re
 import urllib.request
@@ -44,13 +45,76 @@ def local(tag):
     return tag.rsplit("}", 1)[-1]
 
 
+# Extract explicit source fields by full XML path. Keep absent, blank and
+# conflicting values distinct; do not infer adoption from an empty VOTE or
+# Gazette publication from an empty MONITEUR element.
+CHAMBER_FIELDS = {
+    "dossierReference": "SDOCNAME",
+    "nativeDossierId": "ID",
+    "legislature": "LEG",
+    "dossierStatusChamberNl": "SITU/SITUK_textN",
+    "dossierStatusChamberFr": "SITU/SITUK_textF",
+    "dossierStatusSenateNl": "SITU/SITUS_textN",
+    "dossierStatusSenateFr": "SITU/SITUS_textF",
+    "mainDocumentReference": "BICAM/MAINDOC/BICAM_SDOCNAME",
+    "mainDocumentNumber": "BICAM/MAINDOC/DOCNR",
+    "mainDocumentSequence": "BICAM/MAINDOC/MAIN_VOLGNR",
+    "mainDocumentLegislature": "BICAM/MAINDOC/LEGISL",
+    "mainDocumentSession": "BICAM/MAINDOC/SESSION",
+    "mainDocumentType": "BICAM/MAINDOC/MAINDOC_TYPE/MAINDOC_TYPE_KODE",
+    "mainDocumentVoteCode": "BICAM/MAINDOC/VOTE/VOTE_TYPE/VOTE_TYPE_KOD",
+    "mainDocumentVoteNl": "BICAM/MAINDOC/VOTE/VOTE_TYPE/VOTE_TYPE_NL",
+    "mainDocumentVoteFr": "BICAM/MAINDOC/VOTE/VOTE_TYPE/VOTE_TYPE_FR",
+    "depositDate": "BICAM/MAINDOC/DEPOTDAT",
+    "distributionDate": "BICAM/MAINDOC/DISTRIBUTION_DATE",
+    "considerationDate": "BICAM/MAINDOC/CONSID",
+    "mainDocumentVoteDate": "BICAM/MAINDOC/VOTE/VOTE_DATE",
+    "gazettePublicationDate": "PUBLIC/MONITEUR/MONITEUR_DATE",
+    "lawDate": "PUBLIC/MONITEUR/LAWDAT",
+    "gazetteNumber": "PUBLIC/MONITEUR/MONITEUR_nr",
+}
+
+
+def chamber_field_evidence(root):
+    # The observed dossier XML is non-namespaced. A changed schema should
+    # produce absent observations, not guessed matches on local tag names.
+    result = {}
+    for key, path in CHAMBER_FIELDS.items():
+        nodes = root.findall(path)
+        observation = {"path": "/DOSSIER/" + path}
+        if not nodes:
+            observation["state"] = "absent"
+        elif len(nodes) != 1:
+            observation.update(state="multiple", occurrences=len(nodes))
+        elif len(nodes[0]):
+            observation["state"] = "unexpected_structure"
+        else:
+            raw = (nodes[0].text or "").strip()
+            if not raw:
+                observation["state"] = "blank"
+            elif len(raw) > 120:
+                observation["state"] = "oversized"
+            else:
+                observation.update(state="present", raw=raw)
+                if key.endswith("Date"):
+                    try:
+                        if not re.fullmatch(r"\d{8}", raw):
+                            raise ValueError("unexpected date encoding")
+                        observation["calendarDay"] = datetime.date.fromisoformat(
+                            raw[:4] + "-" + raw[4:6] + "-" + raw[6:]).isoformat()
+                    except ValueError:
+                        observation["calendarDay"] = None
+        result[key] = observation
+    return result
+
+
 def xml_shape(body):
     # Reject DTD/entity declarations before parsing, including UTF-16/NUL input.
     if b"\x00" in body or re.search(br"<!\s*(?:DOCTYPE|ENTITY)\b", body, re.I):
         raise ValueError("unsupported XML declarations")
     root = ET.fromstring(body)
-    if local(root.tag).lower() == "html":
-        raise ValueError("HTML instead of dossier XML")
+    if root.tag != "DOSSIER":
+        raise ValueError("unexpected dossier XML root")
     counts = {}
     examples = {}
     # Report short scalar values only for procedural/identifier/date fields;
@@ -67,7 +131,8 @@ def xml_shape(body):
         for child in node:
             walk(child, path, depth + 1)
     walk(root)
-    return {"root": local(root.tag), "paths": counts, "scalarExamples": examples}
+    return {"root": local(root.tag), "paths": counts, "scalarExamples": examples,
+            "fieldEvidence": chamber_field_evidence(root)}
 
 
 def json_shape(value, depth=0):
@@ -172,6 +237,18 @@ def self_test():
     def check(condition):
         if not condition:
             raise AssertionError("Codex source probe regression")
+
+    chamber = xml_shape(b"""<DOSSIER><ID>000123</ID><BICAM><MAINDOC>
+      <DISTRIBUTION_DATE>20260526</DISTRIBUTION_DATE><CONSID>20260230</CONSID>
+      <VOTE><VOTE_DATE/><VOTE_TYPE><VOTE_TYPE_KOD>00</VOTE_TYPE_KOD></VOTE_TYPE></VOTE>
+      </MAINDOC></BICAM><PUBLIC><MONITEUR><MONITEUR_DATE/><MONITEUR_nr>1</MONITEUR_nr>
+      <MONITEUR_nr>2</MONITEUR_nr></MONITEUR></PUBLIC></DOSSIER>""")["fieldEvidence"]
+    check(chamber["nativeDossierId"]["raw"] == "000123")
+    check(chamber["distributionDate"]["calendarDay"] == "2026-05-26")
+    check(chamber["considerationDate"]["calendarDay"] is None)
+    check(chamber["mainDocumentVoteCode"]["raw"] == "00" and chamber["mainDocumentVoteDate"]["state"] == "blank")
+    check(chamber["gazettePublicationDate"]["state"] == "blank" and chamber["gazetteNumber"]["state"] == "multiple")
+    check(chamber["lawDate"]["state"] == "absent")
 
     row = {"Id": 10, "StartDatum": "2020-01-01", "EindDatum": None,
            "StartDatumConditie": "SpecifiedDate", "EindDatumConditie": "Unspecified"}
