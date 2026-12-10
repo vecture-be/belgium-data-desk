@@ -79,6 +79,8 @@ class Tables(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.stack = []
+        self.table_stack = []
+        self.next_table = 0
         self.rows = []
         self.visible = []
         self.hidden = 0
@@ -88,10 +90,14 @@ class Tables(HTMLParser):
             self.hidden += 1
         if self.hidden:
             return
-        if tag == "tr":
+        if tag == "table":
+            self.next_table += 1
+            self.table_stack.append(self.next_table)
+        elif tag == "tr":
             if self.stack:
                 self.stack[-1]["nested"] = True
-            self.stack.append({"cells": [], "cell": None, "anchor": None, "nested": False})
+            self.stack.append({"cells": [], "cell": None, "anchor": None, "nested": False,
+                               "table": self.table_stack[-1] if self.table_stack else None})
         elif self.stack:
             row = self.stack[-1]
             if tag in ("td", "th"):
@@ -109,13 +115,17 @@ class Tables(HTMLParser):
     def handle_endtag(self, tag):
         if tag in ("script", "style") and self.hidden:
             self.hidden -= 1
-        if self.hidden or not self.stack:
+        if self.hidden:
+            return
+        if tag == "table" and self.table_stack:
+            self.table_stack.pop()
+        if not self.stack:
             return
         row = self.stack[-1]
         if tag == "tr":
             self.stack.pop()
             if not row["nested"] and row["cells"]:
-                self.rows.append(row["cells"])
+                self.rows.append((row["table"], row["cells"]))
         elif tag in ("td", "th"):
             row["cell"] = None
             row["anchor"] = None
@@ -172,15 +182,15 @@ def parse_dossier(html, leg, nr, lang):
         raise ValueError("dossier heading identity not corroborated")
     chamber = matches[0][1] or None
     documents = {}
-    seen_header = False
-    for row in parser.rows:
+    document_table = None
+    for table_id, row in parser.rows:
         cells = [clean("".join(c["parts"])) for c in row]
         if cells == columns:
-            if seen_header:
+            if document_table is not None or table_id is None:
                 raise ValueError("multiple document headings")
-            seen_header = True
+            document_table = table_id
             continue
-        if not seen_header or len(cells) != 3:
+        if document_table is None or table_id != document_table or len(cells) != 3:
             continue
         m = DOC.fullmatch(cells[0])
         if not m:
@@ -202,12 +212,14 @@ def parse_dossier(html, leg, nr, lang):
         documents[key] = {"reference": parent + "/" + suffix, "institution": owner,
                           "sourceDate": calendar_date(cells[2]),
                           "publisherPdfId": ids[0] if ids else None}
-    if not seen_header or not documents or not any(d["institution"] == "senate" for d in documents.values()):
+    if document_table is None or not documents or not any(d["institution"] == "senate" for d in documents.values()):
         raise ValueError("document table not corroborated")
     # Count dated rows referencing listed documents. Never expose free-text names,
     # interpret vote outcomes, or infer events from a mere reference.
     linked_rows = 0
-    for row in parser.rows:
+    for table_id, row in parser.rows:
+        if table_id == document_table:
+            continue
         cells = [clean("".join(c["parts"])) for c in row]
         if len(cells) < 4:
             continue
