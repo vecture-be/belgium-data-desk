@@ -102,8 +102,7 @@ async function nearestStations(client,lat,lon){
   const invalid=rejected.invalid_identifier+rejected.invalid_coordinates,ambiguous=invalid>0||conflicts.size>0;
   const lookup_status=ambiguous?(candidates.length?"partial_invalid":"malformed_response"):!r.json.length?"empty_response":!candidates.length?"no_in_radius":"ok";
   const evidence={raw_count:r.json.length,rejected_rows:rejected,outside_radius_rows:outside,duplicate_id_rows:duplicates,conflicting_ids:conflicts.size,lookup_status};
-  const st=candidates.slice(0,3);
-  const out=await Promise.all(st.map(async s=>{
+  const readStation=async s=>{
     const t=await getJson(client,SOS+"/timeseries?"+new URLSearchParams({station:String(s.id),expanded:"true"}),{maxBytes:256*1024,ttl:15*60});
     const now=Date.now(),best=new Map(),vals={},conflicts=[],unsupported=new Set();
     if(t.error||!Array.isArray(t.json))return{station:s.label,distance_km:round(s.d/1000,1),error:t.error||"IRCEL returned no time-series list"};
@@ -123,7 +122,13 @@ async function nearestStations(client,lat,lon){
       vals[k]=clean({value:displayConcentration(v.value,k),unit:"µg/m³",measured:iso(v.stamp),stale:age>3?"last value is "+Math.round(age)+" h old":null});
     }
     return clean({station:s.label,distance_km:round(s.d/1000,1),latest:Object.keys(vals).length?vals:null,conflicting_latest_pollutants:conflicts,unsupported_unit_pollutants:[...unsupported]});
-  }));
+  };
+  const out=await Promise.all(candidates.slice(0,3).map(readStation));
+  // The closest stations may be inactive. Only expand when all three
+  // lack a current usable measurement; never exceed six station lookups.
+  const reporting=s=>Object.values(s.latest||{}).some(v=>!v.stale);
+  if(!out.some(reporting)&&candidates.length>3)
+    out.push(...await Promise.all(candidates.slice(3,6).map(readStation)));
   return{stations:out,candidate_count:candidates.length,checked_count:out.length,search_radius_km:30,...evidence};
 }
 
@@ -198,6 +203,7 @@ export async function airQuality(client,args,{assets}={}){
     facts.push("Nearest reporting station among "+stations.checked_count+" checked: "+fresh.station+" ("+fresh.distance_km+" km): "+fresh.now.map(([k,v])=>labels[k]+" "+v.value+(uniform?"":" at "+v.measured)).join(", ")+" µg/m³"+(uniform?" at "+fresh.now[0][1].measured:"")+"."+
       (stations.stations[0].station!==fresh.station?" The nearer station "+stations.stations[0].station+" "+(stations.stations[0].error?"could not be checked.":"has no current values."):""));
   }
+  if(!fresh&&stations?.checked_count>0)facts.push("No current station measurement was found among the "+stations.checked_count+" checked candidates. Older measurements below are historical, not current local exposure.");
   if(stations?.candidate_count>stations?.checked_count){
     facts.push("Station lookup checked the "+stations.checked_count+" closest of "+stations.candidate_count+" candidates within "+stations.search_radius_km+" km; other stations were not checked.");
   }
