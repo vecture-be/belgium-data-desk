@@ -1,0 +1,26 @@
+name: Brussels Weblex research audit
+on:
+  push:
+    branches:
+      - legislation/brussels-weblex-dossier-evidence
+    paths:
+      - scripts/audit-brussels-weblex.py
+      - scripts/test-brussels-weblex.py
+      - .github/workflows/legislation-brussels-weblex.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-brussels-weblex.py
+  live:
+    needs: offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/audit-brussels-weblex.py --live
