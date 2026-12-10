@@ -22,3 +22,8 @@ This is a research gate, not a licence determination or a coverage guarantee. Do
 | Lobby registers | Chamber public register described at https://www.lachambre.be/kvvcr/showpage.cfm?language=fr&section=%2Flobby&story=general.xml (publisher page located, direct payload not verified). EU transparency register and regional coverage pending. | Never equate registration with evidence of a particular lobbying contact. |
 
 Public member mandates and affiliations require temporal evidence and a privacy review; no personal contact details or unrelated personal information.
+
+## Production catalogue baseline (live connected tool, 2026-12-10)
+
+- `Parlement de Wallonie publications` returned existing ODWB records `harvest:open-data-wallonie-bruxelles:pw_publications`, `pw_publicationsdetail`, `pw_agenda` and `parlement-de-wallonie-deputes-wallons` (same prefix), all labelled CC BY by catalogue. `pw_commissions` also surfaced in a separate query. Reuse these collection IDs; verify the licence from the publisher and inspect fields/coverage rather than duplicating records. Publication dates may include planned future events; do not treat latest date as latest observed publication without semantic review.
+- `Vlaams Parlement parlementaire documenten` returned Walloon partial matches; `Vlaamse Codex wetgeving` returned unrelated environmental and planning partial matches; `Belgian parliamentary legislation` returned election results rather than legislation. These four bounded calls are actual live results, not exhaustive absence claims. Add collection records and targeted relevance cases after rights checks. No change to production ranking this round.

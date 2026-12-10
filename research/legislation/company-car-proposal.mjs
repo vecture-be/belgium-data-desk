@@ -27,8 +27,7 @@ export const dossier = {
     "company vehicles",
     "EEA",
     "battery",
-    "tax deduction",
-    "Tesla"
+    "tax deduction"
   ],
   "document": {
     "id": "be:chamber:document:56:1580:001",
