@@ -4,14 +4,9 @@ on:
     paths:
       - 'scripts/audit-pfwb-commissions.py'
       - 'scripts/test-pfwb-commissions.py'
+      - 'scripts/audit-pfwb-committees.py'
       - '.github/workflows/legislation-pfwb-commissions.yml'
-  push:
-    branches:
-      - 'legislation/pfwb-commission-evidence'
-    paths:
-      - 'scripts/audit-pfwb-commissions.py'
-      - 'scripts/test-pfwb-commissions.py'
-      - '.github/workflows/legislation-pfwb-commissions.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -24,3 +19,12 @@ jobs:
         run: python3 scripts/test-pfwb-commissions.py
       - name: Actual publisher metadata replay
         run: python3 scripts/audit-pfwb-commissions.py
+  committee-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline regression
+        run: python3 scripts/audit-pfwb-committees.py --self-test
+      - name: Live bounded source audit
+        run: python3 scripts/audit-pfwb-committees.py
