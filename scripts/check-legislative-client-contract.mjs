@@ -118,11 +118,13 @@ export async function inspectClient(protocol,fetchImpl=fetch) {
   const client=clientTransport(protocol,fetchImpl);
   const init=await client.initialize();
   const result=await client.rpc("tools/list");
-  assert.ok(!result.nextCursor,"unexpected pagination; completeness not established");
+  assert.ok(result.nextCursor==null,"unexpected pagination; completeness not established");
   const tools=manifest(result.tools);
   assert.equal(tools.length,lock.count,"deployed tool count");
   assert.equal(digest(tools),lock.sha256,"deployed declarations drift");
-  return {protocol,version:init.serverInfo.version,count:tools.length,sha256:digest(tools),...client.summary(),tools};
+  const summary=client.summary();
+  assert.equal(summary.sessionIssued,false,"existing stateless transport");
+  return {protocol,version:init.serverInfo.version,count:tools.length,sha256:digest(tools),...summary,tools};
 }
 
 function parseAnswer(result) {
@@ -143,7 +145,45 @@ export async function probeBehavior(fetchImpl=fetch) {
   assert.equal(search.results?.length,1,"bounded search result");
   assert.equal(search.results[0].publisher,"Statbel","authoritative population result");
   assert.equal(search.results[0].authoritative_source,true);
-  return {...client.summary(),records:overview.records,populationId:search.results[0].id};
+  const summary=client.summary();
+  assert.equal(summary.sessionIssued,false,"existing stateless transport");
+  return {...summary,records:overview.records,populationId:search.results[0].id};
+}
+
+// Existing stateless clients historically issue tools/list without a session handshake.
+export async function inspectStateless(fetchImpl=fetch) {
+  const client=clientTransport(PROTOCOLS[0],fetchImpl);
+  const result=await client.rpc("tools/list");
+  assert.ok(result.nextCursor==null,"unexpected pagination");
+  const tools=manifest(result.tools);
+  assert.equal(tools.length,lock.count);
+  assert.equal(digest(tools),lock.sha256,"stateless declarations drift");
+  const summary=client.summary();
+  assert.equal(summary.sessionIssued,false,"existing stateless transport");
+  return {count:tools.length,sha256:digest(tools),...summary};
+}
+
+// Historical evidence remains explicitly historical. Verify its internal completeness
+// against the freeze; it cannot substitute for a fresh deployed observation.
+export function checkHistoricalEvidence(evidence,frozen=lock) {
+  const d=evidence.deployment,c=evidence.current_connector;
+  assert.equal(d.conclusion,"success");
+  assert.equal(d.smoke,"all passed");
+  assert.equal(d.source_count,frozen.count);
+  assert.equal(d.deployed_count,frozen.count);
+  assert.equal(d.canonical_tools_sha256,frozen.sha256);
+  assert.equal(d.source_version,frozen.baseline_version);
+  assert.equal(d.deployed_version,frozen.baseline_version);
+  assert.equal(d.raw_body_sha256,null,"historical canonical hash is not a raw body hash");
+  assert.deepEqual(d.individual_logged_calls.map(x=>x.tool).sort(),[...frozen.names].sort());
+  assert.ok(d.individual_logged_calls.every(x=>Number.isInteger(x.elapsed_ms)&&x.elapsed_ms>=0&&Number.isInteger(x.answer_characters)&&x.answer_characters>0));
+  assert.deepEqual([...c.available_tool_names].sort(),[...frozen.names].sort());
+  assert.equal(c.authoritative_source,true);
+  return {observedAt:d.checked_at,run:d.run,callCount:d.individual_logged_calls.length,
+    minElapsedMs:Math.min(...d.individual_logged_calls.map(x=>x.elapsed_ms)),
+    maxElapsedMs:Math.max(...d.individual_logged_calls.map(x=>x.elapsed_ms)),
+    maxAnswerCharacters:Math.max(...d.individual_logged_calls.map(x=>x.answer_characters)),
+    rawBody:"not_observed",marketplace:"not_verified"};
 }
 
 async function selfTest(source) {
@@ -165,6 +205,7 @@ async function selfTest(source) {
     assert.equal((await inspectClient(protocol,makeFetch())).count,24);
     assert.ok(compareTools(source,(await inspectClient(protocol,local)).tools).equal,"actual local server lifecycle");
   }
+  assert.equal((await inspectStateless(local)).count,24);
   assert.equal((await probeBehavior(makeFetch())).records,1);
   assert.throws(()=>verifyFrozenSource(source.slice(1)),/count/);
   assert.throws(()=>verifyFrozenSource(source,{...listing,version:"0.0.0"}),/version/);
@@ -172,6 +213,10 @@ async function selfTest(source) {
   await assert.rejects(inspectClient(PROTOCOLS[0],async()=>new Response(null,{status:401})),/anonymous access denied/);
   await assert.rejects(inspectClient(PROTOCOLS[0],async()=>new Response(new Uint8Array(MAX_BYTES+1),{headers:{"content-type":"application/json"}})),/byte budget/);
   await assert.rejects(inspectClient(PROTOCOLS[0],makeFetch((res,req,result)=>req.method==="tools/list"?Response.json({jsonrpc:"2.0",id:req.id,result:{tools:source,nextCursor:"more"}}):res)),/pagination/);
+  await assert.rejects(inspectClient(PROTOCOLS[0],makeFetch((res,req,result)=>req.method==="tools/list"?Response.json({jsonrpc:"2.0",id:req.id,result:{tools:source.map((t,i)=>i===0?{...t,description:"changed schema description"}:t)}}):res)),/declarations drift/);
+  await assert.rejects(inspectClient(PROTOCOLS[0],makeFetch((res,req,result)=>Response.json({jsonrpc:"2.0",id:req.id+100,result}))),/matching RPC response/);
+  await assert.rejects(inspectClient(PROTOCOLS[0],makeFetch((res,req,result)=>Response.json({jsonrpc:"2.0",id:req.id,result},{headers:{"x-bdd-deployment-revision":req.method}}))),/deployment changed/);
+  await assert.rejects(inspectClient(PROTOCOLS[0],makeFetch((res,req,result)=>Response.json({jsonrpc:"2.0",id:req.id,result},{headers:{"mcp-session-id":"synthetic-session"}}))),/stateless transport/);
   const sse=makeFetch((res,req,result)=>new Response("data: "+JSON.stringify({jsonrpc:"2.0",id:req.id,result})+"\n\n",{headers:{"content-type":"text/event-stream"}}));
   assert.equal((await inspectClient(PROTOCOLS[0],sse)).count,24);
   console.log("PASS frozen source + local and mocked lifecycle, SSE, drift, auth, pagination and streamed size controls");
@@ -182,8 +227,9 @@ async function main(){
   assert.ok(args.every(a=>a==="--live"),"usage: node scripts/check-legislative-client-contract.mjs [--live]");
   const source=await sourceToolsList();
   const offline=verifyFrozenSource(source);
+  const historical=checkHistoricalEvidence(readJson("../research/legislation/client-contract/observed-2026-12-10.json"));
   await selfTest(source);
-  console.log(JSON.stringify({source:offline,mode:"offline",marketplace:"not_verified"}));
+  console.log(JSON.stringify({source:offline,mode:"offline",historical,marketplace:"not_verified"}));
   if(!args.includes("--live"))return;
   const discovery=[];
   for(const protocol of PROTOCOLS){
@@ -191,10 +237,11 @@ async function main(){
     assert.ok(compareTools(source,tools).equal,"source/deployed tool comparison");
     discovery.push(observed);
   }
+  const stateless=await inspectStateless();
   const behavior=await probeBehavior();
-  const revisions=new Set([...discovery.map(d=>d.revision),behavior.revision].filter(Boolean));
+  const revisions=new Set([...discovery.map(d=>d.revision),stateless.revision,behavior.revision].filter(Boolean));
   assert.ok(revisions.size<=1,"deployment changed across probes");
-  console.log(JSON.stringify({mode:"live",observedAt:new Date().toISOString(),source:offline,discovery,behavior,
+  console.log(JSON.stringify({mode:"live",observedAt:new Date().toISOString(),source:offline,discovery,stateless,behavior,
     marketplace:"not_verified",freshChatGPT:"not_exercised",freshClaude:"not_exercised",releaseApproved:false}));
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url)await main();
