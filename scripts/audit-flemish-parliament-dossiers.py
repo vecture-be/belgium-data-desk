@@ -325,20 +325,23 @@ def inspect_lifecycle(raw, identity):
     return result
 
 def inspect_meeting(raw, expected_meeting, initiative):
-    data = decode_object(raw)
+    envelope = decode_object(raw)
+    data = envelope.get("vergadering")
+    if not isinstance(data, dict):
+        data = {}
     if type(data.get("id")) is not int or data["id"] != expected_meeting:
         return {"meeting_id": expected_meeting, "source_url": MEETING_API + str(expected_meeting),
-                "sha256": digest(raw), "root_keys": sorted(data),
+                "sha256": digest(raw), "root_keys": sorted(envelope),
                 "root_id_type": type(data.get("id")).__name__,
                 "root_id": data.get("id") if type(data.get("id")) is int else None,
                 "nested_root_shapes": {k: {"keys": sorted(v), "id_type": type(v.get("id")).__name__,
                                             "id_matches": type(v.get("id")) is int and v["id"] == expected_meeting}
-                                       for k, v in data.items() if isinstance(v, dict)},
+                                       for k, v in envelope.items() if isinstance(v, dict)},
                 "vote_identity_confirmed": False, "error_type": "meeting_identity_mismatch"}
     # Bounded schema diagnostics on only paths containing the exact initiative ID
     # or explicitly named voting containers; never echo member-level values.
     paths = []
-    stack = [(data, "$", 0)]
+    stack = [(data, "$.vergadering", 0)]
     visited = 0
     while stack:
         node, path, depth = stack.pop()
@@ -360,7 +363,7 @@ def inspect_meeting(raw, expected_meeting, initiative):
             stack.extend((v, path + "[" + str(i) + "]", depth + 1)
                          for i, v in enumerate(node) if isinstance(v, (dict, list)))
     return {"meeting_id": expected_meeting, "source_url": MEETING_API + str(expected_meeting),
-            "sha256": digest(raw), "root_keys": sorted(data), "candidate_paths": paths[:80],
+            "sha256": digest(raw), "root_keys": sorted(envelope), "meeting_identity_confirmed": True, "candidate_paths": paths[:80],
             "candidate_path_count": len(paths), "vote_identity_confirmed": False}
 
 def audit_lifecycle(replay_dir):
