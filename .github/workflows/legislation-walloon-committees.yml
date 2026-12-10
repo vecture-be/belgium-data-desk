@@ -1,0 +1,19 @@
+name: Walloon committee source audit
+on:
+  pull_request:
+    paths:
+      - scripts/audit-walloon-committees.py
+      - .github/workflows/legislation-walloon-committees.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline regression
+        run: python3 scripts/audit-walloon-committees.py --self-test
+      - name: Bounded publisher replay
+        run: python3 scripts/audit-walloon-committees.py
