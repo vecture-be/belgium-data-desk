@@ -19,6 +19,8 @@ EXPORT = BASE + "/explore/dataset/pw_commissions/download/?format=csv"
 FIELDS = ("com_id", "com_nom", "com_nom_leg", "com_type")
 MAX_BYTES = 1024 * 1024
 MAX_ROWS = 10000
+API_PAGE_SIZE = 100
+MAX_API_ROWS = 1000
 SOURCE = "walloon-parliament:pw_commissions"
 
 def digest(data):
@@ -35,8 +37,15 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise ValueError("unexpected redirect from fixed source")
 
+def page_url(offset):
+    if type(offset) is not int or offset < 0 or offset >= MAX_API_ROWS or offset % API_PAGE_SIZE:
+        raise ValueError("unreviewed page offset")
+    return DATASET + "/records?limit=100&order_by=com_id&offset=" + str(offset)
+
 def fetch(url):
-    if url not in (DATASET, RECORDS, EXPORT):
+    if url not in (DATASET, RECORDS, EXPORT) and url not in {
+        page_url(offset) for offset in range(0, MAX_API_ROWS, API_PAGE_SIZE)
+    }:
         raise ValueError("unreviewed source")
     request = urllib.request.Request(url, headers={
         "User-Agent": "BelgiumDataDesk/legislative-source-audit",
@@ -123,13 +132,87 @@ def resolve(records, *, native_id=None, name=None, legislature=None, limit=20):
             "ambiguous": len(candidates) > 1, "truncated": len(candidates) > limit,
             "records": candidates[:limit], "scope": "observed edition only"}
 
-def report(raw, before, after, metadata_before, metadata_after):
+def api_rows(raw, expected_count, offset):
+    obj = json.loads(raw)
+    if type(obj.get("total_count")) is not int or obj["total_count"] != expected_count:
+        raise ValueError("publisher API count drift")
+    rows = obj.get("results")
+    if not isinstance(rows, list) or len(rows) != min(API_PAGE_SIZE, expected_count - offset):
+        raise ValueError("publisher API page length mismatch")
+    normalized = []
+    for row in rows:
+        if not isinstance(row, dict) or not set(FIELDS).issubset(row):
+            raise ValueError("unreviewed committee API schema")
+        ident = row["com_id"]
+        if type(ident) is int:
+            ident = str(ident)
+        if not isinstance(ident, str) or not re.fullmatch(r"[0-9]{1,32}", ident) or not any(c != "0" for c in ident):
+            raise ValueError("invalid API committee identity")
+        values = []
+        for field in FIELDS[1:]:
+            value = row[field]
+            if value is not None and not isinstance(value, str):
+                raise ValueError("unreviewed API field type")
+            values.append(value if value and value.strip() else None)
+        normalized.append(dict(id=SOURCE + ":" + ident, nativeId=ident,
+                               name=values[0], legislatureLabel=values[1], sourceType=values[2]))
+    return normalized
+
+def compare_api(records, pages):
+    csv_by_id = {r["nativeId"]: r for r in records}
+    api_by_id = {}
+    duplicates = set()
+    for r in pages:
+        ident = r["nativeId"]
+        if ident in api_by_id:
+            duplicates.add(ident)
+        api_by_id[ident] = r
+    shared = csv_by_id.keys() & api_by_id.keys()
+    mismatches = sorted(k for k in shared if csv_by_id[k] != api_by_id[k])
+    only_csv = sorted(csv_by_id.keys() - api_by_id.keys())
+    only_api = sorted(api_by_id.keys() - csv_by_id.keys())
+    return {
+        "apiRows": len(pages), "apiUniqueIds": len(api_by_id),
+        "matchingIds": len(shared) - len(mismatches),
+        "duplicateApiIds": len(duplicates), "onlyCsvIds": len(only_csv),
+        "onlyApiIds": len(only_api), "mismatchedFieldsIds": len(mismatches),
+        "sampleAffectedIds": sorted(set(only_csv + only_api + mismatches) | duplicates)[:20],
+        "status": "matched" if not (duplicates or only_csv or only_api or mismatches) else "review_required",
+    }
+
+def audit_api(expected_count):
+    if not 0 < expected_count <= MAX_API_ROWS:
+        raise ValueError("publisher API audit count outside bounded range")
+    pages = []
+    for offset in range(0, expected_count, API_PAGE_SIZE):
+        pages.extend(api_rows(fetch(page_url(offset)), expected_count, offset))
+    return pages
+
+def report(raw, before, after, metadata_before, metadata_after, pages=None):
     records, accounting = normalize(raw)
     names = collections.Counter(textkey(r["name"]) for r in records if r["name"])
     same_scope_names = collections.Counter((textkey(r["name"]), r["legislatureLabel"])
                                            for r in records if r["name"])
     matched = before == after == accounting["inputRows"]
     stable = metadata_before == metadata_after
+    metadata_complete = all(
+        type(meta.get("records_count")) is int and meta["records_count"] == accounting["inputRows"]
+        and all(isinstance(meta.get(k), str) and meta[k].strip()
+                for k in ("publisher", "license", "license_url", "data_processed"))
+        for meta in (metadata_before, metadata_after)
+    )
+    api_evidence = compare_api(records, pages) if pages is not None else {"status": "not_checked"}
+    scope_groups = collections.defaultdict(list)
+    for r in records:
+        if r["name"]:
+            scope_groups[(textkey(r["name"]), r["legislatureLabel"])].append(r)
+    ambiguity_examples = [
+        {"name": items[0]["name"], "legislatureLabel": items[0]["legislatureLabel"],
+         "nativeIds": [r["nativeId"] for r in items[:20]],
+         "sourceTypes": sorted({r["sourceType"] or "(missing)" for r in items}),
+         "candidateCount": len(items)}
+        for items in scope_groups.values() if len(items) > 1
+    ][:10]
     clean = accounting["inputRows"] > 0 and accounting["rejectedRows"] == accounting["quarantinedRows"] == 0
     failed_ids = sum(resolve(records, native_id=r["nativeId"])["records"] != [r] for r in records)
     return {
@@ -137,6 +220,7 @@ def report(raw, before, after, metadata_before, metadata_after):
         "rawSha256": digest(raw), "normalizedSha256": digest(canonical(records)),
         "bytes": len(raw), **accounting, "countBefore": before, "countAfter": after,
         "countMatches": matched, "metadataDeclarationsMatch": stable,
+        "metadataDeclarationsComplete": metadata_complete, "apiEvidence": api_evidence,
         "declarationsBefore": metadata_before, "declarationsAfter": metadata_after,
         "missingName": sum(r["name"] is None for r in records),
         "missingLegislature": sum(r["legislatureLabel"] is None for r in records),
@@ -145,8 +229,9 @@ def report(raw, before, after, metadata_before, metadata_after):
         "legislatureLabelCounts": dict(collections.Counter(r["legislatureLabel"] or "(missing)" for r in records)),
         "ambiguousNameGroups": sum(n > 1 for n in names.values()),
         "ambiguousNameWithinScopeGroups": sum(n > 1 for n in same_scope_names.values()),
+        "sameScopeAmbiguityExamples": ambiguity_examples,
         "nativeIdReplayFailures": failed_ids,
-        "integrity": "count_corroborated" if clean and matched and stable and not failed_ids else "review_required",
+        "integrity": "count_corroborated" if clean and matched and stable and metadata_complete and not failed_ids and api_evidence["status"] in ("matched", "not_checked") else "review_required",
         "historicalCompleteness": "unverified", "activeMembership": "not established",
         "reuseClearance": "not established", "automaticPromotion": False,
     }
@@ -168,9 +253,25 @@ def self_test():
     assert resolve(variants, native_id="071")["total"] == 0
     bad, counts = normalize(raw + b"71;Different;2009-2014;Commission\n0;Bad;;Commission\n")
     assert len(bad) == 2 and counts["quarantinedRows"] == 2 and counts["rejectedRows"] == 1 and counts["conflictingIds"] == 1
-    assert report(raw, 3, 3, {}, {})["integrity"] == "count_corroborated"
-    assert report(raw, 3, 4, {}, {})["integrity"] == "review_required"
-    assert report(raw, 3, 3, {"license":"A"}, {"license":"B"})["integrity"] == "review_required"
+    meta = {"records_count": 3, "publisher": "synthetic", "license": "A", "license_url": "https://example.org", "data_processed": "synthetic"}
+    assert report(raw, 3, 3, meta, meta)["integrity"] == "count_corroborated"
+    assert report(raw, 3, 4, meta, meta)["integrity"] == "review_required"
+    assert report(raw, 3, 3, meta, dict(meta, license="B"))["integrity"] == "review_required"
+    assert report(raw, 3, 3, {}, {})["integrity"] == "review_required"
+    api = api_rows(canonical({"total_count": 3, "results": [
+        {"com_id": 2, "com_nom": "Colloque", "com_nom_leg": None, "com_type": "Colloque"},
+        {"com_id": "71", "com_nom": "Commission des poursuites", "com_nom_leg": "2009-2014", "com_type": "Commission"},
+        {"com_id": 81, "com_nom": "Commission du Règlement et de Comptabilité", "com_nom_leg": "1980-1981", "com_type": "Commission"},
+    ]}), 3, 0)
+    assert report(raw, 3, 3, meta, meta, api)["apiEvidence"]["status"] == "matched"
+    assert report(raw, 3, 3, meta, meta, api[:-1] + [api[0]])["integrity"] == "review_required"
+    assert compare_api(records, api[:-1] + [dict(api[-1], name="different")])["mismatchedFieldsIds"] == 1
+    try:
+        api_rows(canonical({"total_count": 4, "results": []}), 3, 0)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("count drift accepted")
     reordered = raw.splitlines(keepends=True)
     assert report(raw, 3, 3, {}, {})["normalizedSha256"] == report(reordered[0]+b"".join(reversed(reordered[1:])), 3, 3, {}, {})["normalizedSha256"]
     for invalid in (b"com_id;com_id;com_nom_leg;com_type\n", b"\xff", b'com_id;com_nom;com_nom_leg;com_type\n1;"unclosed'):
@@ -192,9 +293,10 @@ def main():
     mb = declarations(fetch(DATASET))
     before = source_count(fetch(RECORDS))
     raw = fetch(EXPORT)
+    pages = audit_api(before)
     after = source_count(fetch(RECORDS))
     ma = declarations(fetch(DATASET))
-    result = report(raw, before, after, mb, ma)
+    result = report(raw, before, after, mb, ma, pages)
     print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
     return 0 if result["integrity"] == "count_corroborated" else 1
 
