@@ -8,6 +8,7 @@ import json
 import re
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.error import HTTPError
 
 ORIGIN = "https://www.senate.be"
 MAX_BYTES = 2 * 1024 * 1024
@@ -26,16 +27,34 @@ def clean(value):
 def dossier_url(leg, nr, lang):
     if (leg, nr) not in CONTROLS or lang not in LANGUAGES:
         raise ValueError("outside reviewed sample")
-    return ORIGIN + "/www/?" + urlencode({"LANG": lang, "LEG": leg, "MIval": "/dossier", "NR": nr})
+    return ORIGIN + "/www/?" + urlencode({"LANG": lang, "LEG": leg, "MIval": "/dossier", "NR": nr}, safe="/")
 
 
-class NoRedirect(HTTPRedirectHandler):
+def same_dossier_redirect(old, new):
+    a, b = urlsplit(old), urlsplit(new)
+    if b.scheme != "https" or b.netloc not in ("www.senate.be", "senate.be") or b.path != "/www/" or b.fragment:
+        return False
+    original = parse_qs(a.query, keep_blank_values=True)
+    target = parse_qs(b.query, keep_blank_values=True)
+    # The publisher exposes both /dossier and dossier. No new query parameters.
+    for q in (original, target):
+        if q.get("MIval") == ["dossier"]:
+            q["MIval"] = ["/dossier"]
+    return original == target
+
+
+class CanonicalRedirect(HTTPRedirectHandler):
+    max_redirections = 2
+    max_repeats = 1
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+        if not same_dossier_redirect(req.full_url, newurl):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def download(url):
-    with build_opener(NoRedirect()).open(
+    with build_opener(CanonicalRedirect()).open(
         Request(url, headers={"User-Agent": "BelgiumDataDesk legislative research/1",
                               "Accept": "text/html", "Accept-Encoding": "identity"}),
         timeout=20,
@@ -236,7 +255,17 @@ def main():
                 print(json.dumps(evidence, sort_keys=True), flush=True)
             except Exception as exc:
                 # Do not echo HTML, response bodies, or unreviewed content.
-                print(json.dumps({"sourceUrl": url, "errorType": type(exc).__name__}), flush=True)
+                error = {"sourceUrl": url, "errorType": type(exc).__name__}
+                if isinstance(exc, HTTPError):
+                    error["httpStatus"] = exc.code
+                elif isinstance(exc, ValueError):
+                    error["validationFailure"] = str(exc) if str(exc) in (
+                        "dossier heading identity not corroborated", "document table not corroborated",
+                        "multiple document headings", "document reference outside heading identity",
+                        "duplicate document reference", "conflicting publisher PDF identifiers",
+                        "unrecognized encoding", "unexpected response", "response size outside budget",
+                        "unexpected document date", "unrecognized document label") else "other validation failure"
+                print(json.dumps(error), flush=True)
                 failed = True
         if len(results) == 2:
             comparison = compare_languages(results["nl"], results["fr"])
