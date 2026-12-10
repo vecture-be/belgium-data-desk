@@ -1,3 +1,4 @@
+import { selfTest as testCodexRetrieval } from "./audit-codex-retrieval.mjs";
 import { createHash } from "node:crypto";
 import { replayCodexAdapter } from "./audit-codex-adapter.mjs";
 import { normalizeCodexVersionList, selectCodexVersion, attachCodexVersionDetail } from "../lib/codex-versions.mjs";
@@ -91,3 +92,6 @@ function runTests() {
   return n;
 }
 console.log(`Legislation: ${runTests()} assertions passed`);
+
+await testCodexRetrieval();
+console.log("Codex selected retrieval: offline edition and transport checks passed");
