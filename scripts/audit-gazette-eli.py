@@ -298,6 +298,16 @@ def assess_article(requested_url, final_url, raw, expected_act_date, expected_do
             "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
+def html_charset(raw, declared):
+    # Legacy Gazette HTML can declare encoding in its own document header.
+    # Honor the HTTP charset first, then an explicit HTML declaration.
+    if declared:
+        return declared
+    header = raw[:4096]
+    match = re.search(rb'<meta\b[^>]{0,500}\bcharset\s*=\s*["\']?\s*([A-Za-z0-9._-]+)', header, re.I)
+    return match.group(1).decode("ascii") if match else "utf-8"
+
+
 def probe_article():
     url = article_url("2026005724", "2026-07-29")
     try:
@@ -308,8 +318,17 @@ def probe_article():
             raw = response.read(MAX_BYTES + 1)
             if len(raw) > MAX_BYTES:
                 return {"status": "oversized_response"}
-            return assess_article(url, response.geturl(), raw, "2026-07-15", "K56-1243",
-                                  response.headers.get_content_charset() or "utf-8")
+            charset = html_charset(raw, response.headers.get_content_charset())
+            try:
+                result = assess_article(url, response.geturl(), raw, "2026-07-15", "K56-1243", charset)
+            except UnicodeError:
+                return {"status": "unparseable_response", "reason": "invalid_document_encoding",
+                        "charset": charset, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+            except ValueError:
+                return {"status": "unparseable_response", "reason": "invalid_article_locator_or_fields",
+                        "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+            result["charset"] = charset
+            return result
     except HTTPError as e:
         return {"status": "http_error", "http_status": e.code}
     except (URLError, TimeoutError, OSError):
