@@ -4,6 +4,8 @@
 import {createHash,randomUUID} from "node:crypto";
 import {constants} from "node:fs";
 import {open,link,unlink,realpath,stat,rename} from "node:fs/promises";
+import {parseWalloonPublicationExport} from "../lib/walloon-publications.mjs";
+import {comparePublicationEditions} from "../lib/legislative-publication-changes.mjs";
 import {verifyManifest,compareEditionEvidence} from "../lib/legislative-edition-manifest.mjs";
 import {join} from "node:path";
 import {auditExport} from "./audit-walloon-publications.mjs";
@@ -157,6 +159,12 @@ export async function activateWalloonEdition(directory,{manifest,expectedCurrent
     if(activatedAt<verified.review.reviewedAt||(current&&activatedAt<current.pointer.activatedAt))
       throw Error("Activation timestamp predates review or current activation");
     const comparison=current?compareEditionEvidence(current.replay,replay):null;
+    let observedChanges=null;
+    if(comparison&&!comparison.normalizerChanged&&comparison.observationOrder==="nonoverlapping_forward"){
+      const normalize=r=>({normalizerRevision:r.capture.normalizerRevision,
+        normalized:parseWalloonPublicationExport(new TextDecoder("utf-8",{fatal:true}).decode(r.bytes),r.capture.evidence)});
+      observedChanges=comparePublicationEditions(normalize(current.replay),normalize(replay));
+    }
     if(operation==="rollback"&&!current)throw Error("Rollback requires an active edition");
     if(operation==="refresh"&&comparison&&comparison.observationOrder!=="nonoverlapping_forward")
       throw Error("Refresh requires a later nonoverlapping observation");
@@ -175,7 +183,7 @@ export async function activateWalloonEdition(directory,{manifest,expectedCurrent
     await rename(temp,join(root,pointerName));temp=null;
     const directoryHandle=await open(root,constants.O_RDONLY|constants.O_DIRECTORY);
     try{await directoryHandle.sync();}finally{await directoryHandle.close();}
-    return {token:sha(bytes),pointer,comparison};
+    return {token:sha(bytes),pointer,comparison,observedChanges};
   }finally{
     try{if(temp)await unlink(temp).catch(error=>{if(error.code!=="ENOENT")throw error;});}
     finally{try{await lockFile.close();}finally{await unlink(lock);}}
