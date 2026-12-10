@@ -67,6 +67,21 @@ class EvidenceTests(unittest.TestCase):
         parsed=ref("Dokument 5-3-HH20230(2024-2025) - Beispiel")
         self.assertEqual(parsed["number"],"5-3-HH20230")
         self.assertEqual(parsed["session"],"2024-2025")
+    def test_session_evidence_not_inferred_or_overwritten(self):
+        no_session="Dokument 9-HH2023-2025 Nr. 3 - Beispiel"
+        explicit="Dokument 9-HH2023-2025 (2024-2025) Nr. 3 - Beispiel"
+        expected=index(page(a(1,no_session)))[0][0]
+        rows="<tr><td>-</td><td>Undated event</td></tr>"
+        result=chronology(detail(explicit,rows),expected)
+        self.assertEqual(result["session_evidence"],{"index":None,"detail":"2024-2025"})
+        self.assertIsNone(expected["session"])
+        self.assertEqual(result["event_rows"],0)
+        self.assertEqual(len(result["undated_rows"]),1)
+        expected=index(page(a(1,explicit)))[0][0]
+        with self.assertRaises(m["EvidenceError"]) as err:
+            chronology(detail(explicit.replace("2024-2025)","2025-2026)"),rows),expected)
+        self.assertEqual(err.exception.reason,"detail_identity_disagreement")
+        self.assertEqual(err.exception.evidence["differing_fields"],["session"])
     def test_explicit_undated_marker(self):
         expected=index(page(a(1,NORMAL)))[0][0]
         raw=detail(NORMAL,"<tr><td>22.06.2026</td><td>Event</td></tr>"
