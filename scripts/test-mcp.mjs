@@ -2103,6 +2103,46 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(sample.distribution_scope,"limited_api_sample");assert.equal(sample.card_comparison,undefined);assert.equal(sample.freshness,undefined);
     fs.rmSync(dir,{recursive:true,force:true});
   }
+  // Geometry evidence is bounded, structural and independent of display rows.
+  {
+    const {createSpatialSample}=await import("../public/spatial-sample-v1.mjs");
+    const {environmentalSourceEvidence}=await import("../public/environment-source-evidence-v1.mjs");
+    const {identifierKind,semanticColumn}=await import("../public/column-semantics-v1.mjs");
+    const {publisherDescriptionEvidence}=await import("../public/publisher-description-evidence-v1.mjs");
+    assert.equal(identifierKind("gid"),"spatial_feature_identifier");
+    assert.equal(identifierKind("objectid"),"spatial_feature_identifier");
+    assert.equal(identifierKind("object_count"),null);
+    assert.equal(semanticColumn({name:"geo_shape",type:"string"}).semantic_basis,"column_label_only");
+    assert.equal(semanticColumn({name:"easting",type:"number"}).semantic_role,"projected_coordinate_candidate");
+    assert.ok(publisherDescriptionEvidence("Les acteurs poursuivent la complétion de l'inventaire. Celui-ci n'est pas encore complet.").incomplete_inventory);
+    assert.equal(publisherDescriptionEvidence("La réunion est prévue. Celui-ci n'est pas encore complet."),null);
+    const station=environmentalSourceEvidence("harvest:brussels-open-data:capteurs-de-bruit-en-region-de-bruxelles-capitale");
+    assert.equal(station.role,"monitoring_station_inventory");
+    assert.equal(station.related[0].dataset_id,"curated:brussels-noisemonitoring");
+    assert.equal(station.relationship_status,"discovery_only_no_validated_join");
+    assert.equal(environmentalSourceEvidence("national:unrelated"),null);
+    const sample=createSpatialSample();
+    const headers=["geo_point_2d","geo_shape"];
+    sample.observe(["50.84,4.35",JSON.stringify({type:"Point",coordinates:[4.35,50.84]})],headers);
+    sample.observe(["50.85,4.36",JSON.stringify({type:"Point",coordinates:[4.36,50.85]})],headers);
+    sample.observe(["",JSON.stringify({type:"Point",coordinates:[null,50.85]})],headers);
+    const evidence=sample.result({wholeFile:true,rowsRead:3});
+    assert.equal(evidence.scope,"all_rows_of_read_file");
+    assert.equal(evidence.paired_point_axis_evidence[0].reversed_axis_order,2);
+    assert.equal(evidence.columns[1].parse_counts.malformed_coordinate_structure,1);
+    assert.deepEqual(evidence.columns[1].raw_coordinate_bounds_xy,[4.35,50.84,4.36,50.85]);
+    for(let i=0;i<100;i++)sample.observe(["",null],headers);
+    assert.equal(sample.result({wholeFile:true,rowsRead:103}).rows_inspected,64);
+    assert.equal(sample.result({wholeFile:true,rowsRead:103}).scope,"bounded_sample");
+    const csvCell=v=>'"'+String(v).replaceAll('"','""')+'"';
+    const spatialCsv="gid;geo_point_2d;geo_shape\n12;"+csvCell("50.84,4.35")+";"+csvCell(JSON.stringify({type:"Point",coordinates:[4.35,50.84]}))+"\n13;"+csvCell("50.85,4.36")+";"+csvCell(JSON.stringify({type:"Point",coordinates:[4.36,50.85]}))+"\n";
+    const preview=(await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(spatialCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv",rows:1})).structuredContent;
+    assert.equal(preview.rows.length,1);
+    assert.equal(preview.spatial_sample.rows_inspected,2);
+    assert.equal(preview.spatial_sample.paired_point_axis_evidence[0].reversed_axis_order,2);
+    assert.equal(preview.columns[0].semantic_kind,"spatial_feature_identifier");
+    assert.equal(preview.columns[0].type,"string");
+  }
   // Row-level units and real calendar dates are source evidence, not inferred measures.
   const unitCsv="annee;unité;value;date\n2026;Pourcentage;86;2026-02-31\n2026;Nombre;12;2026-02-28\n";
   const unit=(await mcpCall(venv,{previewFile:makePreviewFile({},{index,fetchImpl:async()=>new Response(unitCsv,{headers:{"content-type":"text/csv"}})})})("preview_dataset",{id:"national:pv"})).structuredContent;
