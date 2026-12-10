@@ -991,7 +991,8 @@
   {
     "q": "aléa inondation Bruxelles",
     "expect": "flood hazard|aléa",
-    "required_id": "national:5b0aca75-af4c-4e2f-86ad-8f5bc56ee0e4"
+    "required_id": "national:5b0aca75-af4c-4e2f-86ad-8f5bc56ee0e4",
+    "required_top1": "^Flood hazard 2025\\s*\\|\\s*Bruxelles Environnement$"
   },
   {
     "q": "BruWater",
@@ -1007,5 +1008,55 @@
     "q": "WebNoise",
     "expect": "Noisemonitoring",
     "required_id": "curated:brussels-noisemonitoring"
+  },
+  {
+    "q": "flood hazard Brussels",
+    "expect": "Flood hazard",
+    "required_top1": "^Flood hazard 2025\\s*\\|\\s*Bruxelles Environnement$",
+    "required_id": "national:5b0aca75-af4c-4e2f-86ad-8f5bc56ee0e4"
+  },
+  {
+    "q": "flood hazard Brussels 2019",
+    "expect": "Flood hazard 2019",
+    "required_id": "national:2f75f24b-961a-45f1-a2ca-0eed6b55d812"
+  },
+  {
+    "q": "aléa inondation Région de Bruxelles-Capitale",
+    "expect": "Flood hazard",
+    "required_top1": "^Flood hazard 2025\\s*\\|\\s*Bruxelles Environnement$",
+    "required_id": "national:5b0aca75-af4c-4e2f-86ad-8f5bc56ee0e4"
+  },
+  {
+    "q": "Brussels tree inventory",
+    "expect": "Arbres gérés|trees managed",
+    "required_id": "harvest:brussels-open-data:arbres-bomen-vbx-be-bm"
+  },
+  {
+    "q": "bomeninventaris Brussel",
+    "expect": "Arbres gérés|trees managed",
+    "required_id": "harvest:brussels-open-data:arbres-bomen-vbx-be-bm"
+  },
+  {
+    "q": "inventaire des arbres Bruxelles",
+    "expect": "Arbres gérés|trees managed",
+    "required_id": "harvest:brussels-open-data:arbres-bomen-vbx-be-bm"
+  },
+  {
+    "q": "groundwater levels Brussels",
+    "scope": "all",
+    "expect": "Groundwater level|BruWater",
+    "required_id": "national:stationsGW_controles_2007.xml"
+  },
+  {
+    "q": "grondwaterstanden Brussel",
+    "scope": "all",
+    "expect": "Groundwater level|BruWater",
+    "required_id": "national:stationsGW_controles_2007.xml"
+  },
+  {
+    "q": "milieuvergunningen Brussel",
+    "scope": "all",
+    "expect": "environmental permit",
+    "required_id": "national:4bb69523-e833-11ee-8100-00090ffe0001"
   }
 ]
