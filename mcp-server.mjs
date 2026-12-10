@@ -14,7 +14,7 @@ import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn, isReportingYearColumn, temporalColumnRole } from "./scripts/tabular-profile.mjs";
 import { makeDovClient } from "./dov.mjs";
 import { reviewedSearchPlace, reviewedPopulationObservation, reviewedStatisticalObservation } from "./statbel.mjs";
-import {localCivicIntent,localCivicGeography,civicEditionYear,civicTitleSupportsIntent} from "./public/local-civic-discovery-v1.mjs";
+import {localCivicIntent,localCivicGeography,civicEditionYear,civicTitleSupportsIntent,groupCivicRecords} from "./public/local-civic-discovery-v1.mjs";
 import {publisherDescriptionEvidence,descriptionUpdateCycle} from "./public/publisher-description-evidence-v1.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
 import { reviewedPropertyObservation } from "./realestate.mjs";
@@ -689,9 +689,10 @@ export async function searchDatasets(reader,args){
       }
       matched.sort((a,b)=>Number(b.basis==="title_place_name")-Number(a.basis==="title_place_name")||
         (b.edition??0)-(a.edition??0)||a.d.t.localeCompare(b.d.t)||a.d.id.localeCompare(b.d.id));
-      const results=matched.slice(0,limit).map(({d,basis,edition})=>({...summary(d,year),match_basis:"municipal_civic_catalogue_match",geography_match:basis,...(edition?{title_edition_year:edition}:{})}));
+      const grouped=groupCivicRecords(matched);
+      const results=grouped.slice(0,limit).map(({d,basis,edition,related})=>({...summary(d,year),match_basis:"municipal_civic_catalogue_match",geography_match:basis,...(edition?{title_edition_year:edition}:{}),...(related?.length?{related_catalogue_records:related.slice(0,3),related_catalogue_record_count:related.length,related_catalogue_note:"Matching publisher, title and portal dataset slug; alternative catalogue listings, not independently verified identical files. Compare distribution and coverage before combining observations."}:{})}));
       return{query:q,scope,candidates_considered:candidates.length,match_status:results.length?"municipal_civic_catalogue_match":"no_results",
-        municipal_discovery:{subject:civic.subject,place:place.place,nis_code:place.nis_code,...(civic.measurement_requested!=null?{measurement_requested:civic.measurement_requested}:{}),...(civic.year?{requested_edition_year:civic.year}:{}),matching_records:matched.length,...(skipped?{unevaluated_candidates:skipped}:{}),
+        municipal_discovery:{subject:civic.subject,place:place.place,nis_code:place.nis_code,...(civic.measurement_requested!=null?{measurement_requested:civic.measurement_requested}:{}),...(civic.year?{requested_edition_year:civic.year}:{}),matching_records:matched.length,result_groups:grouped.length,...(skipped?{unevaluated_candidates:skipped}:{}),
           note:"Exact municipal identity and title subject evidence; a place mention or municipal publisher does not establish row-level geography, observations or complete coverage. Edition year in the title is not verified observation coverage."},
         ...(!results.length?{match_note:skipped?"No matching record established within the bounded search; remaining candidates were not evaluated.":"No matching municipal catalogue record established. No other city or national source is substituted. Try an unqualified subject search for regional or national sources."}:{}),
         ...(year||lang?{filters:{...(year?{covers_year:year}:{}),...(lang?{language:lang}:{})}}:{}),results,note:TRUST_NOTE};

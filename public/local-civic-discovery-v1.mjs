@@ -58,3 +58,36 @@ export function civicEditionYear(title){
   const years=[...new Set(String(title??"").match(/\b(?:18|19|20)\d{2}\b/g)||[])];
   return years.length===1?Number(years[0]):null;
 }
+
+// Similar titles alone do not identify a mirror. Require identical publisher,
+// title and distinctive portal slug; conflicting declared periods or licence
+// evidence keep records separate. Never assert byte identity or joinability.
+function portalIdentity(doc){
+  try{
+    const u=new URL(doc.w),m=/\/(?:explore\/dataset|catalog\/datasets)\/([^/?#]+)/i.exec(u.pathname);
+    if(!m||m[1].length<12||!/[ _-]/.test(m[1]))return null;
+    return JSON.stringify([civicPhrase(doc.p),civicPhrase(doc.t),m[1].toLowerCase()]);
+  }catch{return null}
+}
+function declaredPeriod(d){return d.ym?null:d.y||null}
+function compatible(a,b){
+  const x=declaredPeriod(a),y=declaredPeriod(b);
+  return (!x||!y||JSON.stringify(x)===JSON.stringify(y))&&
+    (!a.l||!b.l||a.l===b.l)&&!a.lc&&!b.lc;
+}
+function sourcePriority(d){return /^harvest:city-of-|^harvest:gemeente-|^harvest:ville-de-/i.test(d.id)?2:/^harvest:/.test(d.id)?1:0}
+export function groupCivicRecords(matched){
+  const out=[],byIdentity=new Map();
+  for(const entry of matched){
+    const key=portalIdentity(entry.d),groups=key?byIdentity.get(key)||[]:[];
+    const g=groups.find(g=>g.entries.every(e=>compatible(e.d,entry.d)));
+    if(g){g.entries.push(entry);continue}
+    const next={entries:[entry]};out.push(next);
+    if(key){groups.push(next);byIdentity.set(key,groups)}
+  }
+  return out.map(g=>{
+    const ordered=g.entries.slice().sort((a,b)=>sourcePriority(b.d)-sourcePriority(a.d));
+    const [first,...rest]=ordered;
+    return {...first,...(rest.length?{related:rest.map(e=>({id:e.d.id,landing_page:e.d.w||null,...(e.d.y?{covers_years:e.d.y,covers_years_basis:e.d.ym?"profiled_file":"publisher_metadata"}:{}),...(e.d.fy?{file_observed_years:e.d.fy}:{})}))}:{})};
+  });
+}

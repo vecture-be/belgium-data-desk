@@ -45,7 +45,18 @@ export function publisherDescriptionEvidence(description){
       const m=/\b(?:no data (?:value|waarde)|nodata (?:value|waarde)|missing value (?:code|marker)|ontbrekende waarde|valeur (?:manquante|nodata))\s*[:=]\s*(nan|null|-9999|-999)\b/i.exec(sentence);
       if(m)found.missing_value_marker={value:m[1],excerpt:bounded(m[0])};
     }
-    if(!found.observation_gap&&/\b(?:geen data|geen gegevens|no data|no measurements|pas de donnees|aucune donnee)\b/.test(t)&&/\b(?:defect|panne|outage|malfunction|storing|failure|interruption)\b/.test(t))found.observation_gap={excerpt};
+    if(!found.observation_gap){
+      const reason=/\b(?:defect|panne|outage|malfunction|storing|failure|interruption)\b/.exec(t);
+      const gap=/\b(?:geen data|geen gegevens|no data|no measurements|pas de donnees|aucune donnee)\b/g;
+      let m,last=null;while((m=gap.exec(t)))if(!reason||m.index<=reason.index)last=m;
+      if(reason&&last){
+        // Keep the actual missing-data clause (and nearby date qualifiers),
+        // not an unrelated opening paragraph when HTML flattening lost periods.
+        const end=Math.min(sentence.length,reason.index+reason[0].length+60);
+        const start=Math.max(0,Math.min(last.index-100,end-239));
+        found.observation_gap={excerpt:(start?"…":"")+sentence.slice(start,end)+(end<sentence.length?"…":"")};
+      }
+    }
     const i=interval(t);
     if(i)schedules.push({...i,excerpt,normal_only:/\b(?:normally|normaal(?: gezien)?|habituellement|en temps normal|usually)\b/.test(t)});
   }
