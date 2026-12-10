@@ -8,7 +8,10 @@ export function distributionKind({name="",format="",url="",access=""}={},curated
   // OGC API Features queryables is a schema, not a feature export (even when indexed as JSON).
   if(/\/queryables\/?$/.test(p)||/\bjson\s+schema\b/.test(label))return"service";
   const params=new Map([...u.searchParams].map(([k,v])=>[k.toLowerCase(),v.toLowerCase()]));
-  if(["getcapabilities","describefeaturetype","getmap","getfeatureinfo","getcoverage"].includes(params.get("request")))return"service";
+  const operation=params.get("request");
+  if(["getcapabilities","describefeaturetype","getmap","getfeatureinfo","getcoverage","gettile"].includes(operation))return"service";
+  // A filtered or bounded WFS response is not a whole-dataset export.
+  if(operation==="getfeature"&&["count","maxfeatures","startindex","bbox","filter","cql_filter","featureid","resourceid","propertyname","resulttype"].some(key=>params.has(key)))return"service";
   // VMM's official Plone publication attachments are extensionless PDF downloads.
   if(u.protocol==="https:"&&u.hostname==="vmm.vlaanderen.be"&&/^\/publicaties\/[a-z0-9-]+\/(?:@@|%40%40)download\/attachment$/.test(p)&&/^pdf$/i.test(format))return"download";
   if(/\.(?:csv|tsv|txt|zip|gz|xlsx?|ods|json|geojson|xml|gml|kml|kmz|pdf|parquet|gpkg|shp|tiff?|ttl|rdf)$/i.test(p)||/^(csv|tsv|xlsx|json|geojson|zip)$/i.test(u.searchParams.get("format")||"")&&/download|export/.test(p))return"download";
