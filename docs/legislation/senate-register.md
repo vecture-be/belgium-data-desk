@@ -51,3 +51,11 @@ and explicit denied-source audit output. Two additional focused tests; verify
 new exact-head offline CI and standard PR CI. No public import or snapshot
 promotion. Integration should retain this as a research adapter only until
 publisher access and real HTML replay are established.
+
+## Integration verification and historical coverage
+
+Full PR CI 48653816231 completed successfully at 13f55ab; GitHub reported PR #428 mergeable against 828bb60. Dedicated offline CI 48653797995 passed all eight tests; live step skipped intentionally. No live ingestion claim.
+
+Official publisher documentation https://senate.be/lex/wetgevingsdossiers_nl.html distinguishes 1995–present dossiers and documents, 1979–1995 dossiers with progressively linked PDFs, and 1834–1995 scanned documents. The French documentation https://senate.be/lex/wetgevingsdossiers_fr.html gives 1831 as the archive start; do not silently reconcile this discrepancy or claim historical completeness. The 2025 announcement https://www.senaat.be/web/nl/article/1419/raw describes searchable historical PDFs and a planned unified search interface, not a bulk API. Belgiumlex https://belgiumlex.be/en/senate-legislative-file/ confirms only selected Chamber plenary events and links rather than hosted Chamber texts. No documented bulk Senate API or explicit bulk reuse licence established in this review. A third-party federal scraper API describes plenary notes and members, not a substitute for Senate dossier evidence.
+
+Next gate: request a supported machine-readable export or approved access from the publisher, including scope, attribution, commercial reuse, refresh cadence and rate limits. Obtain a rights-cleared original HTML sample for offline replay. Keep the research adapter isolated; no public tool or catalogue promotion.
