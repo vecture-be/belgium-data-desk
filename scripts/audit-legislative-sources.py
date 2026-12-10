@@ -167,6 +167,9 @@ def normalize_chamber(body, expected, evidence):
     native = text(root, "SDOCNAME")
     if native != expected or not re.fullmatch(r"\d{2}K\d{4}", expected):
         raise ValueError("dossier identity does not match request")
+    native_id = text(root, "ID")
+    if not native_id or not re.fullmatch(r"[0-9]{1,20}", native_id):
+        raise ValueError("missing, ambiguous or invalid native dossier identity")
     legislature, number = expected.split("K")
     mains = root.findall("BICAM/MAINDOC")
     if len(mains) != 1:
@@ -192,7 +195,7 @@ def normalize_chamber(body, expected, evidence):
         })
     return {
         "id": f"be:chamber:dossier:{legislature}:{number}",
-        "sourceDossierId": text(root, "ID"),
+        "sourceDossierId": native_id,
         "nativeReference": native,
         "jurisdiction": "be-federal",
         "titles": labels(root, "TITLE/TITLE_LONG/TITLE_LONG_textN", "TITLE/TITLE_LONG/TITLE_LONG_textF"),
@@ -406,6 +409,13 @@ def self_test():
     raw = b"<DOSSIER><SDOCNAME>56K1580</SDOCNAME><ID>000123</ID><BICAM><MAINDOC><CONSID>20260604</CONSID><VOTE><VOTE_DATE>00000000</VOTE_DATE></VOTE></MAINDOC></BICAM></DOSSIER>"
     dossier = normalize_chamber(raw, "56K1580", {})
     check(dossier["sourceDossierId"] == "000123")
+    for invalid_id in (b"<ID/>", b"<ID>000123</ID><ID>000124</ID>", b"<ID>not-an-id</ID>"):
+        try:
+            normalize_chamber(raw.replace(b"<ID>000123</ID>", invalid_id), "56K1580", {})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid native dossier identity accepted")
     check(dossier["events"][0]["date"] == "2026-06-04")
     check(dossier["mainDocument"]["vote"]["date"] is None and dossier["mainDocument"]["vote"]["raw"] == "00000000")
     check(dossier["legalForce"] == "not_established")
