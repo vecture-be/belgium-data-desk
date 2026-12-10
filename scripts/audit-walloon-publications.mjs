@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { parseWalloonPublicationExport, SOURCE } from "../lib/walloon-publications.mjs";
-import { buildPublicationIndex } from "../lib/legislative-publication-index.mjs";
+import { buildPublicationIndex, publicationReferenceKey } from "../lib/legislative-publication-index.mjs";
 
 const maxBytes=20*1024*1024;
 const metadataUrl="https://www.odwb.be/api/explore/v2.1/catalog/datasets/pw_publicationsdetail";
@@ -54,6 +54,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
   const index=buildPublicationIndex(records);
   const ambiguityGroups=new Map();
   let resolvedByScope=0,stillAmbiguousInScope=0,missingScope=0;
+  let additionallyResolvedBySourceType=0,referenceReplayTruncated=0;
   // Replay every indexed ID and reference, including records without titles.
   let idFailures=0,referenceFailures=0,ambiguousReferences=0;
   for(const r of records){
@@ -63,16 +64,29 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
       const byRef=index.search({query:r.reference,limit:50});
       if(byRef.referenceAmbiguous){
         ambiguousReferences++;
-        const groupKey=JSON.stringify(byRef.results.map(hit=>hit.id));
-        ambiguityGroups.set(groupKey,byRef.total);
+        const groupKey=publicationReferenceKey(r.reference);
+        const group=ambiguityGroups.get(groupKey)??{reference:r.reference.slice(0,200),total:byRef.total,sourceTypes:new Set(),documentUrls:new Set(),numbers:new Set()};
+        if(r.sourceType)group.sourceTypes.add(r.sourceType);
+        if(r.documentUrl)group.documentUrls.add(r.documentUrl);
+        if(r.number)group.numbers.add(r.number);
+        ambiguityGroups.set(groupKey,group);
         if(!r.legislatureId||!r.sessionId)missingScope++;
         else {
           const scoped=index.search({query:r.reference,jurisdiction:r.jurisdiction,legislatureId:r.legislatureId,sessionId:r.sessionId,limit:50});
           if(scoped.total===1&&scoped.results[0]?.id===r.id)resolvedByScope++;
-          else stillAmbiguousInScope++;
+          else {
+            stillAmbiguousInScope++;
+            if(r.sourceType){
+              const typed=index.search({query:r.reference,jurisdiction:r.jurisdiction,legislatureId:r.legislatureId,sessionId:r.sessionId,sourceType:r.sourceType,limit:50});
+              if(typed.total===1&&typed.results[0]?.id===r.id)additionallyResolvedBySourceType++;
+            }
+          }
         }
       }
-      if(!byRef.results.some(hit=>hit.id===r.id))referenceFailures++;
+      if(!byRef.results.some(hit=>hit.id===r.id)){
+        if(byRef.total>byRef.results.length)referenceReplayTruncated++;
+        else referenceFailures++;
+      }
     }
   }
   const searchExamples=[
@@ -85,7 +99,9 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     return {request,total:hit.total,match:hit.match,firstIds:hit.results.map(r=>r.id)};
   });
   return {
-    retrieval:{indexed:index.size,idFailures,referenceFailures,recordsWithAmbiguousReference:ambiguousReferences,ambiguousReferenceGroups:ambiguityGroups.size,resolvedByScope,stillAmbiguousInScope,missingScope,largestAmbiguousGroup:Math.max(0,...ambiguityGroups.values()),searchExamples},
+    retrieval:{indexed:index.size,idFailures,referenceFailures,recordsWithAmbiguousReference:ambiguousReferences,ambiguousReferenceGroups:ambiguityGroups.size,resolvedByScope,stillAmbiguousInScope,missingScope,largestAmbiguousGroup:Math.max(0,...[...ambiguityGroups.values()].map(g=>g.total)),
+      additionallyResolvedBySourceType,referenceReplayTruncated,
+      largestReferenceGroups:[...ambiguityGroups.values()].sort((a,b)=>b.total-a.total).slice(0,10).map(g=>({reference:g.reference,total:g.total,sourceTypeCount:g.sourceTypes.size,distinctDocumentUrls:g.documentUrls.size,distinctNumbers:g.numbers.size})),searchExamples},
     source:normalized.source, rawSha256:hash(bytes), bytes:bytes.length,
     normalizedRecordsSha256:hash(JSON.stringify(records)),
     // DateEvidence depends on observation date, not just publisher content.
