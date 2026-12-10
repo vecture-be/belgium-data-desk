@@ -390,6 +390,10 @@ def probe_chamber(reference="56K1580", read_source=read):
 # Control selection deliberately covers proposal/bill, adopted/withdrawn and
 # a reported Gazette date preceding the reported law date. No legal inference.
 CHAMBER_CONTROLS = {
+    "56K1197": {"situation": "AANGENOMEN KAMER", "voteCode": "16", "voteDate": "2025-12-11", "typeCode": "05", "lawDate": "2025-12-16", "gazetteDate": "2026-01-26", "gazetteNumber": "018"},
+    "56K1378": {"situation": "AANGENOMEN KAMER", "voteCode": "16", "voteDate": "2026-05-28", "typeCode": "02", "lawDate": "2026-05-30", "gazetteDate": "2026-06-01", "gazetteNumber": "119"},
+    "56K0146": {"situation": "VERWORPEN KAMER", "voteCode": "15", "voteDate": "2025-07-10", "typeCode": "05", "lawDate": "2026-06-02", "gazetteDate": "2026-05-25", "gazetteNumber": "120"},
+    "56K1492": {"situation": "ZONDER VOORWERP KAMER", "voteCode": "14", "voteDate": "2026-06-25", "typeCode": "06"},
     # Rejection of a non-bill and lapse in a prior legislature: separate
     # source outcome from law/publication and preserve the native reference.
     "56K1351": {"situation": "VERWORPEN KAMER", "voteCode": "15",
