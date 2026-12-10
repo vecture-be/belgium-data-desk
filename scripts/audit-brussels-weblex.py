@@ -46,12 +46,14 @@ def detail_url(base, code, lang):
     return ORIGIN + DETAIL + "?" + urlencode({"moncode": code, "base": base, "taal": lang})
 
 
-def matches_detail(url, base, code):
+def matches_detail(url, base, code, lang=None):
     p = urlsplit(url)
     q = parse_qs(p.query, keep_blank_values=True)
     return (p.scheme == "https" and p.netloc in ("www.parlement.brussels", "parlement.brussels")
             and p.path.rstrip("/") == DETAIL.rstrip("/") and not p.fragment
-            and q.get("base") == [base] and q.get("moncode") == [code])
+            and q.get("base") == [base] and q.get("moncode") == [code]
+            and not any(q.get("montitre", []))
+            and (lang is None or q.get("taal") == [lang]))
 
 
 class Page(HTMLParser):
@@ -145,11 +147,11 @@ def inspect_html(raw, url, base, code, expected, charset="utf-8"):
 
 
 class SameDetailRedirect(HTTPRedirectHandler):
-    def __init__(self, base, code):
-        self.base, self.code = base, code
+    def __init__(self, base, code, lang):
+        self.base, self.code, self.lang = base, code, lang
 
     def redirect_request(self, req, fp, status, msg, headers, newurl):
-        if not matches_detail(newurl, self.base, self.code):
+        if not matches_detail(newurl, self.base, self.code, self.lang):
             raise ValueError("unexpected redirect")
         return super().redirect_request(req, fp, status, msg, headers, newurl)
 
@@ -159,11 +161,13 @@ def probe(base, code, expected, lang):
     result = {"base": base, "code": code, "language": lang, "url": url,
               "observed_at": datetime.now(timezone.utc).isoformat()}
     try:
-        opener = build_opener(SameDetailRedirect(base, code))
+        opener = build_opener(SameDetailRedirect(base, code, lang))
         req = Request(url, headers={"Accept": "text/html", "User-Agent": "BelgiumDataDesk-source-audit/1.0"})
         with opener.open(req, timeout=15) as response:
             if response.status != 200 or response.headers.get_content_type() != "text/html":
                 raise ValueError("unexpected response type")
+            if not matches_detail(response.geturl(), base, code, lang):
+                raise ValueError("unexpected final identity or language selector")
             raw = response.read(MAX_BYTES + 1)
             evidence = inspect_html(raw, response.geturl(), base, code, expected,
                                     response.headers.get_content_charset() or "utf-8")
@@ -182,10 +186,11 @@ def summarize(rows):
         nl = by_key.get((base, code, "nl"), {})
         both = fr.get("reference_observed") is True and nl.get("reference_observed") is True
         pairs.append({"base": base, "code": code, "reference": expected,
-                      "both_language_views_observed": both,
+                      "both_requested_language_views_observed": both,
                       "document_link_sets_equal": (
                           fr["same_scope_document_identities"] == nl["same_scope_document_identities"]
-                          if both and not fr["document_identities_truncated"] and not nl["document_identities_truncated"]
+                          if both and fr["same_scope_document_identities"] and nl["same_scope_document_identities"]
+                          and not fr["document_identities_truncated"] and not nl["document_identities_truncated"]
                           else None)})
     return {"controls": pairs, "attempts": len(rows),
             "observed": sum(r.get("reference_observed") is True for r in rows),
