@@ -85,6 +85,25 @@ class SenateTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("capture.html", result.stdout)
 
+    def test_document_table_scope_and_reviewed_reference_counts(self):
+        # Synthetic rows reproduce independently observed public metadata, not raw HTML.
+        for nr, chamber, dates in (
+            (31, "", ("2/10/2024", "28/3/2025", "28/3/2025", "28/3/2025", "28/3/2025", "25/4/2025")),
+            (127, "56-1480", ("25/9/2025", "17/11/2025", "30/3/2026", "30/3/2026", "30/3/2026", "2/4/2026", "3/4/2026")),
+            (223, "56-1679", ("17/7/2026", "5/10/2026", "13/10/2026")),
+        ):
+            ref = f"8-{nr}"
+            rows = "".join(f"<tr><td>{ref}/{i}</td><td>Document type</td><td>{date}</td></tr>" for i, date in enumerate(dates, 1))
+            if nr == 223:
+                rows = "<tr><td>K. 56-1679/1</td><td>Chamber document</td><td>16/7/2026</td></tr>" + rows
+            heading = f"<table><tr><td>S. {ref}</td><td>Dossierfiche</td><td>" + (f"K. {chamber}" if chamber else "") + "</td></tr></table>"
+            docs = "<table><tr><th>Nummer</th><th>Titel</th><th>Datum</th></tr>" + rows + "</table>"
+            unrelated = f"<table><tr><td>{ref}/99</td><td>Other table</td><td>1/1/2026</td></tr></table>"
+            result = senate.parse_dossier(heading + docs + unrelated, 8, nr, "nl")
+            self.assertEqual(result["reportedChamberReference"], chamber or None)
+            self.assertEqual(len(result["documents"]), len(dates) + (nr == 223))
+            self.assertNotIn(f"senate:{ref}/99", result["documents"])
+
     def test_fixed_sample(self):
         with self.assertRaises(ValueError):
             senate.dossier_url(8, 999, "nl")
