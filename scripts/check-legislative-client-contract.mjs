@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {performance} from "node:perf_hooks";
+import {pathToFileURL} from "node:url";
 import {manifest,digest,compareTools,sourceToolsList} from "./mcp-contract-drift.mjs";
-import {MCP_VERSION} from "../mcp-server.mjs";
+import {handleMcp,MCP_VERSION} from "../mcp-server.mjs";
 
 const readJson = path => JSON.parse(readFileSync(new URL(path,import.meta.url),"utf8"));
 const lock = readJson("../mcp-public-contract.lock.json");
@@ -70,7 +71,7 @@ function parseRpc(raw,contentType,id) {
   return msg.result;
 }
 
-export async function inspectClient(protocol,fetchImpl=fetch) {
+function clientTransport(protocol,fetchImpl) {
   assert.ok(PROTOCOLS.includes(protocol),"unsupported test protocol");
   let session=null,seq=0,negotiated=protocol;
   const observations=[];
@@ -89,28 +90,39 @@ export async function inspectClient(protocol,fetchImpl=fetch) {
     const revision=response.headers.get("x-bdd-deployment-revision")||null;
     const returnedSession=response.headers.get("mcp-session-id");
     if(returnedSession){assert.ok(!session||session===returnedSession,"session changed");session=returnedSession;}
-    const evidence={method,status:response.status,bytes:raw.byteLength,ms,sha256:sha(raw),revision};
+    const evidence={method,...(method==="tools/call"?{tool:params.name}:{}),status:response.status,bytes:raw.byteLength,ms,sha256:sha(raw),revision};
     observations.push(evidence);
     if(notification){assert.equal(response.status,202,"initialized notification status");assert.equal(raw.byteLength,0,"notification body");return;}
     assert.equal(response.status,200,"RPC status");
     return parseRpc(raw,response.headers.get("content-type")||"",id);
   }
-  const init=await rpc("initialize",{protocolVersion:protocol,capabilities:{},clientInfo:{name:"bdd-legislative-contract",version:"1"}});
+  async function initialize(){
+    const init=await rpc("initialize",{protocolVersion:protocol,capabilities:{},clientInfo:{name:"bdd-legislative-contract",version:"1"}});
   assert.equal(init.protocolVersion,protocol,"existing protocol negotiation");
   negotiated=init.protocolVersion;
   assert.equal(init.serverInfo?.name,"belgium-open-data","server runtime identity");
   assert.equal(init.serverInfo?.version,lock.baseline_version,"deployed runtime version");
   assert.equal(init.capabilities?.tools?.listChanged,false,"existing discovery behavior");
-  await rpc("notifications/initialized",{},true);
-  const result=await rpc("tools/list");
+    await rpc("notifications/initialized",{},true);
+    return init;
+  }
+  function summary(){
+    const revisions=[...new Set(observations.map(o=>o.revision).filter(Boolean))];
+    assert.ok(revisions.length<=1,"deployment changed during client lifecycle");
+    return {sessionIssued:session!==null,revision:revisions[0]??null,observations};
+  }
+  return {initialize,rpc,summary};
+}
+
+export async function inspectClient(protocol,fetchImpl=fetch) {
+  const client=clientTransport(protocol,fetchImpl);
+  const init=await client.initialize();
+  const result=await client.rpc("tools/list");
   assert.ok(!result.nextCursor,"unexpected pagination; completeness not established");
   const tools=manifest(result.tools);
   assert.equal(tools.length,lock.count,"deployed tool count");
   assert.equal(digest(tools),lock.sha256,"deployed declarations drift");
-  const revisions=[...new Set(observations.map(o=>o.revision).filter(Boolean))];
-  assert.ok(revisions.length<=1,"deployment changed during discovery");
-  return {protocol,version:init.serverInfo.version,count:tools.length,sha256:digest(tools),
-    sessionIssued:session!==null,revision:revisions[0]??null,observations,tools};
+  return {protocol,version:init.serverInfo.version,count:tools.length,sha256:digest(tools),...client.summary(),tools};
 }
 
 function parseAnswer(result) {
@@ -122,38 +134,16 @@ function parseAnswer(result) {
 // Reuse the repository's full all-tool smoke for behavioral breadth. This gate intentionally
 // issues just two small, non-personal, read-only calls through an initialized client.
 export async function probeBehavior(fetchImpl=fetch) {
-  let seq=0,session=null,revision=null;
-  const evidence=[];
-  async function call(method,params={},notification=false) {
-    const id=++seq,headers={"content-type":"application/json",accept:"application/json, text/event-stream"};
-    if(method!=="initialize")headers["mcp-protocol-version"]=PROTOCOLS[0];
-    if(session)headers["mcp-session-id"]=session;
-    const start=performance.now();
-    const response=await fetchImpl(lock.endpoint,{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(MAX_MS),
-      body:JSON.stringify({jsonrpc:"2.0",method,params,...(notification?{}:{id})})});
-    if(!response.ok){await response.body?.cancel();throw new Error(method+" HTTP "+response.status);}
-    const bytes=await boundedBody(response),ms=Math.round(performance.now()-start);
-    assert.ok(ms<=MAX_MS,"behavior latency budget");
-    const observed=response.headers.get("x-bdd-deployment-revision");
-    if(observed){assert.ok(!revision||revision===observed,"deployment changed during behavior probe");revision=observed;}
-    const returned=response.headers.get("mcp-session-id");
-    if(returned){assert.ok(!session||session===returned,"session changed");session=returned;}
-    evidence.push({method,...(method==="tools/call"?{tool:params.name}:{}),bytes:bytes.byteLength,ms,status:response.status});
-    if(notification){assert.equal(response.status,202);assert.equal(bytes.byteLength,0);return;}
-    assert.equal(response.status,200);
-    return parseRpc(bytes,response.headers.get("content-type")||"",id);
-  }
-  const init=await call("initialize",{protocolVersion:PROTOCOLS[0],capabilities:{},clientInfo:{name:"bdd-legislative-behavior",version:"1"}});
-  assert.equal(init.protocolVersion,PROTOCOLS[0]);
-  assert.equal(init.serverInfo?.version,lock.baseline_version);
-  await call("notifications/initialized",{},true);
+  const client=clientTransport(PROTOCOLS[0],fetchImpl);
+  await client.initialize();
+  const call=client.rpc;
   const overview=parseAnswer(await call("tools/call",{name:"catalogue_overview",arguments:{}}));
   assert.ok(Number.isInteger(overview.records)&&overview.records>0,"catalogue count");
   const search=parseAnswer(await call("tools/call",{name:"search_datasets",arguments:{query:"bevolking per gemeente",limit:1}}));
   assert.equal(search.results?.length,1,"bounded search result");
   assert.equal(search.results[0].publisher,"Statbel","authoritative population result");
   assert.equal(search.results[0].authoritative_source,true);
-  return {revision,records:overview.records,populationId:search.results[0].id,evidence};
+  return {...client.summary(),records:overview.records,populationId:search.results[0].id};
 }
 
 async function selfTest(source) {
@@ -170,7 +160,11 @@ async function selfTest(source) {
     else result={structuredContent:{results:[{publisher:"Statbel",authoritative_source:true,id:"fixture"}]}};
     return modify(Response.json({jsonrpc:"2.0",id:req.id,result}),req,result);
   };
-  for(const protocol of PROTOCOLS)assert.equal((await inspectClient(protocol,makeFetch())).count,24);
+  const local=(url,options)=>handleMcp(new Request(url,options),{},{});
+  for(const protocol of PROTOCOLS){
+    assert.equal((await inspectClient(protocol,makeFetch())).count,24);
+    assert.ok(compareTools(source,(await inspectClient(protocol,local)).tools).equal,"actual local server lifecycle");
+  }
   assert.equal((await probeBehavior(makeFetch())).records,1);
   assert.throws(()=>verifyFrozenSource(source.slice(1)),/count/);
   assert.throws(()=>verifyFrozenSource(source,{...listing,version:"0.0.0"}),/version/);
@@ -180,7 +174,7 @@ async function selfTest(source) {
   await assert.rejects(inspectClient(PROTOCOLS[0],makeFetch((res,req,result)=>req.method==="tools/list"?Response.json({jsonrpc:"2.0",id:req.id,result:{tools:source,nextCursor:"more"}}):res)),/pagination/);
   const sse=makeFetch((res,req,result)=>new Response("data: "+JSON.stringify({jsonrpc:"2.0",id:req.id,result})+"\n\n",{headers:{"content-type":"text/event-stream"}}));
   assert.equal((await inspectClient(PROTOCOLS[0],sse)).count,24);
-  console.log("PASS frozen source + mocked lifecycle, SSE, drift, auth, pagination and streamed size controls");
+  console.log("PASS frozen source + local and mocked lifecycle, SSE, drift, auth, pagination and streamed size controls");
 }
 
 async function main(){
@@ -203,4 +197,4 @@ async function main(){
   console.log(JSON.stringify({mode:"live",observedAt:new Date().toISOString(),source:offline,discovery,behavior,
     marketplace:"not_verified",freshChatGPT:"not_exercised",freshClaude:"not_exercised",releaseApproved:false}));
 }
-await main();
+if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url)await main();
