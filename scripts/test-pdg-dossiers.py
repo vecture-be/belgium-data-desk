@@ -27,6 +27,12 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(len(rows),3)
         self.assertEqual(q["duplicate_anchors"],1)
         self.assertEqual(q["ambiguous_display_reference_groups"],[])
+    def test_observed_cms_root_relative_link(self):
+        raw=page('<a href="desktopdefault.aspx/tabid-4630/8156_read-77554/">'+NORMAL+'</a>')
+        records,q=index(raw)
+        self.assertEqual(records[0]["source_url"], BASE+"8156_read-77554/")
+        self.assertEqual(records[0]["native_page_id"],"77554")
+        self.assertEqual(q["rejected_anchors"],0)
     def test_conflict_and_ambiguity(self):
         rows,q=index(page(a(1,NORMAL),a(1,PART1),a(2,NORMAL),a(3,NORMAL)))
         self.assertEqual(q["conflicting_page_ids"],["1"])
