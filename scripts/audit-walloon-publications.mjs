@@ -153,10 +153,25 @@ async function readPublisherMetadata(){
 }
 async function main(){
   const args=process.argv.slice(2);
-  if(args.length&&!(args.length===2&&args[0]==="--file"))throw Error("Usage: node scripts/audit-walloon-publications.mjs [--file local.csv]");
-  const observedOn=new Date().toISOString().slice(0,10);
+  const local=args.length===2&&args[0]==="--file";
+  const retain=args.length===4&&args[0]==="--retain-dir"&&args[2]==="--revision"&&/^[a-f0-9]{40}$/.test(args[3]);
+  if(args.length&&!local&&!retain)throw Error("Usage: node scripts/audit-walloon-publications.mjs [--file local.csv | --retain-dir private-directory --revision git-sha]");
+  // Retention is an explicit local operator action, never a CI artifact.
+  if(retain&&process.env.GITHUB_ACTIONS==="true")throw Error("Private retention is disabled in GitHub Actions");
+  let retentionDirectory=null;
+  if(retain){
+    const {realpath}=await import("node:fs/promises");
+    const {fileURLToPath}=await import("node:url");
+    const {relative,isAbsolute,sep}=await import("node:path");
+    retentionDirectory=await realpath(args[1]);
+    const checkout=await realpath(fileURLToPath(new URL("../",import.meta.url)));
+    const rel=relative(checkout,retentionDirectory);
+    if(!rel||(!isAbsolute(rel)&&rel!==".."&&!rel.startsWith(".."+sep)))throw Error("Retention directory must be outside the repository");
+  }
+  const startedAt=new Date().toISOString();
+  const observedOn=startedAt.slice(0,10);
   let bytes,countBefore=null,countAfter=null,publisherMetadata=null,publisherMetadataAfter=null,publisherProcessingDate=null;
-  if(args.length){
+  if(local){
     if((await stat(args[1])).size>maxBytes)throw Error("Local export exceeds byte budget");
     bytes=await readFile(args[1]);
   }else{
@@ -172,8 +187,14 @@ async function main(){
     Number.isFinite(Date.parse(processing))&&new Date(processing.slice(0,10)).toISOString().slice(0,10)===processing.slice(0,10)){
     publisherProcessingDate=processing.slice(0,10);
   }
-  const report=auditExport(bytes,{observedOn,countBefore,countAfter,publisherMetadata,publisherMetadataAfter,publisherProcessingDate,inputScope:args.length?"local_export":"publisher_export"});
-  console.log(JSON.stringify(report,null,2));
+  const completedAt=new Date().toISOString();
+  const evidence={observedOn,countBefore,countAfter,publisherMetadata,publisherMetadataAfter,publisherProcessingDate,inputScope:local?"local_export":"publisher_export"};
+  const report=auditExport(bytes,evidence);
+  if(retain){
+    const {retainWalloonEdition}=await import("./legislative-edition-store.mjs");
+    const retained=await retainWalloonEdition(retentionDirectory,bytes,{startedAt,completedAt,evidence,normalizerRevision:args[3]});
+    console.log(JSON.stringify({...report,retained},null,2));
+  }else console.log(JSON.stringify(report,null,2));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   main().catch(e=>{console.error("Walloon publication audit failed:",e.message);process.exitCode=1;});
