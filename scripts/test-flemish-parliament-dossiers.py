@@ -1,0 +1,43 @@
+import importlib.util
+import pathlib
+import unittest
+
+spec = importlib.util.spec_from_file_location("audit", pathlib.Path(__file__).with_name("audit-flemish-parliament-dossiers.py"))
+audit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(audit)
+
+class AuditTests(unittest.TestCase):
+    def setUp(self):
+        self.identity = 2084504
+        self.page = b'<h1>1039 (2026-2027)</h1><a href="https://ws.vlpar.be/e/opendata/pi/2084504">API</a>'
+        self.api = b'{"id":2084504,"people":[{"name":"not logged"}],"title":"not logged"}'
+
+    def test_pair_and_redaction(self):
+        result = audit.audit_pair(self.identity, self.page, self.api)
+        self.assertTrue(result["source_link_corroborated"])
+        self.assertEqual(result["api"]["matching_root_id_candidates"], ["id"])
+        self.assertFalse(result["api"]["identity_confirmed"])
+        self.assertFalse(result["promotion_allowed"])
+        self.assertNotIn("not logged", str(result))
+
+    def test_nested_identity_not_dossier(self):
+        result = audit.inspect_payload(b'{"author":{"id":2084504},"id":10}', self.identity)
+        self.assertEqual(result["matching_root_id_candidates"], [])
+
+    def test_link_mismatch_and_hidden_reference(self):
+        page = b'<script>1039 (2026-2027)</script><a href="https://ws.vlpar.be/e/opendata/pi/2021864">API</a>'
+        result = audit.audit_pair(self.identity, page, self.api)
+        self.assertFalse(result["source_link_corroborated"])
+
+    def test_invalid_payloads(self):
+        for raw in (b'{"id":1,"id":2}', b'{"id":NaN}', b'[]', b'{}', b'\xff'):
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValueError):
+                    audit.inspect_payload(raw, self.identity)
+
+    def test_unreviewed_control(self):
+        with self.assertRaises(ValueError):
+            audit.audit_pair(42, self.page, self.api)
+
+if __name__ == "__main__":
+    unittest.main()
