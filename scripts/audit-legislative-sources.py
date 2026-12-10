@@ -80,17 +80,52 @@ def json_shape(value, depth=0):
     return type(value).__name__
 
 
+DATE_FIELDS = ("StartDatum", "EindDatum", "StartDatumConditie", "EindDatumConditie")
+MAX_DETAILS = 6
+
+
 def version_metadata(value):
-    """Do not echo article text; report only IDs, date conditions and text hashes."""
+    """Preserve null vs absent dates; never echo article text."""
     if not isinstance(value, dict):
         return {}
     result = {}
+    for key in ("Id", "WetgevingArtikelId", *DATE_FIELDS):
+        if key in value:
+            item = value[key]
+            if item is None or (type(item) in (str, int) and len(str(item)) <= 100):
+                result[key] = item
     for key, item in value.items():
-        if isinstance(item, (str, int)) and re.search(r"^(id|.*id|startdatum.*|einddatum.*|datum.*)$", key, re.I) and len(str(item)) <= 100:
-            result[key] = item
         if isinstance(item, str) and re.search(r"tekst|inhoud|text", key, re.I):
             result[key] = {"characters": len(item), "sha256": hashlib.sha256(item.encode()).hexdigest()}
     return result
+
+
+def codex_version_list(value):
+    """Observed publisher envelope; distinguish partial lists from empty lists."""
+    if not isinstance(value, dict):
+        raise ValueError("unexpected version-list envelope")
+    total = value.get("TotaalAantal")
+    rows = value.get("ResultatenLijst")
+    if type(total) is not int or total < 0 or not isinstance(rows, list) or len(rows) > total:
+        raise ValueError("invalid version-list count or shape")
+    ids = set()
+    for row in rows:
+        if not isinstance(row, dict) or type(row.get("Id")) is not int or row["Id"] <= 0 or row["Id"] in ids:
+            raise ValueError("invalid or duplicate version identity")
+        ids.add(row["Id"])
+    return total, rows
+
+
+def detail_agreement(row, detail, article):
+    if not isinstance(detail, dict) or type(detail.get("Id")) is not int or detail["Id"] != row["Id"]:
+        raise ValueError("version detail identity mismatch")
+    article_id = detail.get("WetgevingArtikelId")
+    if article_id is not None and (type(article_id) is not int or article_id != article):
+        raise ValueError("version detail article identity mismatch")
+    shared = [key for key in DATE_FIELDS if key in row and key in detail]
+    return {"articleIdentity": "matched" if article_id is not None else "not_declared",
+            "comparedFields": shared,
+            "differentFields": [key for key in shared if row[key] != detail[key]]}
 
 
 def probe_chamber():
@@ -104,31 +139,67 @@ def probe_chamber():
     return {"status": "unavailable", "attempts": errors}
 
 
-def probe_codex(article):
+def probe_codex(article, read_source=read):
     path = "/api/WetgevingArtikel/" + str(article) + "/Versies"
     try:
-        body, evidence = read(CODEX + path, "codex.opendata.api.vlaanderen.be")
+        body, evidence = read_source(CODEX + path, "codex.opendata.api.vlaanderen.be")
         value = json.loads(body)
-        if not isinstance(value, (list, dict)):
-            raise ValueError("unexpected JSON root")
-        # Inspect actual shape before writing an adapter. Follow only integer IDs
-        # on the official documented version endpoint, at most two per article.
-        rows = value if isinstance(value, list) else []
-        ids = [r["Id"] for r in rows if isinstance(r, dict) and type(r.get("Id")) is int and r["Id"] > 0]
+        total, rows = codex_version_list(value)
         details = []
-        for version in list(dict.fromkeys(ids))[:2]:
+        for row in rows[:MAX_DETAILS]:
+            version = row["Id"]
             try:
-                raw, ev = read(CODEX + "/api/WetgevingArtikelVersie/" + str(version), "codex.opendata.api.vlaanderen.be")
+                raw, ev = read_source(CODEX + "/api/WetgevingArtikelVersie/" + str(version), "codex.opendata.api.vlaanderen.be")
                 detail = json.loads(raw)
-                details.append({"status": "observed", **ev, "shape": json_shape(detail), "metadata": version_metadata(detail)})
+                agreement = detail_agreement(row, detail, article)
+                details.append({"status": "observed", "id": version, **ev, "shape": json_shape(detail),
+                                "metadata": version_metadata(detail), "agreement": agreement})
             except (OSError, ValueError) as error:
                 details.append({"status": "unavailable", "id": version, "error": str(error)[:200]})
-        return {"status": "observed", **evidence, "shape": json_shape(value), "versions": [version_metadata(r) for r in rows[:20]], "details": details}
+        observed = sum(d["status"] == "observed" for d in details)
+        return {"status": "observed", **evidence, "shape": json_shape(value),
+                "coverage": {"reportedTotal": total, "listed": len(rows),
+                             "listCountMatched": total == len(rows), "detailBudget": MAX_DETAILS,
+                             "detailAttempts": len(details), "detailObserved": observed,
+                             "allReportedDetailsObserved": total == len(rows) == observed},
+                "versions": [version_metadata(r) for r in rows[:20]], "details": details}
     except (OSError, ValueError) as error:
         return {"status": "unavailable", "path": path, "error": str(error)[:200]}
 
 
+def self_test():
+    """Offline replay of the observed envelope shape and explicit failure modes."""
+    def check(condition):
+        if not condition:
+            raise AssertionError("Codex source probe regression")
+
+    row = {"Id": 10, "StartDatum": "2020-01-01", "EindDatum": None,
+           "StartDatumConditie": "SpecifiedDate", "EindDatumConditie": "Unspecified"}
+    envelope = {"TotaalAantal": 2, "ResultatenLijst": [row]}
+    def fake_read(url, origin):
+        check(origin == "codex.opendata.api.vlaanderen.be")
+        value = envelope if url.endswith("/Versies") else {**row, "WetgevingArtikelId": 1, "Tekst": "synthetic"}
+        return json.dumps(value).encode(), {"url": url}
+
+    report = probe_codex(1, fake_read)
+    check(report["coverage"]["detailObserved"] == 1 and not report["coverage"]["allReportedDetailsObserved"])
+    check(report["versions"][0]["EindDatum"] is None and report["details"][0]["agreement"]["differentFields"] == [])
+    check("sha256" in report["details"][0]["metadata"]["Tekst"])
+    envelope["TotaalAantal"] = 1
+    check(probe_codex(1, fake_read)["coverage"]["allReportedDetailsObserved"])
+    envelope["ResultatenLijst"] = [row, row]
+    envelope["TotaalAantal"] = 2
+    check(probe_codex(1, fake_read)["status"] == "unavailable")
+    envelope["ResultatenLijst"] = [row]
+    envelope["TotaalAantal"] = 1
+    def wrong_detail(url, origin):
+        return fake_read(url, origin) if url.endswith("/Versies") else (b'{"Id":11}', {"url":url})
+    check(probe_codex(1, wrong_detail)["coverage"]["detailObserved"] == 0)
+    check(detail_agreement(row, {**row, "EindDatum": "2026-01-01"}, 1)["differentFields"] == ["EindDatum"])
+
+
 if __name__ == "__main__":
+    self_test()
     print(json.dumps({"chamber": probe_chamber(),
                       "codex": {str(a): probe_codex(a) for a in (1327027, 1370373, 1249379)}},
                      ensure_ascii=False, indent=2))
