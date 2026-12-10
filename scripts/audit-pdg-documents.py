@@ -59,6 +59,8 @@ class Markup(HTMLParser):
             self.heading = (tag, [])
         elif tag == "a":
             self.anchor = (dict(attrs).get("href", ""), [])
+        elif tag == "table":
+            self.items.append(("table_start", "", ""))
         elif tag == "tr":
             self.row = []
         elif tag in ("td", "th") and self.row is not None:
@@ -87,6 +89,8 @@ class Markup(HTMLParser):
         elif tag == "tr" and self.row is not None:
             self.items.append(("row", "", self.row))
             self.row = None
+        elif tag == "table":
+            self.items.append(("table_end", "", ""))
 
 
 def parse_listing(html, page, rejected=None):
@@ -145,6 +149,16 @@ def reconcile(records):
     return accepted, conflicts
 
 
+def reference_buckets(records):
+    """Exact references remain multi-valued; report complete ambiguous buckets."""
+    buckets = defaultdict(list)
+    for r in records:
+        buckets[tuple(r["reference"])].append(r["id"])
+    return [dict(reference=key, ids=sorted(ids)) for key, ids in
+            sorted(buckets.items(), key=lambda item: tuple(x or "" for x in item[0]))
+            if len(ids) > 1]
+
+
 def parse_detail(html, record):
     """Reconcile the detail heading and preserve dated workflow rows as observations."""
     items = Markup(html).items
@@ -157,7 +171,11 @@ def parse_detail(html, record):
         raise ValueError("detail heading disagrees with listing")
     rows = []
     in_workflow = False
+    completed = False
     for kind, _, value in items:
+        if kind == "table_end" and in_workflow:
+            completed = True
+            break
         if kind != "row":
             continue
         if value == ["Datum", "Arbeitsablauf"]:
@@ -166,15 +184,13 @@ def parse_detail(html, record):
         if not in_workflow:
             continue
         if len(value) != 2 or not re.fullmatch(r"\d{2}\.\d{2}\.\d{4}", value[0]):
-            if rows:
-                break
             raise ValueError("unexpected workflow row")
         date = dt.datetime.strptime(value[0], "%d.%m.%Y").date().isoformat()
         if not value[1]:
             raise ValueError("empty workflow description")
         rows.append((date, value[1]))
-    if not rows:
-        raise ValueError("workflow table missing or empty")
+    if not rows or not completed:
+        raise ValueError("workflow table missing, empty or unclosed")
     return rows
 
 
@@ -221,11 +237,16 @@ def audit():
     multi = [r for r in accepted if len({x[1] for x in r["occurrences"]}) > 1]
     parts = [r for r in accepted if r["reference"][2] is not None]
     plain = [r for r in accepted if r["reference"][2] is None]
-    selected = list({r["id"]: r for r in multi[:1] + parts[:1] + plain[:1]}.values())
+    current_multi = [r for r in multi if any(x[0] == "current" for x in r["occurrences"])]
+    selected = list({r["id"]: r for r in (current_multi or multi)[:1] + parts[:1] + plain[:1]}.values())
     details = []
     for record in selected:
         observed = []
-        urls = list(dict.fromkeys(x[3] for x in record["occurrences"]))
+        # Prefer separate committees over duplicate current/chronicle links.
+        views = {}
+        for occurrence in sorted(record["occurrences"], key=lambda x: (x[0] != "current", x)):
+            views.setdefault(occurrence[1], occurrence[3])
+        urls = list(views.values())
         for url in urls[:2]:
             html, evidence = retrieve(url)
             try:
@@ -245,6 +266,8 @@ def audit():
                   rejected_references=rejected, quarantined_valid_occurrences=len(all_rows)-len(eligible),
                   identity_coverage='partial' if rejected or conflicts else 'all recognized listing links',
                   conflicting_ids=conflicts, ambiguous_reference_ids=sum(r["reference_ambiguous"] for r in accepted),
+                  ambiguous_reference_buckets=reference_buckets(accepted),
+                  rejected_native_id_count=len(rejected_ids),
                   multi_committee_ids=len(multi), detail_controls=details,
                   historical_coverage="unknown", legal_force="not_assessed",
                   reuse_clearance="not_assessed")

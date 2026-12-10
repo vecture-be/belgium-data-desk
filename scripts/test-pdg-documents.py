@@ -42,6 +42,8 @@ class TestPDG(unittest.TestCase):
         self.assertEqual(conflicts, [{"native_id": "8", "reference_count": 2}])
         self.assertEqual(len(records), 2)
         self.assertTrue(all(r["reference_ambiguous"] for r in records))
+        self.assertEqual(pdg.reference_buckets(records), [{"reference": ("10", "2026-2027", None),
+                                                              "ids": ["pdg:article:10", "pdg:article:9"]}])
 
     def test_reject_bad_scope_and_empty(self):
         for href in ["https://example.com/desktopdefault.aspx/tabid-4034/1_read-2/",
@@ -68,7 +70,9 @@ class TestPDG(unittest.TestCase):
           <tr><td>16.11.2026</td><td>Second</td></tr></table>"""
         self.assertEqual(pdg.parse_detail(html, record), [("2026-11-16", "First"), ("2026-11-16", "Second")])
         for bad in [html.replace("178", "179"), html.replace("16.11.2026", "31.11.2026"),
-                    html.replace("Arbeitsablauf", "Unknown")]:
+                    html.replace("Arbeitsablauf", "Unknown"),
+                    html.replace("Second", ""), html.replace("</table>", ""),
+                    html.replace("16.11.2026</td><td>Second", "invalid</td><td>Second")]:
             with self.assertRaises(ValueError):
                 pdg.parse_detail(bad, record)
 
