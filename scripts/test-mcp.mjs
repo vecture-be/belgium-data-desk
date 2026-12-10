@@ -1230,7 +1230,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   // Environmental search: translated compound subjects must retain region,
   // publisher identity, public accessibility, and observation-year semantics.
   {
-    const {regionalCatalogueEvidence,mapEditionEvidence,regionBlocksTool}=await import("../public/environment-discovery-v1.mjs");
+    const {regionalCatalogueEvidence,mapEditionEvidence,regionBlocksTool,regionalToolBlocked,environmentalRegionIntent,environmentalGeographyNote,geospatialAccess}=await import("../public/environment-discovery-v1.mjs");
     const {reviewedSearchQuery,reviewedConceptKeys}=await import("../public/dataset-synonyms-v1.mjs");
     const {distributionKind}=await import("./distribution-kind.mjs");
     assert.equal(reviewedSearchQuery("Leefmilieu Brussel"),"brusselsenvironmentpublisher");
@@ -1245,12 +1245,30 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     assert.equal(mapEditionEvidence("Law of 2025",null),null);
     assert.equal(distributionKind({format:"GML",url:"https://example.be/data.gml"}),"download");
     assert.equal(distributionKind({format:"XML",url:"https://example.be/service.xml?REQUEST=GetCapabilities"}),"service");
+    assert.equal(distributionKind({format:"CSV",url:"https://example.be/export.csv?REQUEST=GetFeature&BBOX=1,2,3,4"}),"service");
+    assert.equal(distributionKind({format:"CSV",url:"https://example.be/export.csv?REQUEST=GetFeature&COUNT=10"}),"service");
+    assert.equal(regionalToolBlocked("flood risk Brussels and Flanders","flood_risk"),true);
+    assert.equal(environmentalRegionIntent("flood hazard outside Brussels",["floodhazardconcept","brussels"]),null);
+    assert.ok(environmentalGeographyNote("flood hazard outside Brussels",["floodhazardconcept","brussels"]));
+    assert.equal(geospatialAccess([{f:"WFS",u:"https://example.be/wfs?SERVICE=WFS&REQUEST=GetCapabilities"}]).options[0].role,"service_metadata");
+    assert.equal(geospatialAccess([{f:"WMS",u:"https://example.be/wms"}]).options[0].role,"rendered_map_service");
+    assert.equal(geospatialAccess([{f:"GEOTIFF",u:"https://example.be/a.tif"}]).options[0].role,"raster_file");
+    assert.equal(geospatialAccess([{f:"GeoPackage",u:"https://example.be/a.gpkg"}]).options[0].role,"spatial_container");
+    assert.equal(geospatialAccess([{f:"GeoJSON",u:"https://example.be/a.geojson",fm:1}]),null);
     const records=[
       {id:"national:br-noise",title:"INSPIRE - Strategic road traffic noise map 2021 - Lden",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"environment"},
       {id:"national:wa-noise",title:"Bruit routier",provider:"SPW ARNE",geoCoverage:"Wallonia",dataKind:"dataset",topic:"environment"},
       {id:"national:fl-noise",title:"Geluidsbelastingskaart 2021 wegverkeer",provider:"Departement Omgeving",geoCoverage:"Flanders",dataKind:"dataset",topic:"environment"},
       {id:"national:br-soil",title:"Soil condtion inventory",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"geology"},
       {id:"national:br-flood",title:"Flood hazard 2025",provider:"Bruxelles Environnement",geoCoverage:"Brussels-Capital",temporal:{start:"2013-01-01",end:"2013-12-31"},dataKind:"dataset",topic:"water"},
+      {id:"national:2f75f24b-961a-45f1-a2ca-0eed6b55d812",title:"Flood hazard 2019",provider:"Bruxelles Environnement",geoCoverage:"Brussels-Capital",temporal:{start:"2013-01-01",end:"2013-12-31"},dataKind:"dataset",topic:"water"},
+      {id:"national:br-flood-risk",title:"Flood risk 2019",provider:"Bruxelles Environnement",geoCoverage:"Brussels-Capital",dataKind:"dataset",topic:"water"},
+      {id:"national:br-trees",title:"Arbres gérés par la Ville de Bruxelles",provider:"Brussels Open Data",dataKind:"dataset",topic:"environment"},
+      {id:"national:wa-trees",title:"Inventaire des arbres publics",provider:"SPW ARNE",dataKind:"dataset",topic:"environment"},
+      {id:"national:br-groundwater",title:"Groundwater level monitoring network",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"water"},
+      {id:"national:br-groundwater-quality",title:"Groundwater quality monitoring network",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"water"},
+      {id:"national:br-permit",title:"Environmental permit applications in the Brussels-Capital Region",provider:"Paradigm",dataKind:"dataset",topic:"environment"},
+      {id:"national:br-planning",title:"Urban planning permit applications in the Brussels-Capital Region",provider:"Paradigm",dataKind:"dataset",topic:"places"},
       {id:"national:wa-flood",title:"Aléa d'inondation",provider:"SPW ARNE",geoCoverage:"Wallonia",dataKind:"dataset",topic:"water"},
       {id:"national:br-green",title:"INSPIRE - Public green spaces",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"environment"},
       {id:"national:br-private",title:"Private green spaces",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"environment"},
@@ -1280,6 +1298,18 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
       ]){
         const r=await query(q);assert.equal(r.results[0]?.id,id,q+" "+JSON.stringify(r.results.map(v=>v.id)));
       }
+      assert.equal((await query("aléa inondation Région de Bruxelles-Capitale")).results[0]?.id,"national:br-flood");
+      assert.equal((await query("flood hazard Brussels 2019")).results[0]?.id,"national:2f75f24b-961a-45f1-a2ca-0eed6b55d812");
+      assert.equal((await query("flood risk Brussels")).results[0]?.id,"national:br-flood-risk");
+      assert.equal((await query("bomeninventaris Brussel")).results[0]?.id,"national:br-trees");
+      assert.equal((await query("inventaire des arbres Wallonie")).results[0]?.id,"national:wa-trees");
+      assert.equal((await query("grondwaterkwaliteit Brussel")).results[0]?.id,"national:br-groundwater-quality");
+      assert.ok((await query("grondwaterstanden Brussel")).results.some(r=>r.id==="national:br-groundwater"));
+      assert.ok((await query("grondwaterstanden Brussel")).results.every(r=>r.id!=="national:br-groundwater-quality"));
+      assert.equal((await query("milieuvergunningen Brussel")).results[0]?.id,"national:br-permit");
+      assert.ok((await query("flood hazard Brussels and Flanders")).geographic_query_note);
+      assert.ok((await query("flood hazard outside Brussels")).geographic_query_note);
+      assert.equal((await query("flood hazard Brussels 2024")).results.length,0);
       const publicGreen=await query("espaces verts accessibles au public Bruxelles");
       assert.ok(publicGreen.results.every(r=>r.id!=="national:br-private"));
       const wrongRegion=await query("urban heat island Wallonia");assert.deepEqual(wrongRegion.results,[]);
