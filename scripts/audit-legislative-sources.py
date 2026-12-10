@@ -143,10 +143,12 @@ def xml_shape(body):
 
 
 # Exact combinations corroborated against public Chamber HTML and XML controls
-# in source audit 48651964963. Unknown combinations remain unclassified.
+# in source audits 48651964963 and 48652224075. Unknown combinations remain unclassified.
 CHAMBER_OUTCOMES = {
     ("HANGEND KAMER", "00"): "pending_in_chamber",
     ("INGETROKKEN KAMER", "13"): "withdrawn_in_chamber",
+    ("ZONDER VOORWERP KAMER", "14"): "without_object_in_chamber",
+    ("VERWORPEN KAMER", "15"): "rejected_by_chamber",
     ("AANGENOMEN KAMER", "16"): "adopted_by_chamber",
 }
 
@@ -166,6 +168,10 @@ def chamber_lifecycle(dossier):
     zero_number = isinstance(number, str) and bool(re.fullmatch(r"0+", number))
     if law and gazette and gazette < law:
         flags.append("reported_gazette_date_precedes_reported_law_date")
+    non_adopted_publication = bool((law or gazette) and status in (
+        "withdrawn_in_chamber", "without_object_in_chamber", "rejected_by_chamber"))
+    if non_adopted_publication:
+        flags.append("publication_dates_with_non_adopted_situation")
     if zero_number:
         flags.append("zero_gazette_number")
     if status == "unclassified" and (situation in {k[0] for k in CHAMBER_OUTCOMES}
@@ -178,6 +184,7 @@ def chamber_lifecycle(dossier):
         "outcomeDate": outcome["date"],
         "outcomeDateRole": date_role,
         "publicationFields": ("chronology_inconsistent" if law and gazette and gazette < law
+                              else "procedurally_inconsistent" if non_adopted_publication
                               else "reported" if law and gazette and number and not zero_number
                               else "incomplete_or_unreported"),
         "qualityFlags": flags,
@@ -338,6 +345,30 @@ def detail_agreement(row, detail, article):
             "differentFields": [key for key in shared if row[key] != detail[key]]}
 
 
+def chamber_lifecycle_structure(body):
+    """Report bounded structural evidence for subdocuments and lapse fields.
+
+    Discover source schema without inferring status or logging arbitrary text.
+    """
+    root = parse_dossier(body)
+    result = {}
+    for parent_path in ("BICAM/MAINDOC/SUBDOCS", "BICAM/MAINDOC/CADUC",
+                        "BICAM/MAINDOC/EXCADUC"):
+        parents = root.findall(parent_path)
+        counts = {}
+        def visit(node, path, depth):
+            if depth > 4:
+                return
+            counts[path] = counts.get(path, 0) + 1
+            for child in node:
+                visit(child, path + "/" + local(child.tag), depth + 1)
+        for parent in parents:
+            visit(parent, parent_path, 0)
+        result[parent_path] = {"occurrences": len(parents),
+                               "paths": dict(sorted(counts.items()))}
+    return result
+
+
 def probe_chamber(reference="56K1580", read_source=read):
     if not re.fullmatch(r"[0-9]{2}K[0-9]{4}", reference):
         raise ValueError("invalid Chamber dossier reference")
@@ -347,7 +378,9 @@ def probe_chamber(reference="56K1580", read_source=read):
         path = f"{prefix}/{legislature}/{reference}.xml"
         try:
             body, evidence = read_source(CHAMBER + path, "www.dekamer.be")
-            return {"status": "observed", **evidence, "dossier": normalize_chamber(body, reference, {**evidence, "observedAt": datetime.now(timezone.utc).isoformat()})}
+            return {"status": "observed", **evidence,
+                    "lifecycleStructure": chamber_lifecycle_structure(body),
+                    "dossier": normalize_chamber(body, reference, {**evidence, "observedAt": datetime.now(timezone.utc).isoformat()})}
         except (OSError, ValueError, ET.ParseError) as error:
             errors.append({"path": path, "error": str(error)[:200]})
     return {"status": "unavailable", "attempts": errors}
@@ -357,6 +390,15 @@ def probe_chamber(reference="56K1580", read_source=read):
 # Control selection deliberately covers proposal/bill, adopted/withdrawn and
 # a reported Gazette date preceding the reported law date. No legal inference.
 CHAMBER_CONTROLS = {
+    "56K1197": {"situation": "AANGENOMEN KAMER", "voteCode": "16", "voteDate": "2025-12-11", "typeCode": "05", "lawDate": "2025-12-16", "gazetteDate": "2026-01-26", "gazetteNumber": "018"},
+    "56K1378": {"situation": "AANGENOMEN KAMER", "voteCode": "16", "voteDate": "2026-05-28", "typeCode": "02", "lawDate": "2026-05-30", "gazetteDate": "2026-06-01", "gazetteNumber": "119"},
+    "56K0146": {"situation": "VERWORPEN KAMER", "voteCode": "15", "voteDate": "2025-07-10", "typeCode": "05", "lawDate": "2026-06-02", "gazetteDate": "2026-05-25", "gazetteNumber": "120"},
+    "56K1492": {"situation": "ZONDER VOORWERP KAMER", "voteCode": "14", "voteDate": "2026-06-25", "typeCode": "06"},
+    # Rejection of a non-bill and lapse in a prior legislature: separate
+    # source outcome from law/publication and preserve the native reference.
+    "56K1351": {"situation": "VERWORPEN KAMER", "voteCode": "15",
+                "voteDate": "2026-04-30", "typeCode": "21"},
+    "55K3730": {"situation": "VERVALLEN KAMER", "typeCode": "05"},
     "56K0877": {"situation": "INGETROKKEN KAMER", "voteCode": "13",
                 "voteDate": "2026-03-30", "typeCode": "05"},
     "56K1240": {"situation": "AANGENOMEN KAMER", "voteCode": "16",
@@ -465,35 +507,60 @@ def probe_codex(article, read_source=read, replay_adapter=False):
         return {"status": "unavailable", "path": path, "error": str(error)[:200]}
 
 
-def probe_codex_boundaries(report, read_source=read):
-    """Cross-check reviewed adjacent day boundaries using the dated endpoint.
+def classify_codex_dated_response(value, expected_id, expected_detail):
+    """The documented dated route returns WetgevingArtikelDetail, not necessarily
+    WetgevingArtikelVersieDetail. An article Id is not a version identity."""
+    if not isinstance(value, dict):
+        raise ValueError("unexpected dated response root")
+    metadata = version_metadata(value)
+    actual_text = metadata.get("Tekst")
+    is_version = all(key in value for key in DATE_FIELDS) and isinstance(value.get("Tekst"), str)
+    if not is_version:
+        return {"responseRole": "article_or_other_metadata_only", "metadata": metadata,
+                "expectedIdMatched": None, "expectedTextHashMatched": None,
+                "boundaryEvidence": "not_established"}
+    expected_metadata = expected_detail.get("metadata", {}) if expected_detail else {}
+    id_matched = metadata.get("Id") == expected_id if expected_id is not None else None
+    expected_text = expected_metadata.get("Tekst")
+    text_matched = actual_text == expected_text if actual_text and expected_text else None
+    dates_matched = (all(key in expected_metadata and metadata.get(key) == expected_metadata[key]
+                         for key in DATE_FIELDS) if expected_metadata else None)
+    return {"responseRole": "article_version_detail", "metadata": metadata,
+            "expectedIdMatched": id_matched, "expectedTextHashMatched": text_matched,
+            "expectedDatesMatched": dates_matched,
+            "boundaryEvidence": "version_detail_corroborated" if id_matched and text_matched and dates_matched
+                                else "not_established"}
 
-    These are observations, not the general date conversion policy. The API
-    documentation and historical coverage still require review.
-    """
+
+def probe_codex_boundaries(report, read_source=read):
+    """Bounded read-only comparison. HTTP errors are not evidence of absence."""
     article = 1327027
     expected = {"2023-09-07": None, "2024-06-26": 1483297,
                 "2024-06-27": 1507241, "2026-09-08": 1544788}
     details = {d["id"]: d for d in report.get("details", []) if d.get("status") == "observed"}
     results = []
     for day, expected_id in expected.items():
-        path = f"/api/WetgevingArtikel/{article}/Versies/{day}T00:00:00"
-        record = {"day": day, "expectedFromReviewedList": expected_id}
-        try:
-            body, evidence = read_source(CODEX + path, "codex.opendata.api.vlaanderen.be")
-            value = json.loads(body)
-            if not isinstance(value, dict):
-                raise ValueError("unexpected dated response root")
-            metadata = version_metadata(value)
-            version_id = metadata.get("Id")
-            expected_text = details.get(expected_id, {}).get("metadata", {}).get("Tekst")
-            actual_text = metadata.get("Tekst")
-            results.append({**record, "status": "observed", **evidence,
-                            "shape": json_shape(value), "metadata": metadata,
-                            "expectedIdMatched": version_id == expected_id if expected_id is not None else None,
-                            "expectedTextHashMatched": actual_text == expected_text if actual_text and expected_text else None})
-        except (OSError, ValueError) as error:
-            results.append({**record, "status": "unavailable", "error": str(error)[:200]})
+        record = {"day": day, "expectedFromReviewedList": expected_id, "attempts": []}
+        # Swagger declares date-time; try ISO UTC first, then date-only if
+        # rejected as a bad request. No fallback on other source failures.
+        for date_param in (day + "T00:00:00Z", day):
+            path = f"/api/WetgevingArtikel/{article}/Versies/" + urllib.parse.quote(date_param, safe="")
+            try:
+                body, evidence = read_source(CODEX + path, "codex.opendata.api.vlaanderen.be")
+                value = json.loads(body)
+                classified = classify_codex_dated_response(value, expected_id, details.get(expected_id))
+                record.update(status="observed", **evidence, shape=json_shape(value), **classified)
+                break
+            except urllib.error.HTTPError as error:
+                record["attempts"].append({"dateParameter": date_param, "httpStatus": error.code})
+                if error.code != 400:
+                    break
+            except (OSError, ValueError) as error:
+                record["attempts"].append({"dateParameter": date_param, "error": str(error)[:200]})
+                break
+        if "status" not in record:
+            record.update(status="unavailable", boundaryEvidence="not_established")
+        results.append(record)
     return results
 
 
@@ -539,10 +606,24 @@ def self_test():
     check(probe_codex(1, wrong_detail)["coverage"]["detailObserved"] == 0)
     check(detail_agreement(row, {**row, "EindDatum": "2026-01-01"}, 1)["differentFields"] == ["EindDatum"])
 
+    # The documented dated response is article metadata. Never compare its ID
+    # to version IDs even if the integer happens to coincide.
+    metadata_only = classify_codex_dated_response({"Id": 10, "Titel": "synthetic"}, 10, None)
+    check(metadata_only["expectedIdMatched"] is None and metadata_only["boundaryEvidence"] == "not_established")
+    exact_detail = {**row, "Tekst": "synthetic"}
+    corroborated = classify_codex_dated_response(exact_detail, 10, {"metadata": version_metadata(exact_detail)})
+    check(corroborated["boundaryEvidence"] == "version_detail_corroborated")
+    check(classify_codex_dated_response({**exact_detail, "EindDatum": "2026-01-01"}, 10,
+          {"metadata": version_metadata(exact_detail)})["boundaryEvidence"] == "not_established")
+
 
     # Synthetic XML regression: preserve leading-zero ID and missing date;
     # reject wrong identity and unsupported XML before interpreting status.
     raw = b"<DOSSIER><SDOCNAME>56K1580</SDOCNAME><ID>000123</ID><BICAM><MAINDOC><CONSID>20260604</CONSID><VOTE><VOTE_DATE>00000000</VOTE_DATE></VOTE></MAINDOC></BICAM></DOSSIER>"
+    lifecycle = chamber_lifecycle_structure(raw.replace(b"</MAINDOC>", b"<SUBDOCS><SUBDOC/><SUBDOC/></SUBDOCS><CADUC/></MAINDOC>"))
+    check(lifecycle["BICAM/MAINDOC/SUBDOCS"]["paths"]["BICAM/MAINDOC/SUBDOCS/SUBDOC"] == 2)
+    check(lifecycle["BICAM/MAINDOC/CADUC"]["occurrences"] == 1)
+    check(lifecycle["BICAM/MAINDOC/EXCADUC"]["occurrences"] == 0)
     dossier = normalize_chamber(raw, "56K1580", {})
     check(dossier["sourceDossierId"] == "000123")
     for invalid_id in (b"<ID/>", b"<ID>000123</ID><ID>000124</ID>", b"<ID>not-an-id</ID>"):
@@ -573,6 +654,11 @@ def self_test():
     control["sourceSituation"]["sourceK"]["nl"] = "AANGENOMEN KAMER"
     check(chamber_lifecycle(control)["chamberStatus"] == "unclassified")
     check("unmatched_reviewed_procedural_pair" in chamber_lifecycle(control)["qualityFlags"])
+    control["sourceSituation"]["sourceK"]["nl"] = "VERWORPEN KAMER"
+    control["mainDocument"]["vote"]["code"] = "15"
+    control["publicationEvidence"]["gazetteDate"]["date"] = "2026-07-30"
+    check(chamber_lifecycle(control)["publicationFields"] == "procedurally_inconsistent")
+    check("publication_dates_with_non_adopted_situation" in chamber_lifecycle(control)["qualityFlags"])
     check(compare_chamber_control({"status": "unavailable"}, {})["status"] == "source_unavailable")
     check(probe_chamber("56K1580", lambda url, origin: (raw, {"url": url}))["status"] == "observed")
     check(probe_chamber("56K1581", lambda url, origin: (raw, {"url": url}))["status"] == "unavailable")

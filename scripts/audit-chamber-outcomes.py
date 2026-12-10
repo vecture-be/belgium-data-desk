@@ -54,6 +54,7 @@ def probe(reference, reviewed, read_source=source["read"]):
                 "source": evidence, "nativeDossierId": d["sourceDossierId"],
                 "vote": d["mainDocument"]["vote"],
                 "publicationEvidence": d["publicationEvidence"],
+                "proceduralEvidence": d["proceduralEvidence"],
                 "fieldEvidence": d["fieldEvidence"],
                 "committeeCount": len(d["committees"]),
                 "mainDocumentChildCounts": {

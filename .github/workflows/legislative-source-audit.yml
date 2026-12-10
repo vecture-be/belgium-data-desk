@@ -3,13 +3,15 @@ on:
   pull_request:
     paths:
       - 'lib/walloon-publications.mjs'
+      - 'lib/walloon-event-links.mjs'
       - 'lib/legislative-publication-index.mjs'
       - 'scripts/audit-walloon-publications.mjs'
       - 'scripts/audit-legislative-sources.py'
       - 'scripts/audit-codex-adapter.mjs'
       - 'lib/codex-versions.mjs'
+      - 'lib/codex-retrieval.mjs'
+      - 'scripts/audit-codex-retrieval.mjs'
       - 'lib/legislation.mjs'
-      - 'scripts/audit-chamber-outcomes.py'
       - '.github/workflows/legislative-source-audit.yml'
   workflow_dispatch:
 permissions:
@@ -38,10 +40,13 @@ jobs:
           node-version: 22
       - name: Inspect bounded official XML and article-version JSON
         run: python3 scripts/audit-legislative-sources.py
-  federal-outcome-sample:
+  codex-selected-retrieval:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v6
-      - name: Cross-check distinct official dossier outcomes
-        run: python3 scripts/audit-chamber-outcomes.py
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Verify selected historical text and list consistency
+        run: node scripts/audit-codex-retrieval.mjs
