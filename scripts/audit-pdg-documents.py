@@ -89,7 +89,7 @@ class Markup(HTMLParser):
             self.row = None
 
 
-def parse_listing(html, page):
+def parse_listing(html, page, rejected=None):
     """Keep distinct source occurrences, including duplicate committee views."""
     page_url = f"{ORIGIN}/desktopdefault.aspx/tabid-{page}/"
     committee = None
@@ -103,8 +103,15 @@ def parse_listing(html, page):
                 committee = None
         if kind != "anchor" or not value.startswith("Dokument "):
             continue
-        key, title = reference(value)
         url, native_id = detail_url(page_url, attr)
+        try:
+            key, title = reference(value)
+        except ValueError:
+            if rejected is None:
+                raise
+            rejected.append({"native_id": native_id, "page": page,
+                             "reference_prefix": value.split(" - ", 1)[0][:100]})
+            continue
         if not committee:
             raise ValueError("document outside recognized committee")
         if int(re.fullmatch(DETAIL_PATH, urlsplit(url).path)[1]) != page:
@@ -198,13 +205,17 @@ def retrieve(url):
 
 
 def audit():
-    all_rows, pages = [], []
+    all_rows, pages, rejected = [], [], []
     for page in PAGES:
         html, evidence = retrieve(f"{ORIGIN}/desktopdefault.aspx/tabid-{page}/")
-        records = parse_listing(html, page)
-        pages.append(dict(evidence, occurrence_count=len(records)))
+        before = len(rejected)
+        records = parse_listing(html, page, rejected)
+        pages.append(dict(evidence, occurrence_count=len(records),
+                          rejected_reference_count=len(rejected) - before))
         all_rows.extend(records)
-    accepted, conflicts = reconcile(all_rows)
+    rejected_ids = {r['native_id'] for r in rejected}
+    eligible = [r for r in all_rows if r['native_id'] not in rejected_ids]
+    accepted, conflicts = reconcile(eligible)
     # Bounded deterministic controls: prefer multiple committee views, then budget
     # parts and simple references; no uncontrolled crawl or PDF download.
     multi = [r for r in accepted if len({x[1] for x in r["occurrences"]}) > 1]
@@ -217,22 +228,29 @@ def audit():
         urls = list(dict.fromkeys(x[3] for x in record["occurrences"]))
         for url in urls[:2]:
             html, evidence = retrieve(url)
-            rows = parse_detail(html, record)
+            try:
+                rows = parse_detail(html, record)
+            except ValueError as exc:
+                observed.append(dict(evidence, error=str(exc)))
+                continue
             observed.append(dict(evidence, workflow_count=len(rows),
                                  dates=sorted({row[0] for row in rows}),
                                  workflow_sha256=digest(json.dumps(rows, ensure_ascii=False).encode())))
         details.append(dict(id=record["id"], reference=record["reference"],
                             views=observed, workflow_views_agree=(
-                                len(observed) > 1 and len({x["workflow_sha256"] for x in observed}) == 1
+                                len(observed) > 1 and all("workflow_sha256" in x for x in observed)
+                                and len({x["workflow_sha256"] for x in observed}) == 1
                             ) if len(observed) > 1 else None))
-    report = dict(pages=pages, listing_occurrences=len(all_rows), accepted=len(accepted),
+    report = dict(pages=pages, listing_occurrences=len(all_rows) + len(rejected), accepted=len(accepted),
+                  rejected_references=rejected, quarantined_valid_occurrences=len(all_rows)-len(eligible),
+                  identity_coverage='partial' if rejected or conflicts else 'all recognized listing links',
                   conflicting_ids=conflicts, ambiguous_reference_ids=sum(r["reference_ambiguous"] for r in accepted),
                   multi_committee_ids=len(multi), detail_controls=details,
                   historical_coverage="unknown", legal_force="not_assessed",
                   reuse_clearance="not_assessed")
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    if conflicts or not details:
-        raise SystemExit("unresolved identity conflicts or no detail controls")
+    if conflicts or not any("workflow_sha256" in v for d in details for v in d["views"]):
+        raise SystemExit("unresolved identity conflicts or no successful detail controls")
 
 
 if __name__ == "__main__":

@@ -51,6 +51,15 @@ class TestPDG(unittest.TestCase):
         with self.assertRaises(ValueError):
             pdg.parse_listing("<h1>Unavailable</h1>", 4034)
 
+    def test_quarantine_observed_bad_reference_shapes(self):
+        html = listing("I", link(4630, 1, 1, "Dokument 37 (2024-20025) - A") +
+                       link(4630, 1, 2, "Dokument 9-HH2023-2025 Nr. 9 - B") +
+                       link(4630, 1, 3, "Dokument 38 (2024-2025) - C"))
+        rejected = []
+        rows = pdg.parse_listing(html, 4630, rejected)
+        self.assertEqual([r["native_id"] for r in rows], ["3"])
+        self.assertEqual([r["native_id"] for r in rejected], ["1", "2"])
+
     def test_detail_identity_and_same_day_rows(self):
         record = {"reference": ("178", "2026-2027", None), "titles": ["Programmdekretentwurf 2026"]}
         html = """<h1>Dokument 178 (2026-2027) - Programmdekretentwurf 2026</h1>
