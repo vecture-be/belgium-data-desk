@@ -324,6 +324,30 @@ def inspect_lifecycle(raw, identity):
                                     and type(item["vergadering"].get("id")) is int})
     return result
 
+def meeting_initiative_occurrences(meeting, initiative, expected_reference):
+    """Only publisher-declared initiative arrays, not arbitrary matching integer IDs."""
+    def rows(parent, field):
+        value = parent.get(field)
+        if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
+            raise ValueError("meeting collection shape mismatch")
+        return value
+
+    matches = []
+    def visit(line, source, position):
+        for ref in rows(line, "parlementair-initiatief") if "parlementair-initiatief" in line else []:
+            if type(ref.get("id")) is int and ref["id"] == initiative:
+                agreement = {field: ref.get(field) == value for field, value in expected_reference.items()}
+                matches.append({"source": source, "position": position, "field_agreement": agreement})
+    for i, item in enumerate(rows(meeting, "agenda-item")):
+        for j, line in enumerate(rows(item, "agenda-lijn")):
+            visit(line, "agenda", [i, j])
+    for i, line in enumerate(rows(meeting, "journaallijn")):
+        visit(line, "journal", [i])
+    sources = {m["source"] for m in matches if all(m["field_agreement"].values())}
+    return {"occurrences": matches, "sources": sorted(sources),
+            "link_corroborated": sources == {"agenda", "journal"} and all(all(m["field_agreement"].values()) for m in matches),
+            "vote_link_corroborated": False}
+
 def inspect_meeting(raw, expected_meeting, initiative):
     envelope = decode_object(raw)
     data = envelope.get("vergadering")
@@ -362,8 +386,11 @@ def inspect_meeting(raw, expected_meeting, initiative):
         elif isinstance(node, list):
             stack.extend((v, path + "[" + str(i) + "]", depth + 1)
                          for i, v in enumerate(node) if isinstance(v, (dict, list)))
+    control = LIFECYCLE_CONTROLS.get(initiative)
+    relation = meeting_initiative_occurrences(data, initiative, {"nummer": control["number"], "zittingsjaar": "2025-2026", "volgnr": control["sequence"]}) if control else None
     return {"meeting_id": expected_meeting, "source_url": MEETING_API + str(expected_meeting),
             "sha256": digest(raw), "root_keys": sorted(envelope), "meeting_identity_confirmed": True, "candidate_paths": paths[:80],
+            "initiative_relationship": relation,
             "candidate_path_count": len(paths), "vote_identity_confirmed": False}
 
 def audit_lifecycle(replay_dir):
@@ -389,11 +416,12 @@ def audit_lifecycle(replay_dir):
         except (OSError, ValueError, RecursionError) as exc:
             results.append({"native_id": identity, "error_type": type(exc).__name__})
     ok = all("sha256" in r and all(r["html_control_agreement"].values()) and r["lifecycle"]["publication_metadata_state"] == "corroborated_in_parliament_feed" and r["reviewed_gazette"]["state"] == "matches_independently_reviewed_gazette" for r in results)
+    meeting_ok = all((r.get("meeting_probe", {}).get("initiative_relationship") or {}).get("link_corroborated") is True for r in results)
     print(json.dumps({"observed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
                       "mode": "private_replay" if replay_dir else "live",
-                      "lifecycle_controls_retrieved": ok, "promotion_allowed": False,
+                      "lifecycle_controls_retrieved": ok, "meeting_controls_corroborated": meeting_ok, "promotion_allowed": False,
                       "results": results}, ensure_ascii=False, sort_keys=True))
-    return 0 if ok else 1
+    return 0 if ok and meeting_ok else 1
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
