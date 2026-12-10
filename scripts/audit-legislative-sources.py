@@ -142,6 +142,50 @@ def xml_shape(body):
             "fieldEvidence": chamber_field_evidence(root)}
 
 
+# Exact combinations corroborated against public Chamber HTML and XML controls
+# in source audit 48651964963. Unknown combinations remain unclassified.
+CHAMBER_OUTCOMES = {
+    ("HANGEND KAMER", "00"): "pending_in_chamber",
+    ("INGETROKKEN KAMER", "13"): "withdrawn_in_chamber",
+    ("AANGENOMEN KAMER", "16"): "adopted_by_chamber",
+}
+
+
+def chamber_lifecycle(dossier):
+    situation = dossier["sourceSituation"]["sourceK"]["nl"]
+    outcome = dossier["mainDocument"]["vote"]
+    publication = dossier["publicationEvidence"]
+    pair = (situation, outcome["code"])
+    status = CHAMBER_OUTCOMES.get(pair, "unclassified")
+    # VOTE_DATE is used for withdrawal as well as adoption in the observed
+    # source. Preserve the legacy field but do not assert that a vote occurred.
+    date_role = "publisher_main_document_outcome_date" if outcome["date"] else None
+    flags = []
+    law, gazette = publication["lawDate"]["date"], publication["gazetteDate"]["date"]
+    number = publication["gazetteNumber"]
+    zero_number = isinstance(number, str) and bool(re.fullmatch(r"0+", number))
+    if law and gazette and gazette < law:
+        flags.append("reported_gazette_date_precedes_reported_law_date")
+    if zero_number:
+        flags.append("zero_gazette_number")
+    if status == "unclassified" and (situation in {k[0] for k in CHAMBER_OUTCOMES}
+                                     or outcome["code"] in {k[1] for k in CHAMBER_OUTCOMES}):
+        flags.append("unmatched_reviewed_procedural_pair")
+    return {
+        "chamberStatus": status,
+        "sourceSituationNl": situation,
+        "sourceOutcomeCode": outcome["code"],
+        "outcomeDate": outcome["date"],
+        "outcomeDateRole": date_role,
+        "publicationFields": ("chronology_inconsistent" if law and gazette and gazette < law
+                              else "reported" if law and gazette and number and not zero_number
+                              else "incomplete_or_unreported"),
+        "qualityFlags": flags,
+        "legalForce": "not_established",
+        "scope": "reviewed_chamber_procedural_pairs_only",
+    }
+
+
 def normalize_chamber(body, expected, evidence):
     """Observed dossier metadata; absence is not evidence of adoption or rejection."""
     root = parse_dossier(body)
@@ -195,7 +239,7 @@ def normalize_chamber(body, expected, evidence):
                           "labels": labels(entry, "KALENDER_textN", "KALENDER_textF"),
                           **dated(entry, "KALENDER_DATUM")} for entry in committee.findall("KALENDER")]
         })
-    return {
+    dossier = {
         "id": f"be:chamber:dossier:{legislature}:{number}",
         "sourceDossierId": native_id,
         "nativeReference": native,
@@ -232,6 +276,8 @@ def normalize_chamber(body, expected, evidence):
         "coverage": "observed_dossier_fields_not_complete_history",
         "source": evidence
     }
+    dossier["proceduralEvidence"] = chamber_lifecycle(dossier)
+    return dossier
 
 
 def json_shape(value, depth=0):
@@ -344,6 +390,7 @@ def compare_chamber_control(report, expected):
     return {"status": "matched" if all(c["status"] == "matched" for c in comparisons.values()) else "disagreement",
             "sourceDossierId": dossier["sourceDossierId"], "mainDocumentNumber": main["number"],
             "comparisons": comparisons, "chronologyFlags": chronology,
+            "proceduralEvidence": dossier["proceduralEvidence"],
             "legalForce": "not_established"}
 
 
@@ -515,6 +562,17 @@ def self_test():
                                          {"lawDate": "2026-07-29", "gazetteDate": "2026-07-15", "voteCode": "16"})
     check(comparison["status"] == "disagreement" and comparison["comparisons"]["voteCode"]["status"] == "missing")
     check(comparison["chronologyFlags"] == ["reported_gazette_date_precedes_reported_law_date"])
+    check(control["proceduralEvidence"]["publicationFields"] == "chronology_inconsistent")
+    for (situation, code), status in CHAMBER_OUTCOMES.items():
+        control["sourceSituation"]["sourceK"]["nl"] = situation
+        control["mainDocument"]["vote"].update(code=code, date="2026-03-30")
+        lifecycle = chamber_lifecycle(control)
+        check(lifecycle["chamberStatus"] == status and lifecycle["legalForce"] == "not_established")
+        check(lifecycle["outcomeDateRole"] == "publisher_main_document_outcome_date")
+    control["mainDocument"]["vote"]["code"] = "13"
+    control["sourceSituation"]["sourceK"]["nl"] = "AANGENOMEN KAMER"
+    check(chamber_lifecycle(control)["chamberStatus"] == "unclassified")
+    check("unmatched_reviewed_procedural_pair" in chamber_lifecycle(control)["qualityFlags"])
     check(compare_chamber_control({"status": "unavailable"}, {})["status"] == "source_unavailable")
     check(probe_chamber("56K1580", lambda url, origin: (raw, {"url": url}))["status"] == "observed")
     check(probe_chamber("56K1581", lambda url, origin: (raw, {"url": url}))["status"] == "unavailable")
