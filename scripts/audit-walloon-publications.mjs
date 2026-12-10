@@ -6,14 +6,15 @@ import { parseWalloonPublicationExport, SOURCE } from "../lib/walloon-publicatio
 import { buildPublicationIndex } from "../lib/legislative-publication-index.mjs";
 
 const maxBytes=20*1024*1024;
-const countUrl="https://www.odwb.be/api/explore/v2.1/catalog/datasets/pw_publicationsdetail/records?limit=1";
+const metadataUrl="https://www.odwb.be/api/explore/v2.1/catalog/datasets/pw_publicationsdetail";
+const countUrl=metadataUrl+"/records?limit=1";
 const hash=bytes=>createHash("sha256").update(bytes).digest("hex");
 const increment=(counts,key)=>counts.set(key,(counts.get(key)||0)+1);
 const sorted=counts=>Object.fromEntries([...counts].sort(([a],[b])=>a<b?-1:a>b?1:0));
 
 // Transport integrity and row-count corroboration are not historical coverage.
 // Counts must come from the same unfiltered collection, before and after export.
-export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export"}={}) {
+export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export",publisherMetadata=null}={}) {
   if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>maxBytes)throw new RangeError("Export exceeds byte budget or is empty");
   for(const count of [countBefore,countAfter])if(count!==null&&(!Number.isSafeInteger(count)||count<0))throw new TypeError("Invalid source count");
   const csv=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
@@ -44,17 +45,29 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
   let idFailures=0,referenceFailures=0,ambiguousReferences=0;
   for(const r of records){
     const byId=index.search({query:r.id});
-    if(byId.total!==1||byId.results[0]?.id!==r.id)idFailures++;
+    if(byId.match!=="exact_id"||byId.total!==1||byId.results[0]?.id!==r.id)idFailures++;
     if(r.reference){
       const byRef=index.search({query:r.reference,limit:50});
-      if(byRef.total>1)ambiguousReferences++;
+      if(byRef.referenceAmbiguous)ambiguousReferences++;
       if(!byRef.results.some(hit=>hit.id===r.id))referenceFailures++;
     }
   }
+  const searchExamples=[
+    {query:"budget général",kind:"budget_document"},
+    {query:"règlement d'ordre intérieur",kind:"rules_of_procedure_amendment_proposal"},
+    {query:"ODJC 69 (2026-2027)"},
+    {query:"budget zyxnonexistent"}
+  ].map(request=>{
+    const hit=index.search({...request,limit:3});
+    return {request,total:hit.total,match:hit.match,firstIds:hit.results.map(r=>r.id)};
+  });
   return {
-    retrieval:{indexed:index.size,idFailures,referenceFailures,recordsWithAmbiguousReference:ambiguousReferences},
+    retrieval:{indexed:index.size,idFailures,referenceFailures,recordsWithAmbiguousReference:ambiguousReferences,searchExamples},
     source:normalized.source, rawSha256:hash(bytes), bytes:bytes.length,
     normalizedRecordsSha256:hash(JSON.stringify(records)),
+    // DateEvidence depends on observation date, not just publisher content.
+    publicationContentSha256:hash(JSON.stringify(records.map(({dateEvidence,...record})=>record))),
+    publisherMetadata,
     coverage:{...coverage, countBefore,countAfter, countCorroboration:countsMatch?"matched":"unverified_or_changed"},
     quality:{kinds:sorted(kinds),sourceTypes:sorted(sourceTypes),conflictFields:sorted(conflictFields),rejectedFields:sorted(rejectedFields),
       unclassifiedTypeLabels:[...unclassifiedLabels].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,count])=>{const [sourceType,sourceTypeLabel]=JSON.parse(key);return {sourceType,sourceTypeLabel,count};}),futureDates,
@@ -98,21 +111,38 @@ async function readCount(){
   if(!Number.isSafeInteger(data.total_count)||data.total_count<0)throw Error("Unexpected count response");
   return data.total_count;
 }
+// Metadata inspection is deliberately separate from actual publication or update dates.
+// Only bounded, declared fields from the exact collection are retained.
+async function readPublisherMetadata(){
+  const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await boundedDownload(metadataUrl,1024*1024)));
+  if(data.dataset_id!=="pw_publicationsdetail"||!data.metas?.default||typeof data.metas.default!=="object")throw Error("Unexpected metadata response");
+  const m=data.metas.default;
+  const text=key=>typeof m[key]==="string"&&m[key].length<=300?m[key]:null;
+  return {datasetId:data.dataset_id,fields:Object.keys(m).sort(),
+    dataProcessed:text("data_processed"),metadataProcessed:text("metadata_processed"),
+    modified:text("modified"),license:text("license")};
+}
 async function main(){
   const args=process.argv.slice(2);
   if(args.length&&!(args.length===2&&args[0]==="--file"))throw Error("Usage: node scripts/audit-walloon-publications.mjs [--file local.csv]");
   const observedOn=new Date().toISOString().slice(0,10);
-  let bytes,countBefore=null,countAfter=null;
+  let bytes,countBefore=null,countAfter=null,publisherMetadata=null,publisherProcessingDate=null;
   if(args.length){
     if((await stat(args[1])).size>maxBytes)throw Error("Local export exceeds byte budget");
     bytes=await readFile(args[1]);
   }else{
     // One count probe on each side, no paging or repeated bulk downloads.
     try{countBefore=await readCount();}catch(e){console.error("Count before unavailable:",e.message);}
+    try{publisherMetadata=await readPublisherMetadata();}catch(e){console.error("Publisher metadata unavailable:",e.message);}
     bytes=await boundedDownload(SOURCE.url,maxBytes);
     try{countAfter=await readCount();}catch(e){console.error("Count after unavailable:",e.message);}
   }
-  const report=auditExport(bytes,{observedOn,countBefore,countAfter,inputScope:args.length?"local_export":"publisher_export"});
+  const processing=publisherMetadata?.dataProcessed;
+  if(typeof processing==="string"&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(processing)&&
+    Number.isFinite(Date.parse(processing))&&new Date(processing.slice(0,10)).toISOString().slice(0,10)===processing.slice(0,10)){
+    publisherProcessingDate=processing.slice(0,10);
+  }
+  const report=auditExport(bytes,{observedOn,countBefore,countAfter,publisherMetadata,publisherProcessingDate,inputScope:args.length?"local_export":"publisher_export"});
   console.log(JSON.stringify(report,null,2));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
