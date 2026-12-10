@@ -5,6 +5,8 @@ from html.parser import HTMLParser
 import json
 import re
 import sys
+import time
+from urllib.error import URLError
 from urllib.parse import urljoin, urlsplit, parse_qs
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
@@ -62,7 +64,7 @@ def params(url, path):
 
 def parse_summary(html, url, numac, publication_date, edition):
     page = Page(html)
-    h = re.search(r"\b(Belgisch Staatsblad van \d{1,2} [a-z]+ \d{4})\s+Editie\s+((?:\d{1,2}\s+)*\d{1,2})(?!\d)", page.text, re.I)
+    h = re.search(r"\b(Belgisch Staatsblad van \d{1,2} [a-z]+ \d{4})\s+Editie\s+((?:\d{1,2}\s+)*\d{1,2})\s+Wetten,\s*decreten,\s*ordonnanties\s+en\s+verordeningen\b", page.text, re.I)
     if not h:
         raise ValueError("summary_heading_or_edition_missing")
     choices = {int(x) for x in h[2].split()}
@@ -105,7 +107,7 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
 
-def fetch(url):
+def fetch_once(url):
     opener = build_opener(NoRedirect())
     with opener.open(Request(url, headers={"User-Agent":"BelgiumDataDesk research audit/1.0", "Accept":"text/html"}), timeout=15) as response:
         if response.status != 200 or response.headers.get_content_type() != "text/html":
@@ -121,13 +123,26 @@ def fetch(url):
             raise ValueError("unsupported_charset")
         return raw.decode(charset, errors="strict"), hashlib.sha256(raw).hexdigest()
 
+def fetch(url):
+    # A reset is transport failure, never an empty publication. Retry once
+    # without changing requested identity, origin, or validation.
+    for attempt in range(2):
+        try:
+            return fetch_once(url)
+        except (ConnectionResetError, TimeoutError, URLError) as exc:
+            if isinstance(exc, URLError) and not isinstance(exc.reason, (ConnectionResetError, TimeoutError)):
+                raise
+            if attempt:
+                raise
+            time.sleep(1)
+
 def urls(numac, date, edition):
     return (f"{ORIGIN}/cgi/summary.pl?language=nl&s_editie={edition}&sum_date={date}&view_numac=",
             f"{ORIGIN}/cgi/article.pl?language=nl&lg_txt=n&numac_search={numac}&sum_date={date}")
 
 def self_test():
     summary_url, article_url = urls("2026003986", "2026-06-01", 2)
-    summary = '<h1>Belgisch Staatsblad van 1 juni&nbsp;2026</h1><p>Editie <a href="?language=nl&s_editie=1&sum_date=2026-06-01">1</a> 2</p><a href="'+article_url.replace("&","&amp;")+'">30 mei 2026. - Programmawet, bl. 29687.</a><a href="'+article_url.replace("&","&amp;")+'">2026003986</a>'
+    summary = '<h1>Belgisch Staatsblad van 1 juni&nbsp;2026</h1><p>Editie <a href="?language=nl&s_editie=1&sum_date=2026-06-01">1</a> 2</p><h2>Wetten, decreten, ordonnanties en verordeningen</h2><a href="'+article_url.replace("&","&amp;")+'">30 mei 2026. - Programmawet, bl. 29687.</a><a href="'+article_url.replace("&","&amp;")+'">2026003986</a>'
     assert parse_summary(summary,summary_url,"2026003986","2026-06-01",2)["entry"].endswith("29687.")
     article = '<h2>30 MEI 2026. - Programmawet (1)</h2>FILIP, Koning der Belgen,<p>Nota (1) Kamer van volksvertegenwoordigers (www.dekamer.be) :<br>Stukken : 56 1378<br>Integraal verslag : 28 mei 2026.</p>'
     assert parse_article(article,article_url)["chamberReferences"] == ["56 1378"]
