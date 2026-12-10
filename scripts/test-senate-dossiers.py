@@ -57,6 +57,14 @@ class SenateTest(unittest.TestCase):
         self.assertEqual(result["dateConflicts"], ["senate:8-127/1"])
         self.assertEqual(result["pdfIdConflicts"], ["senate:8-127/1"])
 
+    def test_canonical_redirect_preserves_dossier(self):
+        old = senate.dossier_url(8, 127, "nl")
+        self.assertTrue(senate.same_dossier_redirect(old, old.replace("www.senate.be", "senate.be").replace("/dossier", "dossier")))
+        for new in (old.replace("NR=127", "NR=31"), old.replace("LANG=nl", "LANG=fr"),
+                    old.replace("www.senate.be", "example.com"), old.replace("https:", "http:"),
+                    old + "&NR=127"):
+            self.assertFalse(senate.same_dossier_redirect(old, new))
+
     def test_fixed_sample(self):
         with self.assertRaises(ValueError):
             senate.dossier_url(8, 999, "nl")
