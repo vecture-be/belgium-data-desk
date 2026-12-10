@@ -12,6 +12,8 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 ORIGIN = "https://www.ejustice.just.fgov.be"
 MAX_BYTES = 4 * 1024 * 1024
+REQUEST_GAP_SECONDS = 2
+RETRY_DELAYS_SECONDS = (3, 8)
 CONTROLS = [
     ("56K1243", "2026005724", "2026-07-29", 1, "2026-07-29", "2026-07-15"),
     ("56K1378", "2026003986", "2026-06-01", 2, "2026-05-30", "2026-06-01"),
@@ -123,18 +125,23 @@ def fetch_once(url):
             raise ValueError("unsupported_charset")
         return raw.decode(charset, errors="strict"), hashlib.sha256(raw).hexdigest()
 
-def fetch(url):
-    # A reset is transport failure, never an empty publication. Retry once
-    # without changing requested identity, origin, or validation.
-    for attempt in range(2):
+def transient(exc):
+    if isinstance(exc, URLError):
+        return isinstance(exc.reason, (ConnectionResetError, TimeoutError))
+    return isinstance(exc, (ConnectionResetError, TimeoutError))
+
+def fetch(url, *, request=fetch_once, sleep=time.sleep):
+    # Pace even successful requests; retry only transient transport failures.
+    # Three attempts maximum, no redirects or alternate hosts.
+    sleep(REQUEST_GAP_SECONDS)
+    for attempt in range(len(RETRY_DELAYS_SECONDS) + 1):
         try:
-            return fetch_once(url)
+            return request(url)
         except (ConnectionResetError, TimeoutError, URLError) as exc:
-            if isinstance(exc, URLError) and not isinstance(exc.reason, (ConnectionResetError, TimeoutError)):
+            if not transient(exc) or attempt == len(RETRY_DELAYS_SECONDS):
                 raise
-            if attempt:
-                raise
-            time.sleep(1)
+            sleep(RETRY_DELAYS_SECONDS[attempt])
+
 
 def urls(numac, date, edition):
     return (f"{ORIGIN}/cgi/summary.pl?language=nl&s_editie={edition}&sum_date={date}&view_numac=",
@@ -153,16 +160,52 @@ def self_test():
             pass
         else:
             raise AssertionError("ambiguous or unlabelled reference accepted")
-    print("Gazette HTML extraction: synthetic positive and negative controls passed")
+    waits, calls = [], []
+    def recovered(url):
+        calls.append(url)
+        if len(calls) < 3:
+            raise ConnectionResetError()
+        return ("content", "digest")
+    assert fetch(summary_url, request=recovered, sleep=waits.append) == ("content", "digest")
+    assert calls == [summary_url] * 3 and waits == [2, 3, 8]
+    calls.clear()
+    waits.clear()
+    def permanent(url):
+        calls.append(url)
+        raise URLError("unavailable")
+    try:
+        fetch(summary_url, request=permanent, sleep=waits.append)
+    except URLError:
+        pass
+    else:
+        raise AssertionError("permanent failure swallowed")
+    assert calls == [summary_url] and waits == [2]
+    calls.clear()
+    waits.clear()
+    def exhausted(url):
+        calls.append(url)
+        raise TimeoutError()
+    try:
+        fetch(summary_url, request=exhausted, sleep=waits.append)
+    except TimeoutError:
+        pass
+    else:
+        raise AssertionError("exhausted retry budget swallowed")
+    assert calls == [summary_url] * 3 and waits == [2, 3, 8]
+    print("Gazette HTML extraction and bounded transport regression passed")
 
 def live():
     results = []
     for reference,numac,date,edition,chamber_act,chamber_pub in CONTROLS:
+        stage = 'summary_fetch'
         try:
             summary_url, article_url = urls(numac,date,edition)
             summary_html, summary_sha = fetch(summary_url)
+            stage = 'summary_parse'
             summary = parse_summary(summary_html,summary_url,numac,date,edition)
+            stage = 'article_fetch'
             article_html, article_sha = fetch(article_url)
+            stage = 'article_parse'
             article = parse_article(article_html,article_url)
             results.append({"dossier":{"reference":reference,"actDate":chamber_act,"publicationDate":chamber_pub,"outcome":"adopted"},
                             "evidence":{"numac":numac,"observedOn":datetime.date.today().isoformat(),
@@ -171,7 +214,7 @@ def live():
         except Exception as e:
             # No response body or arbitrary exception message in logs.
             error = str(e) if isinstance(e, ValueError) and re.fullmatch(r"[a-z_]+",str(e)) else type(e).__name__
-            results.append({"dossier":{"reference":reference},"error":error})
+            results.append({"dossier":{"reference":reference},"error":error,"stage":stage})
     print(json.dumps(results,ensure_ascii=False))
 
 if __name__ == "__main__":
