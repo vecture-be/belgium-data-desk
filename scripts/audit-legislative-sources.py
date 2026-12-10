@@ -326,6 +326,38 @@ def probe_codex(article, read_source=read):
         return {"status": "unavailable", "path": path, "error": str(error)[:200]}
 
 
+def probe_codex_boundaries(report, read_source=read):
+    """Cross-check reviewed adjacent day boundaries using the dated endpoint.
+
+    These are observations, not the general date conversion policy. The API
+    documentation and historical coverage still require review.
+    """
+    article = 1327027
+    expected = {"2023-09-07": None, "2024-06-26": 1483297,
+                "2024-06-27": 1507241, "2026-09-08": 1544788}
+    details = {d["id"]: d for d in report.get("details", []) if d.get("status") == "observed"}
+    results = []
+    for day, expected_id in expected.items():
+        path = f"/api/WetgevingArtikel/{article}/Versies/{day}T00:00:00"
+        record = {"day": day, "expectedFromReviewedList": expected_id}
+        try:
+            body, evidence = read_source(CODEX + path, "codex.opendata.api.vlaanderen.be")
+            value = json.loads(body)
+            if not isinstance(value, dict):
+                raise ValueError("unexpected dated response root")
+            metadata = version_metadata(value)
+            version_id = metadata.get("Id")
+            expected_text = details.get(expected_id, {}).get("metadata", {}).get("Tekst")
+            actual_text = metadata.get("Tekst")
+            results.append({**record, "status": "observed", **evidence,
+                            "shape": json_shape(value), "metadata": metadata,
+                            "expectedIdMatched": version_id == expected_id if expected_id is not None else None,
+                            "expectedTextHashMatched": actual_text == expected_text if actual_text and expected_text else None})
+        except (OSError, ValueError) as error:
+            results.append({**record, "status": "unavailable", "error": str(error)[:200]})
+    return results
+
+
 def self_test():
     """Offline replay of the observed envelope shape and explicit failure modes."""
     def check(condition):
@@ -392,6 +424,7 @@ def self_test():
 
 if __name__ == "__main__":
     self_test()
-    print(json.dumps({"chamber": probe_chamber(),
-                      "codex": {str(a): probe_codex(a) for a in (1327027, 1370373, 1249379)}},
+    reports = {str(a): probe_codex(a) for a in (1327027, 1370373, 1249379)}
+    print(json.dumps({"chamber": probe_chamber(), "codex": reports,
+                      "codexBoundaryChecks": probe_codex_boundaries(reports["1327027"])},
                      ensure_ascii=False, indent=2))
