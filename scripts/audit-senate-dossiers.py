@@ -7,6 +7,7 @@ import time
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import urlencode
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 ORIGIN = "https://www.senate.be/www/"
@@ -170,16 +171,32 @@ def fetch(leg, number, language):
 def main():
     report = []
     failed = False
+    blocked = False
     for leg, number in SAMPLES:
         mirrors = {}
         evidence = {}
         errors = {}
         for language in LABELS:
+            if blocked:
+                errors[language] = {"kind": "skipped_after_access_refusal"}
+                continue
             try:
                 mirrors[language], evidence[language] = fetch(leg, number, language)
-            except Exception as error:
-                # No raw response, personal names, or upstream error body in logs.
-                errors[language] = type(error).__name__
+            except HTTPError as error:
+                errors[language] = {"kind": "http", "status": error.code}
+                error.close()
+                # Do not retry refusals or throttling against the same publisher.
+                blocked = error.code in (401, 403, 429)
+                failed = True
+            except URLError:
+                errors[language] = {"kind": "transport"}
+                failed = True
+            except (ValueError, UnicodeError, LookupError) as error:
+                # Only locally authored validation errors are safe to log.
+                errors[language] = {"kind": "validation", "type": type(error).__name__}
+                failed = True
+            except (OSError, TimeoutError):
+                errors[language] = {"kind": "transport"}
                 failed = True
             time.sleep(0.5)
         entry = {"dossier": f"{leg}-{number}", "sources": evidence, "errors": errors,
