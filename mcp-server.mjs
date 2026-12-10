@@ -1077,7 +1077,7 @@ export async function getDataset(reader,args){
   const candidateCard=rec.quarantine||archive?null:await cardFor(reader,d.id);
   const card=candidateCard&&(x.files||[]).some(f=>!f.fm&&!f.fu&&f.u===candidateCard.file?.url)?candidateCard:null;
   const structured=rec.quarantine?null:(d.id===VAT_ID?await vatEvidence(reader,d.id):d.id===BANKRUPTCY_ID?await bankruptcyEvidence(reader,d.id):await structuredEvidence(reader,d.id));
-  const analysis=archive?{access_note:"This is a partitioned series, not one table. Select a listed monthly observation file; the site and direction tables are reference data. No whole-series SQL or row count is established.",archive_index:archive.source,latest_ended_calendar_month:archive.latest_ended_calendar_month}:analysisFor(x,reader.origin,d.id,null,card,structured);
+  const analysis=rec.quarantine?null:archive?{access_note:"This is a partitioned series, not one table. Select a listed monthly observation file; the site and direction tables are reference data. No whole-series SQL or row count is established.",archive_index:archive.source,latest_ended_calendar_month:archive.latest_ended_calendar_month}:analysisFor(x,reader.origin,d.id,null,card,structured);
   const relationships=rec.quarantine?null:await relationshipEvidence(reader,d.id,analysis?.download);
   const reviewedProfileComparison=compareReviewedProfile(card,relationships,d.id);
   const aggregateAudit=rec.quarantine?null:await fluviusEvidence(reader,d.id,analysis?.download);
