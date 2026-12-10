@@ -5,6 +5,7 @@ on:
       - 'lib/walloon-publications.mjs'
       - 'lib/legislative-publication-index.mjs'
       - 'scripts/audit-walloon-publications.mjs'
+      - 'scripts/audit-legislative-sources.py'
       - '.github/workflows/legislative-source-audit.yml'
   workflow_dispatch:
 permissions:
@@ -23,3 +24,10 @@ jobs:
           node-version: 22
       - name: Audit unfiltered publisher export (no deployment or raw-data artifact)
         run: node scripts/audit-walloon-publications.mjs
+  federal-and-codex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Inspect bounded official XML and article-version JSON
+        run: python3 scripts/audit-legislative-sources.py
