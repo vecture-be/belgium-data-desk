@@ -60,6 +60,14 @@ assert.equal(scopedIndex.search({query:result.records[0].reference,legislatureId
 assert.equal(scopedIndex.search({query:result.records[0].reference,legislatureId:"1",sessionId:"2"}).results[0].id,result.records[0].id);
 assert.equal(scopedIndex.search({sessionId:"3"}).total,1);
 assert.throws(()=>scopedIndex.search({sessionId:3}));
+const first={...result.records[0],sourceType:"DOC",legislatureId:"1",sessionId:"2"};
+const second={...first,id:"be:walloon-parliament:publication:999999",sourceType:"ROI"};
+const typedReference=buildPublicationIndex([first,second]);
+const typedHit=typedReference.search({query:first.reference,legislatureId:"1",sessionId:"2",sourceType:"ROI"});
+assert.deepEqual([typedHit.total,typedHit.referenceAmbiguous,typedHit.referenceTotalBeforeFilters],[1,false,2]);
+assert.equal(typedHit.results[0].id,second.id);
+assert.equal(typedReference.search({sourceType:"ROI"}).results[0].id,second.id);
+assert.equal(typedReference.search({query:first.reference,sourceType:"OTHER"}).total,0);
 assert.equal(indexed.search({query:"be:walloon-parliament:publication:999999"}).total,0);
 assert.equal(indexed.search({query:"budget général"}).results[0].nativeId,"53663");
 assert.equal(indexed.search({query:"budget zyxnonexistent"}).total,0);
