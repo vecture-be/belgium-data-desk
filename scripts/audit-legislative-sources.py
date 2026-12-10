@@ -290,15 +290,72 @@ def detail_agreement(row, detail, article):
             "differentFields": [key for key in shared if row[key] != detail[key]]}
 
 
-def probe_chamber():
+def probe_chamber(reference="56K1580", read_source=read):
+    if not re.fullmatch(r"[0-9]{2}K[0-9]{4}", reference):
+        raise ValueError("invalid Chamber dossier reference")
+    legislature = reference[:2]
     errors = []
-    for path in ("/flwb/xml/56/56K1580.xml", "/doc/flwb/xml/56/56K1580.xml"):
+    for prefix in ("/flwb/xml", "/doc/flwb/xml"):
+        path = f"{prefix}/{legislature}/{reference}.xml"
         try:
-            body, evidence = read(CHAMBER + path, "www.dekamer.be")
-            return {"status": "observed", **evidence, "dossier": normalize_chamber(body, "56K1580", {**evidence, "observedAt": datetime.now(timezone.utc).isoformat()})}
+            body, evidence = read_source(CHAMBER + path, "www.dekamer.be")
+            return {"status": "observed", **evidence, "dossier": normalize_chamber(body, reference, {**evidence, "observedAt": datetime.now(timezone.utc).isoformat()})}
         except (OSError, ValueError, ET.ParseError) as error:
             errors.append({"path": path, "error": str(error)[:200]})
     return {"status": "unavailable", "attempts": errors}
+
+
+# Independently reviewed public Chamber HTML fiches, 2026-12-10.
+# Control selection deliberately covers proposal/bill, adopted/withdrawn and
+# a reported Gazette date preceding the reported law date. No legal inference.
+CHAMBER_CONTROLS = {
+    "56K0877": {"situation": "INGETROKKEN KAMER", "voteCode": "13",
+                "voteDate": "2026-03-30", "typeCode": "05"},
+    "56K1240": {"situation": "AANGENOMEN KAMER", "voteCode": "16",
+                "voteDate": "2026-04-23", "typeCode": "05",
+                "lawDate": "2026-05-13", "gazetteDate": "2026-10-14", "gazetteNumber": "233"},
+    "56K1243": {"situation": "AANGENOMEN KAMER", "voteCode": "16",
+                "voteDate": "2026-07-09", "typeCode": "02",
+                "lawDate": "2026-07-29", "gazetteDate": "2026-07-15", "gazetteNumber": "167"},
+}
+
+
+def compare_chamber_control(report, expected):
+    if report.get("status") != "observed":
+        return {"status": "source_unavailable"}
+    dossier = report["dossier"]
+    main = dossier["mainDocument"]
+    publication = dossier["publicationEvidence"]
+    actual = {
+        "situation": dossier["sourceSituation"]["sourceK"]["nl"],
+        "voteCode": main["vote"]["code"], "voteDate": main["vote"]["date"],
+        "typeCode": main["typeCode"], "lawDate": publication["lawDate"]["date"],
+        "gazetteDate": publication["gazetteDate"]["date"], "gazetteNumber": publication["gazetteNumber"],
+    }
+    comparisons = {key: {"expected": value, "observed": actual.get(key),
+                         "status": "matched" if actual.get(key) == value else
+                         "missing" if actual.get(key) is None else "different"}
+                   for key, value in expected.items()}
+    chronology = []
+    if actual["lawDate"] and actual["gazetteDate"] and actual["gazetteDate"] < actual["lawDate"]:
+        chronology.append("reported_gazette_date_precedes_reported_law_date")
+    return {"status": "matched" if all(c["status"] == "matched" for c in comparisons.values()) else "disagreement",
+            "sourceDossierId": dossier["sourceDossierId"], "mainDocumentNumber": main["number"],
+            "comparisons": comparisons, "chronologyFlags": chronology,
+            "legalForce": "not_established"}
+
+
+def probe_chamber_controls(read_source=read):
+    result = {}
+    for reference, expected in CHAMBER_CONTROLS.items():
+        report = probe_chamber(reference, read_source)
+        result[reference] = {
+            "htmlControlUrl": CHAMBER + f"/flwb/html/{reference[:2]}/N/{reference}.html",
+            "htmlControlObservedOn": "2026-12-10",
+            "source": {key: value for key, value in report.items() if key != "dossier"},
+            **compare_chamber_control(report, expected),
+        }
+    return result
 
 
 def probe_codex(article, read_source=read):
@@ -420,6 +477,15 @@ def self_test():
     check(dossier["mainDocument"]["vote"]["date"] is None and dossier["mainDocument"]["vote"]["raw"] == "00000000")
     check(dossier["legalForce"] == "not_established")
     check(dossier["fieldEvidence"]["nativeDossierId"]["raw"] == "000123")
+    control_raw = raw.replace(b"<ID>000123</ID>", b"<ID>000123</ID><PUBLIC><MONITEUR><LAWDAT>20260729</LAWDAT><MONITEUR_DATE>20260715</MONITEUR_DATE></MONITEUR></PUBLIC>")
+    control = normalize_chamber(control_raw, "56K1580", {})
+    comparison = compare_chamber_control({"status": "observed", "dossier": control},
+                                         {"lawDate": "2026-07-29", "gazetteDate": "2026-07-15", "voteCode": "16"})
+    check(comparison["status"] == "disagreement" and comparison["comparisons"]["voteCode"]["status"] == "missing")
+    check(comparison["chronologyFlags"] == ["reported_gazette_date_precedes_reported_law_date"])
+    check(compare_chamber_control({"status": "unavailable"}, {})["status"] == "source_unavailable")
+    check(probe_chamber("56K1580", lambda url, origin: (raw, {"url": url}))["status"] == "observed")
+    check(probe_chamber("56K1581", lambda url, origin: (raw, {"url": url}))["status"] == "unavailable")
     conflicting = raw.replace(b"<CONSID>20260604</CONSID>", b"<CONSID>20260604</CONSID><CONSID>20260605</CONSID>")
     ambiguous = normalize_chamber(conflicting, "56K1580", {})
     check(not ambiguous["events"] and ambiguous["fieldEvidence"]["considerationDate"]["state"] == "multiple")
@@ -435,6 +501,6 @@ def self_test():
 if __name__ == "__main__":
     self_test()
     reports = {str(a): probe_codex(a) for a in (1327027, 1370373, 1249379)}
-    print(json.dumps({"chamber": probe_chamber(), "codex": reports,
+    print(json.dumps({"chamber": probe_chamber(), "chamberControls": probe_chamber_controls(), "codex": reports,
                       "codexBoundaryChecks": probe_codex_boundaries(reports["1327027"])},
                      ensure_ascii=False, indent=2))
