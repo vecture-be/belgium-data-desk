@@ -2314,3 +2314,20 @@ console.log(JSON.stringify({ok:true,mcp:"search/get/preview/overview/authority",
   assert.equal(await consumptionReconciliation({...reader,json:async()=>bad},d.ids[0],d.distribution),null);
   assert.equal(await consumptionReconciliation(reader,"unrelated",d.distribution),null);
 }
+
+
+{
+  const {groupCivicRecords}=await import("../public/local-civic-discovery-v1.mjs");
+  const direct={id:"harvest:city-of-li-ge:counts",p:"City of Liège",t:"Bornes de comptage cyclistes - Chiffres",w:"https://opendata.liege.be/explore/dataset/bornes-comptage-cyclistes-chiffres/",l:"CC BY"};
+  const mirror={...direct,id:"national:mirror",w:"https://www.odwb.be/explore/dataset/bornes-comptage-cyclistes-chiffres/information/",y:[2021,2026],ym:1};
+  const groups=groupCivicRecords([{d:mirror},{d:direct}]);
+  assert.equal(groups.length,1);assert.equal(groups[0].d.id,direct.id);assert.equal(groups[0].related[0].id,mirror.id);
+  assert.deepEqual(groups[0].related[0].covers_years,[2021,2026]);
+  assert.equal(groupCivicRecords([{d:{...direct,y:[2020,2020]}},{d:{...mirror,y:[2021,2021],ym:0}}]).length,2);
+  assert.equal(groupCivicRecords([{d:direct},{d:{...mirror,l:"CC0"}}]).length,2);
+  assert.equal(groupCivicRecords([{d:direct},{d:{...mirror,p:"City of Mons"}}]).length,2);
+  const {publisherDescriptionEvidence}=await import("../public/publisher-description-evidence-v1.mjs");
+  const evidence=publisherDescriptionEvidence("De metingen zijn per 5 minuten gegroepeerd. "+("Description of measures ".repeat(20))+"No Data waarde: NaN Van 19 tot en met 21 maart en van 29/10 tot en met 4/11 is er geen data vanwege een defect.");
+  assert.match(evidence.observation_gap.excerpt,/19 tot en met 21 maart/);
+  assert.match(evidence.observation_gap.excerpt,/geen data vanwege een defect/);
+}

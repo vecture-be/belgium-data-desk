@@ -321,3 +321,22 @@ console.log(JSON.stringify({ok:true,semantic_profile:"suppressed/unavailable mar
   assert.equal(c.coverage.time,null);
   assert.equal(c.freshness.cadence_not_met,undefined);
 }
+
+
+// High-cardinality keys, blanks, lexical leading zeros, geometry exclusion.
+{
+  const csv="geometry;gis_id;value\n"+Array.from({length:68240},(_,i)=>"POINT_"+i+";"+String(i).padStart(8,"0")+";"+(i%5)).join("\n")+"\n";
+  const prof=profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
+  assert.deepEqual(prof.grain.columns,["gis_id"]);
+  assert.equal(prof.grain.unique,true);
+  assert.equal(prof.grain.keys,68240);
+  assert.equal(prof.grain.missing_key_rows,0);
+  assert.equal(prof.grain.identifier_evidence,"complete_distinct_lexical_values");
+  const dup=profileColumns("geometry;wijknr;value\np1;01;1\np2;01;2\np3;02;3\n");
+  assert.notEqual(dup.grain?.unique,true,"geometry is not a record key");
+  const blank=profileColumns("wijknr;value\n01;1\n;2\n02;3\n");
+  assert.equal(blank.grain.unique,true);
+  assert.equal(blank.grain.missing_key_rows,1);
+  assert.equal(blank.grain.identifier_evidence,undefined);
+  assert.equal(profileColumns("wijknr;value\n01;1\n1;2\n").grain.keys,2,"identifiers preserve lexical zeros");
+}

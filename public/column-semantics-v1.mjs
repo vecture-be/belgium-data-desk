@@ -8,6 +8,7 @@ export function identifierKind(name){
   if(/\b(?:nis|refnis|ins|gemeentecode|code ins)\b/.test(n))return "geography_code";
   if(/\b(?:ondernemingsnummer|onderneming nummer|numero d entreprise|enterprise number|company registration number|unternehmensnummer|kbo|bce|cbe)\b/.test(n))return "enterprise_identifier_candidate";
   if(/\b(?:vestigingsnummer|vestigingseenheidsnummer|numero d unite d etablissement|establishment unit number|establishment number)\b/.test(n))return "establishment_identifier_candidate";
+  if(/^(?:wijk|district|quartier|buurt)(?:code|nr|nummer|id)$/.test(n)||/^(?:externalcode|externalid|zoneid)$/.test(n))return "identifier";
   if(/\b(?:id|identifier|identifiant|identificatie|identifikator|uniek nr|unique id|numero unique|nr|nummer|numero|huisnr|hausnummer|house number)\b/.test(n))return "identifier";
   if(/\b(?:code|cd|nace|pap id|lap id)\b/.test(n))return "classification_or_reference_code";
   return null;

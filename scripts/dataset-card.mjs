@@ -171,7 +171,7 @@ export function createColumnProfiler(delimiter){
   };
   const a=createDelimitedAccumulator(delimiter,{sampleRows:0,inferRows:250,onHeader:initHeaders,onRow(values,headers){
     initHeaders(headers);
-    grain.row(values);
+    grain.row(values,headers);
     if(coord)coord.tally.add(values[coord.lat],values[coord.lon]);
     // JSON arrays preserve field boundaries, including embedded separators.
     // Bind identity to the ordered raw header, not its display aliases.
@@ -273,16 +273,29 @@ export function createColumnProfiler(delimiter){
 const MAX_GRAIN_ROWS=500_000,MAX_GRAIN_CODES=50_000,MAX_GRAIN_COLUMNS=24,MAX_GRAIN_KEY=12,GRAIN_CHUNK=65536;
 const LABEL_INT=/code|_id\b|\bid\b|nr\b|nummer|numero|num[eé]ro|jaar|year|ann[eé]e|maand|month|mois|kwartaal|quarter|trimestre|week|semaine|postcode|post_code|code_postal|nis|refnis|ins\b|kbo|bce|ondernemings|sector|niveau|level|klasse|class/i;
 export function createGrainTracker(){
-  let n=0,width=-1;const cols=[];
+  let n=0,width=-1,extraCodes=0,extraChars=0;const cols=[];
   const push=(c,v)=>{const ci=n>>16;if(!c.chunks[ci])c.chunks[ci]=new Int32Array(GRAIN_CHUNK);c.chunks[ci][n&(GRAIN_CHUNK-1)]=v};
   return{
-    row(values){
-      if(width<0){width=Math.min(values.length,MAX_GRAIN_COLUMNS);for(let i=0;i<width;i++)cols.push({codes:new Map(),chunks:[],out:false})}
+    row(values,headers=[]){
+      if(width<0){width=Math.min(values.length,MAX_GRAIN_COLUMNS);for(let i=0;i<width;i++){
+        const name=String(headers[i]??"");
+        const geometry=/^(?:geometry|geom|geo(?:[ _-]?(?:shape|point|punt|json|point[ _-]?2d))|coordinates?|coordonnees|wkt|shape|latitude|longitude|lat|lon|long)$/i.test(name);
+        const explicit=identifierKind(name)==="identifier";
+        cols.push({codes:new Map(),chunks:[],out:geometry,explicit,missing:0});
+      }}
       if(n>=MAX_GRAIN_ROWS){n++;return}
       for(let i=0;i<width;i++){
         const c=cols[i];if(c.out)continue;
-        const v=String(values[i]??"").trim();let code=c.codes.get(v);
-        if(code===undefined){if(c.codes.size>=MAX_GRAIN_CODES){c.out=true;c.chunks=null;c.codes=null;continue}code=c.codes.size;c.codes.set(v,code)}
+        const v=String(values[i]??"").trim();if(!v)c.missing++;let code=c.codes.get(v);
+        if(code===undefined){
+          if(c.codes.size>=MAX_GRAIN_CODES){
+            // Exact lexical identity, bounded across the file. Do not retain
+            // large geometry/text payloads or claim uniqueness past the cap.
+            if(!c.explicit||c.codes.size>=200_000||extraCodes>=250_000||v.length>128||extraChars+v.length>8_000_000){c.out=true;c.chunks=null;c.codes=null;continue}
+            extraCodes++;extraChars+=v.length;
+          }
+          code=c.codes.size;c.codes.set(v,code);
+        }
         push(c,code);
       }
       n++;
@@ -294,25 +307,34 @@ export function createGrainTracker(){
         const c=cols[i],meta=columns[i];if(c.out||!meta||meta.distinct===1)continue;
         if(meta.type==="number")continue;   // a measured value, not a label
         if(meta.type==="integer"&&!meta.key&&!LABEL_INT.test(meta.name))continue;
-        cand.push({i,name:meta.name,size:c.codes.size,get:r=>c.chunks[r>>16][r&(GRAIN_CHUNK-1)]});
+        cand.push({i,name:meta.name,size:c.codes.size,explicit:c.explicit,missing:c.missing,get:r=>c.chunks[r>>16][r&(GRAIN_CHUNK-1)]});
       }
       if(!cand.length)return null;
+      // Prefer a complete explicit identifier to a coincidentally unique
+      // free-text/geometry field. Evidence is about this file, not a join.
+      const single=cand.find(c=>c.explicit&&c.size===tested&&c.missing===0);
+      if(single)return{columns:[single.name],unique:true,keys:tested,rows_tested:tested,missing_key_rows:0,identifier_evidence:"complete_distinct_lexical_values",...(n>tested?{rows_total:n}:{})};
       let gid=new Int32Array(tested),groups=1;const chosen=[];
       while(chosen.length<MAX_GRAIN_KEY&&groups<tested){
         let best=null,bestGroups=groups;
         for(const c of cand){
           if(chosen.includes(c))continue;
           const s=new Set();for(let r=0;r<tested;r++)s.add(gid[r]*c.size+c.get(r));
-          if(s.size>bestGroups){bestGroups=s.size;best=c}
+          if(s.size>bestGroups||(s.size===bestGroups&&best&&c.explicit&&!best.explicit)){bestGroups=s.size;best=c}
         }
         if(!best)break;
         const m=new Map(),next=new Int32Array(tested);
         for(let r=0;r<tested;r++){const k=gid[r]*best.size+best.get(r);let g=m.get(k);if(g===undefined){g=m.size;m.set(k,g)}next[r]=g}
         gid=next;groups=m.size;chosen.push(best);
       }
+      let missingKeyRows=0;
+      if(chosen.length){
+        const missingCodes=chosen.map(c=>cols[c.i].codes.get(""));
+        for(let r=0;r<tested;r++)if(chosen.some((c,i)=>missingCodes[i]!==undefined&&c.get(r)===missingCodes[i]))missingKeyRows++;
+      }
       for(const c of cols){c.chunks=null;c.codes=null}
       if(!chosen.length)return null;
-      return{columns:chosen.map(c=>c.name),unique:groups===tested,keys:groups,rows_tested:tested,...(groups<tested&&chosen.length>=MAX_GRAIN_KEY?{capped:true}:{}),...(n>tested?{rows_total:n}:{})};
+      return{columns:chosen.map(c=>c.name),unique:groups===tested,keys:groups,rows_tested:tested,missing_key_rows:missingKeyRows,...(groups<tested&&chosen.length>=MAX_GRAIN_KEY?{capped:true}:{}),...(n>tested?{rows_total:n}:{})};
     }
   };
 }
@@ -558,8 +580,8 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
     // with few values a percentage overstates the evidence: say "1 of 3 values" instead
     if(k.kind==="nis_code")add("Column '"+k.column+"' holds NIS municipality codes ("+(k.values_checked<30
         ?(k.values_checked-(k.pre_2025_codes||0))+" of "+k.values_checked+" values read match the 2025 list"+(k.pre_2025_codes?"; "+k.pre_2025_codes+" "+(k.pre_2025_codes>1?"are":"is a")+" pre-2025 code"+(k.pre_2025_codes>1?"s":"")+" of merged municipalities":"")
-        :k.match_pct+" % match the 2025 list"+(k.pre_2025_codes_pct?"; "+k.pre_2025_codes_pct+" % are pre-2025 codes of merged municipalities":""))+"), so it joins with Statbel figures.",k);
-    else if(k.kind==="enterprise_number")add("Column '"+k.column+"' holds valid enterprise numbers (KBO/BCE check digits pass for "+k.match_pct+" %), so it joins with the enterprise register.",k);
+        :k.match_pct+" % match the 2025 list"+(k.pre_2025_codes_pct?"; "+k.pre_2025_codes_pct+" % are pre-2025 codes of merged municipalities":""))+"); candidate for a Statbel join, subject to geography version, granularity and cardinality checks.",k);
+    else if(k.kind==="enterprise_number")add("Column '"+k.column+"' holds valid enterprise numbers (KBO/BCE check digits pass for "+k.match_pct+" %); candidate for an enterprise register join, subject to coverage and cardinality checks.",k);
     else if(k.kind==="postcode")add("Column '"+k.column+"' holds Belgian postcodes.",k);
   }
   if(keys.some(k=>k.kind==="wgs84_point"))add("Column '"+keys.find(k=>k.kind==="wgs84_point").column+"' holds WGS84 points inside Belgium, so it can be mapped directly.",keys.find(k=>k.kind==="wgs84_point"));
@@ -581,7 +603,8 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
     const list=g.columns.map(c=>"'"+c+"'"),names=list.length>1?list.slice(0,-1).join(", ")+" and "+list.at(-1):list[0];
     const scope=!profile.rows_exact?"the "+fmtInt(g.rows_tested)+" rows read":g.rows_total?"the first "+fmtInt(g.rows_tested)+" of "+fmtInt(g.rows_total)+" rows":"all "+fmtInt(g.rows_tested)+" rows";
     const repeats=g.rows_tested-g.keys,onlyDuplicates=!g.unique&&profile.duplicate_rows>0&&repeats<=profile.duplicate_rows;
-    if(g.unique)add("Each row is one combination of "+names+" (tested on "+scope+").",g);
+    if(g.unique&&g.missing_key_rows>0)add("Values of "+names+" distinguish rows, but "+fmtInt(g.missing_key_rows)+" rows have blank key components; this is not a complete candidate key (tested on "+scope+").",g);
+    else if(g.unique)add("Each row is one combination of "+names+" (tested on "+scope+").",g);
     else if(onlyDuplicates)add("Apart from the repeated rows, each row is one combination of "+names+" (tested on "+scope+").",g);
     else if(g.capped)add("The "+g.columns.length+" label columns that separate rows best ("+names+") still leave "+fmtInt(repeats)+(repeats===1?" row":" rows")+" repeating their labels; more columns were not tested (tested on "+scope+").",g);
     else add("No combination of its label columns identifies each row: by "+names+", "+fmtInt(repeats)+(repeats===1?" row still shares its":" rows still share their")+" labels with another row (tested on "+scope+").",g);
