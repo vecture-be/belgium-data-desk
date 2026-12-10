@@ -51,6 +51,14 @@ export function regionalCatalogueEvidence({geography,title,publisher}={}){
  return t.length?t:p;
 }
 export const regionPostingKey=region=>"~cataloguegeo"+region;
+// A narrow map subject + region + year query can request the named map
+// vintage. Do not equate years in a description with the named edition.
+export function namedMapEditionIntent(tokens,region,coverageYear){
+ if(!region||coverageYear||tokens.length!==3)return null;
+ const subject=tokens.find(t=>["floodhazardconcept","floodriskconcept","roadnoiseexposure"].includes(t));
+ const year=tokens.find(t=>/^(?:19|20)\d{2}$/.test(t));
+ return subject&&year&&tokens.some(t=>requestedRegion(t)===region)?Number(year):null;
+}
 export function regionBlocksTool(region,name){
  return (region==="brussels"||region==="wallonia")&&["flood_risk","subsurface_at_location","search_subsurface","river_levels","heritage_at_location","zoning_at_location"].includes(name);
 }
@@ -59,7 +67,7 @@ export function regionBlocksTool(region,name){
 // Do not use this as a covers_year observation facet or a validity period.
 export function mapEditionEvidence(title,years){
  const t=fold(title);
- const m=/^(?:inspire )?(?:(?:flood hazard|flood risk)(?: maps?)? |(?:strategic )?(?:road|rail|railway|air) traffic noise map )((?:19|20)\d{2})(?: (?:lden|ln|lnight))?$/.exec(t);
+ const m=/^(?:inspire )?(?:(?:flood hazard|flood risk)(?: maps?)? |(?:cartes? (?:des? |du )?)?(?:aleas? d inondation|risques? d inondation) |(?:overstromingsgevaar(?:kaart)?|overstromingsrisico(?:kaart)?) |(?:strategic )?(?:road|rail|railway|air) traffic noise map )((?:19|20)\d{2})(?: (?:lden|ln|lnight))?$/.exec(t);
  if(!m)return null;
  const year=Number(m[1]);
  return {title_edition_year:year,source:"dataset title",note:"Named map edition, not independently verified observation or validity period.",...(Array.isArray(years)&&(year<years[0]||year>years[1])?{differs_from_indexed_coverage:true}:{})};
