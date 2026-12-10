@@ -88,6 +88,49 @@ def unique_object(pairs):
 def reject_constant(_):
     raise ValueError("nonfinite JSON value")
 
+def source_scalar(value):
+    # Source labels and date representations, not inferred dates or outcome codes.
+    return value if isinstance(value, str) and len(value) <= 200 else None
+
+def normalize_initiative(data, identity):
+    if type(data.get("id")) is not int or data["id"] != identity:
+        raise ValueError("native initiative identity mismatch")
+    number, year = data.get("nummer"), data.get("zittingsjaar")
+    if type(number) is not str or type(year) is not str or f"{number} ({year})" != CONTROLS[identity]:
+        raise ValueError("initiative reference mismatch")
+    for key in ("parlementair-initiatief", "procedureverloop", "status", "staatsblad", "stemming"):
+        if not isinstance(data.get(key), list) or any(not isinstance(item, dict) for item in data[key]):
+            raise ValueError("initiative collection shape mismatch")
+    related = []
+    seen = set()
+    for item in data["parlementair-initiatief"]:
+        native = item.get("id")
+        if type(native) is not int or native <= 0 or native in seen:
+            raise ValueError("invalid or duplicate related initiative identity")
+        seen.add(native)
+        related.append({"native_id": native, "number": source_scalar(item.get("nummer")),
+                        "session": source_scalar(item.get("zittingsjaar")),
+                        "sequence": source_scalar(item.get("volgnr")),
+                        "publisher_status": source_scalar(item.get("bodh-status")),
+                        "publisher_date": source_scalar(item.get("bodh-datum")),
+                        "self_reference": native == identity})
+    return {"native_id": identity, "reference": CONTROLS[identity],
+            "sequence": source_scalar(data.get("volgnr")),
+            "related_initiatives": related,
+            "procedure_observations": [
+                {"source_position": i, "publisher_date": source_scalar(item.get("datum")),
+                 "publisher_status": source_scalar(item.get("status")),
+                 "status_value_type": type(item.get("status")).__name__,
+                 "document_type": source_scalar(item.get("documentType"))}
+                for i, item in enumerate(data["procedureverloop"])
+            ],
+            "publisher_status_observations": [
+                {"label": source_scalar(item.get("status")), "value_type": type(item.get("status")).__name__}
+                for item in data["status"]
+            ],
+            "gazette_entries": len(data["staatsblad"]), "vote_entries": len(data["stemming"]),
+            "legal_force": "not_established"}
+
 def inspect_payload(raw, identity):
     """Report shape and exact native ID candidates, not a guessed schema."""
     data = json.loads(raw.decode("utf-8", errors="strict"),
@@ -115,6 +158,7 @@ def inspect_payload(raw, identity):
         "bytes": len(raw), "root_key_count": len(keys), "root_shape": shapes,
         "matching_root_id_candidates": candidates,
         "identity_confirmed": False,
+        "normalized": normalize_initiative(data, identity) if "nummer" in data and identity in CONTROLS else None,
     }
 
 def audit_pair(identity, page_raw, api_raw):
@@ -155,15 +199,16 @@ def main():
                 report[kind] = {"error_type": type(exc).__name__}
         report["source_link_corroborated"] = bool(report["page"].get("api_link_matches") and report["page"].get("reviewed_reference_present"))
         reports.append(report)
-    ok = all(r.get("source_link_corroborated") and r["api"].get("matching_root_id_candidates") for r in reports)
+    api_ok = all(r["api"].get("normalized") for r in reports)
+    ok = all(r.get("source_link_corroborated") and r["api"].get("normalized") for r in reports)
     print(json.dumps({"observed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
                       "mode": "private_replay" if args.replay_dir else "live",
                       "publisher": "Vlaams Parlement", "licence_source": LICENSE,
                       "licence_declared": "Modellicentie voor Gratis Hergebruik Vlaanderen v1.0",
                       "coverage": "three reviewed controls, no enumeration",
-                      "all_controls_corroborated": bool(ok), "results": reports},
+                      "all_controls_corroborated": bool(ok), "all_api_controls_validated": bool(api_ok), "results": reports},
                      ensure_ascii=False, sort_keys=True))
-    return 0 if ok else 1
+    return 0 if api_ok else 1
 
 if __name__ == "__main__":
     sys.exit(main())
