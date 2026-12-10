@@ -15,6 +15,7 @@ import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, bi
 import { makeDovClient } from "./dov.mjs";
 import { reviewedSearchPlace, reviewedPopulationObservation, reviewedStatisticalObservation } from "./statbel.mjs";
 import {localCivicIntent,localCivicGeography,civicEditionYear,civicTitleSupportsIntent} from "./public/local-civic-discovery-v1.mjs";
+import {publisherDescriptionEvidence,descriptionUpdateCycle} from "./public/publisher-description-evidence-v1.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
 import { reviewedPropertyObservation } from "./realestate.mjs";
 import { structuredEvidence, reviewedDistrictArea, reviewedDistrictObservation, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
@@ -1061,7 +1062,8 @@ export async function getDataset(reader,args){
     ...((x.files||[]).some(f=>!f.s)?{size_bytes:"Null where the publisher declares no file size."}:{}),
     units:"Check the publisher description, column names and any unit-of-measure column in the file; units may differ by row. Do not assume one."
   };
-  const cycle=updateCycle(x.fq),source=x.url||d.w||null;
+  const descriptionEvidence=x.de||publisherDescriptionEvidence(x.d);
+  const cycle=descriptionUpdateCycle(updateCycle(x.fq),descriptionEvidence),source=x.url||d.w||null;
   // Fields the publisher's own record leaves empty: named as gaps in the source, with the page where the publisher may say more.
   const rawPeriod=archive||card?.validation?.status==="historical_unvalidated"?null:card?.coverage?.time;
   const legacyEvent=temporalColumnRole(rawPeriod?.column)==="commissioning_event";
@@ -1087,7 +1089,7 @@ export async function getDataset(reader,args){
     ...(datasetTemporalSemantics(d.id,source)?{series_time_semantics:datasetTemporalSemantics(d.id,source)}:{}),
     ...(reviewedObservationCoverage(d.id,source)?{reviewed_observation_coverage:reviewedObservationCoverage(d.id,source)}:{}),
     licence:{label:d.l||NOT_DECLARED,family:d.lf||"unknown",...(x.lcf?{conflict:"Copies of this dataset in other catalogues state different licences: "+x.lcf.join("; ")+"."}:{}),...(x.lt?{terms_text:x.lt}:{}),...(d.ls?{suggestion:{...d.ls,note:"Publisher-wide pattern only; verify this dataset’s actual terms before reuse."}}:{}),...(x.lsrc?{source:/^publisher:/.test(x.lsrc)?"The licence "+x.lsrc.slice(10)+" states on "+(x.lshare||90)+" % of its catalogue records; this hand-reviewed record has none of its own.":"The publisher's licence, from the harvested record "+x.lsrc+" of the same dataset."}:{}),...(!d.l&&source?{check:source}:{})},
-    updated:d.u||null,...(d.ub?{updated_basis:d.ub}:{}),...(x.pd?{publisher_dates:{...x.pd,note:"Publisher-declared processing and modification dates; none establishes the date of the latest observation or a content change."}}:{}),...(x.dt?{description_note:"Indexed description may be truncated; consult the publisher source for all caveats and coverage limitations."}:{}),...cycle,
+    updated:d.u||null,...(d.ub?{updated_basis:d.ub}:{}),...(x.pd?{publisher_dates:{...x.pd,note:"Publisher-declared processing and modification dates; none establishes the date of the latest observation or a content change."}}:{}),...(x.dt?{description_note:"Indexed description may be truncated; consult the publisher source for all caveats and coverage limitations."}:{}),...cycle,...(descriptionEvidence?{publisher_description_evidence:descriptionEvidence}:{}),
     ...(gaps.length?{not_declared_by_publisher:{fields:gaps,source_page:source,note:"These are gaps in the publisher's own catalogue record, not faults in this tool. The source page may give them."}}:{}),
     ...(profile?{data_profile:profile}:{}),
     ...(eventEvidence?{event_date_bounds:eventEvidence}:{}),
@@ -1442,7 +1444,7 @@ export function researchDocument(g){
     g.languages?.length?"Declared languages: "+g.languages.join(", "):"",
     g.geography?"Geography: "+g.geography:"",
     g.access_rights?"Access conditions: "+g.access_rights.value+". "+(g.access_rights.note||""):"",
-    g.description,g.archive_selection?"Selected publisher partition (not observation completeness): "+JSON.stringify(g.archive_selection):"",g.archive_evidence?"Publisher directory listing (not observed data coverage): "+JSON.stringify(g.archive_evidence):"",g.dataset_lifecycle?"Source lifecycle: "+JSON.stringify(g.dataset_lifecycle):"",g.lineage?"Lineage: "+g.lineage:"",
+    g.description,g.publisher_description_evidence?"Publisher description evidence: "+JSON.stringify(g.publisher_description_evidence):"",g.archive_selection?"Selected publisher partition (not observation completeness): "+JSON.stringify(g.archive_selection):"",g.archive_evidence?"Publisher directory listing (not observed data coverage): "+JSON.stringify(g.archive_evidence):"",g.dataset_lifecycle?"Source lifecycle: "+JSON.stringify(g.dataset_lifecycle):"",g.lineage?"Lineage: "+g.lineage:"",
     g.data_quality_warning?"Data quality warning: "+g.data_quality_warning:"",
     g.authoritative_source?"Reviewed source guidance: "+g.authoritative_source.why+" "+(g.authoritative_source.caveat||""):"",
     g.reviewed_source_scope?"Reviewed regional source scope: "+JSON.stringify(g.reviewed_source_scope)+". Not evidence of a complete national observation.":"",
