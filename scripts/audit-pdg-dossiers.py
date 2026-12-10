@@ -149,17 +149,32 @@ def index(raw):
                      "ambiguous_display_reference_groups": sorted(ambiguous),
                      "duplicate_anchors": sum(len(v)-1 for k,v in groups.items() if k not in conflicts)}
 
+class EvidenceError(ValueError):
+    def __init__(self, reason, **evidence):
+        super().__init__(reason)
+        self.reason = reason
+        self.evidence = evidence
+
 def chronology(raw, expected):
     p = parse(raw)
     refs = [r for h in p.headings if (r := reference(h))]
-    identity_matches = len(refs) == 1 and all(
-        refs[0][key] == expected[key] for key in ("number", "session", "part", "title"))
-    if not identity_matches:
-        raise ValueError("detail heading does not uniquely match index reference and title")
+    if len(refs) != 1:
+        raise EvidenceError("detail_heading_not_unique", parsed_heading_count=len(refs),
+                            document_heading_count=sum(h.startswith("Dokument ") for h in p.headings))
+    observed = refs[0]
+    differences = [key for key in ("number", "part", "title") if observed[key] != expected[key]]
+    if observed["session"] and expected["session"] and observed["session"] != expected["session"]:
+        differences.append("session")
+    if differences:
+        raise EvidenceError("detail_identity_disagreement", differing_fields=differences,
+                            index_session=expected["session"], detail_session=observed["session"])
+    # A missing session in either representation is not a contradiction. Keep the
+    # index and detail observations separate; do not rewrite the indexed record.
+    session_evidence = {"index": expected["session"], "detail": observed["session"]}
     # Restrict extraction to the identified chronology table, never adjacent tables.
     tables = [t for t in p.tables if ["Datum", "Arbeitsablauf"] in t]
     if len(tables) != 1 or tables[0].count(["Datum", "Arbeitsablauf"]) != 1:
-        raise ValueError("missing or ambiguous chronology table")
+        raise EvidenceError("chronology_table_not_unique", table_count=len(tables))
     table = tables[0]
     events, malformed, unparsed, undated = [], 0, [], []
     for ordinal, row in enumerate(table[table.index(["Datum", "Arbeitsablauf"]) + 1:], 1):
@@ -190,9 +205,9 @@ def chronology(raw, expected):
             continue
         events.append({"row": ordinal, "date": date, "text_sha256": digest(row[1].encode("utf-8")),
                        "plenary_adoption_phrase": row[1] == "Verabschiedung im Plenum"})
-    if not events:
-        raise ValueError("missing or ambiguous dated chronology")
-    return {"native_page_id": expected["native_page_id"], "event_rows": len(events),
+    if not events and not undated:
+        raise EvidenceError("no_recognized_chronology_events")
+    return {"native_page_id": expected["native_page_id"], "event_rows": len(events), "session_evidence": session_evidence,
             "malformed_rows": malformed, "unparsed_rows": unparsed, "events": events,
             "undated_rows": undated, "all_rows_have_dates": not undated and malformed == 0,
             "all_nonempty_rows_parsed": malformed == 0,
@@ -240,6 +255,10 @@ def report(raw, live=False):
         for record in selected:
             try:
                 result["details"].append(chronology(fetch(record["source_url"]), record))
+            except EvidenceError as exc:
+                result["details"].append({"native_page_id": record["native_page_id"],
+                                          "error_type": type(exc).__name__, "reason": exc.reason,
+                                          "evidence": exc.evidence})
             except (OSError, ValueError) as exc:
                 result["details"].append({"native_page_id": record["native_page_id"],
                                           "error_type": type(exc).__name__})
