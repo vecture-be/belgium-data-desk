@@ -1,0 +1,196 @@
+"""Bounded research audit of PFWB commission metadata; no raw export or promotion."""
+import hashlib
+import json
+import re
+import sys
+from datetime import datetime, timezone
+from urllib.error import URLError
+from urllib.parse import urlencode
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+ORIGIN = "https://back.pfwb.be/opendata/commission/"
+DOCS = "https://www.pfwb.be/opendata"
+TERMS = "https://www.pfwb.be/mentions-legales"
+MAX_BYTES = 512 * 1024
+MAX_PAGES = 12
+
+
+class EvidenceError(ValueError):
+    pass
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise EvidenceError("unexpected redirect")
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
+                                     separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+
+def unique_object(pairs):
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise EvidenceError("duplicate JSON key")
+        out[key] = value
+    return out
+
+
+def decode(raw):
+    if not isinstance(raw, bytes) or len(raw) > MAX_BYTES:
+        raise EvidenceError("response exceeds byte budget or invalid type")
+    try:
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
+                          parse_constant=lambda _: (_ for _ in ()).throw(EvidenceError("nonfinite JSON")))
+    except (UnicodeError, json.JSONDecodeError, RecursionError):
+        raise EvidenceError("invalid UTF-8/JSON") from None
+
+
+def native_id(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,24}", value) or int(value) == 0:
+        raise EvidenceError("invalid publisher identifier")
+    return value
+
+
+def label(value):
+    if not isinstance(value, str) or not value.strip() or len(value) > 4000:
+        raise EvidenceError("invalid publisher label")
+    return value
+
+
+def normalize(row, active=None):
+    if not isinstance(row, dict):
+        raise EvidenceError("commission row is not an object")
+    identifier = native_id(row.get("id"))
+    state = row.get("is_active")
+    if state not in ("Oui", "Non"):
+        raise EvidenceError("unrecognized active-state label")
+    if active is not None and (state == "Oui") != active:
+        raise EvidenceError("publisher active filter disagrees with row")
+    types = row.get("type")
+    if not isinstance(types, list) or not types or len(types) > 20:
+        raise EvidenceError("invalid commission type collection")
+    by_id = {}
+    for item in types:
+        if not isinstance(item, dict):
+            raise EvidenceError("invalid commission type")
+        key = native_id(item.get("id"))
+        if key in by_id:
+            raise EvidenceError("duplicate commission type identity")
+        by_id[key] = label(item.get("name"))
+    # Project only reviewed fields. No membership, contact, or nested detail fields.
+    return {"id": "pfwb:commission:" + identifier, "native_id": identifier,
+            "name": label(row.get("name")), "source_active": state,
+            "types": [{"id": key, "name": by_id[key]} for key in sorted(by_id)],
+            "source": ORIGIN + identifier + "?_format=json",
+            "institution": "PFWB", "language": "fr"}
+
+
+def parse_page(raw, active=None):
+    rows = decode(raw)
+    if not isinstance(rows, list) or len(rows) > 1000:
+        raise EvidenceError("unexpected list envelope or row budget")
+    records = {}
+    for row in rows:
+        record = normalize(row, active)
+        key = record["id"]
+        if key in records:
+            raise EvidenceError("duplicate commission identity within page")
+        records[key] = record
+    return records
+
+
+def fetch(params):
+    # No caller-supplied host/path; never follow redirects.
+    url = ORIGIN + "list?" + urlencode({"_format": "json", **params})
+    req = Request(url, headers={"Accept": "application/json",
+                               "User-Agent": "BelgiumDataDesk-source-audit/1"})
+    with build_opener(NoRedirect()).open(req, timeout=15) as response:
+        if response.status != 200 or response.headers.get_content_type() != "application/json":
+            raise EvidenceError("unexpected HTTP status or content type")
+        raw = response.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise EvidenceError("response exceeds byte budget")
+    return raw
+
+
+def walk(get, active, size, max_pages=MAX_PAGES):
+    if type(size) is not int or not 1 <= size <= 50 or type(max_pages) is not int or not 1 <= max_pages <= MAX_PAGES:
+        raise EvidenceError("invalid page budget")
+    if type(active) is not bool:
+        raise EvidenceError("invalid filter")
+    records = {}
+    pages = []
+    offset = 0
+    for _ in range(max_pages):
+        raw = get({"isActive": int(active), "limit": size, "offset": offset})
+        page = parse_page(raw, active)
+        pages.append({"offset": offset, "rows": len(page), "sha256": hashlib.sha256(raw).hexdigest()})
+        if len(page) > size:
+            raise EvidenceError("publisher exceeded requested page limit")
+        if records.keys() & page.keys():
+            raise EvidenceError("duplicate commission across pages; offset or edition unstable")
+        if not page:
+            return records, pages, True
+        records.update(page)
+        # Even a short page is not treated as an end marker.
+        offset += len(page)
+    return records, pages, False
+
+
+def audit(get=fetch):
+    start = datetime.now(timezone.utc).isoformat()
+    raw_before = get({"isActive": 1})
+    baseline = parse_page(raw_before, True)
+    if not baseline:
+        raise EvidenceError("active baseline is unexpectedly empty")
+    first, pages1, ended1 = walk(get, True, 4)
+    second, pages2, ended2 = walk(get, True, 5)
+    inactive, inactive_pages, inactive_ended = walk(get, False, 5, max_pages=2)
+    raw_after = get({"isActive": 1})
+    after = parse_page(raw_after, True)
+    if not ended1 or not ended2:
+        raise EvidenceError("active pagination budget exhausted before empty page")
+    if not baseline == first == second == after:
+        raise EvidenceError("active unpaged and paged representations disagree")
+    if first.keys() & inactive.keys():
+        raise EvidenceError("active and inactive sample identities overlap")
+    if not inactive:
+        raise EvidenceError("inactive filter sample unexpectedly empty")
+    # A title is not an identity; multiple committees may have the same title.
+    names = {}
+    type_counts = {}
+    for record in first.values():
+        names[record["name"]] = names.get(record["name"], 0) + 1
+        for item in record["types"]:
+            type_counts[item["id"]] = type_counts.get(item["id"], 0) + 1
+    return {
+        "source": ORIGIN + "list?_format=json",
+        "documentation": DOCS, "terms": TERMS,
+        "reuse_clearance": "not_established",
+        "observed_from": start, "observed_until": datetime.now(timezone.utc).isoformat(),
+        "active_count_observed": len(first),
+        "active_page_replays_agree": True,
+        "active_normalized_sha256": digest(first),
+        "unpaged_before_sha256": hashlib.sha256(raw_before).hexdigest(),
+        "unpaged_after_sha256": hashlib.sha256(raw_after).hexdigest(),
+        "active_pages_size_4": pages1, "active_pages_size_5": pages2,
+        "inactive_sample_count": len(inactive),
+        "inactive_pages": inactive_pages, "inactive_sample_reached_empty_page": inactive_ended,
+        "active_type_counts": type_counts,
+        "duplicate_active_title_groups": sum(count > 1 for count in names.values()),
+        "coverage": "observed API representations only; no historical completeness or mandate dates",
+        "promotion": "not_authorized",
+    }
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(audit(), ensure_ascii=False, indent=2))
+    except (EvidenceError, URLError, OSError) as exc:
+        # Never echo upstream payload, arbitrary URLs or personal details.
+        print("PFWB audit failed: " + (str(exc) if isinstance(exc, EvidenceError) else type(exc).__name__),
+              file=sys.stderr)
+        sys.exit(1)
