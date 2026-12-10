@@ -69,6 +69,8 @@ class TestPDG(unittest.TestCase):
           <tr><td>16.11.2026</td><td>First</td></tr>
           <tr><td>16.11.2026</td><td>Second</td></tr></table>"""
         self.assertEqual(pdg.parse_detail(html, record), [("2026-11-16", "First"), ("2026-11-16", "Second")])
+        undated = html.replace("</table>", "<tr><td>-</td><td>Verabschiedung im Plenum</td></tr></table>")
+        self.assertEqual(pdg.parse_detail(undated, record)[-1], (None, "Verabschiedung im Plenum"))
         for bad in [html.replace("178", "179"), html.replace("16.11.2026", "31.11.2026"),
                     html.replace("Arbeitsablauf", "Unknown"),
                     html.replace("Second", ""), html.replace("</table>", ""),

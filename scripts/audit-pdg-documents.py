@@ -183,9 +183,14 @@ def parse_detail(html, record):
             continue
         if not in_workflow:
             continue
-        if len(value) != 2 or not re.fullmatch(r"\d{2}\.\d{2}\.\d{4}", value[0]):
+        if len(value) != 2:
             raise ValueError("unexpected workflow row")
-        date = dt.datetime.strptime(value[0], "%d.%m.%Y").date().isoformat()
+        if value[0] == "-":
+            date = None  # publisher undated placeholder; not an event outcome
+        elif re.fullmatch(r"\d{2}\.\d{2}\.\d{4}", value[0]):
+            date = dt.datetime.strptime(value[0], "%d.%m.%Y").date().isoformat()
+        else:
+            raise ValueError("unexpected workflow row date")
         if not value[1]:
             raise ValueError("empty workflow description")
         rows.append((date, value[1]))
@@ -255,13 +260,13 @@ def audit():
                 observed.append(dict(evidence, error=str(exc)))
                 continue
             observed.append(dict(evidence, workflow_count=len(rows),
-                                 dates=sorted({row[0] for row in rows}),
+                                 dates=sorted({row[0] for row in rows if row[0] is not None}),
+                                 undated_workflow_count=sum(row[0] is None for row in rows),
                                  workflow_sha256=digest(json.dumps(rows, ensure_ascii=False).encode())))
         details.append(dict(id=record["id"], reference=record["reference"],
                             views=observed, workflow_views_agree=(
-                                len(observed) > 1 and all("workflow_sha256" in x for x in observed)
-                                and len({x["workflow_sha256"] for x in observed}) == 1
-                            ) if len(observed) > 1 else None))
+                                len({x["workflow_sha256"] for x in observed}) == 1
+                            ) if len(observed) > 1 and all("workflow_sha256" in x for x in observed) else None))
     report = dict(pages=pages, listing_occurrences=len(all_rows) + len(rejected), accepted=len(accepted),
                   rejected_references=rejected, quarantined_valid_occurrences=len(all_rows)-len(eligible),
                   identity_coverage='partial' if rejected or conflicts else 'all recognized listing links',
