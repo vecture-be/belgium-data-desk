@@ -8,7 +8,8 @@ import json
 from pathlib import Path
 import re
 from urllib.parse import urljoin, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.error import HTTPError
 
 URL = "https://www.senate.be/www/?KAMER=S&LANG=nl&LEG=8&MIval=Dossiers%2FDocsVanAlleDosMetOpschrift"
 MAX_BYTES = 8 * 1024 * 1024
@@ -103,6 +104,8 @@ def parse_register(html):
         ref, nl, fr, raw = (x[0] for x in row)
         if ref in seen:
             conflicting.add(ref)
+            if records.pop(ref, None) is not None:
+                rejected["duplicate_dossier"] += 1  # quarantine the earlier accepted row too
             rejected["duplicate_dossier"] += 1
             continue
         seen.add(ref)
@@ -160,20 +163,44 @@ def summarize(records):
             kinds.add(scope)
             by_doc[(scope, d["reference"])].append((ref, d["listed_date"]))
         mixed += {"senate_term_8", "chamber_term_56"} <= kinds
-    return {"dossiers": len(records), "document_occurrences_by_scope": dict(scopes),
+    return {"dossiers": len(records), "dossiers_with_source_links": sum(bool(r["source_links"]) for r in records.values()),
+            "documents_with_source_links": sum(bool(d["source_links"]) for r in records.values() for d in r["documents"]),
+            "document_occurrences_by_scope": dict(scopes),
             "listing_states": dict(states), "mixed_chamber_dossiers": mixed,
             "references_in_multiple_dossiers": sum(len({r for r, _ in v}) > 1 for v in by_doc.values()),
             "references_with_conflicting_dates": sum(len({d for _, d in v}) > 1 for v in by_doc.values())}
 
 def verify_controls(records):
     # References independently observed in the publisher's indexed bilingual table.
-    expected = {"8-50": {"8-50/1"}, "8-167": {"56-1065/1", "8-167/1"}, "8-161": {"8-161/2", "8-161/4"}}
-    return {ref: docs <= {d["reference"] for d in records.get(ref, {}).get("documents", [])}
+    expected = {"8-50": {("8-50/1", "2024-11-19")},
+                "8-167": {("56-1065/1", "2025-09-30"), ("8-167/1", "2025-11-21")},
+                "8-161": {("8-161/2", "2026-07-06"), ("8-161/4", "2026-07-06")}}
+    return {ref: docs <= {(d["reference"], d["listed_date"]) for d in records.get(ref, {}).get("documents", [])}
             for ref, docs in expected.items()}
+
+def resolve_document(records, reference, scope):
+    """Exact publisher-listed occurrences; never select a dossier by title."""
+    if scope not in {"senate_term_8", "chamber_term_56", "unresolved"}:
+        raise ValueError("explicit reference scope required")
+    if not re.fullmatch(r"[1-9][0-9]{0,2}-[0-9]{1,6}/[0-9]{1,6}", reference):
+        raise ValueError("exact document reference required")
+    matches = [{"dossier_reference": ref, "document_reference": reference,
+                "listed_date": d["listed_date"]}
+               for ref, r in sorted(records.items()) for d in r["documents"]
+               if d["reference"] == reference and d["reference_scope"] == scope]
+    return {"status": "not_observed" if not matches else "unique_observed" if len(matches) == 1 else "multiple_observed",
+            "matches": matches, "coverage": "observed register only"}
+
+class SameOriginRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        p = urlsplit(newurl)
+        if p.scheme != "https" or p.netloc not in {"www.senate.be", "senate.be", "www.senaat.be", "senaat.be"}:
+            raise ValueError("unexpected redirect origin")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 def read_source():
     # Fixed endpoint; never fetch URLs found in source markup.
-    with urlopen(Request(URL, headers={"User-Agent": "BelgiumDataDesk research audit/1.0", "Accept": "text/html"}), timeout=30) as r:
+    with build_opener(SameOriginRedirect()).open(Request(URL, headers={"User-Agent": "BelgiumDataDesk research audit/1.0", "Accept": "text/html"}), timeout=30) as r:
         p = urlsplit(r.geturl())
         if p.scheme != "https" or p.netloc not in {"www.senate.be", "senate.be", "www.senaat.be", "senaat.be"}:
             raise ValueError("unexpected final source origin")
@@ -192,15 +219,22 @@ def main():
             raw = f.read(MAX_BYTES + 1)
         encoding, final = a.encoding, None
     else:
-        raw, encoding, final = read_source()
+        try:
+            raw, encoding, final = read_source()
+        except HTTPError as e:
+            print(json.dumps({"source": URL, "mode": "live", "status": "source_unavailable", "http_status": e.code, "reuse_clearance": "not established"}))
+            raise SystemExit("publisher request denied or failed; no retry or promotion") from None
     if len(raw) > MAX_BYTES:
         raise ValueError("source exceeds bounded input")
     records, rejected, rows = parse_register(raw.decode(encoding, errors="strict"))
+    if rows != len(records) + sum(rejected.values()):
+        raise ValueError("row accounting mismatch")
     controls = verify_controls(records)
     result = {"source": URL, "final_url": final, "observed_at": datetime.now(timezone.utc).isoformat(),
               "mode": "local_replay" if a.file else "live", "bytes": len(raw), "sha256": sha256(raw).hexdigest(),
               "encoding": encoding, "table_rows": rows, "rejected": rejected, **summarize(records),
-              "reviewed_reference_controls": controls, "normalized_sha256": sha256(json.dumps(records, sort_keys=True, ensure_ascii=False).encode()).hexdigest(),
+              "reviewed_reference_controls": controls,
+              "mixed_reference_control": resolve_document(records, "56-1065/1", "chamber_term_56"), "normalized_sha256": sha256(json.dumps(records, sort_keys=True, ensure_ascii=False).encode()).hexdigest(),
               "coverage": "one observed register representation; historical completeness unverified",
               "reuse_clearance": "not established", "legal_force": "not assessed"}
     print(json.dumps(result, indent=2, ensure_ascii=False))

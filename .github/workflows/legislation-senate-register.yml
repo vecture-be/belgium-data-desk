@@ -3,6 +3,11 @@ on:
   push:
     branches: [legislation/senate-dossier-register]
   workflow_dispatch:
+    inputs:
+      live:
+        description: "Run live source audit only after access and reuse review"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -12,4 +17,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/test-senate-register.py
-      - run: python3 scripts/audit-senate-register.py
+      - if: github.event_name == 'workflow_dispatch' && inputs.live
+        run: python3 scripts/audit-senate-register.py

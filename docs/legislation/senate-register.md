@@ -31,3 +31,23 @@ modifying the parser. The workflow fails when controls fail or any row is reject
 Next: validate actual anchor formats and coverage against a second official
 listing, clarify rights and source freshness, then wire a reviewed edition into
 the integration coordinator's snapshot architecture. No shared files changed.
+
+## First observed verification and access gate
+
+Exact commit b27ac032388cd59c6330e3639d64e65eaf732e7e: GitHub Actions run
+https://github.com/vecture-be/belgium-data-desk/actions/runs/48653586360, job
+149535254664, checked out that commit and ran all six offline tests successfully.
+The actual fixed-source request returned HTTP 403. No HTML was retrieved; no
+actual schema, anchor, count, or normalized replay is established. Do not retry
+or circumvent the denial; obtain publisher-approved access or a rights-cleared
+local sample. Live execution is now opt-in only, not repeated on branch pushes.
+Production search for "Senaat parlementaire dossiers" returned partial Walloon
+results, not Senate coverage.
+
+Second increment: date-sensitive reviewed controls, exact scope-qualified document
+occurrence lookup without title matching, explicit row accounting including both
+rows in a duplicate collision, link coverage diagnostics, restricted redirects,
+and explicit denied-source audit output. Two additional focused tests; verify
+new exact-head offline CI and standard PR CI. No public import or snapshot
+promotion. Integration should retain this as a research adapter only until
+publisher access and real HTML replay are established.
