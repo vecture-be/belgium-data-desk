@@ -26,13 +26,15 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
 
-def fetch(url, accept):
+def fetch(url, accept, *, max_bytes=MAX_BYTES):
     opener = urllib.request.build_opener(NoRedirect())
     req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "BelgiumDataDesk research audit"})
     with opener.open(req, timeout=20) as res:
-        raw = res.read(MAX_BYTES + 1)
-        if res.status != 200 or len(raw) > MAX_BYTES:
-            raise ValueError("invalid response status or size")
+        raw = res.read(max_bytes + 1)
+        if res.status != 200:
+            raise ValueError("invalid response status")
+        if len(raw) > max_bytes:
+            raise ValueError("response exceeds size limit")
         media = res.headers.get_content_type()
         if media != accept and not (accept == "application/json" and media.endswith("+json")):
             raise ValueError("unexpected content type")
@@ -199,10 +201,10 @@ def audit_pair(identity, page_raw, api_raw):
         "promotion_allowed": False,
     }
 
-def bounded_file(path):
+def bounded_file(path, *, max_bytes=MAX_BYTES):
     with path.open("rb") as f:
-        raw = f.read(MAX_BYTES + 1)
-    if len(raw) > MAX_BYTES:
+        raw = f.read(max_bytes + 1)
+    if len(raw) > max_bytes:
         raise ValueError("replay exceeds size limit")
     return raw
 
@@ -213,6 +215,12 @@ LIFECYCLE_CONTROLS = {
 }
 MEETING_CONTROLS = {2061362: 2054504, 2020891: 2033648}
 MEETING_API = "https://ws.vlpar.be/e/opendata/verg/"
+MEETING_MAX_BYTES = 8 * 1024 * 1024
+# Reviewed Gazette text, 2026-12-10; scoped immutable observation, not an as-of legal-status assertion.
+GAZETTE_CONTROLS = {
+    2061362: {"numac": "2026005703", "published": "2026-07-29", "sanctioned": "2026-07-17", "adopted": "2026-07-15", "number": "943", "commencement": {"article": 4, "stated_date": "2026-08-01", "earlier_dates_per_provision_possible": False}},
+    2020891: {"numac": "2026004430", "published": "2026-06-17", "sanctioned": "2026-06-05", "adopted": "2026-06-03", "number": "797", "commencement": {"article": 6, "stated_date": "2027-12-31", "earlier_dates_per_provision_possible": True}},
+}
 LIFECYCLE_LABELS = {
     "aangenomen in plenaire vergadering": "adopted",
     "bekrachtigd en afgekondigd": "sanctioned",
@@ -264,6 +272,23 @@ def assess_lifecycle(procedure, gazette):
                 else "unresolved_or_conflicting"),
             "legal_force": "not_established"}
 
+def reconcile_reviewed_gazette(lifecycle, control):
+    entries = lifecycle["gazette_entries"]
+    if len(entries) != 1:
+        return {"state": "unresolved", "commencement": None}
+    entry = entries[0]
+    agreement = {"numac": entry["reference"] == control["numac"],
+                 "publication_day": entry["publication_day"] == control["published"],
+                 **{stage: lifecycle["dates"][stage] == control[stage]
+                    for stage in ("adopted", "sanctioned", "published")}}
+    matched = all(agreement.values()) and lifecycle["publication_metadata_state"] == "corroborated_in_parliament_feed"
+    return {"state": "matches_independently_reviewed_gazette" if matched else "conflicting_or_incomplete",
+            "field_agreement": agreement,
+            "source_url": "https://www.ejustice.just.fgov.be/cgi/api2.pl?lg=nl&numac=" + control["numac"] + "&pd=" + control["published"],
+            "reviewed_on": "2026-12-10",
+            "commencement": dict(control["commencement"]) if matched else None,
+            "legal_force": "not_established"}
+
 def inspect_lifecycle(raw, identity):
     data = decode_object(raw)
     control = LIFECYCLE_CONTROLS[identity]
@@ -288,6 +313,7 @@ def inspect_lifecycle(raw, identity):
     result["html_control_agreement"]["gazette_number"] = any(
         entry["number"] == control["gazette_number"] for entry in result["lifecycle"]["gazette_entries"])
     result["root_vote_evidence"] = "not_observed" if not data["stemming"] else "unmapped"
+    result["reviewed_gazette"] = reconcile_reviewed_gazette(result["lifecycle"], GAZETTE_CONTROLS[identity])
     # Identify the grain of explicit meeting/agenda objects without exposing personal data.
     result["procedure_link_shape"] = [
         {"position": i, "fields": {k: {"type": type(v).__name__, "keys": sorted(v) if isinstance(v, dict) else []}
@@ -341,18 +367,18 @@ def audit_lifecycle(replay_dir):
                 result["meeting_probe"] = {"error_type": "meeting_not_linked"}
             else:
                 try:
-                    meeting_raw = bounded_file(replay_dir / f"meeting-{meeting}.json") if replay_dir else fetch(MEETING_API + str(meeting), "application/json")
+                    meeting_raw = bounded_file(replay_dir / f"meeting-{meeting}.json", max_bytes=MEETING_MAX_BYTES) if replay_dir else fetch(MEETING_API + str(meeting), "application/json", max_bytes=MEETING_MAX_BYTES)
                     result["meeting_probe"] = inspect_meeting(meeting_raw, meeting, identity)
                 except urllib.error.HTTPError as exc:
                     result["meeting_probe"] = {"error_type": "HTTPError", "status": exc.code}
                 except (OSError, ValueError, RecursionError) as exc:
-                    result["meeting_probe"] = {"error_type": type(exc).__name__}
+                    result["meeting_probe"] = {"error_type": type(exc).__name__, "reason": str(exc) if type(exc) is ValueError and str(exc) in ("response exceeds size limit", "invalid response status", "unexpected content type", "meeting identity mismatch", "meeting structure exceeds audit limit", "replay exceeds size limit") else "unclassified"}
             results.append(result)
         except urllib.error.HTTPError as exc:
             results.append({"native_id": identity, "error_type": "HTTPError", "status": exc.code})
         except (OSError, ValueError, RecursionError) as exc:
             results.append({"native_id": identity, "error_type": type(exc).__name__})
-    ok = all("sha256" in r and all(r["html_control_agreement"].values()) and r["lifecycle"]["publication_metadata_state"] == "corroborated_in_parliament_feed" for r in results)
+    ok = all("sha256" in r and all(r["html_control_agreement"].values()) and r["lifecycle"]["publication_metadata_state"] == "corroborated_in_parliament_feed" and r["reviewed_gazette"]["state"] == "matches_independently_reviewed_gazette" for r in results)
     print(json.dumps({"observed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
                       "mode": "private_replay" if replay_dir else "live",
                       "lifecycle_controls_retrieved": ok, "promotion_allowed": False,
