@@ -1,0 +1,21 @@
+name: Legislative PDG evidence
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-pdg-dossiers.py'
+      - 'scripts/test-pdg-dossiers.py'
+      - '.github/workflows/legislation-pdg-dossiers.yml'
+  push:
+    branches:
+      - legislation/pdg-dossier-evidence
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-pdg-dossiers.py
+      - run: python3 scripts/audit-pdg-dossiers.py
