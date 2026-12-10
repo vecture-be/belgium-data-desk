@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { buildFederatedLegislativeSearch } from "../lib/legislative-federated-search.mjs";
+import { normalizeWalloonPublications } from "../lib/walloon-publications.mjs";
+import { rows } from "../research/legislation/walloon-publications-sample.mjs";
+import { dossier as editorial } from "../research/legislation/company-car-proposal.mjs";
+
+const walloon=normalizeWalloonPublications(rows,{observedOn:"2026-12-10"});
+const observed=raw=>({state:"present",raw});
+const sample={
+  id:"be:chamber:dossier:56:1580",jurisdiction:"be-federal",nativeReference:"56K1580",sourceDossierId:"036382",
+  titles:{nl:"Synthetische aftrekbaarheid bedrijfsvoertuigen",fr:"Déductibilité véhicules société"},
+  mainDocument:{number:"56K1580001",typeLabels:{nl:"WETSVOORSTEL",fr:"PROPOSITION DE LOI"}},
+  fieldEvidence:{dossierReference:observed("56K1580"),nativeDossierId:observed("036382"),
+    mainDocumentNumber:observed("56K1580001"),mainDocumentSequence:observed("1"),mainDocumentLegislature:observed("56")}
+};
+const ask=(engine,query,queryLanguage="nl",extra={})=>engine.search({query,queryLanguage,...extra});
+const get=(result,source)=>result.groups.find(g=>g.source===source);
+const engine=buildFederatedLegislativeSearch({chamber:[sample],walloon,editorial:[editorial]});
+const reference=ask(engine,"be:chamber:document:56:1580:001","de");
+assert.equal(reference.groups.length,1);
+assert.equal(reference.groups[0].match,"exact_document");
+assert.equal(reference.groups[0].results[0].record.id,sample.id);
+assert.equal(ask(engine,"DOC 56 1580/002","en").returnedCount,0);
+assert.equal(ask(engine,"be:codex:article:1327027","nl").identityScope,"unsupported");
+assert.equal(ask(engine,"be:chamber:dossier:56:1580","nl",{source:"walloon"}).groups.length,0);
+
+const nl=ask(engine,"aftrekbaarheid bedrijfsvoertuigen");
+assert.equal(get(nl,"chamber").results[0].matchEvidence.mode,"metadata");
+assert.deepEqual(get(nl,"chamber").results[0].matchEvidence.languages,["nl"]);
+assert.equal(ask(engine,"aftrekbaarheid véhicules").returnedCount,0);
+const english=ask(engine,"company car tax deductibility","en");
+const e=get(english,"chamber").results[0];
+assert.equal(e.matchEvidence.mode,"reviewed_editorial_label");
+assert.equal(e.matchEvidence.documentId,editorial.document.id);
+assert.equal(e.record.labels.en,undefined);
+assert.equal(ask(engine,"company car tax deductibility nonsense","en").returnedCount,0);
+assert.throws(()=>buildFederatedLegislativeSearch({chamber:[sample],editorial:[{...editorial,document:{...editorial.document,id:"be:chamber:document:56:1580:002"}}]}),/Uncorroborated/);
+
+for(const [query,language] of [["algemene uitgavenbegroting","nl"],["general expenditure budget","en"],["budget général des dépenses","fr"]]){
+  const g=get(ask(engine,query,language),"walloon");
+  assert.equal(g.results[0].record.nativeId,"53663");
+  assert.equal(g.coverage.sourceCoverage,"not_established");
+  assert.equal(g.results[0].record.legalForce,"not_established");
+  assert.equal(g.results[0].matchEvidence.mode,language==="fr"?"literal_only":"reviewed_phrase_mapping");
+}
+const w=ask(engine,"ODJC 69 (2026-2027)","de");
+assert.equal(get(w,"walloon").match,"exact_reference");
+assert.equal(get(w,"walloon").referenceTotalBeforeFilters,1);
+assert.equal(get(ask(engine,"tierwohl","de"),"walloon").status,"language_not_supported");
+assert.equal(get(ask(engine,"tierwohl","de"),"chamber").status,"language_not_supported");
+assert.equal(get(ask(buildFederatedLegislativeSearch({walloon}),"budget","fr"),"chamber").status,"unavailable");
+assert.equal(get(ask(buildFederatedLegislativeSearch({chamber:[]}),"budget","fr"),"chamber").status,"searched");
+assert.equal(get(ask(buildFederatedLegislativeSearch({chamber:[sample]}),"company car","en"),"chamber").status,"language_not_supported");
+assert.equal(ask(engine,"budget","fr").exhaustive,false);
+assert.throws(()=>ask(engine,"budget","xx"));
+assert.throws(()=>buildFederatedLegislativeSearch({walloon:{...walloon,records:[]}}));
+const many=Array.from({length:53},(_,i)=>{
+  const num=String(i+1).padStart(4,"0"), ref="56K"+num, native=String(i+1);
+  return {...sample,id:"be:chamber:dossier:56:"+num,nativeReference:ref,sourceDossierId:native,
+    mainDocument:{number:ref+"001",typeLabels:sample.mainDocument.typeLabels},
+    fieldEvidence:{...sample.fieldEvidence,dossierReference:observed(ref),nativeDossierId:observed(native),
+      mainDocumentNumber:observed(ref+"001")}};
+});
+const capped=get(ask(buildFederatedLegislativeSearch({chamber:many}),"bedrijfsvoertuigen","nl",{limitPerSource:2}),"chamber");
+assert.deepEqual([capped.total,capped.lowerBound,capped.truncated,capped.results.length],[null,50,true,2]);
+const mutable=ask(engine,"be:chamber:dossier:56:1580");
+mutable.groups[0].results[0].record.labels.nl="altered";
+assert.notEqual(ask(engine,"be:chamber:dossier:56:1580").groups[0].results[0].record.labels.nl,"altered");
+console.log("Federated retrieval: identity, language, editorial provenance, scope, coverage, caps and isolation passed");
+
+if(process.argv.includes("--live-chamber")){
+  const report=JSON.parse(readFileSync(0,"utf8"));
+  assert.equal(report.status,"observed","live Chamber source unavailable");
+  const live=buildFederatedLegislativeSearch({chamber:[report.dossier],walloon,editorial:[editorial]});
+  const cases=[
+    ["DOC 56 1580/001","en","chamber","exact_document",sample.id],
+    ["aftrekbaarheid bedrijfsvoertuigen","nl","chamber","metadata",sample.id],
+    ["déductibilité véhicules société","fr","chamber","metadata",sample.id],
+    ["company car tax deductibility","en","chamber","editorial_metadata",sample.id],
+    ["general expenditure budget","en","walloon","metadata","be:walloon-parliament:publication:53663"],
+    ["algemene uitgavenbegroting","nl","walloon","metadata","be:walloon-parliament:publication:53663"]
+  ];
+  const results=cases.map(([query,lang,source,mode,id])=>{
+    const g=get(ask(live,query,lang),source);
+    assert.equal(g.match,mode);
+    assert.ok(g.results.some(hit=>hit.record.id===id));
+    return {query,lang,source,mode,id};
+  });
+  assert.equal(ask(live,"DOC 56 1580/002","en").returnedCount,0);
+  assert.equal(ask(live,"aftrekbaarheid véhicules","nl").returnedCount,0);
+  console.log(JSON.stringify({status:"observed",chamberSha256:report.sha256,walloonScope:"reviewed source sample",results,negativeControls:2}));
+}
