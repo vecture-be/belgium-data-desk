@@ -17,6 +17,11 @@ export function isExtractionDateColumn(name){
   const n=label(name);
   return /^(?:datum vandaag|dat vandaag|vandaag|date du jour|heute|today|timestamp extract|extract timestamp|extraction date|date extraction|date d extraction|extractiedatum|datum extractie|export date|exportdatum|data extraction date)$/.test(n);
 }
+// A record refresh describes inventory maintenance, not the date of the
+// underlying observation. Match explicit labels only.
+export function isRefreshDateColumn(name){
+ return /^(?:date refreshed|refreshed date|last refreshed|refresh date|date refresh|date de rafraichissement|datum vernieuwd|vernieuwingsdatum|last refresh date)$/.test(label(name));
+}
 // Calendar date only, not a local-time or timezone assertion.
 export function calendarDay(value){
   const s=String(value??"").trim();
@@ -29,6 +34,7 @@ export function calendarDay(value){
 }
 export function semanticColumn(column,textType="string"){
   const kind=identifierKind(column.name)||({nis_code:"geography_code",postcode:"postal_code",enterprise_number:"enterprise_identifier_candidate"}[column.key?.kind])||(column.role==="identifier"?"identifier":null);
+  if(!kind&&isRefreshDateColumn(column.name))return {...column,semantic_role:"record_refresh_timestamp",semantic_basis:"column_label"};
   if(!kind)return isExtractionDateColumn(column.name)?{...column,semantic_role:"extraction_timestamp",semantic_basis:"column_label"}:column;
   const out={...column,role:"identifier",semantic_kind:kind,semantic_basis:identifierKind(column.name)?"column_label":"recorded_key_evidence",type:textType};
   if(column.type!==textType)out.lexical_type=column.lexical_type||column.type;
