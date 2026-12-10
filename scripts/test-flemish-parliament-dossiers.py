@@ -57,5 +57,16 @@ class AuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.normalize_initiative(data, self.identity)
 
+    def test_related_detail_reconciliation(self):
+        parent = {"related_initiatives": [{"native_id": 123, "self_reference": False,
+                   "number": "1039", "session": "2026-2027", "sequence": "2"}]}
+        raw = b'{"id":123,"nummer":"1039","zittingsjaar":"2026-2027","volgnr":"2"}'
+        self.assertTrue(audit.corroborate_related(parent, raw, 123)["detail_identity_corroborated"])
+        self.assertFalse(audit.corroborate_related(parent, raw.replace(b'"2"', b'"1"'), 123)["detail_identity_corroborated"])
+        with self.assertRaises(ValueError):
+            audit.corroborate_related(parent, raw.replace(b'123', b'124'), 123)
+        with self.assertRaises(ValueError):
+            audit.corroborate_related(parent, raw, 124)
+
 if __name__ == "__main__":
     unittest.main()
