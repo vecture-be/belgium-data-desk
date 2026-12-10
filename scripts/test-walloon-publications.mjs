@@ -23,6 +23,7 @@ assert.deepEqual(typed.records.map(r=>r.kind),["draft_or_proposal","adopted_text
 assert.ok(typed.records.every(r=>r.legalForce==="not_established"));
 const malformed=normalizeWalloonPublications([{...a,pub_datum:"2026-02-30"},a],evidence);
 assert.equal(malformed.rejected.length,1);
+assert.deepEqual(malformed.rejected[0].invalidFields,["pub_datum"]);
 assert.equal(malformed.records.length,0);
 assert.equal(malformed.conflicts[0].reason,"invalid_row_for_same_publication");
 const unrelatedInvalid=normalizeWalloonPublications([{...a,pub_id:"999999",pub_datum:"2026-02-30"},a],evidence);
@@ -42,6 +43,7 @@ const bytes=Buffer.from(csv);
 const audited=auditExport(bytes,{...evidence,countBefore:rows.length,countAfter:rows.length});
 assert.equal(audited.integrity,"count_corroborated");
 assert.equal(audited.reviewRequired,true);
+assert.equal(auditExport(bytes,{...evidence,inputScope:"publisher_export"}).coverage.inputScope,"publisher_export");
 assert.equal(audited.rawSha256,createHash("sha256").update(bytes).digest("hex"));
 assert.equal(auditExport(bytes,{...evidence,countBefore:rows.length,countAfter:rows.length+1}).integrity,"coverage_unverified");
 assert.equal(auditExport(bytes,evidence).coverage.countCorroboration,"unverified_or_changed");

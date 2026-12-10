@@ -12,18 +12,19 @@ const sorted=counts=>Object.fromEntries([...counts].sort(([a],[b])=>a<b?-1:a>b?1
 
 // Transport integrity and row-count corroboration are not historical coverage.
 // Counts must come from the same unfiltered collection, before and after export.
-export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null}={}) {
+export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export"}={}) {
   if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>maxBytes)throw new RangeError("Export exceeds byte budget or is empty");
   for(const count of [countBefore,countAfter])if(count!==null&&(!Number.isSafeInteger(count)||count<0))throw new TypeError("Invalid source count");
   const csv=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
-  const normalized=parseWalloonPublicationExport(csv,{observedOn,publisherProcessingDate});
-  const {coverage,records,conflicts}=normalized;
+  const normalized=parseWalloonPublicationExport(csv,{observedOn,publisherProcessingDate,inputScope});
+  const {coverage,records,conflicts,rejected}=normalized;
   const countsMatch=countBefore!==null&&countBefore===countAfter&&countBefore===coverage.inputRows;
-  const kinds=new Map(), conflictFields=new Map(), sourceTypes=new Map();
+  const kinds=new Map(), conflictFields=new Map(), sourceTypes=new Map(), unclassifiedLabels=new Map(), rejectedFields=new Map();
   let futureDates=0,mediaVariants=0,unresolvedMedia=0,missingDocumentUrls=0;
   let earliest=null,latest=null;
   for(const r of records){
     increment(kinds,r.kind);increment(sourceTypes,r.sourceType);
+    if(r.kind==="unclassified_publication")increment(unclassifiedLabels,JSON.stringify([r.sourceType,r.sourceTypeLabel]));
     if(r.sourceDate<earliest||earliest===null)earliest=r.sourceDate;
     if(r.sourceDate>latest||latest===null)latest=r.sourceDate;
     if(r.dateEvidence==="future_source_date")futureDates++;
@@ -35,11 +36,13 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     for(const field of Object.keys(c.fields))increment(conflictFields,field);
     if(c.reason)increment(conflictFields,c.reason);
   }
+  for(const row of rejected)for(const field of row.invalidFields)increment(rejectedFields,field);
   return {
     source:normalized.source, rawSha256:hash(bytes), bytes:bytes.length,
     normalizedRecordsSha256:hash(JSON.stringify(records)),
     coverage:{...coverage, countBefore,countAfter, countCorroboration:countsMatch?"matched":"unverified_or_changed"},
-    quality:{kinds:sorted(kinds),sourceTypes:sorted(sourceTypes),conflictFields:sorted(conflictFields),futureDates,
+    quality:{kinds:sorted(kinds),sourceTypes:sorted(sourceTypes),conflictFields:sorted(conflictFields),rejectedFields:sorted(rejectedFields),
+      unclassifiedTypeLabels:[...unclassifiedLabels].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,count])=>{const [sourceType,sourceTypeLabel]=JSON.parse(key);return {sourceType,sourceTypeLabel,count};}),futureDates,
       multiRowPublications:mediaVariants,unresolvedMediaReferences:unresolvedMedia,missingDocumentUrls,earliestSourceDate:earliest,latestSourceDate:latest},
     // No implicit promotion, even when counts agree: rights, scope and
     // reconciliation of conflicts still require review.
@@ -94,7 +97,7 @@ async function main(){
     bytes=await boundedDownload(SOURCE.url,maxBytes);
     try{countAfter=await readCount();}catch(e){console.error("Count after unavailable:",e.message);}
   }
-  const report=auditExport(bytes,{observedOn,countBefore,countAfter});
+  const report=auditExport(bytes,{observedOn,countBefore,countAfter,inputScope:args.length?"local_export":"publisher_export"});
   console.log(JSON.stringify(report,null,2));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
