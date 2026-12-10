@@ -52,6 +52,14 @@ assert.equal(ambiguous.match,"exact_reference");
 assert.equal(ambiguous.total,2);
 assert.equal(ambiguous.referenceAmbiguous,true);
 assert.equal(duplicateReference.search({query:result.records[0].reference,kind:result.records[0].kind}).referenceAmbiguous,false);
+const scopedIndex=buildPublicationIndex([
+  {...result.records[0],legislatureId:"1",sessionId:"2"},
+  {...result.records[0],id:"be:walloon-parliament:publication:999999",legislatureId:"1",sessionId:"3"}
+]);
+assert.equal(scopedIndex.search({query:result.records[0].reference,legislatureId:"1"}).total,2);
+assert.equal(scopedIndex.search({query:result.records[0].reference,legislatureId:"1",sessionId:"2"}).results[0].id,result.records[0].id);
+assert.equal(scopedIndex.search({sessionId:"3"}).total,1);
+assert.throws(()=>scopedIndex.search({sessionId:3}));
 assert.equal(indexed.search({query:"be:walloon-parliament:publication:999999"}).total,0);
 assert.equal(indexed.search({query:"budget général"}).results[0].nativeId,"53663");
 assert.equal(indexed.search({query:"budget zyxnonexistent"}).total,0);
