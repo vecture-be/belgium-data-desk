@@ -113,7 +113,11 @@ def index(raw):
         else:
             records.append(items[0])
     if not records:
-        raise ValueError("no accepted chronology references")
+        # Diagnostic: expose only bounded link path shapes, never query values or titles.
+        diagnostics = [{"path": urlsplit(href).path[:160], "reference_parsed": reference(label) is not None}
+                       for href, label in p.links if label.startswith("Dokument ")][:6]
+        raise ValueError("no accepted chronology references: " + json.dumps(
+            {"candidate_count": candidates, "sample": diagnostics}, ensure_ascii=True))
     buckets = defaultdict(list)
     for r in records:
         buckets[(r["session"], r["number"], r["part"])].append(r["native_page_id"])
