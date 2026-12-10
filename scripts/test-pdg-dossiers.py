@@ -1,0 +1,60 @@
+"""Focused regressions for the source-observed reference and chronology shapes."""
+import runpy
+import unittest
+from pathlib import Path
+from html import escape
+
+m = runpy.run_path(str(Path(__file__).with_name("audit-pdg-dossiers.py")))
+ref, index, chronology = (m[k] for k in ("reference", "index", "chronology"))
+BASE = m["BASE"]
+def a(n, label):
+    return '<a href="' + BASE + '8156_read-' + str(n) + '/">' + escape(label) + '</a>'
+def page(*links):
+    return ('<h3>Ausschuss I - Chronik</h3>' + ''.join(links)).encode()
+NORMAL = "Dokument 146 (2025-2026) - Beispiel"
+PART1 = "Dokument 9-HH2025-2027 (2026-2027) Nr. 1 - Beispiel"
+PART2 = PART1.replace("Nr. 1", "Nr. 2")
+def detail(label, rows):
+    return ('<h1>' + escape(label) + '</h1><table><tr><th>Datum</th><th>Arbeitsablauf</th></tr>'
+            + rows + '</table>').encode()
+class EvidenceTests(unittest.TestCase):
+    def test_native_reference(self):
+        self.assertEqual(ref(PART1)["number"], "9-HH2025-2027")
+        self.assertEqual(ref(PART1)["part"], "1")
+        self.assertIsNone(ref("Dokument 1 (2025-2027) - X"))
+    def test_duplicate_and_parts(self):
+        rows, q = index(page(a(1,NORMAL),a(1,NORMAL),a(2,PART1),a(3,PART2)))
+        self.assertEqual(len(rows),3)
+        self.assertEqual(q["duplicate_anchors"],1)
+        self.assertEqual(q["ambiguous_display_reference_groups"],[])
+    def test_conflict_and_ambiguity(self):
+        rows,q=index(page(a(1,NORMAL),a(1,PART1),a(2,NORMAL),a(3,NORMAL)))
+        self.assertEqual(q["conflicting_page_ids"],["1"])
+        self.assertEqual(q["ambiguous_display_reference_groups"],[["2","3"]])
+    def test_off_origin_and_unrecognized(self):
+        _,q=index(page(a(1,NORMAL),'<a href="https://elsewhere.test/">'+NORMAL+'</a>',
+                       a(2,"Dokument 1 (2025-2027) - X")))
+        self.assertEqual(q["rejected_anchors"],2)
+        with self.assertRaises(ValueError):
+            index(a(1,NORMAL).encode())
+    def test_chronology_scope_and_date(self):
+        expected=index(page(a(1,NORMAL)))[0][0]
+        raw=detail(NORMAL,"<tr><td>22.06.2026</td><td>Verabschiedung im Plenum</td></tr>"
+                   "<tr><td>31.02.2026</td><td>Ungültig</td></tr>") + b"<table><tr><td>23.06.2026</td><td>Not chronology</td></tr></table>"
+        result=chronology(raw,expected)
+        self.assertEqual(result["event_rows"],1)
+        self.assertEqual(result["malformed_rows"],1)
+        self.assertTrue(result["events"][0]["plenary_adoption_phrase"])
+        self.assertEqual(result["legal_force"],"not_established")
+        self.assertNotIn("Verabschiedung",str(result))
+    def test_mismatch_and_missing(self):
+        expected=index(page(a(1,NORMAL)))[0][0]
+        for raw in (detail(PART1,""),detail(NORMAL,""),b"<h1>Other</h1>"):
+            with self.assertRaises(ValueError):
+                chronology(raw,expected)
+    def test_bad_encoding_and_size(self):
+        for raw in (b"\xff",b"",b"x"*(m["MAX_BYTES"]+1)):
+            with self.assertRaises(ValueError):
+                index(raw)
+if __name__=="__main__":
+    unittest.main()
