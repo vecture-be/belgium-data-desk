@@ -1227,6 +1227,77 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
     }
     fs.rmSync(sdir,{recursive:true,force:true});
   }
+  // Environmental search: translated compound subjects must retain region,
+  // publisher identity, public accessibility, and observation-year semantics.
+  {
+    const {regionalCatalogueEvidence,mapEditionEvidence,regionBlocksTool}=await import("../public/environment-discovery-v1.mjs");
+    const {reviewedSearchQuery,reviewedConceptKeys}=await import("../public/dataset-synonyms-v1.mjs");
+    const {distributionKind}=await import("./distribution-kind.mjs");
+    assert.equal(reviewedSearchQuery("Leefmilieu Brussel"),"brusselsenvironmentpublisher");
+    assert.ok(!reviewedConceptKeys({title:"Mention of Leefmilieu Brussel",publisher:"City of Ghent"}).includes("~publisherbrusselsenvironment"));
+    assert.deepEqual(regionalCatalogueEvidence({geography:"Wallonia",title:"Noise in Brussels",publisher:"SPW ARNE"}),["wallonia"]);
+    assert.deepEqual(regionalCatalogueEvidence({title:"Road traffic noise",publisher:"Brussels Environment"}),["brussels"]);
+    assert.deepEqual(regionalCatalogueEvidence({title:"Waste",publisher:"Open Data Wallonie-Bruxelles"}),[]);
+    assert.equal(regionBlocksTool("brussels","flood_risk"),true);
+    assert.equal(regionBlocksTool("wallonia","subsurface_at_location"),true);
+    assert.equal(regionBlocksTool("brussels","air_quality"),false);
+    assert.equal(mapEditionEvidence("Flood hazard 2025",[2013,2013]).differs_from_indexed_coverage,true);
+    assert.equal(mapEditionEvidence("Law of 2025",null),null);
+    assert.equal(distributionKind({format:"GML",url:"https://example.be/data.gml"}),"download");
+    assert.equal(distributionKind({format:"XML",url:"https://example.be/service.xml?REQUEST=GetCapabilities"}),"service");
+    const records=[
+      {id:"national:br-noise",title:"INSPIRE - Strategic road traffic noise map 2021 - Lden",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"environment"},
+      {id:"national:wa-noise",title:"Bruit routier",provider:"SPW ARNE",geoCoverage:"Wallonia",dataKind:"dataset",topic:"environment"},
+      {id:"national:fl-noise",title:"Geluidsbelastingskaart 2021 wegverkeer",provider:"Departement Omgeving",geoCoverage:"Flanders",dataKind:"dataset",topic:"environment"},
+      {id:"national:br-soil",title:"Soil condtion inventory",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"geology"},
+      {id:"national:br-flood",title:"Flood hazard 2025",provider:"Bruxelles Environnement",geoCoverage:"Brussels-Capital",temporal:{start:"2013-01-01",end:"2013-12-31"},dataKind:"dataset",topic:"water"},
+      {id:"national:wa-flood",title:"Aléa d'inondation",provider:"SPW ARNE",geoCoverage:"Wallonia",dataKind:"dataset",topic:"water"},
+      {id:"national:br-green",title:"INSPIRE - Public green spaces",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"environment"},
+      {id:"national:br-private",title:"Private green spaces",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"environment"},
+      {id:"national:br-heat",title:"Urban heat islands",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"environment"},
+      {id:"national:br-impervious",title:"Impervious surfaces",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"environment"},
+      {id:"national:noise-incidental",title:"Traffic noise in Brussels",provider:"City of Ghent",geoCoverage:"Flanders",dataKind:"dataset",topic:"transport"},
+      {id:"national:br-bike",title:"Brussels bicycle counters",provider:"Brussels Mobility",temporal:{start:"2025-01-01",end:"2025-12-31"},dataKind:"dataset",topic:"transport"},
+      ...(await loadCuratedItems()).filter(a=>/^curated:brussels-(?:peb-statistics|peb-register|municipal-waste|bruwater|flowbru|noisemonitoring|brugeotool|environment-geodata)$/.test(a.id))
+    ];
+    const sdir=fs.mkdtempSync(path.join(os.tmpdir(),"mcp-environment-regions-")),b=buildIndex(records);
+    try{
+      writeIndex(path.join(sdir,"mcp"),b,{records:records.length,ranges:b.ranges});
+      const call=mcpCall(dirEnv(sdir));
+      const query=async(q,extra={})=>(await call("search_datasets",{query:q,limit:10,...extra})).structuredContent;
+      for(const q of ["Leefmilieu Brussel","Bruxelles Environnement","Brussels Environment"]){
+        const r=await query(q);assert.ok(r.results.length,q);assert.ok(r.results.every(x=>x.publisher==="Bruxelles Environnement"),q);
+      }
+      for(const [q,id] of [
+        ["geluidsoverlast wegverkeer Brussel","national:br-noise"],["bruit routier Bruxelles","national:br-noise"],["road traffic noise Brussels","national:br-noise"],
+        ["bruit routier Wallonie","national:wa-noise"],["road traffic noise Flanders","national:fl-noise"],
+        ["inventaire état du sol Bruxelles","national:br-soil"],["inventaris bodemtoestand Brussel","national:br-soil"],
+        ["aléa inondation Bruxelles","national:br-flood"],["overstromingsgevaar Brussel","national:br-flood"],["flood hazard Wallonia","national:wa-flood"],
+        ["espaces verts accessibles au public Bruxelles","national:br-green"],["openbare groene ruimten Brussel","national:br-green"],
+        ["îlots de chaleur Bruxelles","national:br-heat"],["urban heat island Brussels","national:br-heat"],
+        ["imperméabilisation sols Bruxelles","national:br-impervious"],["impervious surfaces Brussels","national:br-impervious"],
+        ["BruWater","curated:brussels-bruwater"],["Flowbru","curated:brussels-flowbru"],["WebNoise","curated:brussels-noisemonitoring"]
+      ]){
+        const r=await query(q);assert.equal(r.results[0]?.id,id,q+" "+JSON.stringify(r.results.map(v=>v.id)));
+      }
+      const publicGreen=await query("espaces verts accessibles au public Bruxelles");
+      assert.ok(publicGreen.results.every(r=>r.id!=="national:br-private"));
+      const wrongRegion=await query("urban heat island Wallonia");assert.deepEqual(wrongRegion.results,[]);
+      const flood=await query("flood hazard Brussels",{covers_year:2025});assert.deepEqual(flood.results,[]);
+      assert.equal(flood.excluded_map_editions?.[0]?.id,"national:br-flood");
+      assert.equal((await query("flood hazard Brussels 2025")).results[0]?.map_edition?.title_edition_year,2025);
+      assert.equal((await query("BrugeoTool",{scope:"all"})).results[0]?.id,"curated:brussels-brugeotool");
+      assert.ok((await query("BrugeoTool")).alternate_scopes?.scopes.includes("maps"));
+      assert.equal((await query("certificats PEB Bruxelles",{scope:"publications"})).results[0]?.id,"curated:brussels-peb-statistics");
+      assert.equal((await query("déchets ménagers Bruxelles",{scope:"publications"})).results[0]?.id,"curated:brussels-municipal-waste");
+      const detail=(await call("get_dataset",{id:"national:br-flood"})).structuredContent;
+      assert.equal(detail.period.from,"2013-01-01");assert.equal(detail.map_edition.title_edition_year,2025);
+      const {comparePreviewCard}=await import("../mcp-server.mjs");
+      const file={u:"https://example.be/inventory.csv"},cached={file:{url:file.u,rows:1,rows_exact:true},coverage:{time:null,refresh_time:{column:"date_refreshed",from:"2026-12-05",to:"2026-12-05"}}};
+      const comparison=comparePreviewCard(cached,file,1,false,new Map([["date_refreshed","2026-12-09"]]),new Map());
+      assert.equal(comparison.differences[0].field,"latest_record_refresh");
+    }finally{fs.rmSync(sdir,{recursive:true,force:true});}
+  }
   // A named publisher is not a synonym for the entire energy domain.
   {
     const records=[
