@@ -88,3 +88,10 @@ test('caller mutation cannot change directory or returned rights state', () => {
   assert.equal(d.resolve(amendment).state, 'unreviewed_locator');
   assert.equal(d.coverage().sourceAvailability, 'not_live_checked');
 });
+
+test('authorization cannot be redirected by a forged receiver', () => {
+  const { authorize } = make();
+  assert.equal(authorize('external_page_link', project).allowed, true);
+  assert.equal(authorize.call({ resolve: () => ({ state: 'reviewed_link', url: 'https://example.invalid' }) },
+    'external_page_link', 'https://example.invalid').allowed, false);
+});
