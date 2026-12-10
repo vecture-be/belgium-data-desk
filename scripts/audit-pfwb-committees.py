@@ -148,19 +148,74 @@ def scan_active(fetch):
     return before
 
 
-def detail_check(fetch, record):
-    """Withhold corroboration if the detail schema differs; never dump nested member data."""
+def status_observation(row):
+    if "is_active" not in row:
+        return "absent"
+    value = row["is_active"]
+    if value is None:
+        return "null"
+    if isinstance(value, str):
+        if len(value) <= 32 and all(ch.isalpha() or ch in " -_0123456789" for ch in value):
+            return "string:" + repr(value)
+        return "other:str"
+    if isinstance(value, bool):
+        return "boolean:" + str(value)
+    if type(value) is int and value in (0, 1):
+        return "integer:" + str(value)
+    return "other:" + type(value).__name__
+
+
+def field_shape(row, key):
+    if key not in row:
+        return "absent"
+    value = row[key]
+    return "null" if value is None else type(value).__name__
+
+
+def scalar_evidence(row, key, expected, validator):
+    if key not in row:
+        return "absent"
+    try:
+        actual = validator(row[key])
+    except EvidenceError:
+        return "unverified_shape"
+    return "matched" if actual == expected else "disagrees"
+
+
+def detail_evidence(fetch, record):
+    """Report each verified identity field independently; no member payloads enter logs."""
     payload = fetch(native_id=record["nativeId"])
+    envelope = type(payload).__name__
     if isinstance(payload, list) and len(payload) == 1:
         payload = payload[0]
     if not isinstance(payload, dict):
-        return "unexpected_detail_envelope"
-    # The detail shape was not browser-verifiable; test only the same explicitly named fields.
+        return {"status": "unexpected_detail_envelope", "envelope": envelope}
+    fields = {
+        "id": scalar_evidence(payload, "id", record["nativeId"], identifier),
+        "name": scalar_evidence(payload, "name", record["name"], label),
+        "is_active": scalar_evidence(payload, "is_active", record["publisherActiveLabel"], label),
+    }
     try:
-        detail = normalize(payload)
+        minimal = {"id": record["nativeId"], "name": record["name"],
+                   "is_active": record["publisherActiveLabel"], "type": payload.get("type")}
+        types = normalize(minimal)["types"]
+        fields["type"] = "matched" if types == record["types"] else "disagrees"
     except EvidenceError:
-        return "detail_schema_unverified"
-    return "matched" if detail == record else "detail_disagreement"
+        fields["type"] = "unverified_shape" if "type" in payload else "absent"
+    status = ("detail_disagreement" if "disagrees" in fields.values()
+              else "matched" if all(value == "matched" for value in fields.values())
+              else "detail_schema_unverified")
+    return {
+        "status": status, "envelope": envelope, "fields": fields,
+        "fieldShapes": {key: field_shape(payload, key) for key in fields},
+        "publisherActiveLabel": status_observation(payload),
+        "topLevelKeys": sorted(key for key in payload
+                               if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]{0,63}", key))[:32],
+    }
+
+
+def detail_check(fetch, record):
+    return detail_evidence(fetch, record)["status"]
 
 
 def inactive_probe(payload, active_ids):
@@ -173,19 +228,7 @@ def inactive_probe(payload, active_ids):
         key = identifier(row.get("id"))
         require(key not in ids, "duplicate_inactive_id")
         ids.add(key)
-        value = row.get("is_active")
-        if "is_active" not in row:
-            observed = "absent"
-        elif value is None:
-            observed = "null"
-        elif isinstance(value, str) and value in ("Oui", "Non", "", "0", "1"):
-            observed = "string:" + repr(value)
-        elif isinstance(value, bool):
-            observed = "boolean:" + str(value)
-        elif type(value) is int and value in (0, 1):
-            observed = "integer:" + str(value)
-        else:
-            observed = "other:" + type(value).__name__
+        observed = status_observation(row)
         labels[observed] += 1
     require(not (set(active_ids) & ids), "active_inactive_identity_overlap")
     require("string:'Oui'" not in labels, "inactive_filter_returned_active_label")
@@ -203,16 +246,18 @@ def audit():
     # Preserve the shape and identity evidence separately, without coercing unknown labels.
     inactive = inactive_probe(client.fetch(isActive=0, limit=PAGE_SIZE, offset=0), active)
     controls = {}
-    # Compare one representative of each observed type, bounded to four detail requests.
+    detailed = {}
+    # Compare one representative of each observed type, bounded to five detail requests.
     selected_types = set()
     for key, record in sorted(active.items()):
         kinds = {kind["id"] for kind in record["types"]}
         if not kinds - selected_types:
             continue
-        if len(controls) >= 4:
+        if len(controls) >= 5:
             break
         try:
-            controls[key] = detail_check(client.fetch, record)
+            detailed[key] = detail_evidence(client.fetch, record)
+            controls[key] = detailed[key]["status"]
         except (OSError, ValueError):
             controls[key] = "detail_unavailable"
         selected_types.update(kinds)
@@ -227,6 +272,8 @@ def audit():
         "inactiveEvidence": inactive,
         "inactiveCoverage": "bounded_sample_only",
         "detailControls": controls,
+        "detailFieldEvidence": detailed,
+        "observedDetailTypes": sorted(selected_types),
         "detailCoverage": "bounded_sample_only",
         "publisherHistoryCoverage": "unverified",
         "reuseClearance": "unverified",
@@ -306,6 +353,12 @@ class Tests(unittest.TestCase):
         self.assertEqual(detail_check(lambda **_: [sample()], rec), "matched")
         self.assertEqual(detail_check(lambda **_: sample("9"), rec), "detail_disagreement")
         self.assertEqual(detail_check(lambda **_: {"id": "498001"}, rec), "detail_schema_unverified")
+        partial = detail_evidence(lambda **_: {"id": "498001", "members": [{"private": "do not log"}]}, rec)
+        self.assertEqual(partial["fields"]["id"], "matched")
+        self.assertEqual(partial["fields"]["name"], "absent")
+        self.assertNotIn("do not log", json.dumps(partial))
+        changed = detail_evidence(lambda **_: {"id": "9"}, rec)
+        self.assertEqual(changed["status"], "detail_disagreement")
 
 
 if __name__ == "__main__":
