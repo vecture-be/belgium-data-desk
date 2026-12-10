@@ -244,7 +244,10 @@ def compare_languages(nl, fr):
     date_conflicts = sorted(k for k in common if a[k]["sourceDate"] != b[k]["sourceDate"])
     pdf_conflicts = sorted(k for k in common if a[k]["publisherPdfId"] and b[k]["publisherPdfId"]
                            and a[k]["publisherPdfId"] != b[k]["publisherPdfId"])
-    return {"sameReportedChamberReference": nl["reportedChamberReference"] == fr["reportedChamberReference"],
+    pdf_missing = sorted(k for k in common if not a[k]["publisherPdfId"] or not b[k]["publisherPdfId"])
+    pdf_confirmed = sorted(k for k in common if a[k]["publisherPdfId"] and a[k]["publisherPdfId"] == b[k]["publisherPdfId"])
+    return {"pdfEvidenceMissing": pdf_missing, "pdfEvidenceConfirmed": pdf_confirmed,
+            "sameReportedChamberReference": nl["reportedChamberReference"] == fr["reportedChamberReference"],
             "onlyNl": sorted(a.keys() - b.keys()), "onlyFr": sorted(b.keys() - a.keys()),
             "dateConflicts": date_conflicts, "pdfIdConflicts": pdf_conflicts,
             "commonDocumentCount": len(common)}
