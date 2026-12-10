@@ -211,6 +211,8 @@ LIFECYCLE_CONTROLS = {
     2061362: {"number": "943", "sequence": "1", "adopted": "2026-07-15", "sanctioned": "2026-07-17", "published": "2026-07-29", "gazette_number": "167", "reviewed_vote_scopes": {"community": [114, 0, 1], "region": [109, 0, 1]}},
     2020891: {"number": "797", "sequence": "1", "adopted": "2026-06-03", "sanctioned": "2026-06-05", "published": "2026-06-17", "gazette_number": "131", "reviewed_vote_scopes": {"unlabelled": [63, 1, 40]}},
 }
+MEETING_CONTROLS = {2061362: 2054504, 2020891: 2033648}
+MEETING_API = "https://ws.vlpar.be/e/opendata/verg/"
 LIFECYCLE_LABELS = {
     "aangenomen in plenaire vergadering": "adopted",
     "bekrachtigd en afgekondigd": "sanctioned",
@@ -291,14 +293,61 @@ def inspect_lifecycle(raw, identity):
         {"position": i, "fields": {k: {"type": type(v).__name__, "keys": sorted(v) if isinstance(v, dict) else []}
                                     for k, v in item.items() if k in ("vergadering", "agendalijn")}}
         for i, item in enumerate(data["procedureverloop"]) if "vergadering" in item or "agendalijn" in item]
+    result["meeting_ids"] = sorted({item["vergadering"]["id"] for item in data["procedureverloop"]
+                                    if isinstance(item.get("vergadering"), dict)
+                                    and type(item["vergadering"].get("id")) is int})
     return result
+
+def inspect_meeting(raw, expected_meeting, initiative):
+    data = decode_object(raw)
+    if type(data.get("id")) is not int or data["id"] != expected_meeting:
+        raise ValueError("meeting identity mismatch")
+    # Bounded schema diagnostics on only paths containing the exact initiative ID
+    # or explicitly named voting containers; never echo member-level values.
+    paths = []
+    stack = [(data, "$", 0)]
+    visited = 0
+    while stack:
+        node, path, depth = stack.pop()
+        visited += 1
+        if visited > 100000 or depth > 24:
+            raise ValueError("meeting structure exceeds audit limit")
+        if isinstance(node, dict):
+            if type(node.get("id")) is int and node["id"] == initiative:
+                paths.append({"path": path, "kind": "exact_id_candidate", "keys": sorted(node)})
+            for key, value in node.items():
+                child = path + "." + key
+                if "stem" in key.lower() and isinstance(value, (list, dict)) and value:
+                    paths.append({"path": child, "kind": "vote_container",
+                                  "count": len(value), "keys": sorted(value) if isinstance(value, dict)
+                                  else sorted({k for item in value[:3] if isinstance(item, dict) for k in item})})
+                if isinstance(value, (dict, list)):
+                    stack.append((value, child, depth + 1))
+        elif isinstance(node, list):
+            stack.extend((v, path + "[" + str(i) + "]", depth + 1)
+                         for i, v in enumerate(node) if isinstance(v, (dict, list)))
+    return {"meeting_id": expected_meeting, "source_url": MEETING_API + str(expected_meeting),
+            "sha256": digest(raw), "root_keys": sorted(data), "candidate_paths": paths[:80],
+            "candidate_path_count": len(paths), "vote_identity_confirmed": False}
 
 def audit_lifecycle(replay_dir):
     results = []
     for identity in LIFECYCLE_CONTROLS:
         try:
             raw = bounded_file(replay_dir / f"{identity}.json") if replay_dir else fetch(API + str(identity), "application/json")
-            results.append(inspect_lifecycle(raw, identity))
+            result = inspect_lifecycle(raw, identity)
+            meeting = MEETING_CONTROLS[identity]
+            if meeting not in result["meeting_ids"]:
+                result["meeting_probe"] = {"error_type": "meeting_not_linked"}
+            else:
+                try:
+                    meeting_raw = bounded_file(replay_dir / f"meeting-{meeting}.json") if replay_dir else fetch(MEETING_API + str(meeting), "application/json")
+                    result["meeting_probe"] = inspect_meeting(meeting_raw, meeting, identity)
+                except urllib.error.HTTPError as exc:
+                    result["meeting_probe"] = {"error_type": "HTTPError", "status": exc.code}
+                except (OSError, ValueError, RecursionError) as exc:
+                    result["meeting_probe"] = {"error_type": type(exc).__name__}
+            results.append(result)
         except urllib.error.HTTPError as exc:
             results.append({"native_id": identity, "error_type": "HTTPError", "status": exc.code})
         except (OSError, ValueError, RecursionError) as exc:
