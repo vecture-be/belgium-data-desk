@@ -854,5 +854,19 @@
     "route": null,
     "field": "analytical_capability_limit",
     "status": "unsupported_measure"
-  }
+  },
+  {"q":"Gent fietstellingen","route":null,"municipal":{"nis":"44021","subject":"bicycle_counts","min_results":1,"title_pattern":"fietstel|fietstelling|bicycle counts|bike counts|comptage","forbidden_title_pattern":"deelfiets|blue bike|locaties fietstel|emplacements"}},
+  {"q":"Ghent bicycle counts","route":null,"municipal":{"nis":"44021","subject":"bicycle_counts","min_results":1,"title_pattern":"fietstel|fietstelling|bicycle counts|bike counts|comptage","forbidden_title_pattern":"deelfiets|blue bike|locaties fietstel|emplacements"}},
+  {"q":"Gand comptages vélos","route":null,"municipal":{"nis":"44021","subject":"bicycle_counts","min_results":1,"title_pattern":"fietstel|fietstelling|bicycle counts|bike counts|comptage","forbidden_title_pattern":"deelfiets|blue bike|locaties fietstel|emplacements"}},
+  {"q":"bicycle counts in Ghent","route":null,"municipal":{"nis":"44021","subject":"bicycle_counts","min_results":1,"title_pattern":"fietstel|fietstelling|bicycle counts|bike counts|comptage","forbidden_title_pattern":"deelfiets|blue bike|locaties fietstel|emplacements"}},
+  {"q":"Ghent bicycle counts 2025","route":null,"municipal":{"nis":"44021","subject":"bicycle_counts","min_results":1,"title_pattern":"fietstel|fietstelling|bicycle counts|bike counts|comptage","forbidden_title_pattern":"deelfiets|blue bike|locaties fietstel|emplacements","edition_year":2025}},
+  {"q":"Ghent crime statistics","route":null,"municipal":{"nis":"44021","subject":"crime_statistics","min_results":1,"title_pattern":"criminaliteitscijfers|crime statistics"}},
+  {"q":"Gent criminaliteitscijfers 2025","route":null,"top_id":"harvest:city-of-ghent:criminaliteitscijfers-per-wijk-per-maand-gent-2025","municipal":{"nis":"44021","subject":"crime_statistics","min_results":1,"title_pattern":"criminaliteitscijfers","edition_year":2025}},
+  {"q":"Ghent bicycle parking","route":null,"municipal":{"nis":"44021","subject":"bicycle_parking","min_results":1,"title_pattern":"fietsenstalling|fietsparking|bicycle parking","forbidden_title_pattern":"blue bike|deelfiets"}},
+  {"q":"Gand toilettes publiques","route":null,"top_id":"harvest:city-of-ghent:publiek-sanitair-gent","municipal":{"nis":"44021","subject":"public_toilets","min_results":1,"title_pattern":"sanitair|toiletten|toilets|toilettes"}},
+  {"q":"Gent LEZ","route":null,"top_id":"harvest:city-of-ghent:lage-emissie-zone-gent","municipal":{"nis":"44021","subject":"low_emission_zone","min_results":1,"title_pattern":"lage emissie zone|low emission zone"}},
+  {"q":"Liège bicycle counts","route":null,"municipal":{"nis":"62063","subject":"bicycle_counts","min_results":1,"title_pattern":"comptage|fietstel|bicycle counts","forbidden_title_pattern":"emplacements|locaties"}},
+  {"q":"Mons bicycle counts","route":null,"municipal":{"nis":"53053","subject":"bicycle_counts","title_pattern":"comptage|fietstel|bicycle counts","forbidden_title_pattern":"stationnements|emplacements"},"forbidden_ids":["national:https://www.odwb.be/explore/dataset/comptage-velos-a-tube-a-mons/"]},
+  {"q":"Mons bicycle counters","route":null,"municipal":{"nis":"53053","subject":"bicycle_counts","min_results":1,"title_pattern":"comptage|fietstel|bicycle counts|bicycle counters"}},
+  {"q":"Zottegem bicycle counts","route":null,"municipal":{"nis":"41081","subject":"bicycle_counts","title_pattern":"fietstel|fietstelling|bicycle counts|bike counts|comptage","forbidden_title_pattern":"deelfiets|blue bike"}}
 ]
