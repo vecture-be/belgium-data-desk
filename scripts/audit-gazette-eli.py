@@ -67,6 +67,10 @@ class Evidence(HTMLParser):
         self.head_seen = False
         self.body_seen = False
         self.metadata_keys = set()
+        self.body_tokens = []
+        self.token_chars = 0
+        self.structural_labels = set()
+        self.document_links = set()
 
     def handle_starttag(self, tag, attrs):
         if tag == "head":
@@ -75,6 +79,12 @@ class Evidence(HTMLParser):
         if tag == "body":
             self.body_seen = True
             self.head = False
+        if self.body_seen and tag == "a":
+            href = dict(attrs).get("href") or ""
+            # Report only recognized official link *types*, never arbitrary links.
+            for part in ("moniteur", "staatsblad", "article_body.pl", "pdf"):
+                if part in href.lower():
+                    self.document_links.add(part)
         if not self.head or tag not in {"meta", "link"}:
             return
         a = dict(attrs)
@@ -87,6 +97,34 @@ class Evidence(HTMLParser):
                 value = a.get("content")
                 if value is not None:
                     self.fields.setdefault(key, set()).add(value.strip())
+
+    def handle_data(self, data):
+        if not self.body_seen or self.token_chars >= 12000:
+            return
+        value = " ".join(data.split())
+        if not value:
+            return
+        self.token_chars += len(value)
+        self.body_tokens.append(value[:300])
+
+    def diagnostics(self):
+        # Shape discovery only. Do not treat generic labels or text as evidence.
+        # Log known label names and adjacent numeric/date tokens, not raw text.
+        labels = re.compile(r"\b(numac|publication|publicatie|promulgation|afkondiging|datum|date|inwerkingtreding|entrée en vigueur)\b", re.I)
+        numeric = re.compile(r"\b(?:[0-9]{4}[0-9A-Z]{6}|[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4})\b")
+        results = []
+        for i, token in enumerate(self.body_tokens):
+            if len(token) > 160:
+                continue
+            names = sorted({m.lower() for m in labels.findall(token)})
+            if names:
+                values = numeric.findall(" ".join(self.body_tokens[i:i+3]))
+                item = {"labels": names, "nearby_numeric_tokens": list(dict.fromkeys(values))}
+                if item not in results:
+                    results.append(item)
+                if len(results) >= 20:
+                    break
+        return {"body_label_patterns": results, "document_link_types": sorted(self.document_links)}
 
     def handle_endtag(self, tag):
         if tag == "head":
@@ -102,6 +140,7 @@ def assess(requested_url, final_url, raw, charset="utf-8"):
     out = {"requested": requested, "final": final,
            "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),
            "metadata_keys": sorted(parser.metadata_keys),
+           "shape_diagnostics": parser.diagnostics(),
            "html_structure": parser.head_seen and parser.body_seen,
            "observed": {}, "problems": [], "legal_force": "not_assessed"}
     if requested != final:
