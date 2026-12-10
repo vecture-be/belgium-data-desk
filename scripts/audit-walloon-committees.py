@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Read-only, bounded Walloon committee evidence. No member data or legal status."""
+import argparse
+import collections
+import csv
+import hashlib
+import io
+import json
+import re
+import sys
+import unicodedata
+import urllib.request
+from datetime import datetime, timezone
+
+BASE = "https://www.odwb.be"
+DATASET = BASE + "/api/explore/v2.1/catalog/datasets/pw_commissions"
+RECORDS = DATASET + "/records?limit=1"
+EXPORT = BASE + "/explore/dataset/pw_commissions/download/?format=csv"
+FIELDS = ("com_id", "com_nom", "com_nom_leg", "com_type")
+MAX_BYTES = 1024 * 1024
+MAX_ROWS = 10000
+SOURCE = "walloon-parliament:pw_commissions"
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def canonical(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":")).encode("utf-8")
+
+def textkey(value):
+    return " ".join(unicodedata.normalize("NFC", value).casefold().split())
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("unexpected redirect from fixed source")
+
+def fetch(url):
+    if url not in (DATASET, RECORDS, EXPORT):
+        raise ValueError("unreviewed source")
+    request = urllib.request.Request(url, headers={
+        "User-Agent": "BelgiumDataDesk/legislative-source-audit",
+        "Accept-Encoding": "identity"})
+    with urllib.request.build_opener(NoRedirect()).open(request, timeout=20) as res:
+        if res.status != 200:
+            raise ValueError("unexpected HTTP status")
+        raw = res.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("source byte limit exceeded")
+    return raw
+
+def source_count(raw):
+    obj = json.loads(raw)
+    count = obj.get("total_count")
+    if type(count) is not int or not 0 <= count <= MAX_ROWS:
+        raise ValueError("invalid publisher count")
+    return count
+
+def declarations(raw):
+    obj = json.loads(raw)
+    if obj.get("dataset_id") != "pw_commissions":
+        raise ValueError("unexpected metadata identity")
+    meta = obj.get("metas", {}).get("default", {})
+    return {k: meta.get(k) for k in (
+        "publisher", "license", "license_url", "attributions",
+        "data_processed", "metadata_processed", "modified", "records_count")}
+
+def normalize(raw):
+    if len(raw) > MAX_BYTES:
+        raise ValueError("source byte limit exceeded")
+    reader = csv.reader(io.StringIO(raw.decode("utf-8-sig"), newline=""),
+                        delimiter=";", strict=True)
+    header = next(reader, None)
+    if header is None or len(header) != len(FIELDS) or set(header) != set(FIELDS):
+        raise ValueError("unreviewed committee CSV schema")
+    groups = collections.defaultdict(list)
+    rejected = 0
+    count = 0
+    for row in reader:
+        count += 1
+        if count > MAX_ROWS:
+            raise ValueError("source row limit exceeded")
+        if len(row) != len(header):
+            rejected += 1
+            continue
+        data = dict(zip(header, row))
+        ident = data["com_id"]
+        # Keep identifiers as supplied, never coerce to a number or merge names.
+        if not re.fullmatch(r"[0-9]{1,32}", ident) or not any(c != "0" for c in ident):
+            rejected += 1
+            continue
+        groups[ident].append({
+            "id": SOURCE + ":" + ident, "nativeId": ident,
+            "name": data["com_nom"] if data["com_nom"].strip() else None,
+            "legislatureLabel": data["com_nom_leg"] if data["com_nom_leg"].strip() else None,
+            "sourceType": data["com_type"] if data["com_type"].strip() else None,
+        })
+    # Even identical duplicate rows invalidate observed unique grain.
+    records = [items[0] for _, items in sorted(groups.items()) if len(items) == 1]
+    duplicate_rows = sum(len(items) for items in groups.values() if len(items) > 1)
+    conflicts = sum(len({canonical(r) for r in items}) > 1 for items in groups.values())
+    return records, {"inputRows": count, "acceptedRows": len(records),
+                     "rejectedRows": rejected, "quarantinedRows": duplicate_rows,
+                     "conflictingIds": conflicts,
+                     "duplicateIds": sum(len(items) > 1 for items in groups.values())}
+
+def resolve(records, *, native_id=None, name=None, legislature=None, limit=20):
+    if (native_id is None) == (name is None) or type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("supply exactly one selector and a bounded limit")
+    if native_id is not None:
+        if not isinstance(native_id, str) or not re.fullmatch(r"[0-9]{1,32}", native_id):
+            raise ValueError("invalid native committee ID")
+        candidates = [r for r in records if r["nativeId"] == native_id]
+    else:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("empty committee name")
+        candidates = [r for r in records if r["name"] and textkey(r["name"]) == textkey(name)]
+    before = len(candidates)
+    if legislature is not None:
+        candidates = [r for r in candidates if r["legislatureLabel"] == legislature]
+    candidates.sort(key=lambda r: r["nativeId"])
+    return {"matchesBeforeScope": before, "total": len(candidates),
+            "ambiguous": len(candidates) > 1, "truncated": len(candidates) > limit,
+            "records": candidates[:limit], "scope": "observed edition only"}
+
+def report(raw, before, after, metadata_before, metadata_after):
+    records, accounting = normalize(raw)
+    names = collections.Counter(textkey(r["name"]) for r in records if r["name"])
+    same_scope_names = collections.Counter((textkey(r["name"]), r["legislatureLabel"])
+                                           for r in records if r["name"])
+    matched = before == after == accounting["inputRows"]
+    stable = metadata_before == metadata_after
+    clean = accounting["inputRows"] > 0 and accounting["rejectedRows"] == accounting["quarantinedRows"] == 0
+    failed_ids = sum(resolve(records, native_id=r["nativeId"])["records"] != [r] for r in records)
+    return {
+        "source": EXPORT, "observedAt": datetime.now(timezone.utc).isoformat(),
+        "rawSha256": digest(raw), "normalizedSha256": digest(canonical(records)),
+        "bytes": len(raw), **accounting, "countBefore": before, "countAfter": after,
+        "countMatches": matched, "metadataDeclarationsMatch": stable,
+        "declarationsBefore": metadata_before, "declarationsAfter": metadata_after,
+        "missingName": sum(r["name"] is None for r in records),
+        "missingLegislature": sum(r["legislatureLabel"] is None for r in records),
+        "missingType": sum(r["sourceType"] is None for r in records),
+        "sourceTypeCounts": dict(collections.Counter(r["sourceType"] or "(missing)" for r in records)),
+        "legislatureLabelCounts": dict(collections.Counter(r["legislatureLabel"] or "(missing)" for r in records)),
+        "ambiguousNameGroups": sum(n > 1 for n in names.values()),
+        "ambiguousNameWithinScopeGroups": sum(n > 1 for n in same_scope_names.values()),
+        "nativeIdReplayFailures": failed_ids,
+        "integrity": "count_corroborated" if clean and matched and stable and not failed_ids else "review_required",
+        "historicalCompleteness": "unverified", "activeMembership": "not established",
+        "reuseClearance": "not established", "automaticPromotion": False,
+    }
+
+def self_test():
+    # Three actual unclipped rows observed via live production preview 2026-12-10.
+    raw = ("com_id;com_nom;com_nom_leg;com_type\n"
+           "2;Colloque;;Colloque\n"
+           "71;Commission des poursuites;2009-2014;Commission\n"
+           "81;Commission du Règlement et de Comptabilité;1980-1981;Commission\n").encode()
+    records, counts = normalize(raw)
+    assert counts["acceptedRows"] == 3 and records[0]["legislatureLabel"] is None
+    assert resolve(records, native_id="71")["records"][0]["name"] == "Commission des poursuites"
+    # Synthetic historical homonyms and a same-scope ambiguity.
+    extra = b"91;Commission des poursuites;2024-2029;Commission\n92;Commission des poursuites;2024-2029;Commission\n"
+    variants, _ = normalize(raw + extra)
+    assert resolve(variants, name="COMMISSION DES POURSUITES", legislature="2024-2029", limit=1)["total"] == 2
+    assert resolve(variants, name="Commission des poursuites", legislature="1980-1981")["matchesBeforeScope"] == 3
+    assert resolve(variants, native_id="071")["total"] == 0
+    bad, counts = normalize(raw + b"71;Different;2009-2014;Commission\n0;Bad;;Commission\n")
+    assert len(bad) == 2 and counts["quarantinedRows"] == 2 and counts["rejectedRows"] == 1 and counts["conflictingIds"] == 1
+    assert report(raw, 3, 3, {}, {})["integrity"] == "count_corroborated"
+    assert report(raw, 3, 4, {}, {})["integrity"] == "review_required"
+    assert report(raw, 3, 3, {"license":"A"}, {"license":"B"})["integrity"] == "review_required"
+    reordered = raw.splitlines(keepends=True)
+    assert report(raw, 3, 3, {}, {})["normalizedSha256"] == report(reordered[0]+b"".join(reversed(reordered[1:])), 3, 3, {}, {})["normalizedSha256"]
+    for invalid in (b"com_id;com_id;com_nom_leg;com_type\n", b"\xff", b'com_id;com_nom;com_nom_leg;com_type\n1;"unclosed'):
+        try:
+            normalize(invalid)
+        except (ValueError, UnicodeError, csv.Error):
+            pass
+        else:
+            raise AssertionError("invalid source accepted")
+    print("Walloon committee offline regressions passed")
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    if args.self_test:
+        self_test()
+        return 0
+    mb = declarations(fetch(DATASET))
+    before = source_count(fetch(RECORDS))
+    raw = fetch(EXPORT)
+    after = source_count(fetch(RECORDS))
+    ma = declarations(fetch(DATASET))
+    result = report(raw, before, after, mb, ma)
+    print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
+    return 0 if result["integrity"] == "count_corroborated" else 1
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError, OSError, csv.Error) as exc:
+        print("Committee audit failed: " + type(exc).__name__, file=sys.stderr)
+        sys.exit(1)
