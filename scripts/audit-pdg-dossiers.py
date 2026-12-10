@@ -11,7 +11,10 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 BASE = "https://pdg.be/desktopdefault.aspx/tabid-4630/"
 MAX_BYTES = 2_000_000
-REF = re.compile(r"Dokument ([0-9]+(?:-[A-Z0-9]+)*) \(([0-9]{4})-([0-9]{4})\)(?: Nr\.\s*([0-9]+))? - (.+)", re.ASCII)
+REF = re.compile(r"Dokument ([0-9]+(?:-[A-Z0-9]+)*)(?:\s*\(([0-9]{4})-([0-9]{4})\))(?: Nr\.\s*([0-9]+))? - (.+)", re.ASCII)
+# Observed historical budget references omit the session altogether. Preserve
+# the publisher's spacing and number; budget years are not session years.
+NO_SESSION_REF = re.compile(r"Dokument ([0-9]+-HH ?[0-9]{4}-[0-9]{4}) Nr\.\s*([0-9]+) - (.+)", re.ASCII)
 DETAIL = re.compile(r"/(?:de/)?desktopdefault\.aspx/tabid-4630/([0-9]+)_read-([0-9]+)/?", re.ASCII)
 DATE = re.compile(r"[0-9]{2}\.[0-9]{2}\.[0-9]{4}", re.ASCII)
 
@@ -23,10 +26,15 @@ def clean(value):
 
 def reference(value):
     m = REF.fullmatch(clean(value))
-    if not m or int(m[3]) != int(m[2]) + 1:
-        return None
-    return {"number": m[1], "session": m[2] + "-" + m[3],
-            "part": m[4], "title": m[5]}
+    if m:
+        if int(m[3]) != int(m[2]) + 1:
+            return None
+        return {"number": m[1], "session": m[2] + "-" + m[3],
+                "part": m[4], "title": m[5]}
+    m = NO_SESSION_REF.fullmatch(clean(value))
+    if m:
+        return {"number": m[1], "session": None, "part": m[2], "title": m[3]}
+    return None
 
 def detail_url(href):
     # Publisher emits CMS-root paths without a leading slash (observed live).
@@ -137,6 +145,7 @@ def index(raw):
     return records, {"candidate_anchors": candidates, "rejected_anchors": rejected,
                      "conflicting_page_ids": conflicts, "unique_pages": len(records),
                      "rejected_samples": rejected_samples,
+                     "pages_without_session": sum(r["session"] is None for r in records),
                      "ambiguous_display_reference_groups": sorted(ambiguous),
                      "duplicate_anchors": sum(len(v)-1 for k,v in groups.items() if k not in conflicts)}
 
@@ -152,8 +161,12 @@ def chronology(raw, expected):
     if len(tables) != 1 or tables[0].count(["Datum", "Arbeitsablauf"]) != 1:
         raise ValueError("missing or ambiguous chronology table")
     table = tables[0]
-    events, malformed, unparsed = [], 0, []
+    events, malformed, unparsed, undated = [], 0, [], []
     for ordinal, row in enumerate(table[table.index(["Datum", "Arbeitsablauf"]) + 1:], 1):
+        if len(row) == 2 and row[0] == "-" and row[1]:
+            undated.append({"row": ordinal, "date": None, "source_date_marker": "-",
+                            "text_sha256": digest(row[1].encode("utf-8"))})
+            continue
         if len(row) != 2 or not DATE.fullmatch(row[0]):
             if any(row):
                 malformed += 1
@@ -181,6 +194,7 @@ def chronology(raw, expected):
         raise ValueError("missing or ambiguous dated chronology")
     return {"native_page_id": expected["native_page_id"], "event_rows": len(events),
             "malformed_rows": malformed, "unparsed_rows": unparsed, "events": events,
+            "undated_rows": undated, "all_rows_have_dates": not undated and malformed == 0,
             "all_nonempty_rows_parsed": malformed == 0,
             "legal_force": "not_established", "raw_sha256": digest(raw)}
 
