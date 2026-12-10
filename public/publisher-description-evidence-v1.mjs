@@ -4,7 +4,7 @@
 const fold=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const sentences=s=>String(s??"").replace(/\s+/g," ").trim().split(/(?<=[.!?;])\s+(?=[A-ZÀ-ÖØ-Þ])/u);
 const bounded=s=>s.length>240?s.slice(0,239)+"…":s;
-const UPDATE=/\b(?:updat\w*|geupdat\w*|vernieuw\w*|ververs\w*|bijgewerkt|bijwerk\w*|refresh\w*|actualis\w*|mise a jour|mis a jour|mettre a jour)\b/;
+const UPDATE=/\b(?:updat\w*|up te daten|geupdat\w*|vernieuw\w*|ververs\w*|bijgewerkt|bijwerk\w*|refresh\w*|actualis\w*|mise a jour|mis a jour|mettre a jour)\b/;
 const NEG=/\b(?:not|never|niet|geen|jamais|pas|aucun)\b/;
 const SUSPENDED=[
  /\b(?:data|dataset|gegevens|databank)\b.{0,90}\b(?:momenteel|tijdelijk|voorlopig)\b.{0,40}\b(?:niet|geen)\b.{0,35}\b(?:vernieuw\w*|geupdat\w*|bijgewerkt|ververst)\b/,
@@ -18,12 +18,16 @@ const INCOMPLETE=[
 ];
 function interval(t){
   if(!UPDATE.test(t)||NEG.test(t))return null;
+  // A sentence about collection/aggregation may contain both a measurement
+  // interval and an update verb. Abstain rather than attach the wrong interval.
+  if(/\b(?:metingen?|measurements?|mesures?|observations?|aggregat\w*|gegroepeerd|grouped|collected|sampling|sampled)\b/.test(t)&&/\b(?:every|elke|iedere|om de|toutes? les)\b/.test(t))return null;
   const m=/\b(?:om de|elke|iedere|every|toutes? les|alle)\s+(\d{1,4})\s*(minuten?|minutes?|minute|min|uur|uren|hours?|heures?|stunden?|days?|dagen?|jours?)\b/.exec(t);
   if(m){
     const count=Number(m[1]);if(count<1)return null;
     const unit=/^(min)/.test(m[2])?"minute":/^(uur|uren|hour|heure|stunde)/.test(m[2])?"hour":"day";
     return{count,unit};
   }
+  if(/\b(?:hourly|every hour|ieder uur|elk uur|chaque heure|horaire)\b/.test(t))return{count:1,unit:"hour"};
   if(/\b(?:dagelijks|iedere dag|elke dag|daily|every day|quotidien\w*|chaque jour|taglich)\b/.test(t))return{count:1,unit:"day"};
   if(/\b(?:wekelijks|iedere week|elke week|weekly|every week|hebdomadaire\w*|chaque semaine|wochentlich)\b/.test(t))return{count:1,unit:"week"};
   if(/\b(?:maandelijks|iedere maand|elke maand|monthly|every month|mensuel\w*|chaque mois)\b/.test(t))return{count:1,unit:"month"};
@@ -34,7 +38,7 @@ export function publisherDescriptionEvidence(description){
   for(const sentence of sentences(description)){
     const t=fold(sentence);
     const excerpt=bounded(sentence);
-    if(!found.suspension&&SUSPENDED.some(r=>r.test(t)))found.suspension={excerpt};
+    if(!found.suspension&&!/\b(?:not|never|niet|pas)\s+(?:suspended|paused|on hold|suspendue?s?|interrompue?s?)\b/.test(t)&&SUSPENDED.some(r=>r.test(t)))found.suspension={excerpt};
     if(!found.incomplete_inventory&&INCOMPLETE.some(r=>r.test(t)))found.incomplete_inventory={excerpt};
     // Exact marker statement, not an arbitrary mention of the token.
     if(!found.missing_value_marker){

@@ -98,9 +98,11 @@ assert.equal(tokenShard("~bevolk"),"be");assert.equal(idShard("national:x").leng
  assert.equal(publisherDescriptionEvidence("Measurements are grouped every 5 minutes."),null);
  assert.equal(publisherDescriptionEvidence("This dataset is not updated daily."),null);
  assert.equal(publisherDescriptionEvidence("No Data waarde: NaN Van 19 tot en met 21 maart is er geen data vanwege een defect.").missing_value_marker.value,"NaN");
- assert.equal(publisherDescriptionEvidence("Deze query wordt dagelijks uitgevoerd om deze dataset up te daten.")?.refresh_interval?.unit,undefined);
+ assert.equal(publisherDescriptionEvidence("Deze query wordt dagelijks uitgevoerd om deze dataset up te daten.").refresh_interval.unit,"day");
  assert.equal(publisherDescriptionEvidence("Cette base est mise à jour toutes les 5 minutes.").refresh_interval.count,5);
- assert.equal(publisherDescriptionEvidence("Updated every 5 minutes. Refreshed every hour.")?.refresh_interval?.count,5);
+ assert.equal(publisherDescriptionEvidence("Updated every 5 minutes. Refreshed every hour.").refresh_interval_ambiguous,true);
+ assert.equal(publisherDescriptionEvidence("Updates are not suspended."),null);
+ assert.equal(publisherDescriptionEvidence("Measurements are collected every 5 minutes and updated monthly."),null);
  const record={id:"test:desc",title:"parking",provider:"Test",description:"Unrelated text. ".repeat(45)+"Deze dataset wordt om de 3 minuten geüpdatet."};
  const {detail}=toDocs(record,{});assert.equal(detail.de.refresh_interval.count,3);assert.equal(detail.dt,1);assert.ok(detail.d.length<=600);
 }
