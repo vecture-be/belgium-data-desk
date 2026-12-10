@@ -28,3 +28,7 @@ Dedicated workflow runs offline tests on pushes and PRs. Live sample is separate
 ## Integration
 
 PR #429 against #399, four exclusive new files. Keep draft until combined CI, real permitted source replay and rights review; no automatic ingestion or public contract promotion. The offline implementation can be reviewed independently. No changes to shared files.
+
+### Bilingual PDF evidence completeness
+
+`pdfEvidenceMissing` lists common document references lacking a recognized PDF identifier on either side; `pdfEvidenceConfirmed` lists common references with matching non-null identifiers. Existing conflict fields remain unchanged. Missing evidence is diagnostic, not a conflict or confirmation of document equivalence. Prior full repository CI 48654135191 and offline audit 48654135216 passed; new regression CI must be checked separately. No authorized raw capture has been obtained.
