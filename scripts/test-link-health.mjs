@@ -212,6 +212,53 @@ console.log("ldes stream check tests passed");
     assert.deepEqual(loadProbesFromMemory(r2.results).size,0,"host_refused probes stay inconclusive");
   }finally{srv.closeAllConnections?.();srv.close()}
 }
+
+// Spatial format evidence describes inspected bytes, never complete data.
+{
+ const {spatialPrefixEvidence}=await import("./spatial-prefix-evidence.mjs");
+ const {interpretProbe}=await import("./curate.mjs");
+ const {probe,curatedProbeUrl}=await import("./probe-links.mjs");
+ const db=Buffer.alloc(100);db.write("SQLite format 3\0",0,"ascii");db.writeUInt32BE(0x47504b47,68);
+ assert.equal(spatialPrefixEvidence(db).kind,"geopackage_header");
+ db.writeUInt32BE(0,68);assert.equal(spatialPrefixEvidence(db).kind,"sqlite_header");
+ const shp=Buffer.alloc(100);shp.writeInt32BE(9994,0);shp.writeInt32LE(1000,28);shp.writeInt32LE(5,32);
+ assert.equal(spatialPrefixEvidence(shp).shape_type_code,5);
+ const tiff=Buffer.alloc(64);tiff.write("II");tiff.writeUInt16LE(42,2);tiff.writeUInt32LE(8,4);tiff.writeUInt16LE(3,8);
+ for(const [i,tag,value] of [[0,256,320],[1,257,200],[2,34735,1]]){
+  const offset=10+12*i;tiff.writeUInt16LE(tag,offset);tiff.writeUInt16LE(4,offset+2);tiff.writeUInt32LE(1,offset+4);tiff.writeUInt32LE(value,offset+8);
+ }
+ const raster=spatialPrefixEvidence(tiff);
+ assert.equal(raster.image_width,320);assert.equal(raster.image_height,200);assert.equal(raster.geotiff_tag_seen,true);
+ assert.equal(spatialPrefixEvidence(tiff.subarray(0,8)).image_width,undefined);
+ const zip=Buffer.alloc(40);zip.writeUInt32LE(0x04034b50,0);zip.writeUInt16LE(10,26);zip.write("a/data.shp",30);
+ assert.deepEqual(spatialPrefixEvidence(zip).member_extensions_seen,["shp"]);
+ const wfs='<wfs:WFS_Capabilities xmlns:wfs="http://www.opengis.net/wfs/2.0" version="2.0.0"><wfs:FeatureTypeList>';
+ const exception='<ows:ExceptionReport xmlns:ows="http://www.opengis.net/ows/1.1"><ows:Exception/></ows:ExceptionReport>';
+ const gml='<gml:FeatureCollection xmlns:gml="http://www.opengis.net/gml/3.2"></gml:FeatureCollection>';
+ assert.equal(spatialPrefixEvidence(Buffer.from(gml)).kind,"gml_feature_collection");
+ assert.equal(spatialPrefixEvidence(Buffer.from('<root><wfs:WFS_Capabilities/></root>')),null);
+ assert.equal(spatialPrefixEvidence(Buffer.from('<!DOCTYPE root SYSTEM "example"><root/>')),null);
+ const url="https://spatial.example/ows?SERVICE=WFS";
+ const probeUrl=curatedProbeUrl(url);
+ assert.equal(new URL(probeUrl).searchParams.get("request"),"GetCapabilities");
+ assert.equal(curatedProbeUrl("https://spatial.example/ows?SERVICE=WFS&REQUEST=DescribeFeatureType"),"https://spatial.example/ows?SERVICE=WFS&REQUEST=DescribeFeatureType");
+ const input={url,probeUrl,fmt:"WFS",ds:"test:spatial"};
+ const result=await probe(input,{fetchImpl:async()=>new Response(wfs,{headers:{"content-type":"text/xml"}})});
+ assert.equal(result.spatial.kind,"ogc_capabilities");assert.equal(result.spatial.service,"WFS");
+ assert.equal(result.probe_url,probeUrl);assert.equal(interpretProbe(result).formatMatch,true);
+ assert.equal(interpretProbe({...result,fmt:"WMS"}).formatMatch,false);
+ const bad=await probe(input,{fetchImpl:async()=>new Response(exception)});
+ assert.equal(bad.spatial.kind,"ogc_exception");assert.equal(interpretProbe(bad).formatMatch,false);
+ assert.equal(interpretProbe({fmt:"GML",status:200,sniff:"xml"}).formatMatch,null);
+ const file=path.join(dir,"spatial-probe.jsonl");
+ fs.writeFileSync(file,JSON.stringify(result)+"\n");
+ const item={id:"test:spatial",distributions:[{url,format:"WFS"}]};
+ annotateItems([item],loadProbes(file).byUrl);
+ assert.equal(item.distributionChecks[url].spatial_prefix.service,"WFS");
+ assert.equal(item.distributionChecks[url].spatial_prefix.probed_url,probeUrl);
+ assert.equal(item.distributionChecks[url].spatial_prefix.checked_on,result.checkedAt);
+}
+
 function loadProbesFromMemory(rows){
   const f=path.join(os.tmpdir(),"lh-mem-"+process.pid+".jsonl");
   fs.writeFileSync(f,rows.map(r=>JSON.stringify(r)).join("\n")+"\n");
