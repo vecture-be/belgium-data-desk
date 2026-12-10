@@ -62,19 +62,154 @@ def shape(value, depth=0):
         return {"count": len(value), "first": shape(value[0], depth+1) if value else None}
     return type(value).__name__
 
+def positive_id(value):
+    if type(value) is not int or value <= 0:
+        raise ValueError("Invalid publisher ID")
+    return value
+
+def string_field(obj, key):
+    value = obj.get(key)
+    if value is not None and not isinstance(value, str):
+        raise ValueError("Unexpected string field")
+    return value
+
+def rows(obj, key):
+    value = obj[key]
+    if not isinstance(value, list) or not all(isinstance(row, dict) for row in value):
+        raise ValueError("Unexpected source list")
+    return value
+
+def reference(obj, kind):
+    result = {"session": string_field(obj, "zittingsjaar")}
+    if kind == "pi":
+        result.update(number=string_field(obj, "nummer"), sequence=string_field(obj, "volgnr"))
+    else:
+        result["number"] = positive_id(obj["vraagnummer"])
+    return result
+
+def normalize(obj, kind, requested_id, evidence):
+    """Normalize observed source fields, without assuming dossier or legal-act identity."""
+    if kind not in ("pi", "schv") or positive_id(obj.get("id")) != positive_id(requested_id):
+        raise ValueError("Returned identity differs from requested identity")
+    record = {
+        "id": f"vlaams-parlement:{kind}:{requested_id}",
+        "source_native_id": requested_id, "source_kind": kind,
+        "jurisdiction": "BE-VLG", "publisher": "Vlaams Parlement", "language": "nl",
+        "source": evidence, "reuse_terms": LICENSE,
+        "reference": reference(obj, kind), "title": string_field(obj, "titel"),
+        "subject": string_field(obj, "onderwerp"),
+        "legal_force": "not_established", "coverage": "single_source_record",
+    }
+    # Keep source dates/statuses as observations, not harmonized lifecycle conclusions.
+    if "procedureverloop" in obj:
+        record["procedure"] = [
+            {"source_date": string_field(row, "datum"),
+             "source_status": string_field(row, "status"),
+             "source_document_type": string_field(row, "documentType")}
+            for row in rows(obj, "procedureverloop")]
+    if kind == "pi":
+        if not isinstance(obj.get("objecttype"), dict):
+            raise ValueError("Missing initiative type")
+        record["source_type"] = string_field(obj["objecttype"], "naam")
+        if "status" in obj:
+            record["source_statuses"] = [string_field(row, "status") for row in rows(obj, "status")]
+        if "document" in obj:
+            doc = obj["document"]
+            if not isinstance(doc, dict):
+                raise ValueError("Unexpected source document")
+            record["document"] = {
+                "source_url": string_field(doc, "url"),
+                "source_role": string_field(doc, "doel"),
+                "source_title": string_field(doc, "titel"),
+                "provisional": doc.get("isvoorlopigeversie"),
+            }
+            if record["document"]["provisional"] is not None and type(record["document"]["provisional"]) is not bool:
+                raise ValueError("Unexpected provisional flag")
+        relations = []
+        def add(row, path, source_role=None):
+            target = positive_id(row.get("id"))
+            relations.append({"target_id": f"vlaams-parlement:pi:{target}",
+                              "target_native_id": target, "source_path": path,
+                              "source_role": source_role,
+                              "self_reference": target == requested_id,
+                              "reference": reference(row, "pi")})
+        if "basis-initiatief" in obj:
+            if not isinstance(obj["basis-initiatief"], dict):
+                raise ValueError("Unexpected basis initiative")
+            add(obj["basis-initiatief"], "basis-initiatief")
+        if "parlementair-initiatief" in obj:
+            for row in rows(obj, "parlementair-initiatief"):
+                add(row, "parlementair-initiatief")
+        for field in ("is-basis-van", "is-verslag-van"):
+            if field in obj:
+                if not isinstance(obj[field], dict):
+                    raise ValueError("Unexpected relation container")
+                if "parlementair-initiatief" in obj[field]:
+                    for row in rows(obj[field], "parlementair-initiatief"):
+                        add(row, field + "/parlementair-initiatief")
+        if "samenhang" in obj:
+            for group in rows(obj, "samenhang"):
+                if "parlementair-initiatief" in group:
+                    for row in rows(group, "parlementair-initiatief"):
+                        add(row, "samenhang/parlementair-initiatief", string_field(group, "samenhangtype"))
+        record["relations"] = relations
+        # No relationship is inferred from shared reference/title or repeated IDs.
+        # Source list membership is not necessarily a dossier or procedural outcome.
+        record["observed_relation_fields"] = [
+            key for key in ("basis-initiatief", "parlementair-initiatief", "is-basis-van",
+                            "is-verslag-van", "samenhang") if key in obj]
+        for field in ("stemming", "staatsblad"):
+            if field in obj:
+                record[field + "_entry_count"] = len(rows(obj, field))
+    else:
+        record["source_type"] = "schriftelijke vraag"
+        record["source_answer_type"] = string_field(obj, "soort-antwoord")
+        if "bestand-ordered" in obj:
+            record["attachments"] = [
+                {"source_url": string_field(row, "URL"),
+                 "source_role": string_field(row, "doel"),
+                 "source_publication_date": string_field(row, "publicatiedatum")}
+                for row in rows(obj, "bestand-ordered")]
+        # Empty structured answer list is not proof of no answer or no attachment.
+        if "antwoord-minister" in obj:
+            record["structured_answer_entry_count"] = len(rows(obj, "antwoord-minister"))
+    return record
+
+# Independent controls read from the publisher's document pages, not JSON.
+CONTROLS = {
+    ("pi", 1907056): ("23-AC", "1", "2024-2025"),
+    ("pi", 558769): ("592", "3", "1993-1994"),
+    ("pi", 1806761): ("1986", "2", "2023-2024"),
+    ("pi", 1038513): ("666", "1", "2015-2016"),
+    ("schv", 2064688): (1238, None, "2025-2026"),
+}
+
+def summary(record):
+    ref = record["reference"]
+    observed = (ref["number"], ref.get("sequence"), ref["session"])
+    expected = CONTROLS[(record["source_kind"], record["source_native_id"])]
+    return {"id": record["id"], "reference": ref, "reference_matches_page": observed == expected,
+            "source_type": record["source_type"], "source_statuses": record.get("source_statuses"),
+            "procedure": record.get("procedure"),
+            "relations": [{k: v for k, v in rel.items() if k != "reference"}
+                          for rel in record.get("relations", [])],
+            "attachment_count": len(record["attachments"]) if "attachments" in record else None,
+            "structured_answer_entry_count": record.get("structured_answer_entry_count"),
+            "source_answer_type": record.get("source_answer_type"),
+            "gazette_entry_count": record.get("staatsblad_entry_count"),
+            "vote_entry_count": record.get("stemming_entry_count"),
+            "document_present": "document" in record, "legal_force": record["legal_force"]}
+
 def audit():
     failed = 0
     for kind, native_id in SAMPLES:
         try:
             obj, evidence = load(kind, native_id)
-            # Do not assume request-path identity is the returned entity identity.
-            candidates = {key: value for key, value in obj.items()
-                          if key.lower() in ("id", "dodid", "piid", "schvid")
-                          and type(value) in (str, int) and str(value).isascii()
-                          and str(value).isdigit() and len(str(value)) <= 16}
-            print(json.dumps({"requested_kind": kind, "requested_id": native_id,
-                              "evidence": evidence, "identity_candidates": candidates,
-                              "schema": shape(obj), "legal_force": "not_established"},
+            record = normalize(obj, kind, native_id, evidence)
+            report = summary(record)
+            if not report["reference_matches_page"]:
+                failed += 1
+            print(json.dumps({"evidence": evidence, "normalized": report},
                              ensure_ascii=False, sort_keys=True))
         except (OSError, ValueError, RecursionError) as err:
             failed += 1
@@ -96,6 +231,34 @@ def self_test():
             pass
         else:
             raise AssertionError("Invalid source accepted")
+    pi = {"id": 123, "nummer": "592", "volgnr": "3", "zittingsjaar": "1993-1994",
+          "objecttype": {"naam": "Tekst aangenomen"}, "titel": "Title",
+          "procedureverloop": [{"datum": "1995-04-05", "status": "Aangenomen"}],
+          "parlementair-initiatief": [{"id": 123}, {"id": 122}],
+          "basis-initiatief": {"id": 122}, "stemming": [], "staatsblad": []}
+    normalized = normalize(pi, "pi", 123, {})
+    assert normalized["legal_force"] == "not_established"
+    assert normalized["relations"][0]["source_path"] == "basis-initiatief"
+    assert normalized["relations"][1]["self_reference"]
+    assert normalized["relations"][2]["target_native_id"] == 122
+    assert normalized["staatsblad_entry_count"] == 0
+    assert normalized["procedure"][0]["source_date"] == "1995-04-05"
+    question = {"id": 123, "vraagnummer": 1238, "zittingsjaar": "2025-2026",
+                "bestand-ordered": [{"URL": "https://example.invalid/q", "doel": "answer"}],
+                "antwoord-minister": []}
+    q = normalize(question, "schv", 123, {})
+    assert q["id"] != normalized["id"]
+    assert q["structured_answer_entry_count"] == 0 and len(q["attachments"]) == 1
+    assert "procedure" not in q and "relations" not in q
+    for bad in ({**pi, "id": True}, {**pi, "id": 999},
+                {**pi, "parlementair-initiatief": [{"id": 0}]},
+                {**pi, "procedureverloop": "invalid"}):
+        try:
+            normalize(bad, "pi", 123, {})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid publisher record accepted")
     print("Flemish source audit offline checks passed")
 
 if __name__ == "__main__":
