@@ -29,10 +29,12 @@ def digest(data):
 
 def detail_url(base, href):
     url = urlsplit(urljoin(base, href))
+    if href.startswith("desktopdefault.aspx/"):
+        url = urlsplit(urljoin(ORIGIN + "/", href))
     match = re.fullmatch(DETAIL_PATH, url.path)
     if (url.scheme != "https" or url.netloc != "pdg.be" or url.query
             or url.fragment or not match or int(match[1]) not in PAGES):
-        raise ValueError("unrecognized PDG detail URL")
+        raise ValueError(f"unrecognized PDG detail URL: host={url.hostname!r}, path={url.path[:180]!r}, query_present={bool(url.query)}, fragment_present={bool(url.fragment)}")
     return url.geturl(), match[3]
 
 
