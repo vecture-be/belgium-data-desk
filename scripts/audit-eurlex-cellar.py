@@ -24,6 +24,8 @@ CONTROLS = {
 # Independent UNION branches avoid multiplying expressions by dates and types.
 PATTERNS = {
     "identity": "BIND(?work AS ?value)",
+    "work_alias": '?work owl:sameAs ?value . FILTER(STRSTARTS(STR(?value), "http://data.europa.eu/eli/") || STRSTARTS(STR(?value), "http://publications.europa.eu/resource/celex/") || STRSTARTS(STR(?value), "http://publications.europa.eu/resource/oj/"))',
+    "journal_alias": '?work cdm:resource_legal_published_in_official-journal ?journal . ?journal owl:sameAs ?value . FILTER(STRSTARTS(STR(?value), "http://publications.europa.eu/resource/oj/"))',
     "type": "?work cdm:resource_legal_type ?value .",
     "class": "?work a ?value .",
     "document_date": "?work cdm:work_date_document ?value .",
@@ -33,8 +35,14 @@ PATTERNS = {
     "act_publication_date": "?work cdm:official-journal-act_date_publication ?value .",
     "language": "?expression cdm:expression_belongs_to_work ?work ; cdm:expression_uses_language ?value .",
 }
+EXPECTED_TYPE = {"32019L1024": "L", "32024R1689": "R", "52018PC0234": "PC"}
+EXPECTED_ELI = {
+    "32019L1024": "http://data.europa.eu/eli/dir/2019/1024/oj",
+    "32024R1689": "http://data.europa.eu/eli/reg/2024/1689/oj",
+}
+UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 DATE_FIELDS = {"document_date", "journal_date", "act_publication_date", "linked_act_publication_date"}
-URI_FIELDS = {"identity", "class", "journal", "language"}
+URI_FIELDS = {"identity", "class", "journal", "language", "work_alias", "journal_alias"}
 
 
 class EvidenceError(ValueError):
@@ -88,7 +96,7 @@ def normalize(celex, payload):
     values = {name: set() for name in PATTERNS}
     for row in rows:
         work = binding(row, "work", {"uri"})["value"]
-        if not re.fullmatch(re.escape(ROOT) + r"cellar/[0-9a-fA-F-]{36}", work):
+        if not re.fullmatch(re.escape(ROOT) + r"cellar/" + UUID, work):
             raise EvidenceError("unexpected CELLAR work URI")
         works.add(work)
         field = binding(row, "field", {"literal"})["value"]
@@ -105,9 +113,15 @@ def normalize(celex, payload):
     if len(works) != 1 or values["identity"] != works:
         raise EvidenceError("missing or ambiguous work identity")
     work = next(iter(works))
+    aliases = values["work_alias"]
+    celex_alias = ROOT + "celex/" + celex
+    if celex_alias not in aliases:
+        raise EvidenceError("requested CELEX alias absent")
     document_dates = sorted(values["document_date"])
     publication_dates = sorted(values["journal_date"] | values["act_publication_date"] | values["linked_act_publication_date"])
     issues = []
+    if len(values["type"]) != 1:
+        issues.append("missing_or_multiple_source_types")
     if len(document_dates) != 1:
         issues.append("missing_or_multiple_document_dates")
     if len(publication_dates) > 1:
@@ -120,7 +134,13 @@ def normalize(celex, payload):
         "row_count": len(rows),
         "document_date": document_dates[0] if len(document_dates) == 1 else None,
         "publication_date": publication_dates[0] if len(publication_dates) == 1 and not issues else None,
-        "publication_date_evidence": "publisher_metadata_only" if publication_dates else "not_observed",
+        "publication_date_evidence": "withheld_due_to_conflict" if publication_dates and issues else "publisher_metadata_only" if publication_dates else "not_observed",
+        "publication_model": (
+            "act_level" if values["act_publication_date"] or values["linked_act_publication_date"] else
+            "issue_level" if values["journal_date"] else "not_observed"
+        ) if not issues else "unresolved",
+        "eli_aliases": sorted(v for v in aliases if v.startswith("http://data.europa.eu/eli/")),
+        "source_type": next(iter(values["type"])) if len(values["type"]) == 1 else None,
         "languages": sorted(x.rsplit("/", 1)[-1] for x in values["language"]),
         "evidence": {k: sorted(v) for k, v in values.items()},
         "issues": issues, "legal_force": "not_assessed",
@@ -133,7 +153,8 @@ def check_control(record):
     if (record["issues"] or record["document_date"] != expected_document
             or record["publication_date"] != expected_publication
             or not {"ENG", "FRA", "NLD"}.issubset(record["languages"])
-            or not record["evidence"]["type"] and not record["evidence"]["class"]):
+            or record["source_type"] != EXPECTED_TYPE[record["celex"]]
+            or EXPECTED_ELI.get(record["celex"]) and EXPECTED_ELI[record["celex"]] not in record["eli_aliases"]):
         raise EvidenceError("reviewed control mismatch: " + record["celex"])
 
 
@@ -171,6 +192,8 @@ def fixture(work=None):
     rows = [row("identity", work, "uri"), row("class", CDM + "directive", "uri"),
             row("document_date", "2019-06-20", datatype=XSD + "date"),
             row("journal_date", "2019-06-26", datatype=XSD + "date")]
+    rows += [row("type", "L"), row("work_alias", ROOT + "celex/32019L1024", "uri"),
+             row("work_alias", EXPECTED_ELI["32019L1024"], "uri")]
     rows += [row("language", ROOT + "authority/language/" + lang, "uri") for lang in ("ENG", "FRA", "NLD")]
     return {"head": {"vars": ["work", "field", "value"]}, "results": {"bindings": rows}}, row
 
@@ -212,6 +235,27 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize("32019L1024", data)
 
+    def test_alias_and_source_type_required(self):
+        data, row = fixture()
+        data["results"]["bindings"] = [r for r in data["results"]["bindings"] if r["value"]["value"] != ROOT + "celex/32019L1024"]
+        with self.assertRaises(ValueError):
+            normalize("32019L1024", data)
+        data, row = fixture()
+        data["results"]["bindings"].append(row("type", "R"))
+        record = normalize("32019L1024", data)
+        self.assertIsNone(record["source_type"])
+        self.assertIsNone(record["publication_date"])
+
+    def test_post_2023_model_and_impossible_chronology(self):
+        data, row = fixture()
+        rows = data["results"]["bindings"]
+        rows[3] = row("act_publication_date", "2019-06-26", datatype=XSD + "date")
+        self.assertEqual(normalize("32019L1024", data)["publication_model"], "act_level")
+        rows[3] = row("act_publication_date", "2019-06-19", datatype=XSD + "date")
+        record = normalize("32019L1024", data)
+        self.assertIsNone(record["publication_date"])
+        self.assertEqual(record["publication_date_evidence"], "withheld_due_to_conflict")
+
     def test_no_truncated_or_unknown_query(self):
         data, _ = fixture()
         data["results"]["bindings"] *= LIMIT
@@ -220,7 +264,7 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             query("unknown")
         self.assertIn("LIMIT 513", query("32019L1024"))
-        self.assertEqual(query("32019L1024").count("owl:sameAs"), len(PATTERNS))
+        self.assertEqual(query("32019L1024").count("<" + ROOT + "celex/32019L1024>"), len(PATTERNS))
 
 
 def main():
