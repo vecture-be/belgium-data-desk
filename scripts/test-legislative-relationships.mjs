@@ -72,6 +72,22 @@ function verify(fixture,build,walloonClaims,pfwbClaims,fromReports){
   eq(pfwbClaims(pc.event,{identity:"matched",relations:"disagrees"},pc.evidence)[0].state,"unresolved","set disagreement not fabricated negative");
   eq(index.query(old,{observationId:"nonexistent"}).nodeObservedInSelection,false,"unknown edition");
   throws(()=>build(Array.from({length:129},(_,i)=>({...positive,evidence:{...positive.evidence,observationId:"synthetic:"+i}}))),"per-edge observation budget");
+  eq(index.query(old).withheld,1,"withheld relation count explicit");
+  eq(index.query(old,{includeUnresolved:true}).withheld,0,"inspection includes unresolved edge");
+  eq(index.query(old).statusCounts,{corroborated:4,unresolved:1,contradicted:0,conflicting_observations:0},"status counts independent of pagination");
+  eq(conflict.query(positive.from).withheld,1,"conflict not silently returned as no observations");
+  const invalidReport={...wc.report,eventEvidence:"unverified",corroboratedLinks:[],embeddedCorroboratedLinks:[]};
+  const invalidClaims=walloonClaims(invalidReport,wc.evidence);
+  eq(invalidClaims.some(c=>c.reason==="event_evidence_unverified"),true,"structural uncertainty preserved");
+  eq(invalidClaims.every(c=>c.state!=="corroborated"),true,"invalid source list never promoted");
+  // Scale control is deliberately synthetic, not a publisher observation.
+  const large=build(Array.from({length:14000},(_,i)=>({...positive,from:{...positive.from,nativeId:"synthetic-event-"+i},to:{...positive.to,nativeId:"synthetic-document"}})));
+  eq(large.summary().relationships,14000,"full collection scale control");
+  const hub={...positive.to,nativeId:"synthetic-document"};
+  eq(large.query(hub,{limit:2}).total,14000,"bounded page over high-degree node");
+  eq(large.query(hub,{limit:2}).relationships.length,2,"page size bounded");
+  eq(large.traverse(hub,{depth:3,maxNodes:10,maxEdges:10}).nodes.length,10,"graph visit budget");
+  eq(large.traverse(hub,{depth:3,maxNodes:10,maxEdges:10}).truncated,true,"high degree traversal truncation");
   return {assertions,summary:index.summary()};
 }
 const fixture=JSON.parse(readFileSync(new URL('../research/legislation/relationships/verified-controls.json',import.meta.url),'utf8'));
