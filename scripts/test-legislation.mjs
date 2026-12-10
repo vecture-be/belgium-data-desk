@@ -1,3 +1,4 @@
+import { normalizeCodexVersionList, selectCodexVersion, attachCodexVersionDetail } from "../lib/codex-versions.mjs";
 import { selectArticleVersion, selectArticleVersionMetadata, compareArticleVersions, searchDossiers } from "../lib/legislation.mjs";
 import { dossier } from "../research/legislation/company-car-proposal.mjs";
 
@@ -36,6 +37,35 @@ function runTests() {
   check(searchDossiers([dossier],"unrelated pensions").length===0,"no unrelated match");
   check(searchDossiers([dossier],"company vehicles",{jurisdiction:"be-flanders"}).length===0,"jurisdiction filter");
   check(dossier.proceduralStatus.value==="unknown"&&dossier.proposedEffect.year===2028&&dossier.relationships[0].kind==="proposes_amendment_to","proposal is not law");
+
+  // Reviewed actual list metadata: audit 48649863288, article 1327027.
+  // Detail text below is synthetic, not a quotation of the legal article.
+  const codexRows=[
+    [1483297,"2023-09-08","2024-06-26"],
+    [1507241,"2024-06-27","2026-01-24"],
+    [1537794,"2026-01-25","2026-09-07"],
+    [1544788,"2026-09-08",null]
+  ].map(([Id,start,end])=>({Id,StartDatum:start+"T00:00:00",EindDatum:end?end+"T00:00:00":null,StartDatumConditie:"SpecifiedDate",EindDatumConditie:"SpecifiedDate"}));
+  const evidence={observedOn:"2026-12-10"};
+  const codex=normalizeCodexVersionList(1327027,{TotaalAantal:4,ResultatenLijst:codexRows},evidence);
+  for(const [date,id] of [["2024-06-26",1483297],["2024-06-27",1507241],["2026-01-24",1507241],["2026-01-25",1537794],["2026-09-07",1537794],["2026-09-08",1544788]]){
+    const hit=selectCodexVersion(codex,date);
+    check(hit.status==="matched"&&hit.version.nativeVersionId===id&&hit.legalForce==="not_established","actual Codex list boundary "+date);
+  }
+  check(selectCodexVersion(codex,"2023-09-07").status==="not_found_in_supplied_versions","no prior-version fallback");
+  check(selectCodexVersion(codex,"2005-01-01").status==="historical_coverage_unverified","pre-versioning cutoff");
+  const incomplete=normalizeCodexVersionList(1327027,{TotaalAantal:5,ResultatenLijst:codexRows},evidence);
+  check(selectCodexVersion(incomplete,"2026-12-10").status==="indeterminate_coverage","partial Codex list");
+  const special={...codexRows[3],StartDatum:"2900-01-01T00:00:00",StartDatumConditie:"DateToBeDeterminedByMinister"};
+  const conditional=normalizeCodexVersionList(1327027,{TotaalAantal:1,ResultatenLijst:[special]},evidence);
+  check(conditional.versions[0].start.kind==="conditional"&&selectCodexVersion(conditional,"2026-12-10").status==="indeterminate","magic date with condition");
+  const legacy=normalizeCodexVersionList(1327027,{TotaalAantal:1,ResultatenLijst:[{...special,StartDatumConditie:"SpecifiedDate"}]},evidence);
+  check(legacy.versions[0].start.kind==="unknown","legacy magic date must not become literal");
+  const detail={...codexRows[3],Tekst:"<p>Synthetic exact source representation.</p>\n"};
+  const exact=attachCodexVersionDetail(codex.versions[3],detail,evidence);
+  check(exact.text===detail.Tekst&&exact.textRepresentation==="publisher_Tekst_exact"&&exact.source.notOfficialGazette,"raw publisher representation retained");
+  rejects(()=>attachCodexVersionDetail(codex.versions[3],{...detail,Id:1537794},evidence),"detail identity mismatch");
+  rejects(()=>attachCodexVersionDetail(codex.versions[3],{...detail,EindDatum:"2027-01-01"},evidence),"detail date mismatch");
   return n;
 }
 console.log(`Legislation: ${runTests()} assertions passed`);
