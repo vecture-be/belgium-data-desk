@@ -81,5 +81,22 @@ class WeblexEvidenceTests(unittest.TestCase):
         self.assertNotIn("montitre", URL)
 
 
+    def test_publisher_cover_pair(self):
+        # Reviewed reference pair from A-129/2 (document) and A-129/1
+        # (publisher dossier label); abbreviated synthetic layout.
+        doc, dossier = "A-129/2-2024/2025", "A-129/1-2024/2025"
+        text = "A-129/2 – 2024/2025    A-129/2 – 2024/2025\n" + "\n".join(["body"]*12) + "\nFiche van het dossier: A-129/1 – 2024/2025   Fiche du dossier : A-129/1 – 2024/2025"
+        self.assertTrue(w.cover_evidence(text, doc, dossier)["cover_reference_pair_observed"])
+        self.assertFalse(w.cover_evidence(text.replace("Fiche du dossier : A-129/1", "Fiche du dossier : A-130/1"), doc, dossier)["cover_reference_pair_observed"])
+        self.assertFalse(w.cover_evidence(text.replace("Fiche van het dossier:", "Text").replace("Fiche du dossier :", "Text"), doc, dossier)["cover_reference_pair_observed"])
+        self.assertFalse(w.cover_evidence(text, dossier, dossier)["cover_reference_pair_observed"])
+
+    def test_annotation_scope(self):
+        url = "https://www.parlement.brussels/weblex-doc-det/?moncode=PC791&base=1"
+        text = url + "\n" + url + "&taal=nl\n" + url.replace("base=1", "base=2") + "\n" + url.replace("parlement.brussels", "parlement.brussels.example")
+        self.assertEqual(w.annotation_candidates(text, "1"), {"same_scope_dossier_annotation_count": 1, "unique_dossier_annotation_code": "PC791"})
+        self.assertIsNone(w.annotation_candidates(text + "\n" + url.replace("PC791", "QB281"), "1")["unique_dossier_annotation_code"])
+
+
 if __name__ == "__main__":
     unittest.main()
