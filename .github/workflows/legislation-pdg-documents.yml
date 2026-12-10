@@ -1,0 +1,23 @@
+name: PDG legislative evidence
+on:
+  push:
+    branches: [legislation/pdg-document-evidence]
+    paths:
+      - 'scripts/*pdg-documents.py'
+      - '.github/workflows/legislation-pdg-documents.yml'
+  pull_request:
+    branches: [legislation/evidence-foundation]
+    paths:
+      - 'scripts/*pdg-documents.py'
+      - '.github/workflows/legislation-pdg-documents.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-pdg-documents.py
+      - run: python3 scripts/audit-pdg-documents.py
