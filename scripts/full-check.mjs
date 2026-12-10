@@ -2,7 +2,7 @@
 // dataset card states exact row counts, the real time coverage, duplicate rows and a content hash instead of figures from the
 // first 256 KiB (scripts/probe-links.mjs).
 //   node scripts/full-check.mjs [--out .cache/full-check.jsonl] [--previous .cache/full-check-prev.jsonl] [--shard 1/6]
-//                               [--max-mb 100] [--budget-minutes 300] [--limit 50]
+//                               [--max-mb 100] [--budget-minutes 300] [--limit 50] [--dataset-ids id1,id2]
 // One file per dataset (pickTabularDistribution), at most 2 requests per host at a time. Every file is downloaded every run: the
 // content hash, compared with the previous run, says whether and when the data changed (contentHistory), and the ETag /
 // Last-Modified headers are checked against it (headerCheck) rather than trusted. Files over the size cap are recorded as too_large
@@ -32,6 +32,22 @@ export function loadWork(items){
     seen.set(d.url,{url:d.url,fmt:/tsv/i.test(d.format||d.url)?"TSV":"CSV",ds:it.id,prov:it.provider||""});
   }
   return [...seen.values()];
+}
+// Manual targeted refresh selects exact catalogue IDs, never arbitrary URLs.
+export function targetedWork(items,selection){
+  if(selection===undefined||selection==="")return loadWork(items);
+  const raw=String(selection),ids=raw.split(",").map(s=>s.trim());
+  if(ids.length>20||ids.some(s=>!s||s.length>512)||new Set(ids).size!==ids.length)
+    throw Error("Provide 1–20 distinct, exact comma-separated dataset IDs.");
+  const byId=new Map(items.map(it=>[it.id,it]));
+  const chosen=[];
+  for(const id of ids){
+    const it=byId.get(id);
+    if(!it)throw Error("Unknown catalogue dataset ID: "+id);
+    if(!loadWork([it]).length)throw Error("No eligible tabular distribution for dataset: "+id);
+    chosen.push(it);
+  }
+  return loadWork(chosen);
 }
 // Some hosts refuse automated traffic from cloud machines (connections that never open, 403, 429 or 503 on every request). The
 // check respects that: after REFUSE_AFTER refusals in a row with no success, the host's remaining files are not requested this run
@@ -181,9 +197,11 @@ function loadItems(){return loadRecords().map(r=>({...r,provider:r.publisher}))}
 
 /** Combine shard outputs with the previous run: a file that failed or was not reached this time keeps its last profile
  *  (with last_error), so one bad week does not drop a card. Profiles older than maxAgeDays are dropped. */
-export function mergeRuns(previous,runs,{now=Date.now(),maxAgeDays=56}={}){
-  const out=new Map();
-  for(const [url,r] of previous)if(r.profile&&!invalidTabularProfile(r)&&now-Date.parse(r.checkedAt||0)<maxAgeDays*86400000)out.set(url,r);
+export function mergeRuns(previous,runs,{now=Date.now(),maxAgeDays=56,preserveUnselected=false}={}){
+  const out=new Map(),touched=preserveUnselected?new Set(runs.flatMap(r=>[...r.keys()])):null;
+  // A deliberately narrow audit must not expire or remove unrelated state.
+  // Normal weekly retention and validation remain unchanged.
+  for(const [url,r] of previous)if(touched&&!touched.has(url)||r.profile&&!invalidTabularProfile(r)&&now-Date.parse(r.checkedAt||0)<maxAgeDays*86400000)out.set(url,r);
   for(const run of runs)for(const [url,r] of run){
     const old=out.get(url);
     if(invalidTabularProfile(r)){const {profile,sha256,header_check,change,...rest}=r;out.set(url,{...rest,error:r.error||"non-delimited payload: contaminated profile"});continue}
@@ -197,7 +215,10 @@ async function main(){
   if(process.argv[2]==="--merge"){
     // node scripts/full-check.mjs --merge <out> <previous> <shard files...>
     const [,, ,outFile,prevFile,...inputs]=process.argv;
-    const merged=mergeRuns(readJsonl(prevFile),inputs.map(readJsonl));
+    const preserveUnselected=inputs.includes("--preserve-unselected");
+    const runs=inputs.filter(x=>x!=="--preserve-unselected").map(readJsonl);
+    if(preserveUnselected&&!runs.some(r=>r.size))throw Error("Targeted refresh produced no attempted files; previous state not replaced.");
+    const merged=mergeRuns(readJsonl(prevFile),runs,{preserveUnselected});
     fs.mkdirSync(path.dirname(path.resolve(outFile)),{recursive:true});
     fs.writeFileSync(outFile,[...merged.values()].map(r=>JSON.stringify(r)).join("\n")+"\n");
     const v=[...merged.values()];
@@ -212,7 +233,8 @@ async function main(){
   setNisReference(JSON.parse(fs.readFileSync(path.join(pub,"statbel/places-v1.json"),"utf8")).places);
   fs.mkdirSync(path.dirname(outFile),{recursive:true});
   const done=readJsonl(outFile);
-  let work=loadWork(loadItems()).filter(w=>inShard(w.url,shard)&&!done.has(w.url));
+  if(args["dataset-ids"]&&limit)throw Error("Do not combine exact dataset selection with a file limit.");
+  let work=targetedWork(loadItems(),args["dataset-ids"]).filter(w=>inShard(w.url,shard)&&!done.has(w.url));
   if(limit)work=work.slice(0,limit);
   const byHost=new Map();for(const w of work)(byHost.get(hostOf(w.url))||byHost.set(hostOf(w.url),[]).get(hostOf(w.url))).push(w);
   // biggest hosts first so they are not the tail of the run

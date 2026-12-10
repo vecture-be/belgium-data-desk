@@ -4,7 +4,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkFile, contentHistory, createHostGate, headerCheck, inShard, loadWork, mergeRuns } from "./full-check.mjs";
+import { checkFile, contentHistory, createHostGate, headerCheck, inShard, loadWork, mergeRuns, targetedWork } from "./full-check.mjs";
 import { refusedHosts } from "./change-log.mjs";
 import { createColumnProfiler, profileColumns, setNisReference, buildCard } from "./dataset-card.mjs";
 import { mergeFull, backfillDocs, buildCards } from "./build-cards.mjs";
@@ -310,4 +310,28 @@ console.log(JSON.stringify({ok:true,"full-check":"stream/row-set/headers/history
   const result=await checkFile({url:"https://example.org/wfs?service=WFS&request=GetFeature&Count=10",fmt:"CSV"},{fetchImpl:async()=>{throw new Error("must not fetch")}});
   assert.match(result.error,/limited API distribution/);
   assert.equal(result.profile,undefined);
+}
+
+
+{
+  const a={id:"harvest:a",distributions:[{format:"CSV",url:"https://x.be/a.csv"}]},b={id:"harvest:b",distributions:[{format:"CSV",url:"https://x.be/b.csv"}]};
+  const alias={...a,id:"national:alias"};
+  assert.deepEqual(targetedWork([a,b,alias],"national:alias").map(x=>[x.ds,x.url]),[["national:alias","https://x.be/a.csv"]]);
+  assert.equal(targetedWork([a,b],"").length,2);
+  assert.throws(()=>targetedWork([a,b],"https://x.be/a.csv"),/Unknown catalogue dataset ID/);
+  assert.throws(()=>targetedWork([a,b],"harvest:a,harvest:a"),/distinct/);
+  assert.throws(()=>targetedWork([a,b,{id:"missing"}],"missing"),/No eligible tabular distribution/);
+  const now=Date.parse("2026-12-10T00:00:00Z");
+  const old={url:"https://x.be/a.csv",profile:{rows:10},checkedAt:"2026-12-06T00:00:00Z"};
+  const unrelated={url:"https://x.be/b.csv",profile:{rows:4},checkedAt:"2026-01-01T00:00:00Z"};
+  const refused={url:"https://y.be/c.csv",error:"HTTP 403"};
+  const fresh={...old,profile:{rows:11},checkedAt:"2026-12-10T00:00:00Z"};
+  const previous=new Map([old,unrelated,refused].map(x=>[x.url,x]));
+  const result=mergeRuns(previous,[new Map([[fresh.url,fresh]])],{now,preserveUnselected:true});
+  assert.equal(result.get(old.url).profile.rows,11);
+  assert.deepEqual(result.get(unrelated.url),unrelated);
+  assert.deepEqual(result.get(refused.url),refused);
+  assert.equal(mergeRuns(previous,[new Map([[fresh.url,fresh]])],{now}).has(unrelated.url),false);
+  const failure={url:old.url,error:"HTTP 503",checkedAt:fresh.checkedAt};
+  assert.equal(mergeRuns(previous,[new Map([[failure.url,failure]])],{now,preserveUnselected:true}).get(old.url).last_error,"HTTP 503");
 }
