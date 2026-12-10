@@ -6,6 +6,7 @@ import json
 import re
 import sys
 import urllib.request
+import urllib.error
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -140,17 +141,21 @@ def main():
     args = parser.parse_args()
     reports = []
     for identity in CONTROLS:
-        try:
-            if args.replay_dir:
-                page = bounded_file(args.replay_dir / f"{identity}.html")
-                api = bounded_file(args.replay_dir / f"{identity}.json")
-            else:
-                page = fetch(PAGE + str(identity), "text/html")
-                api = fetch(API + str(identity), "application/json")
-            reports.append(audit_pair(identity, page, api))
-        except (OSError, ValueError, RecursionError, urllib.error.URLError) as exc:
-            reports.append({"native_id_requested": identity, "error_type": type(exc).__name__})
-    ok = all(r.get("source_link_corroborated") and r["api"]["matching_root_id_candidates"] for r in reports)
+        report = {"native_id_requested": identity, "promotion_allowed": False}
+        for kind, url, accept, extension, inspect in (
+            ("page", PAGE + str(identity), "text/html", "html", page_evidence),
+            ("api", API + str(identity), "application/json", "json", inspect_payload),
+        ):
+            try:
+                raw = bounded_file(args.replay_dir / f"{identity}.{extension}") if args.replay_dir else fetch(url, accept)
+                report[kind] = inspect(raw, identity)
+            except urllib.error.HTTPError as exc:
+                report[kind] = {"error_type": "HTTPError", "status": exc.code}
+            except (OSError, ValueError, RecursionError) as exc:
+                report[kind] = {"error_type": type(exc).__name__}
+        report["source_link_corroborated"] = bool(report["page"].get("api_link_matches") and report["page"].get("reviewed_reference_present"))
+        reports.append(report)
+    ok = all(r.get("source_link_corroborated") and r["api"].get("matching_root_id_candidates") for r in reports)
     print(json.dumps({"observed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
                       "mode": "private_replay" if args.replay_dir else "live",
                       "publisher": "Vlaams Parlement", "licence_source": LICENSE,
