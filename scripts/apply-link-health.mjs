@@ -23,7 +23,7 @@ export function loadProbes(file){
     const checkedAt=r.checkedAt||"",previous=byUrl.get(r.url);
     // Logs can be concatenated out of chronological order. Never let an
     // older record overwrite a newer conclusive observation.
-    if(!previous||(!Number.isFinite(Date.parse(previous.checkedAt))&&Number.isFinite(Date.parse(checkedAt)))||Date.parse(checkedAt)>Date.parse(previous.checkedAt)||checkedAt===previous.checkedAt)byUrl.set(r.url,{...h,fmt:r.fmt||null,sniff:r.sniff||null,checkedAt,at:checkedAt.slice(0,10)});
+    if(!previous||(!Number.isFinite(Date.parse(previous.checkedAt))&&Number.isFinite(Date.parse(checkedAt)))||Date.parse(checkedAt)>Date.parse(previous.checkedAt)||checkedAt===previous.checkedAt)byUrl.set(r.url,{...h,fmt:r.fmt||null,sniff:r.sniff||null,...(r.spatial&&!r.error&&r.status>=200&&r.status<300?{spatial:r.spatial,probe_url:r.probe_url||r.url}:{}),checkedAt,at:checkedAt.slice(0,10)});
     if(r.checkedAt&&r.checkedAt>newest)newest=r.checkedAt;
   }
   return{byUrl,at:newest.slice(0,10)};
@@ -107,7 +107,7 @@ export function annotateItems(items,byUrl,columnsByUrl=null,formatEvidence=null)
       const applies=evidence&&sameFormat(evidence.expected_format),linkMatch=probe?.ok&&sameFormat(probe.fmt)&&typeof probe.formatMatch==="boolean"?probe.formatMatch:null;
       const mismatch=applies?evidence.mismatch:linkMatch===null?null:!linkMatch;
       if(probe)tierHealth[d.url]={...probe,formatMatch:mismatch===null?null:!mismatch};
-      if(probe||evidence)observations[d.url]={...(probe?{link:{checked_on:probe.at||null,status:probe.status??null,reachable:!!probe.ok,expected_format:probe.fmt||null,observed_signature:probe.sniff||null,format_match:probe.formatMatch??null,applies_to_declared_format:sameFormat(probe.fmt)&&typeof probe.formatMatch==="boolean"}}:{}),...(evidence?{format:{checked_on:evidence.at,match:!evidence.mismatch,expected_format:evidence.expected_format||null,observed_signature:evidence.observed_signature||null,applies_to_declared_format:!!applies}}:{})};
+      if(probe||evidence)observations[d.url]={...(probe?{link:{checked_on:probe.at||null,status:probe.status??null,reachable:!!probe.ok,expected_format:probe.fmt||null,observed_signature:probe.sniff||null,format_match:probe.formatMatch??null,applies_to_declared_format:sameFormat(probe.fmt)&&typeof probe.formatMatch==="boolean"}}:{}),...(evidence?{format:{checked_on:evidence.at,match:!evidence.mismatch,expected_format:evidence.expected_format||null,observed_signature:evidence.observed_signature||null,applies_to_declared_format:!!applies}}:{}),...(probe?.spatial?{spatial_prefix:{...probe.spatial,checked_on:probe.checkedAt,probed_url:probe.probe_url,applies_to_declared_format:sameFormat(probe.fmt)}}:{})};
       if(mismatch===true)mismatchSet.add(d.url);
       else if(mismatch===false){mismatchSet.delete(d.url);verified.add(d.url)}
     }
