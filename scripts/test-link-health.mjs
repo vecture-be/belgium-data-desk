@@ -236,6 +236,14 @@ console.log("ldes stream check tests passed");
  const exception='<ows:ExceptionReport xmlns:ows="http://www.opengis.net/ows/1.1"><ows:Exception/></ows:ExceptionReport>';
  const gml='<gml:FeatureCollection xmlns:gml="http://www.opengis.net/gml/3.2"></gml:FeatureCollection>';
  assert.equal(spatialPrefixEvidence(Buffer.from(gml)).kind,"gml_feature_collection");
+
+ const capabilities='<wfs:WFS_Capabilities xmlns:wfs="http://www.opengis.net/wfs/2.0"><wfs:FeatureTypeList><!-- <wfs:FeatureType><wfs:Name>fake</wfs:Name></wfs:FeatureType> --><wfs:FeatureType><wfs:Name>water:stations</wfs:Name></wfs:FeatureType><wfs:FeatureType><wfs:Name>water:unfinished</wfs:Name>';
+ assert.deepEqual(spatialPrefixEvidence(Buffer.from(capabilities)).advertised_feature_type_names_seen,["water:stations"]);
+ const schema='<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"><xsd:element name="station" type="water:StationType"/><xsd:element name="level" type="xsd:double"/><!--<xsd:element name="fake"/>-->';
+ assert.deepEqual(spatialPrefixEvidence(Buffer.from(schema)).element_declarations_seen,[{name:"station",declared_type:"water:StationType"},{name:"level",declared_type:"xsd:double"}]);
+ const crs=gml.replace("</gml:FeatureCollection>",'<gml:Point srsName="urn:ogc:def:crs:EPSG::31370"/><!-- srsName="EPSG:9999" --></gml:FeatureCollection>');
+ assert.deepEqual(spatialPrefixEvidence(Buffer.from(crs)).declared_srs_names_seen,["urn:ogc:def:crs:EPSG::31370"]);
+
  assert.equal(spatialPrefixEvidence(Buffer.from('<root><wfs:WFS_Capabilities/></root>')),null);
  assert.equal(spatialPrefixEvidence(Buffer.from('<!DOCTYPE root SYSTEM "example"><root/>')),null);
  const url="https://spatial.example/ows?SERVICE=WFS";
