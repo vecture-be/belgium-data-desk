@@ -68,6 +68,16 @@ assert.equal(indexed.search({query:"ODJC 69 (2026-2027)",jurisdiction:"be-flande
 assert.equal(indexed.search({query:"!!!"}).total,0);
 assert.throws(()=>indexed.search({}));
 assert.throws(()=>buildPublicationIndex([result.records[0],result.records[0]]));
+// An index is an edition, not a mutable view over caller-owned records.
+const input=structuredClone(result.records[0]);
+const stable=buildPublicationIndex([input]);
+const original=structuredClone(input);
+input.title="changed externally";input.id="different";input.mediaReferences.push("external mutation");
+const returned=stable.search({query:original.id}).results[0];
+assert.deepEqual(returned,original);
+returned.title="changed via result";returned.mediaReferences.push("result mutation");
+assert.deepEqual(stable.search({query:original.id}).results[0],original);
+assert.throws(()=>buildPublicationIndex([original,{...original,id:original.id.toUpperCase()}]),/Ambiguous normalized publication identity/);
 assert.equal(buildPublicationIndex(blank.records).search({query:blank.records[0].reference}).total,1);
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
 const csv=[headers.join(";"),...rows.map(r=>headers.map(h=>quote(r[h])).join(";"))].join("\r\n");
