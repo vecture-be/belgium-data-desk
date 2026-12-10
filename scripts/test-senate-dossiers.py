@@ -61,6 +61,16 @@ class SenateTest(unittest.TestCase):
         self.assertEqual(result["dateConflicts"], ["senate:8-127/1"])
         self.assertEqual(result["pdfIdConflicts"], ["senate:8-127/1"])
 
+    def test_missing_pdf_evidence_is_not_agreement(self):
+        a = self.parse(fixture())
+        b = self.parse(fixture("fr", href="/unknown"), "fr")
+        result = senate.compare_languages(a, b)
+        self.assertEqual(result["pdfEvidenceMissing"], ["senate:8-127/1"])
+        self.assertEqual(result["pdfEvidenceConfirmed"], [])
+        self.assertEqual(result["pdfIdConflicts"], [])
+        b = self.parse(fixture("fr"), "fr")
+        self.assertEqual(senate.compare_languages(a, b)["pdfEvidenceConfirmed"], ["senate:8-127/1"])
+
     def test_canonical_redirect_preserves_dossier(self):
         old = senate.dossier_url(8, 127, "nl")
         self.assertTrue(senate.same_dossier_redirect(old, old.replace("www.senate.be", "senate.be").replace("/dossier", "dossier")))
