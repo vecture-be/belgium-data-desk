@@ -191,6 +191,7 @@ export async function profileNationalTabular(payload,{
  * This intentionally does not reject dates solely for being in the future. */
 export function isValidityDateColumn(name){
   const n=String(name??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  if(/^(?:hindrance|disruption|roadworks|workzone)(?:start|end)(?:date|time)?$/.test(n))return true; // planned/event validity, not reporting periods
   if(/^(?:erk|agr)(?:begin|eind|start|stop)datum$/.test(n))return true; // FAVV authorisation validity, not observation date.
   if(/expiry|expir(?:ation|atie|es|ed|e)|vervaldatum|vervalt|dateecheance|date(?:de)?validite|geldigheid|geldig(?:van|tot)|validity|(?:permit|licen[cs]e|approval|authori[sz]ation|agrement|vergunning|erkenning).*(?:date|start|end|debut|fin|datum|tot|van)|(?:date|datum)(?:de)?(?:fin|debut|start|end)?(?:permit|licen[cs]e|approval|authori[sz]ation|agrement|vergunning|erkenning)/.test(n))return true;
   if(/(?:forecast|prediction|prevision|voorspelling)(?:validfrom|validto|validtime|validdate|targetdate|targettime)/.test(n))return false;

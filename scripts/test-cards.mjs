@@ -107,6 +107,14 @@ console.log(JSON.stringify({ok:true,cards:"profile/keys/freshness/facts/drift",f
   const fc=buildCard({id:"forecast"},profileColumns(forecast,{bytesRead:forecast.length,totalBytes:forecast.length}),{now:"2026-12-06T00:00:00Z",file:{}});
   assert.deepEqual(fc.coverage.time,{from:"2026-12-07",to:"2026-12-08",column:"forecast_valid_time"});
 }
+{
+  const csv="hindrancestart;hindranceend;created_at;total;total_cum\n2025-01-01;2099-12-31;2025-01-01;1;1\n2027-04-18;2027-05-01;2025-01-02;2;3\n";
+  const c=buildCard({id:"workzone",frequency:"DAILY"},profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length}),{now:"2026-12-10T00:00:00Z"});
+  assert.equal(c.coverage.time,null);
+  assert.equal(c.freshness.latest_data_age_days,undefined);
+  assert.deepEqual(c.coverage.event_validity_bounds.map(x=>x.column),["hindrancestart","hindranceend"]);
+  assert.deepEqual(c.quality.potential_cumulative_columns,["total_cum"]);
+}
 console.log(JSON.stringify({ok:true,coverage:"reporting periods only"}));
 
 // row grain: the label columns that together identify a row, tested on the file

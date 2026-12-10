@@ -84,6 +84,28 @@ assert.equal(tokenShard("~bevolk"),"be");assert.equal(idShard("national:x").leng
  assert.equal(freshness({...r,catalogueModifiedAt:null}).metadata_updated,null);
  const meta=toDocs({...r,dataProcessedAt:null,updatedAt:"2026-10-01"},{});assert.equal(meta.light.ub,"metadata_processing");
 }
+{
+ const {publisherDescriptionEvidence,descriptionUpdateCycle}=await import("../public/publisher-description-evidence-v1.mjs");
+ const {toDocs}=await import("./build-mcp-index.mjs");
+ const empty={update_cycle:"not declared by the publisher",update_cycle_declared:false};
+ const parking=publisherDescriptionEvidence("Gegevens over de parkings en hun bezetting in realtime. Deze dataset wordt om de 3 minuten geüpdatet.");
+ assert.deepEqual([parking.refresh_interval.count,parking.refresh_interval.unit],[3,"minute"]);
+ assert.equal(descriptionUpdateCycle(empty,parking).update_cycle,"every 3 minutes");
+ const trees=publisherDescriptionEvidence("Op dit portaal wordt deze dataset normaal gezien iedere dag vernieuwd. Bij de Groendienst loopt een nieuw beheertraject waardoor de data momenteel niet wordt vernieuwd. Belangrijk om te weten is dat deze inventaris nog niet compleet is!");
+ assert.equal(trees.refresh_interval.normal_only,true);assert.ok(trees.suspension);assert.ok(trees.incomplete_inventory);
+ assert.equal(descriptionUpdateCycle(empty,trees).update_cycle_status,"publisher_reports_suspension");
+ assert.equal(descriptionUpdateCycle({update_cycle:"daily",update_cycle_code:"DAILY"},trees).update_cycle,"daily");
+ assert.equal(publisherDescriptionEvidence("Measurements are grouped every 5 minutes."),null);
+ assert.equal(publisherDescriptionEvidence("This dataset is not updated daily."),null);
+ assert.equal(publisherDescriptionEvidence("No Data waarde: NaN Van 19 tot en met 21 maart is er geen data vanwege een defect.").missing_value_marker.value,"NaN");
+ assert.equal(publisherDescriptionEvidence("Deze query wordt dagelijks uitgevoerd om deze dataset up te daten.").refresh_interval.unit,"day");
+ assert.equal(publisherDescriptionEvidence("Cette base est mise à jour toutes les 5 minutes.").refresh_interval.count,5);
+ assert.equal(publisherDescriptionEvidence("Updated every 5 minutes. Refreshed every hour.").refresh_interval_ambiguous,true);
+ assert.equal(publisherDescriptionEvidence("Updates are not suspended."),null);
+ assert.equal(publisherDescriptionEvidence("Measurements are collected every 5 minutes and updated monthly."),null);
+ const record={id:"test:desc",title:"parking",provider:"Test",description:"Unrelated text. ".repeat(45)+"Deze dataset wordt om de 3 minuten geüpdatet."};
+ const {detail}=toDocs(record,{});assert.equal(detail.de.refresh_interval.count,3);assert.equal(detail.dt,1);assert.ok(detail.d.length<=600);
+}
 const d=(format,url)=>({format,url,name:format});
 const items=[
   {id:"national:1",title:"Bevolking per gemeente",provider:"Statbel",description:"Population by municipality",dataKind:"dataset",topic:"population",licenseFamily:"open",license:"CC BY",tier:"ready",probe:{at:"2026-10-02",n:1,ok:1,mm:0,cors:1},distributions:[d("CSV","https://statbel.example/pop.csv")],formats:["CSV"],fields:[{name:"nis"},{name:"pop"}]},
