@@ -29,6 +29,10 @@ def reference(value):
             "part": m[4], "title": m[5]}
 
 def detail_url(href):
+    # Publisher emits CMS-root paths without a leading slash (observed live).
+    # Resolve only the exact reviewed path grammar at the origin root.
+    if href.startswith("desktopdefault.aspx/") and DETAIL.fullmatch("/" + href):
+        href = "/" + href
     url = urlsplit(urljoin(BASE, href))
     if (url.scheme != "https" or url.netloc not in ("pdg.be", "www.pdg.be")
             or url.query or url.fragment):
