@@ -281,6 +281,24 @@ console.log(JSON.stringify({ok:true,semantic_profile:"suppressed/unavailable mar
   assert.equal(timeCoverage({rows_exact:true,columns:[{...column,name:"bouwjaar"}]}),null);
 }
 
+// Inventory refresh fields are maintenance labels, never reporting periods.
+{
+  const {timeCoverage}=await import("./dataset-card.mjs");
+  const {isRefreshDateColumn,semanticColumn}=await import("../public/column-semantics-v1.mjs");
+  const csv="id;species;date_refreshed\nA;Platanus;2026-12-05\nB;Tilia;2026-12-09\n";
+  const p=profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
+  const card=buildCard({id:"test:tree-inventory"},p);
+  assert.equal(card.coverage.time,null);
+  assert.equal(card.coverage.observed_years,undefined);
+  assert.equal(card.coverage.refresh_time?.column,"date_refreshed");
+  assert.equal(card.coverage.refresh_time?.to,"2026-12-09");
+  assert.equal(card.coverage.refresh_time?.role,"record_refresh_timestamp");
+  assert.equal(isRefreshDateColumn("observation_date"),false);
+  assert.equal(semanticColumn({name:"date_refreshed",type:"date"}).semantic_role,"record_refresh_timestamp");
+  const mixed={rows_exact:true,columns:[{name:"date_refreshed",from:"2026-12-09",to:"2026-12-09",filled_pct:100},{name:"reporting_date",from:"2023-01-01",to:"2024-12-31",filled_pct:100}]};
+  assert.equal(timeCoverage(mixed).column,"reporting_date");
+}
+
 // Source month precision must survive both card generation and freshness.
 {
   const exact=csv=>profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});
