@@ -163,13 +163,45 @@ def detail_check(fetch, record):
     return "matched" if detail == record else "detail_disagreement"
 
 
+def inactive_probe(payload, active_ids):
+    """Filter membership is observed, not equivalent to verified inactive status."""
+    require(isinstance(payload, list) and len(payload) <= PAGE_SIZE, "invalid_inactive_sample")
+    ids = set()
+    labels = Counter()
+    for row in payload:
+        require(isinstance(row, dict), "invalid_inactive_row")
+        key = identifier(row.get("id"))
+        require(key not in ids, "duplicate_inactive_id")
+        ids.add(key)
+        value = row.get("is_active")
+        if "is_active" not in row:
+            observed = "absent"
+        elif value is None:
+            observed = "null"
+        elif isinstance(value, str) and value in ("Oui", "Non", "", "0", "1"):
+            observed = "string:" + repr(value)
+        elif isinstance(value, bool):
+            observed = "boolean:" + str(value)
+        elif type(value) is int and value in (0, 1):
+            observed = "integer:" + str(value)
+        else:
+            observed = "other:" + type(value).__name__
+        labels[observed] += 1
+    require(not (set(active_ids) & ids), "active_inactive_identity_overlap")
+    require("string:'Oui'" not in labels, "inactive_filter_returned_active_label")
+    return {"records": len(ids), "publisherActiveLabels": dict(labels),
+            "coverage": "bounded_sample_only", "statusInterpretation": "unverified"}
+
+
 def audit():
     client = Client()
-    active = scan_active(client.fetch)
-    # Bounded disjoint inactive control; do not claim inactive directory completeness.
-    inactive = normalize_list(client.fetch(isActive=0, limit=PAGE_SIZE, offset=0), "Non")
-    require(len(inactive) <= PAGE_SIZE, "inactive_limit_not_respected")
-    require(not (set(active) & set(inactive)), "active_inactive_identity_overlap")
+    try:
+        active = scan_active(client.fetch)
+    except EvidenceError as exc:
+        raise EvidenceError("active_replay:" + str(exc)) from exc
+    # Inactive field semantics were not observed in the initial browser sample.
+    # Preserve the shape and identity evidence separately, without coercing unknown labels.
+    inactive = inactive_probe(client.fetch(isActive=0, limit=PAGE_SIZE, offset=0), active)
     controls = {}
     # Compare one representative of each observed type, bounded to four detail requests.
     selected_types = set()
@@ -191,7 +223,8 @@ def audit():
         "activeIds": sorted(active),
         "activeMetadataSha256": digest(active),
         "typeCounts": dict(sorted(types.items())),
-        "inactiveSampleRecords": len(inactive),
+        "inactiveSampleRecords": inactive["records"],
+        "inactiveEvidence": inactive,
         "inactiveCoverage": "bounded_sample_only",
         "detailControls": controls,
         "detailCoverage": "bounded_sample_only",
@@ -257,6 +290,16 @@ class Tests(unittest.TestCase):
             return rows if calls == 1 else [dict(rows[0], name="changed"), rows[1]]
         with self.assertRaisesRegex(EvidenceError, "changed_during_audit"):
             scan_active(fetch)
+
+    def test_inactive_control_does_not_invent_status(self):
+        rows = [dict(sample("9"), is_active=None), dict(sample("10"), is_active="")]
+        observed = inactive_probe(rows, {"1"})
+        self.assertEqual(observed["publisherActiveLabels"], {"null": 1, "string:''": 1})
+        self.assertEqual(observed["statusInterpretation"], "unverified")
+        with self.assertRaisesRegex(EvidenceError, "identity_overlap"):
+            inactive_probe(rows, {"9"})
+        with self.assertRaisesRegex(EvidenceError, "returned_active_label"):
+            inactive_probe([sample("9")], {"1"})
 
     def test_detail_evidence(self):
         rec = normalize(sample())
