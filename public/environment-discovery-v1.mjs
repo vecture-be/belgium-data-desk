@@ -58,3 +58,26 @@ export function mapEditionEvidence(title,years){
  const year=Number(m[1]);
  return {title_edition_year:year,source:"dataset title",note:"Named map edition, not independently verified observation or validity period.",...(Array.isArray(years)&&(year<years[0]||year>years[1])?{differs_from_indexed_coverage:true}:{})};
 }
+
+// Format/operation evidence only, not a network inspection. Keep spatial
+// guidance conditional and bounded; do not make SQL or coverage claims.
+export function geospatialAccess(files=[]){
+ const options=[];
+ for(const file of files){
+  if(file.fm||file.fu)continue;
+  const format=fold(file.f),url=String(file.u||"");let service="",operation="";
+  try{const u=new URL(url),p=new Map([...u.searchParams].map(([k,v])=>[k.toLowerCase(),v.toLowerCase()]));service=p.get("service")||"";operation=p.get("request")||"";}catch{}
+  const type=[service,format].find(v=>["wfs","wms","wmts","wcs"].includes(v));
+  let role,check;
+  if(type==="wfs"){role="feature_service";check="Inspect capabilities, feature type, CRS, filters, pagination and server limits; a feature response is not proof of full coverage.";}
+  else if(type==="wms"||type==="wmts"){role="rendered_map_service";check="Use capabilities to identify layers and CRS. Rendered pixels are not an analytical vector or coverage download.";}
+  else if(type==="wcs"){role="coverage_service";check="Inspect capabilities, coverage identifier, CRS, resolution, nodata and subset limits before extracting values.";}
+  else if(["getcapabilities","describefeaturetype"].includes(operation)){role="service_metadata";check="Metadata or schema only; no features or measurements are established.";}
+  else if(/^(?:geo ?tiff?|tiff?)$/.test(format)){role="raster_file";check="Inspect CRS, pixel size, nodata, units and band semantics before point extraction or area statistics.";}
+  else if(/^(?:geo ?json|gml|shapefile|kml|kmz)$/.test(format)){role="vector_file";check="Inspect geometry type, CRS, feature count, validity and attribute schema before spatial joins or area calculations.";}
+  else if(/^(?:geo ?package|gpkg|file geodatabase)$/.test(format)){role="spatial_container";check="List layers and identify vector or raster contents before analysis.";}
+  if(role)options.push({url,role,check});
+  if(options.length===4)break;
+ }
+ return options.length?{basis:"declared format or URL operation; not independently inspected",options}:null;
+}
