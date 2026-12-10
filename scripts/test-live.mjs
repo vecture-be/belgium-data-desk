@@ -480,6 +480,24 @@ const four=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.starts
 assert.equal(four.nearest_stations.length,3);
 assert.deepEqual(four.station_search,{candidate_count:4,checked_count:3,search_radius_km:30,all_candidates_checked:false,lookup_status:"ok",raw_count:4,rejected_rows:{invalid_identifier:0,invalid_coordinates:0},outside_radius_rows:0,duplicate_id_rows:0,conflicting_ids:0});
 assert.ok(four.key_facts.some(f=>f.includes("3 closest of 4 candidates")));
+
+ // Expansion is bounded and occurs only when all nearer stations have stale or
+ // missing values. A fourth reporting station is usable evidence, not a model.
+{
+  const seven=JSON.stringify(Array.from({length:7},(_,i)=>({properties:{id:i+1,label:"station "+(i+1)},geometry:{coordinates:[4.701+i*0.01,50.881]}})));
+  const checked=[];
+  const series=u=>{
+    const id=Number(u.searchParams.get("station"));checked.push(id);
+    return new Response(JSON.stringify([{parameters:{phenomenon:{label:"Nitrogen dioxide"}},uom:"µg/m³",lastValue:{timestamp:id===4?now-3600e3:now-200*24*3600e3,value:7.5}}]),{status:200});
+  };
+  const adaptive=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),seven],[u=>u.pathname.endsWith("/timeseries"),series],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
+  assert.deepEqual(checked.sort((a,b)=>a-b),[1,2,3,4,5,6]);
+  assert.equal(adaptive.station_search.checked_count,6);
+  assert.equal(adaptive.station_search.all_candidates_checked,false);
+  assert.ok(adaptive.key_facts.some(f=>f.startsWith("Nearest reporting station among 6 checked: station 4")));
+  assert.ok(adaptive.key_facts.some(f=>f.includes("6 closest of 7 candidates")));
+}
+
 {
   const valid=JSON.parse(SOS_ST)[1],outside={properties:{id:99},geometry:{coordinates:[2.9,51.2]}};
   const lookup=async rows=>airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),JSON.stringify(rows)],[u=>u.pathname.endsWith("/timeseries"),sos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
