@@ -108,10 +108,12 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(audit.reconcile_reviewed_gazette(lifecycle, control)["state"], "unresolved")
 
     def test_meeting_probe_rejects_mismatched_identity(self):
-        raw = b'{"id":123,"agenda":[{"parlementair-initiatief":{"id":456},"stemming":[{"stem":"voor"}]}]}'
+        raw = b'{"vergadering":{"id":123,"agenda":[{"parlementair-initiatief":{"id":456},"stemming":[{"stem":"voor"}]}]},"volgende-vergadering":{"id":124,"stemming":[{"stem":"tegen"}]}}'
         result = audit.inspect_meeting(raw, 123, 456)
         self.assertFalse(result["vote_identity_confirmed"])
+        self.assertTrue(result["meeting_identity_confirmed"])
         self.assertTrue(any(x["kind"] == "exact_id_candidate" for x in result["candidate_paths"]))
+        self.assertTrue(all(x["path"].startswith("$.vergadering.") for x in result["candidate_paths"]))
         mismatch = audit.inspect_meeting(raw, 124, 456)
         self.assertEqual(mismatch["error_type"], "meeting_identity_mismatch")
         self.assertFalse(mismatch["vote_identity_confirmed"])
