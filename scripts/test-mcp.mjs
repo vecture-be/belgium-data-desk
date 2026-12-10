@@ -1260,7 +1260,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
       {id:"national:wa-noise",title:"Bruit routier",provider:"SPW ARNE",geoCoverage:"Wallonia",dataKind:"dataset",topic:"environment"},
       {id:"national:fl-noise",title:"Geluidsbelastingskaart 2021 wegverkeer",provider:"Departement Omgeving",geoCoverage:"Flanders",dataKind:"dataset",topic:"environment"},
       {id:"national:br-soil",title:"Soil condtion inventory",provider:"Bruxelles Environnement",dataKind:"dataset",topic:"geology"},
-      {id:"national:br-flood",title:"Flood hazard 2025",provider:"Bruxelles Environnement",geoCoverage:"Brussels-Capital",temporal:{start:"2013-01-01",end:"2013-12-31"},dataKind:"dataset",topic:"water"},
+      {id:"national:br-flood",title:"Flood hazard 2025",description:"Revised methodology compared with 2019 and 2024 studies.",provider:"Bruxelles Environnement",geoCoverage:"Brussels-Capital",temporal:{start:"2013-01-01",end:"2013-12-31"},dataKind:"dataset",topic:"water"},
       {id:"national:2f75f24b-961a-45f1-a2ca-0eed6b55d812",title:"Flood hazard 2019",provider:"Bruxelles Environnement",geoCoverage:"Brussels-Capital",temporal:{start:"2013-01-01",end:"2013-12-31"},dataKind:"dataset",topic:"water"},
       {id:"national:br-flood-risk",title:"Flood risk 2019",provider:"Bruxelles Environnement",geoCoverage:"Brussels-Capital",dataKind:"dataset",topic:"water"},
       {id:"national:br-trees",title:"Arbres gérés par la Ville de Bruxelles",provider:"Brussels Open Data",dataKind:"dataset",topic:"environment"},
@@ -1315,7 +1315,14 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
       const wrongRegion=await query("urban heat island Wallonia");assert.deepEqual(wrongRegion.results,[]);
       const flood=await query("flood hazard Brussels",{covers_year:2025});assert.deepEqual(flood.results,[]);
       assert.equal(flood.excluded_map_editions?.[0]?.id,"national:br-flood");
-      assert.equal((await query("flood hazard Brussels 2025")).results[0]?.map_edition?.title_edition_year,2025);
+      const selectedEdition=await query("flood hazard Brussels 2025");
+      assert.equal(selectedEdition.results[0]?.map_edition?.title_edition_year,2025);
+      assert.equal(selectedEdition.requested_map_edition?.year,2025);
+      assert.ok((await query("flood hazard Brussels 2019")).results.every(r=>r.map_edition?.title_edition_year===2019));
+      const application=(await call("get_dataset",{id:"curated:brussels-bruwater"})).structuredContent;
+      assert.equal(application.preview_available,false);
+      assert.equal(application.analysis?.download,undefined);
+      assert.equal(application.analysis?.access_links?.[0]?.kind,"landing_page");
       assert.equal((await query("BrugeoTool",{scope:"all"})).results[0]?.id,"curated:brussels-brugeotool");
       assert.ok((await query("BrugeoTool")).alternate_scopes?.scopes.includes("maps"));
       assert.equal((await query("certificats PEB Bruxelles",{scope:"publications"})).results[0]?.id,"curated:brussels-peb-statistics");
