@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {auditExport} from "./audit-walloon-publications.mjs";
+import {auditExport,comparePublisherMetadata} from "./audit-walloon-publications.mjs";
 import {buildPublicationIndex} from "../lib/legislative-publication-index.mjs";
 import {normalizeWalloonPublications,parseWalloonPublicationExport} from "../lib/walloon-publications.mjs";
 import {rows,headers} from "../research/legislation/walloon-publications-sample.mjs";
@@ -83,4 +83,14 @@ assert.notEqual(nextDay.normalizedRecordsSha256,audited.normalizedRecordsSha256)
 assert.equal(auditExport(bytes,{...evidence,countBefore:rows.length,countAfter:rows.length+1}).integrity,"coverage_unverified");
 assert.equal(auditExport(bytes,evidence).coverage.countCorroboration,"unverified_or_changed");
 assert.throws(()=>auditExport(Buffer.from([0xff]),evidence));
+// Equal counts do not establish that the export came from one edition.
+const meta={datasetId:"pw_publicationsdetail",dataProcessed:"2026-12-10T11:32:26Z",license:"CC BY",licenseUrl:"https://example.invalid/licence"};
+assert.deepEqual(comparePublisherMetadata(meta,{...meta}),{status:"matched_declarations",changedFields:[]});
+assert.equal(comparePublisherMetadata(meta,null).status,"unverified");
+assert.equal(comparePublisherMetadata({},{}).status,"unverified");
+const changed=auditExport(bytes,{...evidence,countBefore:rows.length,countAfter:rows.length,publisherMetadata:meta,publisherMetadataAfter:{...meta,licenseUrl:"https://example.invalid/other"}});
+assert.equal(changed.coverage.countCorroboration,"matched");
+assert.equal(changed.integrity,"edition_changed_during_export");
+assert.deepEqual(changed.metadataComparison.changedFields,["licenseUrl"]);
+assert.equal(changed.reviewRequired,true);
 console.log("Walloon publication adapter: live-sample replay, grain, temporal and integrity checks passed");

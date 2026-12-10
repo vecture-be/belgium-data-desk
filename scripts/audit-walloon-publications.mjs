@@ -12,15 +12,26 @@ const hash=bytes=>createHash("sha256").update(bytes).digest("hex");
 const increment=(counts,key)=>counts.set(key,(counts.get(key)||0)+1);
 const sorted=counts=>Object.fromEntries([...counts].sort(([a],[b])=>a<b?-1:a>b?1:0));
 
+// A matching row count alone cannot identify a stable source edition.
+// Compare only bounded, explicitly captured publisher declarations. Null values
+// are missing evidence, not proof that the publisher's content is unchanged.
+export function comparePublisherMetadata(before,after) {
+  if(!before||!after)return {status:"unverified",changedFields:[]};
+  const keys=["datasetId","dataProcessed","metadataProcessed","modified","license","licenseUrl","attributions","publisher","sourceDataset","sourceDomain","recordsCount","modifiedOnDataChange","modifiedOnMetadataChange"];
+  const changedFields=keys.filter(key=>JSON.stringify(before[key]??null)!==JSON.stringify(after[key]??null));
+  return {status:changedFields.length?"changed":before.dataProcessed&&after.dataProcessed?"matched_declarations":"unverified",changedFields};
+}
+
 // Transport integrity and row-count corroboration are not historical coverage.
 // Counts must come from the same unfiltered collection, before and after export.
-export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export",publisherMetadata=null}={}) {
+export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export",publisherMetadata=null,publisherMetadataAfter=null}={}) {
   if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>maxBytes)throw new RangeError("Export exceeds byte budget or is empty");
   for(const count of [countBefore,countAfter])if(count!==null&&(!Number.isSafeInteger(count)||count<0))throw new TypeError("Invalid source count");
   const csv=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
   const normalized=parseWalloonPublicationExport(csv,{observedOn,publisherProcessingDate,inputScope});
   const {coverage,records,conflicts,rejected}=normalized;
   const countsMatch=countBefore!==null&&countBefore===countAfter&&countBefore===coverage.inputRows;
+  const metadataComparison=comparePublisherMetadata(publisherMetadata,publisherMetadataAfter);
   const kinds=new Map(), conflictFields=new Map(), sourceTypes=new Map(), unclassifiedLabels=new Map(), rejectedFields=new Map();
   let futureDates=0,mediaVariants=0,unresolvedMedia=0,missingDocumentUrls=0,missingTitles=0;
   let earliest=null,latest=null;
@@ -67,7 +78,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     normalizedRecordsSha256:hash(JSON.stringify(records)),
     // DateEvidence depends on observation date, not just publisher content.
     publicationContentSha256:hash(JSON.stringify(records.map(({dateEvidence,...record})=>record))),
-    publisherMetadata,
+    publisherMetadata,publisherMetadataAfter,metadataComparison,
     coverage:{...coverage, countBefore,countAfter, countCorroboration:countsMatch?"matched":"unverified_or_changed"},
     quality:{kinds:sorted(kinds),sourceTypes:sorted(sourceTypes),conflictFields:sorted(conflictFields),rejectedFields:sorted(rejectedFields),
       unclassifiedTypeLabels:[...unclassifiedLabels].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,count])=>{const [sourceType,sourceTypeLabel]=JSON.parse(key);return {sourceType,sourceTypeLabel,count};}),futureDates,
@@ -75,7 +86,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     // No implicit promotion, even when counts agree: rights, scope and
     // reconciliation of conflicts still require review.
     reviewRequired:true,
-    integrity:coverage.rejectedRows||coverage.conflictingPublications?"quarantine_required":countsMatch?"count_corroborated":"coverage_unverified"
+    integrity:coverage.rejectedRows||coverage.conflictingPublications?"quarantine_required":metadataComparison.status==="changed"?"edition_changed_during_export":countsMatch?"count_corroborated":"coverage_unverified"
   };
 }
 async function boundedDownload(url,limit,fetchImpl=fetch) {
@@ -120,13 +131,18 @@ async function readPublisherMetadata(){
   const text=key=>typeof m[key]==="string"&&m[key].length<=300?m[key]:null;
   return {datasetId:data.dataset_id,fields:Object.keys(m).sort(),
     dataProcessed:text("data_processed"),metadataProcessed:text("metadata_processed"),
-    modified:text("modified"),license:text("license")};
+    modified:text("modified"),license:text("license"),licenseUrl:text("license_url"),
+    attributions:text("attributions"),publisher:text("publisher"),sourceDataset:text("source_dataset"),
+    sourceDomain:text("source_domain"),
+    recordsCount:Number.isSafeInteger(m.records_count)&&m.records_count>=0?m.records_count:null,
+    modifiedOnDataChange:typeof m.modified_updates_on_data_change==="boolean"?m.modified_updates_on_data_change:null,
+    modifiedOnMetadataChange:typeof m.modified_updates_on_metadata_change==="boolean"?m.modified_updates_on_metadata_change:null};
 }
 async function main(){
   const args=process.argv.slice(2);
   if(args.length&&!(args.length===2&&args[0]==="--file"))throw Error("Usage: node scripts/audit-walloon-publications.mjs [--file local.csv]");
   const observedOn=new Date().toISOString().slice(0,10);
-  let bytes,countBefore=null,countAfter=null,publisherMetadata=null,publisherProcessingDate=null;
+  let bytes,countBefore=null,countAfter=null,publisherMetadata=null,publisherMetadataAfter=null,publisherProcessingDate=null;
   if(args.length){
     if((await stat(args[1])).size>maxBytes)throw Error("Local export exceeds byte budget");
     bytes=await readFile(args[1]);
@@ -135,14 +151,15 @@ async function main(){
     try{countBefore=await readCount();}catch(e){console.error("Count before unavailable:",e.message);}
     try{publisherMetadata=await readPublisherMetadata();}catch(e){console.error("Publisher metadata unavailable:",e.message);}
     bytes=await boundedDownload(SOURCE.url,maxBytes);
+    try{publisherMetadataAfter=await readPublisherMetadata();}catch(e){console.error("Publisher metadata after unavailable:",e.message);}
     try{countAfter=await readCount();}catch(e){console.error("Count after unavailable:",e.message);}
   }
-  const processing=publisherMetadata?.dataProcessed;
+  const processing=comparePublisherMetadata(publisherMetadata,publisherMetadataAfter).status==="matched_declarations"?publisherMetadata.dataProcessed:null;
   if(typeof processing==="string"&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(processing)&&
     Number.isFinite(Date.parse(processing))&&new Date(processing.slice(0,10)).toISOString().slice(0,10)===processing.slice(0,10)){
     publisherProcessingDate=processing.slice(0,10);
   }
-  const report=auditExport(bytes,{observedOn,countBefore,countAfter,publisherMetadata,publisherProcessingDate,inputScope:args.length?"local_export":"publisher_export"});
+  const report=auditExport(bytes,{observedOn,countBefore,countAfter,publisherMetadata,publisherMetadataAfter,publisherProcessingDate,inputScope:args.length?"local_export":"publisher_export"});
   console.log(JSON.stringify(report,null,2));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
