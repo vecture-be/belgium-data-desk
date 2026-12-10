@@ -71,9 +71,11 @@ async function loadWork(){
   if(fs.existsSync(hv))items.push(...(JSON.parse(fs.readFileSync(hv,"utf8")).items||[]));
   const seen=new Map();
   for(const it of items)for(const d of it.distributions||[]){
-    if(!d?.url||!/^https:\/\//i.test(d.url)||!FORMATS.has(d.format)||seen.has(d.url))continue;
-    const probeUrl=spatialFormats.has(d.format)?curatedProbeUrl(d.url):d.url;
-    if(probeUrl)seen.set(d.url,{url:d.url,probeUrl,fmt:d.format,ds:it.id,prov:it.provider});
+    if(!d?.url||!/^https:\/\//i.test(d.url)||seen.has(d.url))continue;
+    const fmt=FORMATS.has(d.format)?d.format:/^(?:geo ?tiff?|tiff?)$/i.test(d.format||"")?"GEOTIFF":null;
+    if(!fmt||!FORMATS.has(fmt))continue;
+    const probeUrl=spatialFormats.has(fmt)?curatedProbeUrl(d.url):d.url;
+    if(probeUrl)seen.set(d.url,{url:d.url,probeUrl,fmt,ds:it.id,prov:it.provider});
   }
   for(const w of await loadCuratedWork())if(!seen.has(w.url))seen.set(w.url,w);
   return [...seen.values()];
@@ -102,7 +104,7 @@ export function createHostGate({after=REFUSE_AFTER}={}){
 }
 
 export async function probe(w,{fetchImpl=fetch,timeoutMs=20000}={}){
-  const t0=Date.now(),r={url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov};
+  const t0=Date.now(),r={url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov,...(w.probeUrl&&w.probeUrl!==w.url?{probe_url:w.probeUrl}:{})};
   // LDES pages can put their stream vocabulary after large JSON-LD contexts or members: read 128 KiB
   const want=w.fmt==="CSV"||w.fmt==="TSV"?PROFILE_BYTES:w.fmt==="LDES"?128*1024:SNIFF_BYTES;
   try{
