@@ -1,0 +1,25 @@
+name: Senate dossier source evidence
+on:
+  push:
+    branches: [legislation/senate-dossier-source-evidence]
+    paths:
+      - scripts/audit-senate-dossiers.py
+      - scripts/test-senate-dossiers.py
+      - .github/workflows/legislation-senate-evidence.yml
+  pull_request:
+    paths:
+      - scripts/audit-senate-dossiers.py
+      - scripts/test-senate-dossiers.py
+      - .github/workflows/legislation-senate-evidence.yml
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline regressions
+        run: python3 scripts/test-senate-dossiers.py
+      - name: Reviewed official source sample
+        run: python3 scripts/audit-senate-dossiers.py
