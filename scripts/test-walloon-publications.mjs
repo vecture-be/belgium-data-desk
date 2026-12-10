@@ -156,3 +156,8 @@ assert.deepEqual(linked.corroboratedLinks,[{eventId:"be:walloon-parliament:event
 assert.equal(reconcileWalloonEvent("32035",[eventRow],result.records,{reportedTotal:2}).corroboratedLinks.length,0);
 assert.deepEqual(reconcileWalloonEvent("32035",[{...eventRow,publication_pub_lien:"different"}],result.records,{reportedTotal:1}).unresolved[0].issues,["detail_url_mismatch"]);
 assert.equal(reconcileWalloonEvent("32035",[eventRow,{...eventRow,event_publications:"[]"}],result.records,{reportedTotal:2}).corroboratedLinks.length,0);
+
+const agendaRow={...eventRow,publication:JSON.stringify({pub_id:"53655",pub_type:eventDoc.sourceType})};
+delete agendaRow.publication_pub_id;
+assert.equal(reconcileWalloonEvent("32035",[agendaRow],result.records,{reportedTotal:1,sourceCollection:"pw_agenda"}).corroboratedLinks.length,1);
+assert.deepEqual(reconcileWalloonEvent("32035",[],result.records,{reportedTotal:0}).anomalies,{no_rows_observed:1});

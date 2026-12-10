@@ -89,7 +89,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
       scopedReferencesReplayed,scopedReferenceFailures,scopedReplayTruncated,
       ...referenceDiagnostics,searchExamples},
     eventRelationshipProbes:eventSamples.map(sample=>sample.status==="observed"
-      ?{status:sample.status,sourceUrl:sample.sourceUrl,rawSha256:sample.rawSha256,...reconcileWalloonEvent(sample.eventId,sample.rows,records,{reportedTotal:sample.reportedTotal})}
+      ?{status:sample.status,sourceUrl:sample.sourceUrl,rawSha256:sample.rawSha256,...reconcileWalloonEvent(sample.eventId,sample.rows,records,{reportedTotal:sample.reportedTotal,sourceCollection:sample.sourceCollection})}
       :sample),
     source:normalized.source, rawSha256:hash(bytes), bytes:bytes.length,
     normalizedRecordsSha256:hash(JSON.stringify(records)),
@@ -157,8 +157,8 @@ async function readPublisherMetadata(){
 }
 // Targeted observed event IDs from live pw_publications / pw_agenda previews.
 // One bounded API result per event, retry only on query-type rejection.
-async function readEventSample(eventId){
-  const base="https://www.odwb.be/api/explore/v2.1/catalog/datasets/pw_publications/records";
+async function readEventSample(eventId,sourceCollection){
+  const base="https://www.odwb.be/api/explore/v2.1/catalog/datasets/"+sourceCollection+"/records";
   let error;
   for(const value of [eventId,JSON.stringify(eventId)]){
     const url=new URL(base);url.searchParams.set("where","event_id="+value);url.searchParams.set("limit","100");
@@ -166,10 +166,10 @@ async function readEventSample(eventId){
       const bytes=await boundedDownload(url.href,4*1024*1024);
       const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
       if(!Array.isArray(data.results)||data.results.length>100||!Number.isSafeInteger(data.total_count)||data.total_count<data.results.length)throw Error("Unexpected event response envelope");
-      return {status:"observed",eventId,sourceUrl:url.href,rawSha256:hash(bytes),rows:data.results,reportedTotal:data.total_count};
+      return {status:"observed",eventId,sourceCollection,sourceUrl:url.href,rawSha256:hash(bytes),rows:data.results,reportedTotal:data.total_count};
     }catch(e){error=e.message;if(!/response: 400$/.test(error))break;}
   }
-  return {status:"unavailable",eventId,error};
+  return {status:"unavailable",eventId,sourceCollection,error};
 }
 async function main(){
   const args=process.argv.slice(2);
@@ -192,7 +192,7 @@ async function main(){
     Number.isFinite(Date.parse(processing))&&new Date(processing.slice(0,10)).toISOString().slice(0,10)===processing.slice(0,10)){
     publisherProcessingDate=processing.slice(0,10);
   }
-  const eventSamples=args.length?[]:await Promise.all(["32035","32036","28916"].map(readEventSample));
+  const eventSamples=args.length?[]:await Promise.all([["32035","pw_agenda"],["32036","pw_agenda"],["28916","pw_publications"],["28916","pw_agenda"]].map(([id,collection])=>readEventSample(id,collection)));
   const report=auditExport(bytes,{observedOn,countBefore,countAfter,publisherMetadata,publisherMetadataAfter,publisherProcessingDate,eventSamples,inputScope:args.length?"local_export":"publisher_export"});
   console.log(JSON.stringify(report,null,2));
 }
