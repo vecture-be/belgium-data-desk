@@ -1,5 +1,7 @@
 """Bounded read-only source probes; metadata evidence, no corpus or deployment."""
 import hashlib
+import subprocess
+from pathlib import Path
 from datetime import date, datetime, timezone
 import json
 import re
@@ -358,25 +360,55 @@ def probe_chamber_controls(read_source=read):
     return result
 
 
-def probe_codex(article, read_source=read):
+def replay_codex_adapter(article, envelope, evidence, details):
+    """Run the actual JS adapter against the same source payloads in memory."""
+    today = datetime.now(timezone.utc).date().isoformat()
+    queries = [today]
+    if article == 1327027:
+        queries += ["2023-09-07", "2024-06-26", "2024-06-27",
+                    "2026-01-24", "2026-01-25", "2026-09-07", "2026-09-08"]
+    request = {"article": article, "envelope": envelope,
+               "listEvidence": {"observedOn": today, "sha256": evidence["sha256"]},
+               "details": details, "queries": list(dict.fromkeys(queries))}
+    encoded = json.dumps(request, ensure_ascii=False).encode("utf-8")
+    if len(encoded) > 16 * 1024 * 1024:
+        raise RuntimeError("Codex adapter replay exceeds input budget")
+    result = subprocess.run(["node", str(Path(__file__).with_name("audit-codex-adapter.mjs"))],
+                            input=encoded, capture_output=True, timeout=30, check=False)
+    if result.returncode:
+        # Never echo subprocess input or arbitrary source-controlled output.
+        raise RuntimeError("Codex adapter replay failed")
+    return json.loads(result.stdout)
+
+
+def probe_codex(article, read_source=read, replay_adapter=False):
     path = "/api/WetgevingArtikel/" + str(article) + "/Versies"
     try:
         body, evidence = read_source(CODEX + path, "codex.opendata.api.vlaanderen.be")
         value = json.loads(body)
         total, rows = codex_version_list(value)
         details = []
+        replay_details = []
         for row in rows[:MAX_DETAILS]:
             version = row["Id"]
             try:
                 raw, ev = read_source(CODEX + "/api/WetgevingArtikelVersie/" + str(version), "codex.opendata.api.vlaanderen.be")
                 detail = json.loads(raw)
                 agreement = detail_agreement(row, detail, article)
+                if replay_adapter:
+                    if not isinstance(detail.get("Tekst"), str):
+                        raise RuntimeError("Codex detail has no exact text representation")
+                    replay_details.append({"payload": detail,
+                        "evidence": {"observedOn": datetime.now(timezone.utc).date().isoformat(),
+                                     "sha256": ev["sha256"]},
+                        "textSha256": hashlib.sha256(detail["Tekst"].encode("utf-8")).hexdigest()})
                 details.append({"status": "observed", "id": version, **ev, "shape": json_shape(detail),
                                 "metadata": version_metadata(detail), "agreement": agreement})
             except (OSError, ValueError) as error:
                 details.append({"status": "unavailable", "id": version, "error": str(error)[:200]})
         observed = sum(d["status"] == "observed" for d in details)
-        return {"status": "observed", **evidence, "shape": json_shape(value),
+        adapter = replay_codex_adapter(article, value, evidence, replay_details) if replay_adapter else None
+        return {"status": "observed", "adapterReplay": adapter, **evidence, "shape": json_shape(value),
                 "coverage": {"reportedTotal": total, "listed": len(rows),
                              "listCountMatched": total == len(rows), "detailBudget": MAX_DETAILS,
                              "detailAttempts": len(details), "detailObserved": observed,
@@ -500,7 +532,7 @@ def self_test():
 
 if __name__ == "__main__":
     self_test()
-    reports = {str(a): probe_codex(a) for a in (1327027, 1370373, 1249379)}
+    reports = {str(a): probe_codex(a, replay_adapter=True) for a in (1327027, 1370373, 1249379)}
     print(json.dumps({"chamber": probe_chamber(), "chamberControls": probe_chamber_controls(), "codex": reports,
                       "codexBoundaryChecks": probe_codex_boundaries(reports["1327027"])},
                      ensure_ascii=False, indent=2))
