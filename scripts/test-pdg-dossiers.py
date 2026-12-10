@@ -41,6 +41,8 @@ class EvidenceTests(unittest.TestCase):
         _,q=index(page(a(1,NORMAL),'<a href="https://elsewhere.test/">'+NORMAL+'</a>',
                        a(2,"Dokument 1 (2025-2027) - X")))
         self.assertEqual(q["rejected_anchors"],2)
+        self.assertEqual(len(q["rejected_samples"]),2)
+        self.assertFalse(q["rejected_samples"][0]["link_parsed"])
         with self.assertRaises(ValueError):
             index(a(1,NORMAL).encode())
     def test_chronology_scope_and_date(self):
@@ -50,9 +52,23 @@ class EvidenceTests(unittest.TestCase):
         result=chronology(raw,expected)
         self.assertEqual(result["event_rows"],1)
         self.assertEqual(result["malformed_rows"],1)
+        self.assertFalse(result["all_nonempty_rows_parsed"])
+        self.assertEqual(result["unparsed_rows"][0]["reason"],"invalid_calendar_day")
+        self.assertEqual(result["unparsed_rows"][0]["row"],2)
         self.assertTrue(result["events"][0]["plenary_adoption_phrase"])
         self.assertEqual(result["legal_force"],"not_established")
         self.assertNotIn("Verabschiedung",str(result))
+    def test_unknown_date_is_not_inherited(self):
+        expected=index(page(a(1,NORMAL)))[0][0]
+        raw=detail(NORMAL,"<tr><td>22.06.2026</td><td>Event</td></tr>"
+                   "<tr><td></td><td>Undated event</td></tr>"
+                   "<tr><td>23.06.2026 - 24.06.2026</td><td>Date range</td></tr>")
+        result=chronology(raw,expected)
+        self.assertEqual(result["event_rows"],1)
+        self.assertEqual(result["malformed_rows"],2)
+        self.assertEqual([r["row"] for r in result["unparsed_rows"]],[2,3])
+        self.assertEqual(result["unparsed_rows"][0]["date_shape"],"")
+        self.assertNotIn("Undated event",str(result))
     def test_mismatch_and_missing(self):
         expected=index(page(a(1,NORMAL)))[0][0]
         for raw in (detail(PART1,""),detail(NORMAL,""),b"<h1>Other</h1>"):
