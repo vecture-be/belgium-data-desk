@@ -4,6 +4,7 @@ import argparse
 from datetime import datetime, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
+from pathlib import Path
 import json
 import re
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
@@ -239,8 +240,33 @@ def compare_languages(nl, fr):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--live", action="store_true", required=True)
-    parser.parse_args()
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--live", action="store_true")
+    mode.add_argument("--file", type=Path, help="Privately held, authorized HTML capture")
+    parser.add_argument("--reference", choices=[f"{l}-{n}" for l, n in CONTROLS])
+    parser.add_argument("--language", choices=LANGUAGES)
+    parser.add_argument("--encoding", choices=("utf-8", "iso-8859-1", "windows-1252"), default="utf-8")
+    args = parser.parse_args()
+    if args.file:
+        if not args.reference or not args.language:
+            parser.error("--file requires --reference and --language")
+        leg, nr = map(int, args.reference.split("-"))
+        try:
+            with args.file.open("rb") as stream:
+                raw = stream.read(MAX_BYTES + 1)
+            if not raw or len(raw) > MAX_BYTES:
+                raise ValueError("invalid capture size")
+            evidence = parse_dossier(raw.decode(args.encoding, errors="strict"), leg, nr, args.language)
+            evidence.update(rawSha256=sha256(raw).hexdigest(), bytes=len(raw),
+                            evidenceMode="private_capture_replay", observedAt=None,
+                            replayedAt=datetime.now(timezone.utc).isoformat())
+            print(json.dumps(evidence, sort_keys=True))
+            return 0
+        except (OSError, ValueError) as exc:
+            print(json.dumps({"evidenceMode": "private_capture_replay", "errorType": type(exc).__name__}))
+            return 1
+    if args.reference or args.language or args.encoding != "utf-8":
+        parser.error("capture options require --file")
     failed = False
     for leg, nr in CONTROLS:
         results = {}
@@ -266,6 +292,9 @@ def main():
                         "unrecognized encoding", "unexpected response", "response size outside budget",
                         "unexpected document date", "unrecognized document label") else "other validation failure"
                 print(json.dumps(error), flush=True)
+                # A refusal or rate limit is a source-access gate, not a retry target.
+                if isinstance(exc, HTTPError) and exc.code in (401, 403, 429):
+                    return 1
                 failed = True
         if len(results) == 2:
             comparison = compare_languages(results["nl"], results["fr"])
