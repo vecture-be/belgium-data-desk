@@ -99,6 +99,7 @@ def index(raw):
         raise ValueError("missing committee chronology heading")
     groups = defaultdict(list)
     rejected = candidates = 0
+    rejected_samples = []
     for href, label in p.links:
         if not label.startswith("Dokument "):
             continue
@@ -106,6 +107,13 @@ def index(raw):
         ref, target = reference(label), detail_url(href)
         if not ref or not target:
             rejected += 1
+            if len(rejected_samples) < 12:
+                # The reference prefix is structural evidence, not the document title.
+                prefix = label.partition(" - ")[0]
+                rejected_samples.append({"reference_prefix": prefix[:100] if " - " in label else None,
+                                         "label_sha256": digest(label.encode()),
+                                         "reference_parsed": ref is not None,
+                                         "link_parsed": target is not None})
             continue
         url, native = target
         groups[native].append(dict(ref, source_url=url, native_page_id=native))
@@ -128,6 +136,7 @@ def index(raw):
     ambiguous = [sorted(v) for v in buckets.values() if len(v) > 1]
     return records, {"candidate_anchors": candidates, "rejected_anchors": rejected,
                      "conflicting_page_ids": conflicts, "unique_pages": len(records),
+                     "rejected_samples": rejected_samples,
                      "ambiguous_display_reference_groups": sorted(ambiguous),
                      "duplicate_anchors": sum(len(v)-1 for k,v in groups.items() if k not in conflicts)}
 
@@ -143,26 +152,36 @@ def chronology(raw, expected):
     if len(tables) != 1 or tables[0].count(["Datum", "Arbeitsablauf"]) != 1:
         raise ValueError("missing or ambiguous chronology table")
     table = tables[0]
-    events, malformed = [], 0
-    for row in table[table.index(["Datum", "Arbeitsablauf"]) + 1:]:
+    events, malformed, unparsed = [], 0, []
+    for ordinal, row in enumerate(table[table.index(["Datum", "Arbeitsablauf"]) + 1:], 1):
         if len(row) != 2 or not DATE.fullmatch(row[0]):
             if any(row):
                 malformed += 1
+                # Preserve the existence and digest of unrecognized evidence, never
+                # assume a blank date belongs to the preceding event.
+                unparsed.append({"row": ordinal, "cell_count": len(row),
+                                 "date_shape": re.sub(r"[^0-9. /,;–—-]", "X", row[0])[:80] if len(row) == 2 else None,
+                                 "row_sha256": digest(json.dumps(row, ensure_ascii=False).encode())})
             continue
         try:
             date = datetime.strptime(row[0], "%d.%m.%Y").date().isoformat()
         except ValueError:
             malformed += 1
+            unparsed.append({"row": ordinal, "reason": "invalid_calendar_day",
+                             "row_sha256": digest(json.dumps(row, ensure_ascii=False).encode())})
             continue
         if not row[1]:
             malformed += 1
+            unparsed.append({"row": ordinal, "reason": "missing_event_text",
+                             "row_sha256": digest(json.dumps(row, ensure_ascii=False).encode())})
             continue
-        events.append({"date": date, "text_sha256": digest(row[1].encode("utf-8")),
+        events.append({"row": ordinal, "date": date, "text_sha256": digest(row[1].encode("utf-8")),
                        "plenary_adoption_phrase": row[1] == "Verabschiedung im Plenum"})
     if not events:
         raise ValueError("missing or ambiguous dated chronology")
     return {"native_page_id": expected["native_page_id"], "event_rows": len(events),
-            "malformed_rows": malformed, "events": events,
+            "malformed_rows": malformed, "unparsed_rows": unparsed, "events": events,
+            "all_nonempty_rows_parsed": malformed == 0,
             "legal_force": "not_established", "raw_sha256": digest(raw)}
 
 class NoRedirect(HTTPRedirectHandler):
@@ -185,12 +204,17 @@ def fetch(url):
 def report(raw, live=False):
     records, quality = index(raw)
     # Purposeful bounded sample: one ordinary and one multipart budget reference,
-    # then up to two additional records. Never claim these are representative.
+    # then a recent page and one ambiguous bucket. Never claim representativeness.
     ordinary = [r for r in records if r["number"].isdigit() and r["part"] is None]
     composite = [r for r in records if "-" in r["number"] and r["part"] is not None]
     selected = []
-    for bucket in (ordinary, composite, records):
-        for item in bucket[:(2 if bucket is records else 1)]:
+    # Include the newest source page and both sides of one ambiguous reference.
+    # This tests identity rather than selecting a winner by title or date.
+    latest = sorted(records, key=lambda r: int(r["native_page_id"]), reverse=True)
+    ambiguity = quality["ambiguous_display_reference_groups"]
+    ambiguous_sample = [r for r in records if ambiguity and r["native_page_id"] in ambiguity[0]][:2]
+    for bucket in (ordinary, composite, latest, ambiguous_sample):
+        for item in bucket[:(2 if bucket is ambiguous_sample else 1)]:
             if item not in selected:
                 selected.append(item)
     result = {"source_url": BASE, "observed_at": datetime.now(timezone.utc).isoformat(),
