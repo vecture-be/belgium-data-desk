@@ -1,0 +1,15 @@
+# Federated legislative metadata retrieval — isolated integration increment
+
+Claim #438; parent #399 at 828bb60dc114c5202e1ed58b26571e17f1379376. Parent CI 48653305957 and legislative source audit 48653305951 both completed successfully. No shared file edits, public declaration changes, promotion or deployment. This module composes the existing Chamber and Walloon adapters, rather than introducing a third index or another source audit.
+
+## Contract
+
+`buildFederatedLegislativeSearch({chamber,walloon,editorial})` accepts a supplied normalized Chamber dossier array (or null), a normalized Walloon edition envelope (or null), and optional reviewed editorial records. It owns cloned inputs and returns detached results. `search({query,queryLanguage,source,limitPerSource})` requires an explicit language and returns separate source groups, never an incomparable global ranking or fabricated combined total. Canonical IDs route only to their source; raw display references are evaluated separately. Unavailable source, unsupported topic language, empty supplied corpus and searched zero matches remain distinguishable. Chamber's 50-hit upstream cap is treated as an unknown total when reached; Walloon reference multiplicity and non-identifying flags survive federation.
+
+NL/FR Chamber retrieval is original publisher metadata; EN editorial matches are optional, only after corroboration of dossier and main-document identity, and retain separate PDF provenance. An English editorial label is never returned as an official title. No auto-translation, mixed-language token bag, title-based join, or unseen subdocument fallback. Walloon NL/EN queries reuse the reviewed phrase mappings. German topic retrieval remains unsupported, not an empty corpus claim; canonical IDs are independent of language. Legal force, lifecycle, historical completeness and source refresh success are not inferred.
+
+## Verification and integration gates
+
+Offline controls use the six previously observed Walloon rows (2026-12-10), reviewed company-car PDF editorial metadata, and a synthetic Chamber normalized envelope. Dedicated workflow also runs the existing bounded Chamber probe, then tests actual normalized XML and the Walloon sample together; it fails on unavailable live XML and does not upload raw content. No second Walloon live export is required for this bounded replay; it is not a full-corpus benchmark or snapshot promotion. Parent full export evidence is in the main handover. New exact-head CI and live replay remain to be checked.
+
+Coordinator: integrate this isolated branch through #399 after green checks; fold the dedicated test into shared CI if desired. Next supply reviewed immutable editions and update provenance/coverage from their manifests, extend source adapter coverage only on verified shapes, and measure multilingual retrieval across several real dossiers and full Walloon corpus before changing ranking or exposing MCP capabilities. Rights review and marketplace contract approval remain separate gates.
