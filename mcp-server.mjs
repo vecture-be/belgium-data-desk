@@ -2,6 +2,7 @@
 // Stateless Streamable-HTTP JSON-RPC. It answers only from pre-built static shards (public/mcp/**), never fetches a user-supplied URL,
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
+import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionBlocksTool} from "./public/environment-discovery-v1.mjs";
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
 import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { datasetLifecycle, lifecycleSearchIntent, lifecycleRank, datasetTemporalSemantics, observeSeriesTime, seriesTimeEvidence, reviewedObservationCoverage, historicalSolarYear } from "./public/dataset-lifecycle-v1.mjs";
@@ -701,7 +702,8 @@ export async function searchDatasets(reader,args){
   // Each query word stands for a concept: its Dutch/French/English equivalents are alternatives (OR); different words still all have to match.
   // The word budget per concept shrinks as the query grows so a request stays inside MAX_ASSET_READS.
   const perGroup=Math.max(4,Math.min(MAX_GROUP_WORDS,Math.floor(18/tokens.length)));
-  const groups=tokens.map(t=>reviewedConceptKey(t)?[reviewedConceptKey(t),...(t==="fasfc"&&tokens.length>1?[FASFC_TITLE_MENTION_KEY]:[])]:isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
+  const regionalIntent=environmentalRegionIntent(q,tokens);
+  const groups=tokens.map(t=>regionalIntent&&requestedRegion(t)===regionalIntent?[regionPostingKey(regionalIntent)]:reviewedConceptKey(t)?[reviewedConceptKey(t),...(t==="fasfc"&&tokens.length>1?[FASFC_TITLE_MENTION_KEY]:[])]:isPhotovoltaicTerm(t)&&t!=="pv"?[t,PV_CONCEPT_KEY]:expandWord(t).filter(w=>w.length>=2&&!STOP.has(w)).slice(0,perGroup));
   const photovoltaicConcepts=tokens.map((t,i)=>isPhotovoltaicTerm(t)?i:-1).filter(i=>i>=0);
   const pvQualifierConcepts=photovoltaicConcepts.length?tokens.map((t,i)=>/^(?:recycling|recyclage|waste|afval|dechets|subsidy|subsidies|subsidie|subsides|premie|premies|prime|primes|financing|financement|financiering|cost|costs|kosten|price|prices|prix|tariff|tariffs|tarif|tarifs|tarieven)$/.test(t)?i:-1).filter(i=>i>=0):[];
   const incomeQualifierConcepts=unsupportedIncomeMeasure?tokens.map((t,i)=>/^(?:median|mediane|mediaan|disposable|beschikbaar|beschikbare|disponible|gross|bruto|brut|salary|salaries|salaire|salaires|wage|wages|loon|lonen)$/.test(t)?i:-1).filter(i=>i>=0):[];
@@ -715,13 +717,14 @@ export async function searchDatasets(reader,args){
   // Apply every indexed facet before counting complete matches and truncating
   // the candidate pool. Otherwise a common term can exhaust all 60 slots on
   // records the user explicitly excluded, and even suppress prefix expansion.
+  const regionalCandidates=regionalIntent?new Set(await postings(reader,regionPostingKey(regionalIntent),shards)):null;
   const facets=year||lang||args?.topic||args?.open_licence_only?await reader.json("/mcp/f.json"):null;
   const LANG_BIT={nl:1,fr:2,en:4,de:8};
   // Legacy indexes without the new arrays retain document-level validation.
-  const passes=idx=>!facets||(coversYear({y:facets.y?.[idx],fy:facets.fy?.[idx],fyv:facets.fyv?.[idx],ym:facets.ym?.[idx],oy:facets.oy?.[idx],ry:facets.ry?.[idx]},year)&&
+  const passes=idx=>(!regionalCandidates||regionalCandidates.has(idx))&&(!facets||(coversYear({y:facets.y?.[idx],fy:facets.fy?.[idx],fyv:facets.fyv?.[idx],ym:facets.ym?.[idx],oy:facets.oy?.[idx],ry:facets.ry?.[idx]},year)&&
     (!lang||((facets.lg?.[idx]||0)&LANG_BIT[lang]))&&
     (!args?.topic||!Array.isArray(facets.tp)||facets.tp[idx]===facets.tc?.[args.topic])&&
-    (!args?.open_licence_only||!Array.isArray(facets.ol)||facets.ol[idx]===1));
+    (!args?.open_licence_only||!Array.isArray(facets.ol)||facets.ol[idx]===1)));
   const complete=()=>{const c=new Map();groups.forEach((g,i)=>{for(const x of new Set([...own[i],...related[i]]))if(inRange(x)&&passes(x))c.set(x,(c.get(x)||0)+1)});return[...c.values()].filter(n=>n===tokens.length).length};
   // Use a fixed recall depth, independent of the requested page size; relax to prefixes when exact recall is low.
   if(complete()<10)await Promise.all(tokens.map(async(t,i)=>{const pk=isPhotovoltaicTerm(t)||reviewedConceptKey(t)?null:prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
@@ -840,7 +843,7 @@ export async function searchDatasets(reader,args){
   const latestPrices=!year&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="economy")&&/^(?:(?:latest|current|actuele|huidige|dernier|actuel) )?(?:inflation(?: rate)?|inflatie|cpi|gezondheidsindex|consumptieprijsindex|health index|smoothed health index|consumer price index|indice des prix a la consommation)(?:(?: (?:in|of|van|en|de))? (?:belgium|belgie|belgique))?$/.test(liveQuery);
   const genericProperty=!year&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="economy")&&/^(?:median (?:house|apartment|property) (?:sale )?prices?|(?:house|apartment) sale prices?|mediane (?:woningprijzen|verkoopprijzen)|prix de vente medians?)$/.test(liveQuery);
   const electricityLimit=electricityCapabilityLimit(q);
-  const capabilityBlocked=name=>name==="real_estate_prices"?!genericProperty:name==="belgian_statistics"?(unsupportedIncomeMeasure||labourSubject&&!latestLabour||priceSubject&&!latestPrices):name==="electricity_grid"?!!electricityLimit:false;
+  const capabilityBlocked=name=>regionBlocksTool(requestedRegion(q),name)|| (name==="real_estate_prices"?!genericProperty:name==="belgian_statistics"?(unsupportedIncomeMeasure||labourSubject&&!latestLabour||priceSubject&&!latestPrices):name==="electricity_grid"?!!electricityLimit:false);
   const live=authority?.need==="localised municipal unemployment rates"||suppressRelated?null:ROUTING.find(([re,name])=>!capabilityBlocked(name)&&tokens.some(t=>re.test(t)));
   // A district-level sales lookup is not a request for modern municipal
   // median prices. Offer the reviewed transaction-count tool when the exact
@@ -915,6 +918,7 @@ export async function searchDatasets(reader,args){
     pinned.length?(primaryAuthorityUncertain?"authoritative_topic_partial":"authoritative_topic_match"):completeLexical?(reviewedSubjects.length?"reviewed_concepts_matched":"all_ranked_terms_matched"):"partial_matches_only";
   const publicationIntent=annualReportIntent;
   return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,
+    ...(regionalIntent?{geography_constraint:{region:regionalIntent,note:"Regional catalogue evidence is required for these environmental concepts. Other regions are not substituted. A title, publisher or declared coverage does not establish row-level geography."}}:{}),
     ...(reviewedSubjects.length?{concept_note:"Reviewed multilingual phrase and publisher matches are catalogue discovery evidence. Publisher-domain matches identify relevant sources, not proof of specific measures, inspections or observations. Other query qualifiers must be verified separately."}:{}),
     ...(vmmReport?{publisher_constraint:{publisher:"Flanders Environment Agency",publisher_alias:"Vlaamse Milieumaatschappij (VMM)",note:"Only matching publication records by this publisher are returned. This is not a complete list of all VMM publications."}}:{}),
     ...(explicitConjunction?{conjunction_note:"Every ranked term must occur in the same catalogue record. This does not establish a joined dataset or a shared observation grain; search each subject separately if needed."}:{}),
