@@ -64,7 +64,7 @@ def params(url, path):
 
 def parse_summary(html, url, numac, publication_date, edition):
     page = Page(html)
-    h = re.search(r"\b(Belgisch Staatsblad van \d{1,2} [a-z]+ \d{4})\s+Editie\s+((?:\d{1,2}\s+)*\d{1,2})\s+Wetten,\s*decreten,\s*ordonnanties\s+en\s+verordeningen\b", page.text, re.I)
+    h = re.search(r"\b(Belgisch Staatsblad van \d{1,2} [a-z]+ \d{4})\s+Editie\s+((?:\d{1,2}\s+)*\d{1,2})(?!\d)", page.text, re.I)
     if not h:
         raise ValueError("summary_heading_or_edition_missing")
     choices = {int(x) for x in h[2].split()}
