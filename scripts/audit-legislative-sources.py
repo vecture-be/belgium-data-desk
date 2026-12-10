@@ -5,6 +5,7 @@ import re
 import urllib.request
 import urllib.parse
 import xml.etree.ElementTree as ET
+from chamber_dossier import dossier_evidence
 
 MAX_BYTES = 2 * 1024 * 1024
 CODEX = "https://codex.opendata.api.vlaanderen.be"
@@ -133,7 +134,8 @@ def probe_chamber():
     for path in ("/flwb/xml/56/56K1580.xml", "/doc/flwb/xml/56/56K1580.xml"):
         try:
             body, evidence = read(CHAMBER + path, "www.dekamer.be")
-            return {"status": "observed", **evidence, **xml_shape(body)}
+            return {"status": "observed", **evidence, **xml_shape(body),
+                    "dossierEvidence": dossier_evidence(body, "56K1580")}
         except (OSError, ValueError, ET.ParseError) as error:
             errors.append({"path": path, "error": str(error)[:200]})
     return {"status": "unavailable", "attempts": errors}

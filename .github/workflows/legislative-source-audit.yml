@@ -6,6 +6,8 @@ on:
       - 'lib/legislative-publication-index.mjs'
       - 'scripts/audit-walloon-publications.mjs'
       - 'scripts/audit-legislative-sources.py'
+      - 'scripts/chamber_dossier.py'
+      - 'scripts/test-chamber-dossier.py'
       - '.github/workflows/legislative-source-audit.yml'
   workflow_dispatch:
 permissions:
@@ -29,5 +31,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
+      - name: Test Chamber dossier evidence parsing
+        run: python3 scripts/test-chamber-dossier.py
       - name: Inspect bounded official XML and article-version JSON
         run: python3 scripts/audit-legislative-sources.py
