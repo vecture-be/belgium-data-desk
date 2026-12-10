@@ -13,7 +13,7 @@ const PUB={
  flanders:/^(?:flanders environment agency|vlaamse milieumaatschappij|vmm|departement omgeving|agentschap wegen en verkeer|agentschap digitaal vlaanderen|databank ondergrond vlaanderen|city of ghent|stad gent)$/,
  wallonia:/^(?:spw(?: .*)?|service public de wallonie(?: spw)?|iweps(?: walstat)?)$/
 };
-const SUBJECTS=new Set(["roadnoiseexposure","soilconditioninventory","floodhazardconcept","greenspaceconcept","urbanheatconcept","impervioussurfaceconcept","energycertificateconcept","householdwasteconcept"]);
+const SUBJECTS=new Set(["roadnoiseexposure","soilconditioninventory","floodhazardconcept","greenspaceconcept","publicgreenspaceconcept","urbanheatconcept","impervioussurfaceconcept","energycertificateconcept","householdwasteconcept"]);
 export function requestedRegion(q){
  const rs=matches(q);
  return rs.length===1?rs[0]:null;
@@ -34,4 +34,14 @@ export function regionalCatalogueEvidence({geography,title,publisher}={}){
 export const regionPostingKey=region=>"~cataloguegeo"+region;
 export function regionBlocksTool(region,name){
  return (region==="brussels"||region==="wallonia")&&["flood_risk","subsurface_at_location","search_subsurface","river_levels","heritage_at_location","zoning_at_location"].includes(name);
+}
+
+// A title naming a map/model vintage establishes an edition label only.
+// Do not use this as a covers_year observation facet or a validity period.
+export function mapEditionEvidence(title,years){
+ const t=fold(title);
+ const m=/^(?:inspire )?(?:(?:flood hazard|flood risk)(?: maps?)? |(?:strategic )?(?:road|rail|railway|air) traffic noise map )((?:19|20)\d{2})(?: (?:lden|ln|lnight))?$/.exec(t);
+ if(!m)return null;
+ const year=Number(m[1]);
+ return {title_edition_year:year,source:"dataset title",note:"Named map edition, not independently verified observation or validity period.",...(Array.isArray(years)&&(year<years[0]||year>years[1])?{differs_from_indexed_coverage:true}:{})};
 }
