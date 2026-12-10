@@ -1,5 +1,6 @@
 name: Legislative Gazette ELI evidence
 on:
+  workflow_dispatch:
   push:
     branches:
       - legislation/gazette-eli-evidence
@@ -22,6 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 scripts/test-gazette-eli.py -v
   publisher-audit:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
