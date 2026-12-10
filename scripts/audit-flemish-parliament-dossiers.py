@@ -327,7 +327,14 @@ def inspect_lifecycle(raw, identity):
 def inspect_meeting(raw, expected_meeting, initiative):
     data = decode_object(raw)
     if type(data.get("id")) is not int or data["id"] != expected_meeting:
-        raise ValueError("meeting identity mismatch")
+        return {"meeting_id": expected_meeting, "source_url": MEETING_API + str(expected_meeting),
+                "sha256": digest(raw), "root_keys": sorted(data),
+                "root_id_type": type(data.get("id")).__name__,
+                "root_id": data.get("id") if type(data.get("id")) is int else None,
+                "nested_root_shapes": {k: {"keys": sorted(v), "id_type": type(v.get("id")).__name__,
+                                            "id_matches": type(v.get("id")) is int and v["id"] == expected_meeting}
+                                       for k, v in data.items() if isinstance(v, dict)},
+                "vote_identity_confirmed": False, "error_type": "meeting_identity_mismatch"}
     # Bounded schema diagnostics on only paths containing the exact initiative ID
     # or explicitly named voting containers; never echo member-level values.
     paths = []
