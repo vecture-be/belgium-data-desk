@@ -1,6 +1,7 @@
 name: Legislative internal query facade
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'lib/legislative-query-facade.mjs'
       - 'scripts/test-legislative-query-facade.mjs'
@@ -19,6 +20,18 @@ jobs:
           node-version: 22
       - name: Native Node facade regression and reviewed source controls
         run: node scripts/test-legislative-query-facade.mjs
+  live-chamber:
+    # Two actual automatic replays failed (48731775518, 48732051173).
+    # Do not keep querying malformed upstream XML on every code/doc commit.
+    # This gate remains separate and MUST be rerun before a fresh live claim.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'legislative-source-replay')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
       - name: Existing bounded Chamber source replay through facade
         shell: bash
         run: |
