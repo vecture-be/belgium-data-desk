@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 1,
-  "reviewedOn": "2026-12-10",
+  "schemaVersion": 2,
+  "reviewedOn": "2026-12-11",
   "records": [
     {
       "id": "walloon.publications.metadata",
@@ -11,8 +11,8 @@
       "evidence": [
         {
           "url": "https://www.parlement-wallonie.be/opendata/",
-          "observedOn": "2026-12-10",
-          "summary": "Publisher offers open reuse to individuals and companies under decree and implementing order; requires credit, latest data update date, integrity and nature of data.",
+          "observedOn": "2026-12-11",
+          "summary": "Open data made available to citizens and businesses; publications, agenda and commissions listed explicitly. Reuse requires Parliament credit, latest data-update date and respect for integrity and nature.",
           "publishedOn": null,
           "observationMethod": "direct_page"
         },
@@ -22,22 +22,74 @@
           "summary": "Exact collection identified; previous actual metadata bracket declared CC BY 4.0, but last content update attribution not established.",
           "publishedOn": null,
           "observationMethod": "direct_page_and_prior_ci"
+        },
+        {
+          "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
+          "observedOn": "2026-12-11",
+          "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
+          "publishedOn": "2019-06-20",
+          "observationMethod": "direct_page"
         }
       ],
       "conditions": [
         "publisher_credit",
         "source_content_update_date",
-        "integrity"
+        "integrity",
+        "source_update_date"
       ],
-      "blockers": [
-        "source_update_date_unverified",
-        "exact_edition_scope_review"
-      ],
+      "blockers": [],
       "exclusions": [
         "linked PDFs",
         "media",
-        "member personal data"
-      ]
+        "member personal data",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "publisher_terms",
+      "accessStatus": "documented",
+      "requirements": [
+        "scope_and_fields",
+        "source_update_date",
+        "publisher_credit",
+        "integrity"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "persistent_storage": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "indexing": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "transformation": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "commercial_redistribution": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "historical_retention": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ]
+      }
     },
     {
       "id": "walloon.events.metadata",
@@ -48,25 +100,77 @@
       "evidence": [
         {
           "url": "https://www.parlement-wallonie.be/opendata/",
-          "observedOn": "2026-12-10",
-          "summary": "Publisher offers open reuse to individuals and companies under decree and implementing order; requires credit, latest data update date, integrity and nature of data.",
+          "observedOn": "2026-12-11",
+          "summary": "Open data made available to citizens and businesses; publications, agenda and commissions listed explicitly. Reuse requires Parliament credit, latest data-update date and respect for integrity and nature.",
           "publishedOn": null,
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
+          "observedOn": "2026-12-11",
+          "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
+          "publishedOn": "2019-06-20",
           "observationMethod": "direct_page"
         }
       ],
       "conditions": [
         "publisher_credit",
         "source_content_update_date",
-        "integrity"
+        "integrity",
+        "source_update_date"
       ],
-      "blockers": [
-        "source_update_date_unverified",
-        "exact_collection_licence_review"
-      ],
+      "blockers": [],
       "exclusions": [
         "linked media",
-        "attendance or personal profiles"
-      ]
+        "attendance or personal profiles",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "publisher_terms",
+      "accessStatus": "documented",
+      "requirements": [
+        "scope_and_fields",
+        "source_update_date",
+        "publisher_credit",
+        "integrity"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "persistent_storage": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "indexing": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "transformation": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "commercial_redistribution": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "historical_retention": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ]
+      }
     },
     {
       "id": "walloon.committees.metadata",
@@ -77,25 +181,77 @@
       "evidence": [
         {
           "url": "https://www.parlement-wallonie.be/opendata/",
-          "observedOn": "2026-12-10",
-          "summary": "Publisher offers open reuse to individuals and companies under decree and implementing order; requires credit, latest data update date, integrity and nature of data.",
+          "observedOn": "2026-12-11",
+          "summary": "Open data made available to citizens and businesses; publications, agenda and commissions listed explicitly. Reuse requires Parliament credit, latest data-update date and respect for integrity and nature.",
           "publishedOn": null,
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
+          "observedOn": "2026-12-11",
+          "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
+          "publishedOn": "2019-06-20",
           "observationMethod": "direct_page"
         }
       ],
       "conditions": [
         "publisher_credit",
         "source_content_update_date",
-        "integrity"
+        "integrity",
+        "source_update_date"
       ],
-      "blockers": [
-        "source_update_date_unverified",
-        "exact_collection_licence_review"
-      ],
+      "blockers": [],
       "exclusions": [
         "membership profiles",
-        "linked content"
-      ]
+        "linked content",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "publisher_terms",
+      "accessStatus": "documented",
+      "requirements": [
+        "scope_and_fields",
+        "source_update_date",
+        "publisher_credit",
+        "integrity"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "persistent_storage": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "indexing": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "transformation": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "commercial_redistribution": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ],
+        "historical_retention": [
+          "scope_and_fields",
+          "source_update_date",
+          "publisher_credit",
+          "integrity"
+        ]
+      }
     },
     {
       "id": "flemish.parliament.api.metadata",
@@ -106,8 +262,22 @@
       "evidence": [
         {
           "url": "https://www.vlaamsparlement.be/nl/parlementair-werk/dossiers/dossiers/open-data",
-          "observedOn": "2026-12-10",
-          "summary": "Model licence v1.0 arts 3–4 allows lawful commercial reuse of offered products, requires source credit and where possible release year/date; third-party imagery and graphics excluded.",
+          "observedOn": "2026-12-11",
+          "summary": "Offered parliamentary webservices explicitly licensed under model licence v1.0 Articles 3–4: reproduction, transfer, publication, adaptation and commercial exploitation; attribution, lawful use, privacy and no endorsement. Article 7 indefinite subject to termination conditions.",
+          "publishedOn": null,
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://codex.vlaanderen.be/PrintDocument.ashx?H1109616=&id=1030009",
+          "observedOn": "2026-12-11",
+          "summary": "Bestuursdecreet II.53–55, II.58/2, II.61: commercial reuse for covered documents held with necessary rights; database rights cannot obstruct permitted reuse; conditions and exceptions remain applicable.",
+          "publishedOn": "2018-12-07",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://codex.vlaanderen.be/PrintDocument.ashx?id=1027579",
+          "observedOn": "2026-12-11",
+          "summary": "Implementing decision on reuse of public information sets model licence and reuse modalities; no inference that all third-party content is licensed.",
           "publishedOn": null,
           "observationMethod": "direct_page"
         }
@@ -118,21 +288,65 @@
         "no_endorsement",
         "privacy"
       ],
-      "blockers": [
-        "exact_product_scope_review",
-        "privacy_field_review"
-      ],
+      "blockers": [],
       "exclusions": [
         "third-party images",
         "website graphics",
-        "unreviewed linked files"
-      ]
+        "unreviewed linked files",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "explicit_licence",
+      "accessStatus": "documented",
+      "requirements": [
+        "scope_and_fields",
+        "publisher_credit",
+        "release_date_if_available",
+        "no_endorsement"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "scope_and_fields",
+          "publisher_credit",
+          "release_date_if_available",
+          "no_endorsement"
+        ],
+        "persistent_storage": [
+          "scope_and_fields",
+          "publisher_credit",
+          "release_date_if_available",
+          "no_endorsement"
+        ],
+        "indexing": [
+          "scope_and_fields",
+          "publisher_credit",
+          "release_date_if_available",
+          "no_endorsement"
+        ],
+        "transformation": [
+          "scope_and_fields",
+          "publisher_credit",
+          "release_date_if_available",
+          "no_endorsement"
+        ],
+        "commercial_redistribution": [
+          "scope_and_fields",
+          "publisher_credit",
+          "release_date_if_available",
+          "no_endorsement"
+        ],
+        "historical_retention": [
+          "scope_and_fields",
+          "publisher_credit",
+          "release_date_if_available",
+          "no_endorsement"
+        ]
+      }
     },
     {
       "id": "flemish.codex.api.text",
       "publisher": "Vlaamse Codex",
-      "scope": "API consolidated/versioned text and metadata",
-      "policyStatus": "unresolved",
+      "scope": "Public Vlaamse Codex Open Data API: government-held normative text, including versions, and native factual legislative metadata within statutory scope",
+      "policyStatus": "conditional",
       "licence": null,
       "evidence": [
         {
@@ -148,22 +362,99 @@
           "summary": "Administration describes API integration into external applications.",
           "publishedOn": null,
           "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://refli.be/nl/lex/2014011298",
+          "observedOn": "2026-12-11",
+          "summary": "Article XI.172 §2: official acts of public authorities are not subject to copyright; §1 distinguishes separate publication of speeches.",
+          "publishedOn": "2014-04-19",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://codex.vlaanderen.be/PrintDocument.ashx?H1109616=&id=1030009",
+          "observedOn": "2026-12-11",
+          "summary": "Bestuursdecreet II.53–55, II.58/2, II.61: commercial reuse for covered documents held with necessary rights; database rights cannot obstruct permitted reuse; conditions and exceptions remain applicable.",
+          "publishedOn": "2018-12-07",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://codex.vlaanderen.be/PrintDocument.ashx?id=1027579",
+          "observedOn": "2026-12-11",
+          "summary": "Implementing decision on reuse of public information sets model licence and reuse modalities; no inference that all third-party content is licensed.",
+          "publishedOn": null,
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
+          "observedOn": "2026-12-11",
+          "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
+          "publishedOn": "2019-06-20",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://codex.vlaanderen.be/",
+          "observedOn": "2026-12-11",
+          "summary": "Official Codex home identifies an Open Data API offered for use.",
+          "publishedOn": null,
+          "observationMethod": "direct_page"
         }
       ],
-      "conditions": [],
-      "blockers": [
-        "applicable_licence_unverified",
-        "exact_versioned_product_scope_review"
+      "conditions": [
+        "no_authenticity_claim"
       ],
+      "blockers": [],
       "exclusions": [
         "third-party content",
-        "official authenticity claims"
-      ]
+        "official authenticity claims",
+        "third-party editorial contributions and annotations",
+        "non-public records",
+        "website assets",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "statutory_reuse",
+      "accessStatus": "documented",
+      "requirements": [
+        "scope_and_fields",
+        "published_conditions_checked",
+        "no_authenticity_claim"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "no_authenticity_claim"
+        ],
+        "persistent_storage": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "no_authenticity_claim"
+        ],
+        "indexing": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "no_authenticity_claim"
+        ],
+        "transformation": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "no_authenticity_claim"
+        ],
+        "commercial_redistribution": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "no_authenticity_claim"
+        ],
+        "historical_retention": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "no_authenticity_claim"
+        ]
+      }
     },
     {
       "id": "federal.chamber.dossier.metadata",
       "publisher": "Kamer van volksvertegenwoordigers",
-      "scope": "FLWB dossier XML metadata/database",
+      "scope": "FLWB dossier XML database as a collection; not individual qualifying official acts or independently derived document facts",
       "policyStatus": "unresolved",
       "licence": null,
       "evidence": [
@@ -180,53 +471,125 @@
           "summary": "Beta site explicitly describes test data and potentially incomplete or stale records.",
           "publishedOn": null,
           "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
+          "observedOn": "2026-12-11",
+          "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
+          "publishedOn": "2019-06-20",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://refli.be/fr/lex/2016009236",
+          "observedOn": "2026-12-11",
+          "summary": "Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
+          "publishedOn": "2016-05-04",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://refli.be/nl/lex/2025008782",
+          "observedOn": "2026-12-11",
+          "summary": "Royal Decree 6 November 2025 Article 3 §2: applicable conditions must be communicated before reuse; otherwise reuse presumed free and unconditional. Does not override exclusions or access controls.",
+          "publishedOn": "2025-11-06",
+          "observationMethod": "direct_page"
         }
       ],
       "conditions": [],
       "blockers": [
-        "database_reuse_scope_unverified",
-        "xml_scope_distinct_from_beta"
+        "legislative_body_reuse_regime_scope",
+        "database_reuse_scope_unverified"
       ],
       "exclusions": [
         "website content",
         "third-party works",
-        "linked PDFs"
-      ]
+        "linked PDFs",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "unresolved",
+      "accessStatus": "documented",
+      "requirements": [],
+      "operationRequirements": {
+        "ingestion": [],
+        "persistent_storage": [],
+        "indexing": [],
+        "transformation": [],
+        "commercial_redistribution": [],
+        "historical_retention": []
+      }
     },
     {
       "id": "federal.chamber.official.acts",
       "publisher": "Kamer van volksvertegenwoordigers",
-      "scope": "Individually classified official acts only",
+      "scope": "Individual qualifying official acts and independently derived factual metadata: laws, bills, proposals and circulated reports; not a bulk copy of FLWB database",
       "policyStatus": "conditional",
-      "licence": "publisher FAQ official acts exception",
+      "licence": null,
       "evidence": [
         {
           "url": "https://www.dekamer.be/kvvcr/showpage.cfm?html=%2Fsite%2Fwwwroot%2Fsearchlist%2FfaqN.html&language=nl&section=%2Fsearchlist",
-          "observedOn": "2026-12-10",
-          "summary": "FAQ distinguishes official acts (laws, proposals, circulated reports) from website, brochures and third-party works; separate publication of speeches requires speaker permission.",
+          "observedOn": "2026-12-11",
+          "summary": "FAQ expressly confirms free reproduction of qualifying official parliamentary acts and recommends citing the Chamber.",
           "publishedOn": null,
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://refli.be/nl/lex/2014011298",
+          "observedOn": "2026-12-11",
+          "summary": "Article XI.172 §2: official acts of public authorities are not subject to copyright; §1 distinguishes separate publication of speeches.",
+          "publishedOn": "2014-04-19",
           "observationMethod": "direct_page"
         }
       ],
       "conditions": [
         "publisher_credit_recommended"
       ],
-      "blockers": [
-        "document_classification_review",
-        "third_party_attachment_review"
-      ],
+      "blockers": [],
       "exclusions": [
         "website",
         "brochures",
         "separately published speeches",
-        "third-party works"
-      ]
+        "third-party works",
+        "unclassified annexes",
+        "bulk FLWB database extraction",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "statutory_exception",
+      "accessStatus": "documented",
+      "requirements": [
+        "official_act_classification",
+        "scope_and_fields"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "official_act_classification",
+          "scope_and_fields"
+        ],
+        "persistent_storage": [
+          "official_act_classification",
+          "scope_and_fields"
+        ],
+        "indexing": [
+          "official_act_classification",
+          "scope_and_fields"
+        ],
+        "transformation": [
+          "official_act_classification",
+          "scope_and_fields"
+        ],
+        "commercial_redistribution": [
+          "official_act_classification",
+          "scope_and_fields"
+        ],
+        "historical_retention": [
+          "official_act_classification",
+          "scope_and_fields"
+        ]
+      }
     },
     {
       "id": "federal.gazette.publication.metadata",
       "publisher": "Belgian Official Gazette",
-      "scope": "NUMAC/ELI publication metadata and database",
-      "policyStatus": "unresolved",
+      "scope": "Public federal Gazette legislative NUMAC/ELI factual metadata and index within federal reuse law; excludes unrelated registers or non-public data",
+      "policyStatus": "conditional",
       "licence": null,
       "evidence": [
         {
@@ -235,24 +598,84 @@
           "summary": "Official institutional portal describes publication corpus and full text access; no exact database reuse permission established.",
           "publishedOn": null,
           "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://refli.be/fr/lex/2016009236",
+          "observedOn": "2026-12-11",
+          "summary": "Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
+          "publishedOn": "2016-05-04",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://refli.be/nl/lex/2025008782",
+          "observedOn": "2026-12-11",
+          "summary": "Royal Decree 6 November 2025 Article 3 §2: applicable conditions must be communicated before reuse; otherwise reuse presumed free and unconditional. Does not override exclusions or access controls.",
+          "publishedOn": "2025-11-06",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
+          "observedOn": "2026-12-11",
+          "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
+          "publishedOn": "2019-06-20",
+          "observationMethod": "direct_page"
         }
       ],
       "conditions": [],
-      "blockers": [
-        "database_reuse_scope_unverified",
-        "source_transport_unresolved"
-      ],
+      "blockers": [],
       "exclusions": [
         "non-legislative publications",
         "third-party content",
-        "full PDFs"
-      ]
+        "full PDFs",
+        "non-public records",
+        "unverified third-party databases",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "statutory_reuse",
+      "accessStatus": "unverified",
+      "requirements": [
+        "scope_and_fields",
+        "published_conditions_checked",
+        "lawful_transport"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport"
+        ],
+        "persistent_storage": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport"
+        ],
+        "indexing": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport"
+        ],
+        "transformation": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport"
+        ],
+        "commercial_redistribution": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport"
+        ],
+        "historical_retention": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport"
+        ]
+      }
     },
     {
       "id": "federal.justel.consolidated.text",
       "publisher": "Justel",
-      "scope": "Consolidated legal text and modification index",
-      "policyStatus": "unresolved",
+      "scope": "Public Justel government-held consolidated normative text and factual modification index within federal administrative-document reuse law",
+      "policyStatus": "conditional",
       "licence": null,
       "evidence": [
         {
@@ -261,17 +684,100 @@
           "summary": "Official portal distinguishes index and consolidated text and describes coverage; no explicit exact corpus licence established.",
           "publishedOn": null,
           "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://refli.be/nl/lex/2014011298",
+          "observedOn": "2026-12-11",
+          "summary": "Article XI.172 §2: official acts of public authorities are not subject to copyright; §1 distinguishes separate publication of speeches.",
+          "publishedOn": "2014-04-19",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://refli.be/fr/lex/2016009236",
+          "observedOn": "2026-12-11",
+          "summary": "Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
+          "publishedOn": "2016-05-04",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://refli.be/nl/lex/2025008782",
+          "observedOn": "2026-12-11",
+          "summary": "Royal Decree 6 November 2025 Article 3 §2: applicable conditions must be communicated before reuse; otherwise reuse presumed free and unconditional. Does not override exclusions or access controls.",
+          "publishedOn": "2025-11-06",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
+          "observedOn": "2026-12-11",
+          "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
+          "publishedOn": "2019-06-20",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://n-lex.europa.eu/n-lex/info/info-be/index?lang=fr",
+          "observedOn": "2026-12-11",
+          "summary": "EU N-Lex identifies Justel as legal information service integrated into Gazette, managed by FPS Justice.",
+          "publishedOn": null,
+          "observationMethod": "direct_page"
         }
       ],
-      "conditions": [],
-      "blockers": [
-        "database_reuse_scope_unverified",
-        "exact_corpus_scope_review"
+      "conditions": [
+        "no_authenticity_claim"
       ],
+      "blockers": [],
       "exclusions": [
         "official publication authenticity",
-        "third-party content"
-      ]
+        "third-party content",
+        "third-party commentary",
+        "non-public data",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "statutory_reuse",
+      "accessStatus": "unverified",
+      "requirements": [
+        "scope_and_fields",
+        "published_conditions_checked",
+        "lawful_transport",
+        "no_authenticity_claim"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport",
+          "no_authenticity_claim"
+        ],
+        "persistent_storage": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport",
+          "no_authenticity_claim"
+        ],
+        "indexing": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport",
+          "no_authenticity_claim"
+        ],
+        "transformation": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport",
+          "no_authenticity_claim"
+        ],
+        "commercial_redistribution": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport",
+          "no_authenticity_claim"
+        ],
+        "historical_retention": [
+          "scope_and_fields",
+          "published_conditions_checked",
+          "lawful_transport",
+          "no_authenticity_claim"
+        ]
+      }
     },
     {
       "id": "federal.senate.dossier.metadata",
@@ -286,17 +792,57 @@
           "summary": "Copyright page reviewed; disclaimer provides no express reuse grant for dossier database.",
           "publishedOn": null,
           "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
+          "observedOn": "2026-12-11",
+          "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
+          "publishedOn": "2019-06-20",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://refli.be/fr/lex/2016009236",
+          "observedOn": "2026-12-11",
+          "summary": "Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
+          "publishedOn": "2016-05-04",
+          "observationMethod": "direct_page"
         }
       ],
       "conditions": [],
       "blockers": [
-        "database_reuse_scope_unverified",
-        "machine_access_blocked"
+        "legislative_body_reuse_regime_scope",
+        "database_reuse_scope_unverified"
       ],
       "exclusions": [
         "third-party documents",
-        "raw HTML corpus"
-      ]
+        "raw HTML corpus",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "unresolved",
+      "accessStatus": "blocked",
+      "requirements": [
+        "lawful_transport"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "lawful_transport"
+        ],
+        "persistent_storage": [
+          "lawful_transport"
+        ],
+        "indexing": [
+          "lawful_transport"
+        ],
+        "transformation": [
+          "lawful_transport"
+        ],
+        "commercial_redistribution": [
+          "lawful_transport"
+        ],
+        "historical_retention": [
+          "lawful_transport"
+        ]
+      }
     },
     {
       "id": "pfwb.committees.events.metadata",
@@ -318,18 +864,36 @@
           "summary": "API documents commission and event data access, no explicit dataset licence found.",
           "publishedOn": null,
           "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
+          "observedOn": "2026-12-11",
+          "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
+          "publishedOn": "2019-06-20",
+          "observationMethod": "direct_page"
         }
       ],
       "conditions": [],
       "blockers": [
-        "api_specific_reuse_confirmation",
-        "privacy_field_review"
+        "api_specific_reuse_confirmation"
       ],
       "exclusions": [
         "debate recordings have separate conditions",
         "photographs",
-        "embedded pages"
-      ]
+        "embedded pages",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "unresolved",
+      "accessStatus": "documented",
+      "requirements": [],
+      "operationRequirements": {
+        "ingestion": [],
+        "persistent_storage": [],
+        "indexing": [],
+        "transformation": [],
+        "commercial_redistribution": [],
+        "historical_retention": []
+      }
     },
     {
       "id": "pdg.documents.metadata",
@@ -344,6 +908,13 @@
           "summary": "Impressum allows requesting original image/sound material with credit; no document database reuse grant observed.",
           "publishedOn": null,
           "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
+          "observedOn": "2026-12-11",
+          "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
+          "publishedOn": "2019-06-20",
+          "observationMethod": "direct_page"
         }
       ],
       "conditions": [],
@@ -353,8 +924,34 @@
       "exclusions": [
         "stock images",
         "recordings",
-        "linked files"
-      ]
+        "linked files",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "unresolved",
+      "accessStatus": "unverified",
+      "requirements": [
+        "lawful_transport"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "lawful_transport"
+        ],
+        "persistent_storage": [
+          "lawful_transport"
+        ],
+        "indexing": [
+          "lawful_transport"
+        ],
+        "transformation": [
+          "lawful_transport"
+        ],
+        "commercial_redistribution": [
+          "lawful_transport"
+        ],
+        "historical_retention": [
+          "lawful_transport"
+        ]
+      }
     },
     {
       "id": "brussels.weblex.metadata",
@@ -369,18 +966,50 @@
           "summary": "Institutional fact sheet describes dossier and document links, not applicable reuse terms.",
           "publishedOn": null,
           "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
+          "observedOn": "2026-12-11",
+          "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
+          "publishedOn": "2019-06-20",
+          "observationMethod": "direct_page"
         }
       ],
       "conditions": [],
       "blockers": [
-        "publisher_terms_unverified",
-        "pdf_access_unresolved",
-        "institution_scope_review"
+        "institution_scope_review",
+        "database_reuse_scope_unverified"
       ],
       "exclusions": [
         "linked documents",
-        "other Brussels institutions"
-      ]
+        "other Brussels institutions",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "unresolved",
+      "accessStatus": "unverified",
+      "requirements": [
+        "lawful_transport"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "lawful_transport"
+        ],
+        "persistent_storage": [
+          "lawful_transport"
+        ],
+        "indexing": [
+          "lawful_transport"
+        ],
+        "transformation": [
+          "lawful_transport"
+        ],
+        "commercial_redistribution": [
+          "lawful_transport"
+        ],
+        "historical_retention": [
+          "lawful_transport"
+        ]
+      }
     },
     {
       "id": "wallonia.wallex.text",
@@ -391,8 +1020,8 @@
       "evidence": [
         {
           "url": "https://wallex.wallonie.be/contents/djas/1/1043.html",
-          "observedOn": "2026-12-10",
-          "summary": "New notice expressly permits private, scientific, associative and commercial reuse unless contrary notice; source and reuse date recommended. Framing that obscures origin requires written permission.",
+          "observedOn": "2026-12-11",
+          "summary": "8 December 2026 notice: site information reusable without conditions commercially or otherwise unless contrary notice. Source and reuse date recommended. Framing obscuring origin requires written permission.",
           "publishedOn": "2026-12-08",
           "observationMethod": "direct_page"
         }
@@ -400,17 +1029,72 @@
       "conditions": [
         "source_credit_recommended",
         "reuse_date_recommended",
-        "preserve_origin"
-      ],
-      "blockers": [
+        "preserve_origin",
         "item_exception_review",
-        "machine_access_and_corpus_scope_review"
+        "no_authenticity_claim"
       ],
+      "blockers": [],
       "exclusions": [
         "explicitly restricted items",
         "framing that obscures origin",
-        "official authenticity claims"
-      ]
+        "official authenticity claims",
+        "third-party works outside the published permission",
+        "portal framing",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "publisher_terms",
+      "accessStatus": "unverified",
+      "requirements": [
+        "scope_and_fields",
+        "item_exception_review",
+        "lawful_transport",
+        "preserve_origin",
+        "no_authenticity_claim"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "scope_and_fields",
+          "item_exception_review",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ],
+        "persistent_storage": [
+          "scope_and_fields",
+          "item_exception_review",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ],
+        "indexing": [
+          "scope_and_fields",
+          "item_exception_review",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ],
+        "transformation": [
+          "scope_and_fields",
+          "item_exception_review",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ],
+        "commercial_redistribution": [
+          "scope_and_fields",
+          "item_exception_review",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ],
+        "historical_retention": [
+          "scope_and_fields",
+          "item_exception_review",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ]
+      }
     },
     {
       "id": "eu.cellar.metadata",
@@ -421,8 +1105,8 @@
       "evidence": [
         {
           "url": "https://op.europa.eu/en/web/cellar/legal-notice",
-          "observedOn": "2026-12-10",
-          "summary": "CELLAR notice dedicates data and metadata to CC0 1.0; logo requires prior consent.",
+          "observedOn": "2026-12-11",
+          "summary": "CELLAR data and metadata dedicated to public domain under CC0 1.0. Logo excluded. This scope limited to non-personal RDF legal-work metadata.",
           "publishedOn": null,
           "observationMethod": "direct_page"
         },
@@ -437,15 +1121,38 @@
       "conditions": [
         "provenance_recommended"
       ],
-      "blockers": [
-        "exact_metadata_scope_review",
-        "privacy_field_review"
-      ],
+      "blockers": [],
       "exclusions": [
         "logo",
         "full-text manifestations",
-        "third-party assets"
-      ]
+        "third-party assets",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "explicit_licence",
+      "accessStatus": "documented",
+      "requirements": [
+        "scope_and_fields"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "scope_and_fields"
+        ],
+        "persistent_storage": [
+          "scope_and_fields"
+        ],
+        "indexing": [
+          "scope_and_fields"
+        ],
+        "transformation": [
+          "scope_and_fields"
+        ],
+        "commercial_redistribution": [
+          "scope_and_fields"
+        ],
+        "historical_retention": [
+          "scope_and_fields"
+        ]
+      }
     },
     {
       "id": "eu.eurlex.editorial.text",
@@ -467,14 +1174,246 @@
         "licence_notice",
         "changes_indicated"
       ],
-      "blockers": [
-        "direct_policy_recheck",
-        "third_party_exception_review"
-      ],
+      "blockers": [],
       "exclusions": [
         "third-party assets",
-        "CELLAR metadata is a distinct scope"
-      ]
+        "CELLAR metadata is a distinct scope",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "explicit_licence",
+      "accessStatus": "unverified",
+      "requirements": [
+        "scope_and_fields",
+        "direct_policy_recheck",
+        "lawful_transport",
+        "publisher_credit",
+        "licence_notice",
+        "changes_indicated"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "licence_notice",
+          "changes_indicated"
+        ],
+        "persistent_storage": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "licence_notice",
+          "changes_indicated"
+        ],
+        "indexing": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "licence_notice",
+          "changes_indicated"
+        ],
+        "transformation": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "licence_notice",
+          "changes_indicated"
+        ],
+        "commercial_redistribution": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "licence_notice",
+          "changes_indicated"
+        ],
+        "historical_retention": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "licence_notice",
+          "changes_indicated"
+        ]
+      }
+    },
+    {
+      "id": "federal.gazette.article475.files",
+      "publisher": "Belgian Official Gazette",
+      "scope": "Legislative electronic publication files made available under Programme Law Article 475, with independently derived factual metadata; exact qualifying file/segment only",
+      "policyStatus": "conditional",
+      "licence": null,
+      "evidence": [
+        {
+          "url": "https://refli.be/fr/lex/2002021488",
+          "observedOn": "2026-12-11",
+          "summary": "Current consolidated Articles 475 and 477: relevant Gazette electronic publication files may be consulted, processed and freely used personally or commercially. Not a grant for every search index or annex database.",
+          "publishedOn": "2002-12-24",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://refli.be/nl/lex/2014011298",
+          "observedOn": "2026-12-11",
+          "summary": "Article XI.172 §2: official acts of public authorities are not subject to copyright; §1 distinguishes separate publication of speeches.",
+          "publishedOn": "2014-04-19",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://belgiumlex.be/en/belgian-official-gazette/",
+          "observedOn": "2026-12-11",
+          "summary": "Institutional description of original official Gazette publication PDF/text access.",
+          "publishedOn": null,
+          "observationMethod": "direct_page"
+        }
+      ],
+      "conditions": [
+        "preserve_origin",
+        "no_authenticity_claim"
+      ],
+      "blockers": [],
+      "exclusions": [
+        "unrelated search index",
+        "non-legislative notices",
+        "third-party attachments",
+        "unnecessary personal data",
+        "mixed issue files unless safely isolated"
+      ],
+      "legalBasis": "statutory_reuse",
+      "accessStatus": "unverified",
+      "requirements": [
+        "article475_scope",
+        "scope_and_fields",
+        "lawful_transport",
+        "preserve_origin",
+        "no_authenticity_claim"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "article475_scope",
+          "scope_and_fields",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ],
+        "persistent_storage": [
+          "article475_scope",
+          "scope_and_fields",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ],
+        "indexing": [
+          "article475_scope",
+          "scope_and_fields",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ],
+        "transformation": [
+          "article475_scope",
+          "scope_and_fields",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ],
+        "commercial_redistribution": [
+          "article475_scope",
+          "scope_and_fields",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ],
+        "historical_retention": [
+          "article475_scope",
+          "scope_and_fields",
+          "lawful_transport",
+          "preserve_origin",
+          "no_authenticity_claim"
+        ]
+      }
+    },
+    {
+      "id": "eu.eurlex.legal.documents",
+      "publisher": "Publications Office of the European Union",
+      "scope": "EUR-Lex legal documents covered by legal notice and Commission reuse policy; not arbitrary linked manifestations or third-party assets",
+      "policyStatus": "conditional",
+      "licence": "EUR-Lex legal notice / Decision 2011/833/EU",
+      "evidence": [
+        {
+          "url": "https://eur-lex.europa.eu/content/legal-notice/legal-notice.html?locale=en",
+          "observedOn": "2026-12-11",
+          "summary": "Indexed official notice permits commercial and non-commercial reuse of legal documents unless otherwise specified. Direct extraction failed; do not extend to other materials.",
+          "publishedOn": null,
+          "observationMethod": "indexed_official_excerpt"
+        }
+      ],
+      "conditions": [
+        "publisher_credit",
+        "preserve_origin"
+      ],
+      "blockers": [],
+      "exclusions": [
+        "third-party assets",
+        "item-specific restricted content",
+        "unnecessary personal data"
+      ],
+      "legalBasis": "publisher_terms",
+      "accessStatus": "unverified",
+      "requirements": [
+        "scope_and_fields",
+        "direct_policy_recheck",
+        "lawful_transport",
+        "publisher_credit",
+        "preserve_origin"
+      ],
+      "operationRequirements": {
+        "ingestion": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "preserve_origin"
+        ],
+        "persistent_storage": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "preserve_origin"
+        ],
+        "indexing": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "preserve_origin"
+        ],
+        "transformation": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "preserve_origin"
+        ],
+        "commercial_redistribution": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "preserve_origin"
+        ],
+        "historical_retention": [
+          "scope_and_fields",
+          "direct_policy_recheck",
+          "lawful_transport",
+          "publisher_credit",
+          "preserve_origin"
+        ]
+      }
     }
   ]
 }
