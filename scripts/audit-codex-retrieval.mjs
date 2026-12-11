@@ -5,6 +5,7 @@ import {createHash} from "node:crypto";
 import {pathToFileURL} from "node:url";
 import {retrieveCodexVersions} from "../lib/codex-retrieval.mjs";
 import {compareArticleVersions} from "../lib/legislation.mjs";
+import {buildLegislativeQueryFacade} from "../lib/legislative-query-facade.mjs";
 
 const origin="https://codex.opendata.api.vlaanderen.be";
 const maxBytes=2*1024*1024;
@@ -82,7 +83,8 @@ async function main(){
   if(process.argv.includes("--test")){console.log("Codex retrieval: focused transport and edition regressions passed");return;}
   const article=1327027;
   const expected=new Map([["2023-09-07",null],["2024-06-26",1483297],["2024-06-27",1507241],["2024-06-28",1507241]]);
-  const result=await retrieveCodexVersions(article,[...expected.keys()],{read:readPublisher});
+  const api=buildLegislativeQueryFacade({codexRead:readPublisher});
+  const result=await api.getLegalVersions({articleId:"be:flemish-codex:article:"+article,dates:[...expected.keys()],language:"nl"});
   const results=result.results.map(r=>({day:r.day,status:r.status,id:r.version?.nativeVersionId??null,
     textSha256:r.status==="retrieved"?hash(r.version.text):null,
     detailSha256:r.status==="retrieved"?r.version.source.sha256:null,

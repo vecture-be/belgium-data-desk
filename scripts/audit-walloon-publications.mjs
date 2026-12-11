@@ -6,7 +6,9 @@ import { parseWalloonPublicationExport, SOURCE } from "../lib/walloon-publicatio
 import { buildPublicationIndex } from "../lib/legislative-publication-index.mjs";
 import { searchWalloonPublicationMetadata } from "../lib/walloon-metadata-search.mjs";
 import { auditWalloonEventCollections } from "../lib/walloon-event-links.mjs";
-import { buildRelationshipIndexFromReports } from "../lib/legislative-relationship-index.mjs";
+import { buildLegislativeQueryFacade } from "../lib/legislative-query-facade.mjs";
+import { chamberDossierRelationshipClaims } from "../lib/chamber-graph-binding.mjs";
+import { dossier as editorial } from "../research/legislation/company-car-proposal.mjs";
 import { auditFederatedEdition } from "./check-federated-legislative-edition.mjs";
 import { parseDelimitedText } from "../public/tabular-records-v1.mjs";
 
@@ -78,16 +80,23 @@ function graphObservation({recordedAt},eventCollections,detailSha256){
       ]};
       reports.push({report,evidence});
     },
-    finish(eventAudit){
-      const graph=buildRelationshipIndexFromReports({walloon:reports}), summary=graph.summary();
+    finish(eventAudit,walloon,chamberReport){
+      const binding=chamberReport?.status==="observed"?chamberDossierRelationshipClaims([{reference:chamberReport.dossier.nativeReference,report:chamberReport}]):null;
+      const started=performance.now();
+      const facade=buildLegislativeQueryFacade({walloon,chamber:binding?[chamberReport.dossier]:null,editorial:binding?[editorial]:[],relationshipReports:{walloon:reports,reviewedClaims:binding?.claims??[]}});
+      const buildMs=Math.round((performance.now()-started)*1000)/1000;
+      const summary=facade.graphSummary();
+      if(binding){
+        const result=facade.getDossierRelationships({id:chamberReport.dossier.id,direction:"out",scope:"chamber_dossier_xml"});
+        if(result.status!=="observed"||result.graph.total!==binding.claims.length||result.graph.relationships.some(e=>e.observations[0].evidence.sources[0].sha256!==chamberReport.sha256))throw Error("Chamber dossier graph/provenance replay failed");
+      }
       const scopeStats=required.map(scope=>{
         const observed=eventAudit.collections.find(c=>c.sourceCollection===scope);
         const selected=reports.filter(e=>e.evidence.scope===scope);
         let corroboratedObservations=0;
         for(const {report} of selected){
           const expected=report.corroboratedLinks.length+report.embeddedCorroboratedLinks.length;
-          const found=graph.query({institution:"be-walloon-parliament",kind:"event",nativeId:report.eventId},
-            {direction:"out",scope,observationId,limit:1});
+          const found=facade.relationships({node:{institution:"be-walloon-parliament",kind:"event",nativeId:report.eventId},direction:"out",scope,observationId,limit:1});
           if(found.total!==expected)throw Error("Scoped graph replay disagrees with event reconciliation");
           corroboratedObservations+=found.total;
         }
@@ -100,9 +109,13 @@ function graphObservation({recordedAt},eventCollections,detailSha256){
         return {scope,status:complete?"replayed":"incomplete",eventsReplayed:selected.length,
           corroboratedObservations,invalidEventRows:observed.invalidEventRows,skippedOversized};
       });
-      const measured=scopeStats.every(s=>s.status==="replayed")&&summary.relationships>0;
-      return {status:measured?"measured":"incomplete",observationId,recordedAt,scopeStats,graph:summary,
-        reviewState:"audit_observation_only",coverage:"not_established"};
+      const measured=scopeStats.every(s=>s.status==="replayed")&&scopeStats.some(s=>s.corroboratedObservations>0);
+      if(binding){
+        const publication=facade.getPublicationRelationships({id:"be:walloon-parliament:publication:53583",direction:"in",limit:100});
+        if(publication.status!=="observed"||!publication.graph.relationships.some(e=>e.from.nativeId==="32036"))throw Error("Walloon publication-to-event facade replay failed");
+      }
+      return {facade,buildMs,report:{status:measured?"measured":"incomplete",observationId,recordedAt,scopeStats,graph:summary,facadeBuildMs:buildMs,
+        chamberMainDocumentClaims:binding?.claims.length??null,reviewState:"audit_observation_only",coverage:"not_established"}};
     }
   };
 }
@@ -176,13 +189,14 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
   const graphReplay=relationshipObservation===null?null:graphObservation(relationshipObservation,eventCollections,rawSha256);
   const eventRelationshipAudit=auditWalloonEventCollections(eventCollections,records,
     {onReport:graphReplay?.onReport??null});
+  const graphResult=graphReplay?.finish(eventRelationshipAudit,normalized,chamberReport)??null;
   return {
     retrieval:{indexed:index.size,idFailures,referenceFailures,referenceReplayTruncated,
       scopedReferencesReplayed,scopedReferenceFailures,scopedReplayTruncated,
       ...referenceDiagnostics,searchExamples,multilingualSearch:multilingualProbes(index)},
     eventRelationshipAudit,
-    ...(graphReplay===null?{}:{relationshipGraphAudit:graphReplay.finish(eventRelationshipAudit)}),
-    ...(chamberReport===null?{}:{federatedRetrievalAudit:auditFederatedEdition(chamberReport,normalized)}),
+    ...(graphReplay===null?{}:{relationshipGraphAudit:graphResult.report}),
+    ...(chamberReport===null?{}:{federatedRetrievalAudit:auditFederatedEdition(chamberReport,normalized,graphResult)}),
     source:normalized.source, rawSha256, bytes:bytes.length,
     normalizedRecordsSha256:hash(JSON.stringify(records)),
     // DateEvidence depends on observation date, not just publisher content.

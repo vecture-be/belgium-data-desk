@@ -1,6 +1,6 @@
 // Internal end-to-end gate over the supplied, normalized source editions.
 // Source capture remains owned by the existing bounded audit adapters.
-import { buildFederatedLegislativeSearch } from "../lib/legislative-federated-search.mjs";
+import { buildLegislativeQueryFacade } from "../lib/legislative-query-facade.mjs";
 import { dossier as editorial } from "../research/legislation/company-car-proposal.mjs";
 import { benchmarkEvidence, cases } from "../research/legislation/retrieval/reviewed-controls.mjs";
 
@@ -91,7 +91,7 @@ export function benchmarkFederatedEdition(engine,{walloonScope,controls=cases}={
     failures,results};
 }
 
-export function auditFederatedEdition(chamberReport,walloon){
+export function auditFederatedEdition(chamberReport,walloon,existing=null){
   requireCheck(chamberReport?.status==="observed"&&
     typeof chamberReport.sha256==="string"&&/^[a-f0-9]{64}$/.test(chamberReport.sha256)&&
     chamberReport.dossier?.id===dossierId,"observed Chamber identity and digest");
@@ -99,8 +99,8 @@ export function auditFederatedEdition(chamberReport,walloon){
     walloon.coverage.sourceCoverage==="not_established"&&walloon.records.length>0&&
     !walloon.conflicts?.length&&!walloon.rejected?.length,"non-quarantined Walloon edition");
   const buildStarted=performance.now();
-  const engine=buildFederatedLegislativeSearch({chamber:[chamberReport.dossier],walloon,editorial:[editorial]});
-  const buildMs=round(performance.now()-buildStarted);
+  const engine=existing?.facade??buildLegislativeQueryFacade({chamber:[chamberReport.dossier],walloon,editorial:[editorial]});
+  const buildMs=existing?.buildMs??round(performance.now()-buildStarted);
   const ask=(query,queryLanguage,source)=>engine.search({query,queryLanguage,source,limitPerSource:50});
   const group=(q,l,s)=>ask(q,l,s).groups.find(g=>g.source===s);
   const checks=[];
@@ -115,9 +115,12 @@ export function auditFederatedEdition(chamberReport,walloon){
       "Chamber "+mode+" "+language);
     checks.push({source:"chamber",query,language,mode,id:dossierId});
   }
+  const dossier=engine.getDossier({id:dossierId});
+  requireCheck(dossier.status==="observed"&&dossier.dossier.source?.sha256===chamberReport.dossier.source?.sha256,"exact dossier and source replay");
   const exact=group(publicationId,"de","walloon");
   requireCheck(exact.match==="exact_id"&&exact.total===1&&exact.results[0]?.record.id===publicationId&&
     exact.results[0].record.legalForce==="not_established","Walloon canonical identity and status");
+  requireCheck(engine.getPublication({id:publicationId}).record?.id===publicationId,"search to publication flow");
   checks.push({source:"walloon",query:publicationId,language:"de",mode:"exact_id",id:publicationId});
   const baseline=group("budget général des dépenses 2027","fr","walloon");
   const ids=g=>g.results.map(h=>h.record.id);
