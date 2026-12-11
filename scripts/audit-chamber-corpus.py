@@ -1,6 +1,6 @@
 """Bounded, research-only multi-dossier replay of the canonical Chamber adapter."""
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 import gzip
 import hashlib
 import tarfile
@@ -455,30 +455,42 @@ def replay_search(dossiers):
 
 GAZETTE_CHECK = """
 import {readFileSync} from 'node:fs';
-import {reconcileCapturedGazetteRows} from './lib/gazette-publication-evidence.mjs';
-const {dossiers,rows}=JSON.parse(readFileSync(0,'utf8'));
-console.log(JSON.stringify(reconcileCapturedGazetteRows(dossiers,rows)));
+import {federalCorpusRelationshipClaims} from './lib/federal-corpus-graph-binding.mjs';
+import {buildLegislativeRelationshipIndex} from './lib/legislative-relationship-index.mjs';
+const {dossiers,rows,recordedAt}=JSON.parse(readFileSync(0,'utf8'));
+const projected=federalCorpusRelationshipClaims(dossiers,rows,{recordedAt});
+console.log(JSON.stringify({gazette:projected.gazette,graph:buildLegislativeRelationshipIndex(projected.claims).summary(),
+  graphDiagnostics:projected.diagnostics}));
 """
 
 
-def replay_gazette(dossiers, path):
+def replay_relationships(dossiers, path=None):
+    rows = []
     # Caller-provided audit metadata only, never URL, raw Gazette HTML or PDF.
-    with open(path, "rb") as source:
-        raw = source.read(65537)
-    if not raw or len(raw) > 65536:
-        raise ArchiveRejected("gazette_audit_byte_limit")
-    try:
-        rows = json.loads(raw)
-    except (ValueError, UnicodeDecodeError):
-        raise ArchiveRejected("invalid_gazette_audit_json") from None
-    if not isinstance(rows, list) or len(rows) > 64 or any(not isinstance(row, dict) for row in rows):
-        raise ArchiveRejected("invalid_gazette_audit_batch")
+    if path is not None:
+        with open(path, "rb") as source:
+            raw = source.read(65537)
+        if not raw or len(raw) > 65536:
+            raise ArchiveRejected("gazette_audit_byte_limit")
+        try:
+            rows = json.loads(raw)
+        except (ValueError, UnicodeDecodeError):
+            raise ArchiveRejected("invalid_gazette_audit_json") from None
+        if not isinstance(rows, list) or len(rows) > 64 or any(not isinstance(row, dict) for row in rows):
+            raise ArchiveRejected("invalid_gazette_audit_batch")
     # Include every observed identity for collision checks, but only fields
     # consumed by the existing Gazette reconciler and canonical exact search.
     fields = ("id", "nativeReference", "sourceDossierId", "jurisdiction", "titles",
               "fieldEvidence", "source", "mainDocument", "publicationEvidence", "proceduralEvidence")
-    payload = json.dumps({"dossiers": [{key: d[key] for key in fields} for d in dossiers],
-                          "rows": rows})
+    observations = []
+    for d in dossiers:
+        row = {key: d[key] for key in fields}
+        row["mainDocument"] = {key: d["mainDocument"].get(key) for key in ("number", "typeLabels")}
+        if "subdocumentMembership" in d:
+            row["subdocumentMembership"] = d["subdocumentMembership"]
+        observations.append(row)
+    payload = json.dumps({"dossiers": observations, "rows": rows,
+                          "recordedAt": datetime.now(timezone.utc).isoformat()})
     if len(payload.encode("utf-8")) > MAX_SEARCH_BYTES:
         raise ArchiveRejected("gazette_replay_input_limit")
     result = subprocess.run(
@@ -487,8 +499,12 @@ def replay_gazette(dossiers, path):
         cwd=Path(__file__).resolve().parents[1], timeout=30, check=False,
     )
     if result.returncode:
-        raise ArchiveRejected("gazette_reconciliation_failed")
+        raise ArchiveRejected("federal_relationship_replay_failed")
     return json.loads(result.stdout)
+
+
+def replay_gazette(dossiers, path):
+    return replay_relationships(dossiers, path)["gazette"]
 
 
 def main():
@@ -518,8 +534,8 @@ def main():
         search_at = time.perf_counter()
         summary["timingMs"] = {"captureAndNormalization": round((normalized_at-started)*1000, 3),
                                "canonicalSearch": round((search_at-normalized_at)*1000, 3)}
-        if args.gazette_audit:
-            summary["gazette"] = replay_gazette(dossiers, args.gazette_audit)
+        summary.update(replay_relationships(dossiers, args.gazette_audit))
+        summary["timingMs"]["canonicalRelationshipReplay"] = round((time.perf_counter()-search_at)*1000, 3)
         print(json.dumps(summary, sort_keys=True))
         return 0 if summary["status"] in ("complete_reviewed_sample", "complete_archive_replay") else 2
     except ArchiveRejected as error:

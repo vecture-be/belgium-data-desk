@@ -202,6 +202,9 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(report["records"][0]["distributionDate"]["date"], "2023-06-02")
         self.assertEqual(report["legalForce"], "not_established")
         self.assertEqual(m.replay_search(rows)["exactDossierChecks"], 3)
+        graph = m.replay_relationships(rows)
+        self.assertEqual(graph["graph"]["relationships"], 2)
+        self.assertEqual(graph["graph"]["statusCounts"]["unresolved"], 2)
         for key, value in (("archiveMember", "55K3012.xml"), ("archiveSha256", "bad"),
                            ("url", "https://www.dekamer.be/flwb/xml/55/55K2376.xml"),
                            ("reviewReference", "")):

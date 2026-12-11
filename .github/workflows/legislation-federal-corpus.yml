@@ -5,6 +5,8 @@ on:
       - 'scripts/*chamber*'
       - 'scripts/*gazette*'
       - 'lib/gazette-publication-evidence.mjs'
+      - 'lib/federal-corpus-graph-binding.mjs'
+      - 'scripts/test-federal-corpus-graph-binding.mjs'
       - '.github/workflows/legislation-federal-corpus.yml'
   workflow_dispatch:
 permissions:
@@ -22,4 +24,5 @@ jobs:
       - run: python3 scripts/test-chamber-subdocuments.py
       - run: python3 scripts/test-gazette-eli.py -v
       - run: node scripts/test-gazette-publication-evidence.mjs
+      - run: node scripts/test-federal-corpus-graph-binding.mjs
       - run: python3 scripts/audit-gazette-publication-evidence.py --self-test
