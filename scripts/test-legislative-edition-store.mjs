@@ -51,6 +51,7 @@ import {reviewEvidenceSha256,reviewManifest,verifyManifest,compareEditionEvidenc
 import {refreshReviewedWalloonEdition} from "./refresh-legislative-editions.mjs";
 import {openActiveLegislativeQueryFacade} from "../lib/legislative-query-facade.mjs";
 import {executeLegislativeRequest,validateLegislativeRequest} from "./legislative-runtime.mjs";
+import {previewLegislativeSearch,proposedLegislativeSearch} from "./legislative-interface-preview.mjs";
 const activationRoot=await mkdtemp(join(tmpdir(),"bdd-private-activation-"));
 try{
   const a=await retainWalloonEdition(activationRoot,bytes,capture);
@@ -121,6 +122,19 @@ try{
   assert.equal(rolled.status,"ok");
   assert.equal(rolled.result.activation.generation,3);
   assert.equal(rolled.result.groups[0].results[0].record.id,pubId);
+  const preview=await previewLegislativeSearch({directory:activationRoot,normalizerRevision:revision},{query:pubId,queryLanguage:"fr"});
+  assert.equal(proposedLegislativeSearch.name,"legislative_search");
+  assert.equal(preview.publicReleaseApproved,false);
+  assert.equal(preview.edition.generation,3);
+  assert.equal(preview.groups[0].results[0].id,pubId);
+  assert.equal(preview.groups[0].results[0].mediaReferences,undefined);
+  assert.equal(preview.groups[0].results[0].committeeId,undefined);
+  assert.equal(preview.groups[0].results[0].legalForce,"not_established");
+  assert.equal(preview.edition.token,undefined);
+  await assert.rejects(previewLegislativeSearch({directory:activationRoot,normalizerRevision:revision},{query:pubId,queryLanguage:"fr",source:"chamber"}));
+  const requests=await Promise.all([run({operation:"describe"}),run({operation:"describe"}),run({operation:"describe"})]);
+  assert.equal(requests.filter(r=>r.status==="busy").length,1);
+  assert.equal(requests.filter(r=>r.status==="ok").length,2);
   await assert.rejects(refreshReviewedWalloonEdition(activationRoot,candidate),/Expected-current/);
   const missing=await refreshReviewedWalloonEdition(activationRoot,{...candidate,editionId:"0".repeat(64)});
   assert.equal(missing.status,"quarantined_candidate");

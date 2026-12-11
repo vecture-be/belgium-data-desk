@@ -138,8 +138,12 @@ async function readPointer(root){
     return {token:sha(bytes),pointer,replay};
   }finally{await file.close();}
 }
+// Internal verified read, including the exact replay used to validate the pointer.
+export async function readVerifiedActiveWalloonEdition(directory){
+  return readPointer(await privateDirectory(directory));
+}
 export async function readActiveWalloonEdition(directory){
-  const current=await readPointer(await privateDirectory(directory));
+  const current=await readVerifiedActiveWalloonEdition(directory);
   return current?{token:current.token,pointer:current.pointer}:null;
 }
 export async function activateWalloonEdition(directory,{manifest,expectedCurrent,operation="refresh",activatedAt}={}){
