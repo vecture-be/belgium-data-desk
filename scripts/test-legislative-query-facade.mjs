@@ -71,6 +71,15 @@ eq(engine.relationships({node:{...node,institution:"be-pfwb"}}).nodeObservedInIn
 eq(engine.relationships({node,limit:1}).truncated,true);
 eq(engine.traverseRelationships({node,maxNodes:2}).truncated,true);
 eq(engine.graphSummary().relationships,11);
+const joined=engine.getPublicationRelationships({id:"be:walloon-parliament:publication:53583",direction:"in"});
+eq(joined.status,"observed");
+eq(joined.editionBinding,"independent_observations");
+eq(joined.graph.total,1);
+eq(joined.graph.relationships[0].from.nativeId,"32036");
+eq(joined.graph.relationships[0].to.nativeId,"53583");
+eq(engine.getPublicationRelationships({id:"be:walloon-parliament:publication:999999999"}).graph,null);
+eq(buildLegislativeQueryFacade({walloon}).getPublicationRelationships({id:"be:walloon-parliament:publication:53583"}).graph.status,"source_unavailable");
+eq(engine.getPublicationRelationships({id:"be:walloon-parliament:publication:53583",scope:"pw_publications"}).graph.nodeObservedInSelection,false);
 const mutable=engine.relationships({node});
 mutable.relationships[0].observations[0].reason="mutation";
 ok(engine.relationships({node}).relationships[0].observations[0].reason!=="mutation");
@@ -106,6 +115,12 @@ const noRead=transport(), unsupported=buildLegislativeQueryFacade({codexRead:noR
 eq((await unsupported.getLegalText({articleId,asOf:"2024-06-27",language:"fr"})).status,"language_not_supported");
 eq(noRead.calls.length,0);
 eq((await unavailable.getLegalText({articleId,asOf:"2024-06-27",language:"nl"})).status,"source_unavailable");
+const initialOutage=buildLegislativeQueryFacade({codexRead:async()=>{throw Error("synthetic transport outage");}});
+const unavailableComparison=await initialOutage.compareLegalVersions(dates);
+eq(unavailableComparison.status,"source_unavailable");
+eq(unavailableComparison.comparison,null);
+eq(unavailableComparison.results.map(r=>r.status),["source_unavailable","source_unavailable"]);
+await rejects(()=>buildLegislativeQueryFacade({codexRead:async()=>wrap({notAList:true})}).getLegalText({articleId,asOf:"2024-06-27",language:"nl"}));
 await rejects(()=>api.getLegalText({articleId:"https://example.org",asOf:"2024-06-27",language:"nl"}));
 await rejects(()=>api.getLegalText({articleId,asOf:"2024-02-31",language:"nl"}));
 await rejects(()=>api.compareLegalVersions({...dates,before:"2025-01-01"}));
@@ -114,7 +129,14 @@ console.log(JSON.stringify({offlineAssertions:count,graph:engine.graphSummary(),
 
 if(process.argv.includes("--live-chamber")){
   const report=JSON.parse(readFileSync(0,"utf8"));
-  assert.equal(report.status,"observed");
+  if(report.status!=="observed"){
+    // Expose bounded transport diagnostics, never raw source body.
+    const attempts=(report.attempts??[]).map(a=>({path:a.path,error:String(a.error??"unknown").slice(0,200)}));
+    console.error(JSON.stringify({liveChamber:report.status,attempts}));
+    const absent=buildLegislativeQueryFacade({walloon,relationshipReports});
+    assert.equal(absent.getDossier({id:dossierId}).status,"source_unavailable");
+    throw Error("Live Chamber evidence unavailable; do not mark source gate verified");
+  }
   assert.match(report.sha256,/^[a-f0-9]{64}$/);
   const live=buildLegislativeQueryFacade({chamber:[report.dossier],walloon,editorial:[editorial],relationshipReports});
   const result=live.getDossier({id:dossierId});
