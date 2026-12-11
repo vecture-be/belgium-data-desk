@@ -17,8 +17,6 @@ jobs:
         run: |
           python3 scripts/audit-flemish-parliament.py --self-test
           python3 scripts/test-flemish-parliament-dossiers.py
-      - name: Actual initiative and written-question API replay
-        run: python3 scripts/audit-flemish-parliament.py
       - name: Actual independently linked initiative controls (API only)
         run: python3 scripts/audit-flemish-parliament-dossiers.py --api-only
       - name: Actual lifecycle, Gazette and meeting controls

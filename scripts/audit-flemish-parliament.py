@@ -140,8 +140,7 @@ def summary(record):
     return {"id": record["id"], "reference": ref, "reference_matches_page": observed == expected,
             "source_type": record["source_type"], "source_statuses": record.get("source_statuses"),
             "procedure": record.get("procedure"),
-            "relations": [{k: v for k, v in rel.items() if k != "reference"}
-                          for rel in record.get("relations", [])],
+            "relations": record.get("relations", []),
             "attachment_count": len(record["attachments"]) if "attachments" in record else None,
             "structured_answer_entry_count": record.get("structured_answer_entry_count"),
             "source_answer_type": record.get("source_answer_type"),

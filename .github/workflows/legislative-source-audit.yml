@@ -11,6 +11,7 @@ on:
       - 'lib/chamber-graph-binding.mjs'
       - 'scripts/check-pfwb-relationship-binding.mjs'
       - 'scripts/audit-pfwb-committees.py'
+      - 'scripts/*flemish*parliament*'
       - 'scripts/check-federated-legislative-edition.mjs'
       - 'scripts/test-legislative-federated-search.mjs'
       - 'scripts/legislative-edition-store.mjs'
@@ -47,11 +48,11 @@ jobs:
           node-version: 22
       - name: Offline PFWB source contract
         run: python3 scripts/audit-pfwb-committees.py --self-test
-      - name: Audit full Walloon export with real Chamber and PFWB facade replay
+      - name: Audit full Walloon export with Chamber, PFWB and Flemish initiative replay
         shell: bash
         run: |
           set -o pipefail
-          python3 -c 'import json,runpy,subprocess; m=runpy.run_path("scripts/audit-legislative-sources.py"); p=subprocess.run(["python3","scripts/audit-pfwb-committees.py"],capture_output=True,check=True,timeout=120); print(json.dumps({"chamber":m["probe_chamber"](),"pfwb":json.loads(p.stdout)}))' | node scripts/audit-walloon-publications.mjs --federated-combined
+          python3 -c 'import json,runpy,subprocess; m=runpy.run_path("scripts/audit-legislative-sources.py"); p=subprocess.run(["python3","scripts/audit-pfwb-committees.py"],capture_output=True,check=True,timeout=120); f=subprocess.run(["python3","scripts/audit-flemish-parliament.py"],capture_output=True,check=True,timeout=120); print(json.dumps({"chamber":m["probe_chamber"](),"pfwb":json.loads(p.stdout),"flemish":[json.loads(l) for l in f.stdout.decode().splitlines() if l.startswith("{")]}))' | node scripts/audit-walloon-publications.mjs --federated-combined
   federal-and-codex:
     runs-on: ubuntu-latest
     timeout-minutes: 5
