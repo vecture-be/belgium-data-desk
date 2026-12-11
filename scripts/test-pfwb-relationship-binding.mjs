@@ -73,4 +73,35 @@ rejects('summary count mismatch',f=>f.committeeFilteredEventControl.typeFilterCo
 rejects('absent field with injected identities',f=>f.committeeFilteredEventControl.events[2].explicitCommissionIds=[committee]);
 rejects('invalid timestamp',f=>f.observations[0].observedAt='2026-02-30T00:00:00Z');
 rejects('unexpected approved status',f=>f.reuseClearance='approved');
+test('combined institutional graph preserves scoped identities and traversal',()=>{
+  const {pfwb}=bindPfwbReport(fixture([event('1')]));
+  const walloon=[{
+    report:{sourceCollection:'pw_agenda',eventId:'1',completeResponse:true,eventEvidence:'consistent_source_list',embeddedPublicationIds:['498003'],embeddedPublicationCount:1,declaredPublicationCount:1,corroboratedLinks:[{eventId:'be:walloon-parliament:event:1',publicationId:'be:walloon-parliament:publication:498003',relation:'publisher_lists_document_for_event'}],embeddedCorroboratedLinks:[],unresolved:[],embeddedOnlyEvidence:[]},
+    evidence:{scope:'pw_agenda',observationId:'walloon-test',recordedAt:stamp,sources:[{url:'https://www.odwb.be/explore/dataset/pw_agenda/download/?format=csv',sha256:'c'.repeat(64),role:'event_export'},{url:'https://www.odwb.be/explore/dataset/pw_publicationsdetail/download/?format=csv',sha256:'d'.repeat(64),role:'detail_export'}]}
+  }];
+  const graph=buildRelationshipIndexFromReports({walloon,pfwb});
+  const p={institution:'be-pfwb',kind:'event',nativeId:'1'};
+  const w={institution:'be-walloon-parliament',kind:'event',nativeId:'1'};
+  assert.equal(graph.summary().nodes,4);
+  assert.equal(graph.summary().relationships,2);
+  assert.equal(graph.query(p).relationships[0].to.kind,'committee');
+  assert.equal(graph.query(w).relationships[0].to.kind,'document');
+  assert.equal(graph.query(p,{scope:'pw_agenda'}).total,0);
+  assert.equal(graph.query(w,{scope:'pfwb_committee_event_controls'}).total,0);
+  assert.equal(graph.traverse(p).nodes.length,2);
+  assert.ok(graph.traverse(p).nodes.every(n=>n.institution==='be-pfwb'));
+  assert.ok(graph.traverse(w).nodes.every(n=>n.institution==='be-walloon-parliament'));
+});
+test('canonical observation provenance binds exact source roles and detail digest',()=>{
+  const f=fixture([event('1')]);
+  const a=bindPfwbReport(f).pfwb[0];
+  const b=bindPfwbReport(structuredClone(f)).pfwb[0];
+  assert.deepEqual(a.evidence,b.evidence);
+  f.observations[1].sha256='e'.repeat(64);
+  const c=bindPfwbReport(f).pfwb[0];
+  assert.notEqual(a.evidence.observationId,c.evidence.observationId);
+  assert.equal(c.evidence.sources[0].role,'filtered_event_list');
+  assert.equal(c.evidence.sources[1].role,'event_detail');
+  assert.equal(c.evidence.recordedAt,f.observations[1].observedAt);
+});
 console.log(tests+' PFWB binding tests passed');
