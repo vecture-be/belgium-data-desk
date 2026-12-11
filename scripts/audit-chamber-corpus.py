@@ -48,7 +48,31 @@ def validate_references(references):
 
 
 def canonical_probe(reference):
-    return SOURCE["probe_chamber"](reference, read_source=bounded_read)
+    attempts = []
+
+    def diagnostic_read(url, origin):
+        try:
+            result = bounded_read(url, origin)
+            attempts.append({"state": "response_received"})
+            return result
+        except PublisherBlocked:
+            raise
+        except urllib.error.HTTPError as error:
+            attempts.append({"state": "http_error", "status": error.code})
+            raise
+        except OSError:
+            attempts.append({"state": "transport_error"})
+            raise
+        except ValueError:
+            attempts.append({"state": "response_rejected"})
+            raise
+
+    report = SOURCE["probe_chamber"](reference, read_source=diagnostic_read)
+    # A received response followed by unavailable indicates the canonical
+    # parser did not accept the observation. No raw error string is exposed.
+    if report.get("status") != "observed":
+        report["transportDiagnostics"] = attempts
+    return report
 
 
 def run_corpus(references=REVIEWED_REFERENCES, probe=canonical_probe):
@@ -56,9 +80,13 @@ def run_corpus(references=REVIEWED_REFERENCES, probe=canonical_probe):
     references = validate_references(references)
     entries, observed = {}, {}
     blocked = False
+    consecutive_unavailable = 0
     for ref in references:
         if blocked:
             entries[ref] = {"state": "not_attempted_after_refusal"}
+            continue
+        if consecutive_unavailable >= 3:
+            entries[ref] = {"state": "not_attempted_after_unavailability"}
             continue
         try:
             report = probe(ref)
@@ -67,8 +95,11 @@ def run_corpus(references=REVIEWED_REFERENCES, probe=canonical_probe):
             entries[ref] = {"state": "publisher_refused", "httpStatus": str(error)}
             continue
         if report.get("status") != "observed":
-            entries[ref] = {"state": "unavailable"}
+            entries[ref] = {"state": "unavailable",
+                            "transportDiagnostics": report.get("transportDiagnostics", [])}
+            consecutive_unavailable += 1
             continue
+        consecutive_unavailable = 0
         d = report.get("dossier") or {}
         native_id = d.get("sourceDossierId")
         expected_id = f"be:chamber:dossier:{ref[:2]}:{ref[3:]}"
