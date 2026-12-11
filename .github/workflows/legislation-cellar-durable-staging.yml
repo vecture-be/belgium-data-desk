@@ -7,6 +7,8 @@ on:
       - 'research/legislation/cellar-editions/**'
       - scripts/replay-cellar-observed-editions.py
       - scripts/stage-cellar-observed-editions.py
+      - scripts/capture-cellar-raw-edition.py
+      - scripts/audit-eurlex-cellar.py
       - .github/workflows/legislation-cellar-durable-staging.yml
 permissions:
   contents: read
@@ -22,3 +24,10 @@ jobs:
       - run: python3 scripts/replay-cellar-observed-editions.py --self-test
       - run: python3 scripts/replay-cellar-observed-editions.py
       - run: python3 scripts/stage-cellar-observed-editions.py --self-test
+  live-raw-replay:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 scripts/capture-cellar-raw-edition.py --live-verify
