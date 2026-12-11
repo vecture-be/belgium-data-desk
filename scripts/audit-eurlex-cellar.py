@@ -178,7 +178,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def fetch(celex):
+def fetch(celex, *, on_capture=None):
     url = ENDPOINT + "?" + urllib.parse.urlencode({"query": query(celex), "format": "application/sparql-results+json"})
     request = urllib.request.Request(url, headers={
         "Accept": "application/sparql-results+json",
@@ -194,6 +194,10 @@ def fetch(celex):
     record = normalize(celex, json.loads(raw.decode("utf-8", errors="strict")))
     record["raw_sha256"] = hashlib.sha256(raw).hexdigest()
     record["observed_at"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    if on_capture is not None:
+        # Only the canonical successfully checked bounded response is offered.
+        check_control(record)
+        on_capture(celex, raw, record)
     return record
 
 
