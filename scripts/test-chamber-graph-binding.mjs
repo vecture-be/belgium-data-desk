@@ -66,3 +66,68 @@ assert.equal(combined.query(node("dossier","036382")).total,1);
 assert.equal(combined.query(walloon,{scope:CHAMBER_GRAPH_SCOPE}).total,0);
 assert.deepEqual(combined.summary().observedScopes,[...baseline.summary().observedScopes,CHAMBER_GRAPH_SCOPE].sort());
 console.log("Chamber graph binding: offline identity, failure, provenance and cross-institution composition assertions passed");
+
+// Exact identity-only subset of the successful source job 149765869765,
+// observed 2026-12-11. No raw XML or personal records. This is replay, not live access.
+const verified={
+  "reference": "56K1580",
+  "report": {
+    "status": "observed",
+    "url": "https://www.dekamer.be/flwb/xml/56/56K1580.xml",
+    "sha256": "83fcef793bf3fde281faab9ab6b3b21ecca8659633c9746a74763e4e77055451",
+    "bytes": 9476,
+    "dossier": {
+      "id": "be:chamber:dossier:56:1580",
+      "nativeReference": "56K1580",
+      "sourceDossierId": "036382",
+      "jurisdiction": "be-federal",
+      "mainDocument": {
+        "number": "56K1580001"
+      },
+      "source": {
+        "url": "https://www.dekamer.be/flwb/xml/56/56K1580.xml",
+        "sha256": "83fcef793bf3fde281faab9ab6b3b21ecca8659633c9746a74763e4e77055451",
+        "bytes": 9476,
+        "observedAt": "2026-12-11T05:26:10.754697+00:00"
+      },
+      "fieldEvidence": {
+        "dossierReference": {
+          "path": "/DOSSIER/SDOCNAME",
+          "state": "present",
+          "raw": "56K1580"
+        },
+        "nativeDossierId": {
+          "path": "/DOSSIER/ID",
+          "state": "present",
+          "raw": "036382"
+        },
+        "mainDocumentNumber": {
+          "path": "/DOSSIER/BICAM/MAINDOC/DOCNR",
+          "state": "present",
+          "raw": "56K1580001"
+        },
+        "mainDocumentSequence": {
+          "path": "/DOSSIER/BICAM/MAINDOC/MAIN_VOLGNR",
+          "state": "present",
+          "raw": "1"
+        },
+        "mainDocumentLegislature": {
+          "path": "/DOSSIER/BICAM/MAINDOC/LEGISL",
+          "state": "present",
+          "raw": "56"
+        }
+      }
+    }
+  }
+};
+const verifiedClaims=chamberDossierRelationshipClaims([verified]).claims;
+assert.equal(verifiedClaims.length,1);
+const verifiedGraph=buildRelationshipIndexFromReports({...otherInstitutions,reviewedClaims:verifiedClaims});
+assert.equal(verifiedGraph.summary().relationships,baseline.summary().relationships+1);
+const observed=verifiedGraph.query(node("dossier","036382"),{scope:CHAMBER_GRAPH_SCOPE}).relationships[0];
+assert.equal(observed.to.nativeId,"56K1580001");
+assert.equal(observed.observations[0].evidence.recordedAt,"2026-12-11T05:26:10.754697+00:00");
+assert.equal(observed.observations[0].evidence.sources[0].sha256,"83fcef793bf3fde281faab9ab6b3b21ecca8659633c9746a74763e4e77055451");
+assert.deepEqual(verifiedGraph.query(walloon,{includeUnresolved:true}),baseline.query(walloon,{includeUnresolved:true}));
+assert.deepEqual(verifiedGraph.query(pfwb,{includeUnresolved:true}),baseline.query(pfwb,{includeUnresolved:true}));
+console.log("Previously verified Chamber XML identity replay and three-institution graph composition passed");
