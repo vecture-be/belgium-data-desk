@@ -10,6 +10,11 @@ on:
       - 'scripts/check-federated-legislative-edition.mjs'
       - 'scripts/test-legislative-federated-search.mjs'
       - 'scripts/legislative-edition-store.mjs'
+      - 'lib/legislative-edition-manifest.mjs'
+      - 'scripts/refresh-legislative-editions.mjs'
+      - 'scripts/check-legislative-client-contract.mjs'
+      - 'research/legislation/client-contract/**'
+      - 'lib/legislative-relationship-index.mjs'
       - 'lib/legislative-publication-changes.mjs'
       - 'scripts/audit-walloon-publications.mjs'
       - 'scripts/audit-legislative-sources.py'
@@ -61,3 +66,13 @@ jobs:
           node-version: 22
       - name: Verify selected historical text and list consistency
         run: node scripts/audit-codex-retrieval.mjs
+  existing-client-compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Read-only existing endpoint compatibility (no release approval)
+        run: node scripts/check-legislative-client-contract.mjs --live

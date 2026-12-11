@@ -3,7 +3,10 @@
 // reviewed/published edition, nor evidence of historic coverage or reuse rights.
 import {createHash,randomUUID} from "node:crypto";
 import {constants} from "node:fs";
-import {open,link,unlink,realpath,stat} from "node:fs/promises";
+import {open,link,unlink,realpath,stat,rename} from "node:fs/promises";
+import {parseWalloonPublicationExport} from "../lib/walloon-publications.mjs";
+import {comparePublicationEditions} from "../lib/legislative-publication-changes.mjs";
+import {verifyManifest,compareEditionEvidence} from "../lib/legislative-edition-manifest.mjs";
 import {join} from "node:path";
 import {auditExport} from "./audit-walloon-publications.mjs";
 
@@ -105,4 +108,84 @@ export async function replayWalloonEdition(directory,editionId,{normalizerRevisi
   // Verify raw bytes, exact evidence, and recomputed normalized/report digest.
   if(prepared.editionId!==editionId)throw new Error("Recomputed edition evidence differs");
   return {editionId,bytes,capture:bundle.capture,audit:prepared.audit,reviewStatus:bundle.reviewStatus};
+}
+
+
+// One pointer per private source directory. Generation, not edition ID alone,
+// is the compare-and-swap token, including when rolling back to an old ID.
+const pointerName="active-walloon.json";
+const maxPointer=64*1024;
+async function readPointer(root){
+  let file;
+  try{file=await open(join(root,pointerName),constants.O_RDONLY|constants.O_NOFOLLOW);}
+  catch(error){if(error.code==="ENOENT")return null;throw error;}
+  try{
+    const info=await file.stat();
+    if(!info.isFile()||info.size>maxPointer||(info.mode&0o077)!==0)throw Error("Invalid activation pointer");
+    const bytes=await file.readFile();
+    if(bytes.length>maxPointer)throw Error("Oversized activation pointer");
+    const pointer=JSON.parse(bytes.toString("utf8"));
+    if(pointer.format!=="legislative-active-pointer-v1"||!Number.isSafeInteger(pointer.generation)||
+      pointer.generation<1||!instant(pointer.activatedAt)||!["refresh","rollback"].includes(pointer.operation)||
+      !digest(pointer.manifest?.evidence?.editionId)||
+      (pointer.previousEditionId!==null&&!digest(pointer.previousEditionId)))
+      throw Error("Invalid activation pointer");
+    const replay=await replayWalloonEdition(root,pointer.manifest.evidence.editionId,
+      {normalizerRevision:pointer.manifest.evidence.normalizerRevision});
+    verifyManifest(replay,pointer.manifest);
+    return {token:sha(bytes),pointer,replay};
+  }finally{await file.close();}
+}
+export async function readActiveWalloonEdition(directory){
+  const current=await readPointer(await privateDirectory(directory));
+  return current?{token:current.token,pointer:current.pointer}:null;
+}
+export async function activateWalloonEdition(directory,{manifest,expectedCurrent,operation="refresh",activatedAt}={}){
+  if(expectedCurrent!==null&&!digest(expectedCurrent))throw Error("Explicit expected-current token required");
+  if(!["refresh","rollback"].includes(operation)||!instant(activatedAt))throw Error("Invalid activation operation");
+  const root=await privateDirectory(directory);
+  const lock=join(root,".activation.lock");
+  // Exclusive local writer lock. Crash recovery must be explicit and offline;
+  // never infer that an old lock is safe to remove from age alone.
+  const lockFile=await open(lock,"wx",0o600);
+  let temp=null;
+  try{
+    await lockFile.writeFile(String(process.pid));await lockFile.sync();
+    const current=await readPointer(root);
+    if((current?.token??null)!==expectedCurrent)throw Error("Expected-current activation conflict");
+    const replay=await replayWalloonEdition(root,manifest?.evidence?.editionId,
+      {normalizerRevision:manifest?.evidence?.normalizerRevision});
+    const verified=verifyManifest(replay,manifest);
+    if(activatedAt<verified.review.reviewedAt||(current&&activatedAt<current.pointer.activatedAt))
+      throw Error("Activation timestamp predates review or current activation");
+    const comparison=current?compareEditionEvidence(current.replay,replay):null;
+    let observedChanges=null;
+    if(comparison&&!comparison.normalizerChanged&&comparison.observationOrder==="nonoverlapping_forward"){
+      const normalize=r=>({normalizerRevision:r.capture.normalizerRevision,
+        normalized:parseWalloonPublicationExport(new TextDecoder("utf-8",{fatal:true}).decode(r.bytes),r.capture.evidence)});
+      observedChanges=comparePublicationEditions(normalize(current.replay),normalize(replay));
+    }
+    if(operation==="rollback"&&!current)throw Error("Rollback requires an active edition");
+    if(operation==="refresh"&&comparison&&comparison.observationOrder!=="nonoverlapping_forward")
+      throw Error("Refresh requires a later nonoverlapping observation");
+    if(current&&current.pointer.manifest.evidence.editionId===replay.editionId)
+      throw Error("Edition is already active");
+    const generation=(current?.pointer.generation??0)+1;
+    if(!Number.isSafeInteger(generation))throw Error("Activation generation exhausted");
+    const pointer={format:"legislative-active-pointer-v1",generation,operation,activatedAt,
+      previousEditionId:current?.replay.editionId??null,manifest:verified};
+    const bytes=Buffer.from(JSON.stringify(pointer));
+    if(bytes.length>maxPointer)throw Error("Activation pointer exceeds byte budget");
+    temp=join(root,".activation-"+randomUUID()+".tmp");
+    const file=await open(temp,"wx",0o600);
+    try{await file.writeFile(bytes);await file.sync();}finally{await file.close();}
+    // Complete pointer replacement is atomic on the same local filesystem.
+    await rename(temp,join(root,pointerName));temp=null;
+    const directoryHandle=await open(root,constants.O_RDONLY|constants.O_DIRECTORY);
+    try{await directoryHandle.sync();}finally{await directoryHandle.close();}
+    return {token:sha(bytes),pointer,comparison,observedChanges};
+  }finally{
+    try{if(temp)await unlink(temp).catch(error=>{if(error.code!=="ENOENT")throw error;});}
+    finally{try{await lockFile.close();}finally{await unlink(lock);}}
+  }
 }

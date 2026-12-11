@@ -1,0 +1,26 @@
+name: Legislative source rights inventory
+on:
+  push:
+    branches: [legislation/source-rights-inventory]
+    paths:
+      - 'research/legislation/source-rights/**'
+      - 'scripts/check-legislative-source-rights.mjs'
+      - '.github/workflows/legislation-source-rights.yml'
+  pull_request:
+    paths:
+      - 'research/legislation/source-rights/**'
+      - 'scripts/check-legislative-source-rights.mjs'
+      - '.github/workflows/legislation-source-rights.yml'
+permissions:
+  contents: read
+jobs:
+  policy-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/check-legislative-source-rights.mjs --self-test
+      - run: node scripts/check-legislative-source-rights.mjs
