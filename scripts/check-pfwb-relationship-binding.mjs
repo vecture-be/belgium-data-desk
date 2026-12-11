@@ -97,7 +97,7 @@ export function verifyPfwbGraph(report) {
     }
   }
   // Aggregate only. Do not output event IDs, source payloads or retained editions.
-  return {coverage:'bounded_sample_only',reuseClearance:'unverified',sampleEvents:binding.pfwb.length,eventsWithoutExplicitCommittee:binding.noExplicit,distinctCommittees:committees.size,replayedRelationships:replayed,...summary,sourceCoverage:'not_established'};
+  return {sampleCoverage:'bounded_sample_only',reuseClearance:'unverified',sampleEvents:binding.pfwb.length,eventsWithoutExplicitCommittee:binding.noExplicit,distinctCommittees:committees.size,replayedRelationships:replayed,...summary,sourceCoverage:'not_established'};
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
