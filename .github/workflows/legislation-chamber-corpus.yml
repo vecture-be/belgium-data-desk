@@ -31,4 +31,4 @@ jobs:
         with:
           node-version: 22
       - name: Replay only reviewed references through canonical XML and search
-        run: python3 scripts/audit-chamber-corpus.py
+        run: python3 scripts/audit-chamber-corpus.py --reference 56K1580 --reference 56K0877 --reference 56K1243
