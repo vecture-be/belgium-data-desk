@@ -1,5 +1,9 @@
 """Offline coverage and canonical normalization/search regressions."""
 import importlib.util
+import hashlib
+import io
+import tarfile
+import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -131,6 +135,99 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(summary["rightsApproval"], "not_established")
         self.assertEqual(summary["historicalCompleteness"], "not_established")
         self.assertEqual(summary["legalForce"], "not_established")
+
+
+def xml_fixture(ref, native="001234"):
+    return f"<DOSSIER><SDOCNAME>{ref}</SDOCNAME><ID>{native}</ID><LEG>{ref[:2]}</LEG><BICAM><MAINDOC><DOCNR>{ref}001</DOCNR><MAIN_VOLGNR>1</MAIN_VOLGNR><LEGISL>{ref[:2]}</LEGISL></MAINDOC></BICAM></DOSSIER>".encode()
+
+
+def archive_fixture(members):
+    output = io.BytesIO()
+    with tarfile.open(fileobj=output, mode="w:gz") as archive:
+        for name, body in members:
+            info = tarfile.TarInfo(name)
+            if body is None:
+                info.type = tarfile.SYMTYPE
+                info.linkname = "/etc/passwd"
+                archive.addfile(info)
+            else:
+                info.size = len(body)
+                archive.addfile(info, io.BytesIO(body))
+    return output.getvalue()
+
+
+class ArchiveTests(unittest.TestCase):
+    def replay(self, data, **overrides):
+        args = dict(legislature=55, expected_sha=hashlib.sha256(data).hexdigest(),
+                    captured_at="2026-12-10T00:00:00Z", review_reference="test:synthetic")
+        args.update(overrides)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fixture.tgz"
+            path.write_bytes(data)
+            # Archive replay must not contact the publisher.
+            with patch.dict(m.SOURCE, {"read": lambda *args: self.fail("unexpected network")}):
+                result = m.archive_replay(path, **args)
+            self.assertEqual(list(Path(directory).iterdir()), [path])
+            return result
+
+    def test_multi_dossier_replay_and_search(self):
+        data = archive_fixture([("55K2376.xml", xml_fixture("55K2376")),
+                                ("55/55K3012.xml", xml_fixture("55K3012", "001235")),
+                                ("55K9999.xml", xml_fixture("55K9999", "001236"))])
+        summary, rows = self.replay(data)
+        self.assertEqual(summary["status"], "complete_archive_replay")
+        self.assertEqual(summary["scope"], "supplied_archive_members_only")
+        self.assertEqual(summary["accepted"], 3)
+        self.assertEqual(summary["historicalCompleteness"], "not_established")
+        self.assertEqual(summary["rightsApproval"], "not_established")
+        self.assertEqual(summary["archive"]["sha256"], hashlib.sha256(data).hexdigest())
+        self.assertEqual(rows[1]["source"]["archiveMember"], "55/55K3012.xml")
+        self.assertNotIn("authors", rows[0]["mainDocument"])
+        self.assertEqual(m.replay_search(rows)["exactDossierChecks"], 9)
+
+    def test_digest_and_capture_review_required(self):
+        data = archive_fixture([("55K2376.xml", xml_fixture("55K2376"))])
+        for overrides in ({"expected_sha": "f"*64}, {"review_reference": ""},
+                          {"captured_at": "2026-12-10"}, {"legislature": 56}):
+            with self.subTest(overrides=overrides), self.assertRaises(m.ArchiveRejected):
+                self.replay(data, **overrides)
+
+    def test_reject_unsafe_paths_links_duplicates_and_wrong_legislature(self):
+        for entries in (
+            [("../55K2376.xml", xml_fixture("55K2376"))],
+            [("/55K2376.xml", xml_fixture("55K2376"))],
+            [("55K2376.xml", None)],
+            [("56K1580.xml", xml_fixture("56K1580"))],
+            [("55K2376.xml", xml_fixture("55K2376")),
+             ("55/55K2376.xml", xml_fixture("55K2376"))],
+        ):
+            with self.subTest(entries=entries), self.assertRaises(m.ArchiveRejected):
+                self.replay(archive_fixture(entries))
+
+    def test_quarantine_collision_and_bad_xml(self):
+        data = archive_fixture([("55K2376.xml", xml_fixture("55K2376")),
+                                ("55K3012.xml", xml_fixture("55K3012")),
+                                ("55K9999.xml", xml_fixture("55K9998"))])
+        summary, rows = self.replay(data)
+        self.assertEqual(summary["status"], "partial_archive_replay")
+        self.assertEqual(summary["nativeIdentityCollisions"], [["55K2376", "55K3012"]])
+        self.assertEqual(summary["coverage"], {"quarantined_native_identity_collision": 2,
+                                               "invalid_observation": 1})
+        self.assertEqual(rows, [])
+
+    def test_byte_member_and_truncation_limits(self):
+        data = archive_fixture([("55K2376.xml", xml_fixture("55K2376"))])
+        for attr, limit in (("MAX_ARCHIVE_BYTES", 10), ("MAX_EXPANDED_BYTES", 512),
+                            ("MAX_ARCHIVE_MEMBERS", 0)):
+            with self.subTest(attr=attr), patch.object(m, attr, limit), self.assertRaises(m.ArchiveRejected):
+                self.replay(data)
+        with self.assertRaises(m.ArchiveRejected):
+            self.replay(data[:-8])
+
+    def test_reject_empty_and_non_archive(self):
+        for data in (archive_fixture([]), b"not a gzip archive"):
+            with self.subTest(data=data[:8]), self.assertRaises(m.ArchiveRejected):
+                self.replay(data)
 
 
 if __name__ == "__main__":
