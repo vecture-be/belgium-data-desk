@@ -1,0 +1,32 @@
+name: Chamber canonical graph binding
+on:
+  pull_request:
+    paths:
+      - 'lib/chamber-graph-binding.mjs'
+      - 'scripts/test-chamber-graph-binding.mjs'
+      - 'scripts/check-chamber-graph-binding.mjs'
+      - '.github/workflows/legislation-chamber-graph-binding.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node scripts/test-chamber-graph-binding.mjs
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Replay existing Chamber source controls through canonical graph
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 -c 'import json,runpy; m=runpy.run_path("scripts/audit-legislative-sources.py"); refs=["56K1580",*m["CHAMBER_CONTROLS"]]; print(json.dumps([{"reference":r,"report":m["probe_chamber"](r)} for r in refs]))' | node scripts/check-chamber-graph-binding.mjs
