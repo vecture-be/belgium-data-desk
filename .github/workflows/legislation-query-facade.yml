@@ -1,0 +1,26 @@
+name: Legislative internal query facade
+on:
+  pull_request:
+    paths:
+      - 'lib/legislative-query-facade.mjs'
+      - 'scripts/test-legislative-query-facade.mjs'
+      - '.github/workflows/legislation-query-facade.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  facade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Native Node facade regression and reviewed source controls
+        run: node scripts/test-legislative-query-facade.mjs
+      - name: Existing bounded Chamber source replay through facade
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 -c 'import json,runpy; m=runpy.run_path("scripts/audit-legislative-sources.py"); print(json.dumps(m["probe_chamber"]()))' | node scripts/test-legislative-query-facade.mjs --live-chamber
