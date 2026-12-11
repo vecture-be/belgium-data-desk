@@ -183,12 +183,31 @@ def reconcile_corpus(entries, observed, scope):
         "historicalCompleteness": "not_established", "rightsApproval": "not_established",
         "legalForce": "not_established",
     }
-    return summary, list(observed.values())
+    return summary, [observed[ref] for ref in sorted(observed)]
 
 
 
 class ArchiveRejected(ValueError):
     """No normalized records returned after a structural or integrity failure."""
+
+
+class StrictArchiveInfo(tarfile.TarInfo):
+    @classmethod
+    def frombuf(cls, buf, encoding, errors):
+        try:
+            member = super().frombuf(buf, encoding, errors)
+        except tarfile.EOFHeaderError:
+            raise
+        except tarfile.HeaderError:
+            # tarfile normally treats some corrupt later headers as EOF.
+            raise ArchiveRejected("invalid_tar_header") from None
+        # Reject extensions before tarfile interprets their payloads. Real
+        # publisher layout must be reviewed before expanding allowed types.
+        if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
+            raise ArchiveRejected("unsupported_member_type")
+        if not 0 <= member.size <= SOURCE["MAX_BYTES"]:
+            raise ArchiveRejected("member_byte_limit")
+        return member
 
 
 class BoundedExpandedStream:
@@ -252,7 +271,7 @@ def archive_replay(path, legislature, expected_sha, captured_at, review_referenc
     try:
         with gzip.GzipFile(fileobj=io.BytesIO(compressed), mode="rb") as expanded:
             bounded = BoundedExpandedStream(expanded)
-            with tarfile.open(fileobj=bounded, mode="r|", errorlevel=2) as archive:
+            with tarfile.open(fileobj=bounded, mode="r|", errorlevel=2, tarinfo=StrictArchiveInfo) as archive:
                 for member in archive:
                     member_count += 1
                     if member_count > MAX_ARCHIVE_MEMBERS:
@@ -304,10 +323,17 @@ def archive_replay(path, legislature, expected_sha, captured_at, review_referenc
                          "titles", "fieldEvidence", "source")}
                     observed[ref]["mainDocument"] = {key: dossier["mainDocument"][key]
                         for key in ("number", "typeLabels")}
-            # Drain the compressed stream within the same expansion budget to
-            # validate the gzip trailer, even if tar stopped at its end marker.
-            while bounded.read(65536):
-                pass
+                # tarfile consumes the first zero terminator. Require a second
+                # and reject trailing nonzero content, including buffered bytes.
+                if archive.fileobj.read(512) != bytes(512):
+                    raise ArchiveRejected("missing_second_tar_terminator")
+                while True:
+                    padding = archive.fileobj.read(65536)
+                    if not padding:
+                        break
+                    if any(padding):
+                        raise ArchiveRejected("nonzero_archive_trailing_data")
+            # Reading through EOF also validates the gzip trailer.
     except (tarfile.TarError, gzip.BadGzipFile, EOFError, OSError) as error:
         raise ArchiveRejected("invalid_or_truncated_archive") from None
     if not entries:
