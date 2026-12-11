@@ -115,12 +115,24 @@ def checked_source(body, reference, evidence):
     if (evidence.get("url") not in allowed or evidence.get("sha256") != digest
             or evidence.get("bytes") != len(body) or not evidence.get("observedAt")):
         raise ValueError("source evidence does not bind dossier bytes")
+    try:
+        timestamp = datetime.fromisoformat(evidence["observedAt"])
+        if timestamp.utcoffset() is None:
+            raise ValueError()
+    except (TypeError, ValueError):
+        raise ValueError("invalid source observation time") from None
     return {key: evidence[key] for key in ("url", "sha256", "bytes", "observedAt")}
 
 
 def reconstruct(body, reference, evidence):
     source = checked_source(body, reference, evidence)
     dossier = SOURCE["normalize_chamber"](body, reference, source)
+    main_number = dossier["mainDocument"]["number"]
+    main_evidence = dossier["fieldEvidence"]["mainDocumentNumber"]
+    if (not isinstance(main_number, str) or not DOC.fullmatch(main_number)
+            or not main_number.startswith(reference) or main_number[-3:] == "000"
+            or main_evidence.get("state") != "present" or main_evidence.get("raw") != main_number):
+        raise ValueError("missing or ambiguous main document identity")
     root = SOURCE["parse_dossier"](body)
     containers = root.findall(SUB_PATH)
     report = {
@@ -137,20 +149,27 @@ def reconstruct(body, reference, evidence):
     rows = container.findall("SUBDOC")
     if len(rows) > MAX_ROWS:
         raise ValueError("subdocument row budget exceeded")
-    if len(rows) != len(container):
+    if len(rows) != len(container) or (container.text or "").strip() or any((row.tail or "").strip() for row in rows):
         report.update(containerState="unexpected_structure", observedRows=len(rows))
         return report
     report.update(containerState="present" if rows else "empty", observedRows=len(rows))
     by_number = defaultdict(list)
+    contested = set()
     for ordinal, row in enumerate(rows, 1):
         f = field(row, "SUBDOCNR")
         number = document_number(reference, f["raw"]) if f["state"] == "present" else None
-        if not number or number == dossier["mainDocument"]["number"]:
+        if not number or number == main_number:
+            # Even an ambiguous malformed row can contest another valid row.
+            for candidate in row.findall("SUBDOCNR"):
+                if not len(candidate):
+                    possible = document_number(reference, (candidate.text or "").strip())
+                    if possible:
+                        contested.add(possible)
             report["quarantined"].append({"row": ordinal, "reason": "invalid_subdocument_identity"})
             continue
         by_number[number].append((ordinal, row, f))
     for number, candidates in sorted(by_number.items()):
-        if len(candidates) != 1:
+        if len(candidates) != 1 or number in contested:
             report["quarantined"].extend({"row": ordinal, "reason": "duplicate_subdocument_identity"}
                                          for ordinal, _, _ in candidates)
             continue
@@ -215,13 +234,30 @@ def summarize(report, controls):
     }
 
 
-def audit():
+def audit_reports(read_source=SOURCE["read"], controls_by_reference=CONTROLS, pause=time.sleep):
+    """Stop the batch at the first access refusal or malformed response.
+
+    The caller can supply a rights-cleared in-memory reader for regression or
+    existing-source-pipeline integration; the default CLI uses no alternate
+    origin or fallback request. Never echo response bodies or error strings.
+    """
     summaries = []
     failed = False
-    for reference, controls in CONTROLS.items():
+    for reference, controls in controls_by_reference.items():
         url = SOURCE["CHAMBER"] + f"/flwb/xml/{reference[:2]}/{reference}.xml"
         try:
-            body, evidence = SOURCE["read"](url, "www.dekamer.be")
+            body, evidence = read_source(url, "www.dekamer.be")
+        except OSError as error:
+            summaries.append({"reference": reference, "status": "transport_unavailable",
+                              "errorClass": type(error).__name__,
+                              "httpStatus": getattr(error, "code", None)})
+            failed = True
+            break
+        except ValueError:
+            summaries.append({"reference": reference, "status": "invalid_transport_response"})
+            failed = True
+            break
+        try:
             report = reconstruct(body, reference, {**evidence, "observedAt": datetime.now(timezone.utc).isoformat()})
             summary = summarize(report, controls)
             summaries.append(summary)
@@ -229,19 +265,24 @@ def audit():
                     or summary["quarantinedRows"]
                     or summary["controlComparisons"].get("matched", 0) != summary["expectedComparisons"]):
                 failed = True
-        except (OSError, ValueError, SOURCE["ET"].ParseError) as error:
-            summaries.append({"reference": reference, "status": "unavailable",
-                              "errorClass": type(error).__name__})
+        except (ValueError, SOURCE["ET"].ParseError) as error:
+            mime = (evidence.get("contentType") or "").split(";", 1)[0].strip().lower()
+            mime = mime if mime in ("text/html", "application/xml", "text/xml", "text/plain", "application/octet-stream") else "other_or_absent"
+            summaries.append({"reference": reference, "status": "response_not_verified",
+                              "errorClass": type(error).__name__, "contentTypeClass": mime,
+                              "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()})
             failed = True
-            # Refusal is a blocker; no retries, alternate paths or access workarounds.
-            if getattr(error, "code", None) in (401, 403, 429):
-                break
-        time.sleep(0.5)
-    print(json.dumps({"status": "failed" if failed else "observed",
-                      "requestedDossiers": len(CONTROLS), "attemptedDossiers": len(summaries),
-                      "dossiers": summaries, "rightsApproved": False,
-                      "retentionApproved": False}, indent=2))
-    return 2 if failed else 0
+            break
+        pause(0.5)
+    return {"status": "failed" if failed else "observed",
+            "requestedDossiers": len(controls_by_reference), "attemptedDossiers": len(summaries),
+            "dossiers": summaries, "rightsApproved": False, "retentionApproved": False}
+
+
+def audit():
+    report = audit_reports()
+    print(json.dumps(report, indent=2))
+    return 2 if report["status"] != "observed" else 0
 
 
 if __name__ == "__main__":
