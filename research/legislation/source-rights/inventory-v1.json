@@ -27,7 +27,7 @@
           "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
           "observedOn": "2026-12-11",
           "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
-          "publishedOn": "2019-06-20",
+          "publishedOn": "2019-06-26",
           "observationMethod": "direct_page"
         }
       ],
@@ -109,7 +109,7 @@
           "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
           "observedOn": "2026-12-11",
           "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
-          "publishedOn": "2019-06-20",
+          "publishedOn": "2019-06-26",
           "observationMethod": "direct_page"
         }
       ],
@@ -190,7 +190,7 @@
           "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
           "observedOn": "2026-12-11",
           "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
-          "publishedOn": "2019-06-20",
+          "publishedOn": "2019-06-26",
           "observationMethod": "direct_page"
         }
       ],
@@ -271,7 +271,7 @@
           "url": "https://codex.vlaanderen.be/PrintDocument.ashx?H1109616=&id=1030009",
           "observedOn": "2026-12-11",
           "summary": "Bestuursdecreet II.53–55, II.58/2, II.61: commercial reuse for covered documents held with necessary rights; database rights cannot obstruct permitted reuse; conditions and exceptions remain applicable.",
-          "publishedOn": "2018-12-07",
+          "publishedOn": null,
           "observationMethod": "direct_page"
         },
         {
@@ -367,14 +367,14 @@
           "url": "https://refli.be/nl/lex/2014011298",
           "observedOn": "2026-12-11",
           "summary": "Article XI.172 §2: official acts of public authorities are not subject to copyright; §1 distinguishes separate publication of speeches.",
-          "publishedOn": "2014-04-19",
+          "publishedOn": "2014-06-12",
           "observationMethod": "direct_page"
         },
         {
           "url": "https://codex.vlaanderen.be/PrintDocument.ashx?H1109616=&id=1030009",
           "observedOn": "2026-12-11",
           "summary": "Bestuursdecreet II.53–55, II.58/2, II.61: commercial reuse for covered documents held with necessary rights; database rights cannot obstruct permitted reuse; conditions and exceptions remain applicable.",
-          "publishedOn": "2018-12-07",
+          "publishedOn": null,
           "observationMethod": "direct_page"
         },
         {
@@ -388,7 +388,7 @@
           "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
           "observedOn": "2026-12-11",
           "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
-          "publishedOn": "2019-06-20",
+          "publishedOn": "2019-06-26",
           "observationMethod": "direct_page"
         },
         {
@@ -476,21 +476,35 @@
           "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
           "observedOn": "2026-12-11",
           "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
-          "publishedOn": "2019-06-20",
+          "publishedOn": "2019-06-26",
           "observationMethod": "direct_page"
         },
         {
           "url": "https://refli.be/fr/lex/2016009236",
           "observedOn": "2026-12-11",
           "summary": "Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
-          "publishedOn": "2016-05-04",
+          "publishedOn": "2016-06-03",
           "observationMethod": "direct_page"
         },
         {
           "url": "https://refli.be/nl/lex/2025008782",
           "observedOn": "2026-12-11",
           "summary": "Royal Decree 6 November 2025 Article 3 §2: applicable conditions must be communicated before reuse; otherwise reuse presumed free and unconditional. Does not override exclusions or access controls.",
-          "publishedOn": "2025-11-06",
+          "publishedOn": "2025-11-26",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://www.ejustice.just.fgov.be/eli/loi/2016/05/04/2016009236/justel",
+          "observedOn": "2026-12-11",
+          "summary": "Official Justel ELI cross-reference: Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
+          "publishedOn": "2016-06-03",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://www.ejustice.just.fgov.be/eli/arrete/2025/11/06/2025008782/justel",
+          "observedOn": "2026-12-11",
+          "summary": "Official Justel ELI cross-reference: Royal Decree 6 November 2025 Article 3 §2: applicable conditions must be communicated before reuse; otherwise reuse presumed free and unconditional. Does not override exclusions or access controls.",
+          "publishedOn": "2025-11-26",
           "observationMethod": "direct_page"
         }
       ],
@@ -535,7 +549,7 @@
           "url": "https://refli.be/nl/lex/2014011298",
           "observedOn": "2026-12-11",
           "summary": "Article XI.172 §2: official acts of public authorities are not subject to copyright; §1 distinguishes separate publication of speeches.",
-          "publishedOn": "2014-04-19",
+          "publishedOn": "2014-06-12",
           "observationMethod": "direct_page"
         }
       ],
@@ -603,21 +617,35 @@
           "url": "https://refli.be/fr/lex/2016009236",
           "observedOn": "2026-12-11",
           "summary": "Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
-          "publishedOn": "2016-05-04",
+          "publishedOn": "2016-06-03",
           "observationMethod": "direct_page"
         },
         {
           "url": "https://refli.be/nl/lex/2025008782",
           "observedOn": "2026-12-11",
           "summary": "Royal Decree 6 November 2025 Article 3 §2: applicable conditions must be communicated before reuse; otherwise reuse presumed free and unconditional. Does not override exclusions or access controls.",
-          "publishedOn": "2025-11-06",
+          "publishedOn": "2025-11-26",
           "observationMethod": "direct_page"
         },
         {
           "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
           "observedOn": "2026-12-11",
           "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
-          "publishedOn": "2019-06-20",
+          "publishedOn": "2019-06-26",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://www.ejustice.just.fgov.be/eli/loi/2016/05/04/2016009236/justel",
+          "observedOn": "2026-12-11",
+          "summary": "Official Justel ELI cross-reference: Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
+          "publishedOn": "2016-06-03",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://www.ejustice.just.fgov.be/eli/arrete/2025/11/06/2025008782/justel",
+          "observedOn": "2026-12-11",
+          "summary": "Official Justel ELI cross-reference: Royal Decree 6 November 2025 Article 3 §2: applicable conditions must be communicated before reuse; otherwise reuse presumed free and unconditional. Does not override exclusions or access controls.",
+          "publishedOn": "2025-11-26",
           "observationMethod": "direct_page"
         }
       ],
@@ -683,28 +711,28 @@
           "url": "https://refli.be/nl/lex/2014011298",
           "observedOn": "2026-12-11",
           "summary": "Article XI.172 §2: official acts of public authorities are not subject to copyright; §1 distinguishes separate publication of speeches.",
-          "publishedOn": "2014-04-19",
+          "publishedOn": "2014-06-12",
           "observationMethod": "direct_page"
         },
         {
           "url": "https://refli.be/fr/lex/2016009236",
           "observedOn": "2026-12-11",
           "summary": "Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
-          "publishedOn": "2016-05-04",
+          "publishedOn": "2016-06-03",
           "observationMethod": "direct_page"
         },
         {
           "url": "https://refli.be/nl/lex/2025008782",
           "observedOn": "2026-12-11",
           "summary": "Royal Decree 6 November 2025 Article 3 §2: applicable conditions must be communicated before reuse; otherwise reuse presumed free and unconditional. Does not override exclusions or access controls.",
-          "publishedOn": "2025-11-06",
+          "publishedOn": "2025-11-26",
           "observationMethod": "direct_page"
         },
         {
           "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
           "observedOn": "2026-12-11",
           "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
-          "publishedOn": "2019-06-20",
+          "publishedOn": "2019-06-26",
           "observationMethod": "direct_page"
         },
         {
@@ -712,6 +740,20 @@
           "observedOn": "2026-12-11",
           "summary": "EU N-Lex identifies Justel as legal information service integrated into Gazette, managed by FPS Justice.",
           "publishedOn": null,
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://www.ejustice.just.fgov.be/eli/loi/2016/05/04/2016009236/justel",
+          "observedOn": "2026-12-11",
+          "summary": "Official Justel ELI cross-reference: Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
+          "publishedOn": "2016-06-03",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://www.ejustice.just.fgov.be/eli/arrete/2025/11/06/2025008782/justel",
+          "observedOn": "2026-12-11",
+          "summary": "Official Justel ELI cross-reference: Royal Decree 6 November 2025 Article 3 §2: applicable conditions must be communicated before reuse; otherwise reuse presumed free and unconditional. Does not override exclusions or access controls.",
+          "publishedOn": "2025-11-26",
           "observationMethod": "direct_page"
         }
       ],
@@ -785,14 +827,21 @@
           "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
           "observedOn": "2026-12-11",
           "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
-          "publishedOn": "2019-06-20",
+          "publishedOn": "2019-06-26",
           "observationMethod": "direct_page"
         },
         {
           "url": "https://refli.be/fr/lex/2016009236",
           "observedOn": "2026-12-11",
           "summary": "Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
-          "publishedOn": "2016-05-04",
+          "publishedOn": "2016-06-03",
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://www.ejustice.just.fgov.be/eli/loi/2016/05/04/2016009236/justel",
+          "observedOn": "2026-12-11",
+          "summary": "Official Justel ELI cross-reference: Federal open-data law Articles 2–5, 6/1 and 11: covered public-sector administrative documents reusable commercially; free and unconditional by default, subject to scope, published lawful conditions and application procedures. 2023 amendment effective 2024-01-23; text also reflects October 2026 amendment.",
+          "publishedOn": "2016-06-03",
           "observationMethod": "direct_page"
         }
       ],
@@ -845,7 +894,7 @@
           "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
           "observedOn": "2026-12-11",
           "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
-          "publishedOn": "2019-06-20",
+          "publishedOn": "2019-06-26",
           "observationMethod": "direct_page"
         }
       ],
@@ -889,7 +938,7 @@
           "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
           "observedOn": "2026-12-11",
           "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
-          "publishedOn": "2019-06-20",
+          "publishedOn": "2019-06-26",
           "observationMethod": "direct_page"
         }
       ],
@@ -935,7 +984,7 @@
           "url": "https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng",
           "observedOn": "2026-12-11",
           "summary": "Article 1(6) limits database rights asserted by covered public-sector bodies against permitted reuse; Articles 1–3 define exclusions, scope and reuse principle.",
-          "publishedOn": "2019-06-20",
+          "publishedOn": "2019-06-26",
           "observationMethod": "direct_page"
         }
       ],
@@ -1187,14 +1236,14 @@
           "url": "https://refli.be/fr/lex/2002021488",
           "observedOn": "2026-12-11",
           "summary": "Current consolidated Articles 475 and 477: relevant Gazette electronic publication files may be consulted, processed and freely used personally or commercially. Not a grant for every search index or annex database.",
-          "publishedOn": "2002-12-24",
+          "publishedOn": "2002-12-31",
           "observationMethod": "direct_page"
         },
         {
           "url": "https://refli.be/nl/lex/2014011298",
           "observedOn": "2026-12-11",
           "summary": "Article XI.172 §2: official acts of public authorities are not subject to copyright; §1 distinguishes separate publication of speeches.",
-          "publishedOn": "2014-04-19",
+          "publishedOn": "2014-06-12",
           "observationMethod": "direct_page"
         },
         {
@@ -1202,6 +1251,13 @@
           "observedOn": "2026-12-11",
           "summary": "Institutional description of original official Gazette publication PDF/text access.",
           "publishedOn": null,
+          "observationMethod": "direct_page"
+        },
+        {
+          "url": "https://www.ejustice.just.fgov.be/eli/loi/2002/12/24/2002021488/justel",
+          "observedOn": "2026-12-11",
+          "summary": "Official Justel ELI cross-reference: Current consolidated Articles 475 and 477: relevant Gazette electronic publication files may be consulted, processed and freely used personally or commercially. Not a grant for every search index or annex database.",
+          "publishedOn": "2002-12-31",
           "observationMethod": "direct_page"
         }
       ],
