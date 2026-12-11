@@ -25,4 +25,18 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python3 -c 'import json,runpy; m=runpy.run_path("scripts/audit-legislative-sources.py"); print(json.dumps([m["probe_chamber"](r) for r in ("56K1580","56K0877","56K0146")]))' | node scripts/test-legislative-read-api.mjs --live-chamber
+          python3 - <<'PY' | node scripts/test-legislative-read-api.mjs --live-chamber
+          import json, runpy, sys, time
+          probe = runpy.run_path("scripts/audit-legislative-sources.py")["probe_chamber"]
+          reports = []
+          for reference in ("56K1580", "56K0877", "56K0146"):
+              report = probe(reference)
+              if report["status"] != "observed":
+                  print(json.dumps({"reference": reference, "firstFailure": report.get("attempts", [])}), file=sys.stderr)
+                  time.sleep(1)
+                  report = probe(reference)
+              print(json.dumps({"reference": reference, "status": report["status"],
+                                "attempts": report.get("attempts", [])}), file=sys.stderr)
+              reports.append(report)
+          print(json.dumps(reports))
+          PY
