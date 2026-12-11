@@ -7,6 +7,10 @@ on:
       - 'lib/legislative-publication-index.mjs'
       - 'lib/walloon-metadata-search.mjs'
       - 'lib/legislative-federated-search.mjs'
+      - 'lib/legislative-query-facade.mjs'
+      - 'lib/chamber-graph-binding.mjs'
+      - 'scripts/check-pfwb-relationship-binding.mjs'
+      - 'scripts/audit-pfwb-committees.py'
       - 'scripts/check-federated-legislative-edition.mjs'
       - 'scripts/test-legislative-federated-search.mjs'
       - 'scripts/legislative-edition-store.mjs'
@@ -35,17 +39,19 @@ concurrency:
 jobs:
   walloon-publications:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Audit full Walloon export with bounded real Chamber federated replay
+      - name: Offline PFWB source contract
+        run: python3 scripts/audit-pfwb-committees.py --self-test
+      - name: Audit full Walloon export with real Chamber and PFWB facade replay
         shell: bash
         run: |
           set -o pipefail
-          python3 -c 'import json,runpy; m=runpy.run_path("scripts/audit-legislative-sources.py"); print(json.dumps(m["probe_chamber"]()))' | node scripts/audit-walloon-publications.mjs --federated-chamber
+          python3 -c 'import json,runpy,subprocess; m=runpy.run_path("scripts/audit-legislative-sources.py"); p=subprocess.run(["python3","scripts/audit-pfwb-committees.py"],capture_output=True,check=True,timeout=120); print(json.dumps({"chamber":m["probe_chamber"](),"pfwb":json.loads(p.stdout)}))' | node scripts/audit-walloon-publications.mjs --federated-combined
   federal-and-codex:
     runs-on: ubuntu-latest
     timeout-minutes: 5

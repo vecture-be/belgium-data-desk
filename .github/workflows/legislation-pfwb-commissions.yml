@@ -19,12 +19,4 @@ jobs:
         run: python3 scripts/test-pfwb-commissions.py
       - name: Actual publisher metadata replay
         run: python3 scripts/audit-pfwb-commissions.py
-  committee-audit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - name: Offline regression
-        run: python3 scripts/audit-pfwb-committees.py --self-test
-      - name: Live bounded source audit
-        run: python3 scripts/audit-pfwb-committees.py
+

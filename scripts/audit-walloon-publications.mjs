@@ -8,6 +8,7 @@ import { searchWalloonPublicationMetadata } from "../lib/walloon-metadata-search
 import { auditWalloonEventCollections } from "../lib/walloon-event-links.mjs";
 import { buildLegislativeQueryFacade } from "../lib/legislative-query-facade.mjs";
 import { chamberDossierRelationshipClaims } from "../lib/chamber-graph-binding.mjs";
+import { bindPfwbReport } from "./check-pfwb-relationship-binding.mjs";
 import { dossier as editorial } from "../research/legislation/company-car-proposal.mjs";
 import { auditFederatedEdition } from "./check-federated-legislative-edition.mjs";
 import { parseDelimitedText } from "../public/tabular-records-v1.mjs";
@@ -80,15 +81,30 @@ function graphObservation({recordedAt},eventCollections,detailSha256){
       ]};
       reports.push({report,evidence});
     },
-    finish(eventAudit,walloon,chamberReport){
+    finish(eventAudit,walloon,chamberReport,pfwbReport){
       const binding=chamberReport?.status==="observed"?chamberDossierRelationshipClaims([{reference:chamberReport.dossier.nativeReference,report:chamberReport}]):null;
+      const pfwbBinding=pfwbReport===null?null:bindPfwbReport(pfwbReport);
       const started=performance.now();
-      const facade=buildLegislativeQueryFacade({walloon,chamber:binding?[chamberReport.dossier]:null,editorial:binding?[editorial]:[],relationshipReports:{walloon:reports,reviewedClaims:binding?.claims??[]}});
+      const facade=buildLegislativeQueryFacade({walloon,chamber:binding?[chamberReport.dossier]:null,editorial:binding?[editorial]:[],relationshipReports:{walloon:reports,pfwb:pfwbBinding?.pfwb??[],reviewedClaims:binding?.claims??[]}});
       const buildMs=Math.round((performance.now()-started)*1000)/1000;
       const summary=facade.graphSummary();
       if(binding){
         const result=facade.getDossierRelationships({id:chamberReport.dossier.id,direction:"out",scope:"chamber_dossier_xml"});
         if(result.status!=="observed"||result.graph.total!==binding.claims.length||result.graph.relationships.some(e=>e.observations[0].evidence.sources[0].sha256!==chamberReport.sha256))throw Error("Chamber dossier graph/provenance replay failed");
+      }
+      if(pfwbBinding){
+        let positive=0,unresolved=0;
+        for(const {event,evidence} of pfwbBinding.pfwb){
+          const node={institution:"be-pfwb",kind:"event",nativeId:event.eventId};
+          const result=facade.relationships({node,scope:evidence.scope,observationId:evidence.observationId,direction:"out",includeUnresolved:true,limit:100});
+          if(result.total!==(event.explicitCommissionIds??[]).length||result.truncated)throw Error("PFWB graph membership replay failed");
+          positive+=result.statusCounts.corroborated;unresolved+=result.statusCounts.unresolved;
+          for(const edge of result.relationships){
+            const reverse=facade.relationships({node:edge.to,scope:evidence.scope,observationId:evidence.observationId,direction:"in",includeUnresolved:true,limit:100});
+            if(!reverse.relationships.some(e=>e.id===edge.id))throw Error("PFWB reverse graph replay failed");
+          }
+        }
+        if(positive!==pfwbBinding.expectedPositive||unresolved!==pfwbBinding.expectedUnresolved)throw Error("PFWB graph status reconciliation failed");
       }
       const scopeStats=required.map(scope=>{
         const observed=eventAudit.collections.find(c=>c.sourceCollection===scope);
@@ -115,14 +131,14 @@ function graphObservation({recordedAt},eventCollections,detailSha256){
         if(publication.status!=="observed"||!publication.graph.relationships.some(e=>e.from.nativeId==="32036"))throw Error("Walloon publication-to-event facade replay failed");
       }
       return {facade,buildMs,report:{status:measured?"measured":"incomplete",observationId,recordedAt,scopeStats,graph:summary,facadeBuildMs:buildMs,
-        chamberMainDocumentClaims:binding?.claims.length??null,reviewState:"audit_observation_only",coverage:"not_established"}};
+        chamberMainDocumentClaims:binding?.claims.length??null,pfwbEventCount:pfwbBinding?.pfwb.length??null,pfwbCorroborated:pfwbBinding?.expectedPositive??null,pfwbUnresolved:pfwbBinding?.expectedUnresolved??null,reviewState:"audit_observation_only",coverage:"not_established"}};
     }
   };
 }
 
 // Transport integrity and row-count corroboration are not historical coverage.
 // Counts must come from the same unfiltered collection, before and after export.
-export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export",publisherMetadata=null,publisherMetadataAfter=null,eventCollections=[],chamberReport=null,relationshipObservation=null}={}) {
+export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export",publisherMetadata=null,publisherMetadataAfter=null,eventCollections=[],chamberReport=null,relationshipObservation=null,pfwbReport=null}={}) {
   if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>maxBytes)throw new RangeError("Export exceeds byte budget or is empty");
   for(const count of [countBefore,countAfter])if(count!==null&&(!Number.isSafeInteger(count)||count<0))throw new TypeError("Invalid source count");
   const csv=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
@@ -189,7 +205,7 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
   const graphReplay=relationshipObservation===null?null:graphObservation(relationshipObservation,eventCollections,rawSha256);
   const eventRelationshipAudit=auditWalloonEventCollections(eventCollections,records,
     {onReport:graphReplay?.onReport??null});
-  const graphResult=graphReplay?.finish(eventRelationshipAudit,normalized,chamberReport)??null;
+  const graphResult=graphReplay?.finish(eventRelationshipAudit,normalized,chamberReport,pfwbReport)??null;
   return {
     retrieval:{indexed:index.size,idFailures,referenceFailures,referenceReplayTruncated,
       scopedReferencesReplayed,scopedReferenceFailures,scopedReplayTruncated,
@@ -284,16 +300,19 @@ async function main(){
   const args=process.argv.slice(2);
   const local=args.length===2&&args[0]==="--file";
   const retain=args.length===4&&args[0]==="--retain-dir"&&args[2]==="--revision"&&/^[a-f0-9]{40}$/.test(args[3]);
-  const federated=args.length===1&&args[0]==="--federated-chamber";
-  if(args.length&&!local&&!retain&&!federated)throw Error("Usage: node scripts/audit-walloon-publications.mjs [--file local.csv | --retain-dir private-directory --revision git-sha | --federated-chamber]");
-  let chamberReport=null;
+  const combined=args.length===1&&args[0]==="--federated-combined";
+  const federated=combined||args.length===1&&args[0]==="--federated-chamber";
+  if(args.length&&!local&&!retain&&!federated)throw Error("Usage: node scripts/audit-walloon-publications.mjs [--file local.csv | --retain-dir private-directory --revision git-sha | --federated-chamber | --federated-combined]");
+  let chamberReport=null,pfwbReport=null;
   if(federated){
     const chunks=[];let size=0;
     for await(const chunk of process.stdin){
       size+=chunk.length;if(size>2*1024*1024)throw Error("Chamber report exceeds byte budget");
       chunks.push(chunk);
     }
-    chamberReport=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks,size)));
+    const input=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks,size)));
+    if(combined){chamberReport=input.chamber;pfwbReport=input.pfwb;if(!pfwbReport)throw Error("PFWB report missing");}
+    else chamberReport=input;
     if(chamberReport?.status!=="observed")throw Error("Chamber source unavailable for federated audit");
   }
   if(retain&&process.env.GITHUB_ACTIONS==="true")throw Error("Private retention is disabled in GitHub Actions");
@@ -332,7 +351,7 @@ async function main(){
   const completedAt=new Date().toISOString();
   const evidence={observedOn,countBefore,countAfter,publisherMetadata,publisherMetadataAfter,publisherProcessingDate,inputScope:local?"local_export":"publisher_export"};
   const report=auditExport(bytes,{...evidence,eventCollections,chamberReport,
-    relationshipObservation:federated?{recordedAt:completedAt}:null});
+    relationshipObservation:federated?{recordedAt:completedAt}:null,pfwbReport});
   if(retain){
     const {retainWalloonEdition}=await import("./legislative-edition-store.mjs");
     const retained=await retainWalloonEdition(retentionDirectory,bytes,{startedAt,completedAt,evidence,normalizerRevision:args[3]});
