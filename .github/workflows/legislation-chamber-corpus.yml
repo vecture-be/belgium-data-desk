@@ -23,6 +23,7 @@ jobs:
       - run: python3 scripts/test-chamber-corpus.py -v
   live-reviewed-sample:
     needs: offline
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
