@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - run: npm ci
+      - run: npm test
       - name: Native integrated regressions
         run: node scripts/test-legislative-read-api.mjs
       - name: Replay three actual Chamber dossier controls through the same API
