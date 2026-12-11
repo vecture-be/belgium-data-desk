@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import runpy
 import subprocess
+import time
 import urllib.error
 
 SOURCE = runpy.run_path(str(Path(__file__).with_name("audit-legislative-sources.py")))
@@ -21,7 +22,7 @@ REVIEWED_REFERENCES = (
     "54K0850", "55K2376", "55K3012", "55K3025", "55K3436",
     "55K3856", "55K3878", "56K0146", "56K0877", "56K1197",
     "56K1243", "56K1368", "56K1469", "56K1492", "56K1522",
-    "56K1526", "56K1580", "56K1613",
+    "56K1526", "56K1580", "56K1613", "56K1378", "56K1240",
 )
 REFERENCE = re.compile(r"[0-9]{2}K[0-9]{4}\Z")
 NATIVE_ID = re.compile(r"[0-9]{1,20}\Z")
@@ -452,6 +453,44 @@ def replay_search(dossiers):
     return json.loads(result.stdout)
 
 
+GAZETTE_CHECK = """
+import {readFileSync} from 'node:fs';
+import {reconcileCapturedGazetteRows} from './lib/gazette-publication-evidence.mjs';
+const {dossiers,rows}=JSON.parse(readFileSync(0,'utf8'));
+console.log(JSON.stringify(reconcileCapturedGazetteRows(dossiers,rows)));
+"""
+
+
+def replay_gazette(dossiers, path):
+    # Caller-provided audit metadata only, never URL, raw Gazette HTML or PDF.
+    with open(path, "rb") as source:
+        raw = source.read(65537)
+    if not raw or len(raw) > 65536:
+        raise ArchiveRejected("gazette_audit_byte_limit")
+    try:
+        rows = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        raise ArchiveRejected("invalid_gazette_audit_json") from None
+    if not isinstance(rows, list) or len(rows) > 64 or any(not isinstance(row, dict) for row in rows):
+        raise ArchiveRejected("invalid_gazette_audit_batch")
+    # Include every observed identity for collision checks, but only fields
+    # consumed by the existing Gazette reconciler and canonical exact search.
+    fields = ("id", "nativeReference", "sourceDossierId", "jurisdiction", "titles",
+              "fieldEvidence", "source", "mainDocument", "publicationEvidence", "proceduralEvidence")
+    payload = json.dumps({"dossiers": [{key: d[key] for key in fields} for d in dossiers],
+                          "rows": rows})
+    if len(payload.encode("utf-8")) > MAX_SEARCH_BYTES:
+        raise ArchiveRejected("gazette_replay_input_limit")
+    result = subprocess.run(
+        ["node", "--input-type=module", "-e", GAZETTE_CHECK],
+        input=payload, text=True, capture_output=True,
+        cwd=Path(__file__).resolve().parents[1], timeout=30, check=False,
+    )
+    if result.returncode:
+        raise ArchiveRejected("gazette_reconciliation_failed")
+    return json.loads(result.stdout)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", action="append", help="select an already-reviewed reference")
@@ -460,8 +499,10 @@ def main():
     parser.add_argument("--archive-sha256")
     parser.add_argument("--captured-at")
     parser.add_argument("--review-reference")
+    parser.add_argument("--gazette-audit", help="local reviewed audit metadata JSON; no network acquisition")
     args = parser.parse_args()
     try:
+        started = time.perf_counter()
         if args.archive:
             if args.reference:
                 parser.error("--archive and --reference are mutually exclusive")
@@ -472,7 +513,13 @@ def main():
                     args.captured_at, args.review_reference)):
                 parser.error("archive arguments require --archive")
             summary, dossiers = run_corpus(args.reference or REVIEWED_REFERENCES)
+        normalized_at = time.perf_counter()
         summary["canonicalSearch"] = replay_search(dossiers) if dossiers else None
+        search_at = time.perf_counter()
+        summary["timingMs"] = {"captureAndNormalization": round((normalized_at-started)*1000, 3),
+                               "canonicalSearch": round((search_at-normalized_at)*1000, 3)}
+        if args.gazette_audit:
+            summary["gazette"] = replay_gazette(dossiers, args.gazette_audit)
         print(json.dumps(summary, sort_keys=True))
         return 0 if summary["status"] in ("complete_reviewed_sample", "complete_archive_replay") else 2
     except ArchiveRejected as error:

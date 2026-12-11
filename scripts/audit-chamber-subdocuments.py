@@ -24,6 +24,25 @@ DOC = re.compile(r"[0-9]{2}K[0-9]{7}")
 # Reviewed official Dutch dossier display, 2026-12-11. These are selected
 # controls, not a declaration of full coverage or a reusable content corpus.
 CONTROLS = {
+    # Historical bicameral fiches: these are specifically the Chamber rows,
+    # not the identically numbered Senate subdocuments.
+    "55K2376": {
+        "002": ("2021-12-13", "2021-12-14", "AMENDEMENT"),
+        "005": ("2021-12-15", "2021-12-16", "VERSLAG"),
+        "009": ("2022-01-14", "2022-01-17", "GEWIJZIGD ONTWERP"),
+        "012": ("2022-02-07", "2022-02-07", "AANGENOMEN TEKST"),
+    },
+    "55K3025": {
+        "002": ("2022-11-25", "2022-11-28", "AMENDEMENT"),
+        "005": ("2022-12-06", "2022-12-06", "VERSLAG"),
+        "008": ("2022-12-08", "2022-12-09", "AANGENOMEN TEKST"),
+    },
+    "56K1243": {
+        "002": ("2026-05-20", "2026-05-21", "AMENDEMENT"),
+        "005": ("2026-06-16", "2026-06-16", "ARTIKELEN BIJ 1E STEMMING AANGENOMEN"),
+        "008": ("2026-07-02", "2026-07-02", "VERSLAG"),
+        "011": ("2026-07-09", "2026-07-10", "AANGENOMEN TEKST"),
+    },
     "56K1197": {
         "002": ("2025-12-08", "2025-12-08", "VERSLAG"),
         "003": ("2025-12-04", "2025-12-04", "AANGENOMEN TEKST"),

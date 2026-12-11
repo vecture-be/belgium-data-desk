@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { reconcileGazettePublication as reconcile, reconcileNormalizedChamberDossier as bridge } from '../lib/gazette-publication-evidence.mjs';
+import { reconcileGazettePublication as reconcile, reconcileNormalizedChamberDossier as bridge, reconcileCapturedGazetteRows as replay } from '../lib/gazette-publication-evidence.mjs';
 const origin='https://www.ejustice.just.fgov.be';
 function sample({reference,numac,actDate,publicationDate,summaryDate,actLabel,title,page,edition,footnote}) {
   const articleUrl=origin+'/cgi/article.pl?language=nl&lg_txt=n&numac_search='+numac+'&sum_date='+publicationDate;
@@ -81,3 +81,23 @@ assert.equal(independent.discrepancies.length,0);
 assert.equal(reconcile({...tax.dossier,outcome:'unclassified'},tax.evidence).status,'publication_observed');
 assert.equal(bridge({...normalized,proceduralEvidence:{chamberStatus:'rejected_by_chamber'}},tax.evidence).discrepancies.some(x=>x.field==='outcome'),true);
 console.log('Normalized Chamber bridge: identity, unknown fields, raw evidence and status controls passed');
+
+const captured={...normalized, source:{sha256:'a'.repeat(64),bytes:900,observedAt:'2026-12-11T00:00:00Z'},
+  fieldEvidence:{dossierReference:{state:'present',raw:'56K1243'},
+    nativeDossierId:{state:'present',raw:'036053'}},mainDocument:{number:null},titles:{}};
+const audit={...tax,hashes:{summary:'b'.repeat(64),article:'c'.repeat(64)}};
+const replayed=replay([captured],[audit])[0];
+assert.equal(replayed.dateSwapObserved,true);
+assert.equal(replayed.status,'publication_observed_chamber_disagreement');
+assert.equal(replayed.chamberReported.actDate,'2026-07-29');
+assert.equal(replayed.sourceHashes.chamber,'a'.repeat(64));
+assert.equal(replayed.publication.numac,'2026005724');
+assert.equal(replayed.legalForce,'not_established');
+assert.equal(replay([], [audit])[0].reason,'dossier_not_observed');
+assert.equal(replay([captured], [{...audit,hashes:{}}])[0].reason,'gazette_capture_unavailable_or_unbound');
+assert.equal(replay([captured], [audit,audit]).every(x=>x.reason==='contested_gazette_identity'),true);
+assert.equal(replay([{...captured,fieldEvidence:{}}], [audit])[0].reason,'uncorroborated_chamber_identity');
+assert.equal(replay([captured,{...captured,nativeReference:'56K1240'}],[audit])[0].reason,'contested_chamber_identity');
+assert.equal(replay([{...captured,source:null}],[audit])[0].reason,'unbound_chamber_capture');
+assert.equal(replay([captured],[{...audit,evidence:{...audit.evidence,article:{...audit.evidence.article,chamberReferences:['56K1240']}}}])[0].reason,'missing_or_conflicting_chamber_reference');
+console.log('Federal capture bridge: exact source identity, conflict, unavailable and immutable date controls passed');

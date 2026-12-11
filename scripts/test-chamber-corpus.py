@@ -211,6 +211,18 @@ class ArchiveTests(unittest.TestCase):
         with patch.object(m, "MAX_MEMBERSHIP_RECORDS", 0), self.assertRaises(m.ArchiveRejected):
             self.replay(data)
 
+    def test_gazette_local_replay_missing_and_size_bound(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            p = Path(directory) / "gazette.json"
+            p.write_text(json.dumps([{"dossier": {"reference": "56K1243"}, "error": "transport_error"}]))
+            report = m.replay_gazette([], p)
+            self.assertEqual(report, [{"reference": "56K1243", "status": "unverified",
+                                       "reason": "dossier_not_observed", "legalForce": "not_established"}])
+            p.write_bytes(b" " * 65537)
+            with self.assertRaises(m.ArchiveRejected):
+                m.replay_gazette([], p)
+
     def test_digest_and_capture_review_required(self):
         data = archive_fixture([("55K2376.xml", xml_fixture("55K2376"))])
         for overrides in ({"expected_sha": "f"*64}, {"review_reference": ""},
