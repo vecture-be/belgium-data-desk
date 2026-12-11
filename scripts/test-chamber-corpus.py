@@ -95,6 +95,24 @@ class CorpusTests(unittest.TestCase):
             with self.subTest(refs=refs), self.assertRaises(ValueError):
                 m.run_corpus(refs, lambda _: self.fail("unexpected network call"))
 
+    def test_circuit_breaker_stops_after_three_unavailable(self):
+        refs = (*REFS, "56K0877")
+        calls = []
+        def probe(ref):
+            calls.append(ref)
+            return {"status": "unavailable", "transportDiagnostics": [{"state": "transport_error"}]}
+        summary, rows = m.run_corpus(refs, probe)
+        self.assertEqual(calls, list(REFS))
+        self.assertEqual(summary["coverage"], {"unavailable": 3, "not_attempted_after_unavailability": 1})
+        self.assertEqual(rows, [])
+
+    def test_transport_diagnostics_without_raw_exception(self):
+        error = urllib.error.URLError("private exception payload")
+        with patch.dict(m.SOURCE, {"read": lambda *args: (_ for _ in ()).throw(error)}):
+            result = m.canonical_probe(REFS[0])
+        self.assertEqual(result["status"], "unavailable")
+        self.assertEqual(result["transportDiagnostics"], [{"state": "transport_error"}]*2)
+
     def test_summary_never_contains_normalized_payload(self):
         summary, _ = m.run_corpus((REFS[0],), observed)
         self.assertNotIn("dossier", summary["entries"][REFS[0]])
