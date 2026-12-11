@@ -1,0 +1,17 @@
+# COCOF parliamentary source: reviewed page links only
+
+Workstream [#446](https://github.com/vecture-be/belgium-data-desk/issues/446), base 05bbcd94bc0707c17be93a3b7cfe735b054ef1db, parent #399. Distinct from Brussels Parliament / COCOM Weblex (#422) and PFWB. No public registration, ingestion, retention, or deployment.
+
+## Publisher observations — 2026-12-10
+
+Manually inspected the official [document directory](https://www.parlementfrancophone.brussels/documents/documents-parlementaires), [document page A](https://www.parlementfrancophone.brussels/documents/projet-037768-du-2026-04-16-a-08-23-02), [document page B](https://www.parlementfrancophone.brussels/documents/projet-de-decret-contenant-le-budget-general-des-depenses-de-la-commission-communautaire-francaise-pour-lannee-budgetaire-2026) and [meeting page](https://www.parlementfrancophone.brussels/documents/compte-rendu-de-la-seance-pleniere-des-16-et-17-avril-2026). Publisher pages expose source-native references, session and explicit associated-document links. Document A and B have different procedural outcomes despite sharing a dossier number. Do not equate references, procedural outcomes, or adoption with legal force. No copied source titles, identifiers, text, votes or raw HTML in the repository; the controls contain ordinary page links only.
+
+The official [legal terms](https://www.parlementfrancophone.brussels/mentions-legales), updated 2022-01-31, permit ordinary links to complete pages, but restrict commercial reproduction/use of protected content without prior permission, and note third-party rights. The current research policy therefore permits only manually reviewed external page links; no automated capture, PDF download, commercial metadata index, content storage or embedding. A source-specific rights review and explicit authorization are required before designing ingestion. No claim that all individual official acts are copyrighted, or that a link grants reuse.
+
+## Implementation and verification
+
+`lib/cocof-link-evidence.mjs`: strict canonical origin/path validation, explicit reviewed locator receipts, duplicate rejection, expiry, fail-closed operation policy, no network side effects or content storage. Exact URLs are locators, not native identifiers. Coverage counts reviewed links only, not the source collection. The 30-day receipt expiry is a conservative internal re-review interval, not a publisher freshness SLA. Only trusted manually reviewed receipts may construct the directory; do not expose arbitrary receipt ingestion to clients.
+
+`node --test scripts/test-cocof-link-evidence.mjs` checks the four actual page links and synthetic invalid, unknown, stale, duplicate, mutation and blocked-operation controls. Dedicated CI runs deterministic tests only; browser source observations are separate and do not establish machine access. No source raw data uploaded. No automated live replay in the absence of reuse clearance. Coordinator may integrate the guard after review; remove the dedicated workflow if consolidated into the shared offline suite. Do not merge a public source adapter or activate editions without permissions and independently validated native identity and document semantics.
+
+Next: obtain publisher clarification for commercial metadata/retention, evaluate documented machine access if permitted, re-review terms and exact link identities, then add a separate canonical source adapter with bounded replay and legal-date corroboration. Do not bypass access restrictions.

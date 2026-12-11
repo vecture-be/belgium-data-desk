@@ -1,0 +1,20 @@
+name: Legislative COCOF link evidence
+on:
+  pull_request:
+    paths:
+      - 'lib/cocof-link-evidence.mjs'
+      - 'scripts/test-cocof-link-evidence.mjs'
+      - '.github/workflows/legislation-cocof-link-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/test-cocof-link-evidence.mjs
