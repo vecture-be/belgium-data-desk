@@ -185,3 +185,26 @@ const eventAudit=auditWalloonEventCollections([
 assert.equal(eventAudit.collections[0].embeddedOnlyCorroborated,1);
 assert.equal(eventAudit.crossCollection.differingMembership,1);
 assert.equal(auditWalloonEventCollections([{status:"observed",sourceCollection:"pw_agenda",rows:[embeddedRow],countBefore:2,countAfter:1}],result.records).collections[0].embeddedOnlyCorroborated,0);
+
+
+// Full graph wiring uses the same event pass, with synthetic count/digest brackets.
+// This is an offline regression, not evidence that these bytes were captured live.
+const graphSources=[
+  {status:"observed",sourceCollection:"pw_agenda",sourceUrl:"https://www.odwb.be/explore/dataset/pw_agenda/download/?format=csv",rawSha256:"a".repeat(64),rows:[embeddedRow],countBefore:1,countAfter:1},
+  {status:"observed",sourceCollection:"pw_publications",sourceUrl:"https://www.odwb.be/explore/dataset/pw_publications/download/?format=csv",rawSha256:"b".repeat(64),rows:[eventRow],countBefore:1,countAfter:1}
+];
+const graphOptions={...evidence,inputScope:"publisher_export",countBefore:rows.length,countAfter:rows.length,
+  publisherMetadata:meta,publisherMetadataAfter:meta,eventCollections:graphSources,
+  relationshipObservation:{recordedAt:"2026-12-10T12:00:00.000Z"}};
+const graphReport=auditExport(bytes,graphOptions).relationshipGraphAudit;
+assert.equal(graphReport.status,"measured");
+assert.equal(graphReport.graph.relationships,2);
+assert.equal(graphReport.graph.statusCounts.corroborated,2);
+assert.deepEqual(graphReport.scopeStats.map(s=>s.corroboratedObservations),[2,1]);
+assert.equal(graphReport.reviewState,"audit_observation_only");
+assert.equal(auditExport(bytes,{...graphOptions,eventCollections:graphSources.slice(0,1)}).relationshipGraphAudit.status,"incomplete");
+assert.equal(auditExport(bytes,{...graphOptions,eventCollections:[{...graphSources[0],countAfter:2},graphSources[1]]}).relationshipGraphAudit.status,"incomplete");
+assert.throws(()=>auditExport(bytes,{...graphOptions,eventCollections:[{...graphSources[0],sourceUrl:"https://example.invalid"},graphSources[1]]}),/source provenance/);
+assert.throws(()=>auditExport(bytes,{...graphOptions,countAfter:rows.length+1}),/count\/declaration/);
+assert.equal(Object.hasOwn(auditExport(bytes,{...graphOptions,relationshipObservation:null}),"relationshipGraphAudit"),false);
+console.log("Walloon source-to-graph replay: scoped counts, uncertainty and retention isolation passed");

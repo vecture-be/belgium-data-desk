@@ -6,6 +6,7 @@ import { parseWalloonPublicationExport, SOURCE } from "../lib/walloon-publicatio
 import { buildPublicationIndex } from "../lib/legislative-publication-index.mjs";
 import { searchWalloonPublicationMetadata } from "../lib/walloon-metadata-search.mjs";
 import { auditWalloonEventCollections } from "../lib/walloon-event-links.mjs";
+import { buildRelationshipIndexFromReports } from "../lib/legislative-relationship-index.mjs";
 import { auditFederatedEdition } from "./check-federated-legislative-edition.mjs";
 import { parseDelimitedText } from "../public/tabular-records-v1.mjs";
 
@@ -55,9 +56,60 @@ function multilingualProbes(index) {
   return {cases:results,negativeTotal:negative.total};
 }
 
+// Feed the existing reconciliation pass into the graph, never a second source
+// capture or an unbounded log of raw rows. Audit observations are not reviewed editions.
+function graphObservation({recordedAt},eventCollections,detailSha256){
+  if(typeof recordedAt!=="string"||!Number.isFinite(Date.parse(recordedAt))||new Date(recordedAt).toISOString()!==recordedAt)
+    throw Error("Invalid graph observation timestamp");
+  const reports=[], scopes=new Map(), required=["pw_agenda","pw_publications"];
+  const observationId="walloon-audit:"+hash(JSON.stringify([recordedAt,detailSha256,eventCollections.map(s=>[s.sourceCollection,s.rawSha256??null]).sort()]));
+  for(const source of eventCollections){
+    if(!required.includes(source.sourceCollection)||scopes.has(source.sourceCollection))throw Error("Invalid graph source scope");
+    if(source.status==="observed"&&(!/^[a-f0-9]{64}$/.test(source.rawSha256??"")||
+      source.sourceUrl!=="https://www.odwb.be/explore/dataset/"+source.sourceCollection+"/download/?format=csv"))
+      throw Error("Invalid graph source provenance");
+    scopes.set(source.sourceCollection,source);
+  }
+  return {
+    onReport(report,source){
+      const evidence={scope:source.sourceCollection,observationId,recordedAt,sources:[
+        {role:"event_export",url:source.sourceUrl,sha256:source.rawSha256,observedAt:null},
+        {role:"detail_export",url:SOURCE.url,sha256:detailSha256,observedAt:null}
+      ]};
+      reports.push({report,evidence});
+    },
+    finish(eventAudit){
+      const graph=buildRelationshipIndexFromReports({walloon:reports}), summary=graph.summary();
+      const scopeStats=required.map(scope=>{
+        const observed=eventAudit.collections.find(c=>c.sourceCollection===scope);
+        const selected=reports.filter(e=>e.evidence.scope===scope);
+        let corroboratedObservations=0;
+        for(const {report} of selected){
+          const expected=report.corroboratedLinks.length+report.embeddedCorroboratedLinks.length;
+          const found=graph.query({institution:"be-walloon-parliament",kind:"event",nativeId:report.eventId},
+            {direction:"out",scope,observationId,limit:1});
+          if(found.total!==expected)throw Error("Scoped graph replay disagrees with event reconciliation");
+          corroboratedObservations+=found.total;
+        }
+        if(!observed||observed.status!=="observed")return {scope,status:"unavailable",eventsReplayed:0,corroboratedObservations:0};
+        const skippedOversized=observed.anomalies.oversized_event_group??0;
+        if(selected.length!==observed.uniqueEvents-skippedOversized||
+          corroboratedObservations!==observed.flatCorroborated+observed.embeddedOnlyCorroborated)
+          throw Error("Graph collection replay count mismatch");
+        const complete=observed.countCorroboration==="matched"&&observed.invalidEventRows===0&&skippedOversized===0;
+        return {scope,status:complete?"replayed":"incomplete",eventsReplayed:selected.length,
+          corroboratedObservations,invalidEventRows:observed.invalidEventRows,skippedOversized};
+      });
+      const measured=scopeStats.every(s=>s.status==="replayed")&&summary.relationships>0;
+      return {status:measured?"measured":"incomplete",observationId,recordedAt,scopeStats,graph:summary,
+        reviewState:"audit_observation_only",coverage:"not_established"};
+    }
+  };
+}
+
 // Transport integrity and row-count corroboration are not historical coverage.
 // Counts must come from the same unfiltered collection, before and after export.
-export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export",publisherMetadata=null,publisherMetadataAfter=null,eventCollections=[],chamberReport=null}={}) {
+export function auditExport(bytes,{observedOn,publisherProcessingDate=null,countBefore=null,countAfter=null,inputScope="local_export",publisherMetadata=null,publisherMetadataAfter=null,eventCollections=[],chamberReport=null,relationshipObservation=null}={}) {
   if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>maxBytes)throw new RangeError("Export exceeds byte budget or is empty");
   for(const count of [countBefore,countAfter])if(count!==null&&(!Number.isSafeInteger(count)||count<0))throw new TypeError("Invalid source count");
   const csv=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
@@ -67,6 +119,8 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
   const metadataComparison=comparePublisherMetadata(publisherMetadata,publisherMetadataAfter);
   if(chamberReport!==null&&(!countsMatch||metadataComparison.status!=="matched_declarations"||coverage.rejectedRows||coverage.conflictingPublications))
     throw Error("Federated source replay requires count and declaration corroboration without quarantine");
+  if(relationshipObservation!==null&&(inputScope!=="publisher_export"||!countsMatch||metadataComparison.status!=="matched_declarations"||coverage.rejectedRows||coverage.conflictingPublications))
+    throw Error("Relationship graph requires a count/declaration-corroborated publication export without quarantine");
   const kinds=new Map(), conflictFields=new Map(), sourceTypes=new Map(), unclassifiedLabels=new Map(), rejectedFields=new Map();
   let futureDates=0,mediaVariants=0,unresolvedMedia=0,missingDocumentUrls=0,missingTitles=0,nonIdentifyingReferences=0;
   let earliest=null,latest=null;
@@ -118,13 +172,18 @@ export function auditExport(bytes,{observedOn,publisherProcessingDate=null,count
     const hit=index.search({...request,limit:3});
     return {request,total:hit.total,match:hit.match,firstIds:hit.results.map(r=>r.id)};
   });
+  const rawSha256=hash(bytes);
+  const graphReplay=relationshipObservation===null?null:graphObservation(relationshipObservation,eventCollections,rawSha256);
+  const eventRelationshipAudit=auditWalloonEventCollections(eventCollections,records,
+    {onReport:graphReplay?.onReport??null});
   return {
     retrieval:{indexed:index.size,idFailures,referenceFailures,referenceReplayTruncated,
       scopedReferencesReplayed,scopedReferenceFailures,scopedReplayTruncated,
       ...referenceDiagnostics,searchExamples,multilingualSearch:multilingualProbes(index)},
-    eventRelationshipAudit:auditWalloonEventCollections(eventCollections,records),
+    eventRelationshipAudit,
+    ...(graphReplay===null?{}:{relationshipGraphAudit:graphReplay.finish(eventRelationshipAudit)}),
     ...(chamberReport===null?{}:{federatedRetrievalAudit:auditFederatedEdition(chamberReport,normalized)}),
-    source:normalized.source, rawSha256:hash(bytes), bytes:bytes.length,
+    source:normalized.source, rawSha256, bytes:bytes.length,
     normalizedRecordsSha256:hash(JSON.stringify(records)),
     // DateEvidence depends on observation date, not just publisher content.
     publicationContentSha256:hash(JSON.stringify(records.map(({dateEvidence,...record})=>record))),
@@ -258,12 +317,18 @@ async function main(){
   const eventCollections=local||retain?[]:await Promise.all(["pw_agenda","pw_publications"].map(readEventCollection));
   const completedAt=new Date().toISOString();
   const evidence={observedOn,countBefore,countAfter,publisherMetadata,publisherMetadataAfter,publisherProcessingDate,inputScope:local?"local_export":"publisher_export"};
-  const report=auditExport(bytes,{...evidence,eventCollections,chamberReport});
+  const report=auditExport(bytes,{...evidence,eventCollections,chamberReport,
+    relationshipObservation:federated?{recordedAt:completedAt}:null});
   if(retain){
     const {retainWalloonEdition}=await import("./legislative-edition-store.mjs");
     const retained=await retainWalloonEdition(retentionDirectory,bytes,{startedAt,completedAt,evidence,normalizerRevision:args[3]});
     console.log(JSON.stringify({...report,retained},null,2));
-  }else console.log(JSON.stringify(report,null,2));
+  }else {
+    console.log(JSON.stringify(report,null,2));
+    if(federated&&report.relationshipGraphAudit.status!=="measured"){
+      console.error("Relationship graph source replay incomplete");process.exitCode=1;
+    }
+  }
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   main().catch(e=>{console.error("Walloon publication audit failed:",e.message);process.exitCode=1;});
