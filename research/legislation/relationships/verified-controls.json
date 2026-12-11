@@ -1,0 +1,376 @@
+{
+  "note": "Extracted bounded normalized identity controls from successful foundation 05bbcd94 CI audit logs; no raw source rows or documents retained. Walloon recordedAt is report timestamp, not source fetch instant. PFWB times are actual transport observations. Neither source has reuse clearance.",
+  "walloon": [
+    {
+      "report": {
+        "eventId": "32036",
+        "sourceCollection": "pw_agenda",
+        "reportedTotal": null,
+        "rowCountBasis": "collection_count_matched_group_size",
+        "inputRows": 1,
+        "declaredPublicationCount": 3,
+        "eventEvidence": "consistent_source_list",
+        "embeddedPublicationIds": [
+          "53583",
+          "53607",
+          "53651"
+        ],
+        "embeddedPublicationCount": 3,
+        "flatPublicationCount": 1,
+        "completeResponse": true,
+        "corroboratedLinks": [
+          {
+            "eventId": "be:walloon-parliament:event:32036",
+            "publicationId": "be:walloon-parliament:publication:53607",
+            "relation": "publisher_lists_document_for_event"
+          }
+        ],
+        "embeddedCorroboratedLinks": [
+          {
+            "eventId": "be:walloon-parliament:event:32036",
+            "publicationId": "be:walloon-parliament:publication:53583",
+            "relation": "publisher_lists_document_for_event"
+          },
+          {
+            "eventId": "be:walloon-parliament:event:32036",
+            "publicationId": "be:walloon-parliament:publication:53651",
+            "relation": "publisher_lists_document_for_event"
+          }
+        ],
+        "unresolved": [],
+        "embeddedOnly": [
+          "53583",
+          "53651"
+        ],
+        "embeddedOnlyEvidence": [
+          {
+            "nativePublicationId": "53583",
+            "detailEvidence": "id_type_url_match"
+          },
+          {
+            "nativePublicationId": "53651",
+            "detailEvidence": "id_type_url_match"
+          }
+        ],
+        "anomalies": {},
+        "coverage": "not_established"
+      },
+      "evidence": {
+        "scope": "pw_agenda",
+        "observationId": "github-actions:48658322710:149552102433",
+        "recordedAt": "2026-12-10T22:04:30Z",
+        "sources": [
+          {
+            "url": "https://www.odwb.be/explore/dataset/pw_agenda/download/?format=csv",
+            "sha256": "8d65cfbe13d17f9eb470ff16ddd86dbee02962f57e61cd8dd21d43f403f8757e",
+            "role": "event_export",
+            "observedAt": null
+          },
+          {
+            "url": "https://www.odwb.be/explore/dataset/pw_publicationsdetail/download/?format=csv",
+            "sha256": "2cc2cff14cbf764efc4b5a74eb19b50d438a0255df8e02eb9ce164508e2ad3ba",
+            "role": "detail_export",
+            "observedAt": null
+          }
+        ]
+      }
+    },
+    {
+      "report": {
+        "eventId": "28916",
+        "sourceCollection": "pw_agenda",
+        "reportedTotal": null,
+        "rowCountBasis": "collection_count_matched_group_size",
+        "inputRows": 1,
+        "declaredPublicationCount": 5,
+        "eventEvidence": "consistent_source_list",
+        "embeddedPublicationIds": [
+          "48715",
+          "48771",
+          "48826",
+          "48828",
+          "49702"
+        ],
+        "embeddedPublicationCount": 5,
+        "flatPublicationCount": 1,
+        "completeResponse": true,
+        "corroboratedLinks": [
+          {
+            "eventId": "be:walloon-parliament:event:28916",
+            "publicationId": "be:walloon-parliament:publication:48771",
+            "relation": "publisher_lists_document_for_event"
+          }
+        ],
+        "embeddedCorroboratedLinks": [
+          {
+            "eventId": "be:walloon-parliament:event:28916",
+            "publicationId": "be:walloon-parliament:publication:48715",
+            "relation": "publisher_lists_document_for_event"
+          },
+          {
+            "eventId": "be:walloon-parliament:event:28916",
+            "publicationId": "be:walloon-parliament:publication:48826",
+            "relation": "publisher_lists_document_for_event"
+          },
+          {
+            "eventId": "be:walloon-parliament:event:28916",
+            "publicationId": "be:walloon-parliament:publication:48828",
+            "relation": "publisher_lists_document_for_event"
+          }
+        ],
+        "unresolved": [],
+        "embeddedOnly": [
+          "48715",
+          "48826",
+          "48828",
+          "49702"
+        ],
+        "embeddedOnlyEvidence": [
+          {
+            "nativePublicationId": "48715",
+            "detailEvidence": "id_type_url_match"
+          },
+          {
+            "nativePublicationId": "48826",
+            "detailEvidence": "id_type_url_match"
+          },
+          {
+            "nativePublicationId": "48828",
+            "detailEvidence": "id_type_url_match"
+          },
+          {
+            "nativePublicationId": "49702",
+            "detailEvidence": "not_observed"
+          }
+        ],
+        "anomalies": {},
+        "coverage": "not_established"
+      },
+      "evidence": {
+        "scope": "pw_agenda",
+        "observationId": "github-actions:48658322710:149552102433",
+        "recordedAt": "2026-12-10T22:04:30Z",
+        "sources": [
+          {
+            "url": "https://www.odwb.be/explore/dataset/pw_agenda/download/?format=csv",
+            "sha256": "8d65cfbe13d17f9eb470ff16ddd86dbee02962f57e61cd8dd21d43f403f8757e",
+            "role": "event_export",
+            "observedAt": null
+          },
+          {
+            "url": "https://www.odwb.be/explore/dataset/pw_publicationsdetail/download/?format=csv",
+            "sha256": "2cc2cff14cbf764efc4b5a74eb19b50d438a0255df8e02eb9ce164508e2ad3ba",
+            "role": "detail_export",
+            "observedAt": null
+          }
+        ]
+      }
+    },
+    {
+      "report": {
+        "eventId": "28916",
+        "sourceCollection": "pw_publications",
+        "reportedTotal": null,
+        "rowCountBasis": "collection_count_matched_group_size",
+        "inputRows": 1,
+        "declaredPublicationCount": 5,
+        "eventEvidence": "consistent_source_list",
+        "embeddedPublicationIds": [
+          "48715",
+          "48771",
+          "48826",
+          "48828",
+          "49702"
+        ],
+        "embeddedPublicationCount": 5,
+        "flatPublicationCount": 1,
+        "completeResponse": true,
+        "corroboratedLinks": [],
+        "embeddedCorroboratedLinks": [
+          {
+            "eventId": "be:walloon-parliament:event:28916",
+            "publicationId": "be:walloon-parliament:publication:48715",
+            "relation": "publisher_lists_document_for_event"
+          },
+          {
+            "eventId": "be:walloon-parliament:event:28916",
+            "publicationId": "be:walloon-parliament:publication:48771",
+            "relation": "publisher_lists_document_for_event"
+          },
+          {
+            "eventId": "be:walloon-parliament:event:28916",
+            "publicationId": "be:walloon-parliament:publication:48826",
+            "relation": "publisher_lists_document_for_event"
+          },
+          {
+            "eventId": "be:walloon-parliament:event:28916",
+            "publicationId": "be:walloon-parliament:publication:48828",
+            "relation": "publisher_lists_document_for_event"
+          }
+        ],
+        "unresolved": [
+          {
+            "nativePublicationId": "49702",
+            "issues": [
+              "detail_not_observed"
+            ]
+          }
+        ],
+        "embeddedOnly": [
+          "48715",
+          "48771",
+          "48826",
+          "48828"
+        ],
+        "embeddedOnlyEvidence": [
+          {
+            "nativePublicationId": "48715",
+            "detailEvidence": "id_type_url_match"
+          },
+          {
+            "nativePublicationId": "48771",
+            "detailEvidence": "id_type_url_match"
+          },
+          {
+            "nativePublicationId": "48826",
+            "detailEvidence": "id_type_url_match"
+          },
+          {
+            "nativePublicationId": "48828",
+            "detailEvidence": "id_type_url_match"
+          }
+        ],
+        "anomalies": {
+          "detail_not_observed": 1
+        },
+        "coverage": "not_established"
+      },
+      "evidence": {
+        "scope": "pw_publications",
+        "observationId": "github-actions:48658322710:149552102433",
+        "recordedAt": "2026-12-10T22:04:30Z",
+        "sources": [
+          {
+            "url": "https://www.odwb.be/explore/dataset/pw_publications/download/?format=csv",
+            "sha256": "db440631835f162e827e0a0b6a8d871a91e377d08010191353172dac971dc6ac",
+            "role": "event_export",
+            "observedAt": null
+          },
+          {
+            "url": "https://www.odwb.be/explore/dataset/pw_publicationsdetail/download/?format=csv",
+            "sha256": "2cc2cff14cbf764efc4b5a74eb19b50d438a0255df8e02eb9ce164508e2ad3ba",
+            "role": "detail_export",
+            "observedAt": null
+          }
+        ]
+      }
+    }
+  ],
+  "pfwb": [
+    {
+      "event": {
+        "eventId": "507873",
+        "eventSourceId": "pfwb:event:507873",
+        "typeFilter": "matched",
+        "commissionField": "declared",
+        "committeeFilter": "matched",
+        "explicitCommissionIds": [
+          "498003"
+        ],
+        "explicitCommissionSourceIds": [
+          "pfwb:commission:498003"
+        ]
+      },
+      "detailControl": {
+        "identity": "matched",
+        "relations": "matched"
+      },
+      "evidence": {
+        "scope": "pfwb_committee_event_controls",
+        "observationId": "github-actions:48658322692:149552100871",
+        "recordedAt": "2026-12-10T22:04:20Z",
+        "sources": [
+          {
+            "url": "https://back.pfwb.be/opendata/event/list?_format=json&type=186&limit=5&commissionId=498003&year=2026",
+            "sha256": "c384d3ff64a6a1bbcd7d47572ce7829c2186bed16673129bc199efa18a42a793",
+            "role": "filtered_event_list",
+            "observedAt": "2026-12-10T22:04:19.204427+00:00"
+          },
+          {
+            "url": "https://back.pfwb.be/opendata/event/507873?_format=json",
+            "sha256": "bd69fe7379aafb696019c17776d49a2a42316507ca6228f0d2d386c571651126",
+            "role": "event_detail",
+            "observedAt": "2026-12-10T22:04:19.607504+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "eventId": "507965",
+        "eventSourceId": "pfwb:event:507965",
+        "typeFilter": "matched",
+        "commissionField": "declared",
+        "committeeFilter": "matched",
+        "explicitCommissionIds": [
+          "498003"
+        ],
+        "explicitCommissionSourceIds": [
+          "pfwb:commission:498003"
+        ]
+      },
+      "detailControl": {
+        "identity": "matched",
+        "relations": "matched"
+      },
+      "evidence": {
+        "scope": "pfwb_committee_event_controls",
+        "observationId": "github-actions:48658322692:149552100871",
+        "recordedAt": "2026-12-10T22:04:20Z",
+        "sources": [
+          {
+            "url": "https://back.pfwb.be/opendata/event/list?_format=json&type=186&limit=5&commissionId=498003&year=2026",
+            "sha256": "c384d3ff64a6a1bbcd7d47572ce7829c2186bed16673129bc199efa18a42a793",
+            "role": "filtered_event_list",
+            "observedAt": "2026-12-10T22:04:19.204427+00:00"
+          },
+          {
+            "url": "https://back.pfwb.be/opendata/event/507965?_format=json",
+            "sha256": "9fdbf70bf8eb6a00579d6497ee422e612fc70a085502f81bae38f79d0bae1b39",
+            "role": "event_detail",
+            "observedAt": "2026-12-10T22:04:19.996725+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "eventId": "508023",
+        "eventSourceId": "pfwb:event:508023",
+        "typeFilter": "matched",
+        "commissionField": "declared",
+        "committeeFilter": "matched",
+        "explicitCommissionIds": [
+          "498003"
+        ],
+        "explicitCommissionSourceIds": [
+          "pfwb:commission:498003"
+        ]
+      },
+      "detailControl": null,
+      "evidence": {
+        "scope": "pfwb_committee_event_controls",
+        "observationId": "github-actions:48658322692:149552100871",
+        "recordedAt": "2026-12-10T22:04:20Z",
+        "sources": [
+          {
+            "url": "https://back.pfwb.be/opendata/event/list?_format=json&type=186&limit=5&commissionId=498003&year=2026",
+            "sha256": "c384d3ff64a6a1bbcd7d47572ce7829c2186bed16673129bc199efa18a42a793",
+            "role": "filtered_event_list",
+            "observedAt": "2026-12-10T22:04:19.204427+00:00"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "kind": "historical_deployment_log_and_current_connector_observations",
+  "deployment": {
+    "commit": "b0ed190eeca62b751340c9e1a3c4f1ba0c50cb85",
+    "run": 48541561496,
+    "job": 149135458071,
+    "conclusion": "success",
+    "checked_at": "2026-12-10T12:05:45.539511Z",
+    "source_version": "0.9.8",
+    "deployed_version": "0.9.8",
+    "source_count": 24,
+    "deployed_count": 24,
+    "canonical_tools_sha256": "babb133aeb81cb124db93ef2cf06ce3c4d68aec7bdbdca756a53162c4f41d747",
+    "smoke": "all passed",
+    "individual_logged_calls": [
+      {
+        "observed_at": "2026-12-10T12:05:18.6708600Z",
+        "tool": "search_datasets",
+        "elapsed_ms": 499,
+        "answer_characters": 3644
+      },
+      {
+        "observed_at": "2026-12-10T12:05:18.7870204Z",
+        "tool": "get_dataset",
+        "elapsed_ms": 116,
+        "answer_characters": 6790
+      },
+      {
+        "observed_at": "2026-12-10T12:05:20.0825900Z",
+        "tool": "preview_dataset",
+        "elapsed_ms": 1295,
+        "answer_characters": 4320
+      },
+      {
+        "observed_at": "2026-12-10T12:05:20.1689333Z",
+        "tool": "catalogue_overview",
+        "elapsed_ms": 86,
+        "answer_characters": 3497
+      },
+      {
+        "observed_at": "2026-12-10T12:05:20.1909025Z",
+        "tool": "contact_publisher",
+        "elapsed_ms": 22,
+        "answer_characters": 1414
+      },
+      {
+        "observed_at": "2026-12-10T12:05:20.2208693Z",
+        "tool": "real_estate_prices",
+        "elapsed_ms": 30,
+        "answer_characters": 2835
+      },
+      {
+        "observed_at": "2026-12-10T12:05:20.2586922Z",
+        "tool": "belgian_statistics",
+        "elapsed_ms": 38,
+        "answer_characters": 4658
+      },
+      {
+        "observed_at": "2026-12-10T12:05:22.9150889Z",
+        "tool": "air_quality",
+        "elapsed_ms": 2656,
+        "answer_characters": 5044
+      },
+      {
+        "observed_at": "2026-12-10T12:05:23.5734867Z",
+        "tool": "flood_risk",
+        "elapsed_ms": 659,
+        "answer_characters": 2991
+      },
+      {
+        "observed_at": "2026-12-10T12:05:28.7870600Z",
+        "tool": "river_levels",
+        "elapsed_ms": 5213,
+        "answer_characters": 4433
+      },
+      {
+        "observed_at": "2026-12-10T12:05:32.5579230Z",
+        "tool": "weather",
+        "elapsed_ms": 3771,
+        "answer_characters": 8707
+      },
+      {
+        "observed_at": "2026-12-10T12:05:36.1106150Z",
+        "tool": "train_punctuality",
+        "elapsed_ms": 3553,
+        "answer_characters": 7016
+      },
+      {
+        "observed_at": "2026-12-10T12:05:38.4506635Z",
+        "tool": "electricity_grid",
+        "elapsed_ms": 2340,
+        "answer_characters": 19106
+      },
+      {
+        "observed_at": "2026-12-10T12:05:38.4840888Z",
+        "tool": "historical_statistics",
+        "elapsed_ms": 33,
+        "answer_characters": 3291
+      },
+      {
+        "observed_at": "2026-12-10T12:05:38.5365062Z",
+        "tool": "query_structured_dataset",
+        "elapsed_ms": 53,
+        "answer_characters": 2518
+      },
+      {
+        "observed_at": "2026-12-10T12:05:38.5908907Z",
+        "tool": "bankruptcy_statistics",
+        "elapsed_ms": 54,
+        "answer_characters": 4613
+      },
+      {
+        "observed_at": "2026-12-10T12:05:38.6339425Z",
+        "tool": "vat_enterprise_statistics",
+        "elapsed_ms": 43,
+        "answer_characters": 3067
+      },
+      {
+        "observed_at": "2026-12-10T12:05:39.0424520Z",
+        "tool": "heritage_at_location",
+        "elapsed_ms": 409,
+        "answer_characters": 8241
+      },
+      {
+        "observed_at": "2026-12-10T12:05:39.9374562Z",
+        "tool": "zoning_at_location",
+        "elapsed_ms": 895,
+        "answer_characters": 11912
+      },
+      {
+        "observed_at": "2026-12-10T12:05:41.7367772Z",
+        "tool": "subsurface_at_location",
+        "elapsed_ms": 1799,
+        "answer_characters": 15554
+      },
+      {
+        "observed_at": "2026-12-10T12:05:42.4818400Z",
+        "tool": "search_subsurface",
+        "elapsed_ms": 745,
+        "answer_characters": 1889
+      },
+      {
+        "observed_at": "2026-12-10T12:05:44.9328972Z",
+        "tool": "get_subsurface_record",
+        "elapsed_ms": 2451,
+        "answer_characters": 3705
+      },
+      {
+        "observed_at": "2026-12-10T12:05:45.1426193Z",
+        "tool": "search",
+        "elapsed_ms": 210,
+        "answer_characters": 2309
+      },
+      {
+        "observed_at": "2026-12-10T12:05:45.2826066Z",
+        "tool": "fetch",
+        "elapsed_ms": 140,
+        "answer_characters": 2997
+      }
+    ],
+    "raw_body_sha256": null,
+    "notes": "Historical canonical tools/list hash, not raw HTTP-body bytes. Timings and character counts are logged smoke observations, not maximum client limits."
+  },
+  "current_connector": {
+    "date": "2026-12-10",
+    "available_tool_names": [
+      "air_quality",
+      "bankruptcy_statistics",
+      "belgian_statistics",
+      "catalogue_overview",
+      "contact_publisher",
+      "electricity_grid",
+      "fetch",
+      "flood_risk",
+      "get_dataset",
+      "get_subsurface_record",
+      "heritage_at_location",
+      "historical_statistics",
+      "preview_dataset",
+      "query_structured_dataset",
+      "real_estate_prices",
+      "river_levels",
+      "search",
+      "search_datasets",
+      "search_subsurface",
+      "subsurface_at_location",
+      "train_punctuality",
+      "vat_enterprise_statistics",
+      "weather",
+      "zoning_at_location"
+    ],
+    "catalogue_records": 23057,
+    "catalogue_built": "2026-12-09T21:51:58.191Z",
+    "population_query": "bevolking per gemeente",
+    "population_limit": 1,
+    "population_id": "curated:statbel-pop-residence-2026",
+    "publisher": "Statbel",
+    "authoritative_source": true,
+    "raw_http": "not accessible through connector",
+    "fresh_chatgpt": "not exercised",
+    "claude": "not exercised",
+    "marketplace_version": "not verified"
+  }
+}

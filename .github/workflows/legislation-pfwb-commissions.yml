@@ -1,0 +1,22 @@
+name: Legislative PFWB commission evidence
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-pfwb-commissions.py'
+      - 'scripts/test-pfwb-commissions.py'
+      - 'scripts/audit-pfwb-committees.py'
+      - '.github/workflows/legislation-pfwb-commissions.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline contract regression
+        run: python3 scripts/test-pfwb-commissions.py
+      - name: Actual publisher metadata replay
+        run: python3 scripts/audit-pfwb-commissions.py
+

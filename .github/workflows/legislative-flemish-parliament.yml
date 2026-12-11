@@ -1,0 +1,23 @@
+name: Flemish Parliament consolidated source audit
+on:
+  pull_request:
+    paths:
+      - 'scripts/*flemish*parliament*'
+      - '.github/workflows/legislative-flemish-parliament.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - name: Native identity and bounded transport tests
+        run: |
+          python3 scripts/audit-flemish-parliament.py --self-test
+          python3 scripts/test-flemish-parliament-dossiers.py
+      - name: Actual independently linked initiative controls (API only)
+        run: python3 scripts/audit-flemish-parliament-dossiers.py --api-only
+      - name: Actual lifecycle, Gazette and meeting controls
+        run: python3 scripts/audit-flemish-parliament-dossiers.py --lifecycle
