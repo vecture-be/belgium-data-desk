@@ -1,6 +1,7 @@
 """Offline coverage and canonical normalization/search regressions."""
 import importlib.util
 import hashlib
+import gzip
 import io
 import tarfile
 import tempfile
@@ -223,6 +224,32 @@ class ArchiveTests(unittest.TestCase):
                 self.replay(data)
         with self.assertRaises(m.ArchiveRejected):
             self.replay(data[:-8])
+
+    def test_corrupt_later_header_and_hidden_trailing_archive(self):
+        data = archive_fixture([("55K2376.xml", xml_fixture("55K2376")),
+                                ("55K3012.xml", xml_fixture("55K3012", "001235"))])
+        raw = gzip.decompress(data)
+        # Each short XML fixture occupies one 512-byte data block.
+        corrupted = raw[:1024] + b"X" + raw[1025:]
+        hidden = raw + gzip.decompress(archive_fixture([("55K9999.xml", xml_fixture("55K9999"))]))
+        for candidate in (gzip.compress(corrupted), gzip.compress(hidden),
+                          gzip.compress(raw[:2048])):
+            with self.subTest(candidate=len(candidate)), self.assertRaises(m.ArchiveRejected):
+                self.replay(candidate)
+
+    def test_thousand_dossier_scale_and_bounded_search(self):
+        # Synthetic load test only; no fabricated publisher observations.
+        data = archive_fixture([(f"55K{i:04}.xml",
+                                 xml_fixture(f"55K{i:04}", f"{i:06}"))
+                                for i in range(1000, 0, -1)])
+        summary, rows = self.replay(data)
+        self.assertEqual(summary["accepted"], 1000)
+        self.assertEqual(summary["status"], "complete_archive_replay")
+        self.assertEqual(rows[0]["nativeReference"], "55K0001")
+        self.assertEqual(rows[-1]["nativeReference"], "55K1000")
+        self.assertEqual(m.replay_search(rows), {
+            "exactDossierChecks": 60, "exactDocumentChecks": 20,
+            "uncorroboratedMainDocuments": 0, "negativeChecks": 20})
 
     def test_reject_empty_and_non_archive(self):
         for data in (archive_fixture([]), b"not a gzip archive"):
