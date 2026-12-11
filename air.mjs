@@ -220,7 +220,7 @@ export async function airQuality(client,args,{assets}={}){
       lookup_status:stations.lookup_status,raw_count:stations.raw_count,rejected_rows:stations.rejected_rows,outside_radius_rows:stations.outside_radius_rows,
       duplicate_id_rows:stations.duplicate_id_rows,conflicting_ids:stations.conflicting_ids,error:stations.error}):null,
     standards,
-    note:"Modelled values (RIO, ATMO-Street) are interpolations of the measuring network; station values are measurements at that station. Hourly values are not comparable with annual standards. Numerical benchmark comparisons of model cells are not a legal compliance assessment. WHO 24-hour guidelines refer to a 99th percentile (3–4 exceedance days per year). Times are UTC.",
+    note:"Modelled values (RIO, ATMO-Street) are interpolations of the measuring network; station values are measurements at that station. A 4 km grid value and a station value at another location may differ substantially; this is not evidence of a unit conversion factor. Hourly values are not comparable with annual standards. Numerical benchmark comparisons of model cells are not a legal compliance assessment. WHO 24-hour guidelines refer to a 99th percentile (3–4 exceedance days per year). Times are UTC.",
     provenance:{source:"IRCEL-CELINE (Belgian Interregional Environment Agency)",licence:"CC BY 4.0",datasets:["RIO interpolated hourly, 24-hour and annual means","BelAQI forecast","ATMO-Street annual means (Flanders)","SOS measurements"],
       citation:"IRCEL-CELINE, air quality data (RIO, ATMO-Street, BelAQI forecast, measurements), CC BY 4.0, retrieved "+new Date().toISOString().slice(0,10)+".",services:"https://geo.irceline.be/"}});
 }

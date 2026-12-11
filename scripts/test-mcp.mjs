@@ -511,6 +511,10 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
 }
 
 const s5=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"air quality"}})).body.result.structuredContent;
+const fabricContext=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"air quality for Microsoft Fabric"}})).body.result.structuredContent;
+assert.equal(fabricContext.results[0].id,s5.results[0].id);
+assert.equal(fabricContext.normalized_query,"air quality");
+assert.equal(fabricContext.query_terms_not_ranked,undefined);
 assert.equal(s5.results[0].id,"national:3");
 assert.equal((await rpc("tools/call",{name:"search_datasets",arguments:{query:"???"}})).body.result.isError,true);
 

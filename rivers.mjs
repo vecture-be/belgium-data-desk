@@ -34,7 +34,7 @@ export const RIVER_HOSTS=Object.freeze(ENABLED.map(k=>new URL(KIWIS[k].base).hos
 const LIVE_TTL=600,FRESH_H=3,STAT_TTL=86400;
 // A slow publisher should degrade the optional context, not stall the complete MCP call
 // for three sequential 12-second waits. Station measurements get a longer budget.
-const CORE_TIMEOUT_MS=8000,OPTIONAL_TIMEOUT_MS=4000;
+const CORE_TIMEOUT_MS=8000,OPTIONAL_TIMEOUT_MS=4000,FORECAST_TIMEOUT_MS=8000;
 export const RIVER_LIMITS=Object.freeze({radiusKm:{default:10,max:30},stations:{default:3,max:6}});
 // Short-term deterministic forecasts (KT-det) the publishers run every few hours and draw on waterinfo.be:
 // VMM: about 330 gauges, water level in m TAW for 48 h after the run (the series also holds ~36 h of hindcast before the run), plus the
@@ -155,7 +155,7 @@ async function longTerm(client,key,stations){
 async function forecastLayer(client,key){
   const f=FORECAST[key];
   const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValueLayer",timeseriesgroup_id:f.group,metadata:"true",
-    md_returnfields:"ts_id,station_no,parametertype_name"}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:OPTIONAL_TIMEOUT_MS});
+    md_returnfields:"ts_id,station_no,parametertype_name"}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:FORECAST_TIMEOUT_MS});
   if(r.error||!Array.isArray(r.json))return{by:{},error:r.error||"no forecast list"};
   const by={};
   for(const row of r.json){
@@ -170,7 +170,7 @@ async function forecastLayer(client,key){
  *  hindcast before it); HIC answers nothing at all when a from/to window is given, so none is. */
 async function forecastValues(client,key,ids){
   if(!ids.length)return{values:{}};
-  const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValues",ts_id:ids.join(","),returnfields:"Timestamp,Value",metadata:"true",md_returnfields:"ts_id"}),{maxBytes:2<<20,ttl:LIVE_TTL,timeoutMs:OPTIONAL_TIMEOUT_MS});
+  const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValues",ts_id:ids.join(","),returnfields:"Timestamp,Value",metadata:"true",md_returnfields:"ts_id"}),{maxBytes:2<<20,ttl:LIVE_TTL,timeoutMs:FORECAST_TIMEOUT_MS});
   if(r.error||!Array.isArray(r.json))return{values:{},error:r.error||"no forecast values"};
   return{values:Object.fromEntries(r.json.map(t=>[String(t.ts_id),normalizeGaugeSeries(t.data)]))};
 }

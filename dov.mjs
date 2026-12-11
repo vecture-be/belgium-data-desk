@@ -191,6 +191,21 @@ export function geocodeMatchError(address,hit){
       return "The address resolver did not confirm postcode "+p.postcode+". No location-based answer was produced; verify the address or pass coordinates.";
     if(!matchesName(p.street,[hit.Thoroughfarename,formatted?.street]))return "The address resolver did not confirm street '"+p.street+"'. Verify the address or pass coordinates.";
     if(!matchesName(p.municipality,[hit.Municipality,formatted?.municipality],cityKey))return "The address resolver did not confirm locality '"+p.municipality+"'. Verify the address or pass coordinates.";
+  }else if(/^([^,]+),\s*(\d{4})\s+([^,]+)$/.test(address)){
+    const [,street,postcode,municipality]=address.match(/^([^,]+),\s*(\d{4})\s+([^,]+)$/);
+    // An approximate street is only accepted when the official result identifies
+    // the same street and municipality; never silently degrade a numbered address.
+    if(/\d\s*$/.test(street)||houseFold(hit.Housenumber)||!matchesName(street,[hit.Thoroughfarename])||
+       !matchesName(municipality,[hit.Municipality],cityKey))
+      return "The address resolver did not confirm the requested street and locality. Verify the address or pass coordinates.";
+    const returnedPostcode=String(hit.Zipcode||hit.Postcode||"");
+    if(returnedPostcode&&returnedPostcode!==postcode)
+      return "The address resolver did not confirm postcode "+postcode+". Verify the address or pass coordinates.";
+  }else if(/^(\d{4})\s+([^,]+)$/.test(address)){
+    const [,postcode,municipality]=address.match(/^(\d{4})\s+([^,]+)$/);
+    if(houseFold(hit.Housenumber)||hit.Thoroughfarename||!matchesName(municipality,[hit.Municipality,hit.FormattedAddress],cityKey)||
+       String(hit.Zipcode||hit.Postcode||"")!==postcode)
+      return "The address resolver did not confirm the requested postcode and locality. Verify the place or pass coordinates.";
   }else if(!/[0-9,]/.test(address)){
     const q=geoFold(address),names=[hit.Municipality,hit.Thoroughfarename,hit.FormattedAddress].map(geoFold);
     if(!names.includes(q)&&!matchesName(address,[hit.Municipality,hit.FormattedAddress],cityKey))return "The place '"+address+"' did not match the returned municipality or street ('"+(hit.FormattedAddress||"unknown")+"'). Supply a full address or coordinates.";
@@ -237,8 +252,12 @@ async function resolveLocation(client,args,{area="flanders"}={}){
     if(hit?.Location&&!matchError){
       loc={x:round(num(hit.Location.X_Lambert72)),y:round(num(hit.Location.Y_Lambert72)),latitude:round(num(hit.Location.Lat_WGS84),6),longitude:round(num(hit.Location.Lon_WGS84),6),
         input:"address",matched_address:hit.FormattedAddress||null,match_type:hit.LocationType||null,municipality:hit.Municipality||null,geocoded:true};
-      loc.precision=hit.Housenumber!=null?"building":hit.Thoroughfarename?"street":"municipality";
-      if(hit.Housenumber==null)loc.note="The address matched a street or municipality, not a building: the point is approximate.";
+      loc.precision=houseFold(hit.Housenumber)?"building":hit.Thoroughfarename?"street":"municipality";
+      if(loc.precision!=="building"){
+        loc.note="The address matched a street or municipality, not a building: the point is approximate.";
+        if(/,\s*\d{4}\s+/.test(address)&&!hit.Zipcode&&!hit.Postcode)
+          loc.note+=" The street and locality were confirmed; the geocoder did not independently return a postcode.";
+      }
     }else if(area==="belgium"&&splitAddress(address)){
       // Exact structured BeST address lookup may recover a valid address that fuzzy geocoding missed.
       loc=await bestGeocode(client,address);
