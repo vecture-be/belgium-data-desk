@@ -27,6 +27,10 @@ class PublisherBlocked(RuntimeError):
     """Stop entire replay after explicit publisher refusal or throttling."""
 
 
+class UnexpectedRepresentation(RuntimeError):
+    """Stop when an XML endpoint serves an HTML representation."""
+
+
 def bounded_read(url, origin):
     try:
         return SOURCE["read"](url, origin)
@@ -53,9 +57,20 @@ def canonical_probe(reference):
     def diagnostic_read(url, origin):
         try:
             result = bounded_read(url, origin)
-            attempts.append({"state": "response_received"})
+            body, evidence = result
+            content_type = (evidence.get("contentType") or "").split(";", 1)[0].strip().lower()
+            # HTML can be a refusal/interstitial or a publisher error page.
+            # Do not characterize it as a particular HTTP refusal or retry
+            # another endpoint. No response text or headers are logged.
+            prefix = body[:512].lstrip(b"\xef\xbb\xbf \r\n\t").lower()
+            if content_type == "text/html" or prefix.startswith((b"<!doctype html", b"<html")):
+                raise UnexpectedRepresentation("html_at_xml_endpoint")
+            attempts.append({"state": "response_received",
+                             "contentType": content_type if content_type in (
+                                 "application/xml", "text/xml", "application/octet-stream") else "other_or_missing",
+                             "bytes": len(body)})
             return result
-        except PublisherBlocked:
+        except (PublisherBlocked, UnexpectedRepresentation):
             raise
         except urllib.error.HTTPError as error:
             attempts.append({"state": "http_error", "status": error.code})
@@ -79,11 +94,11 @@ def run_corpus(references=REVIEWED_REFERENCES, probe=canonical_probe):
     """Return sanitized diagnostics and ephemeral normalized observations separately."""
     references = validate_references(references)
     entries, observed = {}, {}
-    blocked = False
+    stop_reason = None
     consecutive_unavailable = 0
     for ref in references:
-        if blocked:
-            entries[ref] = {"state": "not_attempted_after_refusal"}
+        if stop_reason:
+            entries[ref] = {"state": stop_reason}
             continue
         if consecutive_unavailable >= 3:
             entries[ref] = {"state": "not_attempted_after_unavailability"}
@@ -91,8 +106,12 @@ def run_corpus(references=REVIEWED_REFERENCES, probe=canonical_probe):
         try:
             report = probe(ref)
         except PublisherBlocked as error:
-            blocked = True
+            stop_reason = "not_attempted_after_refusal"
             entries[ref] = {"state": "publisher_refused", "httpStatus": str(error)}
+            continue
+        except UnexpectedRepresentation:
+            stop_reason = "not_attempted_after_unexpected_representation"
+            entries[ref] = {"state": "unexpected_representation", "representation": "html"}
             continue
         if report.get("status") != "observed":
             entries[ref] = {"state": "unavailable",
