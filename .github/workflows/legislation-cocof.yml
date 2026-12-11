@@ -1,0 +1,30 @@
+name: Legislative COCOF research evidence
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-cocof-documents.py'
+      - 'scripts/test-cocof-documents.py'
+      - '.github/workflows/legislation-cocof.yml'
+  workflow_dispatch:
+    inputs:
+      approved_research:
+        description: 'Source rights and bounded noncommercial research scope approved'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-cocof-documents.py
+  research-replay:
+    if: github.event_name == 'workflow_dispatch' && inputs.approved_research
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/audit-cocof-documents.py --research-live --scope three-page
