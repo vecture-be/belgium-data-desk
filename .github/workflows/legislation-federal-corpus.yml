@@ -1,0 +1,25 @@
+name: Federal legislative corpus integration
+on:
+  pull_request:
+    paths:
+      - 'scripts/*chamber*'
+      - 'scripts/*gazette*'
+      - 'lib/gazette-publication-evidence.mjs'
+      - '.github/workflows/legislation-federal-corpus.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: python3 scripts/test-chamber-corpus.py -v
+      - run: python3 scripts/test-chamber-subdocuments.py
+      - run: python3 scripts/test-gazette-eli.py -v
+      - run: node scripts/test-gazette-publication-evidence.mjs
+      - run: python3 scripts/audit-gazette-publication-evidence.py --self-test
