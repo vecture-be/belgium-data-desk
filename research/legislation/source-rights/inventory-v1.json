@@ -635,8 +635,7 @@
       "accessStatus": "unverified",
       "requirements": [
         "scope_and_fields",
-        "published_conditions_checked",
-        "lawful_transport"
+        "published_conditions_checked"
       ],
       "operationRequirements": {
         "ingestion": [
@@ -646,28 +645,23 @@
         ],
         "persistent_storage": [
           "scope_and_fields",
-          "published_conditions_checked",
-          "lawful_transport"
+          "published_conditions_checked"
         ],
         "indexing": [
           "scope_and_fields",
-          "published_conditions_checked",
-          "lawful_transport"
+          "published_conditions_checked"
         ],
         "transformation": [
           "scope_and_fields",
-          "published_conditions_checked",
-          "lawful_transport"
+          "published_conditions_checked"
         ],
         "commercial_redistribution": [
           "scope_and_fields",
-          "published_conditions_checked",
-          "lawful_transport"
+          "published_conditions_checked"
         ],
         "historical_retention": [
           "scope_and_fields",
-          "published_conditions_checked",
-          "lawful_transport"
+          "published_conditions_checked"
         ]
       }
     },
@@ -737,7 +731,6 @@
       "requirements": [
         "scope_and_fields",
         "published_conditions_checked",
-        "lawful_transport",
         "no_authenticity_claim"
       ],
       "operationRequirements": {
@@ -750,31 +743,26 @@
         "persistent_storage": [
           "scope_and_fields",
           "published_conditions_checked",
-          "lawful_transport",
           "no_authenticity_claim"
         ],
         "indexing": [
           "scope_and_fields",
           "published_conditions_checked",
-          "lawful_transport",
           "no_authenticity_claim"
         ],
         "transformation": [
           "scope_and_fields",
           "published_conditions_checked",
-          "lawful_transport",
           "no_authenticity_claim"
         ],
         "commercial_redistribution": [
           "scope_and_fields",
           "published_conditions_checked",
-          "lawful_transport",
           "no_authenticity_claim"
         ],
         "historical_retention": [
           "scope_and_fields",
           "published_conditions_checked",
-          "lawful_transport",
           "no_authenticity_claim"
         ]
       }
@@ -820,28 +808,16 @@
       ],
       "legalBasis": "unresolved",
       "accessStatus": "blocked",
-      "requirements": [
-        "lawful_transport"
-      ],
+      "requirements": [],
       "operationRequirements": {
         "ingestion": [
           "lawful_transport"
         ],
-        "persistent_storage": [
-          "lawful_transport"
-        ],
-        "indexing": [
-          "lawful_transport"
-        ],
-        "transformation": [
-          "lawful_transport"
-        ],
-        "commercial_redistribution": [
-          "lawful_transport"
-        ],
-        "historical_retention": [
-          "lawful_transport"
-        ]
+        "persistent_storage": [],
+        "indexing": [],
+        "transformation": [],
+        "commercial_redistribution": [],
+        "historical_retention": []
       }
     },
     {
@@ -929,28 +905,16 @@
       ],
       "legalBasis": "unresolved",
       "accessStatus": "unverified",
-      "requirements": [
-        "lawful_transport"
-      ],
+      "requirements": [],
       "operationRequirements": {
         "ingestion": [
           "lawful_transport"
         ],
-        "persistent_storage": [
-          "lawful_transport"
-        ],
-        "indexing": [
-          "lawful_transport"
-        ],
-        "transformation": [
-          "lawful_transport"
-        ],
-        "commercial_redistribution": [
-          "lawful_transport"
-        ],
-        "historical_retention": [
-          "lawful_transport"
-        ]
+        "persistent_storage": [],
+        "indexing": [],
+        "transformation": [],
+        "commercial_redistribution": [],
+        "historical_retention": []
       }
     },
     {
@@ -987,28 +951,16 @@
       ],
       "legalBasis": "unresolved",
       "accessStatus": "unverified",
-      "requirements": [
-        "lawful_transport"
-      ],
+      "requirements": [],
       "operationRequirements": {
         "ingestion": [
           "lawful_transport"
         ],
-        "persistent_storage": [
-          "lawful_transport"
-        ],
-        "indexing": [
-          "lawful_transport"
-        ],
-        "transformation": [
-          "lawful_transport"
-        ],
-        "commercial_redistribution": [
-          "lawful_transport"
-        ],
-        "historical_retention": [
-          "lawful_transport"
-        ]
+        "persistent_storage": [],
+        "indexing": [],
+        "transformation": [],
+        "commercial_redistribution": [],
+        "historical_retention": []
       }
     },
     {
@@ -1047,7 +999,6 @@
       "requirements": [
         "scope_and_fields",
         "item_exception_review",
-        "lawful_transport",
         "preserve_origin",
         "no_authenticity_claim"
       ],
@@ -1062,35 +1013,30 @@
         "persistent_storage": [
           "scope_and_fields",
           "item_exception_review",
-          "lawful_transport",
           "preserve_origin",
           "no_authenticity_claim"
         ],
         "indexing": [
           "scope_and_fields",
           "item_exception_review",
-          "lawful_transport",
           "preserve_origin",
           "no_authenticity_claim"
         ],
         "transformation": [
           "scope_and_fields",
           "item_exception_review",
-          "lawful_transport",
           "preserve_origin",
           "no_authenticity_claim"
         ],
         "commercial_redistribution": [
           "scope_and_fields",
           "item_exception_review",
-          "lawful_transport",
           "preserve_origin",
           "no_authenticity_claim"
         ],
         "historical_retention": [
           "scope_and_fields",
           "item_exception_review",
-          "lawful_transport",
           "preserve_origin",
           "no_authenticity_claim"
         ]
@@ -1185,10 +1131,8 @@
       "requirements": [
         "scope_and_fields",
         "direct_policy_recheck",
-        "lawful_transport",
         "publisher_credit",
-        "licence_notice",
-        "changes_indicated"
+        "licence_notice"
       ],
       "operationRequirements": {
         "ingestion": [
@@ -1196,29 +1140,23 @@
           "direct_policy_recheck",
           "lawful_transport",
           "publisher_credit",
-          "licence_notice",
-          "changes_indicated"
+          "licence_notice"
         ],
         "persistent_storage": [
           "scope_and_fields",
           "direct_policy_recheck",
-          "lawful_transport",
           "publisher_credit",
-          "licence_notice",
-          "changes_indicated"
+          "licence_notice"
         ],
         "indexing": [
           "scope_and_fields",
           "direct_policy_recheck",
-          "lawful_transport",
           "publisher_credit",
-          "licence_notice",
-          "changes_indicated"
+          "licence_notice"
         ],
         "transformation": [
           "scope_and_fields",
           "direct_policy_recheck",
-          "lawful_transport",
           "publisher_credit",
           "licence_notice",
           "changes_indicated"
@@ -1226,7 +1164,6 @@
         "commercial_redistribution": [
           "scope_and_fields",
           "direct_policy_recheck",
-          "lawful_transport",
           "publisher_credit",
           "licence_notice",
           "changes_indicated"
@@ -1234,10 +1171,8 @@
         "historical_retention": [
           "scope_and_fields",
           "direct_policy_recheck",
-          "lawful_transport",
           "publisher_credit",
-          "licence_notice",
-          "changes_indicated"
+          "licence_notice"
         ]
       }
     },
@@ -1287,7 +1222,6 @@
       "requirements": [
         "article475_scope",
         "scope_and_fields",
-        "lawful_transport",
         "preserve_origin",
         "no_authenticity_claim"
       ],
@@ -1302,35 +1236,30 @@
         "persistent_storage": [
           "article475_scope",
           "scope_and_fields",
-          "lawful_transport",
           "preserve_origin",
           "no_authenticity_claim"
         ],
         "indexing": [
           "article475_scope",
           "scope_and_fields",
-          "lawful_transport",
           "preserve_origin",
           "no_authenticity_claim"
         ],
         "transformation": [
           "article475_scope",
           "scope_and_fields",
-          "lawful_transport",
           "preserve_origin",
           "no_authenticity_claim"
         ],
         "commercial_redistribution": [
           "article475_scope",
           "scope_and_fields",
-          "lawful_transport",
           "preserve_origin",
           "no_authenticity_claim"
         ],
         "historical_retention": [
           "article475_scope",
           "scope_and_fields",
-          "lawful_transport",
           "preserve_origin",
           "no_authenticity_claim"
         ]
@@ -1366,7 +1295,6 @@
       "requirements": [
         "scope_and_fields",
         "direct_policy_recheck",
-        "lawful_transport",
         "publisher_credit",
         "preserve_origin"
       ],
@@ -1381,35 +1309,30 @@
         "persistent_storage": [
           "scope_and_fields",
           "direct_policy_recheck",
-          "lawful_transport",
           "publisher_credit",
           "preserve_origin"
         ],
         "indexing": [
           "scope_and_fields",
           "direct_policy_recheck",
-          "lawful_transport",
           "publisher_credit",
           "preserve_origin"
         ],
         "transformation": [
           "scope_and_fields",
           "direct_policy_recheck",
-          "lawful_transport",
           "publisher_credit",
           "preserve_origin"
         ],
         "commercial_redistribution": [
           "scope_and_fields",
           "direct_policy_recheck",
-          "lawful_transport",
           "publisher_credit",
           "preserve_origin"
         ],
         "historical_retention": [
           "scope_and_fields",
           "direct_policy_recheck",
-          "lawful_transport",
           "publisher_credit",
           "preserve_origin"
         ]
