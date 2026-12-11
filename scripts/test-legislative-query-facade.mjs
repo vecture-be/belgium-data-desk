@@ -82,13 +82,42 @@ const output=dossier();output.result.metadata.labels.nl="Mutation";
 assert.notEqual(dossier().result.metadata.labels.nl,"Mutation");
 assert.notEqual(dossier().result.metadata.labels.nl,"Mutated");
 assert.equal(facade.describe().snapshotId,id);
-console.log("Internal query facade: search/dossier/graph/version/compare, scope, coverage, pin and mutation controls passed");
+// A caller must not accidentally compare results across local snapshots.
+for(const call of [
+  ()=>facade.getDossier({id:sample.id,expectedSnapshotId:"wrong"}),
+  ()=>facade.relationships({node,expectedSnapshotId:"wrong"}),
+  ()=>facade.traverse({node,expectedSnapshotId:"wrong"}),
+  ()=>facade.getLegalVersion({articleId,asOf:"2024-06-26",language:"nl",expectedSnapshotId:"wrong"}),
+  ()=>facade.compareLegalVersions({articleId,before:"2024-06-26",after:"2024-06-27",language:"nl",expectedSnapshotId:"wrong"})
+])assert.throws(call,/snapshot mismatch/);
+const hugeText="x".repeat(2*1024*1024);
+const huge=buildLegislativeQueryFacade({codex:[{...codex,details:[{...codex.details[0],
+  payload:{...codex.details[0].payload,Tekst:hugeText},textSha256:hash(hugeText)}]}]});
+const over=huge.getLegalVersion({articleId,asOf:"2024-06-26",language:"nl"}).result;
+assert.equal(over.status,"response_budget_exceeded");
+assert.equal(over.complete,false);
+assert.equal(over.version,undefined);
+assert.ok(over.bytes>over.maxBytes);
+assert.equal(buildLegislativeQueryFacade({chamber:[]}).getDossier({id:sample.id}).result.status,"not_found_in_supplied_dossiers");
+assert.equal(buildLegislativeQueryFacade({codex:[]}).getLegalVersion({articleId,asOf:"2024-06-26",language:"nl"}).result.status,"not_found_in_supplied_articles");
+console.log("Internal query facade: search/dossier/graph/version/compare, scope, coverage, pin, mutation and response budget controls passed");
 
 if(process.argv.includes("--live-chamber")){
   const chunks=[];let size=0;
   for await(const chunk of process.stdin){size+=chunk.length;if(size>2*1024*1024)throw Error("Chamber report exceeds budget");chunks.push(chunk);}
   const report=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks,size)));
-  assert.equal(report.status,"observed");
+  if(report.status!=="observed"){
+    // Classify only; do not dump arbitrary source errors or retry denied access.
+    const classes=(report.attempts??[]).map(a=>{
+      const error=String(a.error??"");
+      return /403|401|forbidden|unauthorized/i.test(error)?"access_denied":
+        /429|too many requests/i.test(error)?"rate_limited":
+        /timed out|timeout/i.test(error)?"timeout":
+        /502|503|504/i.test(error)?"publisher_unavailable":"source_unavailable";
+    });
+    console.log(JSON.stringify({status:"live_chamber_unavailable",classes}));
+    throw Error("Live Chamber evidence unavailable; no replay claimed");
+  }
   assert.match(report.sha256,/^[a-f0-9]{64}$/);
   const api=buildLegislativeQueryFacade({chamber:[report.dossier],editorial:[editorial]});
   const pin=api.describe().snapshotId;
