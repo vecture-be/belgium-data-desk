@@ -1,0 +1,26 @@
+name: PFWB source-to-graph binding
+on:
+  pull_request:
+    paths:
+      - 'scripts/check-pfwb-relationship-binding.mjs'
+      - 'scripts/test-pfwb-relationship-binding.mjs'
+      - '.github/workflows/legislation-pfwb-graph-binding.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  binding:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Offline graph binding regression
+        run: node scripts/test-pfwb-relationship-binding.mjs
+      - name: Actual publisher-to-graph replay
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 scripts/audit-pfwb-committees.py | node scripts/check-pfwb-relationship-binding.mjs
