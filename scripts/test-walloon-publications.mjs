@@ -202,6 +202,8 @@ assert.equal(graphReport.graph.relationships,2);
 assert.equal(graphReport.graph.statusCounts.corroborated,2);
 assert.deepEqual(graphReport.scopeStats.map(s=>s.corroboratedObservations),[2,1]);
 assert.equal(graphReport.reviewState,"audit_observation_only");
+assert.deepEqual(graphReport.inboundReplay.map(r=>r.controls),[2,1]);
+assert.ok(graphReport.inboundReplay.every(r=>r.historicalControl==="not_corroborated_in_current_observation"));
 assert.equal(auditExport(bytes,{...graphOptions,eventCollections:graphSources.slice(0,1)}).relationshipGraphAudit.status,"incomplete");
 assert.equal(auditExport(bytes,{...graphOptions,eventCollections:[{...graphSources[0],countAfter:2},graphSources[1]]}).relationshipGraphAudit.status,"incomplete");
 assert.throws(()=>auditExport(bytes,{...graphOptions,eventCollections:[{...graphSources[0],sourceUrl:"https://example.invalid"},graphSources[1]]}),/source provenance/);

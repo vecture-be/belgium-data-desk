@@ -129,12 +129,40 @@ function graphObservation({recordedAt},eventCollections,detailSha256){
           corroboratedObservations,invalidEventRows:observed.invalidEventRows,skippedOversized};
       });
       const measured=scopeStats.every(s=>s.status==="replayed")&&scopeStats.some(s=>s.corroboratedObservations>0);
-      if(binding){
-        const publication=facade.getPublicationRelationships({id:"be:walloon-parliament:publication:53583",direction:"in",limit:100});
-        if(publication.status!=="observed"||!publication.graph.relationships.some(e=>e.from.nativeId==="32036"))throw Error("Walloon publication-to-event facade replay failed");
+      // The publisher's current edition can legitimately change. Independently
+      // derive exact inbound controls from current corroborated reconciliation,
+      // not from the graph being tested. Keep the historical control visible,
+      // but never require an old association to be present in a new observation.
+      const inboundReplay=[];
+      for(const scope of required){
+        const expected=new Map();
+        for(const {report,evidence} of reports.filter(e=>e.evidence.scope===scope)){
+          for(const link of [...report.corroboratedLinks,...report.embeddedCorroboratedLinks]){
+            const links=expected.get(link.publicationId)??new Set();
+            links.add(report.eventId);expected.set(link.publicationId,links);
+          }
+        }
+        const historicalId="be:walloon-parliament:publication:53583";
+        const historicalEvent="32036";
+        const historicalCorroborated=expected.get(historicalId)?.has(historicalEvent)??false;
+        const controls=[...expected].filter(([,events])=>events.size===1).sort(([a],[b])=>a.localeCompare(b)).slice(0,2);
+        if(historicalCorroborated&&!controls.some(([id])=>id===historicalId))
+          controls.push([historicalId,expected.get(historicalId)]);
+        for(const [id,events] of controls){
+          const publication=facade.getPublicationRelationships({id,direction:"in",scope,observationId,limit:100});
+          if(publication.status!=="observed"||publication.graph.total!==events.size||
+            publication.graph.truncated||publication.graph.relationships.length!==events.size||
+            publication.graph.relationships.some(e=>!events.has(e.from.nativeId))||
+            new Set(publication.graph.relationships.map(e=>e.from.nativeId)).size!==events.size)
+            throw Error("Walloon publication-to-event scoped facade replay failed: "+scope);
+        }
+        if(expected.size&&!controls.length)throw Error("No bounded current inbound replay control: "+scope);
+        inboundReplay.push({scope,controls:controls.length,
+          historicalControl:historicalCorroborated?"corroborated_and_replayed":"not_corroborated_in_current_observation",
+          historicalPublicationId:historicalId,historicalEventId:historicalEvent});
       }
       return {facade,buildMs,report:{status:measured?"measured":"incomplete",observationId,recordedAt,scopeStats,graph:summary,facadeBuildMs:buildMs,
-        chamberMainDocumentClaims:binding?.claims.length??null,pfwbEventCount:pfwbBinding?.pfwb.length??null,pfwbCorroborated:pfwbBinding?.expectedPositive??null,pfwbUnresolved:pfwbBinding?.expectedUnresolved??null,flemishReplay,reviewState:"audit_observation_only",coverage:"not_established"}};
+        inboundReplay,chamberMainDocumentClaims:binding?.claims.length??null,pfwbEventCount:pfwbBinding?.pfwb.length??null,pfwbCorroborated:pfwbBinding?.expectedPositive??null,pfwbUnresolved:pfwbBinding?.expectedUnresolved??null,flemishReplay,reviewState:"audit_observation_only",coverage:"not_established"}};
     }
   };
 }
