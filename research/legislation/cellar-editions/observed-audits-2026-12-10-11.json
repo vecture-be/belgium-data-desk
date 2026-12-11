@@ -1,0 +1,650 @@
+{
+  "format": "cellar-observed-normalized-metadata-v1",
+  "source": "https://publications.europa.eu/webapi/rdf/sparql",
+  "rights": {
+    "policy": "https://op.europa.eu/en/web/cellar/legal-notice",
+    "license": "CC0-1.0",
+    "scope": "CELLAR structured metadata only; excludes manifestations and third-party material",
+    "reviewed_on": "2026-12-11",
+    "public_activation": false
+  },
+  "provenance": "Exact normalized JSON records already emitted by successful public GitHub Actions source audits. Raw response bytes were not retained; recorded raw hashes cannot be independently replayed.",
+  "editions": [
+    {
+      "revision": "2783dd90f529ccb85bc7a3b00141f7f82e32423b",
+      "run": 48654174241,
+      "job": 149537346755,
+      "normalizer_blob": "6cb6845dcdf4b1769ab2ca1a2b41799f3a152a71",
+      "records": [
+        {
+          "celex": "32019L1024",
+          "coverage": "exact_celex_bounded_observation",
+          "document_date": "2019-06-20",
+          "eli_aliases": [],
+          "eli_identifiers": [
+            "http://data.europa.eu/eli/dir/2019/1024/oj"
+          ],
+          "eurlex_url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32019L1024",
+          "evidence": {
+            "act_publication_date": [],
+            "class": [
+              "http://publications.europa.eu/ontology/cdm#legislation_secondary",
+              "http://publications.europa.eu/ontology/cdm#resource_legal",
+              "http://publications.europa.eu/ontology/cdm#work"
+            ],
+            "document_date": [
+              "2019-06-20"
+            ],
+            "eli": [
+              "http://data.europa.eu/eli/dir/2019/1024/oj"
+            ],
+            "identity": [
+              "http://publications.europa.eu/resource/cellar/a6ef4c41-97eb-11e9-9369-01aa75ed71a1"
+            ],
+            "journal": [
+              "http://publications.europa.eu/resource/cellar/5ce6d476-979a-11e9-9369-01aa75ed71a1"
+            ],
+            "journal_alias": [
+              "http://publications.europa.eu/resource/oj/JOL_2019_172_R"
+            ],
+            "journal_date": [
+              "2019-06-26"
+            ],
+            "language": [
+              "http://publications.europa.eu/resource/authority/language/BUL",
+              "http://publications.europa.eu/resource/authority/language/CES",
+              "http://publications.europa.eu/resource/authority/language/DAN",
+              "http://publications.europa.eu/resource/authority/language/DEU",
+              "http://publications.europa.eu/resource/authority/language/ELL",
+              "http://publications.europa.eu/resource/authority/language/ENG",
+              "http://publications.europa.eu/resource/authority/language/EST",
+              "http://publications.europa.eu/resource/authority/language/FIN",
+              "http://publications.europa.eu/resource/authority/language/FRA",
+              "http://publications.europa.eu/resource/authority/language/GLE",
+              "http://publications.europa.eu/resource/authority/language/HRV",
+              "http://publications.europa.eu/resource/authority/language/HUN",
+              "http://publications.europa.eu/resource/authority/language/ITA",
+              "http://publications.europa.eu/resource/authority/language/LAV",
+              "http://publications.europa.eu/resource/authority/language/LIT",
+              "http://publications.europa.eu/resource/authority/language/MLT",
+              "http://publications.europa.eu/resource/authority/language/NLD",
+              "http://publications.europa.eu/resource/authority/language/POL",
+              "http://publications.europa.eu/resource/authority/language/POR",
+              "http://publications.europa.eu/resource/authority/language/RON",
+              "http://publications.europa.eu/resource/authority/language/SLK",
+              "http://publications.europa.eu/resource/authority/language/SLV",
+              "http://publications.europa.eu/resource/authority/language/SPA",
+              "http://publications.europa.eu/resource/authority/language/SWE"
+            ],
+            "linked_act_publication_date": [],
+            "type": [
+              "L"
+            ],
+            "work_alias": [
+              "http://publications.europa.eu/resource/celex/32019L1024",
+              "http://publications.europa.eu/resource/oj/JOL_2019_172_R_0003"
+            ]
+          },
+          "issues": [],
+          "jurisdiction": "EU",
+          "languages": [
+            "BUL",
+            "CES",
+            "DAN",
+            "DEU",
+            "ELL",
+            "ENG",
+            "EST",
+            "FIN",
+            "FRA",
+            "GLE",
+            "HRV",
+            "HUN",
+            "ITA",
+            "LAV",
+            "LIT",
+            "MLT",
+            "NLD",
+            "POL",
+            "POR",
+            "RON",
+            "SLK",
+            "SLV",
+            "SPA",
+            "SWE"
+          ],
+          "legal_force": "not_assessed",
+          "observed_at": "2026-12-10T21:41:43.473586+00:00",
+          "publication_date": "2019-06-26",
+          "publication_date_evidence": "publisher_metadata_only",
+          "publication_model": "issue_level",
+          "raw_sha256": "d20e0aee42bb690cc5acc1563dd96fd25995aba7d47ad52dfbcac690eae4a34b",
+          "row_count": 36,
+          "source": "https://publications.europa.eu/webapi/rdf/sparql",
+          "source_type": "L",
+          "work": "http://publications.europa.eu/resource/cellar/a6ef4c41-97eb-11e9-9369-01aa75ed71a1"
+        },
+        {
+          "celex": "32024R1689",
+          "coverage": "exact_celex_bounded_observation",
+          "document_date": "2024-06-13",
+          "eli_aliases": [],
+          "eli_identifiers": [
+            "http://data.europa.eu/eli/reg/2024/1689/oj"
+          ],
+          "eurlex_url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32024R1689",
+          "evidence": {
+            "act_publication_date": [
+              "2024-07-12"
+            ],
+            "class": [
+              "http://publications.europa.eu/ontology/cdm#legislation_secondary",
+              "http://publications.europa.eu/ontology/cdm#official-journal-act",
+              "http://publications.europa.eu/ontology/cdm#regulation",
+              "http://publications.europa.eu/ontology/cdm#resource_legal",
+              "http://publications.europa.eu/ontology/cdm#work"
+            ],
+            "document_date": [
+              "2024-06-13"
+            ],
+            "eli": [
+              "http://data.europa.eu/eli/reg/2024/1689/oj"
+            ],
+            "identity": [
+              "http://publications.europa.eu/resource/cellar/dc8116a1-3fe6-11ef-865a-01aa75ed71a1"
+            ],
+            "journal": [],
+            "journal_alias": [],
+            "journal_date": [],
+            "language": [
+              "http://publications.europa.eu/resource/authority/language/BUL",
+              "http://publications.europa.eu/resource/authority/language/CES",
+              "http://publications.europa.eu/resource/authority/language/DAN",
+              "http://publications.europa.eu/resource/authority/language/DEU",
+              "http://publications.europa.eu/resource/authority/language/ELL",
+              "http://publications.europa.eu/resource/authority/language/ENG",
+              "http://publications.europa.eu/resource/authority/language/EST",
+              "http://publications.europa.eu/resource/authority/language/FIN",
+              "http://publications.europa.eu/resource/authority/language/FRA",
+              "http://publications.europa.eu/resource/authority/language/GLE",
+              "http://publications.europa.eu/resource/authority/language/HRV",
+              "http://publications.europa.eu/resource/authority/language/HUN",
+              "http://publications.europa.eu/resource/authority/language/ITA",
+              "http://publications.europa.eu/resource/authority/language/LAV",
+              "http://publications.europa.eu/resource/authority/language/LIT",
+              "http://publications.europa.eu/resource/authority/language/MLT",
+              "http://publications.europa.eu/resource/authority/language/NLD",
+              "http://publications.europa.eu/resource/authority/language/POL",
+              "http://publications.europa.eu/resource/authority/language/POR",
+              "http://publications.europa.eu/resource/authority/language/RON",
+              "http://publications.europa.eu/resource/authority/language/SLK",
+              "http://publications.europa.eu/resource/authority/language/SLV",
+              "http://publications.europa.eu/resource/authority/language/SPA",
+              "http://publications.europa.eu/resource/authority/language/SWE"
+            ],
+            "linked_act_publication_date": [],
+            "type": [
+              "R"
+            ],
+            "work_alias": [
+              "http://publications.europa.eu/resource/celex/32024R1689",
+              "http://publications.europa.eu/resource/oj/L_202401689"
+            ]
+          },
+          "issues": [],
+          "jurisdiction": "EU",
+          "languages": [
+            "BUL",
+            "CES",
+            "DAN",
+            "DEU",
+            "ELL",
+            "ENG",
+            "EST",
+            "FIN",
+            "FRA",
+            "GLE",
+            "HRV",
+            "HUN",
+            "ITA",
+            "LAV",
+            "LIT",
+            "MLT",
+            "NLD",
+            "POL",
+            "POR",
+            "RON",
+            "SLK",
+            "SLV",
+            "SPA",
+            "SWE"
+          ],
+          "legal_force": "not_assessed",
+          "observed_at": "2026-12-10T21:41:43.828268+00:00",
+          "publication_date": "2024-07-12",
+          "publication_date_evidence": "publisher_metadata_only",
+          "publication_model": "act_level",
+          "raw_sha256": "a830cc644d2fa21247faf69d5968b2ab59a5b78577d8852b726292ac61752d1b",
+          "row_count": 36,
+          "source": "https://publications.europa.eu/webapi/rdf/sparql",
+          "source_type": "R",
+          "work": "http://publications.europa.eu/resource/cellar/dc8116a1-3fe6-11ef-865a-01aa75ed71a1"
+        },
+        {
+          "celex": "52018PC0234",
+          "coverage": "exact_celex_bounded_observation",
+          "document_date": "2018-04-25",
+          "eli_aliases": [],
+          "eli_identifiers": [],
+          "eurlex_url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:52018PC0234",
+          "evidence": {
+            "act_publication_date": [],
+            "class": [
+              "http://publications.europa.eu/ontology/cdm#act_preparatory",
+              "http://publications.europa.eu/ontology/cdm#work"
+            ],
+            "document_date": [
+              "2018-04-25"
+            ],
+            "eli": [],
+            "identity": [
+              "http://publications.europa.eu/resource/cellar/4e790e4c-4969-11e8-be1d-01aa75ed71a1"
+            ],
+            "journal": [],
+            "journal_alias": [],
+            "journal_date": [],
+            "language": [
+              "http://publications.europa.eu/resource/authority/language/BUL",
+              "http://publications.europa.eu/resource/authority/language/CES",
+              "http://publications.europa.eu/resource/authority/language/DAN",
+              "http://publications.europa.eu/resource/authority/language/DEU",
+              "http://publications.europa.eu/resource/authority/language/ELL",
+              "http://publications.europa.eu/resource/authority/language/ENG",
+              "http://publications.europa.eu/resource/authority/language/EST",
+              "http://publications.europa.eu/resource/authority/language/FIN",
+              "http://publications.europa.eu/resource/authority/language/FRA",
+              "http://publications.europa.eu/resource/authority/language/GLE",
+              "http://publications.europa.eu/resource/authority/language/HRV",
+              "http://publications.europa.eu/resource/authority/language/HUN",
+              "http://publications.europa.eu/resource/authority/language/ITA",
+              "http://publications.europa.eu/resource/authority/language/LAV",
+              "http://publications.europa.eu/resource/authority/language/LIT",
+              "http://publications.europa.eu/resource/authority/language/MLT",
+              "http://publications.europa.eu/resource/authority/language/NLD",
+              "http://publications.europa.eu/resource/authority/language/POL",
+              "http://publications.europa.eu/resource/authority/language/POR",
+              "http://publications.europa.eu/resource/authority/language/RON",
+              "http://publications.europa.eu/resource/authority/language/SLK",
+              "http://publications.europa.eu/resource/authority/language/SLV",
+              "http://publications.europa.eu/resource/authority/language/SPA",
+              "http://publications.europa.eu/resource/authority/language/SWE"
+            ],
+            "linked_act_publication_date": [],
+            "type": [
+              "PC"
+            ],
+            "work_alias": [
+              "http://publications.europa.eu/resource/celex/52018PC0234"
+            ]
+          },
+          "issues": [],
+          "jurisdiction": "EU",
+          "languages": [
+            "BUL",
+            "CES",
+            "DAN",
+            "DEU",
+            "ELL",
+            "ENG",
+            "EST",
+            "FIN",
+            "FRA",
+            "GLE",
+            "HRV",
+            "HUN",
+            "ITA",
+            "LAV",
+            "LIT",
+            "MLT",
+            "NLD",
+            "POL",
+            "POR",
+            "RON",
+            "SLK",
+            "SLV",
+            "SPA",
+            "SWE"
+          ],
+          "legal_force": "not_assessed",
+          "observed_at": "2026-12-10T21:41:44.191263+00:00",
+          "publication_date": null,
+          "publication_date_evidence": "not_observed",
+          "publication_model": "not_observed",
+          "raw_sha256": "4625cef4ce700f8727f9af3bdb2dd72db7f4dd5f708301cc1cdc3abd69181ca8",
+          "row_count": 30,
+          "source": "https://publications.europa.eu/webapi/rdf/sparql",
+          "source_type": "PC",
+          "work": "http://publications.europa.eu/resource/cellar/4e790e4c-4969-11e8-be1d-01aa75ed71a1"
+        }
+      ]
+    },
+    {
+      "revision": "7ca3f0bdad420852c38e979b7c244fe03035ac22",
+      "run": 48737439896,
+      "job": 149821209802,
+      "normalizer_blob": "6cb6845dcdf4b1769ab2ca1a2b41799f3a152a71",
+      "records": [
+        {
+          "celex": "32019L1024",
+          "coverage": "exact_celex_bounded_observation",
+          "document_date": "2019-06-20",
+          "eli_aliases": [],
+          "eli_identifiers": [
+            "http://data.europa.eu/eli/dir/2019/1024/oj"
+          ],
+          "eurlex_url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32019L1024",
+          "evidence": {
+            "act_publication_date": [],
+            "class": [
+              "http://publications.europa.eu/ontology/cdm#legislation_secondary",
+              "http://publications.europa.eu/ontology/cdm#resource_legal",
+              "http://publications.europa.eu/ontology/cdm#work"
+            ],
+            "document_date": [
+              "2019-06-20"
+            ],
+            "eli": [
+              "http://data.europa.eu/eli/dir/2019/1024/oj"
+            ],
+            "identity": [
+              "http://publications.europa.eu/resource/cellar/a6ef4c41-97eb-11e9-9369-01aa75ed71a1"
+            ],
+            "journal": [
+              "http://publications.europa.eu/resource/cellar/5ce6d476-979a-11e9-9369-01aa75ed71a1"
+            ],
+            "journal_alias": [
+              "http://publications.europa.eu/resource/oj/JOL_2019_172_R"
+            ],
+            "journal_date": [
+              "2019-06-26"
+            ],
+            "language": [
+              "http://publications.europa.eu/resource/authority/language/BUL",
+              "http://publications.europa.eu/resource/authority/language/CES",
+              "http://publications.europa.eu/resource/authority/language/DAN",
+              "http://publications.europa.eu/resource/authority/language/DEU",
+              "http://publications.europa.eu/resource/authority/language/ELL",
+              "http://publications.europa.eu/resource/authority/language/ENG",
+              "http://publications.europa.eu/resource/authority/language/EST",
+              "http://publications.europa.eu/resource/authority/language/FIN",
+              "http://publications.europa.eu/resource/authority/language/FRA",
+              "http://publications.europa.eu/resource/authority/language/GLE",
+              "http://publications.europa.eu/resource/authority/language/HRV",
+              "http://publications.europa.eu/resource/authority/language/HUN",
+              "http://publications.europa.eu/resource/authority/language/ITA",
+              "http://publications.europa.eu/resource/authority/language/LAV",
+              "http://publications.europa.eu/resource/authority/language/LIT",
+              "http://publications.europa.eu/resource/authority/language/MLT",
+              "http://publications.europa.eu/resource/authority/language/NLD",
+              "http://publications.europa.eu/resource/authority/language/POL",
+              "http://publications.europa.eu/resource/authority/language/POR",
+              "http://publications.europa.eu/resource/authority/language/RON",
+              "http://publications.europa.eu/resource/authority/language/SLK",
+              "http://publications.europa.eu/resource/authority/language/SLV",
+              "http://publications.europa.eu/resource/authority/language/SPA",
+              "http://publications.europa.eu/resource/authority/language/SWE"
+            ],
+            "linked_act_publication_date": [],
+            "type": [
+              "L"
+            ],
+            "work_alias": [
+              "http://publications.europa.eu/resource/celex/32019L1024",
+              "http://publications.europa.eu/resource/oj/JOL_2019_172_R_0003"
+            ]
+          },
+          "issues": [],
+          "jurisdiction": "EU",
+          "languages": [
+            "BUL",
+            "CES",
+            "DAN",
+            "DEU",
+            "ELL",
+            "ENG",
+            "EST",
+            "FIN",
+            "FRA",
+            "GLE",
+            "HRV",
+            "HUN",
+            "ITA",
+            "LAV",
+            "LIT",
+            "MLT",
+            "NLD",
+            "POL",
+            "POR",
+            "RON",
+            "SLK",
+            "SLV",
+            "SPA",
+            "SWE"
+          ],
+          "legal_force": "not_assessed",
+          "observed_at": "2026-12-11T07:34:34.125533+00:00",
+          "publication_date": "2019-06-26",
+          "publication_date_evidence": "publisher_metadata_only",
+          "publication_model": "issue_level",
+          "raw_sha256": "d20e0aee42bb690cc5acc1563dd96fd25995aba7d47ad52dfbcac690eae4a34b",
+          "row_count": 36,
+          "source": "https://publications.europa.eu/webapi/rdf/sparql",
+          "source_type": "L",
+          "work": "http://publications.europa.eu/resource/cellar/a6ef4c41-97eb-11e9-9369-01aa75ed71a1"
+        },
+        {
+          "celex": "32024R1689",
+          "coverage": "exact_celex_bounded_observation",
+          "document_date": "2024-06-13",
+          "eli_aliases": [],
+          "eli_identifiers": [
+            "http://data.europa.eu/eli/reg/2024/1689/oj"
+          ],
+          "eurlex_url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32024R1689",
+          "evidence": {
+            "act_publication_date": [
+              "2024-07-12"
+            ],
+            "class": [
+              "http://publications.europa.eu/ontology/cdm#legislation_secondary",
+              "http://publications.europa.eu/ontology/cdm#official-journal-act",
+              "http://publications.europa.eu/ontology/cdm#regulation",
+              "http://publications.europa.eu/ontology/cdm#resource_legal",
+              "http://publications.europa.eu/ontology/cdm#work"
+            ],
+            "document_date": [
+              "2024-06-13"
+            ],
+            "eli": [
+              "http://data.europa.eu/eli/reg/2024/1689/oj"
+            ],
+            "identity": [
+              "http://publications.europa.eu/resource/cellar/dc8116a1-3fe6-11ef-865a-01aa75ed71a1"
+            ],
+            "journal": [],
+            "journal_alias": [],
+            "journal_date": [],
+            "language": [
+              "http://publications.europa.eu/resource/authority/language/BUL",
+              "http://publications.europa.eu/resource/authority/language/CES",
+              "http://publications.europa.eu/resource/authority/language/DAN",
+              "http://publications.europa.eu/resource/authority/language/DEU",
+              "http://publications.europa.eu/resource/authority/language/ELL",
+              "http://publications.europa.eu/resource/authority/language/ENG",
+              "http://publications.europa.eu/resource/authority/language/EST",
+              "http://publications.europa.eu/resource/authority/language/FIN",
+              "http://publications.europa.eu/resource/authority/language/FRA",
+              "http://publications.europa.eu/resource/authority/language/GLE",
+              "http://publications.europa.eu/resource/authority/language/HRV",
+              "http://publications.europa.eu/resource/authority/language/HUN",
+              "http://publications.europa.eu/resource/authority/language/ITA",
+              "http://publications.europa.eu/resource/authority/language/LAV",
+              "http://publications.europa.eu/resource/authority/language/LIT",
+              "http://publications.europa.eu/resource/authority/language/MLT",
+              "http://publications.europa.eu/resource/authority/language/NLD",
+              "http://publications.europa.eu/resource/authority/language/POL",
+              "http://publications.europa.eu/resource/authority/language/POR",
+              "http://publications.europa.eu/resource/authority/language/RON",
+              "http://publications.europa.eu/resource/authority/language/SLK",
+              "http://publications.europa.eu/resource/authority/language/SLV",
+              "http://publications.europa.eu/resource/authority/language/SPA",
+              "http://publications.europa.eu/resource/authority/language/SWE"
+            ],
+            "linked_act_publication_date": [],
+            "type": [
+              "R"
+            ],
+            "work_alias": [
+              "http://publications.europa.eu/resource/celex/32024R1689",
+              "http://publications.europa.eu/resource/oj/L_202401689"
+            ]
+          },
+          "issues": [],
+          "jurisdiction": "EU",
+          "languages": [
+            "BUL",
+            "CES",
+            "DAN",
+            "DEU",
+            "ELL",
+            "ENG",
+            "EST",
+            "FIN",
+            "FRA",
+            "GLE",
+            "HRV",
+            "HUN",
+            "ITA",
+            "LAV",
+            "LIT",
+            "MLT",
+            "NLD",
+            "POL",
+            "POR",
+            "RON",
+            "SLK",
+            "SLV",
+            "SPA",
+            "SWE"
+          ],
+          "legal_force": "not_assessed",
+          "observed_at": "2026-12-11T07:34:34.580955+00:00",
+          "publication_date": "2024-07-12",
+          "publication_date_evidence": "publisher_metadata_only",
+          "publication_model": "act_level",
+          "raw_sha256": "a830cc644d2fa21247faf69d5968b2ab59a5b78577d8852b726292ac61752d1b",
+          "row_count": 36,
+          "source": "https://publications.europa.eu/webapi/rdf/sparql",
+          "source_type": "R",
+          "work": "http://publications.europa.eu/resource/cellar/dc8116a1-3fe6-11ef-865a-01aa75ed71a1"
+        },
+        {
+          "celex": "52018PC0234",
+          "coverage": "exact_celex_bounded_observation",
+          "document_date": "2018-04-25",
+          "eli_aliases": [],
+          "eli_identifiers": [],
+          "eurlex_url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:52018PC0234",
+          "evidence": {
+            "act_publication_date": [],
+            "class": [
+              "http://publications.europa.eu/ontology/cdm#act_preparatory",
+              "http://publications.europa.eu/ontology/cdm#work"
+            ],
+            "document_date": [
+              "2018-04-25"
+            ],
+            "eli": [],
+            "identity": [
+              "http://publications.europa.eu/resource/cellar/4e790e4c-4969-11e8-be1d-01aa75ed71a1"
+            ],
+            "journal": [],
+            "journal_alias": [],
+            "journal_date": [],
+            "language": [
+              "http://publications.europa.eu/resource/authority/language/BUL",
+              "http://publications.europa.eu/resource/authority/language/CES",
+              "http://publications.europa.eu/resource/authority/language/DAN",
+              "http://publications.europa.eu/resource/authority/language/DEU",
+              "http://publications.europa.eu/resource/authority/language/ELL",
+              "http://publications.europa.eu/resource/authority/language/ENG",
+              "http://publications.europa.eu/resource/authority/language/EST",
+              "http://publications.europa.eu/resource/authority/language/FIN",
+              "http://publications.europa.eu/resource/authority/language/FRA",
+              "http://publications.europa.eu/resource/authority/language/GLE",
+              "http://publications.europa.eu/resource/authority/language/HRV",
+              "http://publications.europa.eu/resource/authority/language/HUN",
+              "http://publications.europa.eu/resource/authority/language/ITA",
+              "http://publications.europa.eu/resource/authority/language/LAV",
+              "http://publications.europa.eu/resource/authority/language/LIT",
+              "http://publications.europa.eu/resource/authority/language/MLT",
+              "http://publications.europa.eu/resource/authority/language/NLD",
+              "http://publications.europa.eu/resource/authority/language/POL",
+              "http://publications.europa.eu/resource/authority/language/POR",
+              "http://publications.europa.eu/resource/authority/language/RON",
+              "http://publications.europa.eu/resource/authority/language/SLK",
+              "http://publications.europa.eu/resource/authority/language/SLV",
+              "http://publications.europa.eu/resource/authority/language/SPA",
+              "http://publications.europa.eu/resource/authority/language/SWE"
+            ],
+            "linked_act_publication_date": [],
+            "type": [
+              "PC"
+            ],
+            "work_alias": [
+              "http://publications.europa.eu/resource/celex/52018PC0234"
+            ]
+          },
+          "issues": [],
+          "jurisdiction": "EU",
+          "languages": [
+            "BUL",
+            "CES",
+            "DAN",
+            "DEU",
+            "ELL",
+            "ENG",
+            "EST",
+            "FIN",
+            "FRA",
+            "GLE",
+            "HRV",
+            "HUN",
+            "ITA",
+            "LAV",
+            "LIT",
+            "MLT",
+            "NLD",
+            "POL",
+            "POR",
+            "RON",
+            "SLK",
+            "SLV",
+            "SPA",
+            "SWE"
+          ],
+          "legal_force": "not_assessed",
+          "observed_at": "2026-12-11T07:34:35.074520+00:00",
+          "publication_date": null,
+          "publication_date_evidence": "not_observed",
+          "publication_model": "not_observed",
+          "raw_sha256": "4625cef4ce700f8727f9af3bdb2dd72db7f4dd5f708301cc1cdc3abd69181ca8",
+          "row_count": 30,
+          "source": "https://publications.europa.eu/webapi/rdf/sparql",
+          "source_type": "PC",
+          "work": "http://publications.europa.eu/resource/cellar/4e790e4c-4969-11e8-be1d-01aa75ed71a1"
+        }
+      ]
+    }
+  ]
+}
