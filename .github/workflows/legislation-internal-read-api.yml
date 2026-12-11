@@ -1,0 +1,26 @@
+name: Legislative internal read API
+on:
+  pull_request:
+    paths:
+      - 'lib/legislative-read-api.mjs'
+      - 'scripts/test-legislative-read-api.mjs'
+      - '.github/workflows/legislation-internal-read-api.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  internal-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Native integrated regressions
+        run: node scripts/test-legislative-read-api.mjs
+      - name: Replay three actual Chamber dossier controls through the same API
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 -c 'import json,runpy; m=runpy.run_path("scripts/audit-legislative-sources.py"); print(json.dumps([m["probe_chamber"](r) for r in ("56K1580","56K0877","56K0146")]))' | node scripts/test-legislative-read-api.mjs --live-chamber
