@@ -274,7 +274,7 @@ export async function weather(client,args,{assets}={}){
   const rainTotal=rainDays.length?round(rainDays.reduce((n,r)=>n+num(r.precip_quantity),0),1):null;
   const rainy=rainDays.filter(r=>num(r.precip_quantity)>=1).length,rainComplete=rainDays.length===7;
   const week=awsNear&&days.length?clean({station:awsNear.name,station_code:awsNear.code,distance_km:round(awsNear.d,1),
-    period_from:firstDate,period_to:lastDate,days_reported:days.length,expected_days:7,precip_days:rainDays.length,precip_complete:rainComplete,
+    period_from:firstDate,period_to:lastDate,days_reported:days.length,expected_days:7,days_with_precipitation_data:rainDays.length,precip_complete:rainComplete,
     days:days.map(r=>clean({date:r.date,precip_mm:num(r.precip_quantity)>=0&&num(r.precip_quantity)!=null?round(r.precip_quantity,1):null,temp_max_c:round(r.temp_max,1),temp_min_c:round(r.temp_min,1),sunshine_h:r.sun_duration!=null?round(r.sun_duration/60,1):null,max_gust_kmh:r.wind_gusts_speed!=null?kmh(r.wind_gusts_speed):null})),
     total_precip_mm:rainComplete?rainTotal:null,days_with_rain:rainComplete?rainy:null,
     observed_precip_mm:rainComplete?null:rainTotal,observed_days_with_rain:rainComplete?null:rainy,
@@ -333,8 +333,8 @@ export async function weather(client,args,{assets}={}){
     facts.push((earlierCovered?"First rain of 0.5 mm or more expected in the ":"Rain of 0.5 mm or more indicated in the ")+(firstRain.t-Date.parse(firstRain.precip_since_utc))/HOUR_MS+"-hour period ending "+firstRain.time_local+" (Brussels time) ("+firstRain.precip_mm+" mm)"+(earlierCovered?".":"; earlier missing intervals are unknown."));
   }else if(covered)facts.push("No period with 0.5 mm of rain or more in the forecast (to "+fsteps.at(-1).time_local+").");
   if(week)facts.push("LAST 7 DAYS at KMI station "+week.station+" ("+week.distance_km+" km): "+(week.precip_complete?
-    week.total_precip_mm+" mm of rain on "+week.days_with_rain+" days with 1 mm or more":week.precip_days?
-    week.observed_precip_mm+" mm on "+week.precip_days+" of 7 days with precipitation data; full-week rainfall unavailable":"no precipitation observations; full-week rainfall unavailable")+
+    week.total_precip_mm+" mm of rain on "+week.days_with_rain+" days with 1 mm or more":week.days_with_precipitation_data?
+    week.observed_precip_mm+" mm on "+week.days_with_precipitation_data+" of 7 days with precipitation data; full-week rainfall unavailable":"no precipitation observations; full-week rainfall unavailable")+
     (week.warmest?"; warmest reported day "+week.warmest:"")+(week.coldest?", coldest reported night "+week.coldest:"")+".");
 
   const d=new Date().toISOString().slice(0,10);
