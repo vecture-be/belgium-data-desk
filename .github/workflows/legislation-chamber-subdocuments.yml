@@ -7,6 +7,11 @@ on:
       - 'scripts/audit-legislative-sources.py'
       - '.github/workflows/legislation-chamber-subdocuments.yml'
   workflow_dispatch:
+    inputs:
+      approved_research_replay:
+        description: 'Publisher access and research replay have been reviewed'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -20,6 +25,7 @@ jobs:
       - uses: actions/checkout@v6
       - run: python3 scripts/test-chamber-subdocuments.py
   source:
+    if: github.event_name == 'workflow_dispatch' && inputs.approved_research_replay == true
     needs: offline
     runs-on: ubuntu-latest
     timeout-minutes: 3
