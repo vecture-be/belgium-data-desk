@@ -91,6 +91,8 @@ export async function retainWalloonEdition(directory,bytes,capture){
       await readBundle(root,editionId); // idempotent only for intact existing bytes
     }
   }finally{await unlink(temp);}
+  const directoryHandle=await open(root,constants.O_RDONLY|constants.O_DIRECTORY);
+  try{await directoryHandle.sync();}finally{await directoryHandle.close();}
   return {editionId,rawSha256:audit.rawSha256,reviewStatus:"unreviewed_private_research"};
 }
 

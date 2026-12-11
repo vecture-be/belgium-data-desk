@@ -50,6 +50,7 @@ console.log("Legislative edition store: private atomic retention, audit replay, 
 import {reviewEvidenceSha256,reviewManifest,verifyManifest,compareEditionEvidence} from "../lib/legislative-edition-manifest.mjs";
 import {refreshReviewedWalloonEdition} from "./refresh-legislative-editions.mjs";
 import {openActiveLegislativeQueryFacade} from "../lib/legislative-query-facade.mjs";
+import {executeLegislativeRequest,validateLegislativeRequest} from "./legislative-runtime.mjs";
 const activationRoot=await mkdtemp(join(tmpdir(),"bdd-private-activation-"));
 try{
   const a=await retainWalloonEdition(activationRoot,bytes,capture);
@@ -74,6 +75,21 @@ try{
   assert.equal(first.pointer.generation,1);
   assert.equal((await readActiveWalloonEdition(activationRoot)).token,first.token);
   const pinned=await openActiveLegislativeQueryFacade(activationRoot);
+  const metrics=[];
+  const run=request=>executeLegislativeRequest({directory:activationRoot,normalizerRevision:revision,request,onMetric:m=>metrics.push(m)});
+  const firstView=await run({operation:"getPublication",params:{id:"be:walloon-parliament:publication:53663"}});
+  assert.equal(firstView.status,"ok");
+  assert.equal(firstView.result.status,"observed");
+  assert.equal(firstView.result.activation.generation,1);
+  assert.equal(firstView.result.activation.review,undefined);
+  assert.equal(firstView.result.activation.attribution,"Parlement de Wallonie");
+  assert.equal(metrics[0].status,"ok");
+  assert.ok(metrics[0].responseBytes>0);
+  assert.throws(()=>validateLegislativeRequest({operation:"search",params:{query:"budget",queryLanguage:"fr",limitPerSource:21}}));
+  assert.throws(()=>validateLegislativeRequest({operation:"refresh",params:{}}));
+  assert.throws(()=>validateLegislativeRequest({operation:"describe",params:{directory:"/tmp"}}));
+  const wrongRevision=await executeLegislativeRequest({directory:activationRoot,normalizerRevision:"1".repeat(40),request:{operation:"describe"}});
+  assert.equal(wrongRevision.status,"edition_or_query_failed");
   const pubId="be:walloon-parliament:publication:53663";
   assert.equal(pinned.getPublication({id:pubId}).status,"observed");
   assert.equal(pinned.search({query:pubId,queryLanguage:"fr"}).activation.token,first.token);
@@ -101,6 +117,10 @@ try{
   assert.notEqual(back.token,first.token);
   assert.equal((await openActiveLegislativeQueryFacade(activationRoot)).describe().activation.generation,3);
   assert.equal(pinned.describe().activation.generation,1);
+  const rolled=await run({operation:"search",params:{query:pubId,queryLanguage:"fr"}});
+  assert.equal(rolled.status,"ok");
+  assert.equal(rolled.result.activation.generation,3);
+  assert.equal(rolled.result.groups[0].results[0].record.id,pubId);
   await assert.rejects(refreshReviewedWalloonEdition(activationRoot,candidate),/Expected-current/);
   const missing=await refreshReviewedWalloonEdition(activationRoot,{...candidate,editionId:"0".repeat(64)});
   assert.equal(missing.status,"quarantined_candidate");
