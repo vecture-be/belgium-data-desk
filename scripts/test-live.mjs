@@ -8,7 +8,7 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { lambert72ToWgs84, makeDovClient, splitAddress, wgs84ToLambert72 } from "../dov.mjs";
 import { belgianStatistics, municipalitySummary, unzipFirst, parseCpi, parseLabour } from "../statbel.mjs";
-import { airQuality } from "../air.mjs";
+import { airQuality, blackCarbonConsistency } from "../air.mjs";
 import { floodRisk, interpretFloodIdentify } from "../flood.mjs";
 import { realEstatePrices } from "../realestate.mjs";
 
@@ -616,6 +616,15 @@ const short=fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname=
 const aq2=await airQuality(makeDovClient({fetchImpl:short}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
 assert.match(aq2.error,/did not answer/,"every multi-layer answer was short: refused, nothing misread");
 
+const bcHour="2026-12-11T07:00Z";
+const bcModel={bc_ugm3:0.0032,timestamps_utc:{bc:bcHour}};
+const bcStation={station:"44R703",distance_km:0.5,latest:{bc:{value:0.2,measured:bcHour}}};
+const quality=blackCarbonConsistency(bcModel,[bcStation]);
+assert.equal(quality.model_ugm3,0.0032);
+assert.equal(quality.comparisons[0].station_to_model_ratio,62.5);
+assert.equal(blackCarbonConsistency(bcModel,[{...bcStation,latest:{bc:{value:0.2,measured:"2026-12-11T08:00Z"}}}]),null);
+assert.equal(blackCarbonConsistency(bcModel,[{...bcStation,latest:{bc:{value:0.004,measured:bcHour}}}]),null);
+
 // ---------- flood_risk ----------
 assert.equal(pointScopeLabel({precision:"municipality",matched_address:"Gent"}),'The approximate municipality-level point returned for "Gent"');
 assert.equal(pointScopeLabel({precision:"street",matched_address:"Grote Markt"}),'The approximate street-level point returned for "Grote Markt"');
@@ -626,7 +635,7 @@ const fl=await floodRisk(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWit
 assert.deepEqual(Object.fromEntries(Object.entries(fl.maps).map(([k,v])=>[k,v.class])),{river:"D",rain:"A",sea:"C"},"no feature = A; overlapping polygons: the highest class");
 assert.equal(fl.highest_class,"D");assert.match(fl.key_facts[0],/class D \(medium chance of flooding\) from rivers/);
 const municipalGeo=JSON.stringify({LocationResult:[{Municipality:"Leuven",FormattedAddress:"Leuven",LocationType:"basisregisters_gemeente",Location:{Lat_WGS84:50.879379,Lon_WGS84:4.700655,X_Lambert72:173358.14,Y_Lambert72:174387.29}}]});
-const streetHit={Municipality:"Zottegem",Thoroughfarename:"Markt",Zipcode:"9620",FormattedAddress:"Markt, 9620 Zottegem",LocationType:"basisregisters_straat",Location:{Lat_WGS84:50.879379,Lon_WGS84:4.700655,X_Lambert72:173358.14,Y_Lambert72:174387.29}};
+const streetHit={Municipality:"Zottegem",Thoroughfarename:"Markt",Zipcode:"9620",FormattedAddress:"Markt, 9620 Zottegem",LocationType:"basisregisters_straat",Location:{Lat_WGS84:50.8693,Lon_WGS84:3.8105,X_Lambert72:110703.87,Y_Lambert72:173360.97}};
 const streetClient=hit=>makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),JSON.stringify({LocationResult:[hit]})],[u=>u.hostname==="inspirepub.waterinfo.be",ident],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])});
 const streetFlood=await floodRisk(streetClient(streetHit),{address:"Markt, 9620 Zottegem"},{assets});
 assert.equal(streetFlood.location.precision,"street");

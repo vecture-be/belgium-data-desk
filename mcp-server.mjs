@@ -349,7 +349,9 @@ export function bankruptcyCountIntent(query){
 // subjects (e.g. textile fabric), title identity, or explicit conjunctions.
 export function stripDownstreamContext(q){
   if(/\s+AND\s+/.test(q))return q;
-  return q.replace(/\s+(?:for|in|using|with|voor|met|dans|pour|avec)\s+Microsoft\s+Fabric\s*[?.!]?\s*$/i,"").replace(/^\s*Microsoft\s+Fabric\s*:\s*/i,"").trim()||q;
+  const contextual=q.replace(/\s+(?:for|in|using|with|voor|met|dans|pour|avec)\s+(?:Microsoft\s+Fabric|Microsoft\s+Power\s+BI|Power\s+BI)\s*[?.!]?\s*$/i,"")
+    .replace(/^\s*(?:Microsoft\s+Fabric|Microsoft\s+Power\s+BI|Power\s+BI)\s*:\s*/i,"").trim();
+  return contextual||q;
 }
 export async function searchDatasets(reader,args){
   const rawQuery=String(args?.query||""),q=rawQuery.slice(0,200),scope=["datasets","maps","publications","research","metadata","all"].includes(args?.scope)?args.scope:"datasets";
