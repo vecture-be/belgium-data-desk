@@ -28,7 +28,7 @@ set -o pipefail
 python3 scripts/audit-pfwb-committees.py | node scripts/check-pfwb-relationship-binding.mjs
 ```
 
-Dedicated branch workflow runs both gates; exact-head results pending.
+Dedicated branch workflow runs both gates; two exact code-head runs passed (see below).
 The integration coordinator should move the pipe into the existing PFWB
 committee job and add the offline command to npm test, retiring this
 dedicated workflow to avoid duplicate live requests. For an in-memory
@@ -37,3 +37,9 @@ buildRelationshipIndexFromReports({walloon,pfwb}); no second Walloon replay.
 Do not publish or retain raw PFWB content, infer meeting completion, or
 activate an edition without source-specific rights clearance. No production,
 public MCP, shared workflow, package or catalogue changes.
+
+## Verified implementation and second-round results — 2026-12-11
+
+- Code head `f9ad4e7a2487df0a7fe663d109dfe2f649390abb`: [binding run 48731676099](https://github.com/vecture-be/belgium-data-desk/actions/runs/48731676099) and [full CI 48731675888](https://github.com/vecture-be/belgium-data-desk/actions/runs/48731675888) succeeded. 22 offline tests passed; the live publisher pipe produced six nodes, five distinct edges, five observations, two corroborated and three unresolved relationships, and zero contradictions/conflicts. Both directions replayed all five; ordinary test job verified the frozen 24-tool digest.
+- Second code head `f75f23cd29f200a79e573398aa846fd08bfba549`: [binding run 48731820883](https://github.com/vecture-be/belgium-data-desk/actions/runs/48731820883) and [full CI 48731820794](https://github.com/vecture-be/belgium-data-desk/actions/runs/48731820794) succeeded. All 24 tests passed, including a synthetic combined PFWB/Walloon graph with identical numeric native event IDs, isolated institutional traversal, exact source roles and detail-digest-sensitive observation IDs. A second actual publisher replay returned the same aggregate counts. No claim of live combined-corpus replay or comprehensive PFWB coverage.
+- PR #466, compared with foundation b684798, adds only the four owned files. No shared wiring, MCP contract, production, or rights changes. Coordinator should replace the existing PFWB live audit command with the pipe and wire offline tests, then remove the branch-only workflow. No public release.
