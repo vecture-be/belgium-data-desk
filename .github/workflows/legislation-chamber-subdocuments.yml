@@ -1,0 +1,29 @@
+name: Chamber subdocument membership evidence
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-chamber-subdocuments.py'
+      - 'scripts/test-chamber-subdocuments.py'
+      - 'scripts/audit-legislative-sources.py'
+      - '.github/workflows/legislation-chamber-subdocuments.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chamber-subdocuments-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 scripts/test-chamber-subdocuments.py
+  source:
+    needs: offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+      - name: Replay fixed reviewed Chamber dossier XML
+        run: python3 scripts/audit-chamber-subdocuments.py
