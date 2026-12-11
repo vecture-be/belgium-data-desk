@@ -127,6 +127,20 @@ async function nearestStations(client,lat,lon){
   return{stations:out,candidate_count:candidates.length,checked_count:out.length,search_radius_km:30,...evidence};
 }
 
+// A large same-hour difference is a quality signal, not a calibration factor.
+// The grid and station sample different spatial supports even at short range.
+export function blackCarbonConsistency(model,stations){
+  const value=model?.bc_ugm3,time=model?.timestamps_utc?.bc;
+  if(!validConcentration(value)||value<=0||!time)return null;
+  const differences=(stations||[]).filter(s=>s.latest?.bc?.measured===time&&
+    validConcentration(s.latest.bc.value)&&s.latest.bc.value>0)
+    .map(s=>({station:s.station,distance_km:s.distance_km,station_ugm3:s.latest.bc.value,
+      station_to_model_ratio:round(s.latest.bc.value/value,1)}))
+    .filter(s=>s.station_to_model_ratio>=50||s.station_to_model_ratio<=0.02);
+  if(!differences.length)return null;
+  return {status:"large_same_hour_model_station_difference",hour_utc:time,model_ugm3:value,comparisons:differences,
+    note:"A heuristic quality warning (50-fold difference), not proof of a scaling error. The source value is unchanged; do not infer a conversion factor or treat the model value as independently validated."};
+}
 export async function airQuality(client,args,{assets}={}){
   const w=await resolveLocation(client,args,{area:"belgium"});if(w.error)return{error:w.error,...(w.location?{location:w.location}:{})};
   const loc=w.loc,{x,y}=loc;
@@ -182,6 +196,8 @@ export async function airQuality(client,args,{assets}={}){
   const facts=[];
   const labels={no2:"NO2",pm25:"PM2.5",pm10:"PM10",o3:"O3",bc:"BC"};
   if(valid.length)facts.push((isCurrent?"RECENT HOURLY MODEL":"LATEST AVAILABLE HOURLY MODEL (not necessarily current)")+ " (4 km cell"+(commonTime?", "+commonTime:"; timestamps differ or are unknown")+"): "+valid.map(o=>labels[o.p]+" "+o.v+(!commonTime&&o.time?" at "+o.time:"")).join(", ")+" µg/m³.");
+  const bcQuality=blackCarbonConsistency(current,stations?.stations);
+  if(bcQuality)facts.push("Black carbon: a same-hour station/model difference of at least 50-fold was observed. The model value is reported unchanged, but its scaling has not been independently validated. See bc_model_quality.");
   if(forecast?.[0]?.belaqi)facts.push("BelAQI forecast: today ("+forecast[0].date+") "+forecast[0].belaqi+" ("+forecast[0].label+")"+forecast.slice(1).filter(f=>f.belaqi).map(f=>", "+f.date+" "+f.belaqi+" ("+f.label+")").join("")+" on IRCEL's 1 (excellent) to 10 (horrible) scale.");
   const an=streetOut||annualOut;
   const annualAvailable=annual.filter(p=>an?.[p]);
@@ -207,6 +223,7 @@ export async function airQuality(client,args,{assets}={}){
   }
   const missing=[];
   if(valid.length!==hourly.length||!isCurrent)missing.push("current hourly model");
+  if(bcQuality)missing.push("black carbon model consistency (large same-hour station difference)");
   if(!dayCurrent)missing.push("24-hour PM means (current common window not established)");
   if(!annualOut||!yr||annual.some(p=>!annualOut[p])||yr!==String(new Date(clock).getUTCFullYear()-1))missing.push("annual background (latest common reference year not established)");
   if(!forecast||forecast.length!==4||forecast.some(f=>!f.belaqi))missing.push("BelAQI forecast");
@@ -214,13 +231,13 @@ export async function airQuality(client,args,{assets}={}){
   if(missing.length)facts.push("Incomplete or not current: "+missing.join(", ")+". Missing data are not interpreted as zero or clean air.");
   if(!facts.length)return{error:"IRCEL returned no usable observations."};
   return clean({key_facts:facts,complete:missing.length?false:null,missing_or_not_current:missing.length?missing:null,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
-    now:current,last_24h:last24,forecast_belaqi:forecast,annual_street_level:streetOut,annual_background:annualOut,nearest_stations:stations?.stations||(stations?.error?{error:stations.error}:null),
+    now:current,bc_model_quality:bcQuality,last_24h:last24,forecast_belaqi:forecast,annual_street_level:streetOut,annual_background:annualOut,nearest_stations:stations?.stations||(stations?.error?{error:stations.error}:null),
     station_search:stations?clean({candidate_count:stations.candidate_count,checked_count:stations.checked_count,search_radius_km:stations.search_radius_km,
       all_candidates_checked:stations.lookup_status==="ok"&&stations.candidate_count>0&&stations.checked_count===stations.candidate_count,
       lookup_status:stations.lookup_status,raw_count:stations.raw_count,rejected_rows:stations.rejected_rows,outside_radius_rows:stations.outside_radius_rows,
       duplicate_id_rows:stations.duplicate_id_rows,conflicting_ids:stations.conflicting_ids,error:stations.error}):null,
     standards,
-    note:"Modelled values (RIO, ATMO-Street) are interpolations of the measuring network; station values are measurements at that station. Hourly values are not comparable with annual standards. Numerical benchmark comparisons of model cells are not a legal compliance assessment. WHO 24-hour guidelines refer to a 99th percentile (3–4 exceedance days per year). Times are UTC.",
+    note:"Modelled values (RIO, ATMO-Street) are interpolations of the measuring network; station values are measurements at that station. A 4 km grid value and a station value at another location may differ substantially; this is not evidence of a unit conversion factor. Hourly values are not comparable with annual standards. Numerical benchmark comparisons of model cells are not a legal compliance assessment. WHO 24-hour guidelines refer to a 99th percentile (3–4 exceedance days per year). Times are UTC.",
     provenance:{source:"IRCEL-CELINE (Belgian Interregional Environment Agency)",licence:"CC BY 4.0",datasets:["RIO interpolated hourly, 24-hour and annual means","BelAQI forecast","ATMO-Street annual means (Flanders)","SOS measurements"],
       citation:"IRCEL-CELINE, air quality data (RIO, ATMO-Street, BelAQI forecast, measurements), CC BY 4.0, retrieved "+new Date().toISOString().slice(0,10)+".",services:"https://geo.irceline.be/"}});
 }
