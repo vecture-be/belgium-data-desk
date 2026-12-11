@@ -1,5 +1,10 @@
 """Bounded, research-only multi-dossier replay of the canonical Chamber adapter."""
 import argparse
+from datetime import datetime
+import gzip
+import hashlib
+import tarfile
+import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
@@ -21,6 +26,11 @@ REVIEWED_REFERENCES = (
 REFERENCE = re.compile(r"[0-9]{2}K[0-9]{4}\Z")
 NATIVE_ID = re.compile(r"[0-9]{1,20}\Z")
 DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+ARCHIVE_LEGISLATURES = frozenset(range(50, 56))
+MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
+MAX_EXPANDED_BYTES = 256 * 1024 * 1024
+MAX_ARCHIVE_MEMBERS = 6000
+MAX_SEARCH_BYTES = 64 * 1024 * 1024
 
 
 class PublisherBlocked(RuntimeError):
@@ -142,6 +152,10 @@ def run_corpus(references=REVIEWED_REFERENCES, probe=canonical_probe):
         }
         observed[ref] = d
 
+    return reconcile_corpus(entries, observed, "reviewed_references_only")
+
+
+def reconcile_corpus(entries, observed, scope):
     # Native IDs are compared within their legislature. Cross-legislature
     # reuse is reported, not used to invent a global identity constraint.
     scoped, global_ids = defaultdict(list), defaultdict(list)
@@ -157,18 +171,153 @@ def run_corpus(references=REVIEWED_REFERENCES, probe=canonical_probe):
             entries[ref]["state"] = "quarantined_native_identity_collision"
             del observed[ref]
     coverage = dict(Counter(entry["state"] for entry in entries.values()))
-    status = "complete_reviewed_sample" if len(observed) == len(references) else "partial_reviewed_sample"
+    complete = bool(entries) and len(observed) == len(entries)
+    status = ("complete_reviewed_sample" if complete else "partial_reviewed_sample") if scope == "reviewed_references_only" else ("complete_archive_replay" if complete else "partial_archive_replay")
     summary = {
-        "status": status, "requested": len(references), "accepted": len(observed),
+        "status": status, "requested": len(entries), "accepted": len(observed),
         "coverage": coverage, "legislatures": sorted({ref[:2] for ref in observed}),
         "proceduralStatuses": dict(Counter(entries[ref]["proceduralStatus"] or "unclassified"
                                            for ref in observed)),
         "nativeIdentityCollisions": sorted(collisions), "crossLegislatureNativeIdReuse": sorted(reused),
-        "entries": entries, "scope": "reviewed_references_only",
+        "entries": entries, "scope": scope,
         "historicalCompleteness": "not_established", "rightsApproval": "not_established",
         "legalForce": "not_established",
     }
     return summary, list(observed.values())
+
+
+
+class ArchiveRejected(ValueError):
+    """No normalized records returned after a structural or integrity failure."""
+
+
+class BoundedExpandedStream:
+    def __init__(self, stream):
+        self.stream = stream
+        self.consumed = 0
+
+    def read(self, size):
+        if size < 0:
+            raise ArchiveRejected("unbounded_read")
+        data = self.stream.read(min(size, MAX_EXPANDED_BYTES - self.consumed + 1))
+        self.consumed += len(data)
+        if self.consumed > MAX_EXPANDED_BYTES:
+            raise ArchiveRejected("expanded_byte_limit")
+        return data
+
+
+def archive_member_reference(name, legislature):
+    # No extraction. Accept only conservative relative dossier paths;
+    # actual publisher member layout remains a source-verification gate.
+    if name.startswith("./"):
+        name = name[2:]
+    if not re.fullmatch(r"(?:[A-Za-z0-9_-]+/){0,4}[0-9]{2}K[0-9]{4}\.xml", name):
+        raise ArchiveRejected("unrecognized_member_path")
+    ref = name.rsplit("/", 1)[-1][:-4]
+    if ref[:2] != str(legislature):
+        raise ArchiveRejected("member_legislature_mismatch")
+    return ref
+
+
+def archive_replay(path, legislature, expected_sha, captured_at, review_reference):
+    """Replay caller-supplied, separately authorized archive bytes, never fetch.
+    
+    The review reference is an attestation supplied by the caller, not rights
+    validation or permission. No original files are extracted or written.
+    """
+    if type(legislature) is not int or legislature not in ARCHIVE_LEGISLATURES:
+        raise ArchiveRejected("unsupported_archive_legislature")
+    if not isinstance(expected_sha, str) or not DIGEST.fullmatch(expected_sha):
+        raise ArchiveRejected("invalid_expected_digest")
+    if not isinstance(review_reference, str) or not re.fullmatch(r"[A-Za-z0-9_.:/#-]{1,160}", review_reference):
+        raise ArchiveRejected("missing_or_invalid_review_reference")
+    try:
+        captured = datetime.fromisoformat(captured_at)
+        if captured.utcoffset() is None:
+            raise ValueError()
+    except (TypeError, ValueError):
+        raise ArchiveRejected("invalid_capture_timestamp") from None
+    entries, observed = {}, {}
+    archive_url = f"https://www.dekamer.be/FLWB/xml/FLWB_{legislature}_xml.tgz"
+    # Bound and hash the exact immutable bytes used by the parser, not a second
+    # read of the caller's path (which could have changed since validation).
+    with open(path, "rb") as source:
+        compressed = source.read(MAX_ARCHIVE_BYTES + 1)
+    if not compressed or len(compressed) > MAX_ARCHIVE_BYTES:
+        raise ArchiveRejected("compressed_byte_limit")
+    if hashlib.sha256(compressed).hexdigest() != expected_sha:
+        raise ArchiveRejected("archive_digest_mismatch")
+    import io
+    member_count = 0
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(compressed), mode="rb") as expanded:
+            bounded = BoundedExpandedStream(expanded)
+            with tarfile.open(fileobj=bounded, mode="r|", errorlevel=2) as archive:
+                for member in archive:
+                    member_count += 1
+                    if member_count > MAX_ARCHIVE_MEMBERS:
+                        raise ArchiveRejected("member_count_limit")
+                    if member.isdir():
+                        # Directory markers are inert, but unsafe paths are
+                        # rejected consistently even though no extraction occurs.
+                        if not re.fullmatch(r"(?:\./)?(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+/?|\./?", member.name):
+                            raise ArchiveRejected("unsafe_directory_path")
+                        if member.size != 0:
+                            raise ArchiveRejected("unexpected_directory_size")
+                        continue
+                    if not member.isfile() or member.issparse():
+                        raise ArchiveRejected("unsupported_member_type")
+                    ref = archive_member_reference(member.name, legislature)
+                    if ref in entries:
+                        raise ArchiveRejected("duplicate_member_reference")
+                    if not 0 < member.size <= SOURCE["MAX_BYTES"]:
+                        raise ArchiveRejected("member_byte_limit")
+                    payload = archive.extractfile(member)
+                    if payload is None:
+                        raise ArchiveRejected("unreadable_member")
+                    body = payload.read(member.size + 1)
+                    if len(body) != member.size:
+                        raise ArchiveRejected("incomplete_member")
+                    digest = hashlib.sha256(body).hexdigest()
+                    evidence = {"url": archive_url, "archiveSha256": expected_sha,
+                                "archiveMember": member.name, "sha256": digest,
+                                "bytes": len(body), "observedAt": captured.isoformat(),
+                                "observationMethod": "caller_supplied_archive_capture"}
+                    try:
+                        dossier = SOURCE["normalize_chamber"](body, ref, evidence)
+                        structure = SOURCE["chamber_lifecycle_structure"](body)
+                    except (ValueError, ET.ParseError):
+                        entries[ref] = {"state": "invalid_observation", "sha256": digest}
+                        continue
+                    entries[ref] = {
+                        "state": "observed", "sourceDossierId": dossier["sourceDossierId"],
+                        "sha256": digest, "observedAt": captured.isoformat(),
+                        "proceduralStatus": dossier["proceduralEvidence"]["chamberStatus"],
+                        "qualityFlags": dossier["proceduralEvidence"]["qualityFlags"],
+                        "committeeCount": len(dossier["committees"]),
+                        "subdocumentContainers": structure["BICAM/MAINDOC/SUBDOCS"]["occurrences"],
+                    }
+                    # Keep only canonical search input fields; no authors,
+                    # committee labels or unrelated normalized source payload.
+                    observed[ref] = {key: dossier[key] for key in
+                        ("id", "nativeReference", "sourceDossierId", "jurisdiction",
+                         "titles", "fieldEvidence", "source")}
+                    observed[ref]["mainDocument"] = {key: dossier["mainDocument"][key]
+                        for key in ("number", "typeLabels")}
+            # Drain the compressed stream within the same expansion budget to
+            # validate the gzip trailer, even if tar stopped at its end marker.
+            while bounded.read(65536):
+                pass
+    except (tarfile.TarError, gzip.BadGzipFile, EOFError, OSError) as error:
+        raise ArchiveRejected("invalid_or_truncated_archive") from None
+    if not entries:
+        raise ArchiveRejected("empty_dossier_archive")
+    summary, rows = reconcile_corpus(entries, observed, "supplied_archive_members_only")
+    summary["archive"] = {"url": archive_url, "sha256": expected_sha, "capturedAt": captured.isoformat(),
+                          "reviewReference": review_reference, "memberCount": member_count,
+                          "compressedBytes": len(compressed), "expandedBytes": bounded.consumed,
+                          "verification": "local_bytes_match_caller_digest_not_publisher_authentication"}
+    return summary, rows
 
 
 # The canonical search engine, not another index. Pass normalized observations
@@ -179,7 +328,10 @@ import {readFileSync} from 'node:fs';
 import {searchChamberDossiers as search} from './lib/chamber-dossier-search.mjs';
 const rows=JSON.parse(readFileSync(0,'utf8'));
 let exact=0, documents=0, withheld=0, negatives=0;
-for(const d of rows){
+// Validate all supplied identities once, then bound quadratic replay cost.
+search(rows,'be:chamber:dossier:00:0000');
+const selected=rows.length<=20?rows:Array.from({length:20},(_,i)=>rows[Math.floor(i*(rows.length-1)/19)]);
+for(const d of selected){
   const ref=d.nativeReference;
   for(const query of [ref, 'DOC '+ref.slice(0,2)+' '+ref.slice(3),d.id]){
     const h=search(rows,query);
@@ -210,9 +362,12 @@ console.log(JSON.stringify({exactDossierChecks:exact,exactDocumentChecks:documen
 
 
 def replay_search(dossiers):
+    payload = json.dumps(dossiers)
+    if len(payload.encode("utf-8")) > MAX_SEARCH_BYTES:
+        raise ArchiveRejected("canonical_search_input_limit")
     result = subprocess.run(
         ["node", "--input-type=module", "-e", SEARCH_CHECK],
-        input=json.dumps(dossiers), text=True, capture_output=True,
+        input=payload, text=True, capture_output=True,
         cwd=Path(__file__).resolve().parents[1], timeout=30, check=False,
     )
     if result.returncode:
@@ -224,11 +379,29 @@ def replay_search(dossiers):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", action="append", help="select an already-reviewed reference")
+    parser.add_argument("--archive", help="authorized local .tgz, never a URL")
+    parser.add_argument("--legislature", type=int)
+    parser.add_argument("--archive-sha256")
+    parser.add_argument("--captured-at")
+    parser.add_argument("--review-reference")
     args = parser.parse_args()
-    summary, dossiers = run_corpus(args.reference or REVIEWED_REFERENCES)
-    summary["canonicalSearch"] = replay_search(dossiers) if dossiers else None
-    print(json.dumps(summary, sort_keys=True))
-    return 0 if summary["status"] == "complete_reviewed_sample" else 2
+    try:
+        if args.archive:
+            if args.reference:
+                parser.error("--archive and --reference are mutually exclusive")
+            summary, dossiers = archive_replay(args.archive, args.legislature,
+                args.archive_sha256, args.captured_at, args.review_reference)
+        else:
+            if any(value is not None for value in (args.legislature, args.archive_sha256,
+                    args.captured_at, args.review_reference)):
+                parser.error("archive arguments require --archive")
+            summary, dossiers = run_corpus(args.reference or REVIEWED_REFERENCES)
+        summary["canonicalSearch"] = replay_search(dossiers) if dossiers else None
+        print(json.dumps(summary, sort_keys=True))
+        return 0 if summary["status"] in ("complete_reviewed_sample", "complete_archive_replay") else 2
+    except ArchiveRejected as error:
+        print(json.dumps({"status": "archive_rejected", "reason": str(error)}))
+        return 2
 
 
 if __name__ == "__main__":
