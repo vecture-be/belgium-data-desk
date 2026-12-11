@@ -241,6 +241,9 @@ def audit_reports(read_source=SOURCE["read"], controls_by_reference=CONTROLS, pa
     existing-source-pipeline integration; the default CLI uses no alternate
     origin or fallback request. Never echo response bodies or error strings.
     """
+    if (not isinstance(controls_by_reference, dict) or not 1 <= len(controls_by_reference) <= 12
+            or any(not isinstance(ref, str) or not REF.fullmatch(ref) for ref in controls_by_reference)):
+        raise ValueError("invalid bounded reference batch")
     summaries = []
     failed = False
     for reference, controls in controls_by_reference.items():
