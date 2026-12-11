@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {chamberDossierRelationshipClaims,CHAMBER_GRAPH_SCOPE} from "../lib/chamber-graph-binding.mjs";
 import {buildRelationshipIndexFromReports} from "../lib/legislative-relationship-index.mjs";
 const make=(reference="56K1580",native="036382",sequence="001")=>{
@@ -51,4 +52,17 @@ const wrong=make();wrong.report.dossier.fieldEvidence.nativeDossierId.raw="123";
 assert.throws(()=>chamberDossierRelationshipClaims([wrong]),/identity/);
 input[0].report.dossier.source.sha256="b".repeat(64);
 assert.equal(graph.query(node("dossier","036382")).relationships[0].observations[0].evidence.sources[0].sha256,"a".repeat(64));
-console.log("Chamber graph binding: 23 offline assertions passed");
+// Compose with existing verified Walloon/PFWB controls, not a second graph.
+const otherInstitutions=JSON.parse(readFileSync(new URL("../research/legislation/relationships/verified-controls.json",import.meta.url),"utf8"));
+const baseline=buildRelationshipIndexFromReports(otherInstitutions);
+const combined=buildRelationshipIndexFromReports({...otherInstitutions,reviewedClaims:result.claims});
+assert.equal(combined.summary().relationships,baseline.summary().relationships+2);
+assert.equal(combined.summary().nodes,baseline.summary().nodes+4);
+const walloon={institution:"be-walloon-parliament",kind:"event",nativeId:"28916"};
+const pfwb={institution:"be-pfwb",kind:"committee",nativeId:"498003"};
+assert.deepEqual(combined.query(walloon,{includeUnresolved:true}),baseline.query(walloon,{includeUnresolved:true}));
+assert.deepEqual(combined.query(pfwb,{includeUnresolved:true}),baseline.query(pfwb,{includeUnresolved:true}));
+assert.equal(combined.query(node("dossier","036382")).total,1);
+assert.equal(combined.query(walloon,{scope:CHAMBER_GRAPH_SCOPE}).total,0);
+assert.deepEqual(combined.summary().observedScopes,[...baseline.summary().observedScopes,CHAMBER_GRAPH_SCOPE].sort());
+console.log("Chamber graph binding: offline identity, failure, provenance and cross-institution composition assertions passed");
