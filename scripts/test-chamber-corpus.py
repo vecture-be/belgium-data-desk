@@ -113,6 +113,18 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(result["status"], "unavailable")
         self.assertEqual(result["transportDiagnostics"], [{"state": "transport_error"}]*2)
 
+    def test_html_representation_stops_without_fallback(self):
+        calls = []
+        def read(*args):
+            calls.append(args)
+            return b"<!DOCTYPE html><html>example</html>", {"contentType": "text/html"}
+        with patch.dict(m.SOURCE, {"read": read}):
+            summary, rows = m.run_corpus(REFS)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(summary["coverage"], {"unexpected_representation": 1,
+            "not_attempted_after_unexpected_representation": 2})
+        self.assertEqual(rows, [])
+
     def test_summary_never_contains_normalized_payload(self):
         summary, _ = m.run_corpus((REFS[0],), observed)
         self.assertNotIn("dossier", summary["entries"][REFS[0]])
