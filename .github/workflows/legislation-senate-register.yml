@@ -1,0 +1,21 @@
+name: Senate register research audit
+on:
+  push:
+    branches: [legislation/senate-dossier-register]
+  workflow_dispatch:
+    inputs:
+      live:
+        description: "Run live source audit only after access and reuse review"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-senate-register.py
+      - if: github.event_name == 'workflow_dispatch' && inputs.live
+        run: python3 scripts/audit-senate-register.py
