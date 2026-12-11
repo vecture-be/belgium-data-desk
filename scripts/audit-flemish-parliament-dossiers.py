@@ -1,18 +1,16 @@
 """Bounded Flemish Parliament research audit; no raw payload logging or promotion."""
 import argparse
 import datetime as dt
-import hashlib
 import json
 import re
 import sys
-import urllib.request
 import urllib.error
 from html.parser import HTMLParser
 from pathlib import Path
 
-API = "https://ws.vlpar.be/e/opendata/pi/"
-PAGE = "https://www.vlaamsparlement.be/nl/parlementaire-documenten/parlementaire-initiatieven/"
-LICENSE = "https://www.vlaamsparlement.be/nl/parlementair-werk/dossiers/dossiers/open-data"
+from flemish_parliament_source import ORIGIN, PAGE, LICENSE, fetch, digest, decode as decode_object, require_identity, reference
+
+API = ORIGIN + "/e/opendata/pi/"
 CONTROLS = {
     2084504: "1039 (2026-2027)",
     2021864: "804 (2025-2026)",
@@ -21,27 +19,6 @@ CONTROLS = {
 # Observed in live audit 48653788002, not guessed from document numbers.
 RELATED_CONTROLS = {2084504: 2099991, 2021864: 2084650, 1987756: 1998448}
 MAX_BYTES = 2 * 1024 * 1024
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
-
-def fetch(url, accept, *, max_bytes=MAX_BYTES):
-    opener = urllib.request.build_opener(NoRedirect())
-    req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "BelgiumDataDesk research audit"})
-    with opener.open(req, timeout=20) as res:
-        raw = res.read(max_bytes + 1)
-        if res.status != 200:
-            raise ValueError("invalid response status")
-        if len(raw) > max_bytes:
-            raise ValueError("response exceeds size limit")
-        media = res.headers.get_content_type()
-        if media != accept and not (accept == "application/json" and media.endswith("+json")):
-            raise ValueError("unexpected content type")
-        return raw
-
-def digest(raw):
-    return hashlib.sha256(raw).hexdigest()
 
 class PageEvidence(HTMLParser):
     def __init__(self):
@@ -81,25 +58,14 @@ def page_evidence(raw, identity):
         "document_link_count": len({u for u in parser.links if u.startswith("https://docs.vlaamsparlement.be/")}),
     }
 
-def unique_object(pairs):
-    out = {}
-    for key, value in pairs:
-        if key in out:
-            raise ValueError("duplicate JSON member")
-        out[key] = value
-    return out
-
-def reject_constant(_):
-    raise ValueError("nonfinite JSON value")
-
 def source_scalar(value):
     # Source labels and date representations, not inferred dates or outcome codes.
     return value if isinstance(value, str) and len(value) <= 200 else None
 
 def normalize_initiative(data, identity):
-    if type(data.get("id")) is not int or data["id"] != identity:
-        raise ValueError("native initiative identity mismatch")
-    number, year = data.get("nummer"), data.get("zittingsjaar")
+    require_identity(data, identity)
+    ref = reference(data, "pi")
+    number, year = ref["number"], ref["session"]
     if type(number) is not str or type(year) is not str or f"{number} ({year})" != CONTROLS[identity]:
         raise ValueError("initiative reference mismatch")
     for key in ("parlementair-initiatief", "procedureverloop", "status", "staatsblad", "stemming"):
@@ -135,13 +101,6 @@ def normalize_initiative(data, identity):
             "gazette_entries": len(data["staatsblad"]), "vote_entries": len(data["stemming"]),
             "legal_force": "not_established"}
 
-def decode_object(raw):
-    data = json.loads(raw.decode("utf-8", errors="strict"),
-                      object_pairs_hook=unique_object, parse_constant=reject_constant)
-    if not isinstance(data, dict) or not data:
-        raise ValueError("expected nonempty JSON object")
-    return data
-
 def corroborate_related(parent, raw, expected_id):
     """Compare the explicit embedded record to its independent API detail."""
     matches = [item for item in parent["related_initiatives"]
@@ -150,8 +109,7 @@ def corroborate_related(parent, raw, expected_id):
         raise ValueError("reviewed relation missing from parent")
     embedded = matches[0]
     detail = decode_object(raw)
-    if type(detail.get("id")) is not int or detail["id"] != expected_id:
-        raise ValueError("related detail identity mismatch")
+    require_identity(detail, expected_id)
     fields = {"number": "nummer", "session": "zittingsjaar", "sequence": "volgnr"}
     agreement = {field: isinstance(embedded[field], str) and bool(embedded[field])
                  and embedded[field] == detail.get(native)
@@ -292,7 +250,8 @@ def reconcile_reviewed_gazette(lifecycle, control):
 def inspect_lifecycle(raw, identity):
     data = decode_object(raw)
     control = LIFECYCLE_CONTROLS[identity]
-    if type(data.get("id")) is not int or data["id"] != identity or any(data.get(k) != v for k, v in (("nummer", control["number"]), ("volgnr", control["sequence"]), ("zittingsjaar", "2025-2026"))):
+    require_identity(data, identity)
+    if any(data.get(k) != v for k, v in (("nummer", control["number"]), ("volgnr", control["sequence"]), ("zittingsjaar", "2025-2026"))):
         raise ValueError("lifecycle control identity mismatch")
     result = {"native_id": identity, "source_url": API + str(identity), "sha256": digest(raw),
               "reference": control["number"] + " (2025-2026)", "legal_force": "not_established"}
@@ -427,6 +386,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--replay-dir", type=Path, help="Local private <id>.html and <id>.json pairs")
     parser.add_argument("--lifecycle", action="store_true", help="Audit adopted and published initiative controls")
+    parser.add_argument("--api-only", action="store_true", help="Do not request HTML after known publisher refusal")
     args = parser.parse_args()
     if args.lifecycle:
         return audit_lifecycle(args.replay_dir)
@@ -437,8 +397,11 @@ def main():
             ("page", PAGE + str(identity), "text/html", "html", page_evidence),
             ("api", API + str(identity), "application/json", "json", inspect_payload),
         ):
+            if kind == "page" and args.api_only:
+                report[kind] = {"status": "not_requested_known_access_hold"}
+                continue
             try:
-                raw = bounded_file(args.replay_dir / f"{identity}.{extension}") if args.replay_dir else fetch(url, accept)
+                raw = bounded_file(args.replay_dir / f"{identity}.{extension}") if args.replay_dir else fetch(url, accept, max_bytes=MAX_BYTES)
                 report[kind] = inspect(raw, identity)
             except urllib.error.HTTPError as exc:
                 report[kind] = {"error_type": "HTTPError", "status": exc.code}
@@ -449,7 +412,7 @@ def main():
         related_id = RELATED_CONTROLS[identity]
         if parent:
             try:
-                raw = bounded_file(args.replay_dir / f"{related_id}.json") if args.replay_dir else fetch(API + str(related_id), "application/json")
+                raw = bounded_file(args.replay_dir / f"{related_id}.json") if args.replay_dir else fetch(API + str(related_id), "application/json", max_bytes=MAX_BYTES)
                 report["related_detail"] = corroborate_related(parent, raw, related_id)
             except urllib.error.HTTPError as exc:
                 report["related_detail"] = {"error_type": "HTTPError", "status": exc.code}

@@ -1,12 +1,8 @@
 """Bounded publisher audit; no deployment, raw payload logging or inferred legal status."""
 import argparse
-import hashlib
 import json
-from datetime import datetime, timezone
-from urllib.request import Request, build_opener, HTTPRedirectHandler
-
-ORIGIN = "https://ws.vlpar.be"
-LICENSE = "https://www.vlaamsparlement.be/nl/parlementair-werk/dossiers/dossiers/open-data"
+from urllib.error import HTTPError
+from flemish_parliament_source import ORIGIN, LICENSE, MAX_BYTES, fetch, evidence, decode, positive_id, require_identity, string_field, reference
 SAMPLES = (
     ("pi", 1907056),  # budget explanation with linked initiatives
     ("pi", 558769),   # historical adopted text
@@ -14,43 +10,14 @@ SAMPLES = (
     ("pi", 1038513),  # proposal
     ("schv", 2064688), # written question
 )
-MAX_BYTES = 4 * 1024 * 1024
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
 
 def load(kind, native_id):
-    if kind not in ("pi", "schv") or type(native_id) is not int or native_id <= 0:
+    if kind not in ("pi", "schv"):
         raise ValueError("Invalid source identity")
+    positive_id(native_id)
     url = f"{ORIGIN}/e/opendata/{kind}/{native_id}"
-    with build_opener(NoRedirect()).open(Request(url, headers={
-        "Accept": "application/json", "User-Agent": "BelgiumDataDesk-source-audit/1.0"
-    }), timeout=20) as response:
-        if response.headers.get_content_type() not in ("application/json", "application/hal+json"):
-            raise ValueError("Unexpected content type")
-        raw = response.read(MAX_BYTES + 1)
-    if len(raw) > MAX_BYTES:
-        raise ValueError("Source response exceeds bound")
-    return decode(raw), {"url": url, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
-                         "observed_at": datetime.now(timezone.utc).isoformat()}
-
-def unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("Duplicate JSON key")
-        result[key] = value
-    return result
-
-def decode(raw):
-    def invalid_constant(_):
-        raise ValueError("Invalid JSON constant")
-    obj = json.loads(raw.decode("utf-8", errors="strict"), object_pairs_hook=unique_object,
-                     parse_constant=invalid_constant)
-    if not isinstance(obj, dict) or not obj:
-        raise ValueError("Expected nonempty publisher object")
-    return obj
+    raw = fetch(url, "application/json")
+    return decode(raw), evidence(url, raw)
 
 def shape(value, depth=0):
     """Report field names and types, not personal data or document bodies."""
@@ -62,35 +29,17 @@ def shape(value, depth=0):
         return {"count": len(value), "first": shape(value[0], depth+1) if value else None}
     return type(value).__name__
 
-def positive_id(value):
-    if type(value) is not int or value <= 0:
-        raise ValueError("Invalid publisher ID")
-    return value
-
-def string_field(obj, key):
-    value = obj.get(key)
-    if value is not None and not isinstance(value, str):
-        raise ValueError("Unexpected string field")
-    return value
-
 def rows(obj, key):
     value = obj[key]
     if not isinstance(value, list) or not all(isinstance(row, dict) for row in value):
         raise ValueError("Unexpected source list")
     return value
 
-def reference(obj, kind):
-    result = {"session": string_field(obj, "zittingsjaar")}
-    if kind == "pi":
-        result.update(number=string_field(obj, "nummer"), sequence=string_field(obj, "volgnr"))
-    else:
-        result["number"] = positive_id(obj["vraagnummer"])
-    return result
-
 def normalize(obj, kind, requested_id, evidence):
     """Normalize observed source fields, without assuming dossier or legal-act identity."""
-    if kind not in ("pi", "schv") or positive_id(obj.get("id")) != positive_id(requested_id):
-        raise ValueError("Returned identity differs from requested identity")
+    if kind not in ("pi", "schv"):
+        raise ValueError("Invalid source kind")
+    require_identity(obj, requested_id)
     record = {
         "id": f"vlaams-parlement:{kind}:{requested_id}",
         "source_native_id": requested_id, "source_kind": kind,
@@ -220,6 +169,10 @@ def reconcile_relations(records, fetch_target, limit=MAX_LINKED_TARGETS):
             fetched.append({"target_native_id": target, "source": evidence,
                             "reference": targets[target]["reference"],
                             "source_type": targets[target]["source_type"]})
+        except HTTPError as err:
+            if err.code in (401, 403, 429):
+                raise
+            failures[target] = type(err).__name__
         except (OSError, ValueError, KeyError, RecursionError) as err:
             failures[target] = type(err).__name__
     checks = []
@@ -265,6 +218,11 @@ def audit():
                 failed += 1
             print(json.dumps({"evidence": evidence, "normalized": report},
                              ensure_ascii=False, sort_keys=True))
+        except HTTPError as err:
+            if err.code in (401, 403, 429):
+                raise
+            failed += 1
+            print(json.dumps({"requested_kind": kind, "requested_id": native_id, "status": err.code}))
         except (OSError, ValueError, KeyError, RecursionError) as err:
             failed += 1
             print(json.dumps({"requested_kind": kind, "requested_id": native_id,

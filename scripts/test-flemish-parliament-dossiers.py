@@ -1,6 +1,8 @@
 import importlib.util
 import pathlib
 import unittest
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
 
 spec = importlib.util.spec_from_file_location("audit", pathlib.Path(__file__).with_name("audit-flemish-parliament-dossiers.py"))
 audit = importlib.util.module_from_spec(spec)
@@ -11,6 +13,15 @@ class AuditTests(unittest.TestCase):
         self.identity = 2084504
         self.page = b'<h1>1039 (2026-2027)</h1><a href="https://ws.vlpar.be/e/opendata/pi/2084504">API</a>'
         self.api = b'{"id":2084504,"people":[{"name":"not logged"}],"title":"not logged"}'
+
+    def test_transport_rejects_noncanonical_locators(self):
+        from flemish_parliament_source import fetch, positive_id
+        for url in ("https://example.invalid/e/opendata/pi/1", "https://ws.vlpar.be/e/opendata/pi/1?x=1", "https://ws.vlpar.be/e/opendata/pi/01", "https://ws.vlpar.be/e/opendata/pi/../1"):
+            with self.assertRaises(ValueError):
+                fetch(url, "application/json")
+        for value in (True, 0, -1, 10**16):
+            with self.assertRaises(ValueError):
+                positive_id(value)
 
     def test_pair_and_redaction(self):
         result = audit.audit_pair(self.identity, self.page, self.api)
