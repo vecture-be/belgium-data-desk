@@ -64,6 +64,9 @@ const policyHosts = {
   ]
 };
 const statutoryUrls = new Set([
+ "https://www.ejustice.just.fgov.be/eli/loi/2002/12/24/2002021488/justel",
+ "https://www.ejustice.just.fgov.be/eli/loi/2016/05/04/2016009236/justel",
+ "https://www.ejustice.just.fgov.be/eli/arrete/2025/11/06/2025008782/justel",
  'https://refli.be/nl/lex/2014011298','https://refli.be/fr/lex/2002021488',
  'https://refli.be/fr/lex/2016009236','https://refli.be/nl/lex/2025008782',
  'https://eur-lex.europa.eu/eli/dir/2019/1024/oj/eng',
