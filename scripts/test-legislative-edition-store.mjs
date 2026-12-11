@@ -49,6 +49,7 @@ console.log("Legislative edition store: private atomic retention, audit replay, 
 
 import {reviewEvidenceSha256,reviewManifest,verifyManifest,compareEditionEvidence} from "../lib/legislative-edition-manifest.mjs";
 import {refreshReviewedWalloonEdition} from "./refresh-legislative-editions.mjs";
+import {openActiveLegislativeQueryFacade} from "../lib/legislative-query-facade.mjs";
 const activationRoot=await mkdtemp(join(tmpdir(),"bdd-private-activation-"));
 try{
   const a=await retainWalloonEdition(activationRoot,bytes,capture);
@@ -67,10 +68,16 @@ try{
   assert.throws(()=>verifyManifest(replayA,{...manifestA,evidence:{...manifestA.evidence,rawSha256:"0".repeat(64)}}),/differs/);
   assert.equal(compareEditionEvidence(replayA,replayB).interpretation,"same_reported_content");
   assert.equal(await readActiveWalloonEdition(activationRoot),null);
+  assert.equal((await openActiveLegislativeQueryFacade(activationRoot)).describe().walloon,"unavailable");
   const at="2026-12-10T21:03:00.000Z";
   const first=await activateWalloonEdition(activationRoot,{manifest:manifestA,expectedCurrent:null,activatedAt:at});
   assert.equal(first.pointer.generation,1);
   assert.equal((await readActiveWalloonEdition(activationRoot)).token,first.token);
+  const pinned=await openActiveLegislativeQueryFacade(activationRoot);
+  const pubId="be:walloon-parliament:publication:53663";
+  assert.equal(pinned.getPublication({id:pubId}).status,"observed");
+  assert.equal(pinned.search({query:pubId,queryLanguage:"fr"}).activation.token,first.token);
+  assert.equal(pinned.describe().chamber,"unavailable");
   const candidate={editionId:b.editionId,normalizerRevision:revision,review:reviewB,expectedCurrent:first.token,activatedAt:at};
   const rejected=await refreshReviewedWalloonEdition(activationRoot,{...candidate,review:reviewA});
   assert.equal(rejected.status,"quarantined_candidate");
@@ -86,10 +93,14 @@ try{
   const second=await readActiveWalloonEdition(activationRoot);
   assert.equal(second.pointer.generation,2);
   assert.equal(second.pointer.previousEditionId,a.editionId);
+  assert.equal((await openActiveLegislativeQueryFacade(activationRoot)).describe().activation.generation,2);
+  assert.equal(pinned.getPublication({id:pubId}).activation.token,first.token);
   await assert.rejects(activateWalloonEdition(activationRoot,{manifest:manifestA,expectedCurrent:second.token,activatedAt:at}),/later nonoverlapping/);
   const back=await activateWalloonEdition(activationRoot,{manifest:manifestA,expectedCurrent:second.token,activatedAt:at,operation:"rollback"});
   assert.equal(back.pointer.generation,3);
   assert.notEqual(back.token,first.token);
+  assert.equal((await openActiveLegislativeQueryFacade(activationRoot)).describe().activation.generation,3);
+  assert.equal(pinned.describe().activation.generation,1);
   await assert.rejects(refreshReviewedWalloonEdition(activationRoot,candidate),/Expected-current/);
   const missing=await refreshReviewedWalloonEdition(activationRoot,{...candidate,editionId:"0".repeat(64)});
   assert.equal(missing.status,"quarantined_candidate");

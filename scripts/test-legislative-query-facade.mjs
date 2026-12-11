@@ -50,9 +50,13 @@ eq(engine.getDossier({id:dossierId}).dossier.fieldEvidence.mainDocumentNumber.ra
 eq(engine.getDossier({id:"be:chamber:dossier:56:9999"}).status,"not_found_in_supplied_metadata");
 throws(()=>engine.getDossier({id:"DOC 56 1580/001"}));
 throws(()=>engine.getDossier({id:"be:chamber:document:56:1580:001"}));
+eq(engine.getDossierRelationships({id:dossierId}).graph.nodeObservedInIndex,false);
+eq(engine.getDossierRelationships({id:"be:chamber:dossier:56:9999"}).graph,null);
 const hit=engine.getDossier({id:dossierId});
 hit.dossier.titles.nl="mutation";
 eq(engine.getDossier({id:dossierId}).dossier.titles.nl,sample.titles.nl);
+const withAuthors=structuredClone(sample);withAuthors.mainDocument.authors=[{name:"synthetic person"}];
+eq(buildLegislativeQueryFacade({chamber:[withAuthors]}).getDossier({id:dossierId}).dossier.mainDocument.authors,undefined);
 const pub=engine.getPublication({id:publicationId});
 eq(pub.status,"observed");
 eq(pub.record.id,publicationId);
