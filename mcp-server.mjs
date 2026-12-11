@@ -345,9 +345,17 @@ export function bankruptcyCountIntent(query){
   if(first>last)return null;
   return {label:m[2],level:levels[m[1]]||null,month_from:first,month_to:last,nace_section:(m[4]||"ALL").toUpperCase()};
 }
+// Remove explicit downstream software context, not arbitrary catalogue
+// subjects (e.g. textile fabric), title identity, or explicit conjunctions.
+export function stripDownstreamContext(q){
+  if(/\s+AND\s+/.test(q))return q;
+  const contextual=q.replace(/\s+(?:for|in|using|with|voor|met|dans|pour|avec)\s+(?:Microsoft\s+Fabric|Microsoft\s+Power\s+BI|Power\s+BI)\s*[?.!]?\s*$/i,"")
+    .replace(/^\s*(?:Microsoft\s+Fabric|Microsoft\s+Power\s+BI|Power\s+BI)\s*:\s*/i,"").trim();
+  return contextual||q;
+}
 export async function searchDatasets(reader,args){
   const rawQuery=String(args?.query||""),q=rawQuery.slice(0,200),scope=["datasets","maps","publications","research","metadata","all"].includes(args?.scope)?args.scope:"datasets";
-  const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(q);let tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
+  const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(stripDownstreamContext(q));let tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
   const dataScope=scope==="datasets"||scope==="all";
   const topics=["geology","water","energy","transport","health","population","economy","environment","agriculture","education","government","places","other"];
   if(args?.topic!=null&&!topics.includes(args.topic))return{error:"topic must be one of: "+topics.join(", ")+"."};

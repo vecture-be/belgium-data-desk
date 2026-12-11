@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIndex, inheritCuratedLicences, reviewedCoverage, writeIndex, loadCuratedItems } from "./build-mcp-index.mjs";
-import { handleMcp, idShard, prefixKey, publicOrigin, tokenize, tokenShard, withPrecision, normalizeSearchIntent, historicalQueryHint, mcpTrafficClass, researchHits, researchDocument } from "../mcp-server.mjs";
+import { handleMcp, idShard, prefixKey, publicOrigin, tokenize, tokenShard, withPrecision, normalizeSearchIntent, stripDownstreamContext, historicalQueryHint, mcpTrafficClass, researchHits, researchDocument } from "../mcp-server.mjs";
 import worker, { makePreviewFile } from "../worker.mjs";
 import { AUTHORITIES, authoritiesFor, vatStatisticsIntent, municipalPvIntent, PV_REGIONAL_SOURCES } from "../public/dataset-authority-v1.mjs";
 import { expandWord } from "../public/dataset-synonyms-v1.mjs";
@@ -511,6 +511,15 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
 }
 
 const s5=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"air quality"}})).body.result.structuredContent;
+const fabricContext=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"air quality for Microsoft Fabric"}})).body.result.structuredContent;
+assert.equal(fabricContext.results[0].id,s5.results[0].id);
+assert.equal(fabricContext.normalized_query,"air quality");
+assert.equal(fabricContext.query_terms_not_ranked,undefined);
+assert.equal(stripDownstreamContext("Microsoft Fabric: population annual census municipality Belgium"),"population annual census municipality Belgium");
+assert.equal(stripDownstreamContext("population annual census municipality Belgium for Microsoft Fabric"),"population annual census municipality Belgium");
+assert.equal(stripDownstreamContext("textile fabric"),"textile fabric");
+assert.equal(stripDownstreamContext("air quality AND Microsoft Fabric"),"air quality AND Microsoft Fabric");
+assert.equal(stripDownstreamContext("Microsoft Fabric"),"Microsoft Fabric");
 assert.equal(s5.results[0].id,"national:3");
 assert.equal((await rpc("tools/call",{name:"search_datasets",arguments:{query:"???"}})).body.result.isError,true);
 

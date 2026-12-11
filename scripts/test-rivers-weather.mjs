@@ -443,7 +443,7 @@ const wx=(args,opts)=>atTime(NOW,()=>weather(makeDovClient({fetchImpl:kmi(opts),
   assert.equal(out.forecast.next_24h.precip_complete,false);
   assert.equal(out.forecast.next_24h.precip_coverage_hours,18);
   assert.equal(out.forecast.next_24h.precip_mm,undefined);
-  assert.equal(out.last_7_days.days_reported,6);assert.equal(out.last_7_days.precip_days,5);
+  assert.equal(out.last_7_days.days_reported,6);assert.equal(out.last_7_days.days_with_precipitation_data,5);
   assert.equal(out.last_7_days.total_precip_mm,undefined);assert.equal(out.last_7_days.observed_precip_mm,0);
   assert.equal(out.observed.last_24h.temperature_samples,22);assert.equal(out.observed.last_24h.temperature_complete,false);
   assert.match(out.key_facts.join(" "),/full-window total unavailable/);
