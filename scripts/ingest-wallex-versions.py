@@ -9,7 +9,7 @@ import sys
 import time
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, parse_qsl
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 ORIGIN = "https://wallex.wallonie.be"
@@ -154,12 +154,18 @@ def parse(url, raw):
             continue
         target = urljoin(url, href)
         p = urlsplit(target)
-        if p.scheme != "https" or p.username or p.password or p.fragment or len(target)>500:
+        if p.username or p.password or p.fragment or len(target)>500:
             continue
-        if p.netloc == "wallex.wallonie.be" and (ELI.fullmatch(p.path) or re.fullmatch(r"/(?:sites/wallex/)?contents/acts/\d+/\d+(?:/\d+)?\.html",p.path)) and not p.query:
+        if p.scheme == "https" and p.netloc == "wallex.wallonie.be" and (ELI.fullmatch(p.path) or re.fullmatch(r"/(?:sites/wallex/)?contents/acts/\d+/\d+(?:/\d+)?\.html",p.path)) and not p.query:
             relations.append({"type": relation, "targetUrl": target})
-        elif relation == "publisher_parliament_document" and p.netloc == "www.parlement-wallonie.be" and p.path == "/pwpages" and re.fullmatch(r"(?:iddoc=\d+&p=doc-recherche-det|p=doc-recherche-det&iddoc=\d+)", p.query):
-            relations.append({"type": relation, "targetUrl": target})
+        elif relation == "publisher_parliament_document" and p.scheme in ("http","https") and p.netloc in ("www.parlement-wallonie.be","parlement-wallonie.be") and p.path.rstrip("/") == "/pwpages":
+            try:
+                pairs = parse_qsl(p.query, strict_parsing=True)
+            except ValueError:
+                continue
+            q = dict(pairs)
+            if len(pairs)==2 and q.get("p")=="doc-recherche-det" and re.fullmatch(r"[1-9]\d*",q.get("iddoc","")):
+                relations.append({"type":relation,"targetUrl":"https://www.parlement-wallonie.be/pwpages?iddoc="+q["iddoc"]+"&p=doc-recherche-det","observedHref":target})
     relations = [dict(t) for t in sorted({tuple(sorted(x.items())) for x in relations})]
     publication = re.findall(r"M\.B\.\s+du\s+(" + D + r")", text[:matches[0].start()])
     return {"workId": "be:wallex:" + numac, "versionId": "be:wallex:" + numac + ":" + start,
