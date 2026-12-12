@@ -45,6 +45,22 @@ class Intake(unittest.TestCase):
         self.assertIsNone(cgi_link(ARCH+"&arch=002",SEED,eli_identity(SEED),"archive"))
     def test_transport(self):
         self.assertEqual(capture(SEED,lambda u:(ROOT,{"url":u,"sha256":"0"*64}))["pages"],[])
+    def test_refusal_halts_batch(self):
+        from urllib.error import HTTPError
+        calls=[]
+        def denied(url):
+            calls.append(url)
+            raise HTTPError(url,403,"denied",{},None)
+        fr=SEED.replace("/wet/","/loi/")
+        b=make_batch([SEED,fr],denied)
+        self.assertEqual(calls,[SEED])
+        self.assertEqual(b["observations"][0]["failure"],"http_403")
+        self.assertEqual(b["observations"][1]["coverage"],"not_attempted_after_refusal")
+        validate_batch(b)
+    def test_reject_extra_fields(self):
+        b=make_batch([SEED],reader)
+        b["observations"][0]["pages"][0]["raw_html"]="unexpected"
+        with self.assertRaises(ValueError): validate_batch(b)
     def test_private_replay(self):
         # The production CLI forbids retention in CI; exercise the same primitive
         # with an isolated synthetic temporary directory and restored environment.

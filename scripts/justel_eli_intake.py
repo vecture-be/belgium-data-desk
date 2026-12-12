@@ -11,6 +11,7 @@ from datetime import date, datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, parse_qsl
+from urllib.error import HTTPError, URLError
 
 ORIGIN = "https://www.ejustice.just.fgov.be"
 HOST = "www.ejustice.just.fgov.be"
@@ -185,6 +186,7 @@ def capture(seed, reader=publisher_reader, max_archives=MAX_ARCHIVES):
     pages, seen = [], set()
     url, archive = seed, None
     status = "archive_coverage_unverified"
+    failure = None
     while True:
         if url in seen:
             status = "archive_cycle"
@@ -192,10 +194,35 @@ def capture(seed, reader=publisher_reader, max_archives=MAX_ARCHIVES):
         seen.add(url)
         try:
             raw, transport = reader(url)
-            if transport.get("sha256") != digest(raw) or transport.get("url") != url:
-                raise ValueError("transport evidence mismatch")
-            row = header_evidence(raw, identity, url, archive)
+        except HTTPError as exc:
+            failure = "http_" + str(exc.code)
+            status = "source_unavailable_or_unverified"
+            break
+        except (URLError, OSError, TimeoutError):
+            failure = "transport_unavailable"
+            status = "source_unavailable_or_unverified"
+            break
         except Exception:
+            failure = "transport_unverified"
+            status = "source_unavailable_or_unverified"
+            break
+        try:
+            if transport.get("sha256") != digest(raw):
+                raise ValueError("transport digest mismatch")
+            if transport.get("url") != url:
+                # A redirect can be legitimate, but the final locator must be
+                # independently reviewed before permitting it in this intake.
+                raise ValueError("transport final locator differs")
+            row = header_evidence(raw, identity, url, archive)
+        except ValueError as exc:
+            # Only known constant error codes; never print publisher text or URL.
+            allowed = {"transport digest mismatch", "transport final locator differs",
+                       "invalid response size", "unverified source encoding",
+                       "missing Justel header boundary", "missing title NUMAC",
+                       "dossier date mismatch", "missing or conflicting labeled NUMAC",
+                       "conflicting archive count", "ambiguous archive frontier",
+                       "conflicting archive boundary"}
+            failure = str(exc) if str(exc) in allowed else "source_shape_unverified"
             status = "source_unavailable_or_unverified"
             break
         pages.append({**row, "url": url, "raw_sha256": digest(raw), "raw_bytes": len(raw),
@@ -213,7 +240,7 @@ def capture(seed, reader=publisher_reader, max_archives=MAX_ARCHIVES):
         if archive in {p["archive_id"] for p in pages}:
             status = "archive_cycle"
             break
-    return {"identity": identity, "pages": pages, "coverage": status}
+    return {"identity": identity, "pages": pages, "coverage": status, "failure": failure}
 
 def make_batch(seeds, reader=publisher_reader, max_archives=MAX_ARCHIVES):
     if not 1 <= len(seeds) <= MAX_SEEDS or len(set(seeds)) != len(seeds):
@@ -221,34 +248,100 @@ def make_batch(seeds, reader=publisher_reader, max_archives=MAX_ARCHIVES):
     # Validate all before any network request.
     for seed in seeds:
         eli_identity(seed)
+    observations = []
+    halted = False
+    for seed in seeds:
+        if halted:
+            observations.append({"identity": eli_identity(seed), "pages": [],
+                                 "coverage":"not_attempted_after_refusal", "failure":None})
+            continue
+        item = capture(seed, reader, max_archives)
+        observations.append(item)
+        if item["failure"] in ("http_401","http_403","http_429","http_451"):
+            halted = True
     return {"schema": SCHEMA, "source": "FPS Justice / Justel", "activation_eligible": False,
-            "observations": [capture(s, reader, max_archives) for s in seeds]}
+            "observations": observations}
 
 def validate_batch(batch):
-    if batch.get("schema") != SCHEMA or batch.get("activation_eligible") is not False:
+    def exact(obj, keys):
+        if not isinstance(obj, dict) or set(obj) != set(keys.split()):
+            raise ValueError("unexpected retained fields")
+    exact(batch, "schema source activation_eligible observations")
+    if batch["schema"] != SCHEMA or batch["source"] != "FPS Justice / Justel" or batch["activation_eligible"] is not False:
         raise ValueError("invalid metadata edition")
-    obs = batch.get("observations")
+    obs = batch["observations"]
     if not isinstance(obs, list) or not 1 <= len(obs) <= MAX_SEEDS:
         raise ValueError("invalid batch count")
+    seeds = set()
     for item in obs:
+        exact(item, "identity pages coverage failure")
         identity = eli_identity(item["identity"]["eli"])
-        if item["identity"] != identity or len(item["pages"]) > MAX_ARCHIVES+1:
-            raise ValueError("invalid identity or coverage")
+        if item["identity"] != identity or identity["eli"] in seeds:
+            raise ValueError("invalid identity")
+        seeds.add(identity["eli"])
+        coverage = item["coverage"]
+        if coverage not in ("archive_coverage_unverified","archive_cycle","source_unavailable_or_unverified",
+                            "reported_archive_count_matched","archive_budget_exhausted","not_attempted_after_refusal"):
+            raise ValueError("unknown coverage")
+        failure = item["failure"]
+        if failure is not None and (not isinstance(failure,str) or not re.fullmatch(
+                r"http_[1-5]\d{2}|transport_unavailable|transport_unverified|transport digest mismatch|transport final locator differs|invalid response size|unverified source encoding|missing Justel header boundary|missing title NUMAC|dossier date mismatch|missing or conflicting labeled NUMAC|conflicting archive count|ambiguous archive frontier|conflicting archive boundary|source_shape_unverified",failure)):
+            raise ValueError("invalid failure evidence")
+        if (coverage == "source_unavailable_or_unverified") != (failure is not None):
+            raise ValueError("inconsistent failure evidence")
+        pages = item["pages"]
+        if not isinstance(pages,list) or len(pages)>MAX_ARCHIVES+1 or (not pages and coverage not in ("source_unavailable_or_unverified","not_attempted_after_refusal")):
+            raise ValueError("invalid coverage")
+        if coverage == "not_attempted_after_refusal" and pages:
+            raise ValueError("unexpected capture")
         prev = None
-        for index, row in enumerate(item["pages"]):
-            if row["source_text_retained"] is not False or row["legal_force"] != "not_established":
+        seen_archives = set()
+        for index, row in enumerate(pages):
+            exact(row, "dossier archive_id reported_archive_count publisher_boundary_raw archive_frontier relationships representation source_text_retained legal_force url raw_sha256 raw_bytes observed_at")
+            if (row["source_text_retained"] is not False or row["legal_force"] != "not_established" or
+                row["representation"] != "unofficial_justel_consolidation_metadata"):
                 raise ValueError("invalid representation")
-            if not SHA.fullmatch(row["raw_sha256"]) or not 0 < row["raw_bytes"] <= MAX_BYTES:
+            if not re.fullmatch(re.escape(identity["act_date"])+r"/\d+",row["dossier"]):
+                raise ValueError("invalid dossier")
+            if not SHA.fullmatch(row["raw_sha256"]) or type(row["raw_bytes"]) is not int or not 0 < row["raw_bytes"] <= MAX_BYTES:
                 raise ValueError("invalid observation evidence")
+            observed = datetime.fromisoformat(row["observed_at"])
+            if observed.tzinfo is None or observed.utcoffset().total_seconds() != 0:
+                raise ValueError("invalid observation timestamp")
+            count = row["reported_archive_count"]
+            if count is not None and (index != 0 or type(count) is not int or count < 0):
+                raise ValueError("invalid archive count")
+            boundary = row["publisher_boundary_raw"]
+            if boundary is not None:
+                if not re.fullmatch(r"\d{2}-\d{2}-\d{4}",boundary):
+                    raise ValueError("invalid publisher boundary")
+                date.fromisoformat("-".join(boundary.split("-")[::-1]))
+            frontier = row["archive_frontier"]
+            if not isinstance(frontier,list) or len(frontier)>1:
+                raise ValueError("invalid archive frontier")
+            for link in frontier:
+                exact(link,"url archive_id")
+                if cgi_link(link["url"], row["url"], identity,"archive") != (link["url"],link["archive_id"]):
+                    raise ValueError("invalid archive frontier")
             if index == 0:
                 if row["url"] != identity["eli"] or row["archive_id"] is not None:
                     raise ValueError("invalid seed observation")
             else:
                 if not prev or {"url":row["url"], "archive_id":row["archive_id"]} not in prev["archive_frontier"]:
                     raise ValueError("unobserved archive membership")
-                if cgi_link(row["url"], identity["eli"], identity, "archive") != (row["url"], row["archive_id"]):
+                if cgi_link(row["url"], identity["eli"], identity, "archive") != (row["url"], row["archive_id"]) or row["archive_id"] in seen_archives:
                     raise ValueError("invalid archive locator")
+                seen_archives.add(row["archive_id"])
+            if not isinstance(row["relationships"],list) or (index and row["relationships"]):
+                raise ValueError("invalid relation evidence")
+            for rel in row["relationships"]:
+                exact(rel,"relation target_numac target_locator target_status")
+                if (rel["relation"]!="publisher_reports_modifies" or rel["target_status"]!="not_independently_retrieved" or
+                    rel["target_numac"]==identity["numac"] or cgi_link(rel["target_locator"],row["url"],identity,"modifies") != (rel["target_locator"],rel["target_numac"])):
+                    raise ValueError("invalid target reference")
             prev = row
+        if coverage == "reported_archive_count_matched" and (pages[0]["reported_archive_count"]!=len(pages)-1 or pages[-1]["archive_frontier"]):
+            raise ValueError("invalid completeness claim")
     return batch
 
 def private_directory(directory):
@@ -263,6 +356,8 @@ def private_directory(directory):
 def retain_batch(directory, batch):
     directory = private_directory(directory)
     raw = canonical(validate_batch(batch))
+    if not any(o["pages"] for o in batch["observations"]):
+        raise ValueError("no verified observations to retain")
     edition = digest(raw)
     target = directory / (edition + ".json")
     fd, temp = tempfile.mkstemp(prefix=".justel-", dir=directory)
@@ -309,7 +404,7 @@ def main():
         parser.error("retention requires scope/conditions review")
     batch = make_batch(args.seeds, max_archives=args.max_archives)
     report = {"observations": [{"numac":o["identity"]["numac"], "pages":len(o["pages"]), "coverage":o["coverage"],
-                                "references":sum(len(p["relationships"]) for p in o["pages"])} for o in batch["observations"]]}
+                                "references":sum(len(p["relationships"]) for p in o["pages"]), "failure":o["failure"]} for o in batch["observations"]]}
     if args.retain_dir:
         report["edition"] = retain_batch(args.retain_dir, batch)
         assert replay_batch(args.retain_dir, report["edition"]) == batch
