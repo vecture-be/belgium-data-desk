@@ -14,6 +14,9 @@ import re
 path=sys.argv[2]
 if not re.fullmatch(r"/api/WetgevingArtikel/[1-9][0-9]*/Versies",path): raise ValueError("unexpected path")
 raw,e=m.read(m.CODEX+path,"codex.opendata.api.vlaanderen.be")
+if e["url"]!=m.CODEX+path: raise ValueError("unexpected effective locator")
+if e["contentType"].split(";")[0].strip().lower() not in ("application/json","application/hal+json"): raise ValueError("unexpected media type")
+observed=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00","Z")
 def unique(pairs):
     out={}
     for k,v in pairs:
@@ -21,7 +24,7 @@ def unique(pairs):
         out[k]=v
     return out
 def invalid(_): raise ValueError("invalid constant")
-print(json.dumps({"payload":json.loads(raw.decode("utf-8"),object_pairs_hook=unique,parse_constant=invalid),"sha256":e["sha256"],"observedOn":datetime.datetime.now(datetime.timezone.utc).date().isoformat()},allow_nan=False))
+print(json.dumps({"payload":json.loads(raw.decode("utf-8"),object_pairs_hook=unique,parse_constant=invalid),"sha256":e["sha256"],"observedOn":observed[:10],"observedAt":observed},allow_nan=False))
 `;
 export async function readPublisher(path){
   const r=spawnSync("python3",["-c",bridge,join(root,"scripts/audit-legislative-sources.py"),path],{encoding:"utf8",timeout:60000,maxBuffer:16*1024*1024});
@@ -52,12 +55,24 @@ export async function loadPrivateEdition(dir,editionId){
   return replayCodexHistoricalEdition(JSON.parse(await readFile(file,"utf8")),editionId);
 }
 async function main(){
-  // Live dry run only. Retention for actual source editions is deliberately
-  // delegated to an operator after #478 conditions evidence is bound by #440.
-  const args=process.argv.slice(2);
-  if(args[0]!=="--observe"||args.length<2||args.slice(1).some(x=>! /^[1-9][0-9]*$/.test(x)))throw Error("usage: --observe ARTICLE_ID ... (no retention)");
-  const e=await captureCodexHistoricalEdition(args.slice(1).map(Number),{read:readPublisher});
+  const args=process.argv.slice(2), mode=args.shift();
+  if(mode==="--replay"){
+    if(args.length!==2)throw Error("usage: --replay DIR EDITION_ID");
+    const r=await loadPrivateEdition(args[0],args[1]);
+    console.log(JSON.stringify({editionId:r.editionId,articles:r.articles,versions:r.versions,replayed:true,activationEligible:false}));
+    return;
+  }
+  if(mode==="--select"){
+    if(args.length!==4||! /^[1-9][0-9]*$/.test(args[2]))throw Error("usage: --select DIR EDITION_ID ARTICLE_ID YYYY-MM-DD");
+    const r=await loadPrivateEdition(args[0],args[1]);
+    console.log(JSON.stringify(r.select(Number(args[2]),args[3])));
+    return;
+  }
+  const dir=mode==="--stage"?args.shift():null;
+  if(!["--observe","--stage"].includes(mode)||mode==="--stage"&&!dir||!args.length||args.some(x=>! /^[1-9][0-9]*$/.test(x)))throw Error("usage: --observe ARTICLE_ID ... | --stage PRIVATE_DIR ARTICLE_ID ...");
+  const e=await captureCodexHistoricalEdition(args.map(Number),{read:readPublisher});
   const r=replayCodexHistoricalEdition(e,e.editionId);
-  console.log(JSON.stringify({editionId:r.editionId,articles:r.articles,versions:r.versions,persistent:false,activationEligible:false}));
+  if(dir)await retainPrivateEdition(dir,e);
+  console.log(JSON.stringify({editionId:r.editionId,articles:r.articles,versions:r.versions,persistent:!!dir,activationEligible:false}));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(e=>{console.error(e.message);process.exitCode=1;});

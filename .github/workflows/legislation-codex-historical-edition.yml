@@ -28,4 +28,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node scripts/capture-codex-historical-edition.mjs --observe 1327027 1249379 1370373
+      - name: Capture actual scoped metadata and replay in a separate process
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          report="$(node scripts/capture-codex-historical-edition.mjs --stage "$dir" 1327027 1249379 1370373)"
+          echo "$report"
+          id="$(printf '%s' "$report" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).editionId')"
+          node scripts/capture-codex-historical-edition.mjs --replay "$dir" "$id"
+          node scripts/capture-codex-historical-edition.mjs --select "$dir" "$id" 1327027 2024-06-26 | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8"));if(r.version?.nativeVersionId!==1483297)process.exit(1);console.log("historical version selection passed")'
