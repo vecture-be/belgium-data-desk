@@ -75,11 +75,17 @@ const cm=d=>d==null?null:Math.round(d*100)||0;   // no "-0 cm"
 const fmtM=v=>v==null?null:v.toFixed(2)+" m";
 
 /** One provider's station layer -> stations with their latest level (one row per station: the newest, preferring Pv series). */
+async function riverJsonRetry(client,endpoint,opts,retryMs){
+  const first=await getJson(client,endpoint,opts);
+  if(!first.transient||first.status===429)return {...first,attempts:1};
+  await new Promise(resolve=>setTimeout(resolve,250));
+  return {...await getJson(client,endpoint,{...opts,timeoutMs:retryMs}),attempts:2};
+}
 async function stationLayer(client,key){
   const p=KIWIS[key];
-  const r=await getJson(client,url(p,{request:"getTimeseriesValueLayer",timeseriesgroup_id:p.level,metadata:"true",
-    md_returnfields:"ts_id,ts_name,station_no,station_name,ts_unitsymbol,ca_sta",ca_sta_returnfields:p.levelCa}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:CORE_TIMEOUT_MS});
-  if(r.error)return{error:r.error};
+  const r=await riverJsonRetry(client,url(p,{request:"getTimeseriesValueLayer",timeseriesgroup_id:p.level,metadata:"true",
+    md_returnfields:"ts_id,ts_name,station_no,station_name,ts_unitsymbol,ca_sta",ca_sta_returnfields:p.levelCa}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:CORE_TIMEOUT_MS},4000);
+  if(r.error)return{error:r.error,attempts:r.attempts};
   if(!Array.isArray(r.json))return{error:p.short+" answered without a station list"};
   const by=new Map();
   for(const row of r.json){
@@ -96,7 +102,7 @@ async function stationLayer(client,key){
     const newer=!old||valid&&!oldValid||valid===!!oldValid&&((Date.parse(s.time)||0)>(Date.parse(old.time)||0)||((Date.parse(s.time)||0)===(Date.parse(old.time)||0)&&/^Pv/.test(s.ts_name)&&!/^Pv/.test(old.ts_name)));
     if(newer)by.set(s.station_no,s);
   }
-  return{stations:[...by.values()]};
+  return{stations:[...by.values()],attempts:r.attempts};
 }
 
 /** Absolute level (m TAW/DNG) and the level above the gauge zero, per provider convention. */
@@ -455,6 +461,7 @@ export async function riverLevels(client,args,{assets}={}){
   return clean({key_facts:facts.slice(0,10),complete:fcFailed.length||failed.length||detailsFailed.length||views.some(v=>v.latest.vertical_reference==="unknown"||v.history_note||v.official_status?.stale)?false:null,
     location:loc?clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}):null,place,
     search:clean({mode,radius_km:loc?radius:null,river:river||null,gauges_reporting_now:pool.length,gauges_not_reporting:retired,services_not_answering:failed.length?failed:null,
+      gauge_list_attempts:layers.some(l=>l.attempts>1)?Object.fromEntries(ENABLED.map((k,i)=>[k,layers[i].attempts??1])):null,
       forecasts_not_answering:fcFailed.length?fcFailed:null,details_not_answering:detailsFailed.length?detailsFailed:null}),
     gauges:views,
     definitions:{level_m_taw:"Water level in metres above the Belgian reference level TAW/DNG (Tweede Algemene Waterpassing = Deuxième Nivellement Général). Levels at different gauges are not comparable as depths: each river bed has its own height.",

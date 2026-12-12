@@ -195,9 +195,10 @@ export async function airQuality(client,args,{assets}={}){
   const standards={annual_ugm3:ANNUAL,who_24h_ugm3:DAILY_WHO,sources:"WHO global air quality guidelines (2021); EU limit values: Directive 2008/50/EC (current) and Directive (EU) 2024/2881 (from 2030)."};
   const facts=[];
   const labels={no2:"NO2",pm25:"PM2.5",pm10:"PM10",o3:"O3",bc:"BC"};
-  if(valid.length)facts.push((isCurrent?"RECENT HOURLY MODEL":"LATEST AVAILABLE HOURLY MODEL (not necessarily current)")+ " (4 km cell"+(commonTime?", "+commonTime:"; timestamps differ or are unknown")+"): "+valid.map(o=>labels[o.p]+" "+o.v+(!commonTime&&o.time?" at "+o.time:"")).join(", ")+" µg/m³.");
   const bcQuality=blackCarbonConsistency(current,stations?.stations);
-  if(bcQuality)facts.push("Black carbon: a same-hour station/model difference of at least 50-fold was observed. The model value is reported unchanged, but its scaling has not been independently validated. See bc_model_quality.");
+  const summaryHourly=valid.filter(o=>o.p!=="bc"||!bcQuality);
+  if(summaryHourly.length)facts.push((isCurrent?"RECENT HOURLY MODEL":"LATEST AVAILABLE HOURLY MODEL (not necessarily current)")+ " (4 km cell"+(commonTime?", "+commonTime:"; timestamps differ or are unknown")+"): "+summaryHourly.map(o=>labels[o.p]+" "+o.v+(!commonTime&&o.time?" at "+o.time:"")).join(", ")+" µg/m³.");
+  if(bcQuality)facts.push("Black carbon: a same-hour station/model difference of at least 50-fold was observed. The model value is withheld from this summary; the unverified source value is retained in now and bc_model_quality. Do not infer a conversion factor.");
   if(forecast?.[0]?.belaqi)facts.push("BelAQI forecast: today ("+forecast[0].date+") "+forecast[0].belaqi+" ("+forecast[0].label+")"+forecast.slice(1).filter(f=>f.belaqi).map(f=>", "+f.date+" "+f.belaqi+" ("+f.label+")").join("")+" on IRCEL's 1 (excellent) to 10 (horrible) scale.");
   const an=streetOut||annualOut;
   const annualAvailable=annual.filter(p=>an?.[p]);

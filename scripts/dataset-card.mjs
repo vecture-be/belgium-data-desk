@@ -370,8 +370,8 @@ function summarise(cols,parsed,whole,repairsIn,extra,delimiter){
   }
   const repairs={...(repairsIn?.coordinates&&repairsIn.coordinates.rows?{coordinates:repairsIn.coordinates}:{}),...(missing.length?{missing_codes:missing}:{})};
   const columns=cols.map((c,i)=>{
-    const type=c.filled&&c.dates/c.filled>=0.9?"date":c.filled&&c.periods/c.filled>=0.9?"period":c.filled&&c.nums/c.filled>=0.9?(c.ints===c.nums?"integer":"number"):parsed.types[i]==="boolean"?"boolean":"text";
-    const out={name:c.name,type,filled_pct:rows?pct(c.filled/rows):0,distinct:c.capped?MAX_DISTINCT+"+":c.distinct.size};
+    const type=parsed.multiValueRows?.[i]?"string":c.filled&&c.dates/c.filled>=0.9?"date":c.filled&&c.periods/c.filled>=0.9?"period":c.filled&&c.nums/c.filled>=0.9?(c.ints===c.nums?"integer":"number"):parsed.types[i]==="boolean"?"boolean":"text";
+    const out={name:c.name,type,filled_pct:rows?pct(c.filled/rows):0,distinct:c.capped?MAX_DISTINCT+"+":c.distinct.size,...(parsed.multiValueRows?.[i]?{multi_value:{separator:";",rows_observed:parsed.multiValueRows[i],scope:whole?"whole_file":"rows_read"}}:{})};
     if(type==="date"){
       // Keep the coarsest observed calendar precision. Sorting uses padded
       // dates internally, but a month label is not a day-of-month observation.

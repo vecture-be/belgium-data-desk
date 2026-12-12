@@ -371,7 +371,9 @@ export function generationMixStats(rows,from,to){
   const expectedSlots=expectedKeys.length*expected,validSlots=components.filter(c=>c.expected_for_era).reduce((a,c)=>a+c.quarter_hours,0);
   const reportedSlots=components.filter(c=>c.expected_for_era).reduce((a,c)=>a+c.reported_quarter_hours,0);
   const joint=[...slots.get(expectedKeys[0]).keys()].filter(t=>expectedKeys.every(k=>slots.get(k).has(t))).length;
+  const nonnegativeObserved=observed.length>0&&total>0&&keys.every(k=>[...slots.get(k).values()].every(v=>v>=0));
   const shares=complete&&total>0&&observed.every(x=>x.sum>=0);
+  const observedShares=!complete&&nonnegativeObserved&&!unknown&&!invalid&&!unexpected&&knownEra;
   return {interval_coverage_complete:complete,expected_quarter_hours:expected,expected_entsoe_components:expectedKeys.length,
     reporting_era:!knownEra?"unverified_before_2020":storageExpected?"2025_onward":"2020_2024",
     reporting_footprint_verified:knownEra,expected_component_slots:expectedSlots,reported_component_slots:reportedSlots,
@@ -381,8 +383,8 @@ export function generationMixStats(rows,from,to){
     fuel_coverage:coverage.map(({sum,observations,...x})=>x),
     component_coverage:components.map(({sum,...x})=>x),
     by_fuel:observed.filter(x=>x.sum!==0).sort((a,b)=>b.sum-a.sum).map(x=>({fuel:FUEL_EN[x.elia_fuel_type],elia_fuel_type:x.elia_fuel_type,gwh:x.observed_gwh,complete:x.complete,...(x.complete?{daily_gwh:x.daily_gwh}:{}),
-      ...(shares?{share_pct:round(100*x.sum/total,1)}:{})})),
-    note:"Observed energy sums include available component intervals only. Null or missing values are not zero. A fuel with complete coverage can have a daily_gwh even when the overall mix is incomplete. Total and shares require the reviewed reporting-era footprint and valid quarter-hours. Before 2025 Energy Storage is not expected in this publication, which does not establish zero physical storage generation. Physical energy accounting is not independently validated."};
+      ...(shares?{share_pct:round(100*x.sum/total,1)}:observedShares?{observed_share_pct:round(100*x.sum/total,1)}:{})})),
+    note:"Observed energy sums include available component intervals only. Null or missing values are not zero. A fuel with complete coverage can have a daily_gwh even when the overall mix is incomplete. Full-day total and shares require the reviewed reporting-era footprint and valid quarter-hours. Partial observed_share_pct uses only valid observed energy as denominator, not the full day. Missing values may not be nonnegative; an observed sum is not asserted to be a lower bound. Before 2025 Energy Storage is not expected in this publication, which does not establish zero physical storage generation. Physical energy accounting is not independently validated."};
 }
 async function mixOf(client,from,to){
   const r=await ods(client,"ods201",{select:"datetime,resolutioncode,fueltypeentsoe,fueltypepublication,generatedpower",where:windowWhere(from,to),order_by:"datetime"},{ttl:PAST_TTL});
@@ -462,10 +464,10 @@ function imbalanceStats(reconciled,from,to){
 }
 const eur=v=>(v<0?"-€":"€")+nf(Math.abs(v));
 function mixFact(label,mix){
-  const top=mix.by_fuel.slice(0,5).map(f=>f.fuel+" "+f.gwh+" GWh"+(!f.complete?" (partial)":"")+(f.share_pct!=null?" ("+Math.round(f.share_pct)+" %)":"")).join(", ");
+  const top=mix.by_fuel.slice(0,5).map(f=>f.fuel+" "+f.gwh+" GWh"+(!f.complete?" (partial)":"")+(f.share_pct!=null?" ("+Math.round(f.share_pct)+" %)":f.observed_share_pct!=null?" ("+f.observed_share_pct+" % of observed energy)":"")).join(", ");
   if(!mix.interval_coverage_complete){
     const missing=mix.fuel_coverage.filter(x=>x.expected_for_era&&!x.complete).map(x=>x.elia_fuel_type+" "+x.quarter_hours+"/"+x.expected_quarter_hours);
-    return "Incomplete generation by fuel "+label+": "+(mix.observed_gwh!=null?mix.observed_gwh+" GWh in available observations":"no valid component observations")+"; full-day total and fuel shares withheld. Incomplete fuel coverage: "+(missing.join(", ")||"unverified reporting footprint or unrecognised/invalid rows")+(top?"; observed: "+top:"")+".";
+    return "Incomplete generation by fuel "+label+": "+(mix.observed_gwh!=null?mix.observed_gwh+" GWh in available observations":"no valid component observations")+"; full-day total and shares withheld; observed shares (if shown) are not full-day shares. Incomplete fuel coverage: "+(missing.join(", ")||"unverified reporting footprint or unrecognised/invalid rows")+(top?"; observed: "+top:"")+".";
   }
   return "Elia generation by fuel "+label+": "+mix.total_gwh+" GWh"+(top?", of which "+top:"")+" (complete reviewed component intervals; physical balance with load not independently verified).";
 }

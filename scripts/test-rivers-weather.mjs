@@ -223,6 +223,13 @@ const river=(args,opts)=>atTime(NOW,()=>{const client=makeDovClient({fetchImpl:k
   assert.equal(f.next_high_waters[0].level_m_taw,5.1);
   assert.match(out.key_facts[0],/HIC forecast \(run [^)]+\): next high water \d+ Nov, \d\d:\d\d at 5\.10 m, then \d+ Nov, \d\d:\d\d at 5\.10 m; next low water/);
 }
+{ // A transient gauge-list failure gets one bounded retry, not a missing station.
+  let attempts=0;
+  const out=await river({latitude:50.838,longitude:4.643,max_stations:5},{alter:(p,host)=>{
+    if(host==="hicws.vlaanderen.be"&&p.request==="getTimeseriesValueLayer"&&p.timeseriesgroup_id==="156154"&&++attempts===1)return new Response("temporary",{status:503});
+  }});
+  assert.equal(attempts,2);assert.equal(out.search.gauge_list_attempts?.hic,2);
+}
 { // nearest gauges by coordinates; the retired gauge is counted but not listed; one service down is reported, not hidden
   const out=await river({latitude:50.838,longitude:4.643,max_stations:5},{hicDown:true});
   assert.ok(out.gauges.every(g=>g.station_no!=="K08_016"));

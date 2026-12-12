@@ -2340,3 +2340,7 @@ console.log(JSON.stringify({ok:true,mcp:"search/get/preview/overview/authority",
   assert.match(evidence.observation_gap.excerpt,/19 tot en met 21 maart/);
   assert.match(evidence.observation_gap.excerpt,/geen data vanwege een defect/);
 }
+
+{const {reviewedColumn}=await import("../mcp-server.mjs");
+const id="harvest:brussels-open-data:bornes-de-recharge-pour-voitures-electriques-rbc",url="https://bruxellesdata.opendatasoft.com/explore/dataset/bornes-de-recharge-pour-voitures-electriques-rbc/download/?format=csv",col={name:"power",type:"integer",min:230,max:1000};
+const c=reviewedColumn(id,col,url);assert.equal(c.unit,"V");assert.equal(c.type,"string");assert.equal(c.max,undefined);assert.equal(reviewedColumn(id,col,"https://other.example/file"),col);}

@@ -130,6 +130,7 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   assert.equal(exact.rolling_12_months.on_time_pct,90.1);
   assert.equal(exact.last_13_months.at(-1).on_time_trains,9005);
   assert.equal(exact.yesterday.records_without_measured_arrival,20);
+  assert.match(exact.key_facts.join(' '),/20 source records had no measured arrival and are excluded/);
   assert.equal(exact.yesterday.trains_starting_here,undefined);
   assert.equal(exact.daily_evidence.complete,true);
   const inconsistent=await run({station:"Leuven"},{alter:alterHistory(history.map((r,i)=>i===0?{...r,sumofreg:9004}:r))});
