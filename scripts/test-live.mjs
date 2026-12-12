@@ -561,6 +561,10 @@ const bc=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWi
 assert.equal(bc.now.bc_ugm3,0.0196,"positive source black-carbon values must not round to zero");
 assert.equal(bc.now.no2_ugm3,29.6,"named vector layers must be mapped by identity even when returned in reverse order");
 assert.match(bc.key_facts[0],/BC 0\.0196/);
+const flaggedSos=()=>new Response(JSON.stringify([{parameters:{phenomenon:{label:"Black Carbon"}},uom:"µg/m³",lastValue:{timestamp:Date.parse("2026-11-06T18:00:00Z"),value:2}}]));
+const flagged=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",lowBC],[u=>u.pathname.endsWith("/stations"),SOS_ST],[u=>u.pathname.endsWith("/timeseries"),flaggedSos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
+assert.equal(flagged.now.bc_ugm3,0.0196);assert.ok(flagged.bc_model_quality);
+assert.doesNotMatch(flagged.key_facts[0],/BC 0\.0196/);assert.match(flagged.key_facts.join(" "),/withheld from this summary/);
 // Temporal and unit evidence: reproduce publisher timestamps and integer
 // years, with mixed-year, stale-window and threshold-edge controls.
 const edgeWms=async u=>{
