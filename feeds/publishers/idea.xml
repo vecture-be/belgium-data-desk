@@ -4,6 +4,10 @@
 <link rel="self" href="https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/idea.xml"/>
 <link href="https://github.com/vecture-be/belgium-data-desk/tree/data-changes"/>
 <id>https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/idea.xml</id>
-<updated>1970-01-01T00:00:00Z</updated>
+<updated>2026-12-12T00:00:00Z</updated>
 <author><name>Belgium Data Desk</name></author>
+<entry><title>Changed: IDEA - Routes d'accès et équipements des Parcs d'Activité Economique</title><link href="https://www.odwb.be/explore/dataset/liste-des-parcs-d-activite-economique-idea/download/?format=csv"/><id>urn:bdd:2026-12-12:change::harvest:open-data-wallonie-bruxelles:liste-des-parcs-d-activite-economique-idea</id><updated>2026-12-12T00:00:00Z</updated><summary>IDEA: +54 / −54 distinct rows; objectid now 1–66 (was 1–468); superficie_disponible_m2 now 0–365,307.22 (was 0–395,771.89)</summary></entry>
+<entry><title>Changed: IDEA - Liste des Espaces locatifs disponibles</title><link href="https://www.odwb.be/explore/dataset/espaces-locatifs-idea/download/?format=csv"/><id>urn:bdd:2026-12-12:change::harvest:open-data-wallonie-bruxelles:espaces-locatifs-idea</id><updated>2026-12-12T00:00:00Z</updated><summary>IDEA: +41 / −42 distinct rows; objectid now 37–1,162 (was 37–1,164)</summary></entry>
+<entry><title>Changed: IDEA - Liste des entreprises sur les Parcs d'Activité Economique</title><link href="https://www.odwb.be/explore/dataset/entreprises-sur-les-parcs-d-activites-economiques-idea/download/?format=csv"/><id>urn:bdd:2026-12-12:change::harvest:open-data-wallonie-bruxelles:entreprises-sur-les-parcs-d-activites-economiques-idea</id><updated>2026-12-12T00:00:00Z</updated><summary>IDEA: +12 / −9 distinct rows; objectid now 1–1,181 (was 1–1,180)</summary></entry>
+<entry><title>Changed: IDEA - Liste des stations d'épuration</title><link href="https://www.odwb.be/explore/dataset/stations-d-epuration-idea/download/?format=csv"/><id>urn:bdd:2026-12-12:change::harvest:open-data-wallonie-bruxelles:stations-d-epuration-idea</id><updated>2026-12-12T00:00:00Z</updated><summary>IDEA: +6 / −6 distinct rows</summary></entry>
 </feed>

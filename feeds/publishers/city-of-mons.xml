@@ -4,6 +4,8 @@
 <link rel="self" href="https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/city-of-mons.xml"/>
 <link href="https://github.com/vecture-be/belgium-data-desk/tree/data-changes"/>
 <id>https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/city-of-mons.xml</id>
-<updated>1970-01-01T00:00:00Z</updated>
+<updated>2026-12-12T00:00:00Z</updated>
 <author><name>Belgium Data Desk</name></author>
+<entry><title>⚠ columns were removed: Parkings</title><link href="https://www.odwb.be/api/explore/v2.1/catalog/datasets/parkings-a-mons/exports/csv?use_labels=true#"/><id>urn:bdd:2026-12-12:alert:columns_removed:national:https://www.odwb.be/explore/dataset/parkings-a-mons/</id><updated>2026-12-12T00:00:00Z</updated><summary>City of Mons: +33 / −33 distinct rows; columns added: Name, Geometry, FID; columns removed: Total visiteurs 2026, Total transactions financières 2026, Moyenne mensuelle d'abonnés en 2026</summary></entry>
+<entry><title>Changed: Parkings</title><link href="https://www.odwb.be/api/explore/v2.1/catalog/datasets/parkings-a-mons/exports/csv?use_labels=true#"/><id>urn:bdd:2026-12-12:change::national:https://www.odwb.be/explore/dataset/parkings-a-mons/</id><updated>2026-12-12T00:00:00Z</updated><summary>City of Mons: +33 / −33 distinct rows; columns added: Name, Geometry, FID; columns removed: Total visiteurs 2026, Total transactions financières 2026, Moyenne mensuelle d'abonnés en 2026</summary></entry>
 </feed>
