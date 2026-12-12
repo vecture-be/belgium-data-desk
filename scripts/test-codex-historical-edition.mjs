@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import {mkdtemp,rm,writeFile} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {captureCodexHistoricalEdition,replayCodexHistoricalEdition} from "../lib/codex-historical-edition.mjs";
+import {retainPrivateEdition,loadPrivateEdition} from "./capture-codex-historical-edition.mjs";
+const row=(Id,StartDatum,EindDatum)=>({Id,StartDatum,EindDatum,StartDatumConditie:"SpecifiedDate",EindDatumConditie:"SpecifiedDate",Tekst:"excluded",name:"excluded"});
+const a=row(1,"2023-01-01","2024-06-26"),b=row(2,"2024-06-27",null);
+const wrap=(rows,total=rows.length)=>({payload:{TotaalAantal:total,ResultatenLijst:rows},sha256:"a".repeat(64),observedOn:"2026-12-11",observedAt:"2026-12-11T12:00:00.000Z"});
+let calls=0;
+const e=await captureCodexHistoricalEdition([42],{read:async()=>wrap(++calls===1?[a,b]:[b,a])});
+assert.equal(calls,2);assert.equal(e.body.policy.releaseApproved,false);assert.ok(!JSON.stringify(e).includes("excluded"));
+const r=replayCodexHistoricalEdition(e,e.editionId);
+assert.equal(r.versions,2);
+assert.equal(r.select(42,"2024-06-26").version.nativeVersionId,1);
+assert.equal(r.select(42,"2024-06-27").version.nativeVersionId,2);
+assert.equal(r.select(99,"2024-06-27").status,"article_not_in_edition");
+assert.equal(r.select(42,"2005-01-01").status,"historical_coverage_unverified");
+await assert.rejects(captureCodexHistoricalEdition([42],{read:async()=>wrap([a],2)}),/partial/);
+await assert.rejects(captureCodexHistoricalEdition([42],{read:async()=>({...wrap([a]),observedAt:"2026-12-12T12:00:00.000Z"})}),/source evidence/);
+let n=0;await assert.rejects(captureCodexHistoricalEdition([42],{read:async()=>wrap(++n===1?[a]:[b])}),/changed/);
+await assert.rejects(captureCodexHistoricalEdition([42,43],{read:async()=>wrap([a])}),/collision/);
+await assert.rejects(captureCodexHistoricalEdition([42],{read:async()=>wrap([{...a,WetgevingArtikelId:99}])}),/identity/);
+assert.throws(()=>replayCodexHistoricalEdition({...e,body:{...e.body,activationEligible:true}},e.editionId),/digest/);
+const dir=await mkdtemp(join(tmpdir(),"codex-edition-"));
+try {
+  const path=await retainPrivateEdition(dir,e);
+  assert.equal(await retainPrivateEdition(dir,e),path);
+  assert.equal((await loadPrivateEdition(dir,e.editionId)).select(42,"2024-06-27").version.nativeVersionId,2);
+  await writeFile(path,"{}");
+  await assert.rejects(loadPrivateEdition(dir,e.editionId),/digest/);
+  await assert.rejects(retainPrivateEdition(dir,e),/digest/);
+} finally {await rm(dir,{recursive:true,force:true});}
+console.log("Codex historical edition: deterministic capture, projection, selection, immutable file replay and corruption checks passed");
