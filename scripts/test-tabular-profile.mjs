@@ -187,3 +187,6 @@ for(let cut=0;cut<=positional.length;cut++){
   const {delimiter,...expected}=raw;assert.deepEqual(a.finish({complete:false}),expected);
 }
 assert.equal(parseDelimitedText("a;b\n1;2;3\n",{delimiter:";",headerMode:"raw"}).malformedRows,1);
+
+{const p=parseDelimitedText('id,power\n1,230\n2,"230;400"\n',{delimiter:",",inferRows:1});
+assert.deepEqual(p.types,["integer","string"]);assert.deepEqual(p.multiValueRows,[0,1]);}
