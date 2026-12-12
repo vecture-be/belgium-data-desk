@@ -1,0 +1,23 @@
+name: Wallex version intake
+on:
+  pull_request:
+    paths:
+      - 'scripts/ingest-wallex-versions.py'
+      - 'scripts/test-wallex-versions.py'
+      - '.github/workflows/legislation-wallex-versions.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-wallex-versions.py
+  actual-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/ingest-wallex-versions.py --max-pages 15 --output "$RUNNER_TEMP/wallex-batch.json"
+      - run: python3 scripts/test-wallex-versions.py --actual "$RUNNER_TEMP/wallex-batch.json"

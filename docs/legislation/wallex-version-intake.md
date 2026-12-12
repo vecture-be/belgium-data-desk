@@ -1,0 +1,16 @@
+# Wallex historical ELI metadata intake (#482)
+
+Isolated source adapter, not an independent graph or edition store. Current official [terms](https://wallex.wallonie.be/contents/djas/1/1043.html), directly reread on 2026-12-12, dated 2026-12-08, permit commercial reuse subject to explicit exceptions. The older search snippet/PDF is inconsistent with the current HTML. Preserve the origin, cite the source, record capture date, review item-specific exceptions; no claim of official authenticity. The [editorial policy](https://wallex.wallonie.be/home/que-contient-wallex.html) explains that some court decisions, suspensions, and errata are notes, not new versions. Never infer absence of amendments from version count.
+
+## Actual independent source controls (web review, 2026-12-12)
+
+- [2016009236, 2016-06-03](https://wallex.wallonie.be/eli/loi-decret/2016/05/04/2016009236/2016/06/03), [2024-01-23](https://wallex.wallonie.be/eli/loi-decret/2016/05/04/2016009236/2024/01/23), [2024-04-01](https://wallex.wallonie.be/eli/loi-decret/2016/05/04/2016009236/2024/04/01). Middle version explicitly reports 23 Jan–31 Mar 2024; navigation reports first 3 Jun 2016–22 Jan 2024, latest starts 1 Apr 2024. The observed April page reports an open end, not verified legal force. Middle and April pages report modifications by 2019-04-07 and 2023-12-25 laws; linked native pages redirect to ELI 2019011575 and 2024000568 when separately reviewed.
+- [2022207332](https://wallex.wallonie.be/eli/loi-decret/2022/11/24/2022207332): reports publication 2022-12-29 and start 2023-01-08. Explicit source link to [Walloon Parliament document 116077](https://www.parlement-wallonie.be/pwpages?iddoc=116077&p=doc-recherche-det) (1078, 2022–2023) and related [2026000912](https://wallex.wallonie.be/eli/arrete/2026/01/08/2026000912). Preserve relationship types as publisher-reported, not independently established graph edges.
+
+These are reviewed factual controls, not persisted raw source bytes or machine-run verification.
+
+## Operator path
+
+Run `python scripts/test-wallex-versions.py`. Opt-in `python scripts/ingest-wallex-versions.py --max-pages 15 --output /private/new-wallex-batch.json` only after review of item exceptions for the seeds. Output is a new local metadata file (0600); no source text, no public artifact upload. Default without output prints aggregate diagnostics only. Use explicit exact ELI seeds. Each discovered date is a candidate until fetched and reconciled with its own footer. Refusal or schema failure stops the traversal; do not retry around restrictions. No claim of comprehensive portal coverage, no full-history guarantee beyond the observed publisher navigation. No API/bulk endpoint established.
+
+The metadata batch is a portable input for #440/#477 and #399, not a canonical activated manifest. Source response hashes bind observations but cannot independently replay raw bytes, which are not retained. The output digest verifies metadata integrity, not publisher authenticity or reviewer approval. Source-specific exceptions still need review for expanded seeds. A failed or partial batch must not be activated. The coordinator owns canonical graph binding and edition persistence. No existing public MCP tool, worker, package or shared workflow changed.
