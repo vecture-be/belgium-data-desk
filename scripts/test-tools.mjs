@@ -118,11 +118,15 @@ for(const tool of LIVE_TOOLS){
   assert.ok(validateVatSnapshot(s),"reviewed crosstables reconcile at all dimensions");
   const e=await vatEvidence(assets,VAT_ID);
   assert.equal(e.published_cell_positions,432);
+  const {createHash}=await import("node:crypto");
+  const raw=fs.readFileSync(new URL("../public/structured-data/vat-enterprises/2025.json",import.meta.url));
+  assert.equal(e.source_json_audit.snapshot_sha256,createHash("sha256").update(raw).digest("hex"));
+  assert.equal(e.source_json_audit.matched,432);assert.equal(e.source_json_audit.distributions.length,3);
   assert.equal(Object.values(s.tables).flatMap(t=>Object.values(t).flat()).filter(v=>v===null).length,e.null_cells);
   assert.equal(await vatEvidence(assets,"curated:statbel-vat-legal-form-2025"),null);
   const q=(args={},a=assets)=>vatEnterpriseStatistics.run(null,{year:2025,nace_vintage:2025,...args},{assets:a});
   const all=await q();
-  assert.equal(all.rows.length,23);
+  assert.equal(all.rows.length,23);assert.equal(all.provenance.source_json_audit.matched,432);
   assert.ok(!all.rows.some(r=>r.nace_section==="ALL"));
   assert.equal(all.published_total.active,1202139);
   assert.equal(all.published_total.registrations,119189);
