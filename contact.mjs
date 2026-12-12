@@ -45,6 +45,13 @@ export function languageFor(g){
   const geo=String(g?.geography||"").toLowerCase(),mail=String(g?.contact?.email||"").toLowerCase(),pub=String(g?.publisher||"").toLowerCase();
   const declared=[...new Set((Array.isArray(g?.languages)?g.languages:[]).map(x=>String(x).toLowerCase().split(/[-_]/)[0]).filter(x=>LANGS.includes(x)))];
   if(declared.length===1)return declared[0];
+  // Conservative lexical signals only; ambiguous or multilingual titles
+  // fall through to the existing institutional-language heuristic.
+  const title=String(g?.title||"").normalize("NFKC").toLowerCase();
+  const words=new Set(title.match(/\p{L}+/gu)||[]);
+  const signals={nl:["overzicht","laadpunten","laadpalen","gemeenten","gegevens","bevolking","verkeersgegevens","voor","van","het"],fr:["bornes","recharge","données","communes","population","pour","des","du","les"],en:["overview","charging","points","data","municipalities","for","the","of"],de:["übersicht","ladestationen","gemeinden","daten","für","der","und"]};
+  const scores=Object.entries(signals).filter(([lang])=>!declared.length||declared.includes(lang)).map(([lang,terms])=>[lang,terms.filter(t=>words.has(t)).length]).sort((a,b)=>b[1]-a[1]);
+  if(scores[0]?.[1]>=2&&scores[0][1]>(scores[1]?.[1]||0))return scores[0][0];
   const host=u=>{try{return new URL(u).hostname.toLowerCase()}catch{return""}};
   const hosts=[host(g?.landing_page),...(g?.files||[]).map(f=>host(f.url))];
   if(/ostbelgien|german-speaking|deutschsprachig/.test(geo+" "+pub)||hosts.some(h=>/(^|\.)ostbelgien\.be$/.test(h)))return"de";
