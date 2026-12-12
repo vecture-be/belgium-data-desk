@@ -2344,3 +2344,36 @@ console.log(JSON.stringify({ok:true,mcp:"search/get/preview/overview/authority",
 {const {reviewedColumn}=await import("../mcp-server.mjs");
 const id="harvest:brussels-open-data:bornes-de-recharge-pour-voitures-electriques-rbc",url="https://bruxellesdata.opendatasoft.com/explore/dataset/bornes-de-recharge-pour-voitures-electriques-rbc/download/?format=csv",col={name:"power",type:"integer",min:230,max:1000};
 const c=reviewedColumn(id,col,url);assert.equal(c.unit,"V");assert.equal(c.type,"string");assert.equal(c.max,undefined);assert.equal(reviewedColumn(id,col,"https://other.example/file"),col);}
+
+{ // Feature preview is not part of the production lock. Full is exact.
+  const {toolsFor}=await import("../mcp-server.mjs");
+  const {projectDetail}=await import("../lib/response-detail.mjs");
+  const previewEnv={...env,MCP_RESPONSE_DETAIL_PREVIEW:"1"};
+  const baseline=toolsFor(env),candidate=toolsFor(previewEnv);
+  assert.equal(candidate.length,baseline.length);
+  assert.equal(baseline.find(t=>t.name==="electricity_grid").inputSchema.properties.detail,undefined);
+  assert.deepEqual(candidate.find(t=>t.name==="electricity_grid").inputSchema.properties.detail.enum,["summary","full"]);
+  assert.ok(candidate.find(t=>t.name==="weather").description.length<baseline.find(t=>t.name==="weather").description.length);
+  assert.equal(candidate.find(t=>t.name==="fetch").inputSchema.properties.detail,undefined);
+  const component={complete:true,expected_for_era:true,quarter_hours:96,expected_quarter_hours:96,missing_row_quarter_hours:0,null_or_non_numeric_quarter_hours:0,conflicting_quarter_hours:0};
+  const partial={...component,complete:false,quarter_hours:32,null_or_non_numeric_quarter_hours:64};
+  const full={complete:false,key_facts:["64 intervals missing"],provenance:{source:"Elia"},generation_mix:{interval_coverage_complete:false,observed_gwh:210.9,component_coverage:[...Array.from({length:18},()=>({...component})),partial],fuel_coverage:[component,partial],by_fuel:[{fuel:"Water",observed_share_pct:1}]}};
+  const before=JSON.stringify(full),summary=projectDetail("electricity_grid",full);
+  assert.equal(JSON.stringify(full),before);assert.equal(projectDetail("electricity_grid",full,"full"),full);
+  assert.equal(summary.complete,false);assert.deepEqual(summary.key_facts,full.key_facts);assert.deepEqual(summary.provenance,full.provenance);
+  assert.deepEqual(summary.generation_mix.component_coverage,[partial]);assert.equal(summary.generation_mix.component_coverage_summary.complete_rows_omitted,18);
+  assert.equal(summary.generation_mix.observed_gwh,210.9);assert.deepEqual(summary.generation_mix.by_fuel,full.generation_mix.by_fuel);
+  assert.ok(JSON.stringify(summary).length<before.length*0.5,"representative component-heavy fixture should shrink by >50%");
+  const issue={duplicate_rows:1};assert.equal(projectDetail("electricity_grid",{imbalance_observation_integrity:issue}).imbalance_observation_integrity,issue);
+  const err={error:"upstream unavailable"};assert.equal(projectDetail("electricity_grid",err),err);
+  const card={card:{columns:[{name:"power",type:"string",unit:"V",multi_value:{separator:";"},min:230,max:1000}],facts:[{text:"publisher evidence"}]},licence:{label:"CC BY"},analysis:{download:"https://example.org/data.csv",duckdb:"SELECT *"}};
+  const c=projectDetail("get_dataset",card);assert.equal(c.card.columns[0].unit,"V");assert.equal(c.card.columns[0].max,undefined);
+  assert.deepEqual(c.card.facts,card.card.facts);assert.equal(c.analysis.download,card.analysis.download);assert.equal(c.analysis.duckdb,undefined);
+  const q={query:"population"};
+  const old=await mcpCall(env)("search_datasets",q),explicit=await mcpCall(previewEnv)("search_datasets",{...q,detail:"full"});
+  assert.deepEqual(explicit,old);
+  const compact=await mcpCall(previewEnv)("search_datasets",q);
+  assert.equal(compact.structuredContent.detail,"summary");
+  assert.deepEqual(compact.structuredContent.results,old.structuredContent.results);
+  assert.equal((await mcpCall(previewEnv)("search_datasets",{...q,detail:"invalid"})).isError,true);
+}
