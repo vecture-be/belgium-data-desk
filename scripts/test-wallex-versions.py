@@ -3,7 +3,8 @@
 import importlib.util
 import pathlib
 import unittest
-from unittest.mock import patch
+import json
+import sys
 
 spec = importlib.util.spec_from_file_location("wallex", pathlib.Path(__file__).with_name("ingest-wallex-versions.py"))
 w = importlib.util.module_from_spec(spec)
@@ -98,5 +99,41 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(batch["frontier"]),1)
         self.assertTrue(batch["unresolvedVersionUrls"])
 
+def verify_actual(path):
+    batch=json.loads(pathlib.Path(path).read_text())
+    digest=batch.pop("digest")
+    assert w.sha(w.canonical(batch))==digest
+    batch["digest"]=digest
+    assert not batch["failures"] and not batch["frontier"] and not batch["unresolvedVersionUrls"]
+    assert batch["activationEligible"] is False
+    expected={
+        ("2016009236","2016-06-03"):("2016-06-03","2024-01-22"),
+        ("2016009236","2024-01-23"):("2016-06-03","2024-03-31"),
+        ("2016009236","2024-04-01"):("2016-06-03",None),
+        ("2022207332","2023-01-08"):("2022-12-29",None),
+        ("2026000912","2026-02-16"):("2026-02-06",None),
+    }
+    rows={(r["numac"],r["startReported"]):r for r in batch["records"]}
+    assert len(rows)==len(batch["records"])
+    for key, (publication,end) in expected.items():
+        row=rows[key]
+        assert row["publicationDateReported"]==publication
+        assert row["endInclusiveReported"]==end
+        assert row["citationUrl"]==row["observedUrl"]
+        assert len(row["rawSha256"])==64
+    decree=rows["2022207332","2023-01-08"]
+    assert any(r["type"]=="publisher_parliament_document" and "iddoc=116077" in r["targetUrl"] for r in decree["relations"])
+    assert any(r["type"]=="publisher_related" for r in decree["relations"])
+    middle=rows["2016009236","2024-01-23"]
+    assert len([r for r in middle["relations"] if r["type"]=="publisher_modified_by"])>=2
+    assert all(r["targetUrl"] not in [c["url"] for c in middle["navigation"]] for r in middle["relations"])
+    print("Actual reviewed controls passed:",len(expected))
+    # Only whitelisted, source-scoped metadata from these reviewed controls,
+    # never raw HTML or article text. Available for the integration owner.
+    print("WALLEX_BATCH "+w.canonical(batch).decode())
+
 if __name__=="__main__":
-    unittest.main()
+    if len(sys.argv)==3 and sys.argv[1]=="--actual":
+        verify_actual(sys.argv[2])
+    else:
+        unittest.main()
