@@ -3,6 +3,7 @@ import argparse
 import importlib.util
 import json
 import re
+import urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -10,7 +11,7 @@ SOURCE = "https://codex.opendata.api.vlaanderen.be"
 spec = importlib.util.spec_from_file_location("source_audit", Path(__file__).with_name("audit-legislative-sources.py"))
 audit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(audit)
-ROUTE = re.compile(r"/api/(?:WetgevingDocumentVersie/Artikel/[1-9][0-9]{0,15}|WetgevingDocumentVersie/[1-9][0-9]{0,15}|WetgevingArtikelVersie/[1-9][0-9]{0,15}/DocumentRelaties)")
+ROUTE = re.compile(r"/api/(?:WetgevingDocumentVersie/Artikel/[1-9][0-9]{0,15}|WetgevingDocumentVersie/[1-9][0-9]{0,15}|WetgevingDocument/[1-9][0-9]{0,15}|WetgevingArtikelVersie/[1-9][0-9]{0,15}/DocumentRelaties)")
 
 def unique(pairs):
     out = {}
@@ -95,6 +96,42 @@ def native_claim(article, listed, list_evidence, detail, detail_evidence):
             "evidence":{"membershipList":list_evidence,"targetDetail":detail_evidence},
             "legalForce":"not_established","dateMembership":"not_established"}
 
+def relation_projection(version, row, position, evidence):
+    if not isinstance(row, dict) or not all(positive(row.get(k)) for k in ("Id","WetgevingDocumentId","RelatieTypeId")):
+        raise ValueError("invalid native relation identity")
+    label = row.get("RelatieType")
+    if not isinstance(label, str) or not 1 <= len(label) <= 120 or label.strip() != label or any(ord(c)<32 or ord(c)==127 for c in label):
+        raise ValueError("invalid publisher relation label")
+    dates = {}
+    for key in ("Datum","BSDatum"):
+        value = row.get(key)
+        if value is not None and (not isinstance(value,str) or not re.fullmatch(r"[0-9T:Z.+-]{1,60}",value)):
+            raise ValueError("unexpected source relation date")
+        dates[key] = value
+    page = row.get("BSPagina")
+    if page is not None and (type(page) is not int or page < 0):
+        raise ValueError("invalid publisher page")
+    return {"articleVersionId":"be:flemish-codex:article-version:"+str(version),
+            "nativeRelationId":row["Id"],"targetDocumentId":"be:flemish-codex:document:"+str(row["WetgevingDocumentId"]),
+            "nativeTypeId":row["RelatieTypeId"],"publisherRelationLabel":label,
+            "sourceDates":dates,"publisherGazettePage":page,"sourcePosition":position,
+            "evidence":{"relationList":evidence},"state":"publisher_asserted",
+            "legalForce":"not_established","officialGazetteVerified":False}
+
+def corroborate_relation(claim, target, evidence):
+    out = {**claim,"evidence":{**claim["evidence"],"targetDetail":evidence}}
+    expected = int(claim["targetDocumentId"].rsplit(":",1)[1])
+    if not isinstance(target,dict) or not positive(target.get("Id")) or target["Id"] != expected:
+        out["state"]="target_contradicted"
+        return out
+    checks = {}
+    for key,value in {**claim["sourceDates"],"BSPagina":claim["publisherGazettePage"]}.items():
+        if key in target and value is not None and target[key] is not None:
+            checks[key] = target[key] == value
+    out["targetFieldAgreement"]=checks
+    out["state"]="target_fields_conflict" if False in checks.values() else "target_identity_corroborated"
+    return out
+
 def inspect(articles, versions, reader=read):
     report = {"coverage":"explicit_controls_only","legalForce":"not_established","memberships":[],"claims":[]}
     listed = []
@@ -123,14 +160,39 @@ def inspect(articles, versions, reader=read):
         detail, detail_ev = details.get(row["Id"],(None,None))
         report["claims"].append(native_claim(article,row,ev,detail,detail_ev))
     report["relationScopes"] = []
+    report["documentRelations"] = []
     for version in versions or []:
         if not positive(version):
             raise ValueError("invalid article version")
         data, ev = reader("/api/WetgevingArtikelVersie/" + str(version) + "/DocumentRelaties")
         rows = list_rows(data)
+        ids = [row.get("Id") for row in rows]
+        if any(not positive(x) for x in ids) or len(ids) != len(set(ids)):
+            raise ValueError("invalid or duplicate relation ID within version scope")
+        report["documentRelations"].extend(relation_projection(version,row,i,ev) for i,row in enumerate(rows))
         report["relationScopes"].append({"requestedVersion":version,"evidence":ev,"reportedCount":len(rows),
-            "state":"no_relations_in_supplied_list" if not rows else "schema_unreviewed",
+            "state":"no_relations_in_supplied_list" if not rows else "publisher_assertions_observed",
             "firstRows":[shape(row) for row in rows[:3]],"legalForce":"not_established"})
+    targets={}
+    refused=False
+    for target in list(dict.fromkeys(int(c["targetDocumentId"].rsplit(":",1)[1]) for c in report["documentRelations"]))[:5]:
+        if refused: break
+        try:
+            targets[target]=reader("/api/WetgevingDocument/"+str(target))
+        except urllib.error.HTTPError as error:
+            targets[target]=(None,{"status":"unavailable","httpStatus":error.code})
+            if error.code in (401,403,429): refused=True
+        except (ValueError,OSError) as error:
+            targets[target]=(None,{"status":"unavailable","errorType":type(error).__name__})
+    for i,claim in enumerate(report["documentRelations"]):
+        target=int(claim["targetDocumentId"].rsplit(":",1)[1])
+        if target in targets:
+            payload,ev=targets[target]
+            if payload is not None:
+                report["documentRelations"][i]=corroborate_relation(claim,payload,ev)
+            else:
+                claim["evidence"]["targetDetail"]=ev
+    report["targetAccessStoppedOnRefusal"]=refused
     return report
 
 if __name__ == "__main__":

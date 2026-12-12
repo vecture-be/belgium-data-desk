@@ -31,6 +31,17 @@ class Tests(unittest.TestCase):
             return {"TotaalAantal":0,"ResultatenLijst":[]},{}
         r=m.inspect([42],[100],read)
         self.assertEqual(r["relationScopes"][0]["state"],"no_relations_in_supplied_list")
+    def test_explicit_relation_projection(self):
+        raw={"Id":11,"WetgevingDocumentId":19,"RelatieTypeId":2,"RelatieType":"Gewijzigd bij","Datum":"2024-01-01","BSDatum":"2024-01-10","BSPagina":1,"Opschrift":"EXCLUDED"}
+        c=m.relation_projection(77,raw,0,{})
+        self.assertEqual(c["publisherRelationLabel"],"Gewijzigd bij")
+        self.assertTrue(c["targetDocumentId"].endswith(":19"))
+        self.assertNotIn("EXCLUDED",str(c))
+        self.assertEqual(m.corroborate_relation(c,{"Id":19},{})["state"],"target_identity_corroborated")
+        self.assertEqual(m.corroborate_relation(c,{"Id":11},{})["state"],"target_contradicted")
+        self.assertEqual(m.corroborate_relation(c,{"Id":19,"BSDatum":"2024-01-11"},{})["state"],"target_fields_conflict")
+        self.assertFalse(c["officialGazetteVerified"])
+        with self.assertRaises(ValueError): m.relation_projection(77,{**raw,"RelatieTypeId":False},0,{})
     def test_partial(self):
         with self.assertRaises(ValueError):
             m.list_rows({"TotaalAantal":2,"ResultatenLijst":[{"Id":11}]})
