@@ -444,6 +444,10 @@ for(const [date,hours] of [["2026-03-29",23],["2026-10-25",25]]){
   assert.equal(partial.by_fuel.find(c=>c.elia_fuel_type==="Nuclear").daily_gwh,2.4);
   assert.equal(partial.by_fuel.find(c=>c.elia_fuel_type==="Water").daily_gwh,undefined);
   assert.ok(partial.by_fuel.every(x=>x.share_pct===undefined));
+  assert.ok(partial.by_fuel.every(x=>Number.isFinite(x.observed_share_pct)));
+  assert.ok(Math.abs(partial.by_fuel.reduce((a,x)=>a+x.observed_share_pct,0)-100)<1);
+  const signed=generationMixStats(rows.filter(x=>x!==pumped).map((x,i)=>i===0?{...x,generatedpower:-10}:x),f,t);
+  assert.ok(signed.by_fuel.every(x=>x.observed_share_pct===undefined));
   const conflict=generationMixStats([...rows,{...rows[0],generatedpower:999}],f,t);
   assert.equal(conflict.component_coverage[0].conflicting_quarter_hours,1);assert.equal(conflict.component_coverage[0].null_or_non_numeric_quarter_hours,0);assert.equal(conflict.interval_coverage_complete,false);
   const wrong=generationMixStats([...rows,{...rows[0],resolutioncode:"PT60M"},{...rows[0],fueltypeentsoe:"Unknown"},{...rows[0],fueltypepublication:"Water"},{...rows[0],datetime:isoZ(f+1000)}],f,t);
