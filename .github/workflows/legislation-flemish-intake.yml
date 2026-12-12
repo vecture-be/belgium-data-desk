@@ -1,0 +1,31 @@
+name: Flemish initiative incremental intake
+on:
+  pull_request:
+    paths:
+      - 'scripts/ingest-flemish-initiatives.py'
+      - 'scripts/test-flemish-initiative-intake.py'
+      - '.github/workflows/legislation-flemish-intake.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - name: Offline intake and replay
+        run: python3 scripts/test-flemish-initiative-intake.py
+      - name: Actual normalized source intake and resume
+        run: |
+          umask 077
+          spool="$RUNNER_TEMP/flemish-intake"
+          python3 scripts/ingest-flemish-initiatives.py "$spool" --initial-controls --limit 9
+          python3 scripts/ingest-flemish-initiatives.py "$spool" --limit 12
+          python3 scripts/ingest-flemish-initiatives.py "$spool" --limit 30
+          python3 scripts/ingest-flemish-initiatives.py "$spool" --limit 30
+          python3 scripts/ingest-flemish-initiatives.py "$spool" --refresh 558769 --limit 1
+          python3 scripts/ingest-flemish-initiatives.py "$spool" --verify
+      - name: Remove private intake
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/flemish-intake"
