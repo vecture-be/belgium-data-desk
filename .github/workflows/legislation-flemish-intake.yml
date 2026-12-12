@@ -22,6 +22,8 @@ jobs:
           spool="$RUNNER_TEMP/flemish-intake"
           python3 scripts/ingest-flemish-initiatives.py "$spool" --initial-controls --limit 9
           python3 scripts/ingest-flemish-initiatives.py "$spool" --limit 12
+          python3 scripts/ingest-flemish-initiatives.py "$spool" --limit 30
+          python3 scripts/ingest-flemish-initiatives.py "$spool" --limit 30
           python3 scripts/ingest-flemish-initiatives.py "$spool" --refresh 558769 --limit 1
           python3 scripts/ingest-flemish-initiatives.py "$spool" --verify
       - name: Remove private intake
