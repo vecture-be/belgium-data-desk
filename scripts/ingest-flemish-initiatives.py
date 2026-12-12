@@ -7,6 +7,7 @@ import json
 import os
 import re
 import tempfile
+from collections import Counter
 from pathlib import Path
 from urllib.error import HTTPError
 from flemish_parliament_source import ORIGIN, LICENSE, positive_id, decode, fetch, evidence
@@ -65,6 +66,7 @@ def replay(directory):
         raise ValueError("batch budget exceeded")
     previous = None
     discovered, visited, versions, observations = set(), set(), set(), 0
+    latest, failure_counts = {}, Counter()
     for i, path in enumerate(paths, 1):
         if path.name != f"batch-{i:08d}.json" or path.stat().st_size > MAX_BYTES:
             raise ValueError("missing batch or size exceeded")
@@ -82,6 +84,8 @@ def replay(directory):
                 raise ValueError("unrecognized or duplicate request")
             attempted.add(n)
             visited.add(n)
+            latest[n] = row
+            failure_counts.pop(n, None)
             versions.add((n, row["metadata_sha256"]))
             observations += 1
             discovered.update(rel["target_native_id"] for rel in row["metadata"].get("relations", [])
@@ -91,9 +95,11 @@ def replay(directory):
             if n not in discovered or n in attempted:
                 raise ValueError("invalid failed request")
             attempted.add(n)
+            failure_counts[n] += 1
         previous = item["sha256"]
     return dict(sequence=len(paths), previous=previous, discovered=discovered,
-                visited=visited, versions=versions, observations=observations)
+                visited=visited, versions=versions, observations=observations,
+                latest=latest, failure_counts=failure_counts)
 
 def publish(directory, payload):
     item = {"payload": payload, "sha256": sha(payload)}
@@ -117,9 +123,17 @@ def publish(directory, payload):
         os.unlink(name)
 
 def stats(s):
+    # Compare independently retrieved target metadata using the canonical audit.
+    # No extra requests, no title-only matching, no asserted legal effect.
+    records = [row["metadata"] for _, row in sorted(s["latest"].items())]
+    def no_fetch(*args):
+        raise AssertionError("offline replay attempted network access")
+    relation_report = audit.reconcile_relations(records, no_fetch, limit=0)
+    relation_counts = dict(Counter(check["state"] for check in relation_report["checks"]))
     return {"batches": s["sequence"], "head_sha256": s["previous"], "observations": s["observations"],
             "distinct_initiatives": len(s["visited"]), "distinct_metadata_versions": len(s["versions"]),
             "pending_native_ids": len(s["discovered"] - s["visited"]),
+            "relationship_observation_states": relation_counts,
             "coverage": "publisher_declared_frontier_only", "activation_eligible": False}
 
 def ingest(directory, *, seeds=(), refresh=(), limit=20, loader=load):
@@ -135,7 +149,7 @@ def ingest(directory, *, seeds=(), refresh=(), limit=20, loader=load):
         if not refresh <= s["visited"]:
             raise ValueError("refresh requires previously observed native ID")
         frontier = (s["discovered"] | seeds) - s["visited"]
-        pending = sorted(refresh) + sorted(frontier)
+        pending = sorted(refresh) + sorted(frontier, key=lambda n: (s["failure_counts"][n], n))
         rows, failures, stopped = [], [], False
         for n in pending[:limit]:
             try:
@@ -168,13 +182,18 @@ def main():
     parser.add_argument("--refresh", action="append", type=int, default=[])
     parser.add_argument("--limit", type=int, default=20)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--expected-head", help="Trusted external head digest for replay")
     a = parser.parse_args()
+    if a.expected_head and not a.verify:
+        parser.error("--expected-head requires --verify")
     if a.verify:
         if not a.directory.is_dir() or a.directory.stat().st_mode & 0o077:
             raise ValueError("private directory required")
         with (a.directory / ".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_SH)
             result = stats(replay(a.directory))
+            if a.expected_head and result["head_sha256"] != a.expected_head:
+                raise ValueError("trusted head mismatch")
     else:
         result = ingest(a.directory, seeds=a.seed + (list(SEEDS) if a.initial_controls else []),
                         refresh=a.refresh, limit=a.limit)
