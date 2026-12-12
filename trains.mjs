@@ -208,6 +208,7 @@ async function stationAnswer(client,args,loc){
   if(args.month&&(yesterday||inc.rows?.length))facts.push("The following recent observations and incidents are current context, not part of the requested historical month.");
   if(!yesterday&&reasons.length)facts.push("Yesterday’s punctuality share withheld: "+reasons.join("; ")+".");
   if(yesterday)facts.push("Yesterday ("+weekday(day)+"): "+nf(ontime)+" of "+nf(arr)+" measured arrivals on time ("+yesterday.on_time_pct+" %"+(intl?"; SNCB trains only: "+sncb.on_time_pct+" % of "+nf(sncb.arrivals):"")+"); "+band.late_6_to_15+" arrived 6 to 15 minutes late and "+band.late_15_plus+" at least 15 minutes late; average delay "+(yesterday.average_delay_min!=null?yesterday.average_delay_min+" min":"not reported")+".");
+  if(yesterday?.records_without_measured_arrival>0)facts.push(nf(yesterday.records_without_measured_arrival)+" source records had no measured arrival and are excluded from the punctuality denominator; these may include pass-throughs or unrecorded arrivals, not necessarily cancellations.");
   if(yesterday?.late_trains?.length)facts.push("Most delayed arrivals there yesterday: "+yesterday.late_trains.slice(0,3).map(t=>"train "+t.train_no+" ("+fmtRel(t.relation)+", due "+t.planned_arrival+") "+t.delay_min+" min late").join("; ")+".");
   if(inc.rows?.length)facts.push("Major incidents Infrabel recorded at "+titleCase(st.nl)+" in the last 13 months: "+inc.rows.slice(0,3).map(fmtIncident).join("; ")+".");
   if(note)facts.push(note);
