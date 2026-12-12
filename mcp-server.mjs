@@ -1065,6 +1065,7 @@ export async function getDataset(reader,args){
   const cols=archive?awvSchema("observations").fields:(useCardHeader?(card?.columns||[]).map(c=>c.name).filter(Boolean):mismatchedHeader?[]:x.cols||[]).filter(c=>!binaryHeader(c));
   // Say why a field is empty, so an empty value is not read as "no columns" or "link broken".
   const fieldNotes={
+    ...(x.cn&&!x.ce&&!x.cu?{contact:"Publisher declares a contact name, but no email or URL."}:{}),
     updated:(d.ub?"Publisher date selected from "+d.ub.replace(/_/g," ")+". Processing and catalogue modification do not prove a change of content or the latest observation.":"Publisher catalogue date, not necessarily when the data was refreshed; files are often replaced without touching the record.")+(canPreview?" preview_dataset compares it with dates in the file.":""),
     ...(archive?{columns:"Publisher-documented headerless positional schema; exact records are checked by partition preview."}:!cols.length?{columns:"No column list is available in this record."+(canPreview?" preview_dataset reads the real columns from the file.":"")}:x.cm===2?{columns:"Hand-reviewed conceptual schema, not a file header or independently verified exact column names."}:!x.cols?.length||x.cm?{columns:"Recorded from a file inspection; not a current-file schema guarantee."}:{}),
     ...(!x.pr?{link_check:"No conclusive weekly link-check result is recorded: the last check of its files was inconclusive (timeout, rate limit or the publisher blocking the checker) or its formats are not checked. This is not a sign of a broken link."+(canPreview?" preview_dataset reads the file live.":"")}:{}),
@@ -1081,7 +1082,7 @@ export async function getDataset(reader,args){
   const eventAudit=aggregateAudit?.period?.meaning?.startsWith("commissioning ")&&aggregateAudit.period;
   const snapshotAudit=aggregateAudit?.period?.meaning==="installed-stock snapshot month"&&aggregateAudit.period;
   const eventEvidence=eventAudit?{from:eventAudit.from,to:eventAudit.to,column:eventAudit.column,role:"commissioning_event",source:"dated whole-file audit",audited_at:aggregateAudit.downloaded_at,distinct_labels:eventAudit.distinct_labels,missing_rows:eventAudit.missing_rows,note:"Commissioning labels in the audited register, not historical stock observations."}:eventPeriod?{from:eventPeriod.from,to:eventPeriod.to,column:eventPeriod.column,role:"commissioning_event",source:"profiled file",whole_file:!!card?.file?.rows_exact,note:"Commissioning labels, not historical stock observations or proof of refresh cadence."}:null;
-  const gaps=[!d.l&&"licence",cycle.update_cycle_declared===false&&"update cycle",(!x.cols?.length||x.cm)&&"column list",!x.ce&&!x.cu&&"contact",!d.u&&"update date",!x.tc&&!measuredPeriod&&!eventEvidence&&"period covered"].filter(Boolean);
+  const gaps=[!d.l&&"licence",cycle.update_cycle_declared===false&&"update cycle",(!x.cols?.length||x.cm)&&"column list",!x.ce&&!x.cu&&(x.cn?"contact email or URL":"contact"),!d.u&&"update date",!x.tc&&!measuredPeriod&&!eventEvidence&&"period covered"].filter(Boolean);
   // What the data is about in time, language, access and lineage: declared by the publisher, or read from the file (said which).
   const about={
     ...(!archive&&x.tc?{period:{from:x.tc.s,to:x.tc.e,source:d.c?"from the hand-reviewed description of this dataset":"declared by the publisher",...(d.yb?{coverage_basis:d.yb,coverage_note:COVERAGE_BASIS[d.yb]}:{}),...(x.tc.pe?{planned_end:x.tc.pe,planned_end_note:"The publisher gives a future validity or planning date, not evidence of data coverage through that date."}:{})}}:measuredPeriod?{period:{from:measuredPeriod.from,to:measuredPeriod.to,source:"read from the file (column "+measuredPeriod.column+")"}}:{}),
@@ -1300,7 +1301,7 @@ export async function previewDataset(reader,args,previewFile){
     ...(eventDates.size?{event_date_evidence:{columns:[...eventDates.values()].slice(0,3),rows_read:parsed.rowCount,scope:limited?"limited_api_sample":truncated?"bounded_preview":"whole_file",note:"Commissioning dates of registered assets; not historical stock or refresh evidence."}}:{}),
     ...(extractionDates.size?{extraction_date_evidence:{columns:[...extractionDates.values()].slice(0,3),rows_read:parsed.rowCount,scope:limited?"limited_api_sample":truncated?"bounded_preview":"whole_file",note:"Extraction dates describe when records were exported, not the observation period or proof of a content change."}}:{}),
     ...(unitColumns.length?{unit_columns:unitColumns,units:"The file contains possible unit-of-measure columns ("+unitColumns.join(", ")+"). Check their values for each measure and row before comparing or aggregating; do not assume a uniform unit."}:numeric.length?{units:"No dedicated unit-of-measure column was recognized. Numeric columns ("+numeric.slice(0,6).join(", ")+(numeric.length>6?", ...":"")+") may have units in their column names, data values or publisher metadata; if none is stated, say the unit is not declared rather than guessing."}:{}),
-    columns:cols.map((h,i)=>semanticColumn({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
+    columns:cols.map((h,i)=>reviewedColumn(d.id,semanticColumn({name:h,type:parsed.types[i]||"string",...(parsed.multiValueRows?.[i]?{multi_value:{separator:";",rows_observed:parsed.multiValueRows[i],scope:!truncated&&!limited?"whole_file":"rows_read"}}:{})}),file.u)),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
     rows:sample(available),rows_read:parsed.rowCount,whole_file_read:!truncated&&!limited,
     ...(limited?{distribution_scope:"limited_api_sample",whole_response_read:!truncated,analysis:previewAnalysis({delimiter})}:{}),
     parse_evidence:{profile_version:PROFILE_VERSION,partial_tail_discarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{header_mapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]})),note:"Column names were disambiguated for JSON display; the original headers are preserved here."}:{})},
@@ -1379,12 +1380,20 @@ export function trustSummary(d,x,card,measuredPeriod){
       (card?.repairs?" Values the publisher wrote in a wrong form (swapped or metre coordinates, -999 for 'unknown') are read the way they were meant, as listed; the file itself is unchanged.":"")};
 }
 
+// Exact reviewed publisher field, not a generic inference from the name 'power'.
+export function reviewedColumn(id,column,distribution){
+  if(id!=="harvest:brussels-open-data:bornes-de-recharge-pour-voitures-electriques-rbc"||column.name!=="power")return column;
+  let u;try{u=new URL(distribution)}catch{return column}
+  if(!["bruxellesdata.opendatasoft.com","opendata.brussels.be"].includes(u.hostname)||!u.pathname.startsWith("/explore/dataset/bornes-de-recharge-pour-voitures-electriques-rbc/"))return column;
+  const {min,max,...rest}=column;
+  return {...rest,type:"string",unit:"V",unit_evidence:{publisher_label:"Power (V)",reviewed_on:"2026-12-12",source:"https://opendata.brussels.be/explore/assets/bornes-de-recharge-pour-voitures-electriques-rbc/view/"},multi_value:column.multi_value||{separator:";",note:"Semicolon-separated numeric values observed in the 12 December preview; not scalar kW."}};
+}
 async function cardFor(reader,id){
   let c=(await reader.json("/cards/"+idShard(id)+".json"))?.[id];
   if(!c||limitedDistribution(c.file?.url)||suspectDataHeader((c.columns||[]).map(col=>col.name))||(c.columns||[]).some(col=>binaryHeader(col.name)))return null;
   if(!currentProfile(c.file)&&c.validation?.status!=="historical_unvalidated")c=historicalCard(c);
-  const cols=(c.columns||[]).map(col=>semanticColumn(col,"text"));
-  const identifiers=new Set(cols.filter(col=>col.role==="identifier").map(col=>col.name));
+  const cols=(c.columns||[]).map(col=>reviewedColumn(id,semanticColumn(col,"text"),c.file?.url));
+  const identifiers=new Set(cols.filter(col=>col.role==="identifier"||col.multi_value).map(col=>col.name));
   const facts=(c.facts||[]).filter(f=>!identifiers.has(f.evidence?.column)||!(Object.hasOwn(f.evidence,"min")&&Object.hasOwn(f.evidence,"max")));
   return{profiled_at:c.profiled_at,validation:c.validation,historical_profile:c.historical_profile,facts,...(c.disagreements?.length?{disagreements:c.disagreements}:{}),...(c.repairs?{repairs:c.repairs}:{}),freshness:c.freshness,...(c.last_change_seen?{last_change_seen:c.last_change_seen}:{}),coverage:c.coverage,quality:c.quality,schema:c.schema,
     file:c.file,columns:cols.slice(0,25),
