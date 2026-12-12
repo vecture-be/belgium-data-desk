@@ -11,6 +11,8 @@ const g={id:"national:d04b",title:"Data Zonne-Energie EPB-aangiftes",publisher:"
 
 // ---------- contact_publisher ----------
 assert.equal(languageFor(g),"nl");assert.equal(languageFor({geography:"Wallonia"}),"fr");assert.equal(languageFor({publisher:"Statbel"}),"en");
+assert.equal(languageFor({title:"Overzicht laadpunten",publisher:"transportdata.be"}),"nl");
+assert.equal(languageFor({title:"Overzicht laadpunten",languages:["fr"],publisher:"transportdata.be"}),"fr");
 const c=contactPublisher(g,{issue:"stale",details:"De bijwerkingsdatum zegt 2019.",evidence:["preview_dataset: TIMESTAMP_EXTRACT tot 2026-11-01"]},"https://data.vecture.be");
 assert.equal(c.sent,false);assert.equal(c.channel,"email");assert.equal(c.contact.email,"opendata.veka@vlaanderen.be");assert.equal(c.contact.publisher_landing_page,g.landing_page);assert.equal(c.contact.catalogue_record,g.web_url);assert.match(c.contact.source,/mailbox operation is not verified/);
 assert.equal(c.draft.language,"nl");assert.match(c.draft.body,/^Beste,/);assert.match(c.draft.body,/Catalogus-id: national:d04b/);assert.match(c.draft.body,/- preview_dataset: TIMESTAMP_EXTRACT/);
