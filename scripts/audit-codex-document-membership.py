@@ -62,8 +62,42 @@ def shape(value):
         return {"type":"list", "count":len(value),"firstRow":shape(value[0]) if value else None}
     return {"type":type(value).__name__}
 
-def inspect(articles, version, reader=read):
-    report = {"coverage":"explicit_controls_only","legalForce":"not_established","memberships":[]}
+DATE_FIELDS = ("StartDatum","EindDatum","StartDatumConditie","EindDatumConditie")
+
+def version_projection(row):
+    if not isinstance(row, dict) or not positive(row.get("Id")) or not positive(row.get("WetgevingDocumentId")):
+        raise ValueError("invalid distinct document/version identity")
+    dates = {}
+    for key in DATE_FIELDS:
+        if key not in row:
+            raise ValueError("missing source date field")
+        value = row[key]
+        if value is not None and (not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9:.+_-]{1,100}", value)):
+            raise ValueError("unexpected source date representation")
+        dates[key] = value
+    return {"documentVersionId":row["Id"],"documentId":row["WetgevingDocumentId"],"sourceDates":dates}
+
+def native_claim(article, listed, list_evidence, detail, detail_evidence):
+    row = version_projection(listed)
+    state = "unresolved"
+    if detail is not None:
+        try:
+            state = "target_corroborated" if row == version_projection(detail) else "contradicted"
+        except ValueError:
+            state = "contradicted"
+    # The detail corroborates target identity/dates, not the membership assertion
+    # itself; that assertion comes only from the article-scoped publisher list.
+    return {"articleId":"be:flemish-codex:article:"+str(article),
+            "documentVersionId":"be:flemish-codex:document-version:"+str(row["documentVersionId"]),
+            "documentId":"be:flemish-codex:document:"+str(row["documentId"]),
+            "relation":"publisher_lists_article_in_document_version",
+            "state":state,"sourceDates":row["sourceDates"],
+            "evidence":{"membershipList":list_evidence,"targetDetail":detail_evidence},
+            "legalForce":"not_established","dateMembership":"not_established"}
+
+def inspect(articles, versions, reader=read):
+    report = {"coverage":"explicit_controls_only","legalForce":"not_established","memberships":[],"claims":[]}
+    listed = []
     for article in articles:
         if not positive(article):
             raise ValueError("invalid article")
@@ -74,23 +108,35 @@ def inspect(articles, version, reader=read):
             raise ValueError("invalid or duplicate document-version IDs")
         if any(row.get("WetgevingArtikelId") not in (None,article) for row in rows):
             raise ValueError("mismatched article ID")
+        for row in rows:
+            version_projection(row)
+            listed.append((article,row,ev))
         report["memberships"].append({"articleId":article,"evidence":ev,"count":len(rows),"firstRows":[shape(row) for row in rows[:2]],"documentVersionIds":ids})
     ids = list(dict.fromkeys(x for entry in report["memberships"] for x in entry["documentVersionIds"]))
     report["detailShapes"] = []
+    details = {}
     for native in ids[:3]:
         data, ev = reader("/api/WetgevingDocumentVersie/" + str(native))
+        details[native] = (data,ev)
         report["detailShapes"].append({"requestedId":native,"evidence":ev,"shape":shape(data)})
-    if positive(version):
+    for article,row,ev in listed:
+        detail, detail_ev = details.get(row["Id"],(None,None))
+        report["claims"].append(native_claim(article,row,ev,detail,detail_ev))
+    report["relationScopes"] = []
+    for version in versions or []:
+        if not positive(version):
+            raise ValueError("invalid article version")
         data, ev = reader("/api/WetgevingArtikelVersie/" + str(version) + "/DocumentRelaties")
-        report["relationShape"] = {"requestedVersion":version,"evidence":ev,"shape":shape(data)}
-        if isinstance(data, dict) and isinstance(data.get("ResultatenLijst"), list):
-            report["relationShape"]["firstRows"] = [shape(row) for row in data["ResultatenLijst"][:3]]
+        rows = list_rows(data)
+        report["relationScopes"].append({"requestedVersion":version,"evidence":ev,"reportedCount":len(rows),
+            "state":"no_relations_in_supplied_list" if not rows else "schema_unreviewed",
+            "firstRows":[shape(row) for row in rows[:3]],"legalForce":"not_established"})
     return report
 
 if __name__ == "__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--article", type=int, action="append", required=True)
-    p.add_argument("--version", type=int)
+    p.add_argument("--version", type=int, action="append")
     args=p.parse_args()
-    if len(args.article)>3 or len(set(args.article))!=len(args.article): raise SystemExit("bounded distinct controls required")
+    if len(args.article)>3 or len(set(args.article))!=len(args.article) or len(args.version or [])>6 or len(set(args.version or []))!=len(args.version or []): raise SystemExit("bounded distinct controls required")
     print(json.dumps(inspect(args.article,args.version),ensure_ascii=False))
