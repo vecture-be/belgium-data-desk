@@ -54,7 +54,8 @@ const extra={...district,scope:"houses",area:"44000",year_from:2018,year_to:2018
 assert.deepEqual((await run(extra)).rows,[{year:2018,period:"Q1",xlsx:null,zip:939,difference_zip_minus_xlsx:null,status:"zip_only"}]);
 assert.deepEqual((await run({...extra,edition:"xlsx"})).missing_years,[2018]);
 assert.equal((await run({...extra,edition:"zip"})).rows[0].transactions,939);
-assert.deepEqual((await run({...extra,period:"Y"})).rows,[]);
+const missingAnnual=await run({...extra,period:"Y"});
+assert.deepEqual(missingAnnual.rows,[]);assert.match(missingAnnual.key_facts.join(" "),/2018.*ZIP has Q1 only/);
 for(const a of [{...district,area:undefined},{...district,area:"40000"},{...nat,area:"44000"},{...nat,edition:undefined},{...nat,year_from:1974},{...nat,year_to:2019},{...nat,period:"all"},{...nat,scope:"commercial_buildings"}])assert.ok((await run(a)).error);
 const info=await structuredEvidence(assets,"national:NodeID674");
 assert.equal(info.distributions.xlsx.observed_last_year,2017);assert.equal(info.distributions.zip.observed_last_year,2018);
