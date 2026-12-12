@@ -494,6 +494,6 @@ for(const [date,hours] of [["2026-03-29",23],["2026-10-25",25]]){
   assert.equal(out.generation_mix.fuel_coverage.find(x=>x.elia_fuel_type==="Water").quarter_hours,95);
   assert.equal(out.energy_reconciliation.available,false);
   assert.equal(out.complete,false);
-  assert.match(out.key_facts.join(" "),/full-day total and fuel shares withheld/);
+  assert.match(out.key_facts.join(" "),/full-day total and shares withheld/);
 }
 console.log(JSON.stringify({ok:true,tests:"electricity_grid: Brussels days, now, flows, imbalance, mix, CO2, past, forecast horizons, partial answers"}));
