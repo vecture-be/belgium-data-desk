@@ -166,7 +166,7 @@ def parse(url, raw):
             "numac": numac, "actDate": act.replace("/", "-"), "kind": kind, "language": "fr",
             "publicationDateReported": day(publication[-1]) if publication else None,
             "startReported": start, "endInclusiveReported": end,
-            "citationUrl": base + "/" + start.replace("-", "/"), "observedUrl": url,
+            "citationUrl": url, "observedUrl": url,
             "rawSha256": sha(raw), "navigation": candidates, "relations": relations,
             "legalForce": "not_established", "representation": "unofficial_consolidation_metadata"}
 
@@ -193,13 +193,13 @@ def capture(seeds, reader=read, max_pages=MAX_PAGES, pause=1.0):
         key = row["versionId"]
         if key in records:
             old = records[key]
-            if any(old[k]!=row[k] for k in ("startReported","endInclusiveReported","publicationDateReported","navigation","relations")):
+            if any(old[k]!=row[k] for k in ("kind","actDate","startReported","endInclusiveReported","publicationDateReported","navigation","relations")):
                 failures.append({"url":url,"errorType":"ConflictingVersion"})
                 break
         else:
             records[key] = row
         for c in row["navigation"]:
-            if c["url"] not in visited and c["url"] not in frontier and c["url"] != row["citationUrl"]:
+            if c["url"] not in visited and c["url"] not in frontier and c["start"] != row["startReported"]:
                 frontier.append(c["url"])
     # Coverage is publisher-navigation scoped, never corpus-wide. Validate
     # every stated interval against its separately fetched version.
