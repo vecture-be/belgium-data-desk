@@ -108,8 +108,9 @@ const tool=defineTool({
     }
     const anchors=level==="country"&&sector==="ALL"?m.anchors.filter(a=>index(a.month)>=first&&index(a.month)<=last):[];
     const retrievedOn=new Date().toISOString().slice(0,10),snapshotAgeDays=Math.round((Date.parse(retrievedOn)-Date.parse(m.inspected_on))/86400000);
-    return{key_facts:[rows.length+" monthly observation(s) in the reviewed snapshot for "+level+" "+area+", NACE "+sector+".",
-      ...(rows.length===1?[rows[0].month+": "+rows[0].bankruptcies+" bankruptcies and "+rows[0].workers_total+" associated job losses (including estimated salaried-employer losses)."]:[]),
+    const latest=rows.at(-1);
+    return{key_facts:[...(latest?[latest.month+": "+latest.bankruptcies+" bankruptcies and "+latest.workers_total+" associated job losses (latest observed month in this selection; includes estimated salaried-employer losses)."]:[]),
+      rows.length+" monthly observation(s) in the reviewed snapshot for "+level+" "+area+", NACE "+sector+".",
       ...(!meta?["This is a valid current municipality identifier, but no fact for it is represented in the reviewed snapshot."]:[]),
       ...(outside_snapshot_months.length?[outside_snapshot_months.length+" requested month(s) fall outside the reviewed snapshot ("+m.first_month+" to "+m.last_month+"); no observation or zero inferred."]:[]),
       ...(missing_within_snapshot.length?[missing_within_snapshot.length+" requested month(s) within the snapshot have no matching published fact; no zero inferred."]:[]),
