@@ -47,6 +47,14 @@ class Tests(unittest.TestCase):
         self.assertNotIn("Unrelated article text",str(row))
         self.assertEqual(row["legalForce"],"not_established")
 
+    def test_legacy_parliament_link(self):
+        raw=html(extra='<p>Documents du Parlement wallon, <a href="http://www.parlement-wallonie.be/pwpages?p=doc-recherche-det&amp;iddoc=116077">1078</a></p>')
+        row=w.parse(MIDDLE,raw)
+        refs=[r for r in row["relations"] if r["type"]=="publisher_parliament_document"]
+        self.assertEqual(len(refs),1)
+        self.assertEqual(refs[0]["targetUrl"],"https://www.parlement-wallonie.be/pwpages?iddoc=116077&p=doc-recherche-det")
+        self.assertTrue(refs[0]["observedHref"].startswith("http://"))
+
     def test_wrong_version_and_id(self):
         for raw in (html(numac="2016009237"),html(start="01/04/2024",end="..."),
                     html(extra="<p>(Numac : 2016009236)</p>")):
