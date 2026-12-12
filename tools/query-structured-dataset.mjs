@@ -103,13 +103,27 @@ const tool=defineTool({
     const sourceFormats=args.edition==="compare"?["xlsx","zip"]:[args.edition];
     const sourceData=Object.fromEntries(sourceFormats.map(f=>[f,d.sources[f]]));
     const differences=rows.filter(r=>r.status==="different").length;
+    const periodContext=[];
+    for(const year of missing){
+      const available={};
+      for(const f of sourceFormats){
+        available[f]=[];
+        for(let j=0;j<m.periods.length;j++){
+          const i=(year-m.first_year)*m.periods.length+j,x=series.xlsx[i];
+          const v=f==="zip"&&Object.hasOwn(series.zip_overrides,String(i))?series.zip_overrides[i]:x;
+          if(Number.isSafeInteger(v)&&v>=0)available[f].push(m.periods[j]);
+        }
+      }
+      if(Object.values(available).some(p=>p.length))periodContext.push({year,available_periods:available});
+    }
     return {key_facts:[rows.length+" observation(s) returned from the reviewed "+args.edition+" edition selection for "+meta.name_nl+".",
       ...(rows.length===1&&args.edition!=="compare"?[rows[0].year+" "+period+": "+rows[0].transactions+" transactions."]:[]),
       ...(args.edition==="compare"?[differences+" matched-period count(s) differ; unavailable observations are null, not zero."]:[]),
       ...(missing.length?[missing.length+" requested year(s) have no observation for the selected period and edition selection."]:[]),
+      ...periodContext.slice(0,3).map(c=>c.year+" (selected area/category): "+Object.entries(c.available_periods).map(([f,p])=>f.toUpperCase()+" has "+(p.length?p.join(", ")+" only":"no observed periods")).join("; ")+". Not evidence for an annual total."),
       "Snapshot inspected "+m.inspected_on+"; not a current publisher-file query."],
       dataset_id:args.dataset_id,edition:args.edition,scope:args.scope,source_category_nl:m.scopes[args.scope],area,area_name_nl:meta.name_nl,area_name_fr:meta.name_fr,
-      period,year_from:first,year_to:last,measure:m.measure,unit:m.unit,rows,missing_years:missing,
+      period,year_from:first,year_to:last,measure:m.measure,unit:m.unit,rows,missing_years:missing,...(periodContext.length?{missing_period_context:periodContext}:{}),
       ...(args.edition==="compare"?{missing_xlsx_years:missingXlsx,missing_zip_years:missingZip,comparison:{different: differences,equal:rows.filter(r=>r.status==="equal").length,xlsx_only:rows.filter(r=>r.status==="xlsx_only").length,zip_only:rows.filter(r=>r.status==="zip_only").length}}:{}),
       provenance:{source:"Statbel, reviewed official structured distribution(s)",publisher:"Statbel",processed_by:"Vecture BV",processing:"Transaction counts normalized from official distributions",licence:m.licence,
         version:m.version,inspected_on:m.inspected_on,review_run:m.review_run,distributions:sourceData,shard_sha256:meta.sha256},
