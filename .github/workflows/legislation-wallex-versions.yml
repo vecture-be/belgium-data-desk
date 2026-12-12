@@ -19,4 +19,5 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/ingest-wallex-versions.py --max-pages 15
+      - run: python3 scripts/ingest-wallex-versions.py --max-pages 15 --output "$RUNNER_TEMP/wallex-batch.json"
+      - run: python3 scripts/test-wallex-versions.py --actual "$RUNNER_TEMP/wallex-batch.json"
