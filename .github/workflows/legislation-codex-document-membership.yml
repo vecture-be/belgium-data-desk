@@ -1,0 +1,22 @@
+name: Codex native document membership
+on:
+  pull_request:
+    paths:
+      - 'scripts/*codex-document-membership.py'
+      - 'scripts/audit-legislative-sources.py'
+      - '.github/workflows/legislation-codex-document-membership.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-codex-document-membership.py
+  observed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/audit-codex-document-membership.py --article 1327027 --article 1249379 --article 1370373 --version 1483297 --version 1507241 --version 1537794 --version 1544788 --version 1357490 --version 1552206
