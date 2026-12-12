@@ -88,7 +88,7 @@ export async function captureArticle(article,plan,{read}){
   if(digest(projection)!==digest(afterProjection))throw Error("Version list changed during capture");
   const content={format:"codex-version-candidate-v1",article,planSha256:digest(plan),
     scope,normalizerRevision:plan.normalizerRevision,policySha256:plan.policySha256,
-    beforeEvidence,afterEvidence,projection,details,activationEligible:false,
+    beforeEvidence,afterEvidence,projection,afterProjection,details,activationEligible:false,
     coverage:"complete_returned_article_list_only",legalForce:"not_established"};
   return {candidateSha256:digest(content),content};
 }
@@ -105,8 +105,11 @@ export function replayCandidate(candidate,plan){
     throw Error("Invalid candidate identity or digest");
   observed(c.beforeEvidence);observed(c.afterEvidence);
   if(c.beforeEvidence.observedOn>c.afterEvidence.observedOn||
-    digest(projectList(c.projection))!==digest(c.projection))throw Error("Invalid list evidence");
+    digest(projectList(c.projection))!==digest(c.projection)||
+    digest(projectList(c.afterProjection))!==digest(c.afterProjection)||
+    digest(c.projection)!==digest(c.afterProjection))throw Error("Invalid list evidence");
   const list=complete(c.article,c.projection,c.beforeEvidence);
+  complete(c.article,c.afterProjection,c.afterEvidence);
   if(!Array.isArray(c.details)||c.details.length!==list.versions.length)throw Error("Missing detail");
   const versions=list.versions.map((v,i)=>{
     const d=c.details[i],review=plan.reviewedText[c.article+":"+v.nativeVersionId];
