@@ -120,7 +120,7 @@ def parse(url, raw):
     base = f"{ORIGIN}/eli/{kind}/{act}/{numac}"
     # Dates in the publisher's version navigation are discovery candidates;
     # every candidate must be fetched and its own interval checked.
-    nav = tail[:tail.find("Informations utiles")] if "Informations utiles" in tail else tail.split("Thème(s)", 1)[0]
+    nav = re.split(r"Informations utiles|Thème\(s\)|En lien avec", tail, maxsplit=1)[0]
     ranges = {}
     for v in INTERVAL.finditer(nav):
         a = day(v.group(1))
@@ -135,19 +135,22 @@ def parse(url, raw):
     # Explicit related source links only. Old native paths are retained as
     # unresolved references; do not infer their ELI or follow redirects.
     relations = []
+    # Compute text offsets once, rather than repeatedly joining the whole act.
+    offsets = [0]
+    for part in page.parts:
+        offsets.append(offsets[-1] + len(part) + 1)
     for href, i, j, label in page.links:
-        prefix = " ".join(page.parts[:i])
-        if prefix.rfind("(Numac") < 0 and not re.search(r"\(\s*Numac\s*:", prefix, re.I):
+        if offsets[i] < matches[0].end():
             continue
-        footer = re.split(r"\(\s*Numac\s*:", prefix, flags=re.I)[-1]
+        footer = text[matches[0].end():offsets[i]]
         if "Mon compte" in footer:
             continue
         sections = [(footer.rfind(s), t) for s,t in (
             ("Modifié par", "publisher_modified_by"), ("En lien avec", "publisher_related"),
             ("Documents du Parlement wallon", "publisher_parliament_document"),
             ("Thème(s)", None), ("Informations utiles", None))]
-        _, relation = max(sections, key=lambda x:x[0])
-        if not relation:
+        position, relation = max(sections, key=lambda x:x[0])
+        if position < 0 or not relation:
             continue
         target = urljoin(url, href)
         p = urlsplit(target)
