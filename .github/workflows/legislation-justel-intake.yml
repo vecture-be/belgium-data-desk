@@ -1,0 +1,24 @@
+name: Justel scoped ELI intake
+on:
+  pull_request:
+    paths:
+      - 'scripts/justel_eli_intake.py'
+      - 'scripts/test-justel-eli-intake.py'
+      - 'scripts/audit-legislative-sources.py'
+      - '.github/workflows/legislation-justel-intake.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-justel-eli-intake.py
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/justel_eli_intake.py --max-archives 4 https://www.ejustice.just.fgov.be/eli/wet/2016/05/04/2016009236/justel
