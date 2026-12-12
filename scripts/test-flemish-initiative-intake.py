@@ -34,6 +34,30 @@ class IntakeTests(unittest.TestCase):
         changed = m.ingest(self.path, refresh=[1], limit=1, loader=lambda n: fixture(n, "Changed"))
         self.assertEqual((changed["observations"], changed["distinct_metadata_versions"]), (4, 3))
         self.assertEqual(m.stats(m.replay(self.path))["batches"], 4)
+    def test_offline_relationship_reconciliation(self):
+        def linked(n):
+            row = fixture(n)
+            rel = row["metadata"]["relations"][1]
+            rel["reference"] = {"number": "12", "sequence": "1", "session": "2025-2026"}
+            row["metadata_sha256"] = m.sha(row["metadata"])
+            return row
+        first = m.ingest(self.path, seeds=[1], limit=1, loader=linked)
+        self.assertEqual(first["relationship_observation_states"]["not_checked_budget"], 1)
+        second = m.ingest(self.path, limit=1, loader=linked)
+        self.assertEqual(second["relationship_observation_states"]["reference_confirmed"], 1)
+        self.assertEqual(second["relationship_observation_states"]["self_membership_not_edge"], 2)
+
+    def test_failed_frontier_does_not_starve_new_ids(self):
+        def fail(n):
+            raise ValueError("unavailable")
+        m.ingest(self.path, seeds=[1, 2], limit=1, loader=fail)
+        calls = []
+        def capture(n):
+            calls.append(n)
+            return fixture(n)
+        m.ingest(self.path, limit=1, loader=capture)
+        self.assertEqual(calls, [2])
+
     def test_minimal_projection(self):
         row = fixture(1)
         self.assertNotIn("excluded", json.dumps(row))
