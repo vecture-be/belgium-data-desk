@@ -17,6 +17,7 @@ import { reviewedSearchPlace, reviewedPopulationObservation, reviewedStatistical
 import {localCivicIntent,localCivicGeography,civicEditionYear,civicTitleSupportsIntent,groupCivicRecords} from "./public/local-civic-discovery-v1.mjs";
 import {publisherDescriptionEvidence,descriptionUpdateCycle} from "./public/publisher-description-evidence-v1.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
+import { DETAIL_ENABLED, supportsDetail, detailDeclaration, projectDetail, DETAIL_INSTRUCTIONS } from "./lib/response-detail.mjs";
 import { reviewedPropertyObservation } from "./realestate.mjs";
 import { structuredEvidence, reviewedDistrictArea, reviewedDistrictObservation, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
 import { bankruptcyEvidence, reviewedBankruptcyObservation, BANKRUPTCY_ID } from "./tools/bankruptcy-statistics.mjs";
@@ -1565,22 +1566,27 @@ export function withPrecision(out){
   return{...out,key_facts:[(p==="street"?"Street-level, approximate: ":"Municipality-level, approximate: ")+what+" matched a "+p+", not a building (no house number), so this answer is for one point "+(p==="street"?"on that street":"in that municipality")+". Give the house number for a building-level answer.",...out.key_facts]};
 }
 
-export const toolsFor=env=>TOOLS.filter(t=>t.name!=="report_data_issue"||feedbackConfig(env).on);
+export const toolsFor=env=>TOOLS.filter(t=>t.name!=="report_data_issue"||feedbackConfig(env).on).map(t=>DETAIL_ENABLED(env)?detailDeclaration(t):t);
 
 export async function callTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch=null,reader=null}={}){
   const assets=reader||makeReader(env,origin);
+  const useDetail=DETAIL_ENABLED(env)&&supportsDetail(name);
+  const detail=useDetail?(args?.detail??"summary"):"full";
+  if(useDetail&&!["summary","full"].includes(detail))return asText({error:"detail must be summary or full."});
+  if(useDetail&&args){const {detail:ignored,...domainArgs}=args;args=domainArgs;}
+  const answer=out=>asText(projectDetail(name,out,detail));
   const tool=liveTool(name);
   if(tool){
     if(!dov?.fetchImpl)return asText({error:"Live data access is not available on this server."});
     if(dov.rateLimit&&!(await dov.rateLimit()))return asText({error:"Too many live-data requests right now; try again in a minute."});
     const client=makeDovClient({fetchImpl:dov.fetchImpl,hosts:tool.hosts,maxRequests:tool.maxRequests});
-    return asText(withPrecision(await tool.run(client,args||{},{assets})));
+    return answer(withPrecision(await tool.run(client,args||{},{assets})));
   }
   reader=assets;
-  if(name==="search_datasets")return asText(await searchDatasets(reader,args));
-  if(name==="get_dataset")return asText(await getDataset(reader,args));
-  if(name==="preview_dataset")return asText(await previewDataset(reader,args,previewFile));
-  if(name==="catalogue_overview")return asText(await catalogueOverview(reader));
+  if(name==="search_datasets")return answer(await searchDatasets(reader,args));
+  if(name==="get_dataset")return answer(await getDataset(reader,args));
+  if(name==="preview_dataset")return answer(await previewDataset(reader,args,previewFile));
+  if(name==="catalogue_overview")return answer(await catalogueOverview(reader));
   if(name==="contact_publisher"||name==="report_data_issue"){
     const g=await getDataset(reader,{id:args?.id});if(g.error)return asText({error:g.error});
     return asText(name==="contact_publisher"?contactPublisher(g,args||{},origin):await reportDataIssue(env,g,args||{},{origin,fetchImpl:mailFetch||fetch}));
@@ -1621,7 +1627,7 @@ export async function handleMcp(request,env,options={}){
       const wanted=msg.params?.protocolVersion,version=SUPPORTED_PROTOCOLS.includes(wanted)?wanted:SUPPORTED_PROTOCOLS[0];
       writeMcpUsage(env,{method:"initialize",trafficClass});
       return jsonResponse({jsonrpc:"2.0",id,result:{protocolVersion:version,capabilities:{tools:{listChanged:false}},serverInfo:{name:"belgium-open-data",title:"Belgian Open Data",version:MCP_VERSION},
-        instructions:"Belgian public data, answered from the official sources. For figures, use the answer tools: belgian_statistics (Statbel: population and income by municipality, province or region, rankings, inflation and health index, unemployment), air_quality (IRCEL-CELINE: now, forecast and annual means at an address), flood_risk (VMM's official flood-prone classes at an address in Flanders), river_levels (live river, canal and tide gauges in Flanders against their watch and alarm levels), weather (KMI/IRM: measured now, last days and a 48-hour forecast at a place), train_punctuality (Infrabel: a station, a train yesterday, an IC line or the network), and for the subsurface in Flanders subsurface_at_location, search_subsurface and get_subsurface_record (DOV). Their answers start with key_facts built from the data in the same answer; quote them with the reference date and cite the provenance block. To find datasets and files instead: search_datasets (Dutch, French or English; the official source first for common needs), get_dataset (licence, contact, link checks), preview_dataset (real columns and sample rows) and catalogue_overview. To tell a publisher about a problem in its data, contact_publisher drafts a message the user sends from their own mailbox. Catalogue results are metadata and link-check evidence, not statements about data correctness."}});
+        instructions:"Belgian public data, answered from the official sources. For figures, use the answer tools: belgian_statistics (Statbel: population and income by municipality, province or region, rankings, inflation and health index, unemployment), air_quality (IRCEL-CELINE: now, forecast and annual means at an address), flood_risk (VMM's official flood-prone classes at an address in Flanders), river_levels (live river, canal and tide gauges in Flanders against their watch and alarm levels), weather (KMI/IRM: measured now, last days and a 48-hour forecast at a place), train_punctuality (Infrabel: a station, a train yesterday, an IC line or the network), and for the subsurface in Flanders subsurface_at_location, search_subsurface and get_subsurface_record (DOV). Their answers start with key_facts built from the data in the same answer; quote them with the reference date and cite the provenance block. To find datasets and files instead: search_datasets (Dutch, French or English; the official source first for common needs), get_dataset (licence, contact, link checks), preview_dataset (real columns and sample rows) and catalogue_overview. To tell a publisher about a problem in its data, contact_publisher drafts a message the user sends from their own mailbox. Catalogue results are metadata and link-check evidence, not statements about data correctness."+(DETAIL_ENABLED(env)?DETAIL_INSTRUCTIONS:"")}});
     }
     case"ping":return jsonResponse({jsonrpc:"2.0",id,result:{}});
     case"tools/list":return jsonResponse({jsonrpc:"2.0",id,result:{tools:toolsFor(env)}});
