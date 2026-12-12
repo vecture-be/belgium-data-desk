@@ -303,7 +303,7 @@ const POINT_LAYERS=[
   {key:"groundwater_bodies",layer:"gw_beleid:gwlv2_grondwaterlichamen",geom:"geom",dataset:"Grondwaterlichamen",many:true,
     props:["Grondwaterlichaam_code","Grondwaterlichaam_naam","horizonten"],map:p=>clean({code:p.Grondwaterlichaam_code,name:p.Grondwaterlichaam_naam,horizons:p.horizonten})},
   {key:"drinking_water_protection_zone",layer:"gw_bescherming:beschermingszones",geom:"geom",dataset:"Grondwaterwingebieden en beschermingszones",many:true,
-    props:["winning","zone_","fgemeente","besluit_to"],map:p=>clean({abstraction:p.winning,zone:p.zone_,municipality:p.fgemeente,operator:p.besluit_to})}
+    props:["winning","zone_","fgemeente"],map:p=>clean({abstraction:p.winning,zone:p.zone_,municipality:p.fgemeente})}
 ];
 const BOREHOLE_FLAGS=["formele_stratigrafie","lithologische_beschrijving","gecodeerde_lithologie","hydrogeologische_stratigrafie","quartaire_stratigrafie","informele_stratigrafie","geotechnische_codering","informele_hydrostratigrafie"];
 const NEARBY=[
@@ -494,21 +494,19 @@ export function keyFacts(r){
 }
 
 // ---------- groundwater abstraction permits ----------
-// DOV publishes the operator name of every permit, including private persons (mostly farmers). An answer about a place should not hand
-// out the names of private individuals near an address, so a name is shown only for registered enterprises and public bodies.
+// DOV's operator field is unstructured and can contain natural-person names
+// and residential addresses even when a KBO number or legal form is present.
+// Do not disclose it without independently verified legal-person identity.
+// A KBO number alone is not sufficient (sole traders are natural persons).
 export const WIDE_RADIUS=1000;
-const PUBLIC_BODY=/\b(gemeente|stad|provincie|ocmw|politiezone|intercommunale|vlaamse|vlaams|federale|belgische|nationale|universiteit|hogeschool|school|kerkfabriek|polder|watering|ziekenhuis|agentschap|maatschappij|departement|ministerie|zorg|vzw|nv|bv|bvba|cvba|cv|sa|srl|sprl|comm\.?v|vof)\b/i;
-export function operatorName(p){
-  const n=String(p?.exploitant_naam||"").trim();
-  if(!n)return null;
-  if(p.exploitant_KBOnr||PUBLIC_BODY.test(n)||/^[A-Z0-9 &.'\-]{4,}$/.test(n))return cut(n,80);   // KBO-registered, a public body or legal form, or an all-capitals company name
+export function operatorName(_p){
   return null;
 }
 const PERMIT_IDENTITY_PROPS=["id","vergunning","installatie","vlaremrubriek","vergund_jaardebiet","vergund_volume_per_projectdebiet","aquifer_HCOVv2_vergunning"];
 const permitIdentity=(v,kind)=>{try{const u=new URL(String(v??""));return u.protocol==="https:"&&["www.dov.vlaanderen.be","dov.vlaanderen.be"].includes(u.hostname)&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash?new RegExp("^/data/"+kind+"/(\\d{4}-\\d{6})/?$").exec(u.pathname)?.[1]??null:null}catch{return null}};
 const volume=v=>{if(typeof v!=="number"&&typeof v!=="string")return null;const n=num(v);return n!==null&&n>=0?n:null};
-const PERMIT_PROPS=[...PERMIT_IDENTITY_PROPS,"exploitant_naam","exploitant_KBOnr","vergund_dagdebiet","van_datum_termijn","tot_datum_termijn","vergunde_diepte_m","vergund_aantal_putten","inrichtingsklasse","IIOA_nacebelcode","installatie_X_mL72","installatie_Y_mL72"];
-export const permitView=(p,d,compact=false)=>clean({distance_m:d==null?null:Math.round(d),operator:operatorName(p)||"not named (private person or unregistered operator)",sector:p.IIOA_nacebelcode&&!/^0000/.test(p.IIOA_nacebelcode)?p.IIOA_nacebelcode.replace(/^\d+:\s*/,""):null,
+const PERMIT_PROPS=[...PERMIT_IDENTITY_PROPS,"vergund_dagdebiet","van_datum_termijn","tot_datum_termijn","vergunde_diepte_m","vergund_aantal_putten","inrichtingsklasse","IIOA_nacebelcode","installatie_X_mL72","installatie_Y_mL72"];
+export const permitView=(p,d,compact=false)=>clean({distance_m:d==null?null:Math.round(d),operator:operatorName(p)||"not named (operator identity not independently verified)",sector:p.IIOA_nacebelcode&&!/^0000/.test(p.IIOA_nacebelcode)?p.IIOA_nacebelcode.replace(/^\d+:\s*/,""):null,
   permit_id:permitIdentity(p.vergunning,"vergunning"),installation_id:permitIdentity(p.installatie,"installatie"),source_record_id:typeof p.id==="number"||typeof p.id==="string"&&/^\d+$/.test(p.id)?String(p.id):null,
   licensed_m3_per_year:volume(p.vergund_jaardebiet),licensed_m3_per_day:volume(p.vergund_dagdebiet),licensed_m3_per_project:volume(p.vergund_volume_per_projectdebiet),aquifer:p.aquifer_HCOVv2_vergunning,depth_m:num(p.vergunde_diepte_m),wells:num(p.vergund_aantal_putten),
   vlarem_heading:p.vlaremrubriek,...(compact?{}:{class:p.inrichtingsklasse,valid:p.van_datum_termijn?p.van_datum_termijn+" to "+(p.tot_datum_termijn||"open-ended"):null}),url:permitIdentity(p.vergunning,"vergunning")?DOV_ORIGIN+"/data/vergunning/"+permitIdentity(p.vergunning,"vergunning"):null});
@@ -552,7 +550,7 @@ async function permitsNear(client,x,y,radius,used){
   const largest=rows.filter(o=>!shown.has(o.p)&&volume(o.p.vergund_jaardebiet)!==null).sort((a,b)=>b.p.vergund_jaardebiet-a.p.vergund_jaardebiet).slice(0,DEEPEST);
   return {...clean({radius_m:radius,...summary,...rankEvidence(r,rows),
     nearest:nearest.map(o=>permitView(o.p,o.d,true)),largest_others:largest.map(o=>permitView(o.p,o.d,true)),
-    note:"Current permits for pumping groundwater (licensed maxima, not measured abstraction). Names of private persons are withheld."+(rankNote(r,rows)?" "+rankNote(r,rows):"")}),...countEvidence(r)};
+    note:"Current permits for pumping groundwater (licensed maxima, not measured abstraction). Unstructured operator identities are withheld, including registered operators, unless independently verified as legal persons."+(rankNote(r,rows)?" "+rankNote(r,rows):"")}),...countEvidence(r)};
 }
 
 // ---------- soil profiles (bodemlocaties) ----------
