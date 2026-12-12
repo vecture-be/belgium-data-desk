@@ -1,0 +1,35 @@
+name: Codex document catalogue discovery
+on:
+  pull_request:
+    paths:
+      - 'scripts/discover-codex-catalogue.py'
+      - 'scripts/test-codex-catalogue.py'
+      - '.github/workflows/legislation-codex-catalogue.yml'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Operator-authorized full catalogue scan'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: codex-document-catalogue
+  cancel-in-progress: false
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 scripts/test-codex-catalogue.py
+      - name: Official bounded catalogue discovery
+        env:
+          MAX_PAGES: ${{ inputs.full == true && '100' || '2' }}
+        run: python3 scripts/discover-codex-catalogue.py --take 1000 --max-pages "$MAX_PAGES" --out "$RUNNER_TEMP/codex-discovery.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codex-discovery-${{ github.sha }}
+          path: ${{ runner.temp }}/codex-discovery.json
+          retention-days: 7
+          if-no-files-found: error
