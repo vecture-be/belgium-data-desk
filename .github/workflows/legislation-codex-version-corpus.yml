@@ -1,0 +1,39 @@
+name: Codex full-version candidate verification
+on:
+  pull_request:
+    paths:
+      - scripts/capture-codex-version-corpus.mjs
+      - scripts/test-codex-version-corpus.mjs
+      - .github/workflows/legislation-codex-version-corpus.yml
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/test-codex-version-corpus.mjs
+  live:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin reviewed inventory and code
+        run: |
+          git show a88ffc13e46061073f6c8a463a23e14fe812a955:research/legislation/source-rights/inventory-v1.json > "$RUNNER_TEMP/codex-policy.json"
+          echo "CODEX_POLICY_SHA256=$(sha256sum "$RUNNER_TEMP/codex-policy.json" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "CODEX_NORMALIZER_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - run: node scripts/test-codex-version-corpus.mjs --live
