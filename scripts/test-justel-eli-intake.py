@@ -38,6 +38,14 @@ class Intake(unittest.TestCase):
     def test_wrong_identity(self):
         raw = ROOT.replace(b"2016-05-04/17", b"2017-05-04/17")
         with self.assertRaises(ValueError): header_evidence(raw,eli_identity(SEED),SEED)
+    def test_title_and_number_label(self):
+        missing = ROOT.replace(b"<p>Nummer: 2016009236</p>", b"")
+        result = header_evidence(missing, eli_identity(SEED), SEED)
+        self.assertEqual(result["number_label_state"], "not_extracted")
+        conflict = ROOT.replace(b"Nummer: 2016009236", b"Nummer: 2007021037")
+        with self.assertRaises(ValueError): header_evidence(conflict, eli_identity(SEED), SEED)
+        wrong_title = ROOT.replace(b"<p>2016009236</p>", b"<p>2007021037</p>")
+        with self.assertRaises(ValueError): header_evidence(wrong_title, eli_identity(SEED), SEED)
     def test_foreign(self):
         for u in [SEED.replace("www.ejustice","other.ejustice"), SEED+"?x=1", SEED.replace("05/04","02/30")]:
             with self.assertRaises(ValueError): eli_identity(u)

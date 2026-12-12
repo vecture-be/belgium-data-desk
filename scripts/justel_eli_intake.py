@@ -124,15 +124,19 @@ def header_evidence(raw, identity, url, archive=None):
     tokens = parser.tokens[:end]
     text = " ".join(tokens)
     # Exact title-level NUMAC and dossier date are independent controls.
-    if not any(t == identity["numac"] for t in tokens):
+    title_positions = [i for i,t in enumerate(tokens) if t.casefold() in ("titel","titre")]
+    if not any(identity["numac"] in tokens[i+1:i+4] for i in title_positions):
         raise ValueError("missing title NUMAC")
     dossiers = re.findall(r"(?:Dossiernummer|Dossier numéro)\s*:\s*(\d{4}-\d{2}-\d{2}/\d+)", text, re.I)
     if len(set(dossiers)) != 1 or dossiers[0][:10] != identity["act_date"]:
         raise ValueError("dossier date mismatch")
-    if archive is None:
-        numbers = re.findall(r"(?:Nummer|Numéro)\s*:\s*(\d{10})", text, re.I)
-        if set(numbers) != {identity["numac"]}:
-            raise ValueError("missing or conflicting labeled NUMAC")
+    # The source HTML may render the labeled number differently from its
+    # browser-extracted accessibility text. Missing is distinct from conflict:
+    # the title-level NUMAC and exact dossier date remain mandatory.
+    numbers = re.findall(r"(?:Nummer|Numéro)\s*[:：]?\s*(\d{10})(?!\d)", text, re.I)
+    if numbers and set(numbers) != {identity["numac"]}:
+        raise ValueError("conflicting labeled NUMAC")
+    number_label_state = "matched" if numbers else "not_extracted"
     references = []
     archive_links = []
     count = None
@@ -168,6 +172,7 @@ def header_evidence(raw, identity, url, archive=None):
     if raw_boundary:
         date.fromisoformat("-".join(raw_boundary.split("-")[::-1]))
     return {"dossier": dossiers[0], "archive_id": archive, "reported_archive_count": count,
+            "number_label_state": number_label_state,
             "publisher_boundary_raw": raw_boundary, "archive_frontier": list(unique.values()),
             "relationships": references, "representation": "unofficial_justel_consolidation_metadata",
             "source_text_retained": False, "legal_force": "not_established"}
@@ -219,7 +224,7 @@ def capture(seed, reader=publisher_reader, max_archives=MAX_ARCHIVES):
             allowed = {"transport digest mismatch", "transport final locator differs",
                        "invalid response size", "unverified source encoding",
                        "missing Justel header boundary", "missing title NUMAC",
-                       "dossier date mismatch", "missing or conflicting labeled NUMAC",
+                       "dossier date mismatch", "conflicting labeled NUMAC",
                        "conflicting archive count", "ambiguous archive frontier",
                        "conflicting archive boundary"}
             failure = str(exc) if str(exc) in allowed else "source_shape_unverified"
@@ -285,7 +290,7 @@ def validate_batch(batch):
             raise ValueError("unknown coverage")
         failure = item["failure"]
         if failure is not None and (not isinstance(failure,str) or not re.fullmatch(
-                r"http_[1-5]\d{2}|transport_unavailable|transport_unverified|transport digest mismatch|transport final locator differs|invalid response size|unverified source encoding|missing Justel header boundary|missing title NUMAC|dossier date mismatch|missing or conflicting labeled NUMAC|conflicting archive count|ambiguous archive frontier|conflicting archive boundary|source_shape_unverified",failure)):
+                r"http_[1-5]\d{2}|transport_unavailable|transport_unverified|transport digest mismatch|transport final locator differs|invalid response size|unverified source encoding|missing Justel header boundary|missing title NUMAC|dossier date mismatch|conflicting labeled NUMAC|conflicting archive count|ambiguous archive frontier|conflicting archive boundary|source_shape_unverified",failure)):
             raise ValueError("invalid failure evidence")
         if (coverage == "source_unavailable_or_unverified") != (failure is not None):
             raise ValueError("inconsistent failure evidence")
@@ -297,10 +302,12 @@ def validate_batch(batch):
         prev = None
         seen_archives = set()
         for index, row in enumerate(pages):
-            exact(row, "dossier archive_id reported_archive_count publisher_boundary_raw archive_frontier relationships representation source_text_retained legal_force url raw_sha256 raw_bytes observed_at")
+            exact(row, "dossier archive_id reported_archive_count number_label_state publisher_boundary_raw archive_frontier relationships representation source_text_retained legal_force url raw_sha256 raw_bytes observed_at")
             if (row["source_text_retained"] is not False or row["legal_force"] != "not_established" or
                 row["representation"] != "unofficial_justel_consolidation_metadata"):
                 raise ValueError("invalid representation")
+            if row["number_label_state"] not in ("matched","not_extracted"):
+                raise ValueError("invalid number label evidence")
             if not re.fullmatch(re.escape(identity["act_date"])+r"/\d+",row["dossier"]):
                 raise ValueError("invalid dossier")
             if not SHA.fullmatch(row["raw_sha256"]) or type(row["raw_bytes"]) is not int or not 0 < row["raw_bytes"] <= MAX_BYTES:
@@ -404,7 +411,7 @@ def main():
         parser.error("retention requires scope/conditions review")
     batch = make_batch(args.seeds, max_archives=args.max_archives)
     report = {"observations": [{"numac":o["identity"]["numac"], "pages":len(o["pages"]), "coverage":o["coverage"],
-                                "references":sum(len(p["relationships"]) for p in o["pages"]), "failure":o["failure"]} for o in batch["observations"]]}
+                                "references":sum(len(p["relationships"]) for p in o["pages"]), "failure":o["failure"], "number_label_states":[p["number_label_state"] for p in o["pages"]], "archive_ids":[p["archive_id"] for p in o["pages"]], "reported_archive_count":o["pages"][0]["reported_archive_count"] if o["pages"] else None} for o in batch["observations"]]}
     if args.retain_dir:
         report["edition"] = retain_batch(args.retain_dir, batch)
         assert replay_batch(args.retain_dir, report["edition"]) == batch
