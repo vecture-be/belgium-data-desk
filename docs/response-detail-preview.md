@@ -11,3 +11,7 @@ Preview exposes `detail: summary | full` (summary default) on electricity_grid, 
 - Measure full and summary response bytes and token usage across current, historical, forecast and partial electricity, multiple catalogue sources, station and route modes. Treat measurements as samples, not guaranteed savings.
 - Confirm summary retains observed missingness, legal/source caveats, unit evidence and exact dates. Compare with full and source.
 - Only after owner approval and marketplace impact review, revise the contract lock through the existing release process. Do not silently rewrite the lock.
+
+## Production opt-in rollout (13 December 2026)
+
+The hosted endpoint https://data.vecture.be/mcp?profile=compact explicitly opts into the candidate contract and defaults to summary. Existing marketplace clients at https://data.vecture.be/mcp continue to see the frozen 0.9.8 contract and full outputs. The registry listing is unchanged. This allows production measurement without forcing a schema or response change on installed clients. The compact profile is not yet a marketplace-approved default. Full mode is available at the same opt-in URL. A partially covered or unreconciled station trend is retained, not collapsed.
