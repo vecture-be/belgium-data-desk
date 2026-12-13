@@ -56,6 +56,16 @@ def main():
                          d["pdfs_agree"], p, sidx[pdf], page])
         json.dump({"table": table, "sources": sources, "rows": rows}, open(out / f"{table}-v1.json", "w", encoding="utf-8"),
                   ensure_ascii=False, separators=(",", ":"))
+        # Plain CSV per channel: the catalogue record's distributions (preview_dataset, downloads, SQL lab).
+        import csv
+        with open(out / f"slaughter-{table.replace('_', '-')}-v1.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["channel", "species", "species_nl", "species_fr", "measure", "unit", "period", "period_type",
+                        "area_nis", "area", "value", "basis", "pdfs_agree", "provisional_value", "source_pdf", "source_page"])
+            for sp, me, pe, ar, v, m, n, p, si, pg in rows:
+                w.writerow([table, sp, SPECIES[sp][0], SPECIES[sp][1], me, MEASURES[me][3], pe,
+                            "quarter" if "Q" in pe else "year", ar, AREAS[ar], v, "checked" if m == "a" else "consensus", n,
+                            "" if p is None else p, sources[si], pg])
         counts[table] = len(rows)
     meta = {"version": "2026-12-13.1", "tables": TABLES, "species": SPECIES, "measures": MEASURES, "areas": AREAS,
             "counts": counts, "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/",
