@@ -330,7 +330,16 @@ function main(){
     const {items,generatedAt,linksCheckedAt}=await loadCatalogueItems(pub);
     const site=buildSeoSite(items,{origin,generatedAt,linksCheckedAt});
     const {validateSite}=await import("./validate-seo-site.mjs");
-    const problems=validateSite(site.files,origin);
+    // Hand-written static pages (e.g. /historical-data/slaughter/) are valid link targets: their own canonical URL,
+    // read from the file on disk. Generated directories are excluded (they are validated from site.files).
+    const staticKnown=[];
+    const walk=(dir,depth)=>{for(const e of fs.readdirSync(dir,{withFileTypes:true})){
+      if(!e.isDirectory()||depth>3||["datasets","topics","publishers","connect","nl","fr","cards"].includes(e.name)&&depth===0)continue;
+      const f=path.join(dir,e.name,"index.html");
+      if(fs.existsSync(f)){const c=(fs.readFileSync(f,"utf8").match(/<link rel="canonical" href="([^"]+)"/)||[])[1];if(c&&c.startsWith(origin))staticKnown.push(c)}
+      walk(path.join(dir,e.name),depth+1)}};
+    walk(pub,0);
+    const problems=validateSite(site.files,origin,{extraKnown:staticKnown});
     if(problems.length){console.error("[seo] "+problems.length+" structural problems; refusing to write pages:\n  "+problems.slice(0,25).join("\n  "));process.exit(1)}
     // everything below is generated: start from a clean slate so removed datasets do not leave stale pages
     for(const d of ["datasets","topics","publishers","connect","nl","fr"])fs.rmSync(path.join(pub,d),{recursive:true,force:true});
