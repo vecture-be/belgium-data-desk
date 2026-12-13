@@ -10,7 +10,7 @@ Gates: milk fat 3.0-4.8 % or 30-48 g/l, cream fat 25-50 %, volumes > 0.
 Published: verified, or consensus (>= 4 PDFs, >= 2 editions, agreement >= 4x disagreement).
 usage: python milk_build.py CELLS.jsonl.gz OUT.json
 """
-import collections, gzip, json, sys
+import collections, gzip, json, re, sys
 
 cells = collections.defaultdict(lambda: collections.defaultdict(set))
 eds, src = collections.defaultdict(dict), collections.defaultdict(set)
@@ -22,7 +22,7 @@ for line in gzip.open(sys.argv[1], "rt", encoding="utf-8"):
         continue  # quarters and months are only printed for recent years
     k = (r["class"], r["measure"], r["period"])
     v = "0" if r["value"] == "-" else r["value"]
-    cells[k][v].add(r["pdf"]); eds[k][r["pdf"]] = r["ed"]; src[k].add((r["pdf"], r["page"]))
+    cells[k][v].add(r["pdf"]); eds[k][r["pdf"]] = r["ed"]; src[k].add((r["pdf"], r["page"], v))
 
 best, support, provisional, contested = {}, {}, {}, set()
 for k, by in cells.items():
@@ -109,7 +109,7 @@ for k, v in best.items():
     stat[m] += 1
     out.append({"table": "milk_collection", "class": k[0], "measure": k[1], "period": k[2], "area": "01000", "value": x,
                 "method": m, "checks": sorted(verified[k]), "pdfs_agree": n, "pdfs_disagree": other,
-                "provisional_value": num(provisional.get(k)), "sources": sorted(src[k])[:4]})
+                "provisional_value": num(provisional.get(k)), "sources": sorted({(p_, g_) for p_, g_, vv_ in src[k] if vv_ == best[k]}, key=lambda t: re.sub(r"[^0-9_]", "", t[0])[-7:], reverse=True)[:4]})
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"))
 print(len(best), "cells;", dict(stat))
 print("checks:", collections.Counter(c for k in verified for c in verified[k]))

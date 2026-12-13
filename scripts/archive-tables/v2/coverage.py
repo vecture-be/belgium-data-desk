@@ -9,11 +9,12 @@ import collections, glob, gzip, json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import rows as R
-import slaughter, milk
+import slaughter, milk, fishing
 
 RELEASED = {
     "slaughter": lambda h: slaughter.table_of(h) is not None,
     "milk_collection": lambda h: bool(milk.HEAD.search(" ".join(h))),
+    "fishing_grounds": lambda h: bool(fishing.HEAD.search(" ".join(h))) and not fishing.ABROAD.search(" ".join(h)),
 }
 STOP = set("van de het der des la le les et en in op per aan voor met du dans par pour sur suite vervolg".split())
 
@@ -39,7 +40,7 @@ def main():
             n = sum(1 for _, ws in L for w in ws if R.numtok(w[0]) not in (None, "-"))
             if n < 20:
                 continue
-            h = [" ".join(w[0] for w in ws) for _, ws in L[:5]]
+            h = [" ".join(w[0] for w in ws) for _, ws in L[:6]]
             tot[col] += 1; nums[col] += n
             hit = [name for name in released if col == "S510.A1" and RELEASED[name](h)]  # both families are S510.A1 tables
             if hit:
