@@ -16,7 +16,8 @@ R = importlib.util.module_from_spec(spec); spec.loader.exec_module(R)
 
 YEAR = re.compile(r"^(19[4-9]\d|20[0-1]\d)$")
 SITU = re.compile(r"(toe[s5]tand|situation|stand|kwartaal|trimestre|jaar|ann.e)\b.*?(19[4-9]\d|20[0-1]\d)", re.I)
-QUARTER = re.compile(r"^([1-4])\s*(e|er|ère|de|ste|ème|eme|è|°|d|r)?\.?$", re.I)
+QUARTER = re.compile(r"^([1-4lI|!])\s*(e|er|ère|de|ste|ème|eme|è|°|d|r)?\.?$")
+QDIGIT = lambda c: "1" if c in "lI|!" else c
 MONTHS = R.MONTHS
 
 
@@ -56,8 +57,8 @@ def label_of(ws, section_year, cw):
     if YEAR.match(t0):
         return "year", t0, 1
     if len(ws) > 1 and QUARTER.match(t0) and re.match(r"(kwartaal|trimestre|kw)", ws[1][0], re.I) and section_year:
-        return "quarter", f"{section_year}Q{QUARTER.match(t0).group(1)}", 2
-    if re.match(r"^(e|er|ère|de|ste|ème|eme|.me)$", t0, re.I) and len(ws) > 1 and re.match(r"(kwartaal|trimestre)", ws[1][0], re.I) and section_year:
+        return "quarter", f"{section_year}Q{QDIGIT(QUARTER.match(t0).group(1))}", 2
+    if re.match(r"^(\w{0,2}(e|er|ère|de|ste|ème|eme|.me))$", t0, re.I) and len(ws) > 1 and re.match(r"(kwartaal|trimestre)", ws[1][0], re.I) and section_year:
         return "quarter", f"{section_year}Q?", 2  # digit lost by OCR: numbered by sequence
     m = month_of(t0)
     if m and section_year and re.match(r"^[A-Za-zéû]{3,}", t0):
@@ -73,14 +74,66 @@ def label_of(ws, section_year, cw):
     return None, None, 0
 
 
+def _is_label_line(ws):
+    t = [R.PUNCT.sub("", w[0]) for w in ws]
+    t = [x for x in t if x]
+    if not t or any(R.numtok(x) not in (None,) and not YEAR.match(x) and not re.fullmatch(r"[1-4lI]", x) for x in t):
+        return False
+    s = " ".join(t)
+    return bool(YEAR.fullmatch(s) or (len(t) == 1 and month_of(t[0]) and re.match(r"^[A-Za-zéû]{3,}", t[0]))
+                or re.fullmatch(r"[1-4lI]?\s*\w{0,3}\s*(kwartaal|trimestre)", s, re.I))
+
+
+def _is_number_line(ws):
+    vals = [R.numtok(w[0]) for w in ws]
+    return len([v for v in vals if v is not None]) >= 2 and vals[0] is not None and not any(
+        re.search(r"[A-Za-z]{3,}", w[0]) for w in ws)
+
+
+def pair_offset_labels(L, h):
+    """Typewritten tables often print a row label slightly above or below its numbers; OCR then splits them into a
+    label-only line and a number-only line, and the row would be lost. Pair them using the page's own systematic
+    offset (median signed distance), one to one, best matches first, within a tight tolerance."""
+    labs = [i for i, (y, ws) in enumerate(L) if _is_label_line(ws)]
+    nls = [i for i, (y, ws) in enumerate(L) if _is_number_line(ws)]
+    if not labs or not nls:
+        return L
+    diffs = []
+    for i in labs:
+        j = min(nls, key=lambda j: abs(L[j][0] - L[i][0]))
+        if abs(L[j][0] - L[i][0]) <= 1.2 * h:
+            diffs.append(L[i][0] - L[j][0])
+    if len(diffs) < 3:
+        return L
+    d0 = sorted(diffs)[len(diffs) // 2]
+    if abs(d0) < 0.25 * h:
+        return L  # labels already share the numbers' line
+    cands = sorted((abs((L[i][0] - L[j][0]) - d0), i, j) for i in labs for j in nls
+                   if abs((L[i][0] - L[j][0]) - d0) <= 0.45 * h)
+    used_l, used_n, merged = set(), set(), {}
+    for _, i, j in cands:
+        if i in used_l or j in used_n:
+            continue
+        used_l.add(i); used_n.add(j); merged[j] = i
+    out = []
+    for k, (y, ws) in enumerate(L):
+        if k in used_l:
+            continue
+        if k in merged:
+            ws = sorted(L[merged[k]][1] + ws, key=lambda w: w[1])
+        out.append((y, ws))
+    return out
+
+
 def page_blocks(p):
     L, h = R.lines_of(p["words"]) if p["words"] else ([], 10)
     if not L:
         return [], []
     nums = sorted((w[3] - w[1]) / len(n) for _, ws in L for w in ws for n in [R.numtok(w[0])] if n not in (None, "-"))
     cw = nums[len(nums) // 2] if nums else h * .6
-    heading = [" ".join(w[0] for w in ws) for _, ws in L[:4]]
-    rows, section_year, situ, qn, aq = [], None, None, 0, 0
+    heading = [" ".join(w[0] for w in ws) for _, ws in L[:6]]
+    L = pair_offset_labels(L, h)
+    rows, section_year, situ, qn, aq, last_year = [], None, None, 0, 0, None
     lines = []
     for i, (y, ws) in enumerate(L):
         text = " ".join(w[0] for w in ws)
@@ -91,8 +144,10 @@ def page_blocks(p):
             q = re.search(r"([1-4])\s*(?:e|de|ste|er|[èe]me|.me|°)?\s*(?:kwartaal|trimestre)", text, re.I)
             if q:
                 aq = int(q.group(1)); situ = f"{s.group(2)}Q{aq}"
+            elif re.search(r"\b(er|ère|ere|ste)\s*(kwartaal|trimestre)", text, re.I):
+                aq = 1; situ = f"{s.group(2)}Q1"  # digit lost, but the suffix (1er / 1ère / 1ste) only fits quarter 1
             elif re.search(r"kwartaal|trimestre", text, re.I):
-                aq += 1; situ = f"{s.group(2)}Q{aq}"  # digit lost by OCR: sections run Q1, Q2, ...
+                situ = "?"  # quarter digit unreadable: the section is not used (never numbered by guess)
             elif re.search(r"\bjaar\b|ann.e", text, re.I):
                 situ = s.group(2)
             else:
@@ -100,13 +155,23 @@ def page_blocks(p):
         kind, lab, k = label_of(ws, section_year, cw)
         toks = num_tokens(ws[k:], cw) if kind else []
         is_row = kind is not None and len(toks) >= 2 and not any(re.search(r"[A-Za-z]{4,}", w[0]) for w in ws[k:])
+        if re.match(r"^(Perioden|P[ée]riodes)\b", text, re.I):
+            situ, aq, qn, last_year = None, 0, 0, None  # a new table on the page: nothing carries over
         if is_row:
-            if kind == "year" and situ is None:
-                section_year = lab; qn = 0
+            if kind == "year":
+                if last_year is not None and int(lab) <= last_year:
+                    situ, aq = None, 0  # years go back: a new table, its own sections
+                last_year = int(lab)
+                if situ is None:
+                    section_year = lab; qn = 0
             if kind == "quarter":
                 qd = lab[-1]
-                qn = int(qd) if qd.isdigit() else qn + 1
-                lab = f"{lab[:-2]}Q{qn}"
+                expected = qn + 1
+                if qd.isdigit() and int(qd) != expected and qn:
+                    lab = f"{lab[:-2]}Q?"  # a readable digit contradicts the sequence: unusable, never renumbered
+                else:
+                    qn = int(qd) if qd.isdigit() else expected
+                    lab = f"{lab[:-2]}Q{qn}"
             if kind == "name" and situ:
                 lab = f"{situ}:{lab}"; kind = "area"
             if kind == "name":
@@ -127,7 +192,9 @@ def page_blocks(p):
                 prev = [r for r in cur["rows"] if r["kind"] in ("year", "month", "quarter")]
                 if prev and (prev[-1]["kind"] in ("month", "quarter") or int(ln["label"]) <= int(prev[-1]["label"][:4])):
                     restart = True
-            if cur is None or len(pending) > 3 or restart:
+            # only text lines separate tables: a garbled data line (it still carries numbers) does not
+            textual = [x for x in pending if sum(R.numtok(w[0]) not in (None, "-") for w in x["ws"]) < 2]
+            if cur is None or len(textual) > 3 or restart:
                 cur = {"header": pending[-12:], "rows": []}; blocks.append(cur)
             cur["rows"].append(ln); pending = []
         else:
@@ -170,7 +237,7 @@ def page_blocks(p):
                 j = col_of(x1)
                 if j is not None and v[j] is None:
                     v[j] = val
-            rows.append({"kind": r["kind"], "label": r["label"], "v": v})
+            rows.append({"kind": r["kind"], "label": r["label"], "v": v, "t": [list(t) for t in r["toks"]]})
         out.append({"cols": [" / ".join(n) for n in names], "rows": rows, "colx": cols, "left": bounds[0], "cw": cw,
                     "hdr": [[[w[0], w[1], w[3]] for w in ln["ws"]] for ln in b["header"]]})
     return heading, out

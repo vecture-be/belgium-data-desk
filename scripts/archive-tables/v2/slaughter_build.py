@@ -20,11 +20,15 @@ cells = collections.defaultdict(lambda: collections.defaultdict(set))
 eds, src = collections.defaultdict(dict), collections.defaultdict(set)
 for line in gzip.open(sys.argv[1], "rt", encoding="utf-8"):
     r = json.loads(line)
+    if r["ed"] - int(r["period"][:4]) > 16:
+        continue  # no bulletin reaches back more than 16 years: an older period is a misread year
+    if ("Q" in r["period"] or "-" in r["period"]) and r["ed"] - int(r["period"][:4]) > 3:
+        continue  # quarters and months are only printed for recent years
     k = (r["table"], r["species"], r["measure"], r["period"], r["area"])
     v = "0" if r["value"] == "-" else r["value"]
     cells[k][v].add(r["pdf"]); eds[k][r["pdf"]] = r["ed"]; src[k].add((r["pdf"], r["page"]))
 
-best, support, provisional = {}, {}, {}
+best, support, provisional, contested = {}, {}, {}, set()
 for k, by in cells.items():
     v, pdfs = max(by.items(), key=lambda kv: (len(kv[1]), -len(kv[0])))
     first_ed = min(eds[k][p] for p in pdfs)
@@ -37,6 +41,8 @@ for k, by in cells.items():
             provisional[k] = vv
             continue
         other += len(p)
+        if len(p) >= 2:
+            contested.add(k)  # a second value read by >= 2 PDFs, not an earlier provisional figure
     best[k] = v; support[k] = (len(pdfs), other, len({eds[k][p] for p in pdfs}))
 
 def num(v):
@@ -85,11 +91,22 @@ for (tb, sp, me, pe, ar), v in best.items():
     if lw is not None and cw and cw > lw:
         implausible.update(trio[1:])
 
+# A quarter label is OCR-fragile (lost digit, numbered by sequence) and a whole mislabelled section still adds up
+# across provinces and species. A quarterly value is only "checked" when its label is confirmed independently:
+# by the year = sum of quarters identity, or by >= 2 PDFs reading the same value for that quarter.
+for k in list(verified):
+    if "Q" in k[3] and "quarters" not in verified[k] and support[k][0] < 2:
+        verified[k] = set()
+
 out, stat = [], collections.Counter()
 for k, v in best.items():
     n, other, ne = support[k]
     if k in implausible:
         stat["implausible"] += 1; continue
+    if k in contested:
+        stat["contested"] += 1; continue
+    if len(k[3]) == 4 and min(eds[k].values()) - int(k[3]) > 10 and ne < 2:
+        stat["old_year_single_edition"] += 1; continue  # an old year read in one edition only may be a misread year
     cons = n >= 4 and ne >= 2 and n >= 4 * other
     if verified[k]: m = "checked"
     elif cons: m = "consensus"

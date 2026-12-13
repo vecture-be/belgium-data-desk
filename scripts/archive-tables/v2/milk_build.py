@@ -16,11 +16,15 @@ cells = collections.defaultdict(lambda: collections.defaultdict(set))
 eds, src = collections.defaultdict(dict), collections.defaultdict(set)
 for line in gzip.open(sys.argv[1], "rt", encoding="utf-8"):
     r = json.loads(line)
+    if r["ed"] - int(r["period"][:4]) > 16:
+        continue  # no bulletin reaches back more than 16 years: an older period is a misread year
+    if ("Q" in r["period"] or "-" in r["period"]) and r["ed"] - int(r["period"][:4]) > 3:
+        continue  # quarters and months are only printed for recent years
     k = (r["class"], r["measure"], r["period"])
     v = "0" if r["value"] == "-" else r["value"]
     cells[k][v].add(r["pdf"]); eds[k][r["pdf"]] = r["ed"]; src[k].add((r["pdf"], r["page"]))
 
-best, support, provisional = {}, {}, {}
+best, support, provisional, contested = {}, {}, {}, set()
 for k, by in cells.items():
     v, pdfs = max(by.items(), key=lambda kv: (len(kv[1]), -len(kv[0])))
     first = min(eds[k][p] for p in pdfs); other = 0
@@ -30,6 +34,8 @@ for k, by in cells.items():
         if len(p) >= 2 and max(eds[k][x] for x in p) < first:
             provisional[k] = vv; continue
         other += len(p)
+        if len(p) >= 2:
+            contested.add(k)  # a second value read by >= 2 PDFs, not an earlier provisional figure
     best[k] = v; support[k] = (len(pdfs), other, len({eds[k][p] for p in pdfs}))
 
 num = lambda v: None if v is None else float(v)
@@ -92,6 +98,10 @@ for k, v in best.items():
     x = num(v); n, other, ne = support[k]
     if not plausible(k, x):
         stat["implausible"] += 1; continue
+    if k in contested:
+        stat["contested"] += 1; continue
+    if len(k[2]) == 4 and min(eds[k].values()) - int(k[2]) > 10 and ne < 2:
+        stat["old_year_single_edition"] += 1; continue  # an old year read in one edition only may be a misread year
     cons = n >= 4 and ne >= 2 and n >= 4 * other
     m = "checked" if verified[k] else ("consensus" if cons else None)
     if not m:
