@@ -1,0 +1,853 @@
+{
+  "version": "2026-12-14.2",
+  "base": "57b5c19ee50f891840f154ffcc6fdb7e6de2730c",
+  "method": "Fail closed; original scan evidence at 1973 French PDF page 26 and 1991 French PDF page 32, 2001 French PDF page 25. PR #507 regenerated value-specific references; 25 formerly suspicious euro source links now cite newer editions and were not withheld solely for the earlier stale link. Do not invent replacement provenance.",
+  "milk": {
+    "remaining": 3628,
+    "counts": {
+      "a": 3280,
+      "c": 348
+    },
+    "removed": [
+      {
+        "key": [
+          "ordinary",
+          "milk_1000l",
+          "1971-01"
+        ],
+        "value": 121721,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "ordinary",
+          "milk_1000l",
+          "1971-02"
+        ],
+        "value": 129042,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "ordinary",
+          "milk_1000l",
+          "1971-05"
+        ],
+        "value": 257586,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "ordinary",
+          "milk_1000l",
+          "1971-06"
+        ],
+        "value": 253312,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "ordinary",
+          "milk_1000l",
+          "1971-07"
+        ],
+        "value": 248188,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "ordinary",
+          "milk_1000l",
+          "1971-08"
+        ],
+        "value": 230278,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "ordinary",
+          "milk_1000l",
+          "1971-11"
+        ],
+        "value": 140845,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "ordinary",
+          "milk_1000l",
+          "1971-12"
+        ],
+        "value": 128002,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "ordinary",
+          "milk_fat_pct",
+          "1971-01"
+        ],
+        "value": 3.59,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "ordinary",
+          "milk_fat_pct",
+          "1971-05"
+        ],
+        "value": 3.37,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "ordinary",
+          "milk_fat_pct",
+          "1971-06"
+        ],
+        "value": 3.35,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "ordinary",
+          "milk_fat_pct",
+          "1971-07"
+        ],
+        "value": 3.35,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_1000l",
+          "1971-01"
+        ],
+        "value": 1837,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_1000l",
+          "1971-02"
+        ],
+        "value": 1912,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_1000l",
+          "1971-05"
+        ],
+        "value": 2782,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_1000l",
+          "1971-06"
+        ],
+        "value": 2539,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_1000l",
+          "1971-07"
+        ],
+        "value": 2371,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_1000l",
+          "1971-08"
+        ],
+        "value": 1981,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_1000l",
+          "1971-11"
+        ],
+        "value": 1611,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_1000l",
+          "1971-12"
+        ],
+        "value": 1691,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_fat_pct",
+          "1971-01"
+        ],
+        "value": 3.59,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_fat_pct",
+          "1971-05"
+        ],
+        "value": 3.47,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_fat_pct",
+          "1971-06"
+        ],
+        "value": 3.46,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "AA",
+          "milk_fat_pct",
+          "1971-07"
+        ],
+        "value": 3.45,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_1000l",
+          "1971-01"
+        ],
+        "value": 12323,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_1000l",
+          "1971-02"
+        ],
+        "value": 13008,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_1000l",
+          "1971-05"
+        ],
+        "value": 22749,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_1000l",
+          "1971-06"
+        ],
+        "value": 22708,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_1000l",
+          "1971-07"
+        ],
+        "value": 21950,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_1000l",
+          "1971-08"
+        ],
+        "value": 20908,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_1000l",
+          "1971-11"
+        ],
+        "value": 14973,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_1000l",
+          "1971-12"
+        ],
+        "value": 15583,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_fat_pct",
+          "1971-01"
+        ],
+        "value": 3.64,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_fat_pct",
+          "1971-05"
+        ],
+        "value": 3.48,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_fat_pct",
+          "1971-06"
+        ],
+        "value": 3.46,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "A",
+          "milk_fat_pct",
+          "1971-07"
+        ],
+        "value": 3.45,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_1000l",
+          "1971-01"
+        ],
+        "value": 135880,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_1000l",
+          "1971-02"
+        ],
+        "value": 143962,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_1000l",
+          "1971-05"
+        ],
+        "value": 283117,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_1000l",
+          "1971-06"
+        ],
+        "value": 278558,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_1000l",
+          "1971-07"
+        ],
+        "value": 272509,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_1000l",
+          "1971-08"
+        ],
+        "value": 253167,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_1000l",
+          "1971-11"
+        ],
+        "value": 157429,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_1000l",
+          "1971-12"
+        ],
+        "value": 145277,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_fat_pct",
+          "1971-01"
+        ],
+        "value": 3.59,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_fat_pct",
+          "1971-05"
+        ],
+        "value": 3.38,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_fat_pct",
+          "1971-06"
+        ],
+        "value": 3.36,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      },
+      {
+        "key": [
+          "total",
+          "milk_fat_pct",
+          "1971-07"
+        ],
+        "value": 3.36,
+        "source": "S510.A1N_Landbouwstat_1973_10-11.pdf",
+        "page": 26
+      }
+    ]
+  },
+  "fish": {
+    "remaining": 5446,
+    "counts": {
+      "a": 4321,
+      "c": 1125
+    },
+    "removed": [
+      {
+        "key": [
+          "coastal",
+          "value_100eur",
+          "1986"
+        ],
+        "value": 434791,
+        "source": "S510.A1F_Stat_agri_1994_3.pdf",
+        "page": 66
+      },
+      {
+        "key": [
+          "coastal",
+          "value_100eur",
+          "1987"
+        ],
+        "value": 606689,
+        "source": "S510.A1F_Stat_agri_1994_3.pdf",
+        "page": 66
+      },
+      {
+        "key": [
+          "coastal",
+          "value_100eur",
+          "1988"
+        ],
+        "value": 576111,
+        "source": "S510.A1F_Stat_agri_1995_2.pdf",
+        "page": 30
+      },
+      {
+        "key": [
+          "coastal",
+          "value_100eur",
+          "1989"
+        ],
+        "value": 462878,
+        "source": "S510.A1F_Stat_agri_1995_2.pdf",
+        "page": 30
+      },
+      {
+        "key": [
+          "coastal",
+          "value_100eur",
+          "1991"
+        ],
+        "value": 324143,
+        "source": "S510.A1F_Stat_agri_1998_1.pdf",
+        "page": 83
+      },
+      {
+        "key": [
+          "coastal",
+          "value_100eur",
+          "1992"
+        ],
+        "value": 243198,
+        "source": "S510.A1F_Stat_agri_1999_1.pdf",
+        "page": 143
+      },
+      {
+        "key": [
+          "coastal",
+          "value_100eur",
+          "1993"
+        ],
+        "value": 242229,
+        "source": "S510.A1F_Stat_agri_2000_1.pdf",
+        "page": 126
+      },
+      {
+        "key": [
+          "coastal",
+          "value_100eur",
+          "1994"
+        ],
+        "value": 228121,
+        "source": "S510.A1F_Stat_agri_2001_2.pdf",
+        "page": 25
+      },
+      {
+        "key": [
+          "coastal",
+          "value_100eur",
+          "1995"
+        ],
+        "value": 253141,
+        "source": "S510.A1F_Stat_agri_2001_2.pdf",
+        "page": 25
+      },
+      {
+        "key": [
+          "ns_south",
+          "value_100eur",
+          "1986"
+        ],
+        "value": 546901,
+        "source": "S510.A1F_Stat_agri_1994_3.pdf",
+        "page": 66
+      },
+      {
+        "key": [
+          "ns_south",
+          "value_100eur",
+          "1987"
+        ],
+        "value": 529496,
+        "source": "S510.A1F_Stat_agri_1994_3.pdf",
+        "page": 66
+      },
+      {
+        "key": [
+          "ns_south",
+          "value_100eur",
+          "1988"
+        ],
+        "value": 471688,
+        "source": "S510.A1F_Stat_agri_1995_2.pdf",
+        "page": 30
+      },
+      {
+        "key": [
+          "ns_south",
+          "value_100eur",
+          "1989"
+        ],
+        "value": 409407,
+        "source": "S510.A1F_Stat_agri_1995_2.pdf",
+        "page": 30
+      },
+      {
+        "key": [
+          "ns_south",
+          "value_100eur",
+          "1991"
+        ],
+        "value": 414663,
+        "source": "S510.A1F_Stat_agri_1998_1.pdf",
+        "page": 83
+      },
+      {
+        "key": [
+          "ns_south",
+          "value_100eur",
+          "1992"
+        ],
+        "value": 320545,
+        "source": "S510.A1F_Stat_agri_1999_1.pdf",
+        "page": 143
+      },
+      {
+        "key": [
+          "ns_south",
+          "value_100eur",
+          "1993"
+        ],
+        "value": 392476,
+        "source": "S510.A1F_Stat_agri_2000_1.pdf",
+        "page": 126
+      },
+      {
+        "key": [
+          "ns_south",
+          "value_100eur",
+          "1994"
+        ],
+        "value": 345868,
+        "source": "S510.A1F_Stat_agri_2001_2.pdf",
+        "page": 25
+      },
+      {
+        "key": [
+          "ns_south",
+          "value_100eur",
+          "1995"
+        ],
+        "value": 353042,
+        "source": "S510.A1F_Stat_agri_2001_2.pdf",
+        "page": 25
+      },
+      {
+        "key": [
+          "ns_midwest",
+          "value_100eur",
+          "1986"
+        ],
+        "value": 446866,
+        "source": "S510.A1F_Stat_agri_1994_3.pdf",
+        "page": 66
+      },
+      {
+        "key": [
+          "ns_midwest",
+          "value_100eur",
+          "1987"
+        ],
+        "value": 361703,
+        "source": "S510.A1F_Stat_agri_1994_3.pdf",
+        "page": 66
+      },
+      {
+        "key": [
+          "ns_midwest",
+          "value_100eur",
+          "1988"
+        ],
+        "value": 376622,
+        "source": "S510.A1F_Stat_agri_1995_2.pdf",
+        "page": 30
+      },
+      {
+        "key": [
+          "ns_midwest",
+          "value_100eur",
+          "1989"
+        ],
+        "value": 412633,
+        "source": "S510.A1F_Stat_agri_1995_2.pdf",
+        "page": 30
+      },
+      {
+        "key": [
+          "ns_midwest",
+          "value_100eur",
+          "1990"
+        ],
+        "value": 424121,
+        "source": "S510.A1F_Stat_agri_1997_2.pdf",
+        "page": 17
+      },
+      {
+        "key": [
+          "ns_midwest",
+          "value_100eur",
+          "1992"
+        ],
+        "value": 393994,
+        "source": "S510.A1F_Stat_agri_1999_1.pdf",
+        "page": 143
+      },
+      {
+        "key": [
+          "ns_midwest",
+          "value_100eur",
+          "1993"
+        ],
+        "value": 454106,
+        "source": "S510.A1F_Stat_agri_2000_1.pdf",
+        "page": 126
+      },
+      {
+        "key": [
+          "ns_midwest",
+          "value_100eur",
+          "1994"
+        ],
+        "value": 356223,
+        "source": "S510.A1F_Stat_agri_2001_2.pdf",
+        "page": 25
+      },
+      {
+        "key": [
+          "ns_mideast",
+          "value_100eur",
+          "1986"
+        ],
+        "value": 92456,
+        "source": "S510.A1F_Stat_agri_1994_3.pdf",
+        "page": 66
+      },
+      {
+        "key": [
+          "ns_mideast",
+          "value_100eur",
+          "1987"
+        ],
+        "value": 110334,
+        "source": "S510.A1F_Stat_agri_1994_3.pdf",
+        "page": 66
+      },
+      {
+        "key": [
+          "ns_mideast",
+          "value_100eur",
+          "1988"
+        ],
+        "value": 110607,
+        "source": "S510.A1F_Stat_agri_1995_2.pdf",
+        "page": 30
+      },
+      {
+        "key": [
+          "ns_mideast",
+          "value_100eur",
+          "1989"
+        ],
+        "value": 164258,
+        "source": "S510.A1F_Stat_agri_1995_2.pdf",
+        "page": 30
+      },
+      {
+        "key": [
+          "ns_mideast",
+          "value_100eur",
+          "1990"
+        ],
+        "value": 430218,
+        "source": "S510.A1F_Stat_agri_1997_2.pdf",
+        "page": 17
+      },
+      {
+        "key": [
+          "ns_mideast",
+          "value_100eur",
+          "1992"
+        ],
+        "value": 481354,
+        "source": "S510.A1F_Stat_agri_1999_1.pdf",
+        "page": 143
+      },
+      {
+        "key": [
+          "ns_mideast",
+          "value_100eur",
+          "1993"
+        ],
+        "value": 339185,
+        "source": "S510.A1F_Stat_agri_2000_1.pdf",
+        "page": 126
+      },
+      {
+        "key": [
+          "ns_mideast",
+          "value_100eur",
+          "1994"
+        ],
+        "value": 315464,
+        "source": "S510.A1F_Stat_agri_2001_2.pdf",
+        "page": 25
+      },
+      {
+        "key": [
+          "ns_mideast",
+          "value_100eur",
+          "1995"
+        ],
+        "value": 227219,
+        "source": "S510.A1F_Stat_agri_2001_2.pdf",
+        "page": 25
+      }
+    ]
+  }
+}

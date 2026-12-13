@@ -668,15 +668,6 @@ coastal,Kustzee,Mer côtière,value,1000 BEF,2000-09,month,22099,checked,1,,S510
 coastal,Kustzee,Mer côtière,value,1000 BEF,2000-10,month,19987,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
 coastal,Kustzee,Mer côtière,value,1000 BEF,2000-11,month,28656,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
 coastal,Kustzee,Mer côtière,value,1000 BEF,2000-12,month,18230,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
-coastal,Kustzee,Mer côtière,value,100 EUR,1986,year,434791,consensus,4,,S510.A1F_Stat_agri_1994_3.pdf,66
-coastal,Kustzee,Mer côtière,value,100 EUR,1987,year,606689,consensus,4,,S510.A1F_Stat_agri_1994_3.pdf,66
-coastal,Kustzee,Mer côtière,value,100 EUR,1988,year,576111,consensus,5,,S510.A1F_Stat_agri_1995_2.pdf,30
-coastal,Kustzee,Mer côtière,value,100 EUR,1989,year,462878,consensus,4,,S510.A1F_Stat_agri_1995_2.pdf,30
-coastal,Kustzee,Mer côtière,value,100 EUR,1991,year,324143,consensus,4,,S510.A1F_Stat_agri_1998_1.pdf,83
-coastal,Kustzee,Mer côtière,value,100 EUR,1992,year,243198,consensus,5,,S510.A1F_Stat_agri_1999_1.pdf,143
-coastal,Kustzee,Mer côtière,value,100 EUR,1993,year,242229,consensus,5,,S510.A1F_Stat_agri_2000_1.pdf,126
-coastal,Kustzee,Mer côtière,value,100 EUR,1994,year,228121,consensus,5,,S510.A1F_Stat_agri_2001_2.pdf,25
-coastal,Kustzee,Mer côtière,value,100 EUR,1995,year,253141,consensus,4,,S510.A1F_Stat_agri_2001_2.pdf,25
 coastal,Kustzee,Mer côtière,value,100 EUR,1997,year,59903,consensus,4,241651,S510.A1F_Stat_agri_2004_2.pdf,54
 coastal,Kustzee,Mer côtière,value,100 EUR,1999,year,61100,consensus,8,246478,S510.A1F_Stat_agri_2006_1.pdf,94
 coastal,Kustzee,Mer côtière,value,100 EUR,2000,year,52489,consensus,10,,S510.A1F_Stat_agri_2007_1.pdf,96
@@ -1410,15 +1401,6 @@ ns_south,Noordzee Zuid,Mer du Nord méridionale,value,1000 BEF,2000-09,month,139
 ns_south,Noordzee Zuid,Mer du Nord méridionale,value,1000 BEF,2000-10,month,20231,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
 ns_south,Noordzee Zuid,Mer du Nord méridionale,value,1000 BEF,2000-11,month,38665,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
 ns_south,Noordzee Zuid,Mer du Nord méridionale,value,1000 BEF,2000-12,month,39554,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
-ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,1986,year,546901,consensus,4,,S510.A1F_Stat_agri_1994_3.pdf,66
-ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,1987,year,529496,consensus,4,,S510.A1F_Stat_agri_1994_3.pdf,66
-ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,1988,year,471688,consensus,5,,S510.A1F_Stat_agri_1995_2.pdf,30
-ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,1989,year,409407,consensus,4,,S510.A1F_Stat_agri_1995_2.pdf,30
-ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,1991,year,414663,consensus,4,,S510.A1F_Stat_agri_1998_1.pdf,83
-ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,1992,year,320545,consensus,5,,S510.A1F_Stat_agri_1999_1.pdf,143
-ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,1993,year,392476,consensus,5,,S510.A1F_Stat_agri_2000_1.pdf,126
-ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,1994,year,345868,consensus,5,,S510.A1F_Stat_agri_2001_2.pdf,25
-ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,1995,year,353042,consensus,4,,S510.A1F_Stat_agri_2001_2.pdf,25
 ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,1998,year,89140,consensus,6,359591,S510.A1F_Stat_agri_2005_1.pdf,92
 ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,1999,year,86834,consensus,8,350289,S510.A1F_Stat_agri_2006_1.pdf,94
 ns_south,Noordzee Zuid,Mer du Nord méridionale,value,100 EUR,2000,year,87403,consensus,10,,S510.A1F_Stat_agri_2007_1.pdf,96
@@ -2168,14 +2150,6 @@ ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,1000 BEF,2000-0
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,1000 BEF,2000-10,month,24904,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,1000 BEF,2000-11,month,16424,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,1000 BEF,2000-12,month,15855,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
-ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,100 EUR,1986,year,446866,consensus,4,,S510.A1F_Stat_agri_1994_3.pdf,66
-ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,100 EUR,1987,year,361703,consensus,4,,S510.A1F_Stat_agri_1994_3.pdf,66
-ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,100 EUR,1988,year,376622,consensus,5,,S510.A1F_Stat_agri_1995_2.pdf,30
-ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,100 EUR,1989,year,412633,consensus,4,,S510.A1F_Stat_agri_1995_2.pdf,30
-ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,100 EUR,1990,year,424121,consensus,4,,S510.A1F_Stat_agri_1997_2.pdf,17
-ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,100 EUR,1992,year,393994,consensus,4,,S510.A1F_Stat_agri_1999_1.pdf,143
-ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,100 EUR,1993,year,454106,consensus,5,,S510.A1F_Stat_agri_2000_1.pdf,126
-ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,100 EUR,1994,year,356223,consensus,5,,S510.A1F_Stat_agri_2001_2.pdf,25
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,100 EUR,1998,year,84768,consensus,6,341954,S510.A1F_Stat_agri_2005_1.pdf,92
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,100 EUR,1999,year,68812,consensus,8,277588,S510.A1F_Stat_agri_2006_1.pdf,94
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,value,100 EUR,2000,year,51451,consensus,10,,S510.A1F_Stat_agri_2007_1.pdf,96
@@ -2926,15 +2900,6 @@ ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,2000-09,
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,2000-10,month,72590,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,2000-11,month,83351,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,2000-12,month,47636,checked,1,,S510.A1N_Landbouwstat_2001_2.pdf,25
-ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1986,year,92456,consensus,4,,S510.A1F_Stat_agri_1994_3.pdf,66
-ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1987,year,110334,consensus,4,,S510.A1F_Stat_agri_1994_3.pdf,66
-ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1988,year,110607,consensus,5,,S510.A1F_Stat_agri_1995_2.pdf,30
-ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1989,year,164258,consensus,4,,S510.A1F_Stat_agri_1995_2.pdf,30
-ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1990,year,430218,consensus,4,,S510.A1F_Stat_agri_1997_2.pdf,17
-ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1992,year,481354,consensus,5,,S510.A1F_Stat_agri_1999_1.pdf,143
-ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1993,year,339185,consensus,5,,S510.A1F_Stat_agri_2000_1.pdf,126
-ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1994,year,315464,consensus,5,,S510.A1F_Stat_agri_2001_2.pdf,25
-ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1995,year,227219,consensus,4,,S510.A1F_Stat_agri_2001_2.pdf,25
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1997,year,49881,consensus,5,201223,S510.A1N_Landbouwstat_2004_2.pdf,54
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1998,year,60324,consensus,6,243348,S510.A1F_Stat_agri_2005_1.pdf,92
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,100 EUR,1999,year,85276,consensus,8,344005,S510.A1F_Stat_agri_2006_1.pdf,94
