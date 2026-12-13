@@ -157,6 +157,11 @@ jobs:
       - name: Verify deployed MCP tool declarations
         run: node scripts/mcp-contract-drift.mjs --origin ${{ vars.PUBLIC_URL || 'https://data.vecture.be' }} --strict --attempts 5
 
+      - name: Verify compact production profile and compare response size
+        env:
+          BDD_TEST_TOKEN: ${{ secrets.MCP_TEST_TOKEN }}
+        run: node scripts/smoke-compact-profile.mjs ${{ vars.PUBLIC_URL || 'https://data.vecture.be' }}
+
       - name: Golden facts (answers with officially known values)
         run: node scripts/check-golden.mjs ${{ vars.PUBLIC_URL || 'https://data.vecture.be' }}
       - name: Verify catalogue, relay, MCP and pages
