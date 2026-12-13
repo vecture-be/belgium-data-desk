@@ -1,0 +1,4106 @@
+{
+  "description": "Manual transcription of the 1971 monthly dairy table, compared across four PDFs (two issues, two languages), PDF page 19 / printed page 17. The source labels early milk fat g/l but prints a percent-scale figure; retain the existing dataset's inferred percent-scale representation, not a literal g/l interpretation. 1972 source editions are earlier vintages than the later annual totals; do not reconcile across vintages or infer revisions to individual months.",
+  "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/",
+  "annual_1971_as_printed_in_1972": {
+    "ordinary_1000l": 2153263,
+    "AA_1000l": 21501,
+    "A_1000l": 163966,
+    "total_1000l": 2338730,
+    "cream_1000kg": 21150,
+    "skimmed_1000l": 860
+  },
+  "records": [
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-01",
+      "area": "01000",
+      "value": 115275,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-01",
+      "area": "01000",
+      "value": 3.56,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-01",
+      "area": "01000",
+      "value": 1373,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-01",
+      "area": "01000",
+      "value": 3.53,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-01",
+      "area": "01000",
+      "value": 8509,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-01",
+      "area": "01000",
+      "value": 3.61,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-01",
+      "area": "01000",
+      "value": 125157,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-01",
+      "area": "01000",
+      "value": 3.56,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-01",
+      "area": "01000",
+      "value": 956,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-01",
+      "area": "01000",
+      "value": 29.94,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-01",
+      "area": "01000",
+      "value": 57,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-02",
+      "area": "01000",
+      "value": 116293,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-02",
+      "area": "01000",
+      "value": 3.47,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-02",
+      "area": "01000",
+      "value": 1394,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-02",
+      "area": "01000",
+      "value": 3.47,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-02",
+      "area": "01000",
+      "value": 8975,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-02",
+      "area": "01000",
+      "value": 3.53,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-02",
+      "area": "01000",
+      "value": 126663,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-02",
+      "area": "01000",
+      "value": 3.47,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-02",
+      "area": "01000",
+      "value": 961,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-02",
+      "area": "01000",
+      "value": 30.19,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-02",
+      "area": "01000",
+      "value": 54,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-03",
+      "area": "01000",
+      "value": 162183,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-03",
+      "area": "01000",
+      "value": 3.43,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-03",
+      "area": "01000",
+      "value": 1787,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-03",
+      "area": "01000",
+      "value": 3.47,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-03",
+      "area": "01000",
+      "value": 12566,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-03",
+      "area": "01000",
+      "value": 3.51,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-03",
+      "area": "01000",
+      "value": 176536,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-03",
+      "area": "01000",
+      "value": 3.44,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-03",
+      "area": "01000",
+      "value": 1411,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-03",
+      "area": "01000",
+      "value": 30.88,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-03",
+      "area": "01000",
+      "value": 74,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-04",
+      "area": "01000",
+      "value": 187830,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-04",
+      "area": "01000",
+      "value": 3.37,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-04",
+      "area": "01000",
+      "value": 1823,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-04",
+      "area": "01000",
+      "value": 3.44,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-04",
+      "area": "01000",
+      "value": 14171,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-04",
+      "area": "01000",
+      "value": 3.45,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-04",
+      "area": "01000",
+      "value": 203825,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-04",
+      "area": "01000",
+      "value": 3.38,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-04",
+      "area": "01000",
+      "value": 1734,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-04",
+      "area": "01000",
+      "value": 31.61,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-04",
+      "area": "01000",
+      "value": 83,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-05",
+      "area": "01000",
+      "value": 251886,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-05",
+      "area": "01000",
+      "value": 3.3,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-05",
+      "area": "01000",
+      "value": 2229,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-05",
+      "area": "01000",
+      "value": 3.39,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-05",
+      "area": "01000",
+      "value": 17694,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-05",
+      "area": "01000",
+      "value": 3.42,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-05",
+      "area": "01000",
+      "value": 271809,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-05",
+      "area": "01000",
+      "value": 3.3,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-05",
+      "area": "01000",
+      "value": 2544,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-05",
+      "area": "01000",
+      "value": 32.34,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-05",
+      "area": "01000",
+      "value": 111,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-06",
+      "area": "01000",
+      "value": 238744,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-06",
+      "area": "01000",
+      "value": 3.3,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-06",
+      "area": "01000",
+      "value": 2050,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-06",
+      "area": "01000",
+      "value": 3.41,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-06",
+      "area": "01000",
+      "value": 16606,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-06",
+      "area": "01000",
+      "value": 3.41,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-06",
+      "area": "01000",
+      "value": 257400,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-06",
+      "area": "01000",
+      "value": 3.31,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-06",
+      "area": "01000",
+      "value": 2645,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-06",
+      "area": "01000",
+      "value": 32.3,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-06",
+      "area": "01000",
+      "value": 95,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-07",
+      "area": "01000",
+      "value": 236443,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-07",
+      "area": "01000",
+      "value": 3.32,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-07",
+      "area": "01000",
+      "value": 2066,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-07",
+      "area": "01000",
+      "value": 3.38,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-07",
+      "area": "01000",
+      "value": 16954,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-07",
+      "area": "01000",
+      "value": 3.48,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-07",
+      "area": "01000",
+      "value": 255462,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-07",
+      "area": "01000",
+      "value": 3.33,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-07",
+      "area": "01000",
+      "value": 2579,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-07",
+      "area": "01000",
+      "value": 32.28,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-07",
+      "area": "01000",
+      "value": 70,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-08",
+      "area": "01000",
+      "value": 223890,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-08",
+      "area": "01000",
+      "value": 3.36,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-08",
+      "area": "01000",
+      "value": 1971,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-08",
+      "area": "01000",
+      "value": 3.45,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-08",
+      "area": "01000",
+      "value": 16445,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-08",
+      "area": "01000",
+      "value": 3.46,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-08",
+      "area": "01000",
+      "value": 242306,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-08",
+      "area": "01000",
+      "value": 3.37,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-08",
+      "area": "01000",
+      "value": 2456,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-08",
+      "area": "01000",
+      "value": 32.63,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-08",
+      "area": "01000",
+      "value": 73,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-09",
+      "area": "01000",
+      "value": 191349,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-09",
+      "area": "01000",
+      "value": 3.44,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-09",
+      "area": "01000",
+      "value": 1810,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-09",
+      "area": "01000",
+      "value": 3.52,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-09",
+      "area": "01000",
+      "value": 14501,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-09",
+      "area": "01000",
+      "value": 3.54,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-09",
+      "area": "01000",
+      "value": 207660,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-09",
+      "area": "01000",
+      "value": 3.45,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-09",
+      "area": "01000",
+      "value": 2056,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-09",
+      "area": "01000",
+      "value": 32.55,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-09",
+      "area": "01000",
+      "value": 66,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-10",
+      "area": "01000",
+      "value": 166697,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-10",
+      "area": "01000",
+      "value": 3.59,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-10",
+      "area": "01000",
+      "value": 1716,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-10",
+      "area": "01000",
+      "value": 3.68,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-10",
+      "area": "01000",
+      "value": 13224,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-10",
+      "area": "01000",
+      "value": 3.66,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-10",
+      "area": "01000",
+      "value": 181636,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-10",
+      "area": "01000",
+      "value": 3.6,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-10",
+      "area": "01000",
+      "value": 1617,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-10",
+      "area": "01000",
+      "value": 32.73,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-10",
+      "area": "01000",
+      "value": 61,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-11",
+      "area": "01000",
+      "value": 136886,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-11",
+      "area": "01000",
+      "value": 3.68,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-11",
+      "area": "01000",
+      "value": 1573,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-11",
+      "area": "01000",
+      "value": 3.7,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-11",
+      "area": "01000",
+      "value": 12061,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-11",
+      "area": "01000",
+      "value": 3.73,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-11",
+      "area": "01000",
+      "value": 150519,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-11",
+      "area": "01000",
+      "value": 3.68,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-11",
+      "area": "01000",
+      "value": 1229,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-11",
+      "area": "01000",
+      "value": 32.18,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-11",
+      "area": "01000",
+      "value": 56,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_1000l",
+      "period": "1971-12",
+      "area": "01000",
+      "value": 125789,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "ordinary",
+      "measure": "milk_fat_pct",
+      "period": "1971-12",
+      "area": "01000",
+      "value": 3.67,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_1000l",
+      "period": "1971-12",
+      "area": "01000",
+      "value": 1708,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "AA",
+      "measure": "milk_fat_pct",
+      "period": "1971-12",
+      "area": "01000",
+      "value": 3.66,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_1000l",
+      "period": "1971-12",
+      "area": "01000",
+      "value": 12260,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "A",
+      "measure": "milk_fat_pct",
+      "period": "1971-12",
+      "area": "01000",
+      "value": 3.7,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_1000l",
+      "period": "1971-12",
+      "area": "01000",
+      "value": 139757,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "total",
+      "measure": "milk_fat_pct",
+      "period": "1971-12",
+      "area": "01000",
+      "value": 3.67,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_1000kg",
+      "period": "1971-12",
+      "area": "01000",
+      "value": 963,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "cream",
+      "measure": "cream_fat_pct",
+      "period": "1971-12",
+      "area": "01000",
+      "value": 31.17,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    },
+    {
+      "table": "milk_collection",
+      "class": "skimmed",
+      "measure": "milk_1000l",
+      "period": "1971-12",
+      "area": "01000",
+      "value": 60,
+      "method": "consensus",
+      "checks": [],
+      "pdfs_agree": 4,
+      "pdfs_disagree": 0,
+      "provisional_value": null,
+      "sources": [
+        [
+          "S510.A1N_Landbouwstat_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_5-6.pdf",
+          19
+        ],
+        [
+          "S510.A1N_Landbouwstat_1972_4.pdf",
+          19
+        ],
+        [
+          "S510.A1F_Stat_agri_1972_4.pdf",
+          19
+        ]
+      ]
+    }
+  ]
+}
