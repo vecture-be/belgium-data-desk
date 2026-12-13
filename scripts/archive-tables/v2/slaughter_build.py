@@ -115,7 +115,7 @@ for k, v in best.items():
     stat[m] += 1
     out.append({"table": k[0], "species": k[1], "measure": k[2], "period": k[3], "area": k[4], "value": num(v),
                 "method": m, "checks": sorted(verified[k]), "provisional_value": num(provisional.get(k)), "pdfs_agree": n, "pdfs_disagree": other,
-                "sources": sorted({(p_, g_) for p_, g_, vv_ in src[k] if vv_ == best[k]}, key=lambda t: re.sub(r"[^0-9_]", "", t[0])[-7:], reverse=True)[:4]})
+                "sources": sorted({(p_, g_) for p_, g_, vv_ in src[k] if vv_ == best[k]}, key=lambda t: re.sub(r"[^0-9_]", "", t[0])[-7:], reverse=True)})
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"))
 print(len(best), "cells;", dict(stat))
 print("checks:", collections.Counter(c for k in verified for c in verified[k]))

@@ -14,6 +14,7 @@ import glob, gzip, json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import pages2, grounds
+from semantic_checks import currency_allowed
 
 HEAD = re.compile(r"visgronden|champs de p.che", re.I)
 ABROAD = re.compile(r"vreemde havens|l.?.tranger", re.I)
@@ -47,8 +48,14 @@ def template_of(b):
 
 def value_unit(b, ed):
     hdr = " ".join(w[0] for ln in b["hdr"] for w in ln)
-    if re.search(r"EUR", hdr): return "value_100eur"
-    if re.search(r"\b1\s*000\s*F\b|\bBEF\b", hdr): return "value_1000bef"
+    eur = bool(re.search(r"\bEUR\b", hdr, re.I))
+    bef = bool(re.search(r"\b1\s*000\s*F\b|\bBEF\b", hdr, re.I))
+    if eur and bef:
+        return None
+    if eur:
+        return "value_100eur" if currency_allowed("value_100eur", ed) else None
+    if bef:
+        return "value_1000bef" if currency_allowed("value_1000bef", ed) else None
     return "value_1000bef" if ed <= 2001 else ("value_100eur" if ed >= 2003 else None)
 
 

@@ -11,6 +11,7 @@ Published: verified, or consensus (>= 4 PDFs, >= 2 editions, agreement >= 4x dis
 usage: python milk_build.py CELLS.jsonl.gz OUT.json
 """
 import collections, gzip, json, re, sys
+from semantic_checks import repeated_month_keys
 
 cells = collections.defaultdict(lambda: collections.defaultdict(set))
 eds, src = collections.defaultdict(dict), collections.defaultdict(set)
@@ -37,6 +38,12 @@ for k, by in cells.items():
         if len(p) >= 2:
             contested.add(k)  # a second value read by >= 2 PDFs, not an earlier provisional figure
     best[k] = v; support[k] = (len(pdfs), other, len({eds[k][p] for p in pdfs}))
+
+# Remove a mislabelled section before it can validate other cells.
+winning_sources = {(k, v): {(p, pg) for p, pg, value in src[k] if value == v}
+                   for k, v in best.items()}
+for k in repeated_month_keys(best, support, winning_sources):
+    best.pop(k)
 
 num = lambda v: None if v is None else float(v)
 verified = collections.defaultdict(set)
@@ -109,7 +116,7 @@ for k, v in best.items():
     stat[m] += 1
     out.append({"table": "milk_collection", "class": k[0], "measure": k[1], "period": k[2], "area": "01000", "value": x,
                 "method": m, "checks": sorted(verified[k]), "pdfs_agree": n, "pdfs_disagree": other,
-                "provisional_value": num(provisional.get(k)), "sources": sorted({(p_, g_) for p_, g_, vv_ in src[k] if vv_ == best[k]}, key=lambda t: re.sub(r"[^0-9_]", "", t[0])[-7:], reverse=True)[:4]})
+                "provisional_value": num(provisional.get(k)), "sources": sorted({(p_, g_) for p_, g_, vv_ in src[k] if vv_ == best[k]}, key=lambda t: re.sub(r"[^0-9_]", "", t[0])[-7:], reverse=True)})
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"))
 print(len(best), "cells;", dict(stat))
 print("checks:", collections.Counter(c for k in verified for c in verified[k]))
