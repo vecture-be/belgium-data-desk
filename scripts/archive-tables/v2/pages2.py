@@ -120,12 +120,19 @@ def page_blocks(p):
             continue
         txt = " ".join(w[0] for w in ln["ws"])
         if ln["row"]:
-            if cur is None or len(pending) > 3:
+            # a year that goes back, or a year row after month/quarter rows, starts a new table even when the
+            # header between the two tables was lost by OCR (boxed headers)
+            restart = False
+            if cur is not None and ln["kind"] == "year" and cur["rows"]:
+                prev = [r for r in cur["rows"] if r["kind"] in ("year", "month", "quarter")]
+                if prev and (prev[-1]["kind"] in ("month", "quarter") or int(ln["label"]) <= int(prev[-1]["label"][:4])):
+                    restart = True
+            if cur is None or len(pending) > 3 or restart:
                 cur = {"header": pending[-12:], "rows": []}; blocks.append(cur)
             cur["rows"].append(ln); pending = []
         else:
             pending.append(ln)
-            if re.match(r"^(Perioden|P[ée]riodes)\b", txt):
+            if re.match(r"^(Perioden|P[ée]riodes)\b", txt, re.I):
                 cur = None
     out = []
     for b in blocks:
