@@ -14,7 +14,6 @@ import glob, gzip, json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import pages2, grounds
-from semantic_checks import currency_allowed
 
 HEAD = re.compile(r"visgronden|champs de p.che", re.I)
 ABROAD = re.compile(r"vreemde havens|l.?.tranger", re.I)
@@ -47,16 +46,16 @@ def template_of(b):
 
 
 def value_unit(b, ed):
-    hdr = " ".join(w[0] for ln in b["hdr"] for w in ln)
-    eur = bool(re.search(r"\bEUR\b", hdr, re.I))
-    bef = bool(re.search(r"\b1\s*000\s*F\b|\bBEF\b", hdr, re.I))
-    if eur and bef:
-        return None
-    if eur:
-        return "value_100eur" if currency_allowed("value_100eur", ed) else None
-    if bef:
-        return "value_1000bef" if currency_allowed("value_1000bef", ed) else None
-    return "value_1000bef" if ed <= 2001 else ("value_100eur" if ed >= 2003 else None)
+    """Currency of the value columns from whole header tokens ('EUR', 'BEF', '1 000 F'): a substring test would read the
+    French word 'valEUR' as euros. Returns (unit, evidence); evidence 'default' when only the edition date decides."""
+    toks = [w[0].strip("().,;:|[]") for ln in b["hdr"] for w in ln]
+    if any(t.upper() in ("EUR", "EURO", "EUROS") for t in toks):
+        return "value_100eur", "token"
+    if any(t.upper() == "BEF" for t in toks) or any(toks[i] in ("000", "OOO") and i + 1 < len(toks) and toks[i + 1] == "F" for i in range(len(toks))):
+        return "value_1000bef", "token"
+    if ed <= 2001 or ed >= 2003:
+        return ("value_1000bef" if ed <= 2001 else "value_100eur"), "default"
+    return "value_unknown", "none"  # changeover edition: the unit comes from linked printings (resolve.py) or nowhere
 
 
 def readings(doc):
@@ -78,10 +77,10 @@ def readings(doc):
             for a, bb in PAGE_PAIRS:
                 if tpl == [a, None] and len(blocks[1]["colx"]) == 2 * len(TEMPLATES[bb]): tpl = [a, bb]
                 if tpl == [None, bb] and len(blocks[0]["colx"]) == 2 * len(TEMPLATES[a]): tpl = [a, bb]
-        for b, k in zip(blocks, tpl):
+        for bi, (b, k) in enumerate(zip(blocks, tpl)):
             if k is None:
                 continue
-            vu = value_unit(b, ed)
+            vu, uev = value_unit(b, ed)
             if vu is None:
                 continue
             gs = TEMPLATES[k]
@@ -122,8 +121,12 @@ def readings(doc):
                 for j, v in enumerate(vals):
                     if v is None:
                         continue
-                    yield {"table": table, "ground": gs[j // 2], "measure": "qty_1000kg" if j % 2 == 0 else vu,
-                           "period": r["label"], "value": v, "pdf": doc["pdf"], "lang": doc["lang"], "ed": ed, "page": p["page"]}
+                    is_val = j % 2 == 1
+                    yield {"table": table, "ground": gs[j // 2], "measure": vu if is_val else "qty_1000kg",
+                           "period": r["label"], "value": v, "pdf": doc["pdf"], "lang": doc["lang"], "ed": ed, "page": p["page"],
+                           "rid": f'{doc["pdf"]}|{p["page"]}|{bi}|{r.get("i")}', "ev": r.get("ev") or "explicit",
+                           "dims": [table, gs[j // 2], "value" if is_val else "qty"], "unit_dim": is_val, "unit": vu if is_val else None,
+                           "uev": uev if is_val else None, "table_ev": "title"}
 
 
 if __name__ == "__main__":

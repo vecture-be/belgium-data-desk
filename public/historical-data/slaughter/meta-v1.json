@@ -1,5 +1,5 @@
 {
- "version": "2026-12-14.1",
+ "version": "2026-12-15.1",
  "tables": {
   "total": [
    "Totaal van de slachtingen",
@@ -137,12 +137,12 @@
   "90000": "Namur"
  },
  "counts": {
-  "total": 34876,
-  "public_abattoirs": 29864,
-  "private_abattoirs": 24327,
-  "private_shops": 20545,
-  "emergency": 17491,
-  "condemned": 25013
+  "total": 39388,
+  "public_abattoirs": 34032,
+  "private_abattoirs": 27646,
+  "private_shops": 22625,
+  "emergency": 19795,
+  "condemned": 27621
  },
  "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/",
  "periods": [

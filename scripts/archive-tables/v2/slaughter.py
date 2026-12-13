@@ -194,7 +194,8 @@ def readings(doc):
                         continue
                     yield {"table": table, "species": t[j // 3], "measure": MEASURES[j % 3], "period": period,
                            "area": area, "value": v, "pdf": doc["pdf"], "lang": doc["lang"], "ed": ed,
-                           "page": pg}
+                           "page": pg, "rid": f'{doc["pdf"]}|{pg}|{bi}|{r.get("i")}', "ev": r.get("ev") or "explicit",
+                           "dims": [table, t[j // 3], MEASURES[j % 3], area], "table_ev": "title"}
 
 
 if __name__ == "__main__":

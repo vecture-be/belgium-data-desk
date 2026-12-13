@@ -29,9 +29,8 @@ def readings(doc):
             heading, blocks = pages2.page_blocks(p)
         except Exception:
             continue
-        if not HEAD.search(" ".join(heading[:4])):
-            continue
-        for b in blocks:
+        table_ev = "title" if HEAD.search(" ".join(heading[:6])) else "content"  # content: kept only if its rows link (resolve.py)
+        for bi, b in enumerate(blocks):
             n = len(b["colx"])
             hdr = " ".join(w[0] for ln in b["hdr"] for w in ln).lower()
             cream_blk = bool(re.search(r"mager|[ée]cr[ée]m", hdr)) or n == 3
@@ -67,7 +66,9 @@ def readings(doc):
                         except ValueError:
                             continue
                     yield {"table": "milk_collection", "class": cls, "measure": me, "period": r["label"], "area": "01000",
-                           "value": v, "pdf": doc["pdf"], "lang": doc["lang"], "ed": ed, "page": p["page"]}
+                           "value": v, "pdf": doc["pdf"], "lang": doc["lang"], "ed": ed, "page": p["page"],
+                           "rid": f'{doc["pdf"]}|{p["page"]}|{bi}|{r.get("i")}', "ev": r.get("ev") or "explicit",
+                           "dims": [cls, me], "table_ev": table_ev}
 
 
 if __name__ == "__main__":

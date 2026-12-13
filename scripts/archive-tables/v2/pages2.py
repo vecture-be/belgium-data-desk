@@ -134,11 +134,14 @@ def page_blocks(p):
     heading = [" ".join(w[0] for w in ws) for _, ws in L[:6]]
     L = pair_offset_labels(L, h)
     rows, section_year, situ, qn, aq, last_year = [], None, None, 0, 0, None
+    year_src, last_month = None, 0  # how the current section year is known: explicit | inherited | sequence
     lines = []
     for i, (y, ws) in enumerate(L):
         text = " ".join(w[0] for w in ws)
         if YEAR.match(R.PUNCT.sub("", text.strip())) :
             section_year, situ, qn = R.PUNCT.sub("", text.strip()), None, 0
+            # a bare year line is usually a series row whose numbers OCR split off, not a section heading: weak
+            year_src, last_month = "line", 0
         s = SITU.search(text)
         if s and len(ws) < 14 and not any(R.numtok(w[0]) not in (None, "-") and not YEAR.match(R.PUNCT.sub("", w[0])) for w in ws):
             q = re.search(r"([1-4])\s*(?:e|de|ste|er|[èe]me|.me|°)?\s*(?:kwartaal|trimestre)", text, re.I)
@@ -157,6 +160,7 @@ def page_blocks(p):
         is_row = kind is not None and len(toks) >= 2 and not any(re.search(r"[A-Za-z]{4,}", w[0]) for w in ws[k:])
         if re.match(r"^(Perioden|P[ée]riodes)\b", text, re.I):
             situ, aq, qn, last_year = None, 0, 0, None  # a new table on the page: nothing carries over
+            last_month = 0
         if is_row:
             if kind == "year":
                 if last_year is not None and int(lab) <= last_year:
@@ -164,6 +168,15 @@ def page_blocks(p):
                 last_year = int(lab)
                 if situ is None:
                     section_year = lab; qn = 0
+                    year_src, last_month = "inherited", 0  # months below take this year only as a weak inference
+            if kind == "month":
+                mo = int(lab[-2:])
+                if last_month >= 11 and mo <= 2 and section_year:
+                    # December/November followed by January/February without a year line: the next year (OCR lost
+                    # its year line). Any other step back is a misread month token, never a new year.
+                    section_year = str(int(section_year) + 1); year_src = "sequence"
+                last_month = mo
+                lab = f"{section_year}-{mo:02d}"
             if kind == "quarter":
                 qd = lab[-1]
                 expected = qn + 1
@@ -176,7 +189,8 @@ def page_blocks(p):
                 lab = f"{situ}:{lab}"; kind = "area"
             if kind == "name":
                 kind = "item"
-        lines.append({"i": i, "y": y, "ws": ws, "row": is_row, "kind": kind, "label": lab, "toks": toks if is_row else []})
+        ev = "explicit" if kind in ("year", "area") else (year_src or "inherited")
+        lines.append({"i": i, "y": y, "ws": ws, "row": is_row, "kind": kind, "label": lab, "ev": ev, "toks": toks if is_row else []})
     # blocks: runs of rows; a gap of more than 3 non-row lines, or a "Perioden/Périodes" line, starts a new
     # block. A block's header = the non-row lines (max 6) seen since the previous row.
     blocks, cur, pending = [], None, []
@@ -237,7 +251,7 @@ def page_blocks(p):
                 j = col_of(x1)
                 if j is not None and v[j] is None:
                     v[j] = val
-            rows.append({"kind": r["kind"], "label": r["label"], "v": v, "t": [list(t) for t in r["toks"]]})
+            rows.append({"kind": r["kind"], "label": r["label"], "ev": r.get("ev"), "v": v, "t": [list(t) for t in r["toks"]], "i": r["i"]})
         out.append({"cols": [" / ".join(n) for n in names], "rows": rows, "colx": cols, "left": bounds[0], "cw": cw,
                     "hdr": [[[w[0], w[1], w[3]] for w in ln["ws"]] for ln in b["header"]]})
     return heading, out
