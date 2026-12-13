@@ -1,0 +1,69 @@
+name: Archive OCR
+# OCR whole Statbel archive collections once into word artifacts; table readers run later from them.
+on:
+  push:
+    branches: ['ocr/**']
+    paths: ['.github/workflows/archive-ocr.yml', 'scripts/archive-ocr.py']
+  workflow_dispatch:
+    inputs:
+      collections:
+        description: Space-separated Statbel collection codes
+        default: S510.A1 S600.A2
+
+concurrency:
+  group: archive-ocr-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  COLLECTIONS: ${{ inputs.collections || 'S510.A1 S600.A2' }}
+
+jobs:
+  audit:
+    if: github.repository == 'vecture-be/belgium-data-desk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/snapshot.mjs
+      - run: node scripts/audit-pdf-distributions.mjs --out pdf-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-ocr-audit
+          path: pdf-audit.json
+          retention-days: 7
+
+  ocr:
+    needs: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+                20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: archive-ocr-audit
+          path: audit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pdfplumber==0.11.9
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra
+      - run: python scripts/archive-ocr.py audit/pdf-audit.json --collections $COLLECTIONS --out words --shard ${{ matrix.shard }} --shards 40 --minutes 310
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: archive-words-${{ matrix.shard }}
+          path: words/
+          retention-days: 30
+          compression-level: 0
