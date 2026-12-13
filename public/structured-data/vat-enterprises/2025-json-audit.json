@@ -1,0 +1,38 @@
+{
+  "snapshot_version": "2026-12-06.1",
+  "snapshot_sha256": "60fcecba90467fd90aa68709d8c101d76df4f626092a8f79e18c1ffda3a61f2a",
+  "results": [
+    {
+      "name": "active",
+      "source": "https://bestat.statbel.fgov.be/bestat/api/views/6eb9510f-4607-49a9-a5bf-5b9be683ed52/result/JSON",
+      "retrieved_at": "2026-12-12T21:54:21.180Z",
+      "bytes": 38435,
+      "sha256": "2895e691cc1477b57a63a0e90189b02119a3537b3d24a97f1ad28639132a3b70",
+      "cells": 144,
+      "matched": 144,
+      "mismatches": []
+    },
+    {
+      "name": "registrations",
+      "source": "https://bestat.statbel.fgov.be/bestat/api/views/68a3ad62-18c5-464b-94b6-d7e6ec75cf0c/result/JSON",
+      "retrieved_at": "2026-12-12T21:54:21.222Z",
+      "bytes": 37464,
+      "sha256": "5a5c44f0dc42ed5aa08db027dc23827bad0c0220520d56985019df70793d119b",
+      "cells": 144,
+      "matched": 144,
+      "mismatches": []
+    },
+    {
+      "name": "deregistrations",
+      "source": "https://bestat.statbel.fgov.be/bestat/api/views/60ffbb65-18b1-4fa2-858b-1541ae6cb2a2/result/JSON",
+      "retrieved_at": "2026-12-12T21:54:25.179Z",
+      "bytes": 37740,
+      "sha256": "3855e7b73912f0ac8923a9cb0aa03889206dc23ca2a503c49558594791752ce7",
+      "cells": 144,
+      "matched": 144,
+      "mismatches": []
+    }
+  ],
+  "workflow_run": "https://github.com/vecture-be/belgium-data-desk/actions/runs/49031075411",
+  "audit_method": "Exact source JSON export bytes and all 432 fact positions, including nulls, reconciled against the unchanged reviewed snapshot."
+}
