@@ -24,10 +24,19 @@ for line in gzip.open(sys.argv[1], "rt", encoding="utf-8"):
     v = "0" if r["value"] == "-" else r["value"]
     cells[k][v].add(r["pdf"]); eds[k][r["pdf"]] = r["ed"]; src[k].add((r["pdf"], r["page"]))
 
-best, support = {}, {}
+best, support, provisional = {}, {}, {}
 for k, by in cells.items():
     v, pdfs = max(by.items(), key=lambda kv: (len(kv[1]), -len(kv[0])))
-    other = sum(len(p) for vv, p in by.items() if vv != v)
+    first_ed = min(eds[k][p] for p in pdfs)
+    other = 0
+    for vv, p in by.items():
+        if vv == v:
+            continue
+        # a value printed only in earlier editions (>= 2 PDFs) is a superseded provisional figure, not a misreading
+        if len(p) >= 2 and max(eds[k][x] for x in p) < first_ed:
+            provisional[k] = vv
+            continue
+        other += len(p)
     best[k] = v; support[k] = (len(pdfs), other, len({eds[k][p] for p in pdfs}))
 
 def num(v):
@@ -59,9 +68,28 @@ for (tb, sp, me, pe, ar) in list(best):
         if all((tb, sp, me, pe, p) in best for p in provs):
             check((tb, sp, me, pe, ar), [(tb, sp, me, pe, p) for p in provs], "areas")
 
+import importlib.util, pathlib
+_s = importlib.util.spec_from_file_location("sl", pathlib.Path(__file__).with_name("slaughter.py"))
+sl = importlib.util.module_from_spec(_s); _s.loader.exec_module(sl)
+implausible = set()
+for (tb, sp, me, pe, ar), v in best.items():
+    x = num(v)
+    if x is None or x > 2e9:
+        implausible.add((tb, sp, me, pe, ar))
+    if me != "carcass_weight_kg":
+        continue
+    h, lw, cw = (num(best.get((tb, sp, m, pe, ar))) for m in sl.MEASURES)
+    trio = [(tb, sp, m, pe, ar) for m in sl.MEASURES]
+    if h and cw and h >= 20 and not sl.KG_HEAD[sp][0] * .7 <= cw / h <= sl.KG_HEAD[sp][1] * 1.3:
+        implausible.update(trio)
+    if lw is not None and cw and cw > lw:
+        implausible.update(trio[1:])
+
 out, stat = [], collections.Counter()
 for k, v in best.items():
     n, other, ne = support[k]
+    if k in implausible:
+        stat["implausible"] += 1; continue
     cons = n >= 4 and ne >= 2 and n >= 4 * other
     if verified[k]: m = "checked"
     elif cons: m = "consensus"
@@ -69,7 +97,7 @@ for k, v in best.items():
         stat["withheld"] += 1; continue
     stat[m] += 1
     out.append({"table": k[0], "species": k[1], "measure": k[2], "period": k[3], "area": k[4], "value": num(v),
-                "method": m, "checks": sorted(verified[k]), "pdfs_agree": n, "pdfs_disagree": other,
+                "method": m, "checks": sorted(verified[k]), "provisional_value": num(provisional.get(k)), "pdfs_agree": n, "pdfs_disagree": other,
                 "sources": sorted(src[k])[:4]})
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"))
 print(len(best), "cells;", dict(stat))

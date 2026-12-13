@@ -71,6 +71,35 @@ def template_for(found, n):
     return cands[0] if len(cands) == 1 else None
 
 
+# Carcass kg per head and carcass/live ratio per species (wide bounds: catch mislabelled blocks, not outliers).
+KG_HEAD = {"steers": (180, 520), "bulls": (180, 560), "cows": (150, 480), "heifers": (150, 480),
+           "adult_cattle": (170, 500), "calves": (35, 260), "cattle": (90, 480), "pigs": (45, 140),
+           "sheep": (8, 45), "goats": (4, 45), "foals": (60, 330), "horses": (150, 480), "all": (20, 400)}
+
+
+def block_plausible(t, rows):
+    """A block's species labels must fit its numbers: median carcass kg/head inside the species range and
+    carcass < live weight. One misfit species rejects the whole block (its labels are then wrong)."""
+    def f(x):
+        try: return float(x)
+        except (TypeError, ValueError): return None
+    for j, sp in enumerate(t):
+        kg, ratio = [], []
+        for r in rows:
+            h, lw, cw = (f(r["v"][3 * j + k]) for k in range(3))
+            if h and cw and h >= 20:
+                kg.append(cw / h)
+            if lw and cw and cw >= 1000:
+                ratio.append(cw / lw)
+        if len(kg) >= 2:
+            m = sorted(kg)[len(kg) // 2]
+            if not KG_HEAD[sp][0] <= m <= KG_HEAD[sp][1]:
+                return False
+        if len(ratio) >= 2 and not .3 <= sorted(ratio)[len(ratio) // 2] <= .9:
+            return False
+    return True
+
+
 # Page order of the species blocks within one table, per layout (from the page images).
 PAGE_ORDER = {6: [[("steers", "bulls")], [("cows", "heifers")], [("calves", "cattle")], [("pigs", "sheep")],
                   [("goats", "foals")], [("horses", "all")]],
@@ -124,11 +153,30 @@ def readings(doc):
                     t = page_t[0]
             if t is not None and page_t and t not in page_t:
                 t = None  # header name contradicts the layout: do not guess
-            if t is None:
+            if t is None or not block_plausible(t, b["rows"]):
+                prev_t = None
                 continue
             prev_t = t
             prev_area = None
+            # period sanity (withhold, never repair): years read in sequence, not after the edition,
+            # province sections within 3 years of the edition
+            yrows = [int(r["label"]) for r in b["rows"] if r["kind"] == "year"]
+            good_years = {y for y in yrows if y <= ed and (len(yrows) == 1 or y - 1 in yrows or y + 1 in yrows)}
+            def period_ok(kind, period):
+                y = int(period[:4])
+                if y > ed:
+                    return False
+                if kind == "year":
+                    return y in good_years
+                if kind == "quarter":
+                    return y in good_years or ed - 3 <= y <= ed
+                return ed - 3 <= y <= ed
             for r in b["rows"]:
+                if r["kind"] not in ("year", "quarter", "area"):
+                    continue
+                lab = r["label"].split(":", 1)[0]
+                if not re.fullmatch(r"\d{4}(Q[1-4])?", lab) or not period_ok(r["kind"], lab):
+                    continue
                 if r["kind"] in ("year", "quarter"):
                     period, area = r["label"], "01000"
                 elif r["kind"] == "area":

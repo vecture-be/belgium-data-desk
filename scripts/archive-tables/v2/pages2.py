@@ -32,7 +32,7 @@ def num_tokens(ws, cw):
         if n is None:
             continue
         if out and n != "-" and out[-1][0] != "-" and re.fullmatch(r"\d{3}", n) and "." not in out[-1][0] \
-                and w[1] - out[-1][2] < 3.0 * cw:
+                and w[1] - out[-1][2] < 2.0 * cw:
             out[-1] = (out[-1][0] + n, out[-1][1], w[3])
         else:
             out.append((n, w[1], w[3]))
