@@ -59,7 +59,7 @@ export function curatedToItems(assets,sources){
   return assets.map(a=>{
     const s=bySource.get(a.sourceId)||{};
     const item={id:"curated:"+a.id,title:a.title,provider:s.org||s.name||a.product||"",description:[a.kind,a.grain,a.caveat].filter(Boolean).join(". "),dataKind:"dataset",
-      license:"",officialUrl:a.evidence?.[0]||s.url||"",updatedAt:"",frequency:/^[a-z]+$/i.test(a.cadence||"")?String(a.cadence).toUpperCase():"",
+      license:a.licence||"",...(a.licenceUri?{licenseUri:a.licenceUri}:{}),officialUrl:a.evidence?.[0]||s.url||"",updatedAt:"",frequency:/^[a-z]+$/i.test(a.cadence||"")?String(a.cadence).toUpperCase():"",
       formats:[...new Set((a.distributions||[]).map(d=>d[1]).filter(Boolean))].slice(0,5),themes:s.topics||[],fields:(a.schema||[]).map(f=>({name:f[0]})),curated:true,
       distributions:(a.distributions||[]).filter(d=>/^https:/i.test(d[4]||"")).map(d=>({name:d[0],format:d[1],url:d[4],access:d[3]})),tier:"download",
       temporal:curatedPeriod(a),...(a.versioning?{provenance:a.versioning}:{})};
