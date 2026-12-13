@@ -1,0 +1,191 @@
+"""v2 page parser: own-page headings, x-positioned columns, per-column header text.
+
+For each page: heading lines (top of page, this page only), blocks of data rows. Columns are found by
+clustering right edges of numbers (tables are right-aligned); every value is placed in the column whose
+right edge it shares, so a missing value never shifts the row. Header words between the previous block
+and the first data row are assigned to columns: each header line's phrases split the columns by
+x-center (Voronoi), so a group label spans its sub-columns.
+usage: python pages2.py WORDS_GLOB OUT.jsonl.gz
+"""
+import glob, gzip, json, re, statistics, sys
+import importlib.util
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("rows", str(Path(__file__).with_name("rows.py")))
+R = importlib.util.module_from_spec(spec); spec.loader.exec_module(R)
+
+YEAR = re.compile(r"^(19[4-9]\d|20[0-1]\d)$")
+SITU = re.compile(r"(toe[s5]tand|situation|stand|kwartaal|trimestre|jaar|ann.e)\b.*?(19[4-9]\d|20[0-1]\d)", re.I)
+QUARTER = re.compile(r"^([1-4])\s*(e|er|ère|de|ste|ème|eme|è|°|d|r)?\.?$", re.I)
+MONTHS = R.MONTHS
+
+
+def month_of(t):
+    return R.month_of(t)
+
+
+def num_tokens(ws, cw):
+    """Numeric tokens with thousands groups joined; returns [(value, x0, x1)]."""
+    out = []
+    for w in ws:
+        n = R.numtok(w[0])
+        if n is None:
+            continue
+        if out and n != "-" and out[-1][0] != "-" and re.fullmatch(r"\d{3}", n) and "." not in out[-1][0] \
+                and w[1] - out[-1][2] < 3.0 * cw:
+            out[-1] = (out[-1][0] + n, out[-1][1], w[3])
+        else:
+            out.append((n, w[1], w[3]))
+    return out
+
+
+def phrases(ws, cw):
+    """Group words of one line into phrases (gap < 1.5 char widths)."""
+    ph = []
+    for w in ws:
+        if ph and w[1] - ph[-1][2] < 1.5 * cw:
+            ph[-1] = (ph[-1][0] + " " + w[0], ph[-1][1], w[3])
+        else:
+            ph.append((w[0], w[1], w[3]))
+    return ph
+
+
+def label_of(ws, section_year, cw):
+    """Row label at the left: year, quarter, month or a name. Returns (kind, label, n_label_words)."""
+    t0 = R.PUNCT.sub("", ws[0][0])
+    if YEAR.match(t0):
+        return "year", t0, 1
+    if len(ws) > 1 and QUARTER.match(t0) and re.match(r"(kwartaal|trimestre|kw)", ws[1][0], re.I) and section_year:
+        return "quarter", f"{section_year}Q{QUARTER.match(t0).group(1)}", 2
+    if re.match(r"^(e|er|ère|de|ste|ème|eme|.me)$", t0, re.I) and len(ws) > 1 and re.match(r"(kwartaal|trimestre)", ws[1][0], re.I) and section_year:
+        return "quarter", f"{section_year}Q?", 2  # digit lost by OCR: numbered by sequence
+    m = month_of(t0)
+    if m and section_year and re.match(r"^[A-Za-zéû]{3,}", t0):
+        return "month", f"{section_year}-{m:02d}", 1
+    words = []
+    for w in ws:
+        if R.numtok(w[0]) is None and re.search(r"[A-Za-zÀ-ÿ]", w[0]):
+            words.append(R.PUNCT.sub("", w[0]))
+        else:
+            break
+    if words:
+        return "name", " ".join(words), len(words)
+    return None, None, 0
+
+
+def page_blocks(p):
+    L, h = R.lines_of(p["words"]) if p["words"] else ([], 10)
+    if not L:
+        return [], []
+    nums = sorted((w[3] - w[1]) / len(n) for _, ws in L for w in ws for n in [R.numtok(w[0])] if n not in (None, "-"))
+    cw = nums[len(nums) // 2] if nums else h * .6
+    heading = [" ".join(w[0] for w in ws) for _, ws in L[:4]]
+    rows, section_year, situ, qn, aq = [], None, None, 0, 0
+    lines = []
+    for i, (y, ws) in enumerate(L):
+        text = " ".join(w[0] for w in ws)
+        if YEAR.match(R.PUNCT.sub("", text.strip())) :
+            section_year, situ, qn = R.PUNCT.sub("", text.strip()), None, 0
+        s = SITU.search(text)
+        if s and len(ws) < 14 and not any(R.numtok(w[0]) not in (None, "-") and not YEAR.match(R.PUNCT.sub("", w[0])) for w in ws):
+            q = re.search(r"([1-4])\s*(?:e|de|ste|er|[èe]me|.me|°)?\s*(?:kwartaal|trimestre)", text, re.I)
+            if q:
+                aq = int(q.group(1)); situ = f"{s.group(2)}Q{aq}"
+            elif re.search(r"kwartaal|trimestre", text, re.I):
+                aq += 1; situ = f"{s.group(2)}Q{aq}"  # digit lost by OCR: sections run Q1, Q2, ...
+            elif re.search(r"\bjaar\b|ann.e", text, re.I):
+                situ = s.group(2)
+            else:
+                situ = "?"
+        kind, lab, k = label_of(ws, section_year, cw)
+        toks = num_tokens(ws[k:], cw) if kind else []
+        is_row = kind is not None and len(toks) >= 2 and not any(re.search(r"[A-Za-z]{4,}", w[0]) for w in ws[k:])
+        if is_row:
+            if kind == "year" and situ is None:
+                section_year = lab; qn = 0
+            if kind == "quarter":
+                qd = lab[-1]
+                qn = int(qd) if qd.isdigit() else qn + 1
+                lab = f"{lab[:-2]}Q{qn}"
+            if kind == "name" and situ:
+                lab = f"{situ}:{lab}"; kind = "area"
+            if kind == "name":
+                kind = "item"
+        lines.append({"i": i, "y": y, "ws": ws, "row": is_row, "kind": kind, "label": lab, "toks": toks if is_row else []})
+    # blocks: runs of rows; a gap of more than 3 non-row lines, or a "Perioden/Périodes" line, starts a new
+    # block. A block's header = the non-row lines (max 6) seen since the previous row.
+    blocks, cur, pending = [], None, []
+    for ln in lines:
+        if ln["i"] < 2:
+            continue
+        txt = " ".join(w[0] for w in ln["ws"])
+        if ln["row"]:
+            if cur is None or len(pending) > 3:
+                cur = {"header": pending[-12:], "rows": []}; blocks.append(cur)
+            cur["rows"].append(ln); pending = []
+        else:
+            pending.append(ln)
+            if re.match(r"^(Perioden|P[ée]riodes)\b", txt):
+                cur = None
+    out = []
+    for b in blocks:
+        if len(b["rows"]) < 2:
+            continue
+        rights = sorted(t[2] for r in b["rows"] for t in r["toks"])
+        cols = []
+        for x in rights:
+            if cols and x - cols[-1][-1] < 2.0 * cw:
+                cols[-1].append(x)
+            else:
+                cols.append([x])
+        cols = [statistics.median(c) for c in cols if len(c) >= max(2, .3 * len(b["rows"]))]
+        if len(cols) < 2:
+            continue
+        left = min(t[1] for r in b["rows"] for t in r["toks"])
+        bounds = [left - cw] + cols
+        def col_of(x1):
+            j = min(range(len(cols)), key=lambda j: abs(cols[j] - x1))
+            return j if abs(cols[j] - x1) < 2.0 * cw else None
+        names = [[] for _ in cols]
+        for ln in b["header"]:
+            ph = [q for q in phrases(ln["ws"], cw) if re.search(r"[A-Za-zÀ-ÿ]{2,}", q[0])]
+            ph = [q for q in ph if (q[1] + q[2]) / 2 > bounds[0]]
+            if not ph:
+                continue
+            for j in range(len(cols)):
+                cx = (bounds[j] + cols[j]) / 2
+                q = min(ph, key=lambda q: abs((q[1] + q[2]) / 2 - cx))
+                names[j].append(q[0])
+        rows = []
+        for r in b["rows"]:
+            v = [None] * len(cols)
+            for val, x0, x1 in r["toks"]:
+                j = col_of(x1)
+                if j is not None and v[j] is None:
+                    v[j] = val
+            rows.append({"kind": r["kind"], "label": r["label"], "v": v})
+        out.append({"cols": [" / ".join(n) for n in names], "rows": rows, "colx": cols, "left": bounds[0], "cw": cw,
+                    "hdr": [[[w[0], w[1], w[3]] for w in ln["ws"]] for ln in b["header"]]})
+    return heading, out
+
+
+def main():
+    n = 0
+    with gzip.open(sys.argv[2], "wt", encoding="utf-8") as f:
+        for fn in sorted(glob.glob(sys.argv[1], recursive=True)):
+            d = json.load(gzip.open(fn, "rt", encoding="utf-8"))
+            ed = int(re.search(r"(19|20)\d\d", d["pdf"]).group())
+            for p in d["pages"]:
+                try:
+                    heading, blocks = page_blocks(p)
+                except Exception as e:
+                    continue
+                for bi, b in enumerate(blocks):
+                    f.write(json.dumps({"pdf": d["pdf"], "col": d["collection"], "lang": d["lang"], "ed": ed,
+                                        "page": p["page"], "heading": heading, "block": bi, **b},
+                                       ensure_ascii=False) + "\n"); n += 1
+    print(n, "blocks")
+
+
+if __name__ == "__main__":
+    main()
