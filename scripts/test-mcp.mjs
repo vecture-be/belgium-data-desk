@@ -2377,3 +2377,19 @@ const c=reviewedColumn(id,col,url);assert.equal(c.unit,"V");assert.equal(c.type,
   assert.deepEqual(compact.structuredContent.results,old.structuredContent.results);
   assert.equal((await mcpCall(previewEnv)("search_datasets",{...q,detail:"invalid"})).isError,true);
 }
+
+{ // Explicit compact endpoint; legacy clients receive identical tool metadata and full answers.
+  const call=async(profile,method,params)=>(await (await worker.fetch(new Request("https://desk.example/mcp"+(profile?"?profile="+profile:""),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})}),env)).json()).result;
+  const legacy=await call(null,"tools/list",{}),compact=await call("compact","tools/list",{});
+  assert.equal(legacy.tools.length,24);assert.equal(compact.tools.length,24);
+  assert.equal(legacy.tools.find(t=>t.name==="electricity_grid").inputSchema.properties.detail,undefined);
+  assert.equal(compact.tools.find(t=>t.name==="electricity_grid").inputSchema.properties.detail.default,"summary");
+  const args={name:"get_dataset",arguments:{id:"national:1"}};
+  const full=await call(null,"tools/call",args),short=await call("compact","tools/call",args);
+  assert.equal(short.structuredContent.detail,"summary");
+  assert.deepEqual(await call("compact","tools/call",{...args,arguments:{...args.arguments,detail:"full"}}),full);
+  assert.deepEqual(await call("unknown","tools/call",args),full);
+  const {projectDetail}=await import("../lib/response-detail.mjs");
+  const partial={rolling_12_months:{complete:false},last_13_months:[{month:"2026-01",on_time_pct:90}]};
+  assert.deepEqual(projectDetail("train_punctuality",partial).last_13_months,partial.last_13_months);
+}
