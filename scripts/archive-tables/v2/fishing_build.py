@@ -8,7 +8,7 @@ Rules as for the other families: earlier-edition alternatives (>= 2 PDFs) are pr
 Published: verified, or consensus (>= 4 PDFs, >= 2 editions, agreement >= 4x disagreement).
 usage: python fishing_build.py CELLS.jsonl.gz OUT.json
 """
-import collections, gzip, json, sys
+import collections, gzip, json, re, sys
 
 GROUNDS = ["coastal", "ns_south", "ns_midwest", "ns_mideast", "ns_north", "moray", "fladen", "channel", "bristol",
            "ireland_sw", "scotland_w", "iceland", "irish_sea", "other"]
@@ -22,7 +22,7 @@ for line in gzip.open(sys.argv[1], "rt", encoding="utf-8"):
         continue  # quarters and months are only printed for recent years
     k = (r["table"], r["ground"], r["measure"], r["period"])
     v = "0" if r["value"] == "-" else r["value"]
-    cells[k][v].add(r["pdf"]); eds[k][r["pdf"]] = r["ed"]; src[k].add((r["pdf"], r["page"]))
+    cells[k][v].add(r["pdf"]); eds[k][r["pdf"]] = r["ed"]; src[k].add((r["pdf"], r["page"], v))
 
 best, support, provisional, contested = {}, {}, {}, set()
 for k, by in cells.items():
@@ -84,7 +84,7 @@ for k, v in best.items():
     stat[m] += 1
     out.append({"table": k[0], "ground": k[1], "measure": k[2], "period": k[3], "value": num(v), "method": m,
                 "checks": sorted(verified[k]), "pdfs_agree": n, "pdfs_disagree": other,
-                "provisional_value": num(provisional.get(k)), "sources": sorted(src[k])[:4]})
+                "provisional_value": num(provisional.get(k)), "sources": sorted({(p_, g_) for p_, g_, vv_ in src[k] if vv_ == best[k]}, key=lambda t: re.sub(r"[^0-9_]", "", t[0])[-7:], reverse=True)[:4]})
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"))
 print(len(best), "cells;", dict(stat))
 print("checks:", collections.Counter(c for k in verified for c in verified[k]))

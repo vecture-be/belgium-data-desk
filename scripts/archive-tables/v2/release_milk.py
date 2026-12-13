@@ -25,7 +25,7 @@ def main():
         v = d["value"]; v = int(v) if v == int(v) else v
         p = d.get("provisional_value"); p = None if p is None else (int(p) if p == int(p) else p)
         data.append([d["class"], d["measure"], d["period"], v, "a" if d["method"] == "checked" else "c", d["pdfs_agree"], p, sidx[pdf], page])
-    meta = {"version": "2026-12-13.1", "classes": CLASSES, "measures": MEASURES,
+    meta = {"version": "2026-12-14.1", "classes": CLASSES, "measures": MEASURES,
             "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/"}
     json.dump({**meta, "sources": sources, "rows": data}, open(out / "milk-collection-v1.json", "w", encoding="utf-8"),
               ensure_ascii=False, separators=(",", ":"))

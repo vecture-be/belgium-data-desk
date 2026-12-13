@@ -28,7 +28,7 @@ def main():
         v = d["value"]; v = int(v) if v == int(v) else v
         p = d.get("provisional_value"); p = None if p is None else (int(p) if p == int(p) else p)
         data.append([d["ground"], d["measure"], d["period"], v, "a" if d["method"] == "checked" else "c", d["pdfs_agree"], p, sidx[pdf], page])
-    meta = {"version": "2026-12-13.1", "grounds": GROUNDS, "measures": MEASURES, "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/"}
+    meta = {"version": "2026-12-14.1", "grounds": GROUNDS, "measures": MEASURES, "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/"}
     json.dump({**meta, "sources": sources, "rows": data}, open(out / "fishing-grounds-v1.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     with open(out / "fishing-grounds-v1.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
