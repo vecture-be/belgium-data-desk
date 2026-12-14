@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {compareRecoveredReadings} from "../lib/regional-count-evidence.mjs";
+import {compareRecoveredReadings,readingAgreementStatus} from "../lib/regional-count-evidence.mjs";
 const pub=new URL("../public/",import.meta.url);
 const sha=b=>createHash("sha256").update(b).digest("hex");
 const bytes=p=>fs.readFileSync(new URL(p,pub));
@@ -29,7 +29,7 @@ for(const [a,year,s,readings] of e.rows){
   const x=series.xlsx[i],z=Object.hasOwn(series.zip_overrides,i)?series.zip_overrides[i]:x;
   const status=compareRecoveredReadings(readings.map(([,v])=>v),x,z);
   counts[status]=(counts[status]||0)+1;
-  lines.push([area,meta.name_nl,meta.name_fr,year,scope,status,x,z,readings.filter(([,v])=>v!==null).length,JSON.stringify(readings.map(([id,reading])=>({reading,...e.sources[id]}))),meta.sha256,"withheld_from_pdf_preview",e.source_artifact,e.structured_version]);
+  lines.push([area,meta.name_nl,meta.name_fr,year,scope,readingAgreementStatus(status,readings,e.sources),x,z,readings.filter(([,v])=>v!==null).length,JSON.stringify(readings.map(([id,reading])=>({reading,...e.sources[id]}))),meta.sha256,"withheld_from_pdf_preview",e.source_artifact,e.structured_version]);
 }
 assert.equal(seen.size,252);assert.deepEqual(counts,e.audit);
 const output="\uFEFF"+lines.map(row=>row.map(csv).join(",")).join("\r\n")+"\r\n";

@@ -64,7 +64,7 @@ function services({down=[],accept=[]}={}){
         I("i2","2026_CBS_1 - Verkeersdrempel Kerkstraat - Goedkeuring",["s1b"],["https://leuven/agendapunten/9"]),
         I("i3","2026_GR_7 - Verkeersdrempel Naamsestraat",["s2"]),
         I("i4",null,["s3"])];
-      return json({data:items,meta:{count:items.length?1234:0},included:[S("s1","cbs25","2026-08-28T09:00:00+02:00"),S("s1b","cbs25","2026-08-28T09:00:00+02:00"),S("s2","gr25","2026-08-24T20:00:00+02:00"),S("s3","gr25","2026-12-14T20:00:00+01:00",false)]});
+      return json({data:items,meta:{count:items.length?1234:0},included:[S("s1","cbs25","2026-08-28T09:00:00+02:00"),S("s1b","cbs25","2026-08-28T09:00:00+02:00"),S("s2","gr25","2026-08-24T20:00:00+02:00"),S("s3","gr25",new Date(Date.now()+3600e3).toISOString(),false)]});
     }
     if(u.pathname==="/sessions")return json({data:[{type:"sessions",id:"s9",attributes:{"planned-start":"2026-09-04T09:00:00+02:00"}}],meta:{count:154}});
     if(u.pathname==="/search/agenda-items/search"){

@@ -182,7 +182,7 @@ console.log(`Regional property sales: ${reg.length} values, ${Object.keys(ds.are
    const structuredRows=years.map(year=>{const i=(year-officialManifest.first_year)*officialManifest.periods.length;const x=series.xlsx[i];return {year,xlsx:x,zip:Object.hasOwn(series.zip_overrides,i)?series.zip_overrides[i]:x};});
    const result=await regionalCountEvidence(assets,{area,scope,yearFrom:Math.min(...years),yearTo:Math.max(...years),structuredVersion:officialManifest.version,structuredRows,publishedRows:[]});
    assert.equal(result.rows.length,years.length);
-   for(const row of result.rows){assert.equal(row.release_status,"withheld_from_pdf_preview");audit[row.status]=(audit[row.status]||0)+1;}
+   for(const row of result.rows){assert.equal(row.release_status,"withheld_from_pdf_preview");const status=row.status==="match_both_language_editions"?"match_two_pdf":row.status;audit[status]=(audit[status]||0)+1;}
  }
  assert.deepEqual(audit,evidence.audit);
  assert.equal(compareRecoveredReadings([100,101],100,100),"ocr_disagrees");
@@ -195,6 +195,46 @@ console.log(`Regional property sales: ${reg.length} values, ${Object.keys(ds.are
  assert.equal(gentEvidence.reconciliation.recovered_pdf_count_evidence.rows.find(r=>r.year===1998).status,"no_numeric_reading");
  assert.ok(gentEvidence.reconciliation.structured_provenance.distributions.xlsx);
  const antwerpEvidence=await historicalTool.run(null,{dataset:"property_sales_regional",scope:"apartments",metric:"sales",area:"11000",year_from:1983,year_to:1983},{assets});
- assert.equal(antwerpEvidence.reconciliation.recovered_pdf_count_evidence.rows[0].status,"match_two_pdf");
+ assert.equal(antwerpEvidence.reconciliation.recovered_pdf_count_evidence.rows[0].status,"match_both_language_editions");
  assert.equal(antwerpEvidence.rows.length,0);
  console.log("Recovered regional count evidence: 252 original withheld candidates, 202 matches, 6 conflicts and 44 unreadable; PDF release unchanged.");
+
+ // The original audit artifact is now retained independently of Actions retention.
+ const {gunzipSync}=await import("node:zlib");
+ const archived=gunzipSync(fs.readFileSync(new URL("../research/pdf-pilots/property-sales-regional/archive/regional-readings-2026-12-01.json.gz",import.meta.url)));
+ assert.equal(createHash("sha256").update(archived).digest("hex"),evidence.readings_sha256);
+ assert.equal(JSON.parse(archived).length,2161);
+ const offsetAudit=JSON.parse(fs.readFileSync(new URL("../research/pdf-pilots/property-sales-regional/archive/reading-offset-audit-v1.json",import.meta.url)));
+ assert.equal(offsetAudit.raw_sha256,evidence.readings_sha256);
+ assert.equal(offsetAudit.comparable_readings,1493);
+ assert.equal(offsetAudit.component_traces.length,12);
+ const nonVilla=offsetAudit.plus_five.filter(r=>r.scope!=="villas");
+ assert.equal(nonVilla.length,7);
+ for(const r of nonVilla){
+   const t=offsetAudit.component_traces.find(t=>t.area===r.area&&t.year===r.year&&t.scope===r.scope&&t.pdf===r.pdf);
+   assert.equal(t.sum,r.reading);
+   assert.equal(t.sha256,r.sha256);
+   assert.equal(t.parts.reduce((n,p)=>n+p.sales,0),r.reading);
+ }
+ console.log("Archived raw OCR hash and seven non-villa component traces verified.");
+
+ // Edition adjudication: all rejected readings remained unpublished.
+ const decisions=offsetAudit.interpretation.cases;
+ assert.equal(decisions.length,7);
+ assert.ok(nonVilla.every(r=>r.checked===false));
+ assert.ok(decisions.every(r=>r.original_reading_released===false));
+ const resolved=decisions.filter(r=>r.decision==="resolved_by_passing_language_edition");
+ assert.equal(resolved.length,3);
+ assert.deepEqual(resolved.map(r=>r.selected_count).sort((a,b)=>a-b),[81,145,226]);
+ for(const r of resolved){
+   const t=offsetAudit.component_traces.find(t=>t.area===r.area&&t.year===r.year&&t.scope===r.scope&&t.pdf===r.selected_pdf);
+   assert.ok(t.parts.every(p=>p.hierarchy_pass===true));
+   assert.equal(t.sum,r.selected_count);
+   const rejected=offsetAudit.component_traces.find(t=>t.area===r.area&&t.year===r.year&&t.scope===r.scope&&t.pdf===r.rejected_pdf);
+   assert.deepEqual(t.parts[1].cells,rejected.parts[1].cells);
+ }
+ const unresolved=decisions.filter(r=>r.decision==="unresolved_visual_review");
+ assert.equal(unresolved.length,4);
+ assert.ok(unresolved.every(r=>!Object.hasOwn(r,"selected_count")));
+ assert.equal(offsetAudit.by_scope.villas.checked_mismatches,71);
+ assert.equal(offsetAudit.by_scope.houses.checked_mismatches,2);

@@ -738,7 +738,7 @@ console.log(JSON.stringify({ok:true,live:"coordinates/addresses/statbel-tables/s
    for(const p of ["no2","pm25","pm10","bc"]){
      const x=result.nearest_local_by_pollutant[p];
      assert.equal(x.station,"near delayed");assert.equal(x.freshness,"delayed");assert.equal(x.age_hours,3.7);
-     assert.match(x.stale,/h old/);assert.equal(x.spatial_scope,"local");
+     assert.equal(x.stale,undefined);assert.equal(x.spatial_scope,"local");
      assert.equal(result.nearest_current_by_pollutant[p],undefined);
    }
    assert.equal(result.nearest_local_by_pollutant.o3.station,"second delayed");
@@ -748,6 +748,7 @@ console.log(JSON.stringify({ok:true,live:"coordinates/addresses/statbel-tables/s
    assert.ok(!result.key_facts.some(f=>f.includes("distant current")));
    assert.equal(result.station_reporting_delay_evidence.cohorts[0].local_station_count,2);
    assert.equal(result.station_pollutants_without_current_local_observation.length,5);
+   assert.match(result.station_pollutants_without_current_observation_scope,/all checked stations/);
    assert.deepEqual(result.station_pollutants_without_recent_local_observation,[]);
    assert.equal(result.complete,false);
    // A local current NO2 observation takes priority over an otherwise closer

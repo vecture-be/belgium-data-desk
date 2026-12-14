@@ -1,0 +1,1342 @@
+{
+  "by_scope": {
+    "apartments": {
+      "checked_mismatches": 0,
+      "comparable": 297,
+      "exact": 292,
+      "offset_distribution": {
+        "0": 292,
+        "3": 1,
+        "5": 4
+      },
+      "plus_five": 4
+    },
+    "building_land": {
+      "checked_mismatches": 0,
+      "comparable": 423,
+      "exact": 420,
+      "offset_distribution": {
+        "0": 420,
+        "5": 3
+      },
+      "plus_five": 3
+    },
+    "houses": {
+      "checked_mismatches": 2,
+      "comparable": 488,
+      "exact": 485,
+      "offset_distribution": {
+        "0": 485,
+        "-1": 2,
+        "-9": 1
+      },
+      "plus_five": 0
+    },
+    "villas": {
+      "checked_mismatches": 71,
+      "comparable": 285,
+      "exact": 115,
+      "offset_distribution": {
+        "0": 115,
+        "1": 42,
+        "2": 45,
+        "3": 11,
+        "4": 10,
+        "5": 19,
+        "6": 10,
+        "7": 1,
+        "8": 2,
+        "9": 8,
+        "10": 2,
+        "11": 1,
+        "13": 3,
+        "15": 1,
+        "17": 1,
+        "18": 1,
+        "22": 2,
+        "24": 2,
+        "27": 2,
+        "35": 1,
+        "36": 2,
+        "49": 2,
+        "52": 2
+      },
+      "plus_five": 19
+    }
+  },
+  "comparable_readings": 1493,
+  "component_traces": [
+    {
+      "area": "33000",
+      "expected_archived_offset_reading": null,
+      "lang": "fr",
+      "parts": [
+        {
+          "cells": null,
+          "group_start": 6,
+          "hierarchy_pass": null,
+          "label": "Arrondissement d'Ypres",
+          "page": 17,
+          "sales": null,
+          "table": 1
+        },
+        {
+          "cells": [
+            47,
+            47,
+            148329
+          ],
+          "group_start": 6,
+          "hierarchy_pass": true,
+          "label": "Arrondissement d'Ypres",
+          "page": 27,
+          "sales": 47,
+          "table": 3
+        }
+      ],
+      "pdf": "S440.A1F_Vente_immo_1998.pdf",
+      "scope": "apartments",
+      "sha256": "da41404318b809005c2d58d7c1359fb200c7497151ee0802b44b8d852c456de8",
+      "sum": null,
+      "year": 1998
+    },
+    {
+      "area": "33000",
+      "expected_archived_offset_reading": 52,
+      "lang": "nl",
+      "parts": [
+        {
+          "cells": [
+            5,
+            5,
+            5
+          ],
+          "group_start": 6,
+          "hierarchy_pass": false,
+          "label": "Arrondissement leper",
+          "page": 17,
+          "sales": 5,
+          "table": 1
+        },
+        {
+          "cells": [
+            47,
+            47,
+            148329
+          ],
+          "group_start": 6,
+          "hierarchy_pass": true,
+          "label": "Arrondissement leper",
+          "page": 27,
+          "sales": 47,
+          "table": 3
+        }
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1998.pdf",
+      "scope": "apartments",
+      "sha256": "c5c651a2e8d59a7ba6b1dc6e6c8db60d79f5e4a88bf3eb56a3553c438fd88f6b",
+      "sum": 52,
+      "year": 1998
+    },
+    {
+      "area": "64000",
+      "expected_archived_offset_reading": null,
+      "lang": "fr",
+      "parts": [
+        {
+          "cells": [
+            0,
+            0,
+            0
+          ],
+          "group_start": 6,
+          "hierarchy_pass": true,
+          "label": "Arrondissement de Waremme",
+          "page": 17,
+          "sales": 0,
+          "table": 1
+        },
+        {
+          "cells": [
+            80,
+            81,
+            254075
+          ],
+          "group_start": 6,
+          "hierarchy_pass": true,
+          "label": "Arrondissement de Waremme",
+          "page": 27,
+          "sales": 81,
+          "table": 3
+        }
+      ],
+      "pdf": "S440.A1F_Vente_immo_1998.pdf",
+      "scope": "apartments",
+      "sha256": "da41404318b809005c2d58d7c1359fb200c7497151ee0802b44b8d852c456de8",
+      "sum": 81,
+      "year": 1998
+    },
+    {
+      "area": "64000",
+      "expected_archived_offset_reading": 86,
+      "lang": "nl",
+      "parts": [
+        {
+          "cells": [
+            5,
+            5,
+            5
+          ],
+          "group_start": 6,
+          "hierarchy_pass": null,
+          "label": "Arrondissement Borgworm",
+          "page": 17,
+          "sales": 5,
+          "table": 1
+        },
+        {
+          "cells": [
+            80,
+            81,
+            254075
+          ],
+          "group_start": 6,
+          "hierarchy_pass": true,
+          "label": "Arrondissement Borgworm",
+          "page": 27,
+          "sales": 81,
+          "table": 3
+        }
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1998.pdf",
+      "scope": "apartments",
+      "sha256": "c5c651a2e8d59a7ba6b1dc6e6c8db60d79f5e4a88bf3eb56a3553c438fd88f6b",
+      "sum": 86,
+      "year": 1998
+    },
+    {
+      "area": "45000",
+      "expected_archived_offset_reading": 81,
+      "lang": "fr",
+      "parts": [
+        {
+          "cells": [
+            3,
+            8,
+            8885
+          ],
+          "group_start": 6,
+          "hierarchy_pass": false,
+          "label": "Arrondissement d'Audenarde",
+          "page": 17,
+          "sales": 8,
+          "table": 1
+        },
+        {
+          "cells": [
+            71,
+            73,
+            241359
+          ],
+          "group_start": 6,
+          "hierarchy_pass": true,
+          "label": "Arrondissement d'Audenarde",
+          "page": 27,
+          "sales": 73,
+          "table": 3
+        }
+      ],
+      "pdf": "S440.A1F_Vente_immo_1999.pdf",
+      "scope": "apartments",
+      "sha256": "572607b89b8b4ae866894e42d99a2ed6502c15d6fd8cfd23346706b23bef93a9",
+      "sum": 81,
+      "year": 1999
+    },
+    {
+      "area": "64000",
+      "expected_archived_offset_reading": 132,
+      "lang": "fr",
+      "parts": [
+        {
+          "cells": [
+            0,
+            5,
+            0
+          ],
+          "group_start": 6,
+          "hierarchy_pass": null,
+          "label": "Arrondissement de Waremme",
+          "page": 17,
+          "sales": 5,
+          "table": 1
+        },
+        {
+          "cells": [
+            127,
+            127,
+            437476
+          ],
+          "group_start": 6,
+          "hierarchy_pass": true,
+          "label": "Arrondissement de Waremme",
+          "page": 27,
+          "sales": 127,
+          "table": 3
+        }
+      ],
+      "pdf": "S440.A1F_Vente_immo_1999.pdf",
+      "scope": "apartments",
+      "sha256": "572607b89b8b4ae866894e42d99a2ed6502c15d6fd8cfd23346706b23bef93a9",
+      "sum": 132,
+      "year": 1999
+    },
+    {
+      "area": "38000",
+      "expected_archived_offset_reading": null,
+      "lang": "fr",
+      "parts": [
+        {
+          "cells": [
+            0,
+            0,
+            0,
+            5
+          ],
+          "group_start": 4,
+          "hierarchy_pass": true,
+          "label": "Arrondissement de Furnes",
+          "page": 22,
+          "sales": 0,
+          "table": 2
+        },
+        {
+          "cells": [
+            218,
+            226,
+            2963,
+            541676
+          ],
+          "group_start": 4,
+          "hierarchy_pass": true,
+          "label": "Arrondissement de Furnes",
+          "page": 32,
+          "sales": 226,
+          "table": 4
+        }
+      ],
+      "pdf": "S440.A1F_Vente_immo_1996.pdf",
+      "scope": "building_land",
+      "sha256": "147f63db8e71c4d85b30a9251970847f1e55a3411ee73acb3015b09eee7cfa48",
+      "sum": 226,
+      "year": 1996
+    },
+    {
+      "area": "38000",
+      "expected_archived_offset_reading": 231,
+      "lang": "nl",
+      "parts": [
+        {
+          "cells": [
+            5,
+            5,
+            0,
+            0
+          ],
+          "group_start": 4,
+          "hierarchy_pass": false,
+          "label": "Arrondissement Veurne",
+          "page": 22,
+          "sales": 5,
+          "table": 2
+        },
+        {
+          "cells": [
+            218,
+            226,
+            2963,
+            541676
+          ],
+          "group_start": 4,
+          "hierarchy_pass": true,
+          "label": "Arrondissement Veurne",
+          "page": 32,
+          "sales": 226,
+          "table": 4
+        }
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1996.pdf",
+      "scope": "building_land",
+      "sha256": "8ce7eac07affd52576327d74c5e6934cf6b75884414f87d08a41a0435a1a983d",
+      "sum": 231,
+      "year": 1996
+    },
+    {
+      "area": "82000",
+      "expected_archived_offset_reading": null,
+      "lang": "fr",
+      "parts": [
+        {
+          "cells": [
+            1,
+            3,
+            44,
+            950
+          ],
+          "group_start": 4,
+          "hierarchy_pass": true,
+          "label": "Arrondissement de Bastogne",
+          "page": 22,
+          "sales": 3,
+          "table": 2
+        },
+        {
+          "cells": [
+            139,
+            142,
+            2030,
+            68948
+          ],
+          "group_start": 4,
+          "hierarchy_pass": true,
+          "label": "Arrondissement de Bastogne",
+          "page": 32,
+          "sales": 142,
+          "table": 4
+        }
+      ],
+      "pdf": "S440.A1F_Vente_immo_1997.pdf",
+      "scope": "building_land",
+      "sha256": "d0e677f02dfe2084dc8c52a14cafe3305588468582b517dacdfec1cb0ca05cd3",
+      "sum": 145,
+      "year": 1997
+    },
+    {
+      "area": "82000",
+      "expected_archived_offset_reading": 150,
+      "lang": "nl",
+      "parts": [
+        {
+          "cells": [
+            1,
+            8,
+            44,
+            950
+          ],
+          "group_start": 4,
+          "hierarchy_pass": false,
+          "label": "Arrondissement Bastenaken",
+          "page": 22,
+          "sales": 8,
+          "table": 2
+        },
+        {
+          "cells": [
+            139,
+            142,
+            2030,
+            68948
+          ],
+          "group_start": 4,
+          "hierarchy_pass": true,
+          "label": "Arrondissement Bastenaken",
+          "page": 32,
+          "sales": 142,
+          "table": 4
+        }
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1997.pdf",
+      "scope": "building_land",
+      "sha256": "8ce1d1790c2e83c704a5d22a4907e083b296f275a9834b1051d2507cc75271e3",
+      "sum": 150,
+      "year": 1997
+    },
+    {
+      "area": "93000",
+      "expected_archived_offset_reading": 249,
+      "lang": "fr",
+      "parts": [
+        {
+          "cells": [
+            5,
+            5,
+            0,
+            0
+          ],
+          "group_start": 4,
+          "hierarchy_pass": false,
+          "label": "Arrondissement de Philippeville",
+          "page": 22,
+          "sales": 5,
+          "table": 2
+        },
+        {
+          "cells": [
+            236,
+            244,
+            3510,
+            138916
+          ],
+          "group_start": 4,
+          "hierarchy_pass": true,
+          "label": "Arrondissement de Philippeville",
+          "page": 32,
+          "sales": 244,
+          "table": 4
+        }
+      ],
+      "pdf": "S440.A1F_Vente_immo_1998.pdf",
+      "scope": "building_land",
+      "sha256": "da41404318b809005c2d58d7c1359fb200c7497151ee0802b44b8d852c456de8",
+      "sum": 249,
+      "year": 1998
+    },
+    {
+      "area": "93000",
+      "expected_archived_offset_reading": null,
+      "lang": "nl",
+      "parts": [
+        {
+          "cells": null,
+          "group_start": 4,
+          "hierarchy_pass": null,
+          "label": "Arrondissement Philippeville",
+          "page": 22,
+          "sales": null,
+          "table": 2
+        },
+        {
+          "cells": [
+            236,
+            244,
+            3510,
+            138916
+          ],
+          "group_start": 4,
+          "hierarchy_pass": true,
+          "label": "Arrondissement Philippeville",
+          "page": 32,
+          "sales": 244,
+          "table": 4
+        }
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1998.pdf",
+      "scope": "building_land",
+      "sha256": "c5c651a2e8d59a7ba6b1dc6e6c8db60d79f5e4a88bf3eb56a3553c438fd88f6b",
+      "sum": null,
+      "year": 1998
+    }
+  ],
+  "interpretation": {
+    "cases": [
+      {
+        "area": "33000",
+        "decision": "unresolved_visual_review",
+        "original_reading_released": false,
+        "private_count": 47,
+        "rejected_pdf": "S440.A1N_Verkoop_immo_1998.pdf",
+        "rejected_public_count": 5,
+        "review_hint": "Possible 0/5 or blank/5 confusion; not a determined correction.",
+        "scope": "apartments",
+        "year": 1998
+      },
+      {
+        "area": "64000",
+        "decision": "resolved_by_passing_language_edition",
+        "original_reading_released": false,
+        "private_count": 81,
+        "public_group_differing_cells": 3,
+        "rejected_pdf": "S440.A1N_Verkoop_immo_1998.pdf",
+        "rejected_public_count": 5,
+        "scope": "apartments",
+        "selected_count": 81,
+        "selected_pdf": "S440.A1F_Vente_immo_1998.pdf",
+        "selected_public_count": 0,
+        "structured_confirmation": true,
+        "year": 1998
+      },
+      {
+        "area": "45000",
+        "decision": "unresolved_visual_review",
+        "original_reading_released": false,
+        "private_count": 73,
+        "rejected_pdf": "S440.A1F_Vente_immo_1999.pdf",
+        "rejected_public_count": 8,
+        "review_hint": "Possible 3/8 confusion; not a determined correction.",
+        "scope": "apartments",
+        "year": 1999
+      },
+      {
+        "area": "64000",
+        "decision": "unresolved_visual_review",
+        "original_reading_released": false,
+        "private_count": 127,
+        "rejected_pdf": "S440.A1F_Vente_immo_1999.pdf",
+        "rejected_public_count": 5,
+        "review_hint": "Possible 0/5 or blank/5 confusion; not a determined correction.",
+        "scope": "apartments",
+        "year": 1999
+      },
+      {
+        "area": "38000",
+        "decision": "resolved_by_passing_language_edition",
+        "original_reading_released": false,
+        "private_count": 226,
+        "public_group_differing_cells": 3,
+        "rejected_pdf": "S440.A1N_Verkoop_immo_1996.pdf",
+        "rejected_public_count": 5,
+        "scope": "building_land",
+        "selected_count": 226,
+        "selected_pdf": "S440.A1F_Vente_immo_1996.pdf",
+        "selected_public_count": 0,
+        "structured_confirmation": true,
+        "year": 1996
+      },
+      {
+        "area": "82000",
+        "decision": "resolved_by_passing_language_edition",
+        "original_reading_released": false,
+        "private_count": 142,
+        "public_group_differing_cells": 1,
+        "rejected_pdf": "S440.A1N_Verkoop_immo_1997.pdf",
+        "rejected_public_count": 8,
+        "scope": "building_land",
+        "selected_count": 145,
+        "selected_pdf": "S440.A1F_Vente_immo_1997.pdf",
+        "selected_public_count": 3,
+        "structured_confirmation": true,
+        "year": 1997
+      },
+      {
+        "area": "93000",
+        "decision": "unresolved_visual_review",
+        "original_reading_released": false,
+        "private_count": 244,
+        "rejected_pdf": "S440.A1F_Vente_immo_1998.pdf",
+        "rejected_public_count": 5,
+        "review_hint": "Possible 0/5 or blank/5 confusion; not a determined correction.",
+        "scope": "building_land",
+        "year": 1998
+      }
+    ],
+    "decision_method": "Choose the complete passing language-edition reading, independently of the structured comparator, when the other reading was rejected and the private component is identical. Structured confirmation follows selection. Never fill an unresolved public cell using the structured total. Decisions are audit annotations, not changes to published observations.",
+    "house_comparison": "Two hierarchy-passing mismatched readings remain publication-vintage discrepancies; their underlying causes are not proven.",
+    "non_villa_plus_five_readings": 7,
+    "non_villa_plus_five_released_readings": 0,
+    "villa_comparison": "Different historical category definitions are a plausible explanation; the all-positive distribution and 71 hierarchy-passing mismatches do not establish OCR error.",
+    "villa_plus_five_offsets": 19
+  },
+  "note": "Reading-level comparison, not a count of unique candidates. The 26 raw +5 offsets include 19 villa offsets, not evidence of 26 OCR errors. Seven rejected non-villa readings are the targeted extraction diagnostic. No offset correction or release promotion.",
+  "plus_five": [
+    {
+      "area": "33000",
+      "checked": false,
+      "edition": 1998,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": false,
+          "lang": "fr",
+          "pdf": "S440.A1F_Vente_immo_1998.pdf",
+          "sales": null
+        }
+      ],
+      "pages": [
+        17,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1998.pdf",
+      "raw_unit": [
+        "arrondissement",
+        33
+      ],
+      "reading": 52,
+      "scope": "apartments",
+      "sha256": "c5c651a2e8d59a7ba6b1dc6e6c8db60d79f5e4a88bf3eb56a3553c438fd88f6b",
+      "structured": 47,
+      "year": 1998
+    },
+    {
+      "area": "64000",
+      "checked": false,
+      "edition": 1998,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": true,
+          "lang": "fr",
+          "pdf": "S440.A1F_Vente_immo_1998.pdf",
+          "sales": 81
+        }
+      ],
+      "pages": [
+        17,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1998.pdf",
+      "raw_unit": [
+        "arrondissement",
+        63
+      ],
+      "reading": 86,
+      "scope": "apartments",
+      "sha256": "c5c651a2e8d59a7ba6b1dc6e6c8db60d79f5e4a88bf3eb56a3553c438fd88f6b",
+      "structured": 81,
+      "year": 1998
+    },
+    {
+      "area": "45000",
+      "checked": false,
+      "edition": 1999,
+      "lang": "fr",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        17,
+        27
+      ],
+      "pdf": "S440.A1F_Vente_immo_1999.pdf",
+      "raw_unit": [
+        "arrondissement",
+        45
+      ],
+      "reading": 81,
+      "scope": "apartments",
+      "sha256": "572607b89b8b4ae866894e42d99a2ed6502c15d6fd8cfd23346706b23bef93a9",
+      "structured": 76,
+      "year": 1999
+    },
+    {
+      "area": "64000",
+      "checked": false,
+      "edition": 1999,
+      "lang": "fr",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        17,
+        27
+      ],
+      "pdf": "S440.A1F_Vente_immo_1999.pdf",
+      "raw_unit": [
+        "arrondissement",
+        63
+      ],
+      "reading": 132,
+      "scope": "apartments",
+      "sha256": "572607b89b8b4ae866894e42d99a2ed6502c15d6fd8cfd23346706b23bef93a9",
+      "structured": 127,
+      "year": 1999
+    },
+    {
+      "area": "38000",
+      "checked": false,
+      "edition": 1996,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": true,
+          "lang": "fr",
+          "pdf": "S440.A1F_Vente_immo_1996.pdf",
+          "sales": 226
+        }
+      ],
+      "pages": [
+        22,
+        32
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1996.pdf",
+      "raw_unit": [
+        "arrondissement",
+        38
+      ],
+      "reading": 231,
+      "scope": "building_land",
+      "sha256": "8ce7eac07affd52576327d74c5e6934cf6b75884414f87d08a41a0435a1a983d",
+      "structured": 226,
+      "year": 1996
+    },
+    {
+      "area": "82000",
+      "checked": false,
+      "edition": 1997,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": true,
+          "lang": "fr",
+          "pdf": "S440.A1F_Vente_immo_1997.pdf",
+          "sales": 145
+        }
+      ],
+      "pages": [
+        22,
+        32
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1997.pdf",
+      "raw_unit": [
+        "arrondissement",
+        82
+      ],
+      "reading": 150,
+      "scope": "building_land",
+      "sha256": "8ce1d1790c2e83c704a5d22a4907e083b296f275a9834b1051d2507cc75271e3",
+      "structured": 145,
+      "year": 1997
+    },
+    {
+      "area": "93000",
+      "checked": false,
+      "edition": 1998,
+      "lang": "fr",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": false,
+          "lang": "nl",
+          "pdf": "S440.A1N_Verkoop_immo_1998.pdf",
+          "sales": null
+        }
+      ],
+      "pages": [
+        22,
+        32
+      ],
+      "pdf": "S440.A1F_Vente_immo_1998.pdf",
+      "raw_unit": [
+        "arrondissement",
+        93
+      ],
+      "reading": 249,
+      "scope": "building_land",
+      "sha256": "da41404318b809005c2d58d7c1359fb200c7497151ee0802b44b8d852c456de8",
+      "structured": 244,
+      "year": 1998
+    },
+    {
+      "area": "32000",
+      "checked": false,
+      "edition": 1983,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1983.pdf",
+      "raw_unit": [
+        "arrondissement",
+        32
+      ],
+      "reading": 15,
+      "scope": "villas",
+      "sha256": "263d8de862921365ec633f0a3ce12e6f6fefab84582fb453cb8993b09d07126c",
+      "structured": 10,
+      "year": 1983
+    },
+    {
+      "area": "41000",
+      "checked": false,
+      "edition": 1983,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1983.pdf",
+      "raw_unit": [
+        "arrondissement",
+        41
+      ],
+      "reading": 37,
+      "scope": "villas",
+      "sha256": "263d8de862921365ec633f0a3ce12e6f6fefab84582fb453cb8993b09d07126c",
+      "structured": 32,
+      "year": 1983
+    },
+    {
+      "area": "61000",
+      "checked": false,
+      "edition": 1983,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1983.pdf",
+      "raw_unit": [
+        "arrondissement",
+        61
+      ],
+      "reading": 33,
+      "scope": "villas",
+      "sha256": "263d8de862921365ec633f0a3ce12e6f6fefab84582fb453cb8993b09d07126c",
+      "structured": 28,
+      "year": 1983
+    },
+    {
+      "area": "72000",
+      "checked": false,
+      "edition": 1983,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1983.pdf",
+      "raw_unit": [
+        "arrondissement",
+        72
+      ],
+      "reading": 15,
+      "scope": "villas",
+      "sha256": "263d8de862921365ec633f0a3ce12e6f6fefab84582fb453cb8993b09d07126c",
+      "structured": 10,
+      "year": 1983
+    },
+    {
+      "area": "81000",
+      "checked": false,
+      "edition": 1983,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1983.pdf",
+      "raw_unit": [
+        "arrondissement",
+        81
+      ],
+      "reading": 10,
+      "scope": "villas",
+      "sha256": "263d8de862921365ec633f0a3ce12e6f6fefab84582fb453cb8993b09d07126c",
+      "structured": 5,
+      "year": 1983
+    },
+    {
+      "area": "83000",
+      "checked": false,
+      "edition": 1983,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1983.pdf",
+      "raw_unit": [
+        "arrondissement",
+        83
+      ],
+      "reading": 19,
+      "scope": "villas",
+      "sha256": "263d8de862921365ec633f0a3ce12e6f6fefab84582fb453cb8993b09d07126c",
+      "structured": 14,
+      "year": 1983
+    },
+    {
+      "area": "84000",
+      "checked": false,
+      "edition": 1983,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1983.pdf",
+      "raw_unit": [
+        "arrondissement",
+        84
+      ],
+      "reading": 8,
+      "scope": "villas",
+      "sha256": "263d8de862921365ec633f0a3ce12e6f6fefab84582fb453cb8993b09d07126c",
+      "structured": 3,
+      "year": 1983
+    },
+    {
+      "area": "85000",
+      "checked": false,
+      "edition": 1983,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1983.pdf",
+      "raw_unit": [
+        "arrondissement",
+        85
+      ],
+      "reading": 10,
+      "scope": "villas",
+      "sha256": "263d8de862921365ec633f0a3ce12e6f6fefab84582fb453cb8993b09d07126c",
+      "structured": 5,
+      "year": 1983
+    },
+    {
+      "area": "91000",
+      "checked": true,
+      "edition": 1983,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1983.pdf",
+      "raw_unit": [
+        "arrondissement",
+        91
+      ],
+      "reading": 39,
+      "scope": "villas",
+      "sha256": "263d8de862921365ec633f0a3ce12e6f6fefab84582fb453cb8993b09d07126c",
+      "structured": 34,
+      "year": 1983
+    },
+    {
+      "area": "12000",
+      "checked": true,
+      "edition": 1995,
+      "lang": "fr",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": true,
+          "lang": "nl",
+          "pdf": "S440.A1N_Verkoop_immo_1995.pdf",
+          "sales": 83
+        }
+      ],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1F_Vente_immo_1995.pdf",
+      "raw_unit": [
+        "arrondissement",
+        12
+      ],
+      "reading": 83,
+      "scope": "villas",
+      "sha256": "9ab5353e3d063aab17aa4b28a21fc5dab2a6a7a99f3596f5ec34cca46927e111",
+      "structured": 78,
+      "year": 1995
+    },
+    {
+      "area": "12000",
+      "checked": true,
+      "edition": 1995,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": true,
+          "lang": "fr",
+          "pdf": "S440.A1F_Vente_immo_1995.pdf",
+          "sales": 83
+        }
+      ],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1995.pdf",
+      "raw_unit": [
+        "arrondissement",
+        12
+      ],
+      "reading": 83,
+      "scope": "villas",
+      "sha256": "1216de26c1bc7fbf94d0dc9b509d7f88fed82bc9c4ec198147ed4de7e18194bf",
+      "structured": 78,
+      "year": 1995
+    },
+    {
+      "area": "25000",
+      "checked": false,
+      "edition": 1995,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": true,
+          "lang": "fr",
+          "pdf": "S440.A1F_Vente_immo_1995.pdf",
+          "sales": 498
+        }
+      ],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1995.pdf",
+      "raw_unit": [
+        "arrondissement",
+        25
+      ],
+      "reading": 503,
+      "scope": "villas",
+      "sha256": "1216de26c1bc7fbf94d0dc9b509d7f88fed82bc9c4ec198147ed4de7e18194bf",
+      "structured": 498,
+      "year": 1995
+    },
+    {
+      "area": "38000",
+      "checked": false,
+      "edition": 1995,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": true,
+          "lang": "fr",
+          "pdf": "S440.A1F_Vente_immo_1995.pdf",
+          "sales": 105
+        }
+      ],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1995.pdf",
+      "raw_unit": [
+        "arrondissement",
+        38
+      ],
+      "reading": 110,
+      "scope": "villas",
+      "sha256": "1216de26c1bc7fbf94d0dc9b509d7f88fed82bc9c4ec198147ed4de7e18194bf",
+      "structured": 105,
+      "year": 1995
+    },
+    {
+      "area": "64000",
+      "checked": false,
+      "edition": 1995,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": false,
+          "lang": "fr",
+          "pdf": "S440.A1F_Vente_immo_1995.pdf",
+          "sales": 11
+        }
+      ],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1995.pdf",
+      "raw_unit": [
+        "arrondissement",
+        63
+      ],
+      "reading": 16,
+      "scope": "villas",
+      "sha256": "1216de26c1bc7fbf94d0dc9b509d7f88fed82bc9c4ec198147ed4de7e18194bf",
+      "structured": 11,
+      "year": 1995
+    },
+    {
+      "area": "73000",
+      "checked": false,
+      "edition": 1995,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": true,
+          "lang": "fr",
+          "pdf": "S440.A1F_Vente_immo_1995.pdf",
+          "sales": 21
+        }
+      ],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1995.pdf",
+      "raw_unit": [
+        "arrondissement",
+        73
+      ],
+      "reading": 26,
+      "scope": "villas",
+      "sha256": "1216de26c1bc7fbf94d0dc9b509d7f88fed82bc9c4ec198147ed4de7e18194bf",
+      "structured": 21,
+      "year": 1995
+    },
+    {
+      "area": "46000",
+      "checked": true,
+      "edition": 1996,
+      "lang": "fr",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": false,
+          "lang": "nl",
+          "pdf": "S440.A1N_Verkoop_immo_1996.pdf",
+          "sales": 87
+        }
+      ],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1F_Vente_immo_1996.pdf",
+      "raw_unit": [
+        "arrondissement",
+        46
+      ],
+      "reading": 87,
+      "scope": "villas",
+      "sha256": "147f63db8e71c4d85b30a9251970847f1e55a3411ee73acb3015b09eee7cfa48",
+      "structured": 82,
+      "year": 1996
+    },
+    {
+      "area": "46000",
+      "checked": false,
+      "edition": 1996,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": true,
+          "lang": "fr",
+          "pdf": "S440.A1F_Vente_immo_1996.pdf",
+          "sales": 87
+        }
+      ],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1996.pdf",
+      "raw_unit": [
+        "arrondissement",
+        46
+      ],
+      "reading": 87,
+      "scope": "villas",
+      "sha256": "8ce7eac07affd52576327d74c5e6934cf6b75884414f87d08a41a0435a1a983d",
+      "structured": 82,
+      "year": 1996
+    },
+    {
+      "area": "82000",
+      "checked": false,
+      "edition": 1997,
+      "lang": "nl",
+      "offset": 5,
+      "other_readings": [
+        {
+          "checked": false,
+          "lang": "fr",
+          "pdf": "S440.A1F_Vente_immo_1997.pdf",
+          "sales": 5
+        }
+      ],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1N_Verkoop_immo_1997.pdf",
+      "raw_unit": [
+        "arrondissement",
+        82
+      ],
+      "reading": 10,
+      "scope": "villas",
+      "sha256": "8ce1d1790c2e83c704a5d22a4907e083b296f275a9834b1051d2507cc75271e3",
+      "structured": 5,
+      "year": 1997
+    },
+    {
+      "area": "24000",
+      "checked": false,
+      "edition": 1998,
+      "lang": "fr",
+      "offset": 5,
+      "other_readings": [],
+      "pages": [
+        16,
+        17,
+        26,
+        27
+      ],
+      "pdf": "S440.A1F_Vente_immo_1998.pdf",
+      "raw_unit": [
+        "arrondissement",
+        24
+      ],
+      "reading": 376,
+      "scope": "villas",
+      "sha256": "da41404318b809005c2d58d7c1359fb200c7497151ee0802b44b8d852c456de8",
+      "structured": 371,
+      "year": 1998
+    }
+  ],
+  "raw_readings": 2161,
+  "raw_sha256": "713eb19ae2a86d7f519a9fbc6bb1a6443476286baacc2dfc48cffafd09dd0524",
+  "structured_manifest_sha256": "e81fe22586cbdee04fb79e4ea19dd004d6cf3aa961fa71674b9b9d3f3e4c5f13"
+}
