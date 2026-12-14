@@ -5,6 +5,8 @@ import { handleMcp, handleSiteApi, publicOrigin } from "./mcp-server.mjs";
 import { handleFeedbackHttp, runDigest } from "./feedback.mjs";
 // The report queue (feedback.mjs): a Durable Object class must be exported from the Worker's main module.
 export { FeedbackDesk } from "./feedback.mjs";
+export { SourceCacheDesk } from "./lib/durable-source-cache.mjs";
+import {layeredSourceCache} from "./lib/durable-source-cache.mjs";
 
 const MAX_RELAY_BYTES=8*1024*1024;
 const PREVIEW_RELAY_BYTES=512*1024;
@@ -224,7 +226,7 @@ export default{
     if(url.pathname.startsWith("/api/dataset-file/"))return proxyDatasetFile(request,env);
     if(url.pathname==="/mcp"){
       const mcpEnv=url.searchParams.get("profile")==="compact"?{...env,MCP_RESPONSE_DETAIL_PREVIEW:"1"}:env;
-      const response=await handleMcp(request,mcpEnv,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:globalThis.caches?.default,rateLimit:()=>dovRateLimit(env)}});
+      const response=await handleMcp(request,mcpEnv,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:layeredSourceCache(globalThis.caches?.default,env.SOURCE_CACHE),rateLimit:()=>dovRateLimit(env)}});
       return stampDeployment(response,DEPLOYMENT_REVISION);
     }
     if(url.pathname==="/api/publisher-file")return errorResponse("This URL-based proxy has been removed. Use a catalogue-backed dataset relay ID.",410);
