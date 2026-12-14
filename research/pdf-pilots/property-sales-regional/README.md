@@ -81,8 +81,8 @@ source pages. Reconciled against the verified structured-property artifact
 shard SHA-256 digests verified and the documented 63000/64000 correction applied.
 
 Of 252 comparable withheld district/category/year keys (annual houses,
-apartments and building land): 64 have two distinct PDF readings matching
-both structured editions, 138 have one numeric PDF reading matching both,
+apartments and building land): 64 have Dutch and French readings of the same annual publication matching
+both structured editions (separate OCR inputs, not independent statistical sources), 138 have one numeric PDF reading matching both,
 44 have no numeric PDF reading, 6 disagree. These are counts only, from
 column groups selected against the national anchor. The original sum
 identity release gate remains unchanged; do not infer that proceeds or
@@ -95,3 +95,22 @@ the asset from the two original ZIPs, verifies the source hashes, and the
 normal historical-data regression test rechecks every row against the
 reviewed structured shards. MCP `historical_statistics` exposes the evidence
 under reconciliation, not as newly released PDF rows.
+
+
+## Durable raw-reading audit (2026-12-14)
+
+The original December 1 raw readings are preserved byte-for-byte after gzip
+decompression in `archive/regional-readings-2026-12-01.json.gz`. Verify with
+`gzip -dc ... | sha256sum`: the expected SHA-256 is
+`713eb19ae2a86d7f519a9fbc6bb1a6443476286baacc2dfc48cffafd09dd0524`.
+The original workflow artifact expires on December 31, 2026; this archive
+does not depend on its retention period.
+
+`scripts/audit-regional-reading-offsets.py` independently reconciles every
+comparable district-level original reading with the pinned structured snapshot.
+It compares readings, not unique observations, and includes villas separately
+because their historical category definitions need additional reconciliation.
+The +5 pattern occurs in 26 of 1,493 comparable readings (19 villas, 4
+apartments, 3 building land). Three additional non-villa +5 readings have a
+passing counterpart in the other language that matches the structured count.
+No automatic offset correction or release promotion is authorized by this audit.
