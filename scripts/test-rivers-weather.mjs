@@ -6,6 +6,7 @@ import { riverLevels, RIVER_HOSTS, forecastOf, gaugesForRiver, normalizeGaugeSer
 import { weather, WEATHER_HOSTS, warningAreas, kmiWarnings, interpretWarnings, MA_DISCLAIMER } from "../weather.mjs";
 import { atTime } from "../lib/fixtures.mjs";
 import { checkAnswer } from "../lib/tool-contract.mjs";
+import {cachedSource} from "../lib/source-cache.mjs";
 
 const NOW="2026-11-15T13:40:00Z",T=Date.parse(NOW);
 const at=(minAgo)=>new Date(T-minAgo*60000).toISOString().replace(".000Z","+00:00");
@@ -508,3 +509,41 @@ const wx=(args,opts)=>atTime(NOW,()=>weather(makeDovClient({fetchImpl:kmi(opts),
 }
 
 console.log(JSON.stringify({ok:true,tests:"river_levels and weather edge cases"}));
+
+/* Validated source cache: use real Response semantics and deterministic time,
+ * not a new network or infrastructure dependency. */
+function memorySourceCache(){
+  const entries=new Map();
+  return {match:async key=>entries.get(key)?.clone(),put:async(key,response)=>{entries.set(key,response.clone());},entries};
+}
+{
+  const cache=memorySourceCache();let clock=T,loads=0,result={values:[1]};
+  const read=(key="one")=>cachedSource(cache,{key,load:async()=>{loads++;return result},valid:v=>Array.isArray(v.values)&&v.values.length>0&&v.values.every(Number.isFinite),freshSeconds:60,maxAgeSeconds:600,now:()=>clock});
+  assert.deepEqual(await read(),{values:[1]});assert.equal(loads,1);
+  clock+=30e3;let fresh=await read();assert.equal(fresh.source_cache.status,"cached_within_refresh_window");assert.equal(loads,1);
+  assert.equal(fresh.source_cache.cache_age_seconds,30);
+  result={error:"upstream timeout"};clock+=60e3;
+  const fallback=await read();assert.deepEqual(fallback.values,[1]);assert.equal(fallback.source_cache.status,"last_known_good_after_refresh_failure");
+  assert.equal(fallback.source_cache.source_checked_at,new Date(T).toISOString());
+  assert.equal(fallback.source_cache.refresh_error,"upstream timeout");assert.equal(loads,2);
+  assert.deepEqual(await read("other"),{error:"upstream timeout"},"no cross-key fallback");
+  result={values:[]};assert.deepEqual(await read(),{values:[]},"a successful empty answer is not an upstream outage");
+  result={error:"upstream timeout"};clock=T+601e3;assert.deepEqual(await read(),result,"expired cache never supplies a value");
+  result={values:[2]};assert.deepEqual(await read(),result);
+  const broken={match:async()=>{throw Error("cache unavailable")},put:async()=>{throw Error("cache unavailable")}};
+  assert.deepEqual(await cachedSource(broken,{key:"one",load:async()=>result,valid:()=>true,freshSeconds:60,maxAgeSeconds:600}),result);
+}
+{
+  const cache=memorySourceCache();
+  const run=(time,opts)=>atTime(time,()=>riverLevels(makeDovClient({fetchImpl:kiwis(opts),sourceCache:cache,hosts:RIVER_HOSTS,maxRequests:18}),{station:"L08_097"},{}));
+  const first=await run(NOW,{});
+  assert.ok(first.gauges[0].level_forecast);
+  const after=new Date(T+6*60000).toISOString();
+  const fallback=await run(after,{fcTimeout:true,alter:p=>p.request==="getTimeseriesValueLayer"&&p.timeseriesgroup_id==="118730"?new Response("down",{status:503}):null});
+  assert.equal(fallback.gauge_list_source_cache.VMM.status,"last_known_good_after_refresh_failure");
+  assert.equal(fallback.forecast_source_cache.VMM.status,"last_known_good_after_refresh_failure");
+  assert.deepEqual(fallback.gauges[0].level_forecast.run_utc,first.gauges[0].level_forecast.run_utc);
+  assert.equal(fallback.complete,false);assert.match(fallback.key_facts.join(" "),/refresh failed/);
+  assert.deepEqual(checkAnswer(fallback),[]);
+}
+console.log("Validated source-cache and river fallback tests passed");
