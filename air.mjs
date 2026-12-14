@@ -252,12 +252,16 @@ export async function airQuality(client,args,{assets}={}){
   if(!dayCurrent)missing.push("24-hour PM means (current common window not established)");
   if(!annualOut||!yr||annual.some(p=>!annualOut[p])||yr!==String(new Date(clock).getUTCFullYear()-1))missing.push("annual background (latest common reference year not established)");
   if(!forecast||forecast.length!==4||forecast.some(f=>!f.belaqi))missing.push("BelAQI forecast");
+  const missingStationPollutants=hourly.filter(p=>!nearestCurrentByPollutant[p]);
+  if(missingStationPollutants.length)missing.push("current station observations for "+missingStationPollutants.map(p=>labels[p]).join(", "));
   if(!fresh||stations?.error||stations?.lookup_status!=="ok"||stations?.stations?.some(s=>s.error||s.conflicting_latest_pollutants?.length||s.unsupported_unit_pollutants?.length))missing.push("station observations");
   if(missing.length)facts.push("Incomplete or not current: "+missing.join(", ")+". Missing data are not interpreted as zero or clean air.");
   if(!facts.length)return{error:"IRCEL returned no usable observations."};
   return clean({key_facts:facts,complete:missing.length?false:null,missing_or_not_current:missing.length?missing:null,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
     now:current,bc_model_quality:bcQuality,last_24h:last24,forecast_belaqi:forecast,annual_street_level:streetOut,annual_background:annualOut,nearest_stations:stations?.stations||(stations?.error?{error:stations.error}:null),
     nearest_current_by_pollutant:nearestCurrentByPollutant,
+    station_pollutants_without_current_observation:missingStationPollutants,
+    station_scan_limit:24,
     ...(Object.keys(sourceCache).length?{source_cache:sourceCache}:{}),
     station_search:stations?clean({candidate_count:stations.candidate_count,checked_count:stations.checked_count,search_radius_km:stations.search_radius_km,
       all_candidates_checked:stations.lookup_status==="ok"&&stations.candidate_count>0&&stations.checked_count===stations.candidate_count,
