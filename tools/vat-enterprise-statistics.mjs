@@ -70,7 +70,7 @@ export default defineTool({
     geography:{type:"string",enum:GEOGRAPHIES,description:"Select one published head-office geography; all_localities includes foreign and unknown (default)."},
     nace_section:{type:"string",enum:SECTIONS,description:"Select one NACE-BEL 2025 section, UNKNOWN activity or ALL activities. Omit for all non-overlapping sections plus a separate published total."}
   },required:["year","nace_vintage"],additionalProperties:false},
-  source:{publisher:"Statbel; crosstable transcription reviewed by Vecture BV",licence:"Statbel open data; attribute publisher",url:SOURCE},
+  source:{publisher:"Statbel",licence:"Statbel open data; attribute publisher",url:SOURCE},
   hosts:[],maxRequests:0,
   async run(client,args,{assets}){
     if(args.year!==2025||args.nace_vintage!==2025)return{error:"Only the reviewed reference year 2025 with NACE-BEL 2025 is available."};
