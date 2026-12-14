@@ -626,7 +626,14 @@ async function pastAnswer(client,day,today){
     (st.negative_quarter_hours?"; "+st.negative_quarter_hours+" of "+st.quarter_hours+" quarter-hours below zero":st.complete?"; no quarter-hour below zero":"; no observed quarter-hour below zero (missing intervals unknown)")+".")}
   else if(has("imbalance")&&!imb.error)facts.push("No imbalance-price observations were returned for "+day+"; full-day price statistics are unavailable.");
   else if(!has("imbalance"))facts.push("Elia's current imbalance-price series starts on 22 May 2024; older prices sit in a separate archive this tool does not read, so none for "+day+".");
-  if(mix.by_fuel){out.generation_mix={...mix};facts.push(mixFact("that day",mix))}
+  if(mix.by_fuel){out.generation_mix={...mix};facts.push(mixFact("that day",mix));
+    const offshore=mix.by_fuel.find(x=>x.fuel==="offshore wind");
+    const dedicated=out.wind?.offshore_gwh;
+    if(Number.isFinite(dedicated)&&Number.isFinite(offshore?.gwh)){
+      const delta=round(offshore.gwh-dedicated,1);
+      out.generation_mix.offshore_reconciliation={dedicated_wind_gwh:dedicated,fuel_mix_observed_gwh:offshore.gwh,difference_gwh:delta,dedicated_full_day:!!Wd?.complete,fuel_mix_full_day:!!offshore.complete,status:Math.abs(delta)>0.1?"source_sums_differ":"source_sums_close",note:"Different estimates, reporting coverage and definitions; partial sums are not full-day totals."};
+    }
+  }
   else if(!mix.error){
     // no mix for that day: say why, with the date Elia's dataset starts today, instead of leaving it out silently
     const first=await mixStart(client);
