@@ -137,7 +137,7 @@ async function nearestStations(client,lat,lon){
       const age=Math.max(0,(now-v.stamp)/3600e3);
       vals[k]=clean({value:displayConcentration(v.value,k),unit:"µg/m³",measured:iso(v.stamp),age_hours:round(age,1),
         freshness:age<=STATION_CURRENT_H?"current":age<=STATION_DELAYED_H?"delayed":"stale",
-        stale:age>STATION_CURRENT_H?"last value is "+Math.round(age)+" h old":null});
+        stale:age>STATION_DELAYED_H?"last value is "+Math.round(age)+" h old":null});
     }
     return clean({station:s.label,distance_km:round(s.d/1000,1),within_local_radius:s.d<=STATION_LOCAL_KM*1000,latest:Object.keys(vals).length?vals:null,conflicting_latest_pollutants:conflicts,unsupported_unit_pollutants:[...unsupported]});
   };
@@ -145,7 +145,7 @@ async function nearestStations(client,lat,lon){
   const budget=Math.min(candidates.length,24);
   for(let i=0;i<budget;i+=4){
     out.push(...await Promise.all(candidates.slice(i,Math.min(i+4,budget)).map(readStation)));
-    if(PHEN.every(([,p])=>out.some(s=>s.latest?.[p]&&!s.latest[p].stale)))break;
+    if(PHEN.every(([,p])=>out.some(s=>s.latest?.[p]?.freshness==="current")))break;
   }
   return{stations:out,candidate_count:candidates.length,checked_count:out.length,search_radius_km:30,...evidence};
 }
@@ -305,6 +305,7 @@ export async function airQuality(client,args,{assets}={}){
     nearest_current_by_pollutant:nearestCurrentByPollutant,
     nearest_local_by_pollutant:nearestLocalByPollutant,
     station_pollutants_without_current_observation:missingStationPollutants,
+    station_pollutants_without_current_observation_scope:"all checked stations within 30 km; may include regional context; use local coverage fields for the local assessment",
     station_observation_policy:{current_max_age_hours:STATION_CURRENT_H,delayed_local_max_age_hours:STATION_DELAYED_H,local_radius_km:STATION_LOCAL_KM,regional_search_radius_km:30,note:"Prefer the nearest current local observation, otherwise the nearest delayed local observation. Distant current readings are regional context only. A shared reporting delay is not proof of normal network cadence."},
     ...(delayEvidence.length?{station_reporting_delay_evidence:{status:"coobserved_delay",cohorts:delayEvidence,note:"Shared observation timestamps, not a measured publication schedule or proof of normal operation."}}:{}),
     station_scan_limit:24,
