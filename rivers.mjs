@@ -403,7 +403,7 @@ export async function riverLevels(client,args,{assets}={}){
   const cachedLayers=Object.fromEntries(ENABLED.flatMap((k,i)=>layers[i].source_cache?[[KIWIS[k].short,layers[i].source_cache]]:[]));
   const cacheFallback=Object.entries(cachedLayers).filter(([,v])=>v.status==="last_known_good_after_refresh_failure").map(([k])=>k);
   const all=layers.flatMap(l=>l.stations||[]);
-  if(!all.length)return{error:"The gauge services of waterinfo.be did not answer; try again in a minute."};
+  if(!all.length)return{error:"The gauge services of waterinfo.be did not answer; try again in a minute.",...(Object.keys(cachedLayers).length?{gauge_list_source_cache:cachedLayers}:{})};
   // A provider whose gauge list did not answer must not read as "no such gauge": its gauges are simply unknown right now.
   const downWhy=failed.length?"the "+failed.join(" and ")+" gauge list did not answer just now ("+layers[ENABLED.findIndex((k,i)=>layers[i].error)].error+")":"";
   const notFound=msg=>cacheFallback.length?{error:msg.replace(/\.$/,"")+" in the available gauge lists; the "+cacheFallback.join(" and ")+" list could not be refreshed, so absence is not established.",gauge_list_source_cache:cachedLayers}:failed.length?{error:msg.replace(/\.$/,"")+" among the gauges that answered, but "+downWhy+", so try again in a minute.",services_not_answering:failed}:{error:msg};
