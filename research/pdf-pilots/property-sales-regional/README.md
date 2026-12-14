@@ -70,3 +70,28 @@ and source evidence. No other discrepancies were substituted from the
 retrospective structured series. Official identity reference:
 https://statbel.fgov.be/nl/open-data/refnis-code-0 and
 https://walstat.iweps.be/walstat-fiche-entite.php?entite_id=63000.
+
+
+## Recovered count-level evidence (2026-12-14)
+
+The original regional-result artifact (run 46664084038, artifact 15499446880)
+retains 2,161 individual OCR readings, including withheld numeric values and
+source pages. Reconciled against the verified structured-property artifact
+15935665178 (run 47526051566, snapshot 2026-12-05.1), with all 43 district
+shard SHA-256 digests verified and the documented 63000/64000 correction applied.
+
+Of 252 comparable withheld district/category/year keys (annual houses,
+apartments and building land): 64 have two distinct PDF readings matching
+both structured editions, 138 have one numeric PDF reading matching both,
+44 have no numeric PDF reading, 6 disagree. These are counts only, from
+column groups selected against the national anchor. The original sum
+identity release gate remains unchanged; do not infer that proceeds or
+area have been verified or that later editions have identical definitions.
+
+`public/historical-data/regional-count-evidence-v1.json` retains all 252
+keys and the original source-page references (including unreadable readings
+and disagreements). `scripts/recover-regional-count-evidence.py` reproduces
+the asset from the two original ZIPs, verifies the source hashes, and the
+normal historical-data regression test rechecks every row against the
+reviewed structured shards. MCP `historical_statistics` exposes the evidence
+under reconciliation, not as newly released PDF rows.
