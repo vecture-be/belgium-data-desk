@@ -75,6 +75,16 @@ for(const addr of ["Korenmarkt 10 9000 Gent","Korenmarkt 10, 9000 Gand"]){
  const client=makeDovClient({fetchImpl:async()=>geocodeResponse(geoHit("10","Gent","Korenmarkt","Korenmarkt 10, 9000 Gent")),hosts:["geo.api.vlaanderen.be"],maxRequests:2});
  assert.ok((await _dov.resolveLocation(client,{address:addr})).loc);
 }
+for(const addr of ["Korenmarkt 10 bus 2, 9000 Gent","Korenmarkt 10 b2, 9000 Gent","Korenmarkt 10/2, 9000 Gent","Korenmarkt 10 boîte 2, 9000 Gent"]){
+ const exact=geoHit("10","Gent","Korenmarkt","Korenmarkt 10, 9000 Gent");
+ const client=makeDovClient({fetchImpl:async url=>{
+   assert.equal(new URL(url).searchParams.get("q"),"Korenmarkt 10, 9000 Gent");
+   return new Response(JSON.stringify({LocationResult:[geoHit("20","Gent","Korenmarkt","Korenmarkt 20, 9000 Gent"),exact]}),{headers:{"content-type":"application/json"}});
+ },hosts:["geo.api.vlaanderen.be"],maxRequests:2});
+ const result=await _dov.resolveLocation(client,{address:addr});
+ assert.equal(result.loc?.requested_box,"2");
+ assert.equal(result.loc?.matched_address,exact.FormattedAddress);
+}
 // Federal fallback must independently validate the street, locality, and identity.
 const bestHit={status:"current",houseNumber:"1",hasPostalInfo:{postCode:"4000",name:{fr:"Liège"}},hasStreetName:{name:{fr:"Place Saint-Lambert"}},hasMunicipality:{name:{fr:"Liège",nl:"Luik"},nisCode:"62063"},addressPosition:{lambert72:{x:235267.5,y:148934.59},wgs84:{lat:50.644814,long:5.574376}}};
 const federal=items=>makeDovClient({hosts:["geo.api.vlaanderen.be","best.pr.fedservices.be"],maxRequests:2,fetchImpl:async url=>new Response(JSON.stringify(new URL(url).hostname==="geo.api.vlaanderen.be"?{LocationResult:[]}:{items}),{headers:{"content-type":"application/json"}})});
