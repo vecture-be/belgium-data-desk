@@ -89,6 +89,9 @@ function stationPosition(geometry){
   const lon=decimal(p[0]),lat=decimal(p[1]);
   return Number.isFinite(lon)&&Number.isFinite(lat)&&Math.abs(lon)<=180&&Math.abs(lat)<=90?[lon,lat]:null;
 }
+// Currentness and spatial relevance are distinct. A 3–6 h old observation is useful local context,
+// never current data. No network-specific normal delay is assumed without publisher evidence.
+const STATION_CURRENT_H=3,STATION_DELAYED_H=6,STATION_LOCAL_KM=10;
 const PHEN=[[/^Nitrogen dioxide$/i,"no2"],[/Particulate Matter < 2\.5/i,"pm25"],[/Particulate Matter < 10/i,"pm10"],[/^Ozone$/i,"o3"],[/^Black Carbon$/i,"bc"]];
 async function nearestStations(client,lat,lon){
   const near=JSON.stringify({center:{type:"Point",coordinates:[lon,lat]},radius:30});
@@ -118,7 +121,7 @@ async function nearestStations(client,lat,lon){
   const readStation=async s=>{
     const t=await getJson(client,SOS+"/timeseries?"+new URLSearchParams({station:String(s.id),expanded:"true"}),{maxBytes:256*1024,ttl:15*60});
     const now=Date.now(),best=new Map(),vals={},conflicts=[],unsupported=new Set();
-    if(t.error||!Array.isArray(t.json))return{station:s.label,distance_km:round(s.d/1000,1),error:t.error||"IRCEL returned no time-series list"};
+    if(t.error||!Array.isArray(t.json))return{station:s.label,distance_km:round(s.d/1000,1),within_local_radius:s.d<=STATION_LOCAL_KM*1000,error:t.error||"IRCEL returned no time-series list"};
     for(const ts of t.json){
       const k=PHEN.find(([re])=>re.test(ts.parameters?.phenomenon?.label||""))?.[1];if(!k)continue;
       const lv=ts.lastValue,stamp=utcTimestamp(lv?.timestamp,now),factor=massUnit(ts.uom);
@@ -131,10 +134,12 @@ async function nearestStations(client,lat,lon){
     }
     for(const [k,v] of best){
       if(v.conflict){conflicts.push(k);continue}
-      const age=(now-v.stamp)/3600e3;
-      vals[k]=clean({value:displayConcentration(v.value,k),unit:"µg/m³",measured:iso(v.stamp),stale:age>3?"last value is "+Math.round(age)+" h old":null});
+      const age=Math.max(0,(now-v.stamp)/3600e3);
+      vals[k]=clean({value:displayConcentration(v.value,k),unit:"µg/m³",measured:iso(v.stamp),age_hours:round(age,1),
+        freshness:age<=STATION_CURRENT_H?"current":age<=STATION_DELAYED_H?"delayed":"stale",
+        stale:age>STATION_CURRENT_H?"last value is "+Math.round(age)+" h old":null});
     }
-    return clean({station:s.label,distance_km:round(s.d/1000,1),latest:Object.keys(vals).length?vals:null,conflicting_latest_pollutants:conflicts,unsupported_unit_pollutants:[...unsupported]});
+    return clean({station:s.label,distance_km:round(s.d/1000,1),within_local_radius:s.d<=STATION_LOCAL_KM*1000,latest:Object.keys(vals).length?vals:null,conflicting_latest_pollutants:conflicts,unsupported_unit_pollutants:[...unsupported]});
   };
   // Check in nearest-first batches; stop only when all pollutants have current readings or the explicit budget is exhausted.
   const budget=Math.min(candidates.length,24);
@@ -230,14 +235,49 @@ export async function airQuality(client,args,{assets}={}){
   }
   if(dayObs.length)facts.push((dayCurrent?"RECENT 24-HOUR MODEL":"LATEST AVAILABLE 24-HOUR MODEL (not necessarily current)")+": "+dayObs.map(o=>labels[o.p]+" "+o.v+" µg/m³"+(o.time?", window timestamp "+o.time:", window timestamp unknown")+(o.raw>DAILY_WHO[o.p]?", above WHO numerical guideline":"")).join("; ")+". Single rolling-window comparisons do not establish WHO annual exceedance frequency or legal compliance.");
 
-  // the nearest station with a current measurement (a nearer one may have been out of service for months)
-  const nearestCurrentByPollutant=Object.fromEntries(hourly.flatMap(p=>{const s=stations?.stations?.find(s=>s.latest?.[p]&&!s.latest[p].stale);return s?[[p,{station:s.station,distance_km:s.distance_km,...s.latest[p]}]]:[];}));
-  const fresh=(stations?.stations||[]).map(s=>({...s,now:Object.entries(s.latest||{}).filter(([,v])=>!v.stale)})).find(s=>s.now.length);
-  if(fresh){
-    const uniform=new Set(fresh.now.map(([,v])=>v.measured)).size===1;
-    facts.push("Nearest reporting station among "+stations.checked_count+" checked: "+fresh.station+" ("+fresh.distance_km+" km): "+fresh.now.map(([k,v])=>labels[k]+" "+v.value+(uniform?"":" at "+v.measured)).join(", ")+" µg/m³"+(uniform?" at "+fresh.now[0][1].measured:"")+"."+
-      (stations.stations[0].station!==fresh.station?" The nearer station "+stations.stations[0].station+" "+(stations.stations[0].error?"could not be checked.":"has no current values."):""));
+  // Keep the existing strict-current field; add a separate local selection.
+  // A far-away current observation never replaces a usable local delayed one.
+  const checkedStations=stations?.stations||[];
+  const localStations=checkedStations.filter(s=>s.within_local_radius);
+  const localCurrent=Object.fromEntries(hourly.flatMap(p=>{
+    const s=localStations.find(s=>s.latest?.[p]?.freshness==="current");
+    return s?[[p,{station:s.station,distance_km:s.distance_km,spatial_scope:"local",...s.latest[p]}]]:[];
+  }));
+  const nearestCurrentByPollutant=Object.fromEntries(hourly.flatMap(p=>{
+    const s=checkedStations.find(s=>s.latest?.[p]?.freshness==="current");
+    return s?[[p,{station:s.station,distance_km:s.distance_km,spatial_scope:s.within_local_radius?"local":"regional_context",...s.latest[p]}]]:[];
+  }));
+  const nearestLocalByPollutant=Object.fromEntries(hourly.flatMap(p=>{
+    if(localCurrent[p])return [[p,localCurrent[p]]];
+    const s=localStations.find(s=>s.latest?.[p]?.freshness==="delayed");
+    return s?[[p,{station:s.station,distance_km:s.distance_km,spatial_scope:"local",...s.latest[p]}]]:[];
+  }));
+  // Co-observed lag supports a shared delay hypothesis, but does not prove a
+  // normal publication cadence, a network outage or a station's expected delay.
+  const delayedHours=new Map();
+  for(const s of localStations)for(const v of Object.values(s.latest||{})){
+    if(v.freshness!=="delayed")continue;
+    if(!delayedHours.has(v.measured))delayedHours.set(v.measured,new Set());
+    delayedHours.get(v.measured).add(s.station);
   }
+  const delayEvidence=[...delayedHours].filter(([,ss])=>ss.size>=2).map(([time,ss])=>({observation_utc:time,local_station_count:ss.size,stations:[...ss]})).sort((a,b)=>b.local_station_count-a.local_station_count||b.observation_utc.localeCompare(a.observation_utc));
+  const stationSummary=(selection,heading)=>{
+    const groups=new Map();
+    for(const [p,v] of Object.entries(selection)){
+      const key=JSON.stringify([v.station,v.distance_km,v.measured,v.freshness]);
+      if(!groups.has(key))groups.set(key,{v,parts:[]});
+      groups.get(key).parts.push(labels[p]+" "+v.value);
+    }
+    if(!groups.size)return;
+    facts.push(heading+": "+[...groups.values()].map(({v,parts})=>v.station+" ("+v.distance_km+" km, "+v.age_hours.toFixed(1)+" h old): "+parts.join(", ")+" µg/m³ at "+v.measured).join("; ")+".");
+  };
+  if(Object.keys(localCurrent).length)stationSummary(localCurrent,"Current local station observations (within "+STATION_LOCAL_KM+" km)");
+  const delayedLocal=Object.fromEntries(Object.entries(nearestLocalByPollutant).filter(([,v])=>v.freshness==="delayed"));
+  if(Object.keys(delayedLocal).length)stationSummary(delayedLocal,"Latest available local station observations (delayed, not current)");
+  if(delayEvidence.length)facts.push("A shared reporting delay is observed: "+delayEvidence[0].local_station_count+" checked stations within "+STATION_LOCAL_KM+" km have delayed observations at "+delayEvidence[0].observation_utc+". Normal network cadence has not been established.");
+  if(!Object.keys(nearestLocalByPollutant).length&&stations?.lookup_status==="ok")facts.push("No checked station within "+STATION_LOCAL_KM+" km has a usable observation from the last "+STATION_DELAYED_H+" hours.");
+  const regionalOnly=Object.fromEntries(Object.entries(nearestCurrentByPollutant).filter(([p,v])=>v.spatial_scope==="regional_context"&&!nearestLocalByPollutant[p]));
+  if(Object.keys(regionalOnly).length)stationSummary(regionalOnly,"Distant current station observations (regional context only, not local measurements)");
   if(stations?.candidate_count>stations?.checked_count){
     facts.push("Station lookup checked the "+stations.checked_count+" closest of "+stations.candidate_count+" candidates within "+stations.search_radius_km+" km; other stations were not checked.");
   }
@@ -253,14 +293,22 @@ export async function airQuality(client,args,{assets}={}){
   if(!annualOut||!yr||annual.some(p=>!annualOut[p])||yr!==String(new Date(clock).getUTCFullYear()-1))missing.push("annual background (latest common reference year not established)");
   if(!forecast||forecast.length!==4||forecast.some(f=>!f.belaqi))missing.push("BelAQI forecast");
   const missingStationPollutants=hourly.filter(p=>!nearestCurrentByPollutant[p]);
-  if(missingStationPollutants.length)missing.push("current station observations for "+missingStationPollutants.map(p=>labels[p]).join(", "));
-  if(!fresh||stations?.error||stations?.lookup_status!=="ok"||stations?.stations?.some(s=>s.error||s.conflicting_latest_pollutants?.length||s.unsupported_unit_pollutants?.length))missing.push("station observations");
+  const missingLocalCurrent=hourly.filter(p=>!localCurrent[p]);
+  const missingLocalRecent=hourly.filter(p=>!nearestLocalByPollutant[p]);
+  if(missingLocalCurrent.length)missing.push("current local station observations for "+missingLocalCurrent.map(p=>labels[p]).join(", "));
+  if(missingLocalRecent.length)missing.push("local observations within the last "+STATION_DELAYED_H+" h for "+missingLocalRecent.map(p=>labels[p]).join(", "));
+  if(!Object.keys(nearestLocalByPollutant).length||stations?.error||stations?.lookup_status!=="ok"||stations?.stations?.some(s=>s.error||s.conflicting_latest_pollutants?.length||s.unsupported_unit_pollutants?.length))missing.push("station observations");
   if(missing.length)facts.push("Incomplete or not current: "+missing.join(", ")+". Missing data are not interpreted as zero or clean air.");
   if(!facts.length)return{error:"IRCEL returned no usable observations."};
   return clean({key_facts:facts,complete:missing.length?false:null,missing_or_not_current:missing.length?missing:null,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
     now:current,bc_model_quality:bcQuality,last_24h:last24,forecast_belaqi:forecast,annual_street_level:streetOut,annual_background:annualOut,nearest_stations:stations?.stations||(stations?.error?{error:stations.error}:null),
     nearest_current_by_pollutant:nearestCurrentByPollutant,
+    nearest_local_by_pollutant:nearestLocalByPollutant,
     station_pollutants_without_current_observation:missingStationPollutants,
+    station_pollutants_without_current_local_observation:missingLocalCurrent,
+    station_pollutants_without_recent_local_observation:missingLocalRecent,
+    station_observation_policy:{current_max_age_hours:STATION_CURRENT_H,delayed_local_max_age_hours:STATION_DELAYED_H,local_radius_km:STATION_LOCAL_KM,regional_search_radius_km:30,note:"Prefer the nearest current local observation, otherwise the nearest delayed local observation. Distant current readings are regional context only. A shared reporting delay is not proof of normal network cadence."},
+    ...(delayEvidence.length?{station_reporting_delay_evidence:{status:"coobserved_delay",cohorts:delayEvidence,note:"Shared observation timestamps, not a measured publication schedule or proof of normal operation."}}:{}),
     station_scan_limit:24,
     ...(Object.keys(sourceCache).length?{source_cache:sourceCache}:{}),
     station_search:stations?clean({candidate_count:stations.candidate_count,checked_count:stations.checked_count,search_radius_km:stations.search_radius_km,
