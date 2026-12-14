@@ -198,3 +198,22 @@ console.log(`Regional property sales: ${reg.length} values, ${Object.keys(ds.are
  assert.equal(antwerpEvidence.reconciliation.recovered_pdf_count_evidence.rows[0].status,"match_both_language_editions");
  assert.equal(antwerpEvidence.rows.length,0);
  console.log("Recovered regional count evidence: 252 original withheld candidates, 202 matches, 6 conflicts and 44 unreadable; PDF release unchanged.");
+
+ // The original audit artifact is now retained independently of Actions retention.
+ const {gunzipSync}=await import("node:zlib");
+ const archived=gunzipSync(fs.readFileSync(new URL("../research/pdf-pilots/property-sales-regional/archive/regional-readings-2026-12-01.json.gz",import.meta.url)));
+ assert.equal(createHash("sha256").update(archived).digest("hex"),evidence.readings_sha256);
+ assert.equal(JSON.parse(archived).length,2161);
+ const offsetAudit=JSON.parse(fs.readFileSync(new URL("../research/pdf-pilots/property-sales-regional/archive/reading-offset-audit-v1.json",import.meta.url)));
+ assert.equal(offsetAudit.raw_sha256,evidence.readings_sha256);
+ assert.equal(offsetAudit.comparable_readings,1493);
+ assert.equal(offsetAudit.component_traces.length,12);
+ const nonVilla=offsetAudit.plus_five.filter(r=>r.scope!=="villas");
+ assert.equal(nonVilla.length,7);
+ for(const r of nonVilla){
+   const t=offsetAudit.component_traces.find(t=>t.area===r.area&&t.year===r.year&&t.scope===r.scope&&t.pdf===r.pdf);
+   assert.equal(t.sum,r.reading);
+   assert.equal(t.sha256,r.sha256);
+   assert.equal(t.parts.reduce((n,p)=>n+p.sales,0),r.reading);
+ }
+ console.log("Archived raw OCR hash and seven non-villa component traces verified.");
