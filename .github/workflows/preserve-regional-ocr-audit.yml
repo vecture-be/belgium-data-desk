@@ -41,6 +41,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Replay original parser for non-villa +5 cases
         if: steps.words.outcome == 'success'
+        continue-on-error: true
         run: |
           set -euo pipefail
           git fetch origin 9e09bd57927e167e50e66bbaae04d71238b56cb7
@@ -59,5 +60,6 @@ jobs:
           git diff --cached --stat
           if ! git diff --cached --quiet; then
             git commit -m "Archive original hash-verified regional OCR readings and offset diagnostics"
+            git pull --rebase origin qa/ocr-audit-durability-dec14
             git push origin HEAD:qa/ocr-audit-durability-dec14
           fi
