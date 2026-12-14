@@ -10,11 +10,11 @@ its parent code in the same period, periods implausibly old for the edition.
 usage: python prodcom_build.py CELLS.jsonl.gz OUT.json
 """
 import collections, gzip, json, re, sys
+from source_adjudications import prodcom_readings
 
 cells = collections.defaultdict(lambda: collections.defaultdict(set))
 eds, src, desc = collections.defaultdict(dict), collections.defaultdict(set), collections.defaultdict(collections.Counter)
-for line in gzip.open(sys.argv[1], "rt", encoding="utf-8"):
-    r = json.loads(line)
+for r in prodcom_readings(json.loads(line) for line in gzip.open(sys.argv[1], "rt", encoding="utf-8")):
     year = int(r["period"][:4])
     if r["ed"] - year > 16 or year > r["ed"] or r["unit"] == "?":
         continue
