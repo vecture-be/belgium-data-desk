@@ -341,8 +341,9 @@ const run=(args,opts)=>{const e=elia(opts);return atTime(NOW,async()=>({out:awai
   const f=dayStartUtc("2026-06-21"),t=dayStartUtc("2026-06-22"),H=36e5;
   const r=(h,p,c)=>({datetime:isoZ(f+h*H),production:p,consumption:c});
   const c=co2Stats([r(0,100,10),r(0,100,10),r(1,200,20),r(1,300,20),r(2,null,30),r(3,0,null),r(0.5,999,999),r(-1,999,999),r(24,999,999),{datetime:"invalid",production:999,consumption:999}],f,t);
-  assert.equal(c.hours,4);assert.equal(c.production_hours,2);assert.equal(c.consumption_hours,3);
-  assert.equal(c.production_based_g_per_kwh,50);assert.equal(c.consumption_based_g_per_kwh,20);
+  assert.equal(c.hours,3);assert.equal(c.production_hours,1);assert.equal(c.consumption_hours,3);
+  assert.deepEqual(c.nonpositive_hours_rejected,{production:1,consumption:0});
+  assert.equal(c.production_based_g_per_kwh,100);assert.equal(c.consumption_based_g_per_kwh,20);
   assert.equal(c.cleanest_hour.start_utc,new Date(f).toISOString().replace(".000Z","Z"));
   assert.equal(c.complete,false);
   assert.deepEqual(co2Stats([],f,t),{none:true});

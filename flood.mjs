@@ -41,7 +41,7 @@ const MAP_TIMEOUT_MS=7000;
 async function identify(client,service,x,y,timeoutMs=MAP_TIMEOUT_MS){
   const q=new URLSearchParams({geometry:x+","+y,geometryType:"esriGeometryPoint",sr:"31370",layers:"all",tolerance:"0",
     mapExtent:[x-50,y-50,x+50,y+50].join(","),imageDisplay:"100,100,96",returnGeometry:"false",f:"json"});
-  const r=await getJson(client,BASE+service+"/MapServer/identify?"+q,{maxBytes:64*1024,ttl:7*DAY,timeoutMs});
+  const r=await getJson(client,BASE+service+"/MapServer/identify?"+q,{maxBytes:64*1024,ttl:30*DAY,timeoutMs});
   if(r.error)return{error:r.error,...(r.transient?{transient:true}:{})};
   return interpretFloodIdentify(r.json);
 }

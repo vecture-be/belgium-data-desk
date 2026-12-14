@@ -38,6 +38,12 @@ function fixtureReplay(tool,fx){
       const select=u.searchParams.get("select")||"",where=u.searchParams.get("where")||"";
       if(select.includes("min(datdep) as first_day")||where.includes(" and datdep = date'"))return new Response("Unrecorded daily query; refresh source fixture",{status:503});
     }
+    // Geocoder candidate count increased from one to five; archived fixtures
+    // provide the original single candidate, not synthetic new matches.
+    if(u.pathname==="/geolocation/v4/Location"&&u.searchParams.get("c")==="5"&&!fx.calls.some(c=>c.url===String(url))){
+      u.searchParams.set("c","1");
+      if(fx.calls.some(c=>c.url===u.href))return replay(u.href,init);
+    }
     return replay(url,init);
   };
 }
@@ -184,7 +190,7 @@ console.log(JSON.stringify({ok:true,tools:LIVE_TOOLS.length,replays:report}));
 
 // A map service that does not answer must not be reported as "not flood-prone": replay flood_risk with the river map failing.
 {
-  const flood=LIVE_TOOLS.find(t=>t.name==="flood_risk"),fx=readFixture("flood_risk"),replay=replayFetch(fx);
+  const flood=LIVE_TOOLS.find(t=>t.name==="flood_risk"),fx=readFixture("flood_risk"),replay=fixtureReplay(flood,fx);
   const fetchImpl=async url=>{if(/fluviaal/.test(url))throw Object.assign(new Error("timeout"),{name:"TimeoutError"});return replay(url)};
   const out=await atTime(fx.recordedAt,()=>flood.run(makeDovClient({fetchImpl,hosts:flood.hosts}),fx.args,{assets}));
   assert.doesNotMatch(out.key_facts[0],/any of the three/,"must not claim all three maps");

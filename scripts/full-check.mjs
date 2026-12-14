@@ -115,7 +115,7 @@ export async function checkFile(w,{previous=null,prevRows=null,maxBytes=100*1024
     if(declared&&(!res.headers.get("content-encoding")||res.headers.get("content-encoding")==="identity")&&declared!==n){r.error="incomplete HTTP body";return finish(r,t0)}
     const profile=profiler.finish({exact:true,keepRowHashes:true});
     if(!profile.rows_exact||profile.error){r.error=profile.error||"no complete delimited header";return finish(r,t0)}
-    r.total=n;r.sha256=sha.digest("hex").slice(0,32);r.profile=profile;
+    r.total=n;r.sha256_full=sha.digest("hex");r.sha256=r.sha256_full.slice(0,32);r.profile=profile;
     if(profiler.rowHashes)r[ROWS]=profiler.rowHashes;   // not serialised: written to the row pack by main()
     finish(r,t0);
     if(previous?.profile&&(!sameProfileVersion(previous.profile,r.profile)||!sameFingerprintVersion(previous.profile,r.profile))){

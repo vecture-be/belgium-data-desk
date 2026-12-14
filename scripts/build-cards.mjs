@@ -57,7 +57,7 @@ export function buildCards(records,current,previous,{now=new Date().toISOString(
     const p=current.get(d.url),prev=previous.get(d.url);
     const prevCard=prev?.profile&&currentProfile(p.profile)&&sameProfileVersion(p.profile,prev.profile)?buildCard(rec,prev.profile,{now:prev.checkedAt||now,file:{}}):null;
     const card=buildCard(rec,p.profile,{previous:prevCard,now:p.checkedAt||now,
-      file:{url:d.url,format:d.format||p.fmt,bytesRead:p.bytes,totalBytes:p.total,lastModified:p.lastModified,etag:p.etag,sha256:p.sha256,headerCheck:p.header_check,change:p.change||null,
+      file:{url:d.url,format:d.format||p.fmt,bytesRead:p.bytes,totalBytes:p.total,lastModified:p.lastModified,etag:p.etag,sha256:p.sha256,sha256_full:p.sha256_full,headerCheck:p.header_check,change:p.change||null,
         ...(p.content_since?{content:{since:p.content_since,changedAt:p.content_changed_at,changedAfter:p.changed_after,observedSince:p.observed_since,lastModifiedUsable:p.header_check?.last_modified_usable,rowOrderUnstable:!!p.row_order_unstable}}:{})}});
     const published=currentProfile(p.profile)?{...card,validation:{status:p.last_error?"validated_historical_read":"validated",profile_version:PROFILE_VERSION,...(p.last_error?{last_attempt:p.last_attempt,last_error:p.last_error,note:"The latest attempt failed; this profile describes the earlier successful read."}:{})}}:historicalCard(card);
     cards.set(rec.id,published);

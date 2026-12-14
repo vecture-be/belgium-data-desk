@@ -60,7 +60,7 @@ const base="http://127.0.0.1:"+server.address().port;
 try{
   const first=await checkFile({url:base+"/data.csv",fmt:"CSV",ds:"x"});
   assert.equal(first.profile.rows,3000);assert.equal(first.profile.rows_exact,true);assert.equal(first.etag,'"v1"');
-  assert.equal(first.bytes,Buffer.byteLength(csv));assert.match(first.sha256,/^[0-9a-f]{32}$/);
+  assert.equal(first.bytes,Buffer.byteLength(csv));assert.match(first.sha256,/^[0-9a-f]{32}$/);assert.match(first.sha256_full,/^[0-9a-f]{64}$/);assert.equal(first.sha256_full.slice(0,32),first.sha256);
   assert.deepEqual(first.header_check.issues,[]);assert.equal(first.header_check.last_modified,"plausible");assert.equal(first.header_check.last_modified_usable,true);
   assert.equal(first.content_since,first.checkedAt);assert.equal(first.content_changed_at,null,"first sight is no change");
   const again=await checkFile({url:base+"/data.csv",fmt:"CSV",ds:"x"},{previous:{...first,checkedAt:"2025-07-20T00:00:00Z",content_since:"2025-07-13T00:00:00Z",observed_since:"2025-07-06T00:00:00Z"}});

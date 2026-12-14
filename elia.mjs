@@ -374,7 +374,9 @@ export function generationMixStats(rows,from,to){
   const nonnegativeObserved=observed.length>0&&total>0&&keys.every(k=>[...slots.get(k).values()].every(v=>v>=0));
   const shares=complete&&total>0&&observed.every(x=>x.sum>=0);
   const observedShares=!complete&&nonnegativeObserved&&!unknown&&!invalid&&!unexpected&&knownEra;
-  return {interval_coverage_complete:complete,expected_quarter_hours:expected,expected_entsoe_components:expectedKeys.length,
+  const completeFuels=coverage.filter(x=>x.complete),completeFuelTotal=completeFuels.reduce((a,x)=>a+x.sum,0);
+  const subset=!complete&&knownEra&&!unknown&&!invalid&&!unexpected&&completeFuelTotal>0&&completeFuels.every(x=>x.sum>=0)?{denominator_gwh:gwh(completeFuelTotal),excluded_fuels:coverage.filter(x=>!x.complete).map(x=>FUEL_EN[x.elia_fuel_type]),by_fuel:completeFuels.map(x=>({fuel:FUEL_EN[x.elia_fuel_type],daily_gwh:x.daily_gwh,share_pct:round(100*x.sum/completeFuelTotal,1)})),note:"Shares of complete-coverage fuels only, not the national generation mix."}:null;
+  return {interval_coverage_complete:complete,...(subset?{complete_fuel_subset:subset}:{}),expected_quarter_hours:expected,expected_entsoe_components:expectedKeys.length,...(!complete?{missing_energy_upper_bound:{status:"unavailable",reason:"No verified component-specific maximum generation capacity for these missing intervals."}}:{}),
     reporting_era:!knownEra?"unverified_before_2020":storageExpected?"2025_onward":"2020_2024",
     reporting_footprint_verified:knownEra,expected_component_slots:expectedSlots,reported_component_slots:reportedSlots,
     valid_component_slots:validSlots,complete_component_quarter_hours:joint,
@@ -404,19 +406,22 @@ async function mixStart(client){
  * duplicate values are not observations; one measure cannot fill the other. */
 export function co2Stats(rows,from,to){
   const expected=Math.round((to-from)/HOUR_MS);
+  const rejected={production:0,consumption:0};
   const collect=field=>{
-    const slots=new Map(),conflicts=new Set();
+    const slots=new Map(),conflicts=new Set(),nonpositive=new Set();
     for(const row of rows){
       const t=Date.parse(row.datetime),v=row[field];
       if(!Number.isFinite(t)||t<from||t>=to||(t-from)%HOUR_MS!==0||!Number.isFinite(v))continue;
+      if(v<=0){nonpositive.add(t);continue;}
       if(slots.has(t)&&slots.get(t)!==v)conflicts.add(t);
       else if(!slots.has(t))slots.set(t,v);
     }
     for(const t of conflicts)slots.delete(t);
+    rejected[field]=nonpositive.size;
     return slots;
   };
   const p=collect("production"),c=collect("consumption"),union=new Set([...p.keys(),...c.keys()]);
-  if(!union.size)return{none:true};
+  if(!union.size)return{none:true,...(rejected.production||rejected.consumption?{nonpositive_hours_rejected:rejected}:{})};
   const avg=m=>m.size?round([...m.values()].reduce((a,b)=>a+b,0)/m.size,0):null;
   const chronological=[...c].sort((a,b)=>a[0]-b[0]);
   const extremes=chronological.length?(()=>{
@@ -424,9 +429,9 @@ export function co2Stats(rows,from,to){
     const view=([t,v])=>({start:localHM(t),start_utc:iso(t),consumption_based_g_per_kwh:round(v,0)});
     return {cleanest_hour:view(lo),dirtiest_hour:view(hi)};
   })():{};
-  return{hours:union.size,hours_in_day:expected,production_hours:p.size,consumption_hours:c.size,
+  return{hours:union.size,hours_in_day:expected,nonpositive_hours_rejected:rejected,production_hours:p.size,consumption_hours:c.size,
     complete:p.size===expected&&c.size===expected,production_based_g_per_kwh:avg(p),consumption_based_g_per_kwh:avg(c),
-    ...extremes,note:"Unweighted averages of distinct valid UTC hours, separately for each measure. Missing or conflicting observations are not zero; extremes are over observed consumption-based values only."};
+    ...extremes,note:"Unweighted averages of distinct valid UTC hours, separately for each measure. Nonpositive source readings are excluded as suspect, not interpreted as clean electricity. Missing or conflicting observations are not zero; extremes are over observed consumption-based values only."};
 }
 async function co2Of(client,from,to){
   const r=await ods(client,"ods192",{select:"datetime,production,consumption",where:windowWhere(from,to),order_by:"datetime"},{ttl:PAST_TTL});
@@ -571,6 +576,7 @@ async function todayAnswer(client,today,now){
   if(!out.imbalance&&!imb.error)facts.push("No valid completed imbalance-price interval was returned for today.");
   if(mix.by_fuel){out.generation_mix_yesterday={date:yesterday,...mix};facts.push(mixFact("yesterday ("+shortDay(yesterday)+")",mix))}
   else if(!mix.error)facts.push("No generation-by-fuel observations were returned for yesterday.");
+  if(co2.nonpositive_hours_rejected&&!co2.hours)out.co2_intensity_yesterday={date:yesterday,...co2};
   if(co2.hours){out.co2_intensity_yesterday={date:yesterday,...co2};facts.push(co2Fact("yesterday",co2))}
   else if(!co2.error)facts.push("No CO2 intensity observations were returned for yesterday.");
   if(failed.length)facts.push("Incomplete: Elia did not answer for "+failed.join(", ")+" just now; ask again in a minute for those.");
@@ -621,7 +627,14 @@ async function pastAnswer(client,day,today){
     (st.negative_quarter_hours?"; "+st.negative_quarter_hours+" of "+st.quarter_hours+" quarter-hours below zero":st.complete?"; no quarter-hour below zero":"; no observed quarter-hour below zero (missing intervals unknown)")+".")}
   else if(has("imbalance")&&!imb.error)facts.push("No imbalance-price observations were returned for "+day+"; full-day price statistics are unavailable.");
   else if(!has("imbalance"))facts.push("Elia's current imbalance-price series starts on 22 May 2024; older prices sit in a separate archive this tool does not read, so none for "+day+".");
-  if(mix.by_fuel){out.generation_mix={...mix};facts.push(mixFact("that day",mix))}
+  if(mix.by_fuel){out.generation_mix={...mix};facts.push(mixFact("that day",mix));
+    const offshore=mix.by_fuel.find(x=>x.fuel==="offshore wind");
+    const dedicated=out.wind?.offshore_gwh;
+    if(Number.isFinite(dedicated)&&Number.isFinite(offshore?.gwh)){
+      const delta=round(offshore.gwh-dedicated,1);
+      out.generation_mix.offshore_reconciliation={dedicated_wind_gwh:dedicated,fuel_mix_observed_gwh:offshore.gwh,difference_gwh:delta,dedicated_full_day:!!Wd?.complete,fuel_mix_full_day:!!offshore.complete,status:Math.abs(delta)>0.1?"source_sums_differ":"source_sums_close",note:"Different estimates, reporting coverage and definitions; partial sums are not full-day totals."};
+    }
+  }
   else if(!mix.error){
     // no mix for that day: say why, with the date Elia's dataset starts today, instead of leaving it out silently
     const first=await mixStart(client);
@@ -629,6 +642,7 @@ async function pastAnswer(client,day,today){
     facts.push("Generation by fuel: none for "+day+". Elia's dataset (ods201) "+(first?"currently starts on "+first+"; Elia keeps only recent data there.":"has no records for that day."));
   }
   out.energy_reconciliation=energyReconciliation(Ld,borderDay,mix);
+  if(co2.nonpositive_hours_rejected&&!co2.hours)out.co2_intensity={...co2};
   if(co2.hours){out.co2_intensity={...co2};facts.push(co2Fact("that day",co2))}else if(!has("co2"))facts.push("Elia's CO2 intensity series starts in October 2024.");else if(!co2.error)facts.push("No CO2 intensity observations were returned for "+day+".");
   if(failed.length)facts.push("Incomplete: Elia did not answer for "+failed.join(", ")+" just now; ask again in a minute for those.");
   facts.push(CAVEAT);
