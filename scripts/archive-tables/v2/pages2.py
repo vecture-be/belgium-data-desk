@@ -202,14 +202,18 @@ def page_blocks(p):
             # a year that goes back, or a year row after month/quarter rows, starts a new table even when the
             # header between the two tables was lost by OCR (boxed headers)
             restart = False
+            backwards = False
             if cur is not None and ln["kind"] == "year" and cur["rows"]:
                 prev = [r for r in cur["rows"] if r["kind"] in ("year", "month", "quarter")]
-                if prev and (prev[-1]["kind"] in ("month", "quarter") or int(ln["label"]) <= int(prev[-1]["label"][:4])):
-                    restart = True
+                if prev:
+                    backwards = int(ln["label"]) <= int(prev[-1]["label"][:4])
+                    if prev[-1]["kind"] in ("month", "quarter") or backwards:
+                        restart = True
             # only text lines separate tables: a garbled data line (it still carries numbers) does not
             textual = [x for x in pending if sum(R.numtok(w[0]) not in (None, "-") for w in x["ws"]) < 2]
             if cur is None or len(textual) > 3 or restart:
-                cur = {"header": pending[-12:], "rows": []}; blocks.append(cur)
+                new_header = any(re.match(r"^(Perioden|P[ée]riodes)\b", " ".join(w[0] for w in x["ws"]), re.I) for x in pending)
+                cur = {"header": pending[-12:], "rows": [], "hard_boundary": backwards or new_header}; blocks.append(cur)
             cur["rows"].append(ln); pending = []
         else:
             pending.append(ln)
@@ -253,7 +257,8 @@ def page_blocks(p):
                     v[j] = val
             rows.append({"kind": r["kind"], "label": r["label"], "ev": r.get("ev"), "v": v, "t": [list(t) for t in r["toks"]], "i": r["i"]})
         out.append({"cols": [" / ".join(n) for n in names], "rows": rows, "colx": cols, "left": bounds[0], "cw": cw,
-                    "hdr": [[[w[0], w[1], w[3]] for w in ln["ws"]] for ln in b["header"]]})
+                    "hdr": [[[w[0], w[1], w[3]] for w in ln["ws"]] for ln in b["header"]],
+                    "hard_boundary": b["hard_boundary"]})
     return heading, out
 
 
