@@ -86,7 +86,7 @@ def build():
         "version": VERSION,
         "status": "source_checked_preview",
         "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium), 'Verkopen van onroerende goederen' / "
-                       "'Ventes de biens immobiliers'. Values extracted automatically by Vecture BV; not an official Statbel "
+                       "'Ventes de biens immobiliers'. Values extracted automatically from historical publications; not an official Statbel "
                        "distribution or endorsement.",
         "licence": "https://creativecommons.org/licenses/by/4.0/",
         "licence_evidence": "https://statbel.fgov.be/en/cc-40",

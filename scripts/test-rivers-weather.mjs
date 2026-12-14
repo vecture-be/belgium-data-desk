@@ -539,11 +539,42 @@ function memorySourceCache(){
   const first=await run(NOW,{});
   assert.ok(first.gauges[0].level_forecast);
   const after=new Date(T+6*60000).toISOString();
-  const fallback=await run(after,{fcTimeout:true,alter:p=>p.request==="getTimeseriesValueLayer"&&p.timeseriesgroup_id==="118730"?new Response("down",{status:503}):null});
+  const fallback=await run(after,{fcTimeout:true,historyDown:true,alter:p=>p.request==="getTimeseriesValueLayer"&&p.timeseriesgroup_id==="118730"?new Response("down",{status:503}):null});
   assert.equal(fallback.gauge_list_source_cache.VMM.status,"last_known_good_after_refresh_failure");
   assert.equal(fallback.forecast_source_cache.VMM.status,"last_known_good_after_refresh_failure");
+  assert.equal(fallback.history_source_cache.VMM.status,"last_known_good_after_refresh_failure");
   assert.deepEqual(fallback.gauges[0].level_forecast.run_utc,first.gauges[0].level_forecast.run_utc);
   assert.equal(fallback.complete,false);assert.match(fallback.key_facts.join(" "),/refresh failed/);
   assert.deepEqual(checkAnswer(fallback),[]);
 }
 console.log("Validated source-cache and river fallback tests passed");
+
+ // Cross-colo regression: distinct edge caches share only the SQLite-backed binding.
+ import {DatabaseSync} from "node:sqlite";
+ import {SourceCacheDesk,layeredSourceCache} from "../lib/durable-source-cache.mjs";
+ {
+   const objects=new Map();
+   const binding={idFromName:n=>n,get:n=>{
+     if(!objects.has(n)){
+       const db=new DatabaseSync(":memory:");
+       const sql={exec(q,...args){if(!args.length&&/^CREATE/.test(q)){db.exec(q);return {toArray:()=>[]}}const stmt=db.prepare(q);const rows=/^SELECT/.test(q)?stmt.all(...args):(stmt.run(...args),[]);return {toArray:()=>rows}}};
+       objects.set(n,new SourceCacheDesk({storage:{sql}}));
+     }
+     return {fetch:(url,opts)=>objects.get(n).fetch(new Request(url,opts))};
+   }};
+   const edgeA=memorySourceCache(),edgeB=memorySourceCache(),a=layeredSourceCache(edgeA,binding),b=layeredSourceCache(edgeB,binding);
+   const request=(cache,key,load)=>cachedSource(cache,{key,load,valid:v=>Number.isInteger(v.code),freshSeconds:300,maxAgeSeconds:3600});
+   for(const map of ["river","rain","sea"]){
+     const result=await request(a,"flood-map-"+map,async()=>({code:0}));
+     assert.deepEqual(result.source_cache.write_status,{edge:true,shared:true});
+   }
+   for(const map of ["river","rain","sea"]){
+     const result=await request(b,"flood-map-"+map,async()=>{throw Error("cold edge must use shared result")});
+     assert.equal(result.code,0);assert.equal(result.source_cache.tier,"shared");
+   }
+   const broken={match:async()=>{throw Error("edge down")},put:async()=>{throw Error("edge down")}};
+   const result=await request(layeredSourceCache(broken,binding),"new-map",async()=>({code:2}));
+   assert.deepEqual(result.source_cache.write_status,{edge:false,shared:true});
+   assert.equal((await request(b,"new-map",async()=>{throw Error("shared write lost")})).code,2);
+ }
+ console.log("Shared source cache: all three map results survive cross-colo edge cold starts.");

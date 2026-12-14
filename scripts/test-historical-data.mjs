@@ -89,7 +89,9 @@ for(const dataset of ["inland_navigation","television_registrations"]){
   assert.match(r.review_note,/OCR-only values are excluded/);
 }
 
-assert.match(asCsv(regionalQuery),/Values extracted automatically by Vecture BV/);
+assert.match(asCsv(regionalQuery),/Values extracted automatically from historical publications/);
+assert.doesNotMatch(asCsv(regionalQuery),/Vecture BV/);
+assert.doesNotMatch(asCsv(nationalQuery),/Vecture BV/);
 assert.throws(()=>mergeData(data,{...regional,sources:{...regional.sources,[Object.keys(data.sources)[0]]:{url:"different"}}}),/Conflicting historical source/);
 assert.throws(()=>mergeData(data,data),/Duplicate historical dataset/);
 

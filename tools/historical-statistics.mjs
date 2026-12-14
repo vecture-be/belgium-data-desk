@@ -35,10 +35,10 @@ export default defineTool({
         const official=await structuredTool.run(null,{dataset_id:national?"national:NodeID671":"national:NodeID674",edition:"compare",scope:args.scope,area,year_from:from,year_to:to,period:"Y"},ctx);
         if(!official.error){
           const pdf=new Map(out.rows.map(r=>[r.year,r]));
-          const comparisons=official.rows.map(r=>{const p=pdf.get(r.year);return {year:r.year,pdf:p?.value??null,xlsx:r.xlsx,zip:r.zip,status:!p?"structured_only":p.value===r.xlsx&&p.value===r.zip?"equal":"edition_difference",...(p&&r.xlsx!==null?{difference_xlsx_minus_pdf:r.xlsx-p.value}:{})};});
+          const comparisons=official.rows.map(r=>{const p=pdf.get(r.year);return {year:r.year,pdf:p?.value??null,xlsx:r.xlsx,zip:r.zip,status:!p?"structured_only":p.value===r.xlsx&&p.value===r.zip?"equal":"vintage_difference",...(p&&r.xlsx!==null?{difference_xlsx_minus_pdf:r.xlsx-p.value}:{})};});
           const byYear=new Map(comparisons.map(r=>[r.year,r]));
           out.rows=out.rows.map(r=>({...r,reconciliation:byYear.get(r.year)||{status:"no_matching_structured_observation"}}));
-          out.reconciliation={structured_dataset_id:official.dataset_id,structured_version:official.provenance.version,structured_provenance:official.provenance,structured_only:comparisons.filter(r=>r.status==="structured_only"),matched:comparisons.filter(r=>r.status==="equal").length,different:comparisons.filter(r=>r.status==="edition_difference").length,note:"Differences may reflect publication vintages or definitions; structured-only values do not verify unreleased OCR. Neither edition is silently substituted."};
+          out.reconciliation={structured_dataset_id:official.dataset_id,structured_version:official.provenance.version,structured_provenance:official.provenance,structured_only:comparisons.filter(r=>r.status==="structured_only"),matched:comparisons.filter(r=>r.status==="equal").length,different:comparisons.filter(r=>r.status==="vintage_difference").length,note:"Differences may reflect publication vintages or definitions; structured-only values do not verify unreleased OCR. Neither edition is silently substituted."};
           if(!national){
             const recovered=await regionalCountEvidence(ctx.assets,{area,scope:args.scope,yearFrom:from,yearTo:to,structuredVersion:official.provenance.version,structuredRows:official.rows,publishedRows:out.rows});
             if(recovered)out.reconciliation.recovered_pdf_count_evidence=recovered;

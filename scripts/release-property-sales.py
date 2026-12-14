@@ -267,7 +267,7 @@ def build():
         ]
     data["datasets"]["property_sales"] = dataset
     data["version"] = VERSION
-    data["attribution"] = "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted and field labels translated by Vecture BV; not an official Statbel distribution or endorsement."
+    data["attribution"] = "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted from historical publications; field labels translated; not an official Statbel distribution or endorsement."
     data["rights_note"] = "Statbel's current archive catalogue and CC BY 4.0 policy are cited as reuse evidence. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text."
     data["review_note"] = "Mixed extraction methods: selected values transcribed or extracted from PDF text and checked against source pages, plus automatic OCR values released under cross-PDF consensus checks. No independent human review. Unresolved observations are withheld."
     metadata = {k: data[k] for k in ("version", "status", "review_note", "rights_note", "attribution", "licence", "licence_evidence")}
