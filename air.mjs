@@ -114,8 +114,8 @@ async function nearestStations(client,lat,lon){
   const invalid=rejected.invalid_identifier+rejected.invalid_coordinates,ambiguous=invalid>0||conflicts.size>0;
   const lookup_status=ambiguous?(candidates.length?"partial_invalid":"malformed_response"):!r.json.length?"empty_response":!candidates.length?"no_in_radius":"ok";
   const evidence={raw_count:r.json.length,rejected_rows:rejected,outside_radius_rows:outside,duplicate_id_rows:duplicates,conflicting_ids:conflicts.size,lookup_status};
-  const st=candidates.slice(0,6);
-  const out=await Promise.all(st.map(async s=>{
+  const out=[];
+  const readStation=async s=>{
     const t=await getJson(client,SOS+"/timeseries?"+new URLSearchParams({station:String(s.id),expanded:"true"}),{maxBytes:256*1024,ttl:15*60});
     const now=Date.now(),best=new Map(),vals={},conflicts=[],unsupported=new Set();
     if(t.error||!Array.isArray(t.json))return{station:s.label,distance_km:round(s.d/1000,1),error:t.error||"IRCEL returned no time-series list"};
@@ -135,7 +135,13 @@ async function nearestStations(client,lat,lon){
       vals[k]=clean({value:displayConcentration(v.value,k),unit:"µg/m³",measured:iso(v.stamp),stale:age>3?"last value is "+Math.round(age)+" h old":null});
     }
     return clean({station:s.label,distance_km:round(s.d/1000,1),latest:Object.keys(vals).length?vals:null,conflicting_latest_pollutants:conflicts,unsupported_unit_pollutants:[...unsupported]});
-  }));
+  };
+  // Check in nearest-first batches; stop only when all pollutants have current readings or the explicit budget is exhausted.
+  const budget=Math.min(candidates.length,24);
+  for(let i=0;i<budget;i+=4){
+    out.push(...await Promise.all(candidates.slice(i,Math.min(i+4,budget)).map(readStation)));
+    if(PHEN.every(([,p])=>out.some(s=>s.latest?.[p]&&!s.latest[p].stale)))break;
+  }
   return{stations:out,candidate_count:candidates.length,checked_count:out.length,search_radius_km:30,...evidence};
 }
 
@@ -207,13 +213,14 @@ export async function airQuality(client,args,{assets}={}){
   const standards={annual_ugm3:ANNUAL,who_24h_ugm3:DAILY_WHO,sources:"WHO global air quality guidelines (2021); EU limit values: Directive 2008/50/EC (current) and Directive (EU) 2024/2881 (from 2030)."};
   const facts=[];
   const labels={no2:"NO2",pm25:"PM2.5",pm10:"PM10",o3:"O3",bc:"BC"};
-  const bcQuality=blackCarbonConsistency(current,stations?.stations);
+  const localBc=blackCarbonConsistency(current,stations?.stations);
+  const bcQuality=validConcentration(current?.bc_ugm3)?{...(localBc||{status:"source_layer_scale_unverified",model_ugm3:current.bc_ugm3,hour_utc:current.timestamps_utc?.bc,comparisons:[]}),scope:"nationwide_rio_bc_hmean",verification_status:"suspect_pending_publisher_confirmation",evidence:"Large same-hour model/station discrepancies at multiple Belgian locations; no correction factor established.",issue:"https://github.com/vecture-be/belgium-data-desk/issues/189"}:null;
   const sourceCache=Object.fromEntries([["hourly_model",now.source_cache],["rolling_24h_model",day.source_cache]].filter(([,v])=>v));
   const cacheFallback=Object.entries(sourceCache).filter(([,v])=>v.status==="last_known_good_after_refresh_failure");
   if(cacheFallback.length)facts.push("IRCEL refresh failed for "+cacheFallback.map(([k])=>k.replaceAll("_"," ")).join(" and ")+"; previously validated observations are shown with their original timestamps.");
   const summaryHourly=valid.filter(o=>o.p!=="bc"||!bcQuality);
   if(summaryHourly.length)facts.push((isCurrent?"RECENT HOURLY MODEL":"LATEST AVAILABLE HOURLY MODEL (not necessarily current)")+ " (4 km cell"+(commonTime?", "+commonTime:"; timestamps differ or are unknown")+"): "+summaryHourly.map(o=>labels[o.p]+" "+o.v+(!commonTime&&o.time?" at "+o.time:"")).join(", ")+" µg/m³.");
-  if(bcQuality)facts.push("Black carbon: a same-hour station/model difference of at least 50-fold was observed. The model value is withheld from this summary; the unverified source value is retained in now and bc_model_quality. Do not infer a conversion factor.");
+  if(bcQuality)facts.push("Black carbon: the RIO hourly source layer has an unresolved nationwide unit/scale concern"+(localBc?"; a local same-hour difference of at least 50-fold was observed":"; no qualifying local discrepancy was established")+". The model value is withheld from this summary; the unverified source value is retained in now and bc_model_quality. Do not infer a conversion factor.");
   if(forecast?.[0]?.belaqi)facts.push("BelAQI forecast: today ("+forecast[0].date+") "+forecast[0].belaqi+" ("+forecast[0].label+")"+forecast.slice(1).filter(f=>f.belaqi).map(f=>", "+f.date+" "+f.belaqi+" ("+f.label+")").join("")+" on IRCEL's 1 (excellent) to 10 (horrible) scale.");
   const an=streetOut||annualOut;
   const annualAvailable=annual.filter(p=>an?.[p]);
@@ -241,7 +248,7 @@ export async function airQuality(client,args,{assets}={}){
   const missing=[];
   if(cacheFallback.length)missing.push("live IRCEL source refresh");
   if(valid.length!==hourly.length||!isCurrent)missing.push("current hourly model");
-  if(bcQuality)missing.push("black carbon model consistency (large same-hour station difference)");
+  if(bcQuality)missing.push("black carbon model scale (nationwide verification pending)");
   if(!dayCurrent)missing.push("24-hour PM means (current common window not established)");
   if(!annualOut||!yr||annual.some(p=>!annualOut[p])||yr!==String(new Date(clock).getUTCFullYear()-1))missing.push("annual background (latest common reference year not established)");
   if(!forecast||forecast.length!==4||forecast.some(f=>!f.belaqi))missing.push("BelAQI forecast");
