@@ -252,7 +252,10 @@ async function resolveLocation(client,args,{area="flanders"}={}){
     const lookup=parts?.box?[parts.street+" "+parts.number,[parts.postcode,parts.municipality].filter(Boolean).join(" ")].join(", "):CITY_ALIASES[geoFold(address)]||address;
     const r=await getJson(client,GEO_ORIGIN+"/geolocation/v4/Location?"+new URLSearchParams({q:lookup,c:"5"}),{maxBytes:64*1024,ttl:7*DAY});
     const candidates=r.json?.LocationResult||[];
-    const hit=candidates.find(h=>h?.Location&&!geocodeMatchError(lookup,h))||candidates[0];
+    const exact=candidates.filter(h=>h?.Location&&!geocodeMatchError(lookup,h));
+    const positions=new Set(exact.map(h=>JSON.stringify([h.Location.X_Lambert72,h.Location.Y_Lambert72])));
+    if(positions.size>1)return{error:"The address resolver returned multiple distinct matching locations; supply coordinates to disambiguate."};
+    const hit=exact[0]||candidates[0];
     const matchError=hit?.Location?geocodeMatchError(lookup,hit):null;
     if(hit?.Location&&!matchError){
       loc={x:round(num(hit.Location.X_Lambert72)),y:round(num(hit.Location.Y_Lambert72)),latitude:round(num(hit.Location.Lat_WGS84),6),longitude:round(num(hit.Location.Lon_WGS84),6),
