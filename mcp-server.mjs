@@ -1579,7 +1579,7 @@ export async function callTool(env,origin,name,args,{previewFile=null,dov=null,m
   if(tool){
     if(!dov?.fetchImpl)return asText({error:"Live data access is not available on this server."});
     if(dov.rateLimit&&!(await dov.rateLimit()))return asText({error:"Too many live-data requests right now; try again in a minute."});
-    const client=makeDovClient({fetchImpl:dov.fetchImpl,hosts:tool.hosts,maxRequests:tool.maxRequests});
+    const client=makeDovClient({fetchImpl:dov.fetchImpl,sourceCache:dov.sourceCache,hosts:tool.hosts,maxRequests:tool.maxRequests});
     return answer(withPrecision(await tool.run(client,args||{},{assets})));
   }
   reader=assets;
