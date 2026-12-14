@@ -87,9 +87,10 @@ export async function floodRisk(client,args,{assets}={}){
     const allTransient=res.every(r=>r.transient);
     return{error:allTransient?"VMM's flood maps did not answer after retry.":"No VMM flood map returned a usable classification.",
       complete:false,map_errors:Object.fromEntries(MAPS.map(([k],i)=>[k,res[i].error])),
+      ...(res.some(r=>r.source_cache)?{map_source_cache:Object.fromEntries(MAPS.flatMap(([k],i)=>res[i].source_cache?[[k,res[i].source_cache]]:[]))}:{}),
       ...(allTransient?{retry_after_seconds:60}:{}),location:loc};
   }
-  const maps=Object.fromEntries(MAPS.map(([k,,desc],i)=>{const r=res[i];if(r.error)return[k,{error:r.error+(r.retried?" (asked twice)":"")}];const c=CLASS[r.code];return[k,{class:c[0],label_nl:c[1],meaning:c[2],flooding:desc,evidence:r.evidence,matched_features:r.features,...(r.source_cache?{source_cache:r.source_cache}:{})}]}));
+  const maps=Object.fromEntries(MAPS.map(([k,,desc],i)=>{const r=res[i];if(r.error)return[k,{error:r.error+(r.retried?" (asked twice)":""),...(r.source_cache?{source_cache:r.source_cache}:{})}];const c=CLASS[r.code];return[k,{class:c[0],label_nl:c[1],meaning:c[2],flooding:desc,evidence:r.evidence,matched_features:r.features,...(r.source_cache?{source_cache:r.source_cache}:{})}]}));
   const worst=Object.values(maps).filter(m=>m.class).sort((a,b)=>b.class.localeCompare(a.class))[0];
   const facts=[];
   const prone=Object.entries(maps).filter(([,m])=>m.class&&m.class!=="A");
@@ -98,7 +99,7 @@ export async function floodRisk(client,args,{assets}={}){
   facts.push((pointScopeLabel(loc)?pointScopeLabel(loc)+": ":"")+(prone.length?"Flood-prone by the official VMM maps: "+prone.map(([,m])=>"class "+m.class+" ("+m.meaning+") "+m.flooding).join("; ")+"."
     :!failed.length?"Not flood-prone on any of the three official VMM maps (class A: no flooding modelled from rivers, rain or the sea)."
     :"Not flood-prone on the VMM map"+(checked.length>1?"s":"")+" that answered (class A, no flooding modelled "+checked.map(([,,d])=>d).join(" or ")+")."));
-  const cached=Object.entries(maps).filter(([,m])=>m.source_cache);
+  const cached=Object.entries(maps).filter(([,m])=>["cached_within_refresh_window","last_known_good_after_refresh_failure"].includes(m.source_cache?.status));
   if(cached.length)facts.push("Previously checked VMM map classifications are reused for "+cached.map(([k])=>k).join(", ")+"; see per-map check timestamps. Use the official report for a current property assessment.");
   const highestVerified=!failed.length||worst?.class==="D";
   if(failed.length){
