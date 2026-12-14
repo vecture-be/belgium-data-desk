@@ -166,8 +166,11 @@ function provenance(datasets,{geocoded=false}={}){
 // as 'street number, postcode municipality'. Used where the Flemish geolocation service has no match (Wallonia).
 const BEST="https://best.pr.fedservices.be/api/opendata/best/v1/belgianAddress/v2/addresses";
 export function splitAddress(s){
-  const m=String(s).match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s*,\s*(?:(\d{4})\s+)?([^,]+?)\s*$/)||String(s).match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s+(\d{4})\s+([^,]+?)\s*$/);
-  return m?{street:m[1],number:m[2],postcode:m[3]||null,municipality:m[4]}:null;
+  // Unit identifiers are not house numbers. Resolve the building, not the apartment.
+  let box=null;
+  const normalized=String(s).replace(/(\d+[A-Za-z]?)(?:\s+(?:bus|bo[iî]te|box|b)\.?\s*|\s*\/\s*)([A-Za-z0-9-]+)(?=\s*(?:,|\d{4}\s))/iu,(_,house,unit)=>{box=unit;return house});
+  const m=normalized.match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s*,\s*(?:(\d{4})\s+)?([^,]+?)\s*$/)||normalized.match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s+(\d{4})\s+([^,]+?)\s*$/);
+  return m?{street:m[1],number:m[2],postcode:m[3]||null,municipality:m[4],...(box?{box}:{})}:null;
 }
 // An upstream top-ranked fuzzy result is NOT evidence that it is the requested place.
 // Validate the house number and postcode for an address, and reject unrelated street/municipality
@@ -245,9 +248,11 @@ async function resolveLocation(client,args,{area="flanders"}={}){
   }else if(x!==null&&y!==null){
     const [la2,lo2]=lambert72ToWgs84(x,y);loc={x:round(x),y:round(y),latitude:round(la2,6),longitude:round(lo2,6),input:"coordinates (Lambert 72)"};
   }else if(address){
-    const lookup=CITY_ALIASES[geoFold(address)]||address;
-    const r=await getJson(client,GEO_ORIGIN+"/geolocation/v4/Location?"+new URLSearchParams({q:lookup,c:"1"}),{maxBytes:64*1024,ttl:7*DAY});
-    const hit=r.json?.LocationResult?.[0];
+    const parts=splitAddress(address);
+    const lookup=parts?.box?[parts.street+" "+parts.number,[parts.postcode,parts.municipality].filter(Boolean).join(" ")].join(", "):CITY_ALIASES[geoFold(address)]||address;
+    const r=await getJson(client,GEO_ORIGIN+"/geolocation/v4/Location?"+new URLSearchParams({q:lookup,c:"5"}),{maxBytes:64*1024,ttl:7*DAY});
+    const candidates=r.json?.LocationResult||[];
+    const hit=candidates.find(h=>h?.Location&&!geocodeMatchError(lookup,h))||candidates[0];
     const matchError=hit?.Location?geocodeMatchError(lookup,hit):null;
     if(hit?.Location&&!matchError){
       loc={x:round(num(hit.Location.X_Lambert72)),y:round(num(hit.Location.Y_Lambert72)),latitude:round(num(hit.Location.Lat_WGS84),6),longitude:round(num(hit.Location.Lon_WGS84),6),
@@ -269,6 +274,7 @@ async function resolveLocation(client,args,{area="flanders"}={}){
     }else return{error:r.error?"The address could not be looked up: "+r.error+". Pass latitude and longitude instead."
       :"Address not found in the Flemish address register. Write it as 'street number, postcode municipality' (e.g. 'Grote Markt 1, 3000 Leuven') or pass latitude and longitude. Only addresses in Flanders can be looked up."};
   }else return{error:"Give an address, or latitude and longitude (WGS84), or x_lambert72 and y_lambert72."};
+  if(address&&splitAddress(address)?.box){loc.requested_box=splitAddress(address).box;loc.note=[loc.note,"Building-level location; apartment/box identifier was not independently verified."].filter(Boolean).join(" ");}
   if(loc.x===null||loc.y===null)return{error:"The location has no usable coordinates."};
   if(loc.x<box.minX||loc.x>box.maxX||loc.y<box.minY||loc.y>box.maxY)return{error:"The location is outside "+where+".",location:{x_lambert72:loc.x,y_lambert72:loc.y}};
   return{loc};
