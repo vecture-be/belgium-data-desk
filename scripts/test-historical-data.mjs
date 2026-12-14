@@ -217,3 +217,24 @@ console.log(`Regional property sales: ${reg.length} values, ${Object.keys(ds.are
    assert.equal(t.parts.reduce((n,p)=>n+p.sales,0),r.reading);
  }
  console.log("Archived raw OCR hash and seven non-villa component traces verified.");
+
+ // Edition adjudication: all rejected readings remained unpublished.
+ const decisions=offsetAudit.interpretation.cases;
+ assert.equal(decisions.length,7);
+ assert.ok(nonVilla.every(r=>r.checked===false));
+ assert.ok(decisions.every(r=>r.original_reading_released===false));
+ const resolved=decisions.filter(r=>r.decision==="resolved_by_passing_language_edition");
+ assert.equal(resolved.length,3);
+ assert.deepEqual(resolved.map(r=>r.selected_count).sort((a,b)=>a-b),[81,145,226]);
+ for(const r of resolved){
+   const t=offsetAudit.component_traces.find(t=>t.area===r.area&&t.year===r.year&&t.scope===r.scope&&t.pdf===r.selected_pdf);
+   assert.ok(t.parts.every(p=>p.hierarchy_pass===true));
+   assert.equal(t.sum,r.selected_count);
+   const rejected=offsetAudit.component_traces.find(t=>t.area===r.area&&t.year===r.year&&t.scope===r.scope&&t.pdf===r.rejected_pdf);
+   assert.deepEqual(t.parts[1].cells,rejected.parts[1].cells);
+ }
+ const unresolved=decisions.filter(r=>r.decision==="unresolved_visual_review");
+ assert.equal(unresolved.length,4);
+ assert.ok(unresolved.every(r=>!Object.hasOwn(r,"selected_count")));
+ assert.equal(offsetAudit.by_scope.villas.checked_mismatches,71);
+ assert.equal(offsetAudit.by_scope.houses.checked_mismatches,2);
