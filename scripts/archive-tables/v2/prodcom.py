@@ -88,6 +88,86 @@ def page_info(p):
     return L, kind, cw, money, cols, ystart
 
 
+
+def code_header(L):
+    """Only a printed code-column heading establishes a code-bearing page."""
+    for y, ws in L[:14]:
+        if ws and re.match(r"^code\\b", R.PUNCT.sub("", ws[0][0]), re.I):
+            return y, (ws[0][1] + ws[0][3]) / 2
+    return None
+
+
+def continuation_columns(L):
+    """Explicit month labels on a continuation page; never borrow left-page periods."""
+    for y, ws in L[:14]:
+        cols = []
+        for w in ws:
+            t = R.PUNCT.sub("", w[0])
+            m = re.fullmatch(r"(\\d{1,2})[/\\-.]((?:19|20)\\d\\d)", t)
+            if m and 1 <= int(m[1]) <= 12:
+                cols.append((w[3], f"{m[2]}:{int(m[1])}"))
+        if len(cols) < 2:
+            continue
+        years = {p[:4] for _, p in cols}
+        if len(years) != 1:
+            continue
+        year = next(iter(years))
+        months = [int(p[5:]) for _, p in cols]
+        if months != list(range(months[0], months[-1] + 1)):
+            continue
+        annual = [w for w in ws if R.PUNCT.sub("", w[0]) == year and w[3] > cols[-1][0]]
+        if len(annual) == 1:
+            cols.append((annual[0][3], year + ":Y"))
+        return cols, y
+    return None, None
+
+
+def numeric_cells(ws, cols, cw):
+    """Assign only unambiguous numeric groups to explicitly labelled columns."""
+    joined = []
+    for w in ws:
+        n = R.numtok(w[0])
+        if n is None:
+            continue
+        if joined and n != "-" and joined[-1][0] != "-" and re.fullmatch(r"\\d{3}", n) and w[1] - joined[-1][2] < 2.0 * cw:
+            joined[-1] = (joined[-1][0] + n, joined[-1][1], w[3])
+        else:
+            joined.append((n, w[1], w[3]))
+    vals = {}
+    for val, x0, x1 in joined:
+        j = min(range(len(cols)), key=lambda j: abs(cols[j][0] - x1))
+        if abs(cols[j][0] - x1) <= 4 * cw:
+            per = cols[j][1]
+            if per in vals:
+                return None
+            vals[per] = val
+    return vals
+
+
+def pair_continuation(left, right, left_cw, right_cw):
+    """Require a complete, monotonic geometric correspondence, not a row-index guess.
+
+    Left anchors are value baselines of explicitly coded rows, not their description
+    baselines (descriptions frequently wrap). A lost or extra data line, a duplicate
+    baseline or a shifted block rejects the pair for adjudication rather than
+    silently moving every remaining value to the wrong product.
+    """
+    if len(left) != len(right) or len(left) < 4:
+        return None
+    ly = [a[0] for a in left]
+    ry = [a[0] for a in right]
+    if any(b <= a for a, b in zip(ly, ly[1:])) or any(b <= a for a, b in zip(ry, ry[1:])):
+        return None
+    scale = (ry[-1] - ry[0]) / (ly[-1] - ly[0])
+    if not 0.85 <= scale <= 1.15:
+        return None
+    tol = min(1.6 * max(left_cw * scale, right_cw),
+              0.35 * min(b - a for a, b in zip(ry, ry[1:])))
+    if any(abs(ry[i] - (ry[0] + scale * (ly[i] - ly[0]))) > tol for i in range(len(ly))):
+        return None
+    return [(it, vals) for (_, it), (_, vals) in zip(left, right)]
+
+
 def readings(doc):
     ed = int(re.search(r"(19|20)\d\d", doc["pdf"]).group())
     infos = {}
@@ -96,11 +176,47 @@ def readings(doc):
             infos[p["page"]] = (p, *page_info(p))
     # layouts read on this PDF's pages, per table kind: the same typesetting repeats on every page of a table
     layouts = {}
+    coded = {}
     for pg, (p, L, kind, cw, money, cols, ystart) in infos.items():
-        if kind and cols and money:
+        if kind and cols and money and code_header(L):
             layouts.setdefault(kind, []).append((cols, money))
     for pg, (p, L, kind, cw, money, cols, ystart) in infos.items():
         if not kind:
+            continue
+        header = code_header(L)
+        if header is None:
+            # Numeric-only facing pages must never be treated as code-bearing.
+            # Pair only with the immediately preceding, explicitly coded page.
+            rc, ry = continuation_columns(L)
+            prev = coded.get(pg - 1)
+            if not rc or not prev or kind != "value" or prev["kind"] != kind or not money or money != prev["money"]:
+                continue
+            lp = [per for _, per in prev["cols"]]
+            rp = [per for _, per in rc]
+            if set(lp) & set(rp) or {v[:4] for v in lp + rp} != {lp[0][:4]} or any(v.endswith(":Y") for v in lp):
+                continue
+            lm = [int(v[5:]) for v in lp]
+            rm = [int(v[5:]) for v in rp if not v.endswith(":Y")]
+            if lm != list(range(1, lm[-1] + 1)) or rm != list(range(lm[-1] + 1, rm[-1] + 1)):
+                continue
+            right = []
+            for y, ws in L:
+                if y <= ry or not ws:
+                    continue
+                if any(R.numtok(w[0]) is None for w in ws):
+                    continue
+                vals = numeric_cells(ws, rc, cw)
+                if vals:
+                    right.append((y, vals))
+            pairs = pair_continuation(prev["anchors"], right, prev["cw"], cw)
+            if pairs is None:
+                continue
+            for it, vals in pairs:
+                for per, v in vals.items():
+                    yield {"table": kind, "code": it["code"], "period": per, "value": v,
+                           "unit": money, "desc": " ".join(it["desc"])[:120],
+                           "pdf": doc["pdf"], "lang": doc["lang"], "ed": ed,
+                           "page": p["page"], "code_page": pg - 1, "label_evidence": "paired_explicit_headers"}
             continue
         if not cols:  # borrow a layout only when this page's own value columns sit exactly at its column positions
             cands = []
@@ -112,19 +228,20 @@ def readings(doc):
             if len(set(cands)) != 1:
                 continue
             cols, money = list(cands[0][0]), cands[0][1]
-            ystart = L[0][0]
+            ystart = header[0]
         if kind == "value" and money is None:
             continue
         left_edge = min(x for x, _ in cols) - 14 * cw
         items, cur = [], None
+        code_x = header[1]
         for y, ws in L:
             if y <= ystart or not ws:
                 continue
             if re.match(r"^[(\[{]\s*\d\s*[)\]}]", ws[0][0]):
                 break  # footnotes: nothing below belongs to a product row
             c = code_of(ws[0][0])
-            if c and ws[0][1] < left_edge:
-                cur = {"code": c, "desc": [], "unit": None, "vals": {}}; items.append(cur)
+            if c and abs((ws[0][1] + ws[0][3]) / 2 - code_x) <= 7 * cw and ws[0][1] < left_edge:
+                cur = {"code": c, "desc": [], "unit": None, "vals": {}, "ys": set()}; items.append(cur)
                 ws = ws[1:]
             if cur is None:
                 continue
@@ -145,11 +262,17 @@ def readings(doc):
                 j = min(range(len(cols)), key=lambda j: abs(cols[j][0] - x1))
                 if abs(cols[j][0] - x1) <= 4 * cw and cols[j][1] not in cur["vals"]:
                     cur["vals"][cols[j][1]] = val
+                    cur["ys"].add(y)
+        anchors = [(next(iter(it["ys"])), it) for it in items if len(it["ys"]) == 1]
+        # If any coded row lacks an unambiguous value baseline, a continuation
+        # cannot safely recover it by ordinal alignment.
+        if len(anchors) == len(items) and items:
+            coded[pg] = {"kind": kind, "money": money, "cols": cols, "anchors": anchors, "cw": cw}
         for it in items:
             for per, v in it["vals"].items():
                 yield {"table": kind, "code": it["code"], "period": per, "value": v,
                        "unit": money if kind == "value" else (it["unit"] or "?"),
-                       "desc": " ".join(it["desc"])[:120], "pdf": doc["pdf"], "lang": doc["lang"], "ed": ed, "page": p["page"]}
+                       "desc": " ".join(it["desc"])[:120], "pdf": doc["pdf"], "lang": doc["lang"], "ed": ed, "page": p["page"], "code_page": p["page"], "label_evidence": "explicit_code_header"}
 
 
 if __name__ == "__main__":
