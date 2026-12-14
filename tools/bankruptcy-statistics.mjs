@@ -74,7 +74,7 @@ const tool=defineTool({
     month_from:{type:"string",pattern:"^\\d{4}-(0[1-9]|1[0-2])$",description:"First month inclusive YYYY-MM, default first observed national month."},
     month_to:{type:"string",pattern:"^\\d{4}-(0[1-9]|1[0-2])$",description:"Last month inclusive YYYY-MM, default last observed national month."}
   },additionalProperties:false},
-  source:{publisher:"Statbel; aggregates validated by Vecture BV",licence:"CC BY (publisher catalogue)",url:"https://statbel.fgov.be/en/open-data/monthly-evolution-bankruptcies-according-nace"},
+  source:{publisher:"Statbel",licence:"CC BY (publisher catalogue)",url:"https://statbel.fgov.be/en/open-data/monthly-evolution-bankruptcies-according-nace"},
   hosts:[],maxRequests:0,
   async run(client,args,{assets}){
     const m=await assets.json(ROOT+"manifest.json");
@@ -116,12 +116,12 @@ const tool=defineTool({
       ...(missing_within_snapshot.length?[missing_within_snapshot.length+" requested month(s) within the snapshot have no matching published fact; no zero inferred."]:[]),
       ...(rows.length?["Job-loss components: full-time, part-time and estimated salaried-employer losses."]:[]),
       "Statbel revises the previous three months with each monthly publication. Reviewed snapshot inspected "+m.inspected_on+"; retrieved "+retrievedOn+". This is not a live publisher-file query."],
-      geography_level:level,area,...(place?{current_municipality:{name_nl:place.nl,name_fr:place.fr,boundaries:placeIndex.meta.boundaries}}:{}),
+      geography_level:level,area,...(place?{current_municipality:{name_nl:place.nl,name_fr:place.fr,boundaries:"Municipality codes and boundaries as supplied in this Statbel bankruptcy snapshot; no independent historical boundary transformation."}}:{}),
       coverage_status:!meta?"valid_current_municipality_without_source_facts":rows.length?"observations_available":"no_matching_observations",
       nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,outside_snapshot_months,missing_within_snapshot,partial_success:rows.length>0&&missing_months.length>0,
       observation_coverage:{requested_months:last-first+1,observed_months:rows.length,missing_within_snapshot:missing_within_snapshot.length,outside_snapshot:outside_snapshot_months.length,complete:missing_months.length===0,snapshot_from:m.first_month,snapshot_to:m.last_month},measure_definitions:DEFINITIONS,methodology:METHOD,
       ...(anchors.length?{publication_vintages:anchors}:{}),
-      provenance:{source:"Statbel monthly bankruptcy statistics, both XLSX and ZIP",publisher:"Statbel",processed_by:"Vecture BV",processing:"Aggregated and cross-checked official distributions",licence:m.licence,version:m.version,
+      provenance:{source:"Statbel monthly bankruptcy statistics, both XLSX and ZIP",publisher:"Statbel",processed_by:"Belgium Data Desk",processing:"Aggregated and cross-checked official distributions",licence:m.licence,version:m.version,
         citation:"Statbel, monthly evolution of bankruptcies according to NACE, https://statbel.fgov.be/en/open-data/monthly-evolution-bankruptcies-according-nace; source snapshot inspected "+m.inspected_on+".",
         retrieved_on:retrievedOn,snapshot_age_days:Number.isFinite(snapshotAgeDays)&&snapshotAgeDays>=0?snapshotAgeDays:null,inspected_on:m.inspected_on,review_run:m.review_run,distributions:m.sources,aggregate_sha256:m.aggregate_sha256,...(meta?{area_sha256:meta.sha256}:{}),revision_policy:m.revision_policy,anchor_url:m.anchor_url},
       note:"Counts are bankruptcies, not all enterprise closures or a rate. Job-loss figures are the published associated losses, including estimated salaried-employer losses. Do not mix geographical levels or add ALL to its constituent sections. Municipality boundaries and codes are as supplied; no historic boundary harmonisation."};
