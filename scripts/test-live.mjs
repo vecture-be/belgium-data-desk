@@ -701,3 +701,15 @@ assert.match(allDown.error,/did not answer after retry/);
 assert.equal(allDown.retry_after_seconds,60);
 
 console.log(JSON.stringify({ok:true,live:"coordinates/addresses/statbel-tables/statistics/prices/labour/air/flood"}));
+
+ // A stale first six must not prevent a current BC/O3 station later in the list.
+ {
+   const inventory=JSON.stringify(Array.from({length:12},(_,i)=>({properties:{id:i+1,label:"adaptive "+(i+1)},geometry:{coordinates:[4.701-i*.003,50.881]}})));
+   const phenomena=["Nitrogen dioxide","Particulate Matter < 2.5","Particulate Matter < 10","Ozone","Black Carbon"];
+   const data=u=>new Response(JSON.stringify(phenomena.map(label=>({parameters:{phenomenon:{label}},uom:"µg/m³",lastValue:{timestamp:Number(u.searchParams.get("station"))===9?now-600e3:now-7*86400e3,value:1}}))));
+   const result=await airQuality(makeDovClient({maxRequests:36,fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),inventory],[u=>u.pathname.endsWith("/timeseries"),data],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
+   assert.equal(result.nearest_current_by_pollutant.bc.station,"adaptive 9");
+   assert.equal(result.nearest_current_by_pollutant.o3.station,"adaptive 9");
+   assert.ok(result.station_search.checked_count>6);
+   assert.equal(result.bc_model_quality.verification_status,"suspect_pending_publisher_confirmation");
+ }
