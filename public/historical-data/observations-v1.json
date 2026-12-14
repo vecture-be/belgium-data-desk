@@ -1,7 +1,7 @@
 {
   "version": "2026-12-05.2",
   "status": "source_checked_preview",
-  "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted and field labels translated by Vecture BV; not an official Statbel distribution or endorsement.",
+  "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted from historical publications; field labels translated; not an official Statbel distribution or endorsement.",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
   "licence_evidence": "https://statbel.fgov.be/en/cc-40",
   "rights_note": "Statbel's current archive catalogue and CC BY 4.0 policy are cited as reuse evidence. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text.",
@@ -13420,7 +13420,7 @@
       "status": "source_checked_preview",
       "review_note": "Selected aggregate figures visually checked against original PDF pages by AI-assisted review. No independent human review. Unresolved fields and OCR-only values are excluded; further revisions are possible.",
       "rights_note": "Statbel's current archive catalogue and CC BY 4.0 policy are cited as reuse evidence. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text.",
-      "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted and field labels translated by Vecture BV; not an official Statbel distribution or endorsement.",
+      "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted from historical publications; field labels translated; not an official Statbel distribution or endorsement.",
       "licence": "https://creativecommons.org/licenses/by/4.0/",
       "licence_evidence": "https://statbel.fgov.be/en/cc-40"
     },
@@ -13429,7 +13429,7 @@
       "status": "source_checked_preview",
       "review_note": "Selected aggregate figures visually checked against original PDF pages by AI-assisted review. No independent human review. Unresolved fields and OCR-only values are excluded; further revisions are possible.",
       "rights_note": "Statbel's current archive catalogue and CC BY 4.0 policy are cited as reuse evidence. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text.",
-      "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted and field labels translated by Vecture BV; not an official Statbel distribution or endorsement.",
+      "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted from historical publications; field labels translated; not an official Statbel distribution or endorsement.",
       "licence": "https://creativecommons.org/licenses/by/4.0/",
       "licence_evidence": "https://statbel.fgov.be/en/cc-40"
     },
@@ -13438,7 +13438,7 @@
       "status": "source_checked_preview",
       "review_note": "Mixed national property series: houses, villas, apartments and building land are transcribed or text-layer extracted and checked; five additional categories use automatic extraction without hand transcription, requiring at least two agreeing PDFs and row arithmetic checks. No independent human review. See each row's method and agreeing_pdfs; single-edition observations are possible in the first four categories.",
       "rights_note": "Statbel's current archive catalogue and CC BY 4.0 policy are cited as reuse evidence. Older printed copyright notices may differ; only selected factual aggregate data are reproduced, not document images or text.",
-      "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted and field labels translated by Vecture BV; not an official Statbel distribution or endorsement.",
+      "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium). Selected factual values extracted from historical publications; field labels translated; not an official Statbel distribution or endorsement.",
       "licence": "https://creativecommons.org/licenses/by/4.0/",
       "licence_evidence": "https://statbel.fgov.be/en/cc-40"
     }
