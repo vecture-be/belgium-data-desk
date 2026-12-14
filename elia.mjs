@@ -374,7 +374,9 @@ export function generationMixStats(rows,from,to){
   const nonnegativeObserved=observed.length>0&&total>0&&keys.every(k=>[...slots.get(k).values()].every(v=>v>=0));
   const shares=complete&&total>0&&observed.every(x=>x.sum>=0);
   const observedShares=!complete&&nonnegativeObserved&&!unknown&&!invalid&&!unexpected&&knownEra;
-  return {interval_coverage_complete:complete,expected_quarter_hours:expected,expected_entsoe_components:expectedKeys.length,
+  const completeFuels=coverage.filter(x=>x.complete),completeFuelTotal=completeFuels.reduce((a,x)=>a+x.sum,0);
+  const subset=!complete&&knownEra&&!unknown&&!invalid&&!unexpected&&completeFuelTotal>0&&completeFuels.every(x=>x.sum>=0)?{denominator_gwh:gwh(completeFuelTotal),excluded_fuels:coverage.filter(x=>!x.complete).map(x=>FUEL_EN[x.elia_fuel_type]),by_fuel:completeFuels.map(x=>({fuel:FUEL_EN[x.elia_fuel_type],daily_gwh:x.daily_gwh,share_pct:round(100*x.sum/completeFuelTotal,1)})),note:"Shares of complete-coverage fuels only, not the national generation mix."}:null;
+  return {interval_coverage_complete:complete,...(subset?{complete_fuel_subset:subset}:{}),expected_quarter_hours:expected,expected_entsoe_components:expectedKeys.length,
     reporting_era:!knownEra?"unverified_before_2020":storageExpected?"2025_onward":"2020_2024",
     reporting_footprint_verified:knownEra,expected_component_slots:expectedSlots,reported_component_slots:reportedSlots,
     valid_component_slots:validSlots,complete_component_quarter_hours:joint,
@@ -404,19 +406,22 @@ async function mixStart(client){
  * duplicate values are not observations; one measure cannot fill the other. */
 export function co2Stats(rows,from,to){
   const expected=Math.round((to-from)/HOUR_MS);
+  const rejected={production:0,consumption:0};
   const collect=field=>{
-    const slots=new Map(),conflicts=new Set();
+    const slots=new Map(),conflicts=new Set(),nonpositive=new Set();
     for(const row of rows){
       const t=Date.parse(row.datetime),v=row[field];
       if(!Number.isFinite(t)||t<from||t>=to||(t-from)%HOUR_MS!==0||!Number.isFinite(v))continue;
+      if(v<=0){nonpositive.add(t);continue;}
       if(slots.has(t)&&slots.get(t)!==v)conflicts.add(t);
       else if(!slots.has(t))slots.set(t,v);
     }
     for(const t of conflicts)slots.delete(t);
+    rejected[field]=nonpositive.size;
     return slots;
   };
   const p=collect("production"),c=collect("consumption"),union=new Set([...p.keys(),...c.keys()]);
-  if(!union.size)return{none:true};
+  if(!union.size)return{none:true,...(rejected.production||rejected.consumption?{nonpositive_hours_rejected:rejected}:{})};
   const avg=m=>m.size?round([...m.values()].reduce((a,b)=>a+b,0)/m.size,0):null;
   const chronological=[...c].sort((a,b)=>a[0]-b[0]);
   const extremes=chronological.length?(()=>{
@@ -424,9 +429,9 @@ export function co2Stats(rows,from,to){
     const view=([t,v])=>({start:localHM(t),start_utc:iso(t),consumption_based_g_per_kwh:round(v,0)});
     return {cleanest_hour:view(lo),dirtiest_hour:view(hi)};
   })():{};
-  return{hours:union.size,hours_in_day:expected,production_hours:p.size,consumption_hours:c.size,
+  return{hours:union.size,hours_in_day:expected,nonpositive_hours_rejected:rejected,production_hours:p.size,consumption_hours:c.size,
     complete:p.size===expected&&c.size===expected,production_based_g_per_kwh:avg(p),consumption_based_g_per_kwh:avg(c),
-    ...extremes,note:"Unweighted averages of distinct valid UTC hours, separately for each measure. Missing or conflicting observations are not zero; extremes are over observed consumption-based values only."};
+    ...extremes,note:"Unweighted averages of distinct valid UTC hours, separately for each measure. Nonpositive source readings are excluded as suspect, not interpreted as clean electricity. Missing or conflicting observations are not zero; extremes are over observed consumption-based values only."};
 }
 async function co2Of(client,from,to){
   const r=await ods(client,"ods192",{select:"datetime,production,consumption",where:windowWhere(from,to),order_by:"datetime"},{ttl:PAST_TTL});
