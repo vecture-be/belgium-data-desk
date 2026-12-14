@@ -10,11 +10,11 @@ its parent code in the same period, periods implausibly old for the edition.
 usage: python prodcom_build.py CELLS.jsonl.gz OUT.json
 """
 import collections, gzip, json, re, sys
+from source_adjudications import prodcom_readings
 
 cells = collections.defaultdict(lambda: collections.defaultdict(set))
 eds, src, desc = collections.defaultdict(dict), collections.defaultdict(set), collections.defaultdict(collections.Counter)
-for line in gzip.open(sys.argv[1], "rt", encoding="utf-8"):
-    r = json.loads(line)
+for r in prodcom_readings(json.loads(line) for line in gzip.open(sys.argv[1], "rt", encoding="utf-8")):
     year = int(r["period"][:4])
     if r["ed"] - year > 16 or year > r["ed"] or r["unit"] == "?":
         continue
@@ -25,9 +25,11 @@ for line in gzip.open(sys.argv[1], "rt", encoding="utf-8"):
         mo = int(r["period"][5:])
         if not im or (year, mo) > (int(im.group(1)), int(im.group(2))) or int(im.group(1)) - year > 2:
             continue
+    if r.get("label_evidence") not in {"explicit_code_header", "paired_explicit_headers"}:
+        continue  # older OCR dumps have no independently established row-label evidence
     k = (r["table"], r["code"], r["unit"], r["period"])
     v = "0" if r["value"] == "-" else r["value"]
-    cells[k][v].add(r["pdf"]); eds[k][r["pdf"]] = r["ed"]; src[k].add((r["pdf"], r["page"], v))
+    cells[k][v].add(r["pdf"]); eds[k][r["pdf"]] = r["ed"]; src[k].add((r["pdf"], r["page"], v, r.get("code_page", r["page"])))
     if r["desc"]: desc[(r["table"], r["code"], r["lang"])][r["desc"]] += 1
 
 # PRODCOM figures are provisional and revised in later issues: the value published is the one printed in the most
@@ -36,25 +38,29 @@ for line in gzip.open(sys.argv[1], "rt", encoding="utf-8"):
 ISSUE = re.compile(r"_(\d{4})_(\d{2})")
 best, support, provisional, contested, basis = {}, {}, {}, set(), {}
 for k, by in cells.items():
-    per_issue = collections.defaultdict(dict)  # issue -> {lang: value}
+    per_issue = collections.defaultdict(lambda: collections.defaultdict(set))  # issue -> {lang: set(values)}
     for v, pdfs in by.items():
         for p in pdfs:
             m = ISSUE.search(p); iss = m.group(0) if m else p
-            per_issue[iss]["F" if "F_" in p.split("/")[-1][:9] else "N"] = v
-    issues = sorted(per_issue)
-    latest = per_issue[issues[-1]]
+            per_issue[iss]["F" if "F_" in p.split("/")[-1][:9] else "N"].add(v)
+    # A single scan with contradictory readings is not a vote. Do not select
+    # a value from a conflicting language/issue based on input iteration order.
+    issue_votes = {iss: {lang: next(iter(vs)) for lang, vs in langs.items() if len(vs) == 1}
+                   for iss, langs in per_issue.items()}
+    issues = sorted(issue_votes)
+    latest = issue_votes[issues[-1]]
     chosen = None
     if len(set(latest.values())) == 1 and len(latest) == 2:
         chosen, why = next(iter(latest.values())), "nl_fr_same_issue"
     else:
-        agree = collections.Counter(v for d in per_issue.values() for v in set(d.values()))
+        agree = collections.Counter(v for d in issue_votes.values() for v in set(d.values()))
         top = [v for v, n in agree.items() if n >= 2]
         if len(top) == 1 and top[0] in latest.values():
             chosen, why = top[0], "two_issues_agree"
     if chosen is None:
         contested.add(k); best[k] = max(by, key=lambda v: len(by[v])); support[k] = (len(by[best[k]]), 0, 1); continue
     best[k] = chosen; basis[k] = why
-    older = [v for iss in issues[:-1] for v in per_issue[iss].values() if v != chosen]
+    older = [v for iss in issues[:-1] for v in issue_votes[iss].values() if v != chosen]
     if older: provisional[k] = collections.Counter(older).most_common(1)[0][0]
     support[k] = (len(by[chosen]), sum(len(p) for v, p in by.items() if v != chosen), len(issues))
 
@@ -81,8 +87,8 @@ def child_too_big(k):
     if tb != "value": return False
     for i in range(len(code) - 1, 1, -1):
         pk = (tb, code[:i], unit, per)
-        if pk in best:
-            return num(best[k]) > num(best[pk])
+        if pk in best and pk not in contested and num(best[k]) > num(best[pk]):
+            return True
     return False
 
 
@@ -99,6 +105,7 @@ for k, v in best.items():
     dl = {lang: desc[(tb, code, lang)].most_common(1)[0][0] for lang in ("nl", "fr") if desc[(tb, code, lang)]}
     out.append({"table": tb, "code": code, "unit": unit, "period": label[k], "value": num(v), "method": m,
                 "checks": sorted(verified[k]), "pdfs_agree": n, "pdfs_disagree": other, "desc": dl,
-                "provisional_value": None if provisional.get(k) is None else num(provisional[k]), "sources": sorted({(p_, g_) for p_, g_, vv_ in src[k] if vv_ == best[k]}, key=lambda t: re.sub(r"[^0-9_]", "", t[0])[-7:], reverse=True)[:4]})
+                "provisional_value": None if provisional.get(k) is None else num(provisional[k]),
+                "label_sources": sorted({(p_, g_, cp_) for p_, g_, vv_, cp_ in src[k] if vv_ == best[k]}), "sources": sorted({(p_, g_) for p_, g_, vv_, cp_ in src[k] if vv_ == best[k]}, key=lambda t: re.sub(r"[^0-9_]", "", t[0])[-7:], reverse=True)[:4]})
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False)
 print(len(best), "cells;", dict(stat))

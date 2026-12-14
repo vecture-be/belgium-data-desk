@@ -12,6 +12,7 @@ usage: python slaughter_build.py CELLS.jsonl.gz OUT.json
 import importlib.util as _iu, pathlib as _pl
 _rs = _iu.spec_from_file_location("repair", _pl.Path(__file__).with_name("repair.py")); repair = _iu.module_from_spec(_rs); _rs.loader.exec_module(repair)
 import collections, gzip, json, re, sys
+from source_adjudications import slaughter_readings
 
 PROV_OLD = ["10000", "20000", "30000", "40000", "50000", "60000", "70000", "80000", "90000"]
 PROV_NEW = ["10000", "20001", "20002", "30000", "40000", "50000", "60000", "70000", "80000", "90000", "04000"]
@@ -28,7 +29,7 @@ def in_edition_window(ed, per):
     return ed - int(per[:4]) <= 16 and not (("Q" in per or "-" in per) and ed - int(per[:4]) > 3)
 
 
-_reads = [json.loads(line) for line in gzip.open(sys.argv[1], "rt", encoding="utf-8")]
+_reads = slaughter_readings(json.loads(line) for line in gzip.open(sys.argv[1], "rt", encoding="utf-8"))
 blk_stat = collections.Counter()
 repair.verify_blocks(_reads, lambda r, PER: (r["table"], r["species"], r["measure"], PER, r["area"]), blk_stat)
 _printed_ok = repair.verified_as_printed([r for r in _reads if in_edition_window(r['ed'], r['period'])], lambda r, PER: (r["table"], r["species"], r["measure"], PER, r["area"]), 3)
