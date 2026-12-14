@@ -26,9 +26,9 @@
       "comparable": 488,
       "exact": 485,
       "offset_distribution": {
-        "-9": 1,
+        "0": 485,
         "-1": 2,
-        "0": 485
+        "-9": 1
       },
       "plus_five": 0
     },
@@ -526,7 +526,106 @@
       "year": 1998
     }
   ],
-  "note": "Reading-level comparison, not a count of unique candidates. Villa definitions may differ; no offset correction or release promotion.",
+  "interpretation": {
+    "cases": [
+      {
+        "area": "33000",
+        "decision": "unresolved_visual_review",
+        "original_reading_released": false,
+        "private_count": 47,
+        "rejected_pdf": "S440.A1N_Verkoop_immo_1998.pdf",
+        "rejected_public_count": 5,
+        "review_hint": "Possible 0/5 or blank/5 confusion; not a determined correction.",
+        "scope": "apartments",
+        "year": 1998
+      },
+      {
+        "area": "64000",
+        "decision": "resolved_by_passing_language_edition",
+        "original_reading_released": false,
+        "private_count": 81,
+        "public_group_differing_cells": 3,
+        "rejected_pdf": "S440.A1N_Verkoop_immo_1998.pdf",
+        "rejected_public_count": 5,
+        "scope": "apartments",
+        "selected_count": 81,
+        "selected_pdf": "S440.A1F_Vente_immo_1998.pdf",
+        "selected_public_count": 0,
+        "structured_confirmation": true,
+        "year": 1998
+      },
+      {
+        "area": "45000",
+        "decision": "unresolved_visual_review",
+        "original_reading_released": false,
+        "private_count": 73,
+        "rejected_pdf": "S440.A1F_Vente_immo_1999.pdf",
+        "rejected_public_count": 8,
+        "review_hint": "Possible 3/8 confusion; not a determined correction.",
+        "scope": "apartments",
+        "year": 1999
+      },
+      {
+        "area": "64000",
+        "decision": "unresolved_visual_review",
+        "original_reading_released": false,
+        "private_count": 127,
+        "rejected_pdf": "S440.A1F_Vente_immo_1999.pdf",
+        "rejected_public_count": 5,
+        "review_hint": "Possible 0/5 or blank/5 confusion; not a determined correction.",
+        "scope": "apartments",
+        "year": 1999
+      },
+      {
+        "area": "38000",
+        "decision": "resolved_by_passing_language_edition",
+        "original_reading_released": false,
+        "private_count": 226,
+        "public_group_differing_cells": 3,
+        "rejected_pdf": "S440.A1N_Verkoop_immo_1996.pdf",
+        "rejected_public_count": 5,
+        "scope": "building_land",
+        "selected_count": 226,
+        "selected_pdf": "S440.A1F_Vente_immo_1996.pdf",
+        "selected_public_count": 0,
+        "structured_confirmation": true,
+        "year": 1996
+      },
+      {
+        "area": "82000",
+        "decision": "resolved_by_passing_language_edition",
+        "original_reading_released": false,
+        "private_count": 142,
+        "public_group_differing_cells": 1,
+        "rejected_pdf": "S440.A1N_Verkoop_immo_1997.pdf",
+        "rejected_public_count": 8,
+        "scope": "building_land",
+        "selected_count": 145,
+        "selected_pdf": "S440.A1F_Vente_immo_1997.pdf",
+        "selected_public_count": 3,
+        "structured_confirmation": true,
+        "year": 1997
+      },
+      {
+        "area": "93000",
+        "decision": "unresolved_visual_review",
+        "original_reading_released": false,
+        "private_count": 244,
+        "rejected_pdf": "S440.A1F_Vente_immo_1998.pdf",
+        "rejected_public_count": 5,
+        "review_hint": "Possible 0/5 or blank/5 confusion; not a determined correction.",
+        "scope": "building_land",
+        "year": 1998
+      }
+    ],
+    "decision_method": "Choose the complete passing language-edition reading, independently of the structured comparator, when the other reading was rejected and the private component is identical. Structured confirmation follows selection. Never fill an unresolved public cell using the structured total. Decisions are audit annotations, not changes to published observations.",
+    "house_comparison": "Two hierarchy-passing mismatched readings remain publication-vintage discrepancies; their underlying causes are not proven.",
+    "non_villa_plus_five_readings": 7,
+    "non_villa_plus_five_released_readings": 0,
+    "villa_comparison": "Different historical category definitions are a plausible explanation; the all-positive distribution and 71 hierarchy-passing mismatches do not establish OCR error.",
+    "villa_plus_five_offsets": 19
+  },
+  "note": "Reading-level comparison, not a count of unique candidates. The 26 raw +5 offsets include 19 villa offsets, not evidence of 26 OCR errors. Seven rejected non-villa readings are the targeted extraction diagnostic. No offset correction or release promotion.",
   "plus_five": [
     {
       "area": "33000",
