@@ -11,6 +11,7 @@
 // Hourly values are never compared with annual standards: annual means are compared with annual standards, 24-hour means with the WHO
 // 24-hour guideline values.
 import { _dov } from "./dov.mjs";
+import {cachedSource} from "./lib/source-cache.mjs";
 import { placeContext } from "./place.mjs";
 const {getJson,resolveLocation,clean,round,HOUR,DAY}=_dov;
 
@@ -23,6 +24,17 @@ const BELAQI=["","excellent","very good","good","fairly good","moderate","poor",
 const ATMO_YEAR=2025;   // latest ATMO-Street year published for Flanders (layer rioifdm:*_anmean_<year>_atmostreet_vl)
 
 async function gfi(client,layers,x,y,ttl){
+  // Forecast layers are relative to today: never replay yesterday's d0 as today's.
+  const timed=layers.every(l=>/_(?:hmean|24hmean)$/.test(l));
+  if(!timed||!client.sourceCache)return gfiRead(client,layers,x,y,ttl);
+  return cachedSource(client.sourceCache,{
+    key:JSON.stringify(["ircel-wms",layers,Math.round(x),Math.round(y)]),
+    freshSeconds:300,maxAgeSeconds:6*HOUR,
+    load:()=>gfiRead(client,layers,x,y,0),
+    valid:v=>Array.isArray(v.values)&&v.values.length===layers.length&&v.values.every(o=>validConcentration(o?.value)&&utcTimestamp(o?.timestamp,Date.now())!==null)
+  });
+}
+async function gfiRead(client,layers,x,y,ttl){
   const q=new URLSearchParams({service:"WMS",version:"1.3.0",request:"GetFeatureInfo",layers:layers.join(","),query_layers:layers.join(","),styles:"",crs:"EPSG:31370",
     bbox:[x-5,y-5,x+5,y+5].map(v=>Math.round(v)).join(","),width:"1",height:"1",i:"0",j:"0",info_format:"application/json",feature_count:String(layers.length)});
   const r=await getJson(client,WMS+"?"+q,{maxBytes:128*1024,ttl});
@@ -196,6 +208,9 @@ export async function airQuality(client,args,{assets}={}){
   const facts=[];
   const labels={no2:"NO2",pm25:"PM2.5",pm10:"PM10",o3:"O3",bc:"BC"};
   const bcQuality=blackCarbonConsistency(current,stations?.stations);
+  const sourceCache=Object.fromEntries([["hourly_model",now.source_cache],["rolling_24h_model",day.source_cache]].filter(([,v])=>v));
+  const cacheFallback=Object.entries(sourceCache).filter(([,v])=>v.status==="last_known_good_after_refresh_failure");
+  if(cacheFallback.length)facts.push("IRCEL refresh failed for "+cacheFallback.map(([k])=>k.replaceAll("_"," ")).join(" and ")+"; previously validated observations are shown with their original timestamps.");
   const summaryHourly=valid.filter(o=>o.p!=="bc"||!bcQuality);
   if(summaryHourly.length)facts.push((isCurrent?"RECENT HOURLY MODEL":"LATEST AVAILABLE HOURLY MODEL (not necessarily current)")+ " (4 km cell"+(commonTime?", "+commonTime:"; timestamps differ or are unknown")+"): "+summaryHourly.map(o=>labels[o.p]+" "+o.v+(!commonTime&&o.time?" at "+o.time:"")).join(", ")+" µg/m³.");
   if(bcQuality)facts.push("Black carbon: a same-hour station/model difference of at least 50-fold was observed. The model value is withheld from this summary; the unverified source value is retained in now and bc_model_quality. Do not infer a conversion factor.");
@@ -224,6 +239,7 @@ export async function airQuality(client,args,{assets}={}){
     facts.push(explanations[stations.lookup_status]);
   }
   const missing=[];
+  if(cacheFallback.length)missing.push("live IRCEL source refresh");
   if(valid.length!==hourly.length||!isCurrent)missing.push("current hourly model");
   if(bcQuality)missing.push("black carbon model consistency (large same-hour station difference)");
   if(!dayCurrent)missing.push("24-hour PM means (current common window not established)");
@@ -235,6 +251,7 @@ export async function airQuality(client,args,{assets}={}){
   return clean({key_facts:facts,complete:missing.length?false:null,missing_or_not_current:missing.length?missing:null,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
     now:current,bc_model_quality:bcQuality,last_24h:last24,forecast_belaqi:forecast,annual_street_level:streetOut,annual_background:annualOut,nearest_stations:stations?.stations||(stations?.error?{error:stations.error}:null),
     nearest_current_by_pollutant:nearestCurrentByPollutant,
+    ...(Object.keys(sourceCache).length?{source_cache:sourceCache}:{}),
     station_search:stations?clean({candidate_count:stations.candidate_count,checked_count:stations.checked_count,search_radius_km:stations.search_radius_km,
       all_candidates_checked:stations.lookup_status==="ok"&&stations.candidate_count>0&&stations.checked_count===stations.candidate_count,
       lookup_status:stations.lookup_status,raw_count:stations.raw_count,rejected_rows:stations.rejected_rows,outside_radius_rows:stations.outside_radius_rows,
