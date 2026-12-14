@@ -88,6 +88,29 @@ def trace_components(report,words,parser):
         matches=[t for t in traces if (t["area"],t["year"],t["scope"],t["pdf"])==(v["area"],v["year"],v["scope"],v["pdf"])]
         assert len(matches)==1 and matches[0]["sum"]==v["reading"] and matches[0]["sha256"]==v["sha256"],v
 
+def interpret(report):
+    """Select a complete passing language edition without inspecting the structured value.
+    The structured comparison is diagnostic only and is recorded after selection.
+    """
+    cases=[]
+    for v in report["plus_five"]:
+        if v["scope"]=="villas":continue
+        traces=[t for t in report["component_traces"] if (t["area"],t["year"],t["scope"])==(v["area"],v["year"],v["scope"])]
+        rejected=next(t for t in traces if t["pdf"]==v["pdf"])
+        assert v["checked"] is False
+        assert rejected["parts"][0]["hierarchy_pass"] is not True
+        assert rejected["parts"][1]["hierarchy_pass"] is True
+        passing=[t for t in traces if t["lang"]!=rejected["lang"] and len(t["parts"])==2 and all(p["hierarchy_pass"] is True and isinstance(p["cells"],list) for p in t["parts"]) and t["parts"][1]["cells"]==rejected["parts"][1]["cells"]]
+        p=passing[0] if len(passing)==1 else None
+        row={"area":v["area"],"year":v["year"],"scope":v["scope"],"rejected_pdf":v["pdf"],"rejected_public_count":rejected["parts"][0]["sales"],"private_count":rejected["parts"][1]["sales"],"original_reading_released":False,"decision":"resolved_by_passing_language_edition" if p else "unresolved_visual_review"}
+        if p:
+            row.update(selected_pdf=p["pdf"],selected_public_count=p["parts"][0]["sales"],selected_count=p["sum"],public_group_differing_cells=sum(a!=b for a,b in zip(p["parts"][0]["cells"],rejected["parts"][0]["cells"])),structured_confirmation=p["sum"]==v["structured"])
+        else:
+            row["review_hint"]="Possible 3/8 confusion; not a determined correction." if rejected["parts"][0]["sales"]==8 else "Possible 0/5 or blank/5 confusion; not a determined correction."
+        cases.append(row)
+    report["interpretation"]={"non_villa_plus_five_readings":len(cases),"non_villa_plus_five_released_readings":0,"villa_plus_five_offsets":report["by_scope"]["villas"]["plus_five"],"villa_comparison":"Different historical category definitions are a plausible explanation; the all-positive distribution and 71 hierarchy-passing mismatches do not establish OCR error.","house_comparison":"Two hierarchy-passing mismatched readings remain publication-vintage discrepancies; their underlying causes are not proven.","decision_method":"Choose the complete passing language-edition reading, independently of the structured comparator, when the other reading was rejected and the private component is identical. Structured confirmation follows selection. Never fill an unresolved public cell using the structured total. Decisions are audit annotations, not changes to published observations.","cases":cases}
+    report["note"]="Reading-level comparison, not a count of unique candidates. The 26 raw +5 offsets include 19 villa offsets, not evidence of 26 OCR errors. Seven rejected non-villa readings are the targeted extraction diagnostic. No offset correction or release promotion."
+
 def main():
     a=argparse.ArgumentParser()
     a.add_argument("raw",type=Path);a.add_argument("--out",type=Path,required=True)
@@ -101,6 +124,7 @@ def main():
     if opt.words:
         assert opt.parser
         trace_components(result,opt.words,opt.parser)
+        interpret(result)
     opt.out.write_text(json.dumps(result,ensure_ascii=False,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     print(json.dumps({"by_scope":result["by_scope"],"component_traces":len(result.get("component_traces",[]))}))
 if __name__=="__main__":main()
