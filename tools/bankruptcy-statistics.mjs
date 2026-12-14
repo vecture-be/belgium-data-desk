@@ -108,17 +108,21 @@ const tool=defineTool({
     }
     const anchors=level==="country"&&sector==="ALL"?m.anchors.filter(a=>index(a.month)>=first&&index(a.month)<=last):[];
     const retrievedOn=new Date().toISOString().slice(0,10),snapshotAgeDays=Math.round((Date.parse(retrievedOn)-Date.parse(m.inspected_on))/86400000);
+    // Only the pinned reviewed edition has the ALL-sector district additivity proof.
+    // Keep source omissions visible and never infer zero for months outside the snapshot.
+    const additivityVerified=level==="municipality"&&!!place&&sector==="ALL"&&m.aggregate_sha256==="f4471e41fe917f802c314f6d3fd16a64b77980cf2a31ea6e4aef9771d89100f7";
+    const implied=additivityVerified?missing_within_snapshot:[];
     const latest=rows.at(-1);
     return{key_facts:[...(latest?[latest.month+": "+latest.bankruptcies+" bankruptcies and "+latest.workers_total+" associated job losses (latest observed month in this selection; includes estimated salaried-employer losses)."]:[]),
       rows.length+" monthly observation(s) in the reviewed snapshot for "+level+" "+area+", NACE "+sector+".",
       ...(!meta?["This is a valid current municipality identifier, but no fact for it is represented in the reviewed snapshot."]:[]),
       ...(outside_snapshot_months.length?[outside_snapshot_months.length+" requested month(s) fall outside the reviewed snapshot ("+m.first_month+" to "+m.last_month+"); no observation or zero inferred."]:[]),
-      ...(missing_within_snapshot.length?[missing_within_snapshot.length+" requested month(s) within the snapshot have no matching published fact; no zero inferred."]:[]),
+      ...(missing_within_snapshot.length?[missing_within_snapshot.length+" requested month(s) within the snapshot have no matching published fact; "+(additivityVerified?"zero bankruptcies implied by verified district additivity for this edition (not published zero rows).":"no zero inferred.")]:[]),
       ...(rows.length?["Job-loss components: full-time, part-time and estimated salaried-employer losses."]:[]),
       "Statbel revises the previous three months with each monthly publication. Reviewed snapshot inspected "+m.inspected_on+"; retrieved "+retrievedOn+". This is not a live publisher-file query."],
       geography_level:level,area,...(place?{current_municipality:{name_nl:place.nl,name_fr:place.fr,boundaries:"Municipality codes and boundaries as supplied in this Statbel bankruptcy snapshot; no independent historical boundary transformation."}}:{}),
       coverage_status:!meta?"valid_current_municipality_without_source_facts":rows.length?"observations_available":"no_matching_observations",
-      nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,outside_snapshot_months,missing_within_snapshot,partial_success:rows.length>0&&missing_months.length>0,
+      nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,outside_snapshot_months,missing_within_snapshot,...(additivityVerified?{implied_zero_months:implied,implied_zero_evidence:{method:"district additivity verified for ALL sectors combined in this pinned edition",measure:"bankruptcies",aggregate_sha256:m.aggregate_sha256}}:{}),partial_success:rows.length>0&&missing_months.length>0,
       observation_coverage:{requested_months:last-first+1,observed_months:rows.length,missing_within_snapshot:missing_within_snapshot.length,outside_snapshot:outside_snapshot_months.length,complete:missing_months.length===0,snapshot_from:m.first_month,snapshot_to:m.last_month},measure_definitions:DEFINITIONS,methodology:METHOD,
       ...(anchors.length?{publication_vintages:anchors}:{}),
       provenance:{source:"Statbel monthly bankruptcy statistics, both XLSX and ZIP",publisher:"Statbel",processed_by:"Belgium Data Desk",processing:"Aggregated and cross-checked official distributions",licence:m.licence,version:m.version,
