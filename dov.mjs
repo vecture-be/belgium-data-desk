@@ -62,10 +62,11 @@ export function wgs84ToLambert72(lat,lon){
 /** One client per tool call: fixed hosts, a request budget, a timeout, a byte cap, manual redirects and edge caching.
  *  The MCP server passes each tool's own declared `hosts` and `maxRequests` (tools/*.mjs, checked by lib/tool-contract.mjs), so a tool
  *  can reach only the services it names; HOSTS is the default for direct callers such as tests. The budget never exceeds MAX_UPSTREAM. */
-export function makeDovClient({fetchImpl=fetch,hosts=HOSTS,maxRequests=MAX_UPSTREAM}={}){
+export function makeDovClient({fetchImpl=fetch,hosts=HOSTS,maxRequests=MAX_UPSTREAM,sourceCache=fetchImpl===fetch?globalThis.caches?.default:null}={}){
   let used=0;
   const allowed=new Set(hosts),budget=Math.min(maxRequests,MAX_UPSTREAM);
   return{
+    sourceCache,
     get used(){return used},
     async get(url,{maxBytes=1<<20,ttl=HOUR,binary=false,timeoutMs=TIMEOUT_MS,accept="*/*"}={}){
       const wait=Math.min(TIMEOUT_MS,Math.max(1000,timeoutMs));
