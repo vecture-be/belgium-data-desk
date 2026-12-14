@@ -300,13 +300,11 @@ export async function airQuality(client,args,{assets}={}){
   if(!Object.keys(nearestLocalByPollutant).length||stations?.error||stations?.lookup_status!=="ok"||stations?.stations?.some(s=>s.error||s.conflicting_latest_pollutants?.length||s.unsupported_unit_pollutants?.length))missing.push("station observations");
   if(missing.length)facts.push("Incomplete or not current: "+missing.join(", ")+". Missing data are not interpreted as zero or clean air.");
   if(!facts.length)return{error:"IRCEL returned no usable observations."};
-  return clean({key_facts:facts,complete:missing.length?false:null,missing_or_not_current:missing.length?missing:null,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
+  const answer=clean({key_facts:facts,complete:missing.length?false:null,missing_or_not_current:missing.length?missing:null,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
     now:current,bc_model_quality:bcQuality,last_24h:last24,forecast_belaqi:forecast,annual_street_level:streetOut,annual_background:annualOut,nearest_stations:stations?.stations||(stations?.error?{error:stations.error}:null),
     nearest_current_by_pollutant:nearestCurrentByPollutant,
     nearest_local_by_pollutant:nearestLocalByPollutant,
     station_pollutants_without_current_observation:missingStationPollutants,
-    station_pollutants_without_current_local_observation:missingLocalCurrent,
-    station_pollutants_without_recent_local_observation:missingLocalRecent,
     station_observation_policy:{current_max_age_hours:STATION_CURRENT_H,delayed_local_max_age_hours:STATION_DELAYED_H,local_radius_km:STATION_LOCAL_KM,regional_search_radius_km:30,note:"Prefer the nearest current local observation, otherwise the nearest delayed local observation. Distant current readings are regional context only. A shared reporting delay is not proof of normal network cadence."},
     ...(delayEvidence.length?{station_reporting_delay_evidence:{status:"coobserved_delay",cohorts:delayEvidence,note:"Shared observation timestamps, not a measured publication schedule or proof of normal operation."}}:{}),
     station_scan_limit:24,
@@ -319,4 +317,6 @@ export async function airQuality(client,args,{assets}={}){
     note:"Modelled values (RIO, ATMO-Street) are interpolations of the measuring network; station values are measurements at that station. A 4 km grid value and a station value at another location may differ substantially; this is not evidence of a unit conversion factor. Hourly values are not comparable with annual standards. Numerical benchmark comparisons of model cells are not a legal compliance assessment. WHO 24-hour guidelines refer to a 99th percentile (3–4 exceedance days per year). Times are UTC.",
     provenance:{source:"IRCEL-CELINE (Belgian Interregional Environment Agency)",licence:"CC BY 4.0",datasets:["RIO interpolated hourly, 24-hour and annual means","BelAQI forecast","ATMO-Street annual means (Flanders)","SOS measurements"],
       citation:"IRCEL-CELINE, air quality data (RIO, ATMO-Street, BelAQI forecast, measurements), CC BY 4.0, retrieved "+new Date().toISOString().slice(0,10)+".",services:"https://geo.irceline.be/"}});
+  // Empty coverage gaps are meaningful: preserve explicit arrays for new local evidence fields.
+  return {...answer,station_pollutants_without_current_local_observation:missingLocalCurrent,station_pollutants_without_recent_local_observation:missingLocalRecent};
 }
