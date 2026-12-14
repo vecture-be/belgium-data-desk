@@ -190,7 +190,7 @@ export function geocodeMatchError(address,hit){
   if(p){
     const formatted=splitAddress(hit.FormattedAddress||"");
     if(houseFold(hit.Housenumber??formatted?.number)!==houseFold(p.number))
-      return "The address resolver matched house number "+(hit.Housenumber??"(none)")+" instead of "+p.number+". No location-based answer was produced; verify the address or pass coordinates.";
+      return "The address resolver could not confirm house number "+p.number+". No location-based answer was produced; verify the address or pass coordinates.";
     if(p.postcode&&String(formatted?.postcode||hit.Postcode||hit.Zipcode||"")!==p.postcode)
       return "The address resolver did not confirm postcode "+p.postcode+". No location-based answer was produced; verify the address or pass coordinates.";
     if(!matchesName(p.street,[hit.Thoroughfarename,formatted?.street]))return "The address resolver did not confirm street '"+p.street+"'. Verify the address or pass coordinates.";
