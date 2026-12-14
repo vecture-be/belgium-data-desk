@@ -472,7 +472,10 @@ assert.deepEqual(aq.annual_street_level.no2,{ugm3:21.3,times_who_2021:2.13,above
 assert.equal(aq.place.nis_code,"24062");
 // stations sorted by real distance; a stale nearest station is named but the key fact uses the nearest one measuring now
 assert.equal(aq.nearest_stations[0].station,"NEAR - stale station");assert.match(aq.nearest_stations[0].latest.no2.stale,/h old/);
-assert.ok(aq.key_facts.some(f=>/^Nearest reporting station among 2 checked: FAR - station .* The nearer station NEAR - stale station has no current values\.$/.test(f)));
+assert.ok(aq.key_facts.some(f=>/^Distant current station observations \(regional context only, not local measurements\): FAR - station/.test(f)));
+assert.equal(aq.nearest_current_by_pollutant.no2.spatial_scope,"regional_context");
+assert.equal(aq.nearest_local_by_pollutant.no2,undefined);
+assert.ok(aq.station_pollutants_without_current_local_observation.includes("no2"));
 assert.deepEqual(aq.station_search,{candidate_count:2,checked_count:2,search_radius_km:30,all_candidates_checked:true,lookup_status:"ok",raw_count:2,rejected_rows:{invalid_identifier:0,invalid_coordinates:0},outside_radius_rows:0,duplicate_id_rows:0,conflicting_ids:0});
 // A fourth candidate is not checked: the bounded search must not claim global coverage.
 const fourStations=JSON.stringify([1,2,3,4].map((id,i)=>({properties:{id,label:"station "+id},geometry:{coordinates:[4.701+i*0.01,50.881]}})));
@@ -704,12 +707,58 @@ console.log(JSON.stringify({ok:true,live:"coordinates/addresses/statbel-tables/s
 
  // A stale first six must not prevent a current BC/O3 station later in the list.
  {
-   const inventory=JSON.stringify(Array.from({length:12},(_,i)=>({properties:{id:i+1,label:"adaptive "+(i+1)},geometry:{coordinates:[4.701-i*.003,50.881]}})));
+   const inventory=JSON.stringify(Array.from({length:24},(_,i)=>({properties:{id:i+1,label:"adaptive "+(i+1)},geometry:{coordinates:[4.701-i*.003,50.881]}})));
    const phenomena=["Nitrogen dioxide","Particulate Matter < 2.5","Particulate Matter < 10","Ozone","Black Carbon"];
-   const data=u=>new Response(JSON.stringify(phenomena.map(label=>({parameters:{phenomenon:{label}},uom:"µg/m³",lastValue:{timestamp:Number(u.searchParams.get("station"))===9?now-600e3:now-7*86400e3,value:1}}))));
+   const data=u=>new Response(JSON.stringify(phenomena.map(label=>({parameters:{phenomenon:{label}},uom:"µg/m³",lastValue:{timestamp:Number(u.searchParams.get("station"))===21?now-600e3:now-7*86400e3,value:1}}))));
    const result=await airQuality(makeDovClient({maxRequests:36,fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),inventory],[u=>u.pathname.endsWith("/timeseries"),data],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
-   assert.equal(result.nearest_current_by_pollutant.bc.station,"adaptive 9");
-   assert.equal(result.nearest_current_by_pollutant.o3.station,"adaptive 9");
-   assert.ok(result.station_search.checked_count>6);
+   assert.equal(result.nearest_current_by_pollutant.bc.station,"adaptive 21");
+   assert.equal(result.nearest_current_by_pollutant.o3.station,"adaptive 21");
+   assert.equal(result.station_search.checked_count,24);
    assert.equal(result.bc_model_quality.verification_status,"suspect_pending_publisher_confirmation");
+ }
+
+ // Regression from Liège, Namur and Charleroi: shared 3.7 h delayed local
+ // readings beat geographically remote current ozone, without redefining current.
+ {
+   const inventory=JSON.stringify([
+     {properties:{id:1,label:"near delayed"},geometry:{coordinates:[4.711,50.879379]}},
+     {properties:{id:2,label:"second delayed"},geometry:{coordinates:[4.749,50.879379]}},
+     {properties:{id:3,label:"distant current"},geometry:{coordinates:[5.075,50.879379]}},
+     {properties:{id:4,label:"near stale"},geometry:{coordinates:[4.701,50.879379]}}
+   ]);
+   const all=["Nitrogen dioxide","Particulate Matter < 2.5","Particulate Matter < 10","Ozone","Black Carbon"];
+   const data=u=>{
+     const id=Number(u.searchParams.get("station"));
+     const phenomena=id===1?all.filter(p=>p!=="Ozone"):id===3?["Ozone"]:all;
+     const age=id===4?12:id===3?1:3.7;
+     return new Response(JSON.stringify(phenomena.map(label=>({parameters:{phenomenon:{label}},uom:"µg/m³",lastValue:{timestamp:now-age*3600e3,value:1}}))));
+   };
+   const run=(fetchData)=>airQuality(makeDovClient({maxRequests:36,fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),inventory],[u=>u.pathname.endsWith("/timeseries"),fetchData],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
+   const result=await run(data);
+   for(const p of ["no2","pm25","pm10","bc"]){
+     const x=result.nearest_local_by_pollutant[p];
+     assert.equal(x.station,"near delayed");assert.equal(x.freshness,"delayed");assert.equal(x.age_hours,3.7);
+     assert.match(x.stale,/h old/);assert.equal(x.spatial_scope,"local");
+     assert.equal(result.nearest_current_by_pollutant[p],undefined);
+   }
+   assert.equal(result.nearest_local_by_pollutant.o3.station,"second delayed");
+   assert.equal(result.nearest_current_by_pollutant.o3.station,"distant current");
+   assert.equal(result.nearest_current_by_pollutant.o3.spatial_scope,"regional_context");
+   assert.ok(result.key_facts.some(f=>/Latest available local station observations \(delayed, not current\): near delayed.*3\.7 h old.*NO2 1.*PM2\.5 1.*PM10 1/.test(f)));
+   assert.ok(!result.key_facts.some(f=>f.includes("distant current")));
+   assert.equal(result.station_reporting_delay_evidence.cohorts[0].local_station_count,2);
+   assert.equal(result.station_pollutants_without_current_local_observation.length,5);
+   assert.deepEqual(result.station_pollutants_without_recent_local_observation,[]);
+   assert.equal(result.complete,false);
+   // A local current NO2 observation takes priority over an otherwise closer
+   // delayed station for the same pollutant; a 12 h old value is never promoted.
+   const mixedLocal=await run(async u=>{
+     const response=await data(u),rows=await response.json();
+     if(u.searchParams.get("station")==="2")for(const row of rows)if(row.parameters.phenomenon.label==="Nitrogen dioxide")row.lastValue.timestamp=now-3600e3;
+     return new Response(JSON.stringify(rows));
+   });
+   assert.equal(mixedLocal.nearest_local_by_pollutant.no2.station,"second delayed");
+   assert.equal(mixedLocal.nearest_local_by_pollutant.no2.freshness,"current");
+   assert.equal(mixedLocal.nearest_local_by_pollutant.pm25.station,"near delayed");
+   assert.ok(mixedLocal.key_facts.some(f=>f.startsWith("Current local station observations")));
  }
