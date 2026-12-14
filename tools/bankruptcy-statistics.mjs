@@ -79,7 +79,7 @@ const tool=defineTool({
   async run(client,args,{assets}){
     const m=await assets.json(ROOT+"manifest.json");
     if(m?.dataset_id!==BANKRUPTCY_ID||m.codec!=="gzip-json-v1")return{error:"Reviewed bankruptcy snapshot unavailable."};
-    const level=args.geography_level??"country",area=args.area??(level==="country"?"01000":null),sector=args.nace_section??"ALL";
+    const level=args.geography_level??"country",requestedArea=args.area??(level==="country"?"01000":null),sector=args.nace_section??"ALL";let area=requestedArea;
     if(!LEVELS.includes(level)||typeof area!=="string"||!/^\d{5}$/.test(area))return{error:"Choose a five-digit REFNIS code at the specified geography level."};
     if(!SECTORS.includes(sector))return{error:"Choose ALL or one valid NACE section."};
     const first=index(args.month_from??m.first_month),last=index(args.month_to??m.last_month),min=index(m.first_month),max=index(m.last_month);
@@ -87,8 +87,10 @@ const tool=defineTool({
     if(first===null||last===null||first>last)return{error:"Choose a valid inclusive month range in YYYY-MM order. Reviewed coverage: "+m.first_month+" to "+m.last_month+"."};
     if(last<min||first>max)return{error:"The requested months do not intersect the reviewed snapshot ("+m.first_month+" to "+m.last_month+"). No observations outside that range are available."};
     if(last-first+1>MAX_REQUEST_MONTHS)return{error:"Choose at most "+MAX_REQUEST_MONTHS+" months per request; the reviewed snapshot covers "+m.first_month+" to "+m.last_month+"."};
-    const meta=Object.hasOwn(m.areas,level+":"+area)?m.areas[level+":"+area]:null;
     const placeIndex=level==="municipality"?await assets.json("/statbel/places-v1.json"):null;
+    const successor=placeIndex?.meta?.mergers_2025?.[area]?.to;
+    if(!Object.hasOwn(m.areas,level+":"+area)&&successor&&Object.hasOwn(m.areas,level+":"+successor))area=successor;
+    const meta=Object.hasOwn(m.areas,level+":"+area)?m.areas[level+":"+area]:null;
     const place=placeIndex?.places&&Object.hasOwn(placeIndex.places,area)?placeIndex.places[area]:null;
     if(!meta&&!place)return{error:"No matching geography identifier at this level in the reviewed snapshot. For municipality identifiers, use belgian_statistics; no historical boundary mapping is inferred."};
     const filename=level+"-"+area.slice(0,2)+".json";
@@ -120,7 +122,7 @@ const tool=defineTool({
       ...(missing_within_snapshot.length?[missing_within_snapshot.length+" requested month(s) within the snapshot have no matching published fact; "+(additivityVerified?"zero bankruptcies implied by verified district additivity for this edition (not published zero rows).":"no zero inferred.")]:[]),
       ...(rows.length?["Job-loss components: full-time, part-time and estimated salaried-employer losses."]:[]),
       "Statbel revises the previous three months with each monthly publication. Reviewed snapshot inspected "+m.inspected_on+"; retrieved "+retrievedOn+". This is not a live publisher-file query."],
-      geography_level:level,area,...(place?{current_municipality:{name_nl:place.nl,name_fr:place.fr,boundaries:"Municipality codes and boundaries as supplied in this Statbel bankruptcy snapshot; no independent historical boundary transformation."}}:{}),
+      geography_level:level,area,...(requestedArea!==area?{requested_area:requestedArea,area_resolution:{status:"current_successor",note:"Counts describe the successor municipality, not the former municipality alone."}}:{}),...(place?{current_municipality:{name_nl:place.nl,name_fr:place.fr,boundaries:"Municipality codes and boundaries as supplied in this Statbel bankruptcy snapshot; no independent historical boundary transformation."}}:{}),
       coverage_status:!meta?"valid_current_municipality_without_source_facts":rows.length?"observations_available":"no_matching_observations",
       nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,outside_snapshot_months,missing_within_snapshot,...(additivityVerified?{implied_zero_months:implied,implied_zero_evidence:{method:"district additivity verified for ALL sectors combined in this pinned edition",measure:"bankruptcies",aggregate_sha256:m.aggregate_sha256}}:{}),partial_success:rows.length>0&&missing_months.length>0,
       observation_coverage:{requested_months:last-first+1,observed_months:rows.length,missing_within_snapshot:missing_within_snapshot.length,outside_snapshot:outside_snapshot_months.length,complete:missing_months.length===0,snapshot_from:m.first_month,snapshot_to:m.last_month},measure_definitions:DEFINITIONS,methodology:METHOD,
