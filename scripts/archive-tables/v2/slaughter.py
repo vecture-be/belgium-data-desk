@@ -107,6 +107,31 @@ PAGE_ORDER = {6: [[("steers", "bulls")], [("cows", "heifers")], [("calves", "cat
                   [("foals", "horses", "all")]]}
 
 
+def resolve_template(found, n, previous, page_templates, hard_boundary):
+    """Inheritance is valid for continuation sections, never across a fresh table.
+
+    The printed species header outranks both inferred page order and previous
+    block. An incompatible partial header is not a license to reuse previous.
+    """
+    t = template_for(found, n)
+    if t is not None:
+        if page_templates and t not in page_templates:
+            return None, "conflict"
+        return t, "header"
+    names = {s for s, _ in found}
+    if not hard_boundary and previous and len(previous) == n and names.issubset(previous):
+        return previous, "continuation"
+    if page_templates:
+        cands = [x for x in page_templates if len(x) == n and names.issubset(x)]
+        if len(cands) == 1 and (found or len(page_templates) == 1):
+            return cands[0], "page_layout"
+        if hard_boundary and not found and previous in page_templates:
+            i = page_templates.index(previous) + 1
+            if i < len(page_templates) and len(page_templates[i]) == n:
+                return page_templates[i], "page_layout_transition"
+    return None, "unresolved"
+
+
 def readings(doc):
     ed = int(re.search(r"(19|20)\d\d", doc["pdf"]).group())
     parsed = []
@@ -142,17 +167,7 @@ def readings(doc):
                 prev_t = None
                 continue
             found = species.phrases_x(b["hdr"], b["cw"])
-            t = template_for(found, n // 3)
-            if t is None and prev_t is not None and len(prev_t) == n // 3:
-                t = prev_t
-            if t is None and page_t:
-                cands = [x for x in page_t if len(x) == n // 3 and all(s in x for s, _ in found)]
-                if found and len(cands) == 1:
-                    t = cands[0]
-                elif not found and len(page_t) == 1 and len(page_t[0]) == n // 3:
-                    t = page_t[0]
-            if t is not None and page_t and t not in page_t:
-                t = None  # header name contradicts the layout: do not guess
+            t, species_ev = resolve_template(found, n // 3, prev_t, page_t, b.get("hard_boundary", False))
             if t is None or not block_plausible(t, b["rows"]):
                 prev_t = None
                 continue
@@ -195,7 +210,7 @@ def readings(doc):
                     yield {"table": table, "species": t[j // 3], "measure": MEASURES[j % 3], "period": period,
                            "area": area, "value": v, "pdf": doc["pdf"], "lang": doc["lang"], "ed": ed,
                            "page": pg, "rid": f'{doc["pdf"]}|{pg}|{bi}|{r.get("i")}', "ev": r.get("ev") or "explicit",
-                           "dims": [table, t[j // 3], MEASURES[j % 3], area], "table_ev": "title"}
+                           "dims": [table, t[j // 3], MEASURES[j % 3], area], "table_ev": "title", "species_ev": species_ev}
 
 
 if __name__ == "__main__":
