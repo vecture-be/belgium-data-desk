@@ -256,7 +256,9 @@ async function resolveLocation(client,args,{area="flanders"}={}){
     const positions=new Set(exact.map(h=>JSON.stringify([h.Location.X_Lambert72,h.Location.Y_Lambert72])));
     if(positions.size>1)return{error:"The address resolver returned multiple distinct matching locations; supply coordinates to disambiguate."};
     const hit=exact[0]||candidates[0];
-    const matchError=hit?.Location?geocodeMatchError(lookup,hit):null;
+    const mismatch=hit?.Location?geocodeMatchError(lookup,hit):null;
+    const suggestions=[...new Set(candidates.filter(h=>h?.Location&&h.FormattedAddress&&(!parts||(()=>{const p=splitAddress(h.FormattedAddress);return p&&matchesName(parts.street,[p.street])&&matchesName(parts.municipality,[p.municipality],cityKey)&&(!parts.postcode||p.postcode===parts.postcode)})())).map(h=>h.FormattedAddress))].slice(0,5);
+    const matchError=mismatch?(mismatch+(suggestions.length?" No exact match among the returned candidates. Registered candidates to check: "+suggestions.join("; ")+".":"")):null;
     if(hit?.Location&&!matchError){
       loc={x:round(num(hit.Location.X_Lambert72)),y:round(num(hit.Location.Y_Lambert72)),latitude:round(num(hit.Location.Lat_WGS84),6),longitude:round(num(hit.Location.Lon_WGS84),6),
         input:"address",matched_address:hit.FormattedAddress||null,match_type:hit.LocationType||null,municipality:hit.Municipality||null,geocoded:true};
