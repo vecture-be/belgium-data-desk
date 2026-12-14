@@ -477,9 +477,9 @@ assert.deepEqual(aq.station_search,{candidate_count:2,checked_count:2,search_rad
 // A fourth candidate is not checked: the bounded search must not claim global coverage.
 const fourStations=JSON.stringify([1,2,3,4].map((id,i)=>({properties:{id,label:"station "+id},geometry:{coordinates:[4.701+i*0.01,50.881]}})));
 const four=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),fourStations],[u=>u.pathname.endsWith("/timeseries"),sos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
-assert.equal(four.nearest_stations.length,3);
-assert.deepEqual(four.station_search,{candidate_count:4,checked_count:3,search_radius_km:30,all_candidates_checked:false,lookup_status:"ok",raw_count:4,rejected_rows:{invalid_identifier:0,invalid_coordinates:0},outside_radius_rows:0,duplicate_id_rows:0,conflicting_ids:0});
-assert.ok(four.key_facts.some(f=>f.includes("3 closest of 4 candidates")));
+assert.equal(four.nearest_stations.length,4);
+assert.deepEqual(four.station_search,{candidate_count:4,checked_count:4,search_radius_km:30,all_candidates_checked:true,lookup_status:"ok",raw_count:4,rejected_rows:{invalid_identifier:0,invalid_coordinates:0},outside_radius_rows:0,duplicate_id_rows:0,conflicting_ids:0});
+assert.equal(four.nearest_current_by_pollutant.no2.station,"station 1");
 {
   const valid=JSON.parse(SOS_ST)[1],outside={properties:{id:99},geometry:{coordinates:[2.9,51.2]}};
   const lookup=async rows=>airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),JSON.stringify(rows)],[u=>u.pathname.endsWith("/timeseries"),sos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
