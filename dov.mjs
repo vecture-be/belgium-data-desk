@@ -23,7 +23,7 @@ const SERVICE_NAME={"www.dov.vlaanderen.be":"DOV","geo.api.vlaanderen.be":"The F
   "bestat.statbel.fgov.be":"Statbel","statbel.fgov.be":"Statbel","inspirepub.waterinfo.be":"VMM's map service (waterinfo.be)","best.pr.fedservices.be":"The federal BeST address service",
   "download.waterinfo.be":"waterinfo.be (VMM)","hicws.vlaanderen.be":"waterinfo.be (HIC)","hydrometrie.wallonie.be":"SPW hydrometry","opendata.meteo.be":"KMI/IRM open data","opendata.elia.be":"Elia Open Data","opendata.infrabel.be":"Infrabel open data","feeds.meteoalarm.org":"MeteoAlarm (EUMETNET)","lokaalbeslist.vlaanderen.be":"Lokaal Beslist","data.lblod.info":"The LBLOD organisation register","www.mercator.vlaanderen.be":"Mercator (Departement Omgeving)"};
 const WFS=DOV_ORIGIN+"/geoserver/wfs",WMS=DOV_ORIGIN+"/geoserver/wms",EXPORT=DOV_ORIGIN+"/xdov/proxy/export",XSD=DOV_ORIGIN+"/xdov/schema/latest/xsd/kern/interpretatie/";
-const TIMEOUT_MS=12000,MAX_UPSTREAM=20,MAX_POINTS=500,NEAREST=5,DEEPEST=3,MAX_LAYERS=80,MAX_TEXT=240;
+const TIMEOUT_MS=12000,MAX_UPSTREAM=20,HARD_UPSTREAM_LIMIT=36,MAX_POINTS=500,NEAREST=5,DEEPEST=3,MAX_LAYERS=80,MAX_TEXT=240;
 const DAY=86400,HOUR=3600;
 // Maximum radius is bounded to avoid unexpectedly large WFS responses in dense areas.
 export const RADIUS={default:250,min:25,max:500};
@@ -61,10 +61,10 @@ export function wgs84ToLambert72(lat,lon){
 // ---------- bounded upstream access ----------
 /** One client per tool call: fixed hosts, a request budget, a timeout, a byte cap, manual redirects and edge caching.
  *  The MCP server passes each tool's own declared `hosts` and `maxRequests` (tools/*.mjs, checked by lib/tool-contract.mjs), so a tool
- *  can reach only the services it names; HOSTS is the default for direct callers such as tests. The budget never exceeds MAX_UPSTREAM. */
+ *  can reach only the services it names; HOSTS is the default for direct callers such as tests. The default budget remains 20; a larger declared budget is capped at HARD_UPSTREAM_LIMIT. */
 export function makeDovClient({fetchImpl=fetch,hosts=HOSTS,maxRequests=MAX_UPSTREAM,sourceCache=fetchImpl===fetch?globalThis.caches?.default:null}={}){
   let used=0;
-  const allowed=new Set(hosts),budget=Math.min(maxRequests,MAX_UPSTREAM);
+  const allowed=new Set(hosts),budget=Math.min(maxRequests,HARD_UPSTREAM_LIMIT);
   return{
     sourceCache,
     get used(){return used},
