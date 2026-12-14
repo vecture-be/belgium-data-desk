@@ -110,7 +110,26 @@ does not depend on its retention period.
 comparable district-level original reading with the pinned structured snapshot.
 It compares readings, not unique observations, and includes villas separately
 because their historical category definitions need additional reconciliation.
-The +5 pattern occurs in 26 of 1,493 comparable readings (19 villas, 4
-apartments, 3 building land). Three additional non-villa +5 readings have a
-passing counterpart in the other language that matches the structured count.
-No automatic offset correction or release promotion is authorized by this audit.
+Seven non-villa readings have a +5 offset (four apartments, three building
+land). All seven failed or lacked the required hierarchy checks and none
+of those erroneous readings entered the release. The other 19 +5 offsets
+belong to villas, which have a broad all-positive discrepancy distribution
+(+1 to +52; 71 mismatches passed hierarchy checks). A category-definition
+difference (historical herenhuizen + villa's versus the structured villa
+category) is plausible and requires a separate comparability audit, not OCR
+correction. Two hierarchy-passing house-count mismatches also remain vintage
+discrepancies, with cause unproven.
+
+The 12 archived component traces support three decisions without using the
+structured data: Borgworm 1998, Veurne 1996 and Bastogne 1997 have complete
+French readings that pass the hierarchy and identical private-sale groups
+to the rejected Dutch readings. Bastogne differs in a single public count
+cell; Borgworm and Veurne differ in several public-group cells, so use the
+whole passing edition, never a splice. The later structured totals confirm
+these three decisions only afterwards. Ieper 1998, Oudenaarde 1999, Borgworm
+1999 and Philippeville 1998 remain unresolved. Oudenaarde is consistent
+with 3/8 confusion, but the missing correction is not established by the
+PDF evidence. For future sparse public-sale columns, flag suspect 5/8
+tokens in mostly-zero columns for visual review when no passing counterpart
+exists. Never infer a corrected count from the structured total. No
+automatic offset correction or release promotion is authorized by this audit.
