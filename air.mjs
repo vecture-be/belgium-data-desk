@@ -102,7 +102,7 @@ async function nearestStations(client,lat,lon){
   const invalid=rejected.invalid_identifier+rejected.invalid_coordinates,ambiguous=invalid>0||conflicts.size>0;
   const lookup_status=ambiguous?(candidates.length?"partial_invalid":"malformed_response"):!r.json.length?"empty_response":!candidates.length?"no_in_radius":"ok";
   const evidence={raw_count:r.json.length,rejected_rows:rejected,outside_radius_rows:outside,duplicate_id_rows:duplicates,conflicting_ids:conflicts.size,lookup_status};
-  const st=candidates.slice(0,3);
+  const st=candidates.slice(0,6);
   const out=await Promise.all(st.map(async s=>{
     const t=await getJson(client,SOS+"/timeseries?"+new URLSearchParams({station:String(s.id),expanded:"true"}),{maxBytes:256*1024,ttl:15*60});
     const now=Date.now(),best=new Map(),vals={},conflicts=[],unsupported=new Set();
@@ -209,6 +209,7 @@ export async function airQuality(client,args,{assets}={}){
   if(dayObs.length)facts.push((dayCurrent?"RECENT 24-HOUR MODEL":"LATEST AVAILABLE 24-HOUR MODEL (not necessarily current)")+": "+dayObs.map(o=>labels[o.p]+" "+o.v+" µg/m³"+(o.time?", window timestamp "+o.time:", window timestamp unknown")+(o.raw>DAILY_WHO[o.p]?", above WHO numerical guideline":"")).join("; ")+". Single rolling-window comparisons do not establish WHO annual exceedance frequency or legal compliance.");
 
   // the nearest station with a current measurement (a nearer one may have been out of service for months)
+  const nearestCurrentByPollutant=Object.fromEntries(hourly.flatMap(p=>{const s=stations?.stations?.find(s=>s.latest?.[p]&&!s.latest[p].stale);return s?[[p,{station:s.station,distance_km:s.distance_km,...s.latest[p]}]]:[];}));
   const fresh=(stations?.stations||[]).map(s=>({...s,now:Object.entries(s.latest||{}).filter(([,v])=>!v.stale)})).find(s=>s.now.length);
   if(fresh){
     const uniform=new Set(fresh.now.map(([,v])=>v.measured)).size===1;
@@ -233,6 +234,7 @@ export async function airQuality(client,args,{assets}={}){
   if(!facts.length)return{error:"IRCEL returned no usable observations."};
   return clean({key_facts:facts,complete:missing.length?false:null,missing_or_not_current:missing.length?missing:null,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
     now:current,bc_model_quality:bcQuality,last_24h:last24,forecast_belaqi:forecast,annual_street_level:streetOut,annual_background:annualOut,nearest_stations:stations?.stations||(stations?.error?{error:stations.error}:null),
+    nearest_current_by_pollutant:nearestCurrentByPollutant,
     station_search:stations?clean({candidate_count:stations.candidate_count,checked_count:stations.checked_count,search_radius_km:stations.search_radius_km,
       all_candidates_checked:stations.lookup_status==="ok"&&stations.candidate_count>0&&stations.checked_count===stations.candidate_count,
       lookup_status:stations.lookup_status,raw_count:stations.raw_count,rejected_rows:stations.rejected_rows,outside_radius_rows:stations.outside_radius_rows,
