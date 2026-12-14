@@ -18,6 +18,7 @@
 // - SPW publishes levels relative to the gauge zero (with the zero in m DNG = TAW); Wallonia publishes no watch/alarm levels per gauge,
 //   but its flood-warning service InfoCrue gives a status per river basin.
 import { _dov } from "./dov.mjs";
+import {cachedSource} from "./lib/source-cache.mjs";
 import { placeContext } from "./place.mjs";
 const {getJson,resolveLocation,clean,round,num}=_dov;
 
@@ -82,9 +83,13 @@ async function riverJsonRetry(client,endpoint,opts,retryMs){
   return {...await getJson(client,endpoint,{...opts,timeoutMs:retryMs}),attempts:2};
 }
 async function stationLayer(client,key){
+  return cachedSource(client.sourceCache,{key:"river-stations:"+key,freshSeconds:300,maxAgeSeconds:3600,
+    load:()=>stationLayerRead(client,key),valid:v=>Array.isArray(v.stations)&&v.stations.some(s=>s.value!=null&&currentTime(s.time))});
+}
+async function stationLayerRead(client,key){
   const p=KIWIS[key];
   const r=await riverJsonRetry(client,url(p,{request:"getTimeseriesValueLayer",timeseriesgroup_id:p.level,metadata:"true",
-    md_returnfields:"ts_id,ts_name,station_no,station_name,ts_unitsymbol,ca_sta",ca_sta_returnfields:p.levelCa}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:CORE_TIMEOUT_MS},4000);
+    md_returnfields:"ts_id,ts_name,station_no,station_name,ts_unitsymbol,ca_sta",ca_sta_returnfields:p.levelCa}),{maxBytes:1<<20,ttl:client.sourceCache?0:LIVE_TTL,timeoutMs:CORE_TIMEOUT_MS},4000);
   if(r.error)return{error:r.error,attempts:r.attempts};
   if(!Array.isArray(r.json))return{error:p.short+" answered without a station list"};
   const by=new Map();
@@ -391,6 +396,8 @@ export async function riverLevels(client,args,{assets}={}){
   if(where?.error)return{error:where.error,...(where.location?{location:where.location}:{})};
   const loc=where?.loc||null;
   const failed=ENABLED.filter((k,i)=>layers[i].error).map(k=>KIWIS[k].short);
+  const cachedLayers=Object.fromEntries(ENABLED.flatMap((k,i)=>layers[i].source_cache?[[KIWIS[k].short,layers[i].source_cache]]:[]));
+  const cacheFallback=Object.entries(cachedLayers).filter(([,v])=>v.status==="last_known_good_after_refresh_failure").map(([k])=>k);
   const all=layers.flatMap(l=>l.stations||[]);
   if(!all.length)return{error:"The gauge services of waterinfo.be did not answer; try again in a minute."};
   // A provider whose gauge list did not answer must not read as "no such gauge": its gauges are simply unknown right now.
@@ -441,6 +448,7 @@ export async function riverLevels(client,args,{assets}={}){
   const views=picked.map(({s,d})=>{const x=D[s.provider];return view(s,d,x.hist,x.status?.by?.[s.provider==="spw"?null:s.station_no],x.lt?.[s.station_no],
     s.provider==="spw"&&s.basin?x.status?.by?.[s.basin]?.["00-Statut.InfoCrue.O"]:null,x.fc)});
   const facts=views.map(fact);
+  if(cacheFallback.length)facts.unshift("Gauge-list refresh failed for "+cacheFallback.join(" and ")+"; previously validated gauge observations retain their original timestamps and the same three-hour freshness limit.");
   if(mode==="nearest_outside_radius")facts.unshift("No gauge reporting now lies within "+radius+" km; the nearest one is "+views[0].distance_km+" km away.");
   const assessed=views.filter(v=>v.above_threshold!=null),watch=assessed.filter(v=>v.above_threshold!=="none"),fcw=views.filter(v=>v.forecast_status?.highest_code_expected>0||v.level_forecast?.reaches);
   const unavailable=views.length-assessed.length;
@@ -458,12 +466,13 @@ export async function riverLevels(client,args,{assets}={}){
   if(/Waals|Wallon/i.test(place?.region||""))facts.push("This place is in Wallonia: its own river gauges (SPW, hydrometrie.wallonie.be) are not included, because SPW's terms forbid passing that data on; the gauges above are Flemish ones nearby.");
   else if(/Brussel|Bruxelles/i.test(place?.region||""))facts.push("Brussels' own gauges (Flowbru) are not included; the gauges above are on the canal and around the region.");
   const d=new Date().toISOString().slice(0,10);
-  return clean({key_facts:facts.slice(0,10),complete:fcFailed.length||failed.length||detailsFailed.length||views.some(v=>v.latest.vertical_reference==="unknown"||v.history_note||v.official_status?.stale)?false:null,
+  return clean({key_facts:facts.slice(0,10),complete:fcFailed.length||failed.length||cacheFallback.length||detailsFailed.length||views.some(v=>v.latest.vertical_reference==="unknown"||v.history_note||v.official_status?.stale)?false:null,
     location:loc?clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}):null,place,
     search:clean({mode,radius_km:loc?radius:null,river:river||null,gauges_reporting_now:pool.length,gauges_not_reporting:retired,services_not_answering:failed.length?failed:null,
       gauge_list_attempts:layers.some(l=>l.attempts>1)?Object.fromEntries(ENABLED.map((k,i)=>[k,layers[i].attempts??1])):null,
       forecasts_not_answering:fcFailed.length?fcFailed:null,details_not_answering:detailsFailed.length?detailsFailed:null}),
     gauges:views,
+    ...(Object.keys(cachedLayers).length?{gauge_list_source_cache:cachedLayers}:{}),
     definitions:{level_m_taw:"Water level in metres above the Belgian reference level TAW/DNG (Tweede Algemene Waterpassing = Deuxième Nivellement Général). Levels at different gauges are not comparable as depths: each river bed has its own height.",
       level_above_gauge_zero_m:"The gauge's own reading above its zero; level_m_taw = reading + gauge_zero_m_taw.",
       watch_alarm:"Watch (waakpeil) and alarm (alarmpeil) levels are the publisher's operational thresholds for that gauge; they are not flood maps for a building.",
