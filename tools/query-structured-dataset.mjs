@@ -66,7 +66,7 @@ const tool=defineTool({
     year_to:{type:"integer",minimum:1973,maximum:2018,description:"Last year inclusive (default 2018)."},
     period:{type:"string",enum:["Y","S1","S2","Q1","Q2","Q3","Q4"],description:"Y annual (default), S1/S2 halves, or Q1–Q4 quarters. One period per call."}
   },required:["dataset_id","edition","scope"],additionalProperties:false},
-  source:{publisher:"Statbel; normalized by Vecture BV",licence:"CC BY (publisher catalogue)",url:"https://statbel.fgov.be/en/open-data"},
+  source:{publisher:"Statbel",licence:"CC BY (publisher catalogue)",url:"https://statbel.fgov.be/en/open-data"},
   hosts:[],maxRequests:0,
   async run(client,args,{assets}){
     if(!DATASET_IDS.includes(args.dataset_id))return{error:"Choose one of the two reviewed catalogue IDs."};
@@ -125,7 +125,7 @@ const tool=defineTool({
       dataset_id:args.dataset_id,edition:args.edition,scope:args.scope,source_category_nl:m.scopes[args.scope],area,area_name_nl:meta.name_nl,area_name_fr:meta.name_fr,
       period,year_from:first,year_to:last,measure:m.measure,unit:m.unit,rows,missing_years:missing,...(periodContext.length?{missing_period_context:periodContext}:{}),
       ...(args.edition==="compare"?{missing_xlsx_years:missingXlsx,missing_zip_years:missingZip,comparison:{different: differences,equal:rows.filter(r=>r.status==="equal").length,xlsx_only:rows.filter(r=>r.status==="xlsx_only").length,zip_only:rows.filter(r=>r.status==="zip_only").length}}:{}),
-      provenance:{source:"Statbel, reviewed official structured distribution(s)",publisher:"Statbel",processed_by:"Vecture BV",processing:"Transaction counts normalized from official distributions",licence:m.licence,
+      provenance:{source:"Statbel, reviewed official structured distribution(s)",publisher:"Statbel",processed_by:"Belgium Data Desk",processing:"Transaction counts normalized from official distributions",licence:m.licence,
         version:m.version,inspected_on:m.inspected_on,review_run:m.review_run,distributions:sourceData,shard_sha256:meta.sha256},
       note:"Counts are as supplied in the selected edition; no automatic choice of authoritative edition or reconciliation to PDF-derived historical data. Do not sum annual, half-year and quarterly values together."};
   },
