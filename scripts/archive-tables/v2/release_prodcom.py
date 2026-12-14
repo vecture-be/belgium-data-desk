@@ -10,8 +10,11 @@ def main():
     build = json.load(io.open(sys.argv[1], encoding="utf-8")); out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
     rows = sorted(build, key=lambda d: (d["table"], d["code"], d["period"]))
     sources, sidx, data, desc = [], {}, [], {}
+    label_evidence = []
     for d in rows:
         pdf, page = d["sources"][0]
+        label_evidence.append({"table": d["table"], "code": d["code"], "unit": d["unit"], "period": d["period"],
+                               "value": d["value"], "value_source": [pdf, page], "label_sources": d.get("label_sources", [])})
         if pdf not in sidx: sidx[pdf] = len(sources); sources.append(pdf)
         v = d["value"]; v = int(v) if v == int(v) else v
         p = d.get("provisional_value"); p = None if p is None else (int(p) if p == int(p) else p)
@@ -20,6 +23,8 @@ def main():
     meta = {"version": "2026-12-14.1", "units": UNITS, "source_base": "https://doc.statbel.fgov.be/publications/S600.A2/"}
     json.dump({**meta, "sources": sources, "descriptions": desc, "rows": data}, open(out / "prodcom-v1.json", "w", encoding="utf-8"),
               ensure_ascii=False, separators=(",", ":"))
+    # Separate evidence sidecar keeps the established CSV and compact JSON schemas stable.
+    (out / "prodcom-label-evidence-v1.json").write_text(json.dumps(label_evidence, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     with open(out / "prodcom-v1.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["table", "code", "description_nl_as_printed", "description_fr_as_printed", "unit", "period", "period_type", "value",
