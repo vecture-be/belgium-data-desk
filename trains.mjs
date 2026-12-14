@@ -410,7 +410,11 @@ async function icAnswer(client,ic,month){
   const dirs=cur.map(r=>clean({relation:r.relatie,towards:titleCase(r.op_stat),on_time_pct:pct(num(r.regelmaat)),trains:num(r.tel),delay_minutes_total:num(r.min_rt)}));
   const tel=cur.reduce((n,r)=>n+num(r.tel),0),reg=cur.reduce((n,r)=>n+num(r.reg),0);
   const byMonth={};for(const r of rel.rows){const m=monthOf(r.maand);const x=byMonth[m]||(byMonth[m]={tel:0,reg:0});x.tel+=num(r.tel)||0;x.reg+=num(r.reg)||0}
-  const series=Object.entries(byMonth).sort().slice(-13).map(([m,x])=>clean({month:m,on_time_pct:pct(pctOf(x.reg,x.tel)),trains:x.tel,national_pct:pct(num((nat.rows||[]).find(r=>monthOf(r.maand)===m)?.regelmaat))}));
+  const series=Array.from({length:13},(_,i)=>{
+    const date=new Date(latest+"-01T00:00:00Z");date.setUTCMonth(date.getUTCMonth()+i-12);
+    const m=date.toISOString().slice(0,7),x=byMonth[m];
+    return {month:m,on_time_pct:x?pct(pctOf(x.reg,x.tel)):null,trains:x?.tel??null,national_pct:pct(num((nat.rows||[]).find(r=>monthOf(r.maand)===m)?.regelmaat))??null,status:x?"observed":"not_returned"};
+  });
   const peaks=(mom.rows||[]).filter(r=>monthOf(r.maand)===latest);
   const pk={};for(const r of peaks){const k=r.moment_of_day;const x=pk[k]||(pk[k]={tel:0,reg:0});x.tel+=num(r.tel)||0;x.reg+=(num(r.tel)||0)*(num(r.regelmaat)||0)/100}
   const moments=Object.fromEntries(Object.entries(pk).map(([k,x])=>[k,{on_time_pct:pct(pctOf(x.reg,x.tel)),trains:x.tel}]));
@@ -418,7 +422,7 @@ async function icAnswer(client,ic,month){
     dirs.map(d=>"towards "+d.towards+(d.relation!==ic?" ("+d.relation+")":"")+" "+d.on_time_pct+" %").join(", ")+"."];
   const ORDER=["Morning peak hour","Evening peak hour","Off-peak hours","Weekends"];
   const mk=Object.entries(moments).sort((a,b)=>(ORDER.indexOf(a[0])+99)%99-(ORDER.indexOf(b[0])+99)%99);if(mk.length)facts.push("By time of day: "+mk.map(([k,v])=>k.toLowerCase()+" "+v.on_time_pct+" %").join(", ")+".");
-  if(series.length>=6){const s=series.slice(-12),t=s.reduce((n,x)=>n+x.trains,0),g=s.reduce((n,x)=>n+x.trains*x.on_time_pct/100,0);facts.push("Over the last "+s.length+" months: "+pct(pctOf(g,t))+" % on time.")}
+  {const s=series.slice(-12).filter(x=>x.status==="observed"),t=s.reduce((n,x)=>n+byMonth[x.month].tel,0),g=s.reduce((n,x)=>n+byMonth[x.month].reg,0);if(t>0)facts.push("Over the 12 calendar months ending "+latest+" ("+s.length+"/12 observed): "+pct(pctOf(g,t))+" % on time across observed trains.")}
   facts.push("Measured at the destination or, for trains through Brussels, at the first North-South junction station (the same method as the national figure); cancelled trains are not counted.");
   return{facts,body:{ic_line:ic,month:latest,directions:dirs,by_moment:mk.length?moments:null,last_13_months:series}};
 }
@@ -461,7 +465,7 @@ async function nationalAnswer(client,month){
   return{facts,body:{month:m,national:clean({on_time_pct:pct(num(n0.regelmaat)),neutralised_pct:pct(num(n0.regelmaatneutralisatie)),with_cancellations_pct:c0?pct(num(c0.id)):null,trains:num(n0.tel),on_time_trains:num(n0.reg),
       delay_minutes_total:num(n0.min_rt),year_to_date_pct:pct(num(n0.regelmaat_ytd))}),by_train_type:ty.map(r=>({type:TYPE[r.rel]||r.rel,on_time_pct:pct(num(r.regelmaat)),trains:num(r.tel)})),
     lost_points_by_cause:ca.map(r=>({responsible:r.responsible,points:r.stiptheidsverlies,share_pct:r.aandeel})),
-    cancellations:op.length?{month:opLast,by_operator:op.map(r=>clean({operator:r.operator_en,trains:num(r.enigetreinen),cancelled:num(r.sups),fully:num(r.totaal),partly:num(r.partieel),cancelled_pct:pct(num(r.sup0))}))}:null,
+    cancellations:op.length?{month:opLast,by_operator:op.map(r=>clean({operator:r.operator_en,trains:num(r.enigetreinen),cancelled:num(r.sups),fully:num(r.totaal),partly:num(r.partieel),cancelled_pct:pct(num(r.sup0)),reconciliation:([r.sups,r.totaal,r.partieel].every(v=>num(v)!=null)?{parts_sum:num(r.totaal)+num(r.partieel),total_minus_parts:num(r.sups)-num(r.totaal)-num(r.partieel),status:num(r.sups)===num(r.totaal)+num(r.partieel)?"matches":"publisher_values_do_not_reconcile"}:{status:"insufficient_fields"})}))}:null,
     major_incidents:incM.length?{month:m,count:incM.length,delay_minutes:incM.reduce((n,r)=>n+(num(r.min_delay)||0),0),trains_cancelled:incM.reduce((n,r)=>n+(num(r.sup)||0),0),incidents:incM.map(incidentView)}:null,
     today,last_13_months:series}};
 }
