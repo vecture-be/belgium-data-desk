@@ -1107,7 +1107,7 @@ export async function getDataset(reader,args){
     ...(snapshotAudit?{snapshot_reference_evidence:{...snapshotAudit,source:"dated whole-file audit",audited_at:aggregateAudit.downloaded_at,note:"Observed snapshot month, not a continuous series; do not sum snapshots."}}:measuredPeriod&&temporalColumnRole(measuredPeriod.column)==="snapshot_reference"?{snapshot_reference_evidence:{...measuredPeriod,source:"profiled file",note:"Snapshot labels, not a continuous series."}}:{}),
     ...about,...(!archive&&d.fy?{file_observed_years:d.fy,file_coverage_note:"Whole-file reporting-year bounds, separate from the publisher-declared boundary."}:{}),...(!legacyEvent&&card?.coverage?.observed_years?{observed_year_evidence:{...card.coverage.observed_years,distribution:card.file?.url,profiled_at:card.profiled_at}}:{}),...(x.pinf?{publisher_inferred:"The catalogue record names no publisher; this one is inferred from the record's "+({kbo:"owner enterprise number",mail:"contact address",domain:"contact e-mail domain",host:"website or file host",slug:"dataset id on the publisher's own portal"}[x.pinf]||x.pinf)+"."}:{}),
     geography:x.g||null,landing_page:x.url||null,
-    source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Publisher landing page is the indexed source link (not necessarily a direct file). Catalogue record is maintained by Vecture BV; the files array lists original distribution URLs."},contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
+    source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Publisher landing page is the indexed source link (not necessarily a direct file). Catalogue record is maintained by Belgium Data Desk; the files array lists original distribution URLs."},contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
     ...(analysis?{analysis}:{}),
     ...(relationships?{relationship_evidence:relationships}:{}),
     ...(reviewedProfileComparison?{reviewed_profile_comparison:reviewedProfileComparison}:{}),
@@ -1190,7 +1190,7 @@ export async function previewDataset(reader,args,previewFile){
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,rows=Math.min(MAX_PREVIEW_ROWS,Math.max(1,Number(args?.rows)||10));
   const files=previewable(x);
-  const base={id:d.id,title:d.t,publisher:d.p,landing_page:x.url||null,source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Catalogue record maintained by Vecture BV; file.url is the original publisher distribution URL when a file is selected."}};
+  const base={id:d.id,title:d.t,publisher:d.p,landing_page:x.url||null,source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Catalogue record maintained by Belgium Data Desk; file.url is the original publisher distribution URL when a file is selected."}};
   if(rec.quarantine)return{...base,error:rec.quarantine};
   if(isPartitionArchive(d.id))return{...base,error:"This record is a partitioned archive; a reference-table preview would not be an observation preview. Choose an exact monthly file from archive_evidence in get_dataset.",archive_evidence:archiveEvidence(d.id)};
   if(!files.length&&(x.files||[]).some(f=>f.fm||f.fu))return{...base,error:"No verified CSV/TSV preview is available: a file check detected a format mismatch"+((x.files||[]).some(f=>f.fu)?"; alternate language exports have not independently been verified":"")+". Open the publisher landing page for the actual format."};
@@ -1281,8 +1281,8 @@ export async function previewDataset(reader,args,previewFile){
   const commaDecimals=parsed.samples.some(r=>cols.some(h=>/^-?\d{1,3}(\.\d{3})*,\d+$|^-?\d+,\d+$/.test(String(r[h]??"").trim())));
   const newest=[...freshnessDates].sort((p,q)=>q[1].localeCompare(p[1]))[0];
   const catalogueDate=d.u||null,daysAfter=newest&&catalogueDate?Math.round((Date.parse(newest[1])-Date.parse(catalogueDate))/864e5):null;
-  const freshness=newest?{latest_date_in_rows_read:newest[1],column:newest[0],date_role:isExtractionDateColumn(newest[0])?"extraction_timestamp":"date_in_source_rows",...(d.ub?{publisher_date:catalogueDate,publisher_date_basis:d.ub}:{catalogue_updated:catalogueDate}),
-    ...(daysAfter>30?{...(d.ub?{data_newer_than_publisher_date:true}:{data_newer_than_catalogue_date:true}),note:"The file holds dates up to "+newest[1]+" ("+newest[0]+"), later than the publisher date "+catalogueDate+": the dates describe different things and do not establish when the file changed."}:{})}:null;
+  const freshness=newest?{latest_date_in_rows_read:newest[1],coverage_scope:truncated||limited?"partial_read_not_dataset_maximum":"whole_file",column:newest[0],date_role:isExtractionDateColumn(newest[0])?"extraction_timestamp":"date_in_source_rows",...(d.ub?{publisher_date:catalogueDate,publisher_date_basis:d.ub}:{catalogue_updated:catalogueDate}),
+    ...(daysAfter>30?{...(d.ub?{data_newer_than_publisher_date:true}:{data_newer_than_catalogue_date:true}),note:"The inspected rows contain dates up to "+newest[1]+" ("+newest[0]+"), later than the publisher date "+catalogueDate+": the dates describe different things and do not establish when the file changed."}:{})}:null;
   // Compare only like-for-like distributions. A changed row count or a later date
   // is evidence of disagreement with the cached card, not a byte/content hash.
   // An equal row count and reporting period do not prove the file is unchanged.
@@ -1449,7 +1449,7 @@ export function researchDocument(g){
   const url=publisherUrl||catalogueUrl||g.fallback_url||null;
   const lines=[g.title,"Publisher: "+g.publisher,"Record kind: "+g.kind,"Access tier: "+g.access_tier,
     publisherUrl?"Publisher landing page: "+publisherUrl:"Publisher landing page not declared.",
-    catalogueUrl?"Catalogue metadata maintained by Vecture BV: "+catalogueUrl:"",
+    catalogueUrl?"Belgium Data Desk catalogue metadata: "+catalogueUrl:"",
     "Licence: "+(lic.label||"none stated")+" ("+(lic.family||"unknown")+")",
     lic.conflict?"Licence conflict: "+lic.conflict:"",
     lic.terms_text?"Licence terms: "+lic.terms_text:"",
