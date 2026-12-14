@@ -182,7 +182,7 @@ console.log(`Regional property sales: ${reg.length} values, ${Object.keys(ds.are
    const structuredRows=years.map(year=>{const i=(year-officialManifest.first_year)*officialManifest.periods.length;const x=series.xlsx[i];return {year,xlsx:x,zip:Object.hasOwn(series.zip_overrides,i)?series.zip_overrides[i]:x};});
    const result=await regionalCountEvidence(assets,{area,scope,yearFrom:Math.min(...years),yearTo:Math.max(...years),structuredVersion:officialManifest.version,structuredRows,publishedRows:[]});
    assert.equal(result.rows.length,years.length);
-   for(const row of result.rows){assert.equal(row.release_status,"withheld_from_pdf_preview");audit[row.status]=(audit[row.status]||0)+1;}
+   for(const row of result.rows){assert.equal(row.release_status,"withheld_from_pdf_preview");const status=row.status==="match_both_language_editions"?"match_two_pdf":row.status;audit[status]=(audit[status]||0)+1;}
  }
  assert.deepEqual(audit,evidence.audit);
  assert.equal(compareRecoveredReadings([100,101],100,100),"ocr_disagrees");
@@ -195,6 +195,6 @@ console.log(`Regional property sales: ${reg.length} values, ${Object.keys(ds.are
  assert.equal(gentEvidence.reconciliation.recovered_pdf_count_evidence.rows.find(r=>r.year===1998).status,"no_numeric_reading");
  assert.ok(gentEvidence.reconciliation.structured_provenance.distributions.xlsx);
  const antwerpEvidence=await historicalTool.run(null,{dataset:"property_sales_regional",scope:"apartments",metric:"sales",area:"11000",year_from:1983,year_to:1983},{assets});
- assert.equal(antwerpEvidence.reconciliation.recovered_pdf_count_evidence.rows[0].status,"match_two_pdf");
+ assert.equal(antwerpEvidence.reconciliation.recovered_pdf_count_evidence.rows[0].status,"match_both_language_editions");
  assert.equal(antwerpEvidence.rows.length,0);
  console.log("Recovered regional count evidence: 252 original withheld candidates, 202 matches, 6 conflicts and 44 unreadable; PDF release unchanged.");
