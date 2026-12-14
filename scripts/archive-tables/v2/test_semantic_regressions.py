@@ -9,6 +9,7 @@ sys.path.insert(0, str(HERE))
 import prodcom
 import slaughter
 from audit_release import Audit
+import source_adjudications as adjudications
 
 class Regression(unittest.TestCase):
     def test_numeric_only_page_cannot_supply_product_codes(self):
@@ -33,6 +34,18 @@ class Regression(unittest.TestCase):
         self.assertIsNone(slaughter.resolve_template([], 2, old, None, True)[0])
         self.assertEqual(slaughter.resolve_template([], 2, old, [old, new], True)[0], new)
         self.assertEqual(slaughter.resolve_template([("cows", 100)], 2, old, [old,new], True)[0], new)
+
+    def test_source_rows_close(self):
+        self.assertEqual(sum(adjudications.PRODCOM_VALUES), adjudications.PRODCOM_ANNUAL)
+        for col in (1,2,3):
+            self.assertEqual(sum(r[col] for r in adjudications.SLAUGHTER[1:]), adjudications.SLAUGHTER[0][col])
+        wrong = dict(pdf=adjudications.PRODCOM_SOURCES[0][0],page=119,table="value",
+                     code="243",period="1996:1",value="321235")
+        rows = adjudications.prodcom_readings([wrong])
+        self.assertFalse(any(r["code"] == "243" for r in rows))
+        october = next(r for r in rows if r["period"] == "1996:10")
+        self.assertEqual((october["code"],october["value"],october["code_page"],october["page"]),
+                         ("24513230","321235",118,119))
 
     def test_final_release_reconciliation(self):
         a = Audit()
