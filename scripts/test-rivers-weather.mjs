@@ -539,9 +539,10 @@ function memorySourceCache(){
   const first=await run(NOW,{});
   assert.ok(first.gauges[0].level_forecast);
   const after=new Date(T+6*60000).toISOString();
-  const fallback=await run(after,{fcTimeout:true,alter:p=>p.request==="getTimeseriesValueLayer"&&p.timeseriesgroup_id==="118730"?new Response("down",{status:503}):null});
+  const fallback=await run(after,{fcTimeout:true,historyDown:true,alter:p=>p.request==="getTimeseriesValueLayer"&&p.timeseriesgroup_id==="118730"?new Response("down",{status:503}):null});
   assert.equal(fallback.gauge_list_source_cache.VMM.status,"last_known_good_after_refresh_failure");
   assert.equal(fallback.forecast_source_cache.VMM.status,"last_known_good_after_refresh_failure");
+  assert.equal(fallback.history_source_cache.VMM.status,"last_known_good_after_refresh_failure");
   assert.deepEqual(fallback.gauges[0].level_forecast.run_utc,first.gauges[0].level_forecast.run_utc);
   assert.equal(fallback.complete,false);assert.match(fallback.key_facts.join(" "),/refresh failed/);
   assert.deepEqual(checkAnswer(fallback),[]);
