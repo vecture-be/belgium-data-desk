@@ -38,6 +38,12 @@ function fixtureReplay(tool,fx){
       const select=u.searchParams.get("select")||"",where=u.searchParams.get("where")||"";
       if(select.includes("min(datdep) as first_day")||where.includes(" and datdep = date'"))return new Response("Unrecorded daily query; refresh source fixture",{status:503});
     }
+    // Geocoder candidate count increased from one to five; archived fixtures
+    // provide the original single candidate, not synthetic new matches.
+    if(u.pathname==="/geolocation/v4/Location"&&u.searchParams.get("c")==="5"&&!fx.calls.some(c=>c.url===String(url))){
+      u.searchParams.set("c","1");
+      if(fx.calls.some(c=>c.url===u.href))return replay(u.href,init);
+    }
     return replay(url,init);
   };
 }
