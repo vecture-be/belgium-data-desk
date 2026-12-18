@@ -51,7 +51,10 @@ condemned,calves,live_weight_kg,2003Q2,20001,262,checked,5,,S510.A1N_Landbouwsta
 condemned,calves,live_weight_kg,2004Q1,90000,269,checked,4,,S510.A1N_Landbouwstat_2005_1.pdf,86,withheld,"duplicate: the same number 269 is published under condemned, private_shops; it fits neither channel's series clearly"
 condemned,cattle,carcass_weight_kg,2000Q1,02000,155040,checked,3,,S510.A1F_Stat_agri_2001_1.pdf,119,withheld,identity Belgium = sum of regions fails (282930 printed vs 267482 summed)
 condemned,cattle,carcass_weight_kg,2000Q1,03000,109168,checked,3,,S510.A1N_Landbouwstat_2001_1.pdf,119,withheld,identity year = sum of quarters fails (369436 printed vs 357816 summed)
+condemned,cattle,carcass_weight_kg,2001Q2,20001,0,checked,2,,S510.A1F_Stat_agri_2001_4.pdf,63,withheld,identity Flanders = sum of provinces fails (109738 printed vs 108738 summed)
+condemned,cattle,carcass_weight_kg,2001Q2,70000,8215,checked,2,9215,S510.A1F_Stat_agri_2002_1.pdf,133,withheld,identity Flanders = sum of provinces fails (109738 printed vs 108738 summed)
 condemned,cattle,carcass_weight_kg,2002,01000,703368,consensus,5,918748,S510.A1N_Landbouwstat_2006_1.pdf,88,withheld,"duplicate: the same number 703368 is published under condemned, emergency; it fits neither channel's series clearly"
+condemned,cattle,head,1981,01000,3224,checked,8,3324,S510.A1F_Stat_agri_1986_10-12.pdf,40,withheld,identity cattle = adult cattle + calves fails (3224 printed vs 3324 summed)
 condemned,cattle,head,2000Q1,01000,758,checked,4,,S510.A1F_Stat_agri_2001_1.pdf,119,withheld,identity Belgium = sum of regions fails (758 printed vs 798 summed)
 condemned,cattle,head,2000Q1,30000,179,checked,4,,S510.A1F_Stat_agri_2001_1.pdf,119,withheld,identity Flanders = sum of provinces fails (482 printed vs 472 summed)
 condemned,cattle,head,2002,01000,1866,consensus,5,2805,S510.A1N_Landbouwstat_2006_1.pdf,88,withheld,"duplicate: the same number 1866 is published under condemned, emergency; it fits neither channel's series clearly"
@@ -207,6 +210,7 @@ private_abattoirs,heifers,head,1992Q1,01000,325,checked,2,,S510.A1N_Landbouwstat
 private_abattoirs,heifers,head,1992Q2,01000,211,checked,2,,S510.A1N_Landbouwstat_1993_2.pdf,58,withheld,"duplicate: the same number 211 is published under private_abattoirs, private_shops; it fits the private_shops series"
 private_abattoirs,heifers,head,1992Q3,01000,171,checked,2,,S510.A1N_Landbouwstat_1993_2.pdf,58,withheld,"duplicate: the same number 171 is published under private_abattoirs, private_shops; it fits the private_shops series"
 private_abattoirs,heifers,head,1992Q4,01000,376,checked,1,,S510.A1N_Landbouwstat_1993_2.pdf,58,withheld,"duplicate: the same number 376 is published under private_abattoirs, private_shops; it fits neither channel's series clearly"
+private_abattoirs,heifers,live_weight_kg,1981,01000,55584713,consensus,13,55784713,S510.A1F_Stat_agri_1984_9-10.pdf,62,withheld,identity year = sum of quarters fails (55584713 printed vs 55784713 summed)
 private_abattoirs,heifers,live_weight_kg,1992Q1,01000,243236,checked,2,,S510.A1N_Landbouwstat_1993_2.pdf,58,withheld,"duplicate: the same number 243236 is published under private_abattoirs, private_shops; it fits neither channel's series clearly"
 private_abattoirs,heifers,live_weight_kg,1992Q2,01000,162778,checked,2,,S510.A1N_Landbouwstat_1993_2.pdf,58,withheld,"duplicate: the same number 162778 is published under private_abattoirs, private_shops; it fits neither channel's series clearly"
 private_abattoirs,heifers,live_weight_kg,1992Q3,01000,128301,checked,2,,S510.A1N_Landbouwstat_1993_2.pdf,58,withheld,"duplicate: the same number 128301 is published under private_abattoirs, private_shops; it fits neither channel's series clearly"
@@ -269,7 +273,9 @@ private_shops,pigs,head,2002,04000,5,checked,1,,S510.A1N_Landbouwstat_2003_1.pdf
 private_shops,steers,live_weight_kg,2003Q1,80000,1396,checked,3,,S510.A1F_Stat_agri_2004_1.pdf,70,withheld,"duplicate: the same number 1396 is published under private_shops, public_abattoirs; it fits the public_abattoirs series"
 public_abattoirs,calves,live_weight_kg,2000Q1,80000,7424,checked,2,7168,S510.A1N_Landbouwstat_2002_1.pdf,71,withheld,"duplicate: the same number 7424 is published under private_abattoirs, public_abattoirs; it fits neither channel's series clearly"
 public_abattoirs,cows,live_weight_kg,1980Q1,20000,8668760,checked,1,,S510.A1N_Landbouwstat_1980_5-6.pdf,51,withheld,"implausible: 7484 animals, live 8668760 kg, carcass 2427757 kg"
+public_abattoirs,cows,live_weight_kg,1983Q3,01000,13395352,checked,4,17395352,S510.A1N_Landbouwstat_1984_11-12.pdf,45,withheld,identity Belgium = sum of provinces fails (13395352 printed vs 17395352 summed)
 public_abattoirs,cows,live_weight_kg,1993Q1,30000,3583012,consensus,5,,S510.A1F_Stat_agri_1994_1.pdf,50,withheld,identity Belgium = sum of provinces fails (24041678 printed vs 24234868 summed)
+public_abattoirs,foals,carcass_weight_kg,1992,01000,125489,consensus,16,126489,S510.A1N_Landbouwstat_1996_4.pdf,41,withheld,identity year = sum of quarters fails (125489 printed vs 126489 summed)
 public_abattoirs,foals,head,1979,80000,83,checked,1,,S510.A1N_Landbouwstat_1980_3-4.pdf,47,withheld,identity Belgium = sum of provinces fails (2461 printed vs 2455 summed)
 public_abattoirs,goats,carcass_weight_kg,1994Q1,20000,101,consensus,5,,S510.A1N_Landbouwstat_1995_1.pdf,41,withheld,"duplicate: the same number 101 is published under private_shops, public_abattoirs; it fits neither channel's series clearly"
 public_abattoirs,goats,live_weight_kg,1994Q1,20000,235,consensus,5,,S510.A1N_Landbouwstat_1995_1.pdf,41,withheld,"duplicate: the same number 235 is published under private_shops, public_abattoirs; it fits neither channel's series clearly"
@@ -287,6 +293,7 @@ public_abattoirs,horses,live_weight_kg,1992Q1,30000,498,checked,3,,S510.A1F_Stat
 public_abattoirs,horses,live_weight_kg,2002,20002,5,checked,1,,S510.A1N_Landbouwstat_2003_1.pdf,74,withheld,"implausible: 9 animals, live 5 kg, carcass 0 kg"
 public_abattoirs,horses,live_weight_kg,2006Q4,02000,992,checked,2,,S510.A1F_Stat_agri_2007_1.pdf,75,withheld,"duplicate: the same number 992 is published under condemned, public_abattoirs; it fits neither channel's series clearly"
 public_abattoirs,pigs,head,2000Q4,02000,363657,checked,1,,S510.A1N_Landbouwstat_2001_1.pdf,96,withheld,identity year = sum of quarters fails (1398350 printed vs 1386114 summed)
+public_abattoirs,sheep,head,1992,01000,49923,consensus,13,48923,S510.A1F_Stat_agri_1996_4.pdf,40,withheld,identity Belgium = sum of provinces fails (49923 printed vs 48923 summed)
 public_abattoirs,sheep,head,2002Q4,40000,178,checked,1,,S510.A1N_Landbouwstat_2003_1.pdf,72,withheld,"duplicate: the same number 178 is published under private_abattoirs, public_abattoirs; it fits neither channel's series clearly"
 public_abattoirs,steers,carcass_weight_kg,2002Q1,40000,456,consensus,4,,S510.A1F_Stat_agri_2003_1.pdf,69,withheld,"duplicate: the same number 456 is published under private_abattoirs, public_abattoirs; it fits neither channel's series clearly"
 public_abattoirs,steers,live_weight_kg,2002Q1,40000,736,consensus,4,,S510.A1F_Stat_agri_2003_1.pdf,69,withheld,"duplicate: the same number 736 is published under private_abattoirs, public_abattoirs; it fits neither channel's series clearly"
@@ -368,10 +375,8 @@ condemned,calves,live_weight_kg,2004,01000,150757,consensus,11,176623,S510.A1N_L
 condemned,cattle,carcass_weight_kg,2000Q3,01000,183955,checked,2,182187,S510.A1N_Landbouwstat_2002_1.pdf,95,published_revision,Belgium = sum of regions: holds with the earlier printing 182187
 condemned,cattle,carcass_weight_kg,2000Q3,10000,49707,checked,2,49311,S510.A1N_Landbouwstat_2002_1.pdf,95,published_revision,Flanders = sum of provinces: holds with the earlier printing 49311
 condemned,cattle,carcass_weight_kg,2000Q3,30000,38285,checked,2,36913,S510.A1F_Stat_agri_2002_1.pdf,95,published_revision,Flanders = sum of provinces: holds with the earlier printing 36913
-condemned,cattle,carcass_weight_kg,2001Q2,70000,8215,checked,2,9215,S510.A1F_Stat_agri_2002_1.pdf,133,published_revision,Flanders = sum of provinces: holds with the earlier printing 9215
 condemned,cattle,carcass_weight_kg,2003,01000,713135,consensus,9,727951,S510.A1N_Landbouwstat_2007_1.pdf,90,published_revision,Belgium = sum of regions: holds with the earlier printing 727951; year = sum of quarters: holds with the earlier printing 727951
 condemned,cattle,carcass_weight_kg,2004,01000,827655,consensus,11,589936,S510.A1N_Landbouwstat_2008_1.pdf,90,published_revision,Belgium = sum of regions: holds with the earlier printing 589936; year = sum of quarters: holds with the earlier printing 589936
-condemned,cattle,head,1981,01000,3224,checked,8,3324,S510.A1F_Stat_agri_1986_10-12.pdf,40,published_revision,cattle = adult cattle + calves: holds with the earlier printing 3324; year = sum of quarters: holds with the earlier printing 3324
 condemned,cattle,head,2000,50000,97,checked,2,94,S510.A1F_Stat_agri_2002_1.pdf,95,published_revision,year = sum of quarters: holds with the earlier printing 94
 condemned,cattle,head,2000Q2,60000,211,checked,2,188,S510.A1N_Landbouwstat_2002_1.pdf,95,published_revision,year = sum of quarters: holds with the earlier printing 188
 condemned,cattle,head,2000Q4,60000,171,checked,2,119,S510.A1N_Landbouwstat_2002_1.pdf,95,published_revision,year = sum of quarters: holds with the earlier printing 119
@@ -457,7 +462,6 @@ private_abattoirs,cows,live_weight_kg,2000Q3,02000,23108795,checked,2,21862299,S
 private_abattoirs,cows,live_weight_kg,2000Q4,01000,27559646,checked,2,26197253,S510.A1F_Stat_agri_2002_1.pdf,76,published_revision,Belgium = sum of regions: holds with the earlier printing 26197253
 private_abattoirs,cows,live_weight_kg,2000Q4,03000,2690491,checked,2,2272167,S510.A1N_Landbouwstat_2002_1.pdf,76,published_revision,Belgium = sum of regions: holds with the earlier printing 2272167
 private_abattoirs,cows,live_weight_kg,2000Q4,60000,1988092,checked,2,1576753,S510.A1N_Landbouwstat_2002_1.pdf,76,published_revision,year = sum of quarters: holds with the earlier printing 1576753
-private_abattoirs,heifers,live_weight_kg,1981,01000,55584713,consensus,13,55784713,S510.A1F_Stat_agri_1984_9-10.pdf,62,published_revision,year = sum of quarters: holds with the earlier printing 55784713
 private_abattoirs,horses,carcass_weight_kg,2000,01000,4919174,checked,16,4633738,S510.A1N_Landbouwstat_2004_1.pdf,69,published_revision,year = sum of quarters: holds with the earlier printing 4633738
 private_abattoirs,horses,head,2000,01000,16600,consensus,17,15626,S510.A1N_Landbouwstat_2004_1.pdf,69,published_revision,year = sum of quarters: holds with the earlier printing 15626
 private_abattoirs,horses,head,2000Q2,03000,133,checked,2,129,S510.A1F_Stat_agri_2002_1.pdf,80,published_revision,year = sum of quarters: holds with the earlier printing 129
@@ -477,8 +481,6 @@ public_abattoirs,bulls,carcass_weight_kg,2000Q2,01000,14904984,checked,2,1467914
 public_abattoirs,bulls,carcass_weight_kg,2000Q3,01000,15630590,checked,2,15459165,S510.A1F_Stat_agri_2002_1.pdf,69,published_revision,year = sum of quarters: holds with the earlier printing 15459165
 public_abattoirs,cows,carcass_weight_kg,2000Q2,60000,383211,checked,2,364682,S510.A1F_Stat_agri_2002_1.pdf,70,published_revision,year = sum of quarters: holds with the earlier printing 364682
 public_abattoirs,cows,head,2000Q2,60000,918,checked,2,873,S510.A1F_Stat_agri_2002_1.pdf,70,published_revision,year = sum of quarters: holds with the earlier printing 873
-public_abattoirs,cows,live_weight_kg,1983Q3,01000,13395352,checked,4,17395352,S510.A1N_Landbouwstat_1984_11-12.pdf,45,published_revision,Belgium = sum of provinces: holds with the earlier printing 17395352; adult cattle = steers + bulls + cows + heifers: holds with the earlier printing 17395352
-public_abattoirs,foals,carcass_weight_kg,1992,01000,125489,consensus,16,126489,S510.A1N_Landbouwstat_1996_4.pdf,41,published_revision,year = sum of quarters: holds with the earlier printing 126489
 public_abattoirs,heifers,head,2000Q2,03000,1833,checked,5,1833,S510.A1N_Landbouwstat_2001_1.pdf,94,published_revision,Wallonia = sum of provinces: holds with the earlier printing 1833
 public_abattoirs,heifers,head,2000Q2,60000,362,checked,2,341,S510.A1N_Landbouwstat_2002_1.pdf,70,published_revision,Wallonia = sum of provinces: holds with the earlier printing 341; year = sum of quarters: holds with the earlier printing 341
 public_abattoirs,heifers,head,2000Q2,80000,127,checked,2,100,S510.A1N_Landbouwstat_2002_1.pdf,70,published_revision,Wallonia = sum of provinces: holds with the earlier printing 100
@@ -491,7 +493,6 @@ public_abattoirs,pigs,head,2000,10000,445344,checked,2,433792,S510.A1F_Stat_agri
 public_abattoirs,pigs,live_weight_kg,2000,01000,250515880,consensus,15,249135495,S510.A1N_Landbouwstat_2004_1.pdf,61,published_revision,year = sum of quarters: holds with the earlier printing 249135495
 public_abattoirs,sheep,carcass_weight_kg,2000,01000,1020905,consensus,16,976075,S510.A1N_Landbouwstat_2004_1.pdf,61,published_revision,year = sum of quarters: holds with the earlier printing 976075
 public_abattoirs,sheep,carcass_weight_kg,2000Q2,01000,235265,checked,2,231459,S510.A1N_Landbouwstat_2002_1.pdf,72,published_revision,year = sum of quarters: holds with the earlier printing 231459
-public_abattoirs,sheep,head,1992,01000,49923,consensus,13,48923,S510.A1F_Stat_agri_1996_4.pdf,40,published_revision,Belgium = sum of provinces: holds with the earlier printing 48923; year = sum of quarters: holds with the earlier printing 48923
 public_abattoirs,sheep,head,2000,01000,47626,consensus,16,45669,S510.A1N_Landbouwstat_2004_1.pdf,61,published_revision,year = sum of quarters: holds with the earlier printing 45669
 public_abattoirs,sheep,head,2000Q2,01000,10724,checked,2,10551,S510.A1N_Landbouwstat_2002_1.pdf,72,published_revision,year = sum of quarters: holds with the earlier printing 10551
 public_abattoirs,sheep,live_weight_kg,2000,01000,2041763,consensus,17,1952106,S510.A1N_Landbouwstat_2004_1.pdf,61,published_revision,year = sum of quarters: holds with the earlier printing 1952106

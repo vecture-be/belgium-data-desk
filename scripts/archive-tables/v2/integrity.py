@@ -26,6 +26,11 @@ def tolerance(total, parts):
     return max(0.5 * len(parts) + 0.5, 0.001 * abs(total))
 
 
+def one_digit_apart(a, b):
+    sa, sb = str(int(a)) if a == int(a) else str(a), str(int(b)) if b == int(b) else str(b)
+    return len(sa) == len(sb) and len(sa) >= 3 and sum(x != y for x, y in zip(sa, sb)) == 1
+
+
 def holds(total, parts):
     return abs(sum(parts) - total) <= tolerance(total, parts)
 
@@ -49,7 +54,9 @@ class Gate:
     def _vintage(self, name, t, ps):
         """Does the identity hold when one participant (or all) is read in its earlier printing?"""
         keys = (t,) + ps
-        alts = [k for k in keys if self.cells[k].get("provisional_value") is not None]
+        # a "revision" that differs from the earlier printing in exactly one digit is an OCR misreading, not a revision
+        alts = [k for k in keys if self.cells[k].get("provisional_value") is not None
+                and not one_digit_apart(self.cells[k]["value"], self.cells[k]["provisional_value"])]
         for choice in [[k] for k in alts] + ([alts] if len(alts) > 1 else []):
             tv = self._val(t, t in choice)
             if holds(tv, [self._val(p, p in choice) for p in ps]):
