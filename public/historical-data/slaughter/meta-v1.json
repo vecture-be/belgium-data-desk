@@ -1,5 +1,19 @@
 {
- "version": "2026-12-15.1",
+ "version": "2026-12-18.1",
+ "integrity": {
+  "withheld": 322,
+  "by_reason": {
+   "duplicate": 180,
+   "identity year = sum of quarters": 46,
+   "identity Belgium = sum of provinces": 33,
+   "identity Belgium = sum of regions": 25,
+   "implausible": 14,
+   "identity adult cattle = steers + bulls + cows + heifers": 13,
+   "identity Wallonia = sum of provinces": 10,
+   "identity Flanders = sum of provinces": 1
+  },
+  "vintage_notes": 234
+ },
  "tables": {
   "total": [
    "Totaal van de slachtingen",
@@ -137,12 +151,12 @@
   "90000": "Namur"
  },
  "counts": {
-  "total": 39388,
-  "public_abattoirs": 34032,
-  "private_abattoirs": 27646,
-  "private_shops": 22625,
-  "emergency": 19795,
-  "condemned": 27621
+  "total": 39357,
+  "public_abattoirs": 34009,
+  "private_abattoirs": 27583,
+  "private_shops": 22584,
+  "emergency": 19711,
+  "condemned": 27541
  },
  "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/",
  "periods": [

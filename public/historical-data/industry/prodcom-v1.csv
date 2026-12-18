@@ -1,13 +1,13 @@
 table,code,description_nl_as_printed,description_fr_as_printed,unit,period,period_type,value,pdfs_agree,provisional_value,source_pdf,source_page
-delivery_quantity,15131170,,"[Viandes bovines, séchées, salées ou fumées",kg,1997,year,474085,2,,S600.A2F_Stat_ind_1998_06.pdf,141
+delivery_quantity,15131170,,"Viandes bovines, séchées, salées ou fumées",kg,1997,year,474085,2,,S600.A2F_Stat_ind_1998_06.pdf,141
 delivery_quantity,15131190,,"Autres viandes, abats comestibles (poudres et farines incl.), séchés, Salés ou fumés",kg,1997,year,5365619,2,,S600.A2F_Stat_ind_1998_06.pdf,141
 delivery_quantity,15131213,,Saucissons de foie,kg,1997,year,25230434,2,,S600.A2F_Stat_ind_1998_06.pdf,141
-delivery_quantity,15871270,," |Autres préparations pour sauces, sauces, condiments et assaisonnements",kg,1997,year,80658920,2,,S600.A2F_Stat_ind_1998_06.pdf,144
-delivery_quantity,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès""",kg,1997,year,7507666,2,,S600.A2F_Stat_ind_1998_06.pdf,144
+delivery_quantity,15871270,,"Autres préparations pour sauces, sauces, condiments et assaisonnements",kg,1997,year,80658920,2,,S600.A2F_Stat_ind_1998_06.pdf,144
+delivery_quantity,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès",kg,1997,year,7507666,2,,S600.A2F_Stat_ind_1998_06.pdf,144
 delivery_quantity,15891439,,"Préparations alimentaires de farines, semoules, amidons, fécules, etc.",kg,1997,year,18897731,2,,S600.A2F_Stat_ind_1998_06.pdf,144
 delivery_quantity,15962000,,Drêches et déchets de brasserie ou de distillerie,kg,1997,year,192950431,2,,S600.A2F_Stat_ind_1998_06.pdf,144
 delivery_quantity,15981230,,Eaux (eaux minérales et gazéifiées incl.) sucrées où contenant des éduicorants ou aromatisées,l,1997,year,937616237,2,,S600.A2F_Stat_ind_1998_06.pdf,145
-delivery_quantity,17102040,,"""Lin travaillé mais non filé, étoupes et déchets de lin“",kg,1997,year,30597962,2,,S600.A2F_Stat_ind_1998_06.pdf,145
+delivery_quantity,17102040,,"Lin travaillé mais non filé, étoupes et déchets de lin“",kg,1997,year,30597962,2,,S600.A2F_Stat_ind_1998_06.pdf,145
 delivery_quantity,17104231,,"Fils de laine ou de poils fins cardés, n.c.v.d., pour tapis",kg,1997,year,8486594,2,,S600.A2F_Stat_ind_1998_06.pdf,145
 delivery_quantity,17104252,,Fils de laine ou de poils fins peignés,kg,1997,year,307368,2,,S600.A2F_Stat_ind_1998_06.pdf,145
 delivery_quantity,17105133,,"Fils retors ou câblés de nylon ou d'autres polyamides, n.c.v.d.",kg,1997,year,4733449,2,,S600.A2F_Stat_ind_1998_06.pdf,145
@@ -47,27 +47,27 @@ delivery_quantity,24171090,,Caoutchoucs synthétiques et factices autres que lat
 delivery_quantity,24301270,,"Peintures et vernis: solutions autres qu'à base de polyesters ou de polymères ecryl. ou vinyl., >= 50% de soivant",kg,1997,year,13337753,2,,S600.A2F_Stat_ind_1998_06.pdf,153
 delivery_quantity,24301290,,Autres peintures et vernis: à base de polymères synthétiques,kg,1997,year,38273258,2,,S600.A2F_Stat_ind_1998_06.pdf,153
 delivery_quantity,24302213,,Peintures et vernis à l'huile,kg,1997,year,2047942,2,,S600.A2F_Stat_ind_1998_06.pdf,153
-delivery_quantity,24302245,,"""Autres pigments; teintures et autres matières colorantes, c.v.d.""",kg,1997,year,569584,2,,S600.A2F_Stat_ind_1998_06.pdf,153
+delivery_quantity,24302245,,"Autres pigments; teintures et autres matières colorantes, c.v.d.",kg,1997,year,569584,2,,S600.A2F_Stat_ind_1998_06.pdf,153
 delivery_quantity,24302253,,Mastics,kg,1997,year,25035397,2,,S600.A2F_Stat_ind_1998_06.pdf,153
 delivery_quantity,24302260,,Enduits non réfractaires des types utilisés en maçonnerie,kg,1997,year,26264408,2,,S600.A2F_Stat_ind_1998_06.pdf,153
 delivery_quantity,24302273,,"Solvants, diluants organiques composites à base d'acétate de butyle",kg,1997,year,266297,2,,S600.A2F_Stat_ind_1998_06.pdf,153
 delivery_quantity,24302279,,"Autres solvants, diluants organiques composites, n.c.a.",kg,1997,year,7134411,2,,S600.A2F_Stat_ind_1998_06.pdf,154
 delivery_quantity,24512020,,"Agents de surface anioniques, même c.v.d.",kg,1997,year,38719119,2,,S600.A2F_Stat_ind_1998_06.pdf,154
 delivery_quantity,24513120,,"Savons, produits et préparations de toilette, en barres, pains, morceaux. (ceux à usages médicaux incl.)",kg,1997,year,1840959,2,,S600.A2F_Stat_ind_1998_06.pdf,154
-delivery_quantity,24513179,,[Autres savons sous d'autres formes,kg,1997,year,11337915,2,,S600.A2F_Stat_ind_1998_06.pdf,154
-delivery_quantity,25137323,,"| Joints en caoutchouc vuicanisé non durci, non aivéolaire",kg,1997,year,3704205,2,,S600.A2F_Stat_ind_1998_06.pdf,155
-delivery_quantity,25137360,, |Autres articles en caoutchouc vulcanisé,kg,1997,year,1265765,2,,S600.A2F_Stat_ind_1998_06.pdf,155
+delivery_quantity,24513179,,Autres savons sous d'autres formes,kg,1997,year,11337915,2,,S600.A2F_Stat_ind_1998_06.pdf,154
+delivery_quantity,25137323,,"Joints en caoutchouc vuicanisé non durci, non aivéolaire",kg,1997,year,3704205,2,,S600.A2F_Stat_ind_1998_06.pdf,155
+delivery_quantity,25137360,,Autres articles en caoutchouc vulcanisé,kg,1997,year,1265765,2,,S600.A2F_Stat_ind_1998_06.pdf,155
 delivery_quantity,25211070,,"Monofils (coupe transversale > mm), joncs, bâtons, profilés en polymères du chlorure de vinyle",kg,1997,year,19720228,2,,S600.A2F_Stat_ind_1998_06.pdf,155
-delivery_quantity,25212157,,[Tubes et tuyaux rigides en polymère du chlorure de vinyle,kg,1997,year,26285390,2,,S600.A2F_Stat_ind_1998_06.pdf,155
+delivery_quantity,25212157,,Tubes et tuyaux rigides en polymère du chlorure de vinyle,kg,1997,year,26285390,2,,S600.A2F_Stat_ind_1998_06.pdf,155
 delivery_quantity,25212235,,"Autres tubes, tuyaux en plastique non renforcés, sans accessoires",kg,1997,year,6915785,2,,S600.A2F_Stat_ind_1998_06.pdf,155
 delivery_quantity,25213017,,"Autres plaques, feuilles, bandes. non renforcées, en polymère de l'éthylène, d'une épaisseur > mm",kg,1997,year,33387241,2,,S600.A2F_Stat_ind_1998_06.pdf,155
 delivery_quantity,25213021,,"Autres plaques, feuilles, bandes... en potymère du propylène à orientation biaxiale, épaisseur =< mm",kg,1997,year,127291013,2,,S600.A2F_Stat_ind_1998_06.pdf,155
-delivery_quantity,25213049,,"plaques.., souples, en polymère | du chlorure de vinyle, plastifié, | épaisseur > mm |",kg,1997,year,7896976,2,,S600.A2F_Stat_ind_1998_06.pdf,155
-delivery_quantity,25213053,," |Autres plaques, feuilles, bandes en polymétacrylate de méthyle",kg,1997,year,5748634,2,,S600.A2F_Stat_ind_1998_06.pdf,155
+delivery_quantity,25213049,,"plaques.., souples, en polymère du chlorure de vinyle, plastifié, épaisseur > mm",kg,1997,year,7896976,2,,S600.A2F_Stat_ind_1998_06.pdf,155
+delivery_quantity,25213053,,"Autres plaques, feuilles, bandes en polymétacrylate de méthyle",kg,1997,year,5748634,2,,S600.A2F_Stat_ind_1998_06.pdf,155
 delivery_quantity,25213062,,"Autres plaques, feuilles, bandes en polyéthylène téréphtalate",kg,1997,year,4183645,2,,S600.A2F_Stat_ind_1998_06.pdf,155
 delivery_quantity,25213082,,"Autres plaques, feuilles, bandes, pellicules et lames, en polyamides",kg,1997,year,1639585,2,,S600.A2F_Stat_ind_1998_06.pdf,155
 delivery_quantity,26121255,,"Verres de sécurité formé de feuilles contrecollées pour véhicuies automobiles, tracteurs",kg,1997,year,35977634,2,,S600.A2F_Stat_ind_1998_06.pdf,157
-delivery_quantity,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : | véhicules Î,m2,1997,year,5495003,2,,S600.A2F_Stat_ind_1998_06.pdf,157
+delivery_quantity,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : véhicules Î,m2,1997,year,5495003,2,,S600.A2F_Stat_ind_1998_06.pdf,157
 delivery_quantity,26141150,,Mèches et fils en filaments de fibres de verre,kg,1997,year,42087726,2,,S600.A2F_Stat_ind_1998_06.pdf,157
 delivery_quantity,26261300,,"Ciments, mortiers, bétons et compositions similaires réfractaires, à l'exclusion des produits du SH",kg,1997,year,36920416,2,,S600.A2F_Stat_ind_1998_06.pdf,157
 delivery_quantity,26511100,,Ciments non pulvérisés dits clinkers,kg,1997,year,2924805603,2,,S600.A2F_Stat_ind_1998_06.pdf,157
@@ -78,15 +78,7 @@ delivery_quantity,26611130,,"Blocs et briques pour la construction en ciment, b�
 delivery_quantity,26611200,,"Eléments structurels préfabr. pour le bâtiment ou le génie civil, en ciment, béton ou pierre artific., même armés",kg,1997,year,3768742550,2,,S600.A2F_Stat_ind_1998_06.pdf,157
 delivery_quantity,26611300,,"Tuyaux en ciment, béton ou pierre artificielle, même armés y compris les accessoires",kg,1997,year,455580951,2,,S600.A2F_Stat_ind_1998_06.pdf,157
 delivery_quantity,26631000,,"Béton non-réfractaire, prêt à la coulée",kg,1997,year,15851740405,2,,S600.A2F_Stat_ind_1998_06.pdf,157
-delivery_quantity,26641000,, |Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,kg,1997,year,770152351,2,,S600.A2F_Stat_ind_1998_06.pdf,157
-delivery_value,100,,,1000 BEF,1997-01,month,136516,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,100,,,1000 BEF,1997-02,month,96194,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,100,,,1000 BEF,1997-03,month,81546,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,100,,,1000 BEF,1997-04,month,1422276,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,11772,,,1000 BEF,1997-01,month,27437,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,11772,,,1000 BEF,1997-02,month,25231,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,11772,,,1000 BEF,1997-03,month,24368,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,11772,,,1000 BEF,1997-04,month,226490,2,,S600.A2N_Ind_stat_1998_04.pdf,145
+delivery_quantity,26641000,,Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,kg,1997,year,770152351,2,,S600.A2F_Stat_ind_1998_06.pdf,157
 delivery_value,14,ANDERE DELFSTOFFEN waarvan :,PRODUITS DIVERS DES INDUSTRIES EXTRACTIVES dont :,1000 BEF,1996-01,month,1339164,5,1303571,S600.A2N_Ind_stat_1997_08.pdf,78
 delivery_value,14,ANDERE DELFSTOFFEN waarvan :,PRODUITS DIVERS DES INDUSTRIES EXTRACTIVES dont :,1000 BEF,1996-02,month,1181023,5,1129990,S600.A2N_Ind_stat_1997_08.pdf,78
 delivery_value,14,ANDERE DELFSTOFFEN waarvan :,PRODUITS DIVERS DES INDUSTRIES EXTRACTIVES dont :,1000 BEF,1996-03,month,1823668,5,1751494,S600.A2N_Ind_stat_1997_08.pdf,78
@@ -171,10 +163,6 @@ delivery_value,14301,Mineralen voor de chemische en kunstmestindustrie,Minéraux
 delivery_value,14301,Mineralen voor de chemische en kunstmestindustrie,Minéraux pour l'industrie chimique et engrais naturels,1000 BEF,1997-02,month,94491,7,491,S600.A2N_Ind_stat_1998_04.pdf,78
 delivery_value,14301,Mineralen voor de chemische en kunstmestindustrie,Minéraux pour l'industrie chimique et engrais naturels,1000 BEF,1997-03,month,129335,8,,S600.A2N_Ind_stat_1998_04.pdf,78
 delivery_value,14301,Mineralen voor de chemische en kunstmestindustrie,Minéraux pour l'industrie chimique et engrais naturels,1000 BEF,1997-04,month,132181,6,132,S600.A2N_Ind_stat_1998_04.pdf,78
-delivery_value,148,,,1000 BEF,1997-01,month,130979,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,148,,,1000 BEF,1997-02,month,132919,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,148,,,1000 BEF,1997-03,month,102832,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,148,,,1000 BEF,1997-04,month,1705373,2,,S600.A2N_Ind_stat_1998_04.pdf,121
 delivery_value,15,VOEDINGSMIDDELEN EN DRANKEN,PRODUITS DES INDUSTRIES ALIMENTAIRES,1000 BEF,1996-01,month,44879831,2,44848441,S600.A2N_Ind_stat_1997_08.pdf,78
 delivery_value,15,VOEDINGSMIDDELEN EN DRANKEN,PRODUITS DES INDUSTRIES ALIMENTAIRES,1000 BEF,1996-02,month,43562837,2,43540091,S600.A2N_Ind_stat_1997_08.pdf,78
 delivery_value,15,VOEDINGSMIDDELEN EN DRANKEN,PRODUITS DES INDUSTRIES ALIMENTAIRES,1000 BEF,1996-03,month,45863658,2,45754149,S600.A2N_Ind_stat_1997_08.pdf,78
@@ -401,14 +389,14 @@ delivery_value,15131150,"Ander varkensvlees, gedroogd, gezouten of gerookt, n.e.
 delivery_value,15131150,"Ander varkensvlees, gedroogd, gezouten of gerookt, n.e.g.","Autres viandes de porc comestibles, séchées, salées ou fumées",1000 BEF,1997-02,month,205855,5,,S600.A2N_Ind_stat_1998_04.pdf,80
 delivery_value,15131150,"Ander varkensvlees, gedroogd, gezouten of gerookt, n.e.g.","Autres viandes de porc comestibles, séchées, salées ou fumées",1000 BEF,1997-03,month,225933,6,,S600.A2N_Ind_stat_1998_04.pdf,80
 delivery_value,15131150,"Ander varkensvlees, gedroogd, gezouten of gerookt, n.e.g.","Autres viandes de porc comestibles, séchées, salées ou fumées",1000 BEF,1997-04,month,267462,6,,S600.A2N_Ind_stat_1998_04.pdf,80
-delivery_value,15131170,,"[Viandes bovines, séchées, salées ou fumées",1000 BEF,1996-01,month,24781,4,,S600.A2F_Stat_ind_1997_08.pdf,80
-delivery_value,15131170,,"[Viandes bovines, séchées, salées ou fumées",1000 BEF,1996-02,month,23101,4,,S600.A2F_Stat_ind_1997_08.pdf,80
-delivery_value,15131170,,"[Viandes bovines, séchées, salées ou fumées",1000 BEF,1996-03,month,23280,4,,S600.A2F_Stat_ind_1997_08.pdf,80
-delivery_value,15131170,,"[Viandes bovines, séchées, salées ou fumées",1000 BEF,1996-04,month,22812,4,,S600.A2F_Stat_ind_1997_08.pdf,80
-delivery_value,15131170,,"[Viandes bovines, séchées, salées ou fumées",1000 BEF,1997-01,month,15780,6,,S600.A2N_Ind_stat_1998_04.pdf,80
-delivery_value,15131170,,"[Viandes bovines, séchées, salées ou fumées",1000 BEF,1997-02,month,14121,5,,S600.A2N_Ind_stat_1998_04.pdf,80
-delivery_value,15131170,,"[Viandes bovines, séchées, salées ou fumées",1000 BEF,1997-03,month,14833,6,,S600.A2N_Ind_stat_1998_04.pdf,80
-delivery_value,15131170,,"[Viandes bovines, séchées, salées ou fumées",1000 BEF,1997-04,month,16449,6,,S600.A2N_Ind_stat_1998_04.pdf,80
+delivery_value,15131170,,"Viandes bovines, séchées, salées ou fumées",1000 BEF,1996-01,month,24781,4,,S600.A2F_Stat_ind_1997_08.pdf,80
+delivery_value,15131170,,"Viandes bovines, séchées, salées ou fumées",1000 BEF,1996-02,month,23101,4,,S600.A2F_Stat_ind_1997_08.pdf,80
+delivery_value,15131170,,"Viandes bovines, séchées, salées ou fumées",1000 BEF,1996-03,month,23280,4,,S600.A2F_Stat_ind_1997_08.pdf,80
+delivery_value,15131170,,"Viandes bovines, séchées, salées ou fumées",1000 BEF,1996-04,month,22812,4,,S600.A2F_Stat_ind_1997_08.pdf,80
+delivery_value,15131170,,"Viandes bovines, séchées, salées ou fumées",1000 BEF,1997-01,month,15780,6,,S600.A2N_Ind_stat_1998_04.pdf,80
+delivery_value,15131170,,"Viandes bovines, séchées, salées ou fumées",1000 BEF,1997-02,month,14121,5,,S600.A2N_Ind_stat_1998_04.pdf,80
+delivery_value,15131170,,"Viandes bovines, séchées, salées ou fumées",1000 BEF,1997-03,month,14833,6,,S600.A2N_Ind_stat_1998_04.pdf,80
+delivery_value,15131170,,"Viandes bovines, séchées, salées ou fumées",1000 BEF,1997-04,month,16449,6,,S600.A2N_Ind_stat_1998_04.pdf,80
 delivery_value,15131190,,"Autres viandes, abats comestibles (poudres et farines incl.), séchés, Salés ou fumés",1000 BEF,1996-01,month,77099,3,,S600.A2F_Stat_ind_1997_08.pdf,80
 delivery_value,15131190,,"Autres viandes, abats comestibles (poudres et farines incl.), séchés, Salés ou fumés",1000 BEF,1996-02,month,79279,3,,S600.A2F_Stat_ind_1997_08.pdf,80
 delivery_value,15131190,,"Autres viandes, abats comestibles (poudres et farines incl.), séchés, Salés ou fumés",1000 BEF,1996-03,month,81588,3,,S600.A2F_Stat_ind_1997_08.pdf,80
@@ -1116,10 +1104,10 @@ delivery_value,15842290,"Bereidingen, cacao bevattend, excl. chocolate in repen/
 delivery_value,15842290,"Bereidingen, cacao bevattend, excl. chocolate in repen/staven/blokken e.d, bonbons- pralines- boterhampasta-",Autres préparations contenant du cacao,1000 BEF,1997-02,month,48734,9,,S600.A2N_Ind_stat_1998_04.pdf,86
 delivery_value,15842290,"Bereidingen, cacao bevattend, excl. chocolate in repen/staven/blokken e.d, bonbons- pralines- boterhampasta-",Autres préparations contenant du cacao,1000 BEF,1997-03,month,47811,10,,S600.A2N_Ind_stat_1998_04.pdf,86
 delivery_value,15842290,"Bereidingen, cacao bevattend, excl. chocolate in repen/staven/blokken e.d, bonbons- pralines- boterhampasta-",Autres préparations contenant du cacao,1000 BEF,1997-04,month,56983,9,,S600.A2N_Ind_stat_1998_04.pdf,86
-delivery_value,15842330,"Suikerwerk, witte chocolade","Préparation dite ‘chocolat blanc""",1000 BEF,1997-01,month,219048,6,,S600.A2N_Ind_stat_1998_04.pdf,86
-delivery_value,15842330,"Suikerwerk, witte chocolade","Préparation dite ‘chocolat blanc""",1000 BEF,1997-02,month,279689,5,,S600.A2N_Ind_stat_1998_04.pdf,86
-delivery_value,15842330,"Suikerwerk, witte chocolade","Préparation dite ‘chocolat blanc""",1000 BEF,1997-03,month,218573,7,,S600.A2N_Ind_stat_1998_04.pdf,86
-delivery_value,15842330,"Suikerwerk, witte chocolade","Préparation dite ‘chocolat blanc""",1000 BEF,1997-04,month,188017,7,,S600.A2N_Ind_stat_1998_04.pdf,86
+delivery_value,15842330,"Suikerwerk, witte chocolade",Préparation dite ‘chocolat blanc,1000 BEF,1997-01,month,219048,6,,S600.A2N_Ind_stat_1998_04.pdf,86
+delivery_value,15842330,"Suikerwerk, witte chocolade",Préparation dite ‘chocolat blanc,1000 BEF,1997-02,month,279689,5,,S600.A2N_Ind_stat_1998_04.pdf,86
+delivery_value,15842330,"Suikerwerk, witte chocolade",Préparation dite ‘chocolat blanc,1000 BEF,1997-03,month,218573,7,,S600.A2N_Ind_stat_1998_04.pdf,86
+delivery_value,15842330,"Suikerwerk, witte chocolade",Préparation dite ‘chocolat blanc,1000 BEF,1997-04,month,188017,7,,S600.A2N_Ind_stat_1998_04.pdf,86
 delivery_value,15842365,"Gom- en geleiprodukten, inclusief vruchtenpasta s toebereid als suikergoed",Gommes et autres confiseries à base de {pâtes de fruits sous forme gélifiants e sucrerie incl.),1000 BEF,1997-01,month,239716,5,,S600.A2N_Ind_stat_1998_04.pdf,86
 delivery_value,15842365,"Gom- en geleiprodukten, inclusief vruchtenpasta s toebereid als suikergoed",Gommes et autres confiseries à base de {pâtes de fruits sous forme gélifiants e sucrerie incl.),1000 BEF,1997-02,month,273305,6,,S600.A2N_Ind_stat_1998_04.pdf,86
 delivery_value,15842365,"Gom- en geleiprodukten, inclusief vruchtenpasta s toebereid als suikergoed",Gommes et autres confiseries à base de {pâtes de fruits sous forme gélifiants e sucrerie incl.),1000 BEF,1997-03,month,292949,7,,S600.A2N_Ind_stat_1998_04.pdf,86
@@ -1221,14 +1209,14 @@ delivery_value,15871230,Tomatenketchup en andere tomatensausen,Tomato-ketchup et
 delivery_value,15871230,Tomatenketchup en andere tomatensausen,Tomato-ketchup et autres sauces tomates,1000 BEF,1997-01,month,23706,5,,S600.A2N_Ind_stat_1998_04.pdf,88
 delivery_value,15871230,Tomatenketchup en andere tomatensausen,Tomato-ketchup et autres sauces tomates,1000 BEF,1997-03,month,26439,5,,S600.A2N_Ind_stat_1998_04.pdf,88
 delivery_value,15871230,Tomatenketchup en andere tomatensausen,Tomato-ketchup et autres sauces tomates,1000 BEF,1997-04,month,29955,5,,S600.A2N_Ind_stat_1998_04.pdf,88
-delivery_value,15871270,," |Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1996-01,month,280847,7,,S600.A2N_Ind_stat_1997_07.pdf,86
-delivery_value,15871270,," |Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1996-02,month,269607,6,,S600.A2N_Ind_stat_1997_07.pdf,86
-delivery_value,15871270,," |Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1996-03,month,344274,7,,S600.A2F_Stat_ind_1997_07.pdf,86
-delivery_value,15871270,," |Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1996-04,month,410040,5,410049,S600.A2N_Ind_stat_1997_07.pdf,86
-delivery_value,15871270,," |Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1997-01,month,357282,5,,S600.A2N_Ind_stat_1998_04.pdf,88
-delivery_value,15871270,," |Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1997-02,month,325293,5,,S600.A2N_Ind_stat_1998_04.pdf,88
-delivery_value,15871270,," |Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1997-03,month,383265,5,,S600.A2N_Ind_stat_1998_04.pdf,88
-delivery_value,15871270,," |Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1997-04,month,475240,5,,S600.A2N_Ind_stat_1998_04.pdf,88
+delivery_value,15871270,,"Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1996-01,month,280847,7,,S600.A2N_Ind_stat_1997_07.pdf,86
+delivery_value,15871270,,"Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1996-02,month,269607,6,,S600.A2N_Ind_stat_1997_07.pdf,86
+delivery_value,15871270,,"Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1996-03,month,344274,7,,S600.A2F_Stat_ind_1997_07.pdf,86
+delivery_value,15871270,,"Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1996-04,month,410040,5,410049,S600.A2N_Ind_stat_1997_07.pdf,86
+delivery_value,15871270,,"Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1997-01,month,357282,5,,S600.A2N_Ind_stat_1998_04.pdf,88
+delivery_value,15871270,,"Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1997-02,month,325293,5,,S600.A2N_Ind_stat_1998_04.pdf,88
+delivery_value,15871270,,"Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1997-03,month,383265,5,,S600.A2N_Ind_stat_1998_04.pdf,88
+delivery_value,15871270,,"Autres préparations pour sauces, sauces, condiments et assaisonnements",1000 BEF,1997-04,month,475240,5,,S600.A2N_Ind_stat_1998_04.pdf,88
 delivery_value,158810,voedingspreparaten en Gehomogeniseerde dieetvoeding,Aliments adaptés à l'enfant et diététiques,1000 BEF,1996-01,month,93649,6,83649,S600.A2N_Ind_stat_1997_08.pdf,88
 delivery_value,158810,voedingspreparaten en Gehomogeniseerde dieetvoeding,Aliments adaptés à l'enfant et diététiques,1000 BEF,1996-02,month,112957,6,,S600.A2N_Ind_stat_1997_08.pdf,88
 delivery_value,158810,voedingspreparaten en Gehomogeniseerde dieetvoeding,Aliments adaptés à l'enfant et diététiques,1000 BEF,1996-03,month,144235,7,,S600.A2N_Ind_stat_1997_08.pdf,88
@@ -1244,14 +1232,14 @@ delivery_value,1589,Overige voedingsmiddelen waarvan :,Produits alimentaires div
 delivery_value,15891,Overige voedingsmiddelen waarvan :,Produits alimentaires n.c.a. dont :,1000 BEF,1996-01,month,1048133,5,,S600.A2N_Ind_stat_1997_06.pdf,88
 delivery_value,15891,Overige voedingsmiddelen waarvan :,Produits alimentaires n.c.a. dont :,1000 BEF,1996-02,month,1012842,4,,S600.A2N_Ind_stat_1997_06.pdf,88
 delivery_value,15891,Overige voedingsmiddelen waarvan :,Produits alimentaires n.c.a. dont :,1000 BEF,1996-03,month,1075589,5,,S600.A2N_Ind_stat_1997_06.pdf,88
-delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès""",1000 BEF,1996-01,month,31719,6,81719,S600.A2N_Ind_stat_1997_08.pdf,88
-delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès""",1000 BEF,1996-02,month,25372,6,,S600.A2N_Ind_stat_1997_08.pdf,88
-delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès""",1000 BEF,1996-03,month,27200,6,27,S600.A2N_Ind_stat_1997_08.pdf,88
-delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès""",1000 BEF,1996-04,month,21658,6,,S600.A2N_Ind_stat_1997_08.pdf,88
-delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès""",1000 BEF,1997-01,month,44714,7,,S600.A2N_Ind_stat_1998_04.pdf,88
-delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès""",1000 BEF,1997-02,month,33133,6,83133,S600.A2N_Ind_stat_1998_04.pdf,88
-delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès""",1000 BEF,1997-03,month,33876,7,83876,S600.A2N_Ind_stat_1998_04.pdf,88
-delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès""",1000 BEF,1997-04,month,32122,7,,S600.A2N_Ind_stat_1998_04.pdf,88
+delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès",1000 BEF,1996-01,month,31719,6,81719,S600.A2N_Ind_stat_1997_08.pdf,88
+delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès",1000 BEF,1996-02,month,25372,6,,S600.A2N_Ind_stat_1997_08.pdf,88
+delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès",1000 BEF,1996-03,month,27200,6,27,S600.A2N_Ind_stat_1997_08.pdf,88
+delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès",1000 BEF,1996-04,month,21658,6,,S600.A2N_Ind_stat_1997_08.pdf,88
+delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès",1000 BEF,1997-01,month,44714,7,,S600.A2N_Ind_stat_1998_04.pdf,88
+delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès",1000 BEF,1997-02,month,33133,6,83133,S600.A2N_Ind_stat_1998_04.pdf,88
+delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès",1000 BEF,1997-03,month,33876,7,83876,S600.A2N_Ind_stat_1998_04.pdf,88
+delivery_value,15891100,,"“Préparations pour soupes, potages; Soupes, potages, bouillons préparès",1000 BEF,1997-04,month,32122,7,,S600.A2N_Ind_stat_1998_04.pdf,88
 delivery_value,158914,Andere voedingsmiddelen n.e.g. waarvan :,Autres produits alimentaires divers dont :,1000 BEF,1996-01,month,725768,7,,S600.A2N_Ind_stat_1997_08.pdf,88
 delivery_value,158914,Andere voedingsmiddelen n.e.g. waarvan :,Autres produits alimentaires divers dont :,1000 BEF,1996-02,month,689178,6,,S600.A2N_Ind_stat_1997_08.pdf,88
 delivery_value,15891439,,"Préparations alimentaires de farines, semoules, amidons, fécules, etc.",1000 BEF,1996-01,month,75189,7,,S600.A2N_Ind_stat_1997_08.pdf,88
@@ -1393,10 +1381,10 @@ delivery_value,16001150,"Sigaretten, tabak bevattend",Cigarettes contenant du ta
 delivery_value,16001150,"Sigaretten, tabak bevattend",Cigarettes contenant du tabac,1000 BEF,1997-02,month,1264537,8,,S600.A2N_Ind_stat_1998_04.pdf,90
 delivery_value,16001150,"Sigaretten, tabak bevattend",Cigarettes contenant du tabac,1000 BEF,1997-03,month,1481291,9,,S600.A2N_Ind_stat_1998_04.pdf,90
 delivery_value,16001150,"Sigaretten, tabak bevattend",Cigarettes contenant du tabac,1000 BEF,1997-04,month,1435887,8,,S600.A2N_Ind_stat_1998_04.pdf,90
-delivery_value,17102040,,"""Lin travaillé mais non filé, étoupes et déchets de lin“",1000 BEF,1997-01,month,78733,5,,S600.A2N_Ind_stat_1998_02.pdf,90
-delivery_value,17102040,,"""Lin travaillé mais non filé, étoupes et déchets de lin“",1000 BEF,1997-02,month,110044,4,,S600.A2N_Ind_stat_1998_04.pdf,90
-delivery_value,17102040,,"""Lin travaillé mais non filé, étoupes et déchets de lin“",1000 BEF,1997-03,month,83211,5,,S600.A2N_Ind_stat_1998_04.pdf,90
-delivery_value,17102040,,"""Lin travaillé mais non filé, étoupes et déchets de lin“",1000 BEF,1997-04,month,104881,6,,S600.A2N_Ind_stat_1998_04.pdf,90
+delivery_value,17102040,,"Lin travaillé mais non filé, étoupes et déchets de lin“",1000 BEF,1997-01,month,78733,5,,S600.A2N_Ind_stat_1998_02.pdf,90
+delivery_value,17102040,,"Lin travaillé mais non filé, étoupes et déchets de lin“",1000 BEF,1997-02,month,110044,4,,S600.A2N_Ind_stat_1998_04.pdf,90
+delivery_value,17102040,,"Lin travaillé mais non filé, étoupes et déchets de lin“",1000 BEF,1997-03,month,83211,5,,S600.A2N_Ind_stat_1998_04.pdf,90
+delivery_value,17102040,,"Lin travaillé mais non filé, étoupes et déchets de lin“",1000 BEF,1997-04,month,104881,6,,S600.A2N_Ind_stat_1998_04.pdf,90
 delivery_value,17104,Textielgarens van natuurlijke vezels waarvan :,Fils de fibres naturelles dont :,1000 BEF,1996-01,month,531397,4,,S600.A2N_Ind_stat_1997_08.pdf,88
 delivery_value,17104,Textielgarens van natuurlijke vezels waarvan :,Fils de fibres naturelles dont :,1000 BEF,1996-02,month,543098,3,,S600.A2N_Ind_stat_1997_08.pdf,88
 delivery_value,17104,Textielgarens van natuurlijke vezels waarvan :,Fils de fibres naturelles dont :,1000 BEF,1996-03,month,534716,4,,S600.A2N_Ind_stat_1997_08.pdf,88
@@ -2162,13 +2150,13 @@ delivery_value,18213015,"Werkkleding voor heren/iongens, van synth. of kunstm. v
 delivery_value,18213015,"Werkkleding voor heren/iongens, van synth. of kunstm. vezels andere dan van breigoed","Vêtements de travail en fibres artifi- cielles ou synthétiques, autres qu'en bonneterie, pour hommes ou garçonnets",1000 BEF,1996-04,month,18853,2,,S600.A2N_Ind_stat_1997_08.pdf,96
 delivery_value,18213015,"Werkkleding voor heren/iongens, van synth. of kunstm. vezels andere dan van breigoed","Vêtements de travail en fibres artifi- cielles ou synthétiques, autres qu'en bonneterie, pour hommes ou garçonnets",1000 BEF,1997-01,month,42099,9,,S600.A2N_Ind_stat_1998_04.pdf,98
 delivery_value,18213015,"Werkkleding voor heren/iongens, van synth. of kunstm. vezels andere dan van breigoed","Vêtements de travail en fibres artifi- cielles ou synthétiques, autres qu'en bonneterie, pour hommes ou garçonnets",1000 BEF,1997-04,month,33814,6,83814,S600.A2N_Ind_stat_1998_04.pdf,98
-delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes |",1000 BEF,1996-01,month,1104,2,,S600.A2N_Ind_stat_1997_08.pdf,96
-delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes |",1000 BEF,1996-02,month,798,2,,S600.A2N_Ind_stat_1997_08.pdf,96
-delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes |",1000 BEF,1996-04,month,926,2,,S600.A2N_Ind_stat_1997_08.pdf,96
-delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes |",1000 BEF,1997-01,month,518,8,,S600.A2N_Ind_stat_1998_04.pdf,98
-delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes |",1000 BEF,1997-02,month,402,9,,S600.A2N_Ind_stat_1998_04.pdf,98
-delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes |",1000 BEF,1997-03,month,533,7,5383,S600.A2N_Ind_stat_1998_04.pdf,98
-delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes |",1000 BEF,1997-04,month,1204,7,,S600.A2N_Ind_stat_1998_04.pdf,98
+delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes",1000 BEF,1996-01,month,1104,2,,S600.A2N_Ind_stat_1997_08.pdf,96
+delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes",1000 BEF,1996-02,month,798,2,,S600.A2N_Ind_stat_1997_08.pdf,96
+delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes",1000 BEF,1996-04,month,926,2,,S600.A2N_Ind_stat_1997_08.pdf,96
+delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes",1000 BEF,1997-01,month,518,8,,S600.A2N_Ind_stat_1998_04.pdf,98
+delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes",1000 BEF,1997-02,month,402,9,,S600.A2N_Ind_stat_1998_04.pdf,98
+delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes",1000 BEF,1997-03,month,533,7,5383,S600.A2N_Ind_stat_1998_04.pdf,98
+delivery_value,18213021,Bedrijfskleding voor dames/meisjes van katoen n.e.g. andere dan van breigoed,"Tabliers, blouses et autres vêtements de travail de coton, autres qu'en bonneterie, pour femmes ou fillettes",1000 BEF,1997-04,month,1204,7,,S600.A2N_Ind_stat_1998_04.pdf,98
 delivery_value,18213025,"Bedrijfskleding voor dames/meisjes, van of kunstm. vezels, n.e.g. andere gmt. fan van breigoed","Tabliers, blouses & autres vêtements de travail, fibres artif. ou synth., autres que de bonneterie, pour femmes etc.",1000 BEF,1996-01,month,27569,2,,S600.A2N_Ind_stat_1997_08.pdf,96
 delivery_value,18213025,"Bedrijfskleding voor dames/meisjes, van of kunstm. vezels, n.e.g. andere gmt. fan van breigoed","Tabliers, blouses & autres vêtements de travail, fibres artif. ou synth., autres que de bonneterie, pour femmes etc.",1000 BEF,1996-02,month,32462,2,,S600.A2N_Ind_stat_1997_08.pdf,96
 delivery_value,18213025,"Bedrijfskleding voor dames/meisjes, van of kunstm. vezels, n.e.g. andere gmt. fan van breigoed","Tabliers, blouses & autres vêtements de travail, fibres artif. ou synth., autres que de bonneterie, pour femmes etc.",1000 BEF,1996-04,month,29514,2,,S600.A2N_Ind_stat_1997_08.pdf,96
@@ -2251,14 +2239,14 @@ delivery_value,18222443,"Lange broeken, enz, voor heren/jongens, van ander katoe
 delivery_value,18222443,"Lange broeken, enz, voor heren/jongens, van ander katoen","Pantalons et culottes de coton autre que ‘Denim' ou velours, autres que de travail, pour hommes ou garçonnets",1000 BEF,1997-02,month,19560,8,,S600.A2N_Ind_stat_1998_04.pdf,98
 delivery_value,18222443,"Lange broeken, enz, voor heren/jongens, van ander katoen","Pantalons et culottes de coton autre que ‘Denim' ou velours, autres que de travail, pour hommes ou garçonnets",1000 BEF,1997-03,month,9021,7,,S600.A2N_Ind_stat_1998_04.pdf,98
 delivery_value,18222443,"Lange broeken, enz, voor heren/jongens, van ander katoen","Pantalons et culottes de coton autre que ‘Denim' ou velours, autres que de travail, pour hommes ou garçonnets",1000 BEF,1997-04,month,11149,7,,S600.A2N_Ind_stat_1998_04.pdf,98
-delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de | laine ou de poils fins, pour hommes ou garçonnets |",1000 BEF,1996-01,month,4791,4,,S600.A2N_Ind_stat_1997_08.pdf,98
-delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de | laine ou de poils fins, pour hommes ou garçonnets |",1000 BEF,1996-02,month,3872,4,,S600.A2N_Ind_stat_1997_08.pdf,98
-delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de | laine ou de poils fins, pour hommes ou garçonnets |",1000 BEF,1996-03,month,10070,3,19070,S600.A2N_Ind_stat_1997_08.pdf,98
-delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de | laine ou de poils fins, pour hommes ou garçonnets |",1000 BEF,1996-04,month,4265,4,,S600.A2N_Ind_stat_1997_08.pdf,98
-delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de | laine ou de poils fins, pour hommes ou garçonnets |",1000 BEF,1997-01,month,14695,7,4488,S600.A2N_Ind_stat_1998_04.pdf,98
-delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de | laine ou de poils fins, pour hommes ou garçonnets |",1000 BEF,1997-02,month,7845,8,,S600.A2N_Ind_stat_1998_04.pdf,98
-delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de | laine ou de poils fins, pour hommes ou garçonnets |",1000 BEF,1997-03,month,3365,6,8365,S600.A2N_Ind_stat_1998_04.pdf,98
-delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de | laine ou de poils fins, pour hommes ou garçonnets |",1000 BEF,1997-04,month,5976,7,,S600.A2N_Ind_stat_1998_04.pdf,98
+delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de laine ou de poils fins, pour hommes ou garçonnets",1000 BEF,1996-01,month,4791,4,,S600.A2N_Ind_stat_1997_08.pdf,98
+delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de laine ou de poils fins, pour hommes ou garçonnets",1000 BEF,1996-02,month,3872,4,,S600.A2N_Ind_stat_1997_08.pdf,98
+delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de laine ou de poils fins, pour hommes ou garçonnets",1000 BEF,1996-03,month,10070,3,19070,S600.A2N_Ind_stat_1997_08.pdf,98
+delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de laine ou de poils fins, pour hommes ou garçonnets",1000 BEF,1996-04,month,4265,4,,S600.A2N_Ind_stat_1997_08.pdf,98
+delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de laine ou de poils fins, pour hommes ou garçonnets",1000 BEF,1997-01,month,14695,7,4488,S600.A2N_Ind_stat_1998_04.pdf,98
+delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de laine ou de poils fins, pour hommes ou garçonnets",1000 BEF,1997-02,month,7845,8,,S600.A2N_Ind_stat_1998_04.pdf,98
+delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de laine ou de poils fins, pour hommes ou garçonnets",1000 BEF,1997-03,month,3365,6,8365,S600.A2N_Ind_stat_1998_04.pdf,98
+delivery_value,18222444,"Lange broeken, enz., voor heren/jongens, van wol (excl. werkkleding)","Pantalons et culottes et shorts de laine ou de poils fins, pour hommes ou garçonnets",1000 BEF,1997-04,month,5976,7,,S600.A2N_Ind_stat_1998_04.pdf,98
 delivery_value,18222446,"broeken voor heren/jongens, van Lange synthetische vezelstoffen",,1000 BEF,1996-01,month,25495,2,,S600.A2N_Ind_stat_1997_04.pdf,98
 delivery_value,18222446,"broeken voor heren/jongens, van Lange synthetische vezelstoffen",,1000 BEF,1996-02,month,36918,2,,S600.A2N_Ind_stat_1997_04.pdf,98
 delivery_value,18222446,"broeken voor heren/jongens, van Lange synthetische vezelstoffen",,1000 BEF,1996-03,month,46354,2,,S600.A2N_Ind_stat_1997_04.pdf,98
@@ -2269,10 +2257,10 @@ delivery_value,18222449,"Lange/korte broeken en Am. overalls voor heren/jongens,
 delivery_value,18222449,"Lange/korte broeken en Am. overalls voor heren/jongens, van andere textielst.",,1000 BEF,1996-04,month,12040,6,,S600.A2N_Ind_stat_1997_08.pdf,98
 delivery_value,18222449,"Lange/korte broeken en Am. overalls voor heren/jongens, van andere textielst.",,1000 BEF,1997-01,month,20150,2,,S600.A2N_Ind_stat_1997_10.pdf,96
 delivery_value,18222449,"Lange/korte broeken en Am. overalls voor heren/jongens, van andere textielst.",,1000 BEF,1997-02,month,20613,2,,S600.A2N_Ind_stat_1997_10.pdf,96
-delivery_value,18223,"Overige bovenkleding, voor dames of voor meisjes","Vêtements de dessus, en tissu, pour femmes |",1000 BEF,1996-01,month,778831,5,718831,S600.A2N_Ind_stat_1997_08.pdf,98
-delivery_value,18223,"Overige bovenkleding, voor dames of voor meisjes","Vêtements de dessus, en tissu, pour femmes |",1000 BEF,1996-02,month,768946,6,,S600.A2N_Ind_stat_1997_08.pdf,98
-delivery_value,18223,"Overige bovenkleding, voor dames of voor meisjes","Vêtements de dessus, en tissu, pour femmes |",1000 BEF,1996-03,month,690911,4,690811,S600.A2N_Ind_stat_1997_08.pdf,98
-delivery_value,18223,"Overige bovenkleding, voor dames of voor meisjes","Vêtements de dessus, en tissu, pour femmes |",1000 BEF,1996-04,month,464724,5,484724,S600.A2N_Ind_stat_1997_08.pdf,98
+delivery_value,18223,"Overige bovenkleding, voor dames of voor meisjes","Vêtements de dessus, en tissu, pour femmes",1000 BEF,1996-01,month,778831,5,718831,S600.A2N_Ind_stat_1997_08.pdf,98
+delivery_value,18223,"Overige bovenkleding, voor dames of voor meisjes","Vêtements de dessus, en tissu, pour femmes",1000 BEF,1996-02,month,768946,6,,S600.A2N_Ind_stat_1997_08.pdf,98
+delivery_value,18223,"Overige bovenkleding, voor dames of voor meisjes","Vêtements de dessus, en tissu, pour femmes",1000 BEF,1996-03,month,690911,4,690811,S600.A2N_Ind_stat_1997_08.pdf,98
+delivery_value,18223,"Overige bovenkleding, voor dames of voor meisjes","Vêtements de dessus, en tissu, pour femmes",1000 BEF,1996-04,month,464724,5,484724,S600.A2N_Ind_stat_1997_08.pdf,98
 delivery_value,182231,"Mantels, capes, anoraks, blousons en dergelijke artikelen, voor dames of voor meisjes","Manteaux, en tissu, pour femmes",1000 BEF,1996-01,month,136342,6,,S600.A2N_Ind_stat_1997_08.pdf,98
 delivery_value,182231,"Mantels, capes, anoraks, blousons en dergelijke artikelen, voor dames of voor meisjes","Manteaux, en tissu, pour femmes",1000 BEF,1996-02,month,94217,6,,S600.A2N_Ind_stat_1997_08.pdf,98
 delivery_value,182231,"Mantels, capes, anoraks, blousons en dergelijke artikelen, voor dames of voor meisjes","Manteaux, en tissu, pour femmes",1000 BEF,1996-03,month,46963,6,,S600.A2N_Ind_stat_1997_08.pdf,98
@@ -2628,9 +2616,6 @@ delivery_value,18301,Bont; artikelen van bont,Pelleteries et fourrures,1000 BEF,
 delivery_value,18301,Bont; artikelen van bont,Pelleteries et fourrures,1000 BEF,1997-02,month,69682,7,,S600.A2N_Ind_stat_1998_04.pdf,102
 delivery_value,18301,Bont; artikelen van bont,Pelleteries et fourrures,1000 BEF,1997-03,month,112356,7,,S600.A2N_Ind_stat_1998_04.pdf,102
 delivery_value,18301,Bont; artikelen van bont,Pelleteries et fourrures,1000 BEF,1997-04,month,154429,6,,S600.A2N_Ind_stat_1998_04.pdf,102
-delivery_value,187,,,1000 BEF,1997-01,month,189763,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,187,,,1000 BEF,1997-02,month,169612,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,187,,,1000 BEF,1997-03,month,166696,2,,S600.A2N_Ind_stat_1998_04.pdf,121
 delivery_value,19,LEDER EN LEDERWAREN waarvan :,"CUIRS, ARTICLES DE VOYAGE, CHAUSSURES dont :",1000 BEF,1996-01,month,787074,6,25249,S600.A2N_Ind_stat_1997_08.pdf,102
 delivery_value,19,LEDER EN LEDERWAREN waarvan :,"CUIRS, ARTICLES DE VOYAGE, CHAUSSURES dont :",1000 BEF,1996-03,month,859201,7,19577,S600.A2N_Ind_stat_1997_08.pdf,102
 delivery_value,19,LEDER EN LEDERWAREN waarvan :,"CUIRS, ARTICLES DE VOYAGE, CHAUSSURES dont :",1000 BEF,1996-04,month,775114,7,215172,S600.A2N_Ind_stat_1997_08.pdf,102
@@ -3260,7 +3245,7 @@ delivery_value,21251239,,"Etiquettes imprimées, en papier ou carton autres qu'a
 delivery_value,21251239,,"Etiquettes imprimées, en papier ou carton autres qu'auto-adhésives",1000 BEF,1997-03,month,293298,6,,S600.A2N_Ind_stat_1998_04.pdf,108
 delivery_value,21251239,,"Etiquettes imprimées, en papier ou carton autres qu'auto-adhésives",1000 BEF,1997-04,month,354236,5,,S600.A2N_Ind_stat_1998_04.pdf,108
 delivery_value,21251239,,"Etiquettes imprimées, en papier ou carton autres qu'auto-adhésives",1000 BEF,1999-02,month,221569,2,,S600.A2N_Ind_stat_1999_12.pdf,140
-delivery_value,2125125A,"|----=12,55+59 Etiketten van alle soorten, x BEF van papier of karton (excl. bedrukte) kg",,1000 BEF,1999-02,month,10539,2,,S600.A2N_Ind_stat_1999_12.pdf,140
+delivery_value,2125125A,"Etiketten van alle soorten, van papier of karton (excl. bedrukte)",,1000 BEF,1999-02,month,10539,2,,S600.A2N_Ind_stat_1999_12.pdf,140
 delivery_value,212514,"klossen, hulzen, Sigarettenpapier; buisjes, spoelen e.d. opwindmiddelen; filtreerpapier en karton; overige n.e.g. waarva",,1000 BEF,1996-01,month,376081,3,,S600.A2N_Ind_stat_1997_08.pdf,108
 delivery_value,212514,"klossen, hulzen, Sigarettenpapier; buisjes, spoelen e.d. opwindmiddelen; filtreerpapier en karton; overige n.e.g. waarva",,1000 BEF,1996-02,month,358571,2,358051,S600.A2N_Ind_stat_1997_08.pdf,108
 delivery_value,212514,"klossen, hulzen, Sigarettenpapier; buisjes, spoelen e.d. opwindmiddelen; filtreerpapier en karton; overige n.e.g. waarva",,1000 BEF,1996-03,month,354364,3,,S600.A2N_Ind_stat_1997_08.pdf,108
@@ -3270,7 +3255,7 @@ delivery_value,212514,"klossen, hulzen, Sigarettenpapier; buisjes, spoelen e.d. 
 delivery_value,212514,"klossen, hulzen, Sigarettenpapier; buisjes, spoelen e.d. opwindmiddelen; filtreerpapier en karton; overige n.e.g. waarva",,1000 BEF,1997-03,month,316317,7,,S600.A2N_Ind_stat_1998_04.pdf,108
 delivery_value,212514,"klossen, hulzen, Sigarettenpapier; buisjes, spoelen e.d. opwindmiddelen; filtreerpapier en karton; overige n.e.g. waarva",,1000 BEF,1997-04,month,367036,6,,S600.A2N_Ind_stat_1998_04.pdf,108
 delivery_value,212514,"klossen, hulzen, Sigarettenpapier; buisjes, spoelen e.d. opwindmiddelen; filtreerpapier en karton; overige n.e.g. waarva",,1000 BEF,1999-02,month,319481,2,,S600.A2N_Ind_stat_1999_12.pdf,140
-delivery_value,2125140A,"|----=14.13+20+51+53+55+57 Andere werken van x BEF papierstof, karton, n.e.g. kg",,1000 BEF,1999-02,month,179746,2,,S600.A2N_Ind_stat_1999_12.pdf,140
+delivery_value,2125140A,"Andere werken van papierstof, karton, n.e.g.",,1000 BEF,1999-02,month,179746,2,,S600.A2N_Ind_stat_1999_12.pdf,140
 delivery_value,21251430,,"Tambours, bobines, busettes, etc. en pâte à papier, papier ou cartons autres que pour enroulement de fils textiles",1000 BEF,1996-01,month,71761,5,,S600.A2N_Ind_stat_1997_08.pdf,108
 delivery_value,21251430,,"Tambours, bobines, busettes, etc. en pâte à papier, papier ou cartons autres que pour enroulement de fils textiles",1000 BEF,1996-02,month,66827,5,,S600.A2N_Ind_stat_1997_08.pdf,108
 delivery_value,21251430,,"Tambours, bobines, busettes, etc. en pâte à papier, papier ou cartons autres que pour enroulement de fils textiles",1000 BEF,1996-03,month,67862,5,,S600.A2N_Ind_stat_1997_08.pdf,108
@@ -3290,14 +3275,6 @@ delivery_value,21251490,,"Autr. ouvrages en papier, carton, n.c.a. du SH (art. i
 delivery_value,21251490,,"Autr. ouvrages en papier, carton, n.c.a. du SH (art. imprégnés ou enduits de réactifs de diagn. ou de laborat. excl.)",1000 BEF,1997-02,month,85543,6,,S600.A2N_Ind_stat_1998_04.pdf,108
 delivery_value,21251490,,"Autr. ouvrages en papier, carton, n.c.a. du SH (art. imprégnés ou enduits de réactifs de diagn. ou de laborat. excl.)",1000 BEF,1997-03,month,66190,7,,S600.A2N_Ind_stat_1998_04.pdf,108
 delivery_value,21251490,,"Autr. ouvrages en papier, carton, n.c.a. du SH (art. imprégnés ou enduits de réactifs de diagn. ou de laborat. excl.)",1000 BEF,1997-04,month,95203,6,,S600.A2N_Ind_stat_1998_04.pdf,108
-delivery_value,216,,,1000 BEF,1997-01,month,297350,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,216,,,1000 BEF,1997-02,month,276837,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,216,,,1000 BEF,1997-03,month,271493,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,216,,,1000 BEF,1997-04,month,3072088,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,2185,,,1000 BEF,1997-01,month,2326,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,2185,,,1000 BEF,1997-02,month,1833,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,2185,,,1000 BEF,1997-03,month,1928,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,2185,,,1000 BEF,1997-04,month,25490,2,,S600.A2N_Ind_stat_1998_04.pdf,121
 delivery_value,221120,"Boeken, brochures en dergelijk drukwerk",Livres thématiques,1000 BEF,1996-04,month,1714920,8,,S600.A2N_Ind_stat_1997_08.pdf,108
 delivery_value,22112010,"Andere boeken, brochures en derg. drukwerk","Autres livres, brochures et imprimés similaires",1000 BEF,1996-01,month,1393280,4,1398280,S600.A2N_Ind_stat_1997_08.pdf,108
 delivery_value,22112010,"Andere boeken, brochures en derg. drukwerk","Autres livres, brochures et imprimés similaires",1000 BEF,1996-02,month,1553760,7,,S600.A2N_Ind_stat_1997_08.pdf,108
@@ -3404,14 +3381,14 @@ delivery_value,22221300,"Ander drukwerk, n.e.g.","Autres imprimés, n.c.a.",1000
 delivery_value,22221300,"Ander drukwerk, n.e.g.","Autres imprimés, n.c.a.",1000 BEF,1997-02,month,818458,5,811119,S600.A2N_Ind_stat_1998_04.pdf,110
 delivery_value,22221300,"Ander drukwerk, n.e.g.","Autres imprimés, n.c.a.",1000 BEF,1997-03,month,893729,6,883966,S600.A2N_Ind_stat_1998_04.pdf,110
 delivery_value,22221300,"Ander drukwerk, n.e.g.","Autres imprimés, n.c.a.",1000 BEF,1997-04,month,871528,5,862835,S600.A2N_Ind_stat_1998_04.pdf,110
-delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan ",Papeterie scolaire et commerciale dont :,1000 BEF,1996-01,month,566372,3,372,S600.A2N_Ind_stat_1997_08.pdf,110
-delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan ",Papeterie scolaire et commerciale dont :,1000 BEF,1996-02,month,531791,5,791,S600.A2N_Ind_stat_1997_08.pdf,110
-delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan ",Papeterie scolaire et commerciale dont :,1000 BEF,1996-03,month,551514,5,514,S600.A2N_Ind_stat_1997_08.pdf,110
-delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan ",Papeterie scolaire et commerciale dont :,1000 BEF,1996-04,month,663347,6,,S600.A2N_Ind_stat_1997_08.pdf,110
-delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan ",Papeterie scolaire et commerciale dont :,1000 BEF,1997-01,month,557845,6,,S600.A2N_Ind_stat_1998_04.pdf,110
-delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan ",Papeterie scolaire et commerciale dont :,1000 BEF,1997-02,month,545675,7,,S600.A2N_Ind_stat_1998_04.pdf,110
-delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan ",Papeterie scolaire et commerciale dont :,1000 BEF,1997-03,month,539910,8,,S600.A2N_Ind_stat_1998_04.pdf,110
-delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan ",Papeterie scolaire et commerciale dont :,1000 BEF,1997-04,month,541947,7,,S600.A2N_Ind_stat_1998_04.pdf,110
+delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan",Papeterie scolaire et commerciale dont :,1000 BEF,1996-01,month,566372,3,372,S600.A2N_Ind_stat_1997_08.pdf,110
+delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan",Papeterie scolaire et commerciale dont :,1000 BEF,1996-02,month,531791,5,791,S600.A2N_Ind_stat_1997_08.pdf,110
+delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan",Papeterie scolaire et commerciale dont :,1000 BEF,1996-03,month,551514,5,514,S600.A2N_Ind_stat_1997_08.pdf,110
+delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan",Papeterie scolaire et commerciale dont :,1000 BEF,1996-04,month,663347,6,,S600.A2N_Ind_stat_1997_08.pdf,110
+delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan",Papeterie scolaire et commerciale dont :,1000 BEF,1997-01,month,557845,6,,S600.A2N_Ind_stat_1998_04.pdf,110
+delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan",Papeterie scolaire et commerciale dont :,1000 BEF,1997-02,month,545675,7,,S600.A2N_Ind_stat_1998_04.pdf,110
+delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan",Papeterie scolaire et commerciale dont :,1000 BEF,1997-03,month,539910,8,,S600.A2N_Ind_stat_1998_04.pdf,110
+delivery_value,222220,"Registers, comptabiliteitsboeken, dergelijke ‚ opbergmappen, formulieren en artikelen, van papier of van karton waarvan",Papeterie scolaire et commerciale dont :,1000 BEF,1997-04,month,541947,7,,S600.A2N_Ind_stat_1998_04.pdf,110
 delivery_value,22222013,,"Registres, livres comptables, carnets de commandes ou de quittance",1000 BEF,1996-01,month,9944,4,,S600.A2N_Ind_stat_1997_08.pdf,110
 delivery_value,22222013,,"Registres, livres comptables, carnets de commandes ou de quittance",1000 BEF,1996-02,month,5309,6,,S600.A2N_Ind_stat_1997_08.pdf,110
 delivery_value,22222013,,"Registres, livres comptables, carnets de commandes ou de quittance",1000 BEF,1996-03,month,5101,6,,S600.A2N_Ind_stat_1997_08.pdf,110
@@ -3584,14 +3561,6 @@ delivery_value,22251000,Overige grafische dienstverlening,Autres services graphi
 delivery_value,22251000,Overige grafische dienstverlening,Autres services graphiques,1000 BEF,1996-02,month,53426,5,,S600.A2N_Ind_stat_1997_08.pdf,110
 delivery_value,22251000,Overige grafische dienstverlening,Autres services graphiques,1000 BEF,1996-03,month,44796,5,,S600.A2N_Ind_stat_1997_08.pdf,110
 delivery_value,22251000,Overige grafische dienstverlening,Autres services graphiques,1000 BEF,1996-04,month,53210,5,,S600.A2N_Ind_stat_1997_08.pdf,110
-delivery_value,229,,,1000 BEF,1997-01,month,287114,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,229,,,1000 BEF,1997-02,month,223004,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,229,,,1000 BEF,1997-03,month,249170,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,229,,,1000 BEF,1997-04,month,2899020,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,23,"MACHINES, APPARATEN EN WERKTUIGEN ’ N.E.G. waarvan :",,1000 BEF,1996-01,month,32970,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,23,"MACHINES, APPARATEN EN WERKTUIGEN ’ N.E.G. waarvan :",,1000 BEF,1996-02,month,14834,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,23,"MACHINES, APPARATEN EN WERKTUIGEN ’ N.E.G. waarvan :",,1000 BEF,1996-03,month,14232,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,23,"MACHINES, APPARATEN EN WERKTUIGEN ’ N.E.G. waarvan :",,1000 BEF,1996-04,month,289367,2,,S600.A2N_Ind_stat_1997_07.pdf,119
 delivery_value,24111,Industriële gassen,Gaz industriels,1000 BEF,1996-01,month,636986,6,,S600.A2N_Ind_stat_1997_08.pdf,110
 delivery_value,24111,Industriële gassen,Gaz industriels,1000 BEF,1996-02,month,642600,6,,S600.A2N_Ind_stat_1997_08.pdf,110
 delivery_value,24111,Industriële gassen,Gaz industriels,1000 BEF,1996-03,month,686771,6,,S600.A2N_Ind_stat_1997_08.pdf,110
@@ -3640,14 +3609,14 @@ delivery_value,241112,Koolstofdioxyde en andere anorganische zuurstofverbindinge
 delivery_value,241112,Koolstofdioxyde en andere anorganische zuurstofverbindingen van niet-metalen n.e.g.,Gaz industriels composés,1000 BEF,1997-02,month,30071,4,,S600.A2N_Ind_stat_1998_04.pdf,112
 delivery_value,241112,Koolstofdioxyde en andere anorganische zuurstofverbindingen van niet-metalen n.e.g.,Gaz industriels composés,1000 BEF,1997-03,month,56747,4,,S600.A2N_Ind_stat_1998_04.pdf,112
 delivery_value,241112,Koolstofdioxyde en andere anorganische zuurstofverbindingen van niet-metalen n.e.g.,Gaz industriels composés,1000 BEF,1997-04,month,36526,4,,S600.A2N_Ind_stat_1998_04.pdf,112
-delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,"""Air liquide; air comprimé""",1000 BEF,1996-01,month,5293,4,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,"""Air liquide; air comprimé""",1000 BEF,1996-02,month,5220,5,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,"""Air liquide; air comprimé""",1000 BEF,1996-03,month,5357,5,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,"""Air liquide; air comprimé""",1000 BEF,1996-04,month,3473,5,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,"""Air liquide; air comprimé""",1000 BEF,1997-01,month,5131,4,,S600.A2N_Ind_stat_1998_04.pdf,112
-delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,"""Air liquide; air comprimé""",1000 BEF,1997-02,month,4719,4,,S600.A2N_Ind_stat_1998_04.pdf,112
-delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,"""Air liquide; air comprimé""",1000 BEF,1997-03,month,4344,4,,S600.A2N_Ind_stat_1998_04.pdf,112
-delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,"""Air liquide; air comprimé""",1000 BEF,1997-04,month,4575,4,,S600.A2N_Ind_stat_1998_04.pdf,112
+delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,Air liquide; air comprimé,1000 BEF,1996-01,month,5293,4,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,Air liquide; air comprimé,1000 BEF,1996-02,month,5220,5,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,Air liquide; air comprimé,1000 BEF,1996-03,month,5357,5,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,Air liquide; air comprimé,1000 BEF,1996-04,month,3473,5,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,Air liquide; air comprimé,1000 BEF,1997-01,month,5131,4,,S600.A2N_Ind_stat_1998_04.pdf,112
+delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,Air liquide; air comprimé,1000 BEF,1997-02,month,4719,4,,S600.A2N_Ind_stat_1998_04.pdf,112
+delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,Air liquide; air comprimé,1000 BEF,1997-03,month,4344,4,,S600.A2N_Ind_stat_1998_04.pdf,112
+delivery_value,24111300,“Vloeibare lucht; samengeperste lucht”,Air liquide; air comprimé,1000 BEF,1997-04,month,4575,4,,S600.A2N_Ind_stat_1998_04.pdf,112
 delivery_value,2412,Kleurstoffen en pigmenten,"Colorants, pigments et agents tannants",1000 BEF,1996-01,month,2364906,6,,S600.A2N_Ind_stat_1997_08.pdf,112
 delivery_value,2412,Kleurstoffen en pigmenten,"Colorants, pigments et agents tannants",1000 BEF,1996-02,month,2175374,7,,S600.A2N_Ind_stat_1997_08.pdf,112
 delivery_value,2412,Kleurstoffen en pigmenten,"Colorants, pigments et agents tannants",1000 BEF,1996-03,month,2364505,7,,S600.A2N_Ind_stat_1997_08.pdf,112
@@ -3770,13 +3739,13 @@ delivery_value,241331,"Sulfiden, sulfieten en sulfaten waarvan :",Sulfures et su
 delivery_value,241331,"Sulfiden, sulfieten en sulfaten waarvan :",Sulfures et sulfates métalliques dont :,1000 BEF,1997-01,month,308712,2,,S600.A2N_Ind_stat_1998_04.pdf,112
 delivery_value,241331,"Sulfiden, sulfieten en sulfaten waarvan :",Sulfures et sulfates métalliques dont :,1000 BEF,1997-03,month,280498,3,,S600.A2N_Ind_stat_1998_04.pdf,112
 delivery_value,241331,"Sulfiden, sulfieten en sulfaten waarvan :",Sulfures et sulfates métalliques dont :,1000 BEF,1997-04,month,313228,3,,S600.A2N_Ind_stat_1998_04.pdf,112
-delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum |,1000 BEF,1996-01,month,128426,2,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum |,1000 BEF,1996-02,month,146668,3,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum |,1000 BEF,1996-03,month,196907,3,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum |,1000 BEF,1996-04,month,158310,3,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum |,1000 BEF,1997-01,month,193841,2,,S600.A2N_Ind_stat_1998_04.pdf,112
-delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum |,1000 BEF,1997-03,month,171975,3,,S600.A2N_Ind_stat_1998_04.pdf,112
-delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum |,1000 BEF,1997-04,month,181726,3,,S600.A2N_Ind_stat_1998_04.pdf,112
+delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum,1000 BEF,1996-01,month,128426,2,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum,1000 BEF,1996-02,month,146668,3,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum,1000 BEF,1996-03,month,196907,3,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum,1000 BEF,1996-04,month,158310,3,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum,1000 BEF,1997-01,month,193841,2,,S600.A2N_Ind_stat_1998_04.pdf,112
+delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum,1000 BEF,1997-03,month,171975,3,,S600.A2N_Ind_stat_1998_04.pdf,112
+delivery_value,24133157,"Sulfaten, excl. aluminium- en bariumsulfaat",Sulfates autres que d'aluminium et de baryum,1000 BEF,1997-04,month,181726,3,,S600.A2N_Ind_stat_1998_04.pdf,112
 delivery_value,241332,"Fosfinaten, fosfonaten, fosfaten en polyfosfaten",Phosphates ou nitrates,1000 BEF,1996-01,month,386529,3,886529,S600.A2N_Ind_stat_1997_08.pdf,112
 delivery_value,241332,"Fosfinaten, fosfonaten, fosfaten en polyfosfaten",Phosphates ou nitrates,1000 BEF,1996-02,month,466881,4,466381,S600.A2N_Ind_stat_1997_08.pdf,112
 delivery_value,241332,"Fosfinaten, fosfonaten, fosfaten en polyfosfaten",Phosphates ou nitrates,1000 BEF,1996-03,month,465406,5,,S600.A2N_Ind_stat_1997_08.pdf,112
@@ -3835,14 +3804,14 @@ delivery_value,241412,Cyclische koolwaterstoffen waarvan :,Hydrocarbures cycliqu
 delivery_value,241412,Cyclische koolwaterstoffen waarvan :,Hydrocarbures cycliques dont : ”,1000 BEF,1997-02,month,675415,2,,S600.A2N_Ind_stat_1998_02.pdf,114
 delivery_value,241412,Cyclische koolwaterstoffen waarvan :,Hydrocarbures cycliques dont : ”,1000 BEF,1997-03,month,700062,4,,S600.A2N_Ind_stat_1998_03.pdf,112
 delivery_value,241412,Cyclische koolwaterstoffen waarvan :,Hydrocarbures cycliques dont : ”,1000 BEF,1997-04,month,743064,4,,S600.A2N_Ind_stat_1998_03.pdf,112
-delivery_value,24141223,Benzeen,| Benzène,1000 BEF,1996-01,month,105668,2,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24141223,Benzeen,| Benzène,1000 BEF,1996-02,month,102374,3,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24141223,Benzeen,| Benzène,1000 BEF,1996-03,month,98680,3,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24141223,Benzeen,| Benzène,1000 BEF,1996-04,month,116951,3,,S600.A2N_Ind_stat_1997_08.pdf,112
-delivery_value,24141223,Benzeen,| Benzène,1000 BEF,1997-01,month,95139,3,,S600.A2N_Ind_stat_1998_03.pdf,112
-delivery_value,24141223,Benzeen,| Benzène,1000 BEF,1997-02,month,129816,2,,S600.A2N_Ind_stat_1998_02.pdf,114
-delivery_value,24141223,Benzeen,| Benzène,1000 BEF,1997-03,month,118785,4,,S600.A2N_Ind_stat_1998_03.pdf,112
-delivery_value,24141223,Benzeen,| Benzène,1000 BEF,1997-04,month,104014,4,,S600.A2N_Ind_stat_1998_03.pdf,112
+delivery_value,24141223,Benzeen,Benzène,1000 BEF,1996-01,month,105668,2,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24141223,Benzeen,Benzène,1000 BEF,1996-02,month,102374,3,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24141223,Benzeen,Benzène,1000 BEF,1996-03,month,98680,3,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24141223,Benzeen,Benzène,1000 BEF,1996-04,month,116951,3,,S600.A2N_Ind_stat_1997_08.pdf,112
+delivery_value,24141223,Benzeen,Benzène,1000 BEF,1997-01,month,95139,3,,S600.A2N_Ind_stat_1998_03.pdf,112
+delivery_value,24141223,Benzeen,Benzène,1000 BEF,1997-02,month,129816,2,,S600.A2N_Ind_stat_1998_02.pdf,114
+delivery_value,24141223,Benzeen,Benzène,1000 BEF,1997-03,month,118785,4,,S600.A2N_Ind_stat_1998_03.pdf,112
+delivery_value,24141223,Benzeen,Benzène,1000 BEF,1997-04,month,104014,4,,S600.A2N_Ind_stat_1998_03.pdf,112
 delivery_value,241413,Chloorderivaten van acyclische koolwaterstoffen,Dérivés chlorés des hydrocarbures acycliques,1000 BEF,1996-01,month,605315,4,,S600.A2N_Ind_stat_1997_08.pdf,112
 delivery_value,241413,Chloorderivaten van acyclische koolwaterstoffen,Dérivés chlorés des hydrocarbures acycliques,1000 BEF,1996-02,month,604622,5,,S600.A2N_Ind_stat_1997_08.pdf,112
 delivery_value,241413,Chloorderivaten van acyclische koolwaterstoffen,Dérivés chlorés des hydrocarbures acycliques,1000 BEF,1996-03,month,649437,5,,S600.A2N_Ind_stat_1997_08.pdf,112
@@ -4218,9 +4187,6 @@ delivery_value,242014,Desinfecteermiddelen,Désinfectants,1000 BEF,1996-01,month
 delivery_value,242014,Desinfecteermiddelen,Désinfectants,1000 BEF,1996-02,month,18544,6,,S600.A2N_Ind_stat_1997_08.pdf,116
 delivery_value,242014,Desinfecteermiddelen,Désinfectants,1000 BEF,1996-03,month,23097,7,,S600.A2N_Ind_stat_1997_08.pdf,116
 delivery_value,242014,Desinfecteermiddelen,Désinfectants,1000 BEF,1996-04,month,20857,7,,S600.A2N_Ind_stat_1997_08.pdf,116
-delivery_value,243,,‘,1000 BEF,1996-01,month,321235,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,243,,‘,1000 BEF,1996-03,month,66252,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,243,,‘,1000 BEF,1996-04,month,2831329,2,,S600.A2N_Ind_stat_1997_07.pdf,119
 delivery_value,2430,"Verf, vernis e.d, drukinkt en mastiek","Peintures, vernis, adjuvants, encres d'imprimerie",1000 BEF,1996-04,month,2372939,7,,S600.A2N_Ind_stat_1997_08.pdf,116
 delivery_value,24301,Verf en vernis op basis van polymeren,Peintures et vernis,1000 BEF,1996-01,month,1184895,7,,S600.A2N_Ind_stat_1997_08.pdf,116
 delivery_value,24301,Verf en vernis op basis van polymeren,Peintures et vernis,1000 BEF,1996-02,month,1335726,6,,S600.A2N_Ind_stat_1997_08.pdf,116
@@ -4273,10 +4239,10 @@ delivery_value,24302213,,Peintures et vernis à l'huile,1000 BEF,1997-01,month,1
 delivery_value,24302213,,Peintures et vernis à l'huile,1000 BEF,1997-02,month,24076,3,,S600.A2F_Stat_ind_1998_04.pdf,114
 delivery_value,24302213,,Peintures et vernis à l'huile,1000 BEF,1997-03,month,27941,3,,S600.A2F_Stat_ind_1998_04.pdf,114
 delivery_value,24302213,,Peintures et vernis à l'huile,1000 BEF,1997-04,month,33632,3,,S600.A2F_Stat_ind_1998_04.pdf,114
-delivery_value,24302245,,"""Autres pigments; teintures et autres matières colorantes, c.v.d.""",1000 BEF,1997-01,month,6639,4,,S600.A2F_Stat_ind_1998_04.pdf,114
-delivery_value,24302245,,"""Autres pigments; teintures et autres matières colorantes, c.v.d.""",1000 BEF,1997-02,month,7291,4,,S600.A2N_Ind_stat_1998_04.pdf,118
-delivery_value,24302245,,"""Autres pigments; teintures et autres matières colorantes, c.v.d.""",1000 BEF,1997-03,month,5804,4,,S600.A2N_Ind_stat_1998_04.pdf,118
-delivery_value,24302245,,"""Autres pigments; teintures et autres matières colorantes, c.v.d.""",1000 BEF,1997-04,month,9070,4,,S600.A2N_Ind_stat_1998_04.pdf,118
+delivery_value,24302245,,"Autres pigments; teintures et autres matières colorantes, c.v.d.",1000 BEF,1997-01,month,6639,4,,S600.A2F_Stat_ind_1998_04.pdf,114
+delivery_value,24302245,,"Autres pigments; teintures et autres matières colorantes, c.v.d.",1000 BEF,1997-02,month,7291,4,,S600.A2N_Ind_stat_1998_04.pdf,118
+delivery_value,24302245,,"Autres pigments; teintures et autres matières colorantes, c.v.d.",1000 BEF,1997-03,month,5804,4,,S600.A2N_Ind_stat_1998_04.pdf,118
+delivery_value,24302245,,"Autres pigments; teintures et autres matières colorantes, c.v.d.",1000 BEF,1997-04,month,9070,4,,S600.A2N_Ind_stat_1998_04.pdf,118
 delivery_value,24302253,,Mastics,1000 BEF,1997-01,month,115514,4,,S600.A2F_Stat_ind_1998_04.pdf,114
 delivery_value,24302253,,Mastics,1000 BEF,1997-02,month,121131,4,,S600.A2N_Ind_stat_1998_04.pdf,118
 delivery_value,24302253,,Mastics,1000 BEF,1997-03,month,121790,4,,S600.A2F_Stat_ind_1998_04.pdf,114
@@ -4417,14 +4383,14 @@ delivery_value,24513120,,"Savons, produits et préparations de toilette, en barr
 delivery_value,24513120,,"Savons, produits et préparations de toilette, en barres, pains, morceaux. (ceux à usages médicaux incl.)",1000 BEF,1997-02,month,8316,10,,S600.A2N_Ind_stat_1998_04.pdf,118
 delivery_value,24513120,,"Savons, produits et préparations de toilette, en barres, pains, morceaux. (ceux à usages médicaux incl.)",1000 BEF,1997-03,month,9479,9,,S600.A2N_Ind_stat_1998_04.pdf,118
 delivery_value,24513120,,"Savons, produits et préparations de toilette, en barres, pains, morceaux. (ceux à usages médicaux incl.)",1000 BEF,1997-04,month,12788,9,,S600.A2N_Ind_stat_1998_04.pdf,118
-delivery_value,24513179,,[Autres savons sous d'autres formes,1000 BEF,1996-01,month,21009,4,,S600.A2N_Ind_stat_1997_06.pdf,118
-delivery_value,24513179,,[Autres savons sous d'autres formes,1000 BEF,1996-02,month,24566,4,,S600.A2N_Ind_stat_1997_06.pdf,118
-delivery_value,24513179,,[Autres savons sous d'autres formes,1000 BEF,1996-03,month,21529,4,,S600.A2N_Ind_stat_1997_06.pdf,118
-delivery_value,24513179,,[Autres savons sous d'autres formes,1000 BEF,1996-04,month,21688,4,,S600.A2N_Ind_stat_1997_06.pdf,118
-delivery_value,24513179,,[Autres savons sous d'autres formes,1000 BEF,1997-01,month,22910,9,,S600.A2N_Ind_stat_1998_04.pdf,118
-delivery_value,24513179,,[Autres savons sous d'autres formes,1000 BEF,1997-02,month,24468,10,,S600.A2N_Ind_stat_1998_04.pdf,118
-delivery_value,24513179,,[Autres savons sous d'autres formes,1000 BEF,1997-03,month,30205,8,80205,S600.A2N_Ind_stat_1998_04.pdf,118
-delivery_value,24513179,,[Autres savons sous d'autres formes,1000 BEF,1997-04,month,25228,9,,S600.A2N_Ind_stat_1998_04.pdf,118
+delivery_value,24513179,,Autres savons sous d'autres formes,1000 BEF,1996-01,month,21009,4,,S600.A2N_Ind_stat_1997_06.pdf,118
+delivery_value,24513179,,Autres savons sous d'autres formes,1000 BEF,1996-02,month,24566,4,,S600.A2N_Ind_stat_1997_06.pdf,118
+delivery_value,24513179,,Autres savons sous d'autres formes,1000 BEF,1996-03,month,21529,4,,S600.A2N_Ind_stat_1997_06.pdf,118
+delivery_value,24513179,,Autres savons sous d'autres formes,1000 BEF,1996-04,month,21688,4,,S600.A2N_Ind_stat_1997_06.pdf,118
+delivery_value,24513179,,Autres savons sous d'autres formes,1000 BEF,1997-01,month,22910,9,,S600.A2N_Ind_stat_1998_04.pdf,118
+delivery_value,24513179,,Autres savons sous d'autres formes,1000 BEF,1997-02,month,24468,10,,S600.A2N_Ind_stat_1998_04.pdf,118
+delivery_value,24513179,,Autres savons sous d'autres formes,1000 BEF,1997-03,month,30205,8,80205,S600.A2N_Ind_stat_1998_04.pdf,118
+delivery_value,24513179,,Autres savons sous d'autres formes,1000 BEF,1997-04,month,25228,9,,S600.A2N_Ind_stat_1998_04.pdf,118
 delivery_value,245132,Was- en reinigingsmiddelen,Produits de nettoyage,1000 BEF,1996-01,month,2426285,4,,S600.A2N_Ind_stat_1997_06.pdf,118
 delivery_value,245132,Was- en reinigingsmiddelen,Produits de nettoyage,1000 BEF,1996-02,month,2360380,4,,S600.A2N_Ind_stat_1997_06.pdf,118
 delivery_value,245132,Was- en reinigingsmiddelen,Produits de nettoyage,1000 BEF,1996-03,month,2000100,4,,S600.A2N_Ind_stat_1997_06.pdf,118
@@ -4747,14 +4713,14 @@ delivery_value,25132013,"Rubber met carbonblack en derg. zwartsel of siliciumdio
 delivery_value,25132013,"Rubber met carbonblack en derg. zwartsel of siliciumdioxyde, niet gevulc.",Caoutchouc additionné de noir de carbone ou de silice,1000 BEF,1997-02,month,159876,9,,S600.A2N_Ind_stat_1998_04.pdf,122
 delivery_value,25132013,"Rubber met carbonblack en derg. zwartsel of siliciumdioxyde, niet gevulc.",Caoutchouc additionné de noir de carbone ou de silice,1000 BEF,1997-03,month,149760,9,,S600.A2N_Ind_stat_1998_04.pdf,122
 delivery_value,25132013,"Rubber met carbonblack en derg. zwartsel of siliciumdioxyde, niet gevulc.",Caoutchouc additionné de noir de carbone ou de silice,1000 BEF,1997-04,month,141378,7,141878,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”","""Solutions; dispersions autres que celles du SH",1000 BEF,1996-01,month,3746,6,,S600.A2F_Stat_ind_1997_08.pdf,118
-delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”","""Solutions; dispersions autres que celles du SH",1000 BEF,1996-02,month,3133,7,,S600.A2F_Stat_ind_1997_08.pdf,118
-delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”","""Solutions; dispersions autres que celles du SH",1000 BEF,1996-03,month,3061,6,,S600.A2F_Stat_ind_1997_08.pdf,118
-delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”","""Solutions; dispersions autres que celles du SH",1000 BEF,1996-04,month,5232,7,,S600.A2F_Stat_ind_1997_08.pdf,118
-delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”","""Solutions; dispersions autres que celles du SH",1000 BEF,1997-01,month,3397,9,,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”","""Solutions; dispersions autres que celles du SH",1000 BEF,1997-02,month,3142,8,8142,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”","""Solutions; dispersions autres que celles du SH",1000 BEF,1997-03,month,5914,9,,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”","""Solutions; dispersions autres que celles du SH",1000 BEF,1997-04,month,2828,8,,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”",Solutions; dispersions autres que celles du SH,1000 BEF,1996-01,month,3746,6,,S600.A2F_Stat_ind_1997_08.pdf,118
+delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”",Solutions; dispersions autres que celles du SH,1000 BEF,1996-02,month,3133,7,,S600.A2F_Stat_ind_1997_08.pdf,118
+delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”",Solutions; dispersions autres que celles du SH,1000 BEF,1996-03,month,3061,6,,S600.A2F_Stat_ind_1997_08.pdf,118
+delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”",Solutions; dispersions autres que celles du SH,1000 BEF,1996-04,month,5232,7,,S600.A2F_Stat_ind_1997_08.pdf,118
+delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”",Solutions; dispersions autres que celles du SH,1000 BEF,1997-01,month,3397,9,,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”",Solutions; dispersions autres que celles du SH,1000 BEF,1997-02,month,3142,8,8142,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”",Solutions; dispersions autres que celles du SH,1000 BEF,1997-03,month,5914,9,,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25132015,"“Oplossingen met rubber; dispersies, niet gevulcaniseerd, n.e.g.”",Solutions; dispersions autres que celles du SH,1000 BEF,1997-04,month,2828,8,,S600.A2N_Ind_stat_1998_04.pdf,122
 delivery_value,25132019,"Rubbermengsels, niet-gevuloaniseerd, andere dan die bedoeld bij onderverdeling en",Caoutchouc mélangé non vulcanisé autres que SH et,1000 BEF,1996-01,month,262682,6,,S600.A2F_Stat_ind_1997_08.pdf,118
 delivery_value,25132019,"Rubbermengsels, niet-gevuloaniseerd, andere dan die bedoeld bij onderverdeling en",Caoutchouc mélangé non vulcanisé autres que SH et,1000 BEF,1996-02,month,246436,7,,S600.A2F_Stat_ind_1997_08.pdf,118
 delivery_value,25132019,"Rubbermengsels, niet-gevuloaniseerd, andere dan die bedoeld bij onderverdeling en",Caoutchouc mélangé non vulcanisé autres que SH et,1000 BEF,1996-03,month,256837,6,,S600.A2F_Stat_ind_1997_08.pdf,118
@@ -4779,14 +4745,14 @@ delivery_value,25137,"Artikelen van gevulcaniseerde rubber n.e.g., geharde rubbe
 delivery_value,25137,"Artikelen van gevulcaniseerde rubber n.e.g., geharde rubber, werken van geharde rubber",Articles divers en caoutchouc,1000 BEF,1997-02,month,278271,10,,S600.A2N_Ind_stat_1998_04.pdf,122
 delivery_value,25137,"Artikelen van gevulcaniseerde rubber n.e.g., geharde rubber, werken van geharde rubber",Articles divers en caoutchouc,1000 BEF,1997-03,month,305667,8,305750,S600.A2N_Ind_stat_1998_04.pdf,122
 delivery_value,25137,"Artikelen van gevulcaniseerde rubber n.e.g., geharde rubber, werken van geharde rubber",Articles divers en caoutchouc,1000 BEF,1997-04,month,291526,8,0,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25137323,,"| Joints en caoutchouc vuicanisé non durci, non aivéolaire",1000 BEF,1997-01,month,70676,7,,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25137323,,"| Joints en caoutchouc vuicanisé non durci, non aivéolaire",1000 BEF,1997-02,month,72199,7,,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25137323,,"| Joints en caoutchouc vuicanisé non durci, non aivéolaire",1000 BEF,1997-03,month,72063,7,,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25137323,,"| Joints en caoutchouc vuicanisé non durci, non aivéolaire",1000 BEF,1997-04,month,72251,7,,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25137360,, |Autres articles en caoutchouc vulcanisé,1000 BEF,1997-01,month,17313,7,,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25137360,, |Autres articles en caoutchouc vulcanisé,1000 BEF,1997-02,month,18962,7,,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25137360,, |Autres articles en caoutchouc vulcanisé,1000 BEF,1997-03,month,21438,7,,S600.A2N_Ind_stat_1998_04.pdf,122
-delivery_value,25137360,, |Autres articles en caoutchouc vulcanisé,1000 BEF,1997-04,month,25835,7,,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25137323,,"Joints en caoutchouc vuicanisé non durci, non aivéolaire",1000 BEF,1997-01,month,70676,7,,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25137323,,"Joints en caoutchouc vuicanisé non durci, non aivéolaire",1000 BEF,1997-02,month,72199,7,,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25137323,,"Joints en caoutchouc vuicanisé non durci, non aivéolaire",1000 BEF,1997-03,month,72063,7,,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25137323,,"Joints en caoutchouc vuicanisé non durci, non aivéolaire",1000 BEF,1997-04,month,72251,7,,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25137360,,Autres articles en caoutchouc vulcanisé,1000 BEF,1997-01,month,17313,7,,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25137360,,Autres articles en caoutchouc vulcanisé,1000 BEF,1997-02,month,18962,7,,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25137360,,Autres articles en caoutchouc vulcanisé,1000 BEF,1997-03,month,21438,7,,S600.A2N_Ind_stat_1998_04.pdf,122
+delivery_value,25137360,,Autres articles en caoutchouc vulcanisé,1000 BEF,1997-04,month,25835,7,,S600.A2N_Ind_stat_1998_04.pdf,122
 delivery_value,252,Produkten van kunststof,Produits en matières plastiques,1000 BEF,1996-01,month,10613534,3,10533147,S600.A2N_Ind_stat_1997_08.pdf,122
 delivery_value,252,Produkten van kunststof,Produits en matières plastiques,1000 BEF,1996-03,month,11126863,3,11024008,S600.A2N_Ind_stat_1997_08.pdf,122
 delivery_value,252,Produkten van kunststof,Produits en matières plastiques,1000 BEF,1996-04,month,11342557,3,11316848,S600.A2N_Ind_stat_1997_08.pdf,122
@@ -4822,13 +4788,13 @@ delivery_value,252121,Kunstdarmen van geharde proteïne of van cellulosekunststo
 delivery_value,252121,Kunstdarmen van geharde proteïne of van cellulosekunststof; buizen en stijve slangen van kunststof waarvan :,Tubes et rigides en matières tuyaux plastiques dont :,1000 BEF,1997-01,month,362935,8,,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,252121,Kunstdarmen van geharde proteïne of van cellulosekunststof; buizen en stijve slangen van kunststof waarvan :,Tubes et rigides en matières tuyaux plastiques dont :,1000 BEF,1997-02,month,479215,8,,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,252121,Kunstdarmen van geharde proteïne of van cellulosekunststof; buizen en stijve slangen van kunststof waarvan :,Tubes et rigides en matières tuyaux plastiques dont :,1000 BEF,1997-03,month,513403,7,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25212157,,[Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1996-01,month,124655,7,,S600.A2F_Stat_ind_1997_08.pdf,118
-delivery_value,25212157,,[Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1996-02,month,109828,8,,S600.A2F_Stat_ind_1997_08.pdf,118
-delivery_value,25212157,,[Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1996-03,month,144107,7,,S600.A2F_Stat_ind_1997_08.pdf,118
-delivery_value,25212157,,[Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1996-04,month,162863,8,,S600.A2F_Stat_ind_1997_08.pdf,118
-delivery_value,25212157,,[Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1997-01,month,72921,8,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25212157,,[Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1997-02,month,113814,8,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25212157,,[Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1997-03,month,136566,7,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25212157,,Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1996-01,month,124655,7,,S600.A2F_Stat_ind_1997_08.pdf,118
+delivery_value,25212157,,Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1996-02,month,109828,8,,S600.A2F_Stat_ind_1997_08.pdf,118
+delivery_value,25212157,,Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1996-03,month,144107,7,,S600.A2F_Stat_ind_1997_08.pdf,118
+delivery_value,25212157,,Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1996-04,month,162863,8,,S600.A2F_Stat_ind_1997_08.pdf,118
+delivery_value,25212157,,Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1997-01,month,72921,8,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25212157,,Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1997-02,month,113814,8,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25212157,,Tubes et tuyaux rigides en polymère du chlorure de vinyle,1000 BEF,1997-03,month,136566,7,,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,252122,"Andere buizen, slangen en hulpstukken van kunststof waarvan :",Tubes et tuyaux souples en matières plastiques dont ;,1000 BEF,1996-01,month,276490,7,,S600.A2F_Stat_ind_1997_08.pdf,118
 delivery_value,252122,"Andere buizen, slangen en hulpstukken van kunststof waarvan :",Tubes et tuyaux souples en matières plastiques dont ;,1000 BEF,1996-02,month,213112,8,,S600.A2F_Stat_ind_1997_08.pdf,118
 delivery_value,252122,"Andere buizen, slangen en hulpstukken van kunststof waarvan :",Tubes et tuyaux souples en matières plastiques dont ;,1000 BEF,1996-03,month,235881,7,,S600.A2F_Stat_ind_1997_08.pdf,118
@@ -4880,22 +4846,22 @@ delivery_value,25213030,"Andere platen … van polymeren van styreen, niet verst
 delivery_value,25213030,"Andere platen … van polymeren van styreen, niet versterkt, enz.","Autres plaques, feuilles, bandes... en polymères du styrène",1000 BEF,1997-02,month,90804,7,80804,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,25213030,"Andere platen … van polymeren van styreen, niet versterkt, enz.","Autres plaques, feuilles, bandes... en polymères du styrène",1000 BEF,1997-03,month,118937,6,,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,25213030,"Andere platen … van polymeren van styreen, niet versterkt, enz.","Autres plaques, feuilles, bandes... en polymères du styrène",1000 BEF,1997-04,month,95405,7,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25213049,,"plaques.., souples, en polymère | du chlorure de vinyle, plastifié, | épaisseur > mm |",1000 BEF,1996-01,month,33478,6,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25213049,,"plaques.., souples, en polymère | du chlorure de vinyle, plastifié, | épaisseur > mm |",1000 BEF,1996-02,month,41335,7,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25213049,,"plaques.., souples, en polymère | du chlorure de vinyle, plastifié, | épaisseur > mm |",1000 BEF,1996-03,month,40893,6,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25213049,,"plaques.., souples, en polymère | du chlorure de vinyle, plastifié, | épaisseur > mm |",1000 BEF,1996-04,month,40954,7,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25213049,,"plaques.., souples, en polymère | du chlorure de vinyle, plastifié, | épaisseur > mm |",1000 BEF,1997-01,month,47313,8,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25213049,,"plaques.., souples, en polymère | du chlorure de vinyle, plastifié, | épaisseur > mm |",1000 BEF,1997-02,month,47241,8,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25213049,,"plaques.., souples, en polymère | du chlorure de vinyle, plastifié, | épaisseur > mm |",1000 BEF,1997-03,month,54375,6,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25213049,,"plaques.., souples, en polymère | du chlorure de vinyle, plastifié, | épaisseur > mm |",1000 BEF,1997-04,month,62613,7,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25213053,," |Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1996-01,month,55584,5,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25213053,," |Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1996-02,month,48618,6,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25213053,," |Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1996-03,month,56731,4,731,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25213053,," |Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1996-04,month,56742,6,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25213053,," |Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1997-01,month,35009,8,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25213053,," |Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1997-02,month,41951,8,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25213053,," |Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1997-03,month,53874,6,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25213053,," |Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1997-04,month,56500,7,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25213049,,"plaques.., souples, en polymère du chlorure de vinyle, plastifié, épaisseur > mm",1000 BEF,1996-01,month,33478,6,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25213049,,"plaques.., souples, en polymère du chlorure de vinyle, plastifié, épaisseur > mm",1000 BEF,1996-02,month,41335,7,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25213049,,"plaques.., souples, en polymère du chlorure de vinyle, plastifié, épaisseur > mm",1000 BEF,1996-03,month,40893,6,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25213049,,"plaques.., souples, en polymère du chlorure de vinyle, plastifié, épaisseur > mm",1000 BEF,1996-04,month,40954,7,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25213049,,"plaques.., souples, en polymère du chlorure de vinyle, plastifié, épaisseur > mm",1000 BEF,1997-01,month,47313,8,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25213049,,"plaques.., souples, en polymère du chlorure de vinyle, plastifié, épaisseur > mm",1000 BEF,1997-02,month,47241,8,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25213049,,"plaques.., souples, en polymère du chlorure de vinyle, plastifié, épaisseur > mm",1000 BEF,1997-03,month,54375,6,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25213049,,"plaques.., souples, en polymère du chlorure de vinyle, plastifié, épaisseur > mm",1000 BEF,1997-04,month,62613,7,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25213053,,"Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1996-01,month,55584,5,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25213053,,"Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1996-02,month,48618,6,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25213053,,"Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1996-03,month,56731,4,731,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25213053,,"Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1996-04,month,56742,6,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25213053,,"Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1997-01,month,35009,8,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25213053,,"Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1997-02,month,41951,8,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25213053,,"Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1997-03,month,53874,6,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25213053,,"Autres plaques, feuilles, bandes en polymétacrylate de méthyle",1000 BEF,1997-04,month,56500,7,,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,25213062,,"Autres plaques, feuilles, bandes en polyéthylène téréphtalate",1000 BEF,1996-01,month,32019,6,,S600.A2N_Ind_stat_1997_08.pdf,124
 delivery_value,25213062,,"Autres plaques, feuilles, bandes en polyéthylène téréphtalate",1000 BEF,1996-02,month,34147,7,,S600.A2N_Ind_stat_1997_08.pdf,124
 delivery_value,25213062,,"Autres plaques, feuilles, bandes en polyéthylène téréphtalate",1000 BEF,1996-03,month,29952,6,,S600.A2N_Ind_stat_1997_08.pdf,124
@@ -4975,19 +4941,19 @@ delivery_value,252214,"Flessen, flacons en dergelijke artikelen van kunststof","
 delivery_value,252214,"Flessen, flacons en dergelijke artikelen van kunststof","Bouteilles, bidons et bonbonnes en matières plastiques",1000 BEF,1997-02,month,652676,5,,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,252214,"Flessen, flacons en dergelijke artikelen van kunststof","Bouteilles, bidons et bonbonnes en matières plastiques",1000 BEF,1997-03,month,771680,5,,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,252214,"Flessen, flacons en dergelijke artikelen van kunststof","Bouteilles, bidons et bonbonnes en matières plastiques",1000 BEF,1997-04,month,874901,5,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25221450,"Flessen, flacons en dergelijke artikelen, van kunststof, <= |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance < =",1000 BEF,1996-02,month,441974,8,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25221450,"Flessen, flacons en dergelijke artikelen, van kunststof, <= |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance < =",1000 BEF,1997-01,month,382002,6,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25221450,"Flessen, flacons en dergelijke artikelen, van kunststof, <= |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance < =",1000 BEF,1997-02,month,358680,7,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25221450,"Flessen, flacons en dergelijke artikelen, van kunststof, <= |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance < =",1000 BEF,1997-03,month,500319,6,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25221450,"Flessen, flacons en dergelijke artikelen, van kunststof, <= |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance < =",1000 BEF,1997-04,month,559522,7,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, > |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance > |",1000 BEF,1996-01,month,291456,8,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, > |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance > |",1000 BEF,1996-02,month,280124,8,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, > |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance > |",1000 BEF,1996-03,month,271973,8,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, > |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance > |",1000 BEF,1996-04,month,294244,8,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, > |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance > |",1000 BEF,1997-01,month,277332,6,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, > |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance > |",1000 BEF,1997-02,month,293996,7,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, > |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance > |",1000 BEF,1997-03,month,271361,6,,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, > |","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance > |",1000 BEF,1997-04,month,315379,7,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25221450,"Flessen, flacons en dergelijke artikelen, van kunststof, <=","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance < =",1000 BEF,1996-02,month,441974,8,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25221450,"Flessen, flacons en dergelijke artikelen, van kunststof, <=","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance < =",1000 BEF,1997-01,month,382002,6,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25221450,"Flessen, flacons en dergelijke artikelen, van kunststof, <=","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance < =",1000 BEF,1997-02,month,358680,7,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25221450,"Flessen, flacons en dergelijke artikelen, van kunststof, <=","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance < =",1000 BEF,1997-03,month,500319,6,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25221450,"Flessen, flacons en dergelijke artikelen, van kunststof, <=","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance < =",1000 BEF,1997-04,month,559522,7,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, >","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance >",1000 BEF,1996-01,month,291456,8,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, >","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance >",1000 BEF,1996-02,month,280124,8,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, >","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance >",1000 BEF,1996-03,month,271973,8,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, >","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance >",1000 BEF,1996-04,month,294244,8,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, >","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance >",1000 BEF,1997-01,month,277332,6,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, >","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance >",1000 BEF,1997-02,month,293996,7,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, >","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance >",1000 BEF,1997-03,month,271361,6,,S600.A2N_Ind_stat_1998_04.pdf,124
+delivery_value,25221470,"Flessen, flacons en dergelijke artikelen, van kunststof, >","Bonbonnes, bouteilles, flacons et articles similaires en matières plastiques, contenance >",1000 BEF,1997-04,month,315379,7,,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,252215,Ander verpakkingsmateriaal van kunststof waarvan :,Autres articles d'emballage en matières plastiques dont :,1000 BEF,1997-02,month,251463,6,224536,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,252215,Ander verpakkingsmateriaal van kunststof waarvan :,Autres articles d'emballage en matières plastiques dont :,1000 BEF,1997-04,month,272274,6,241913,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,25221525,Capsules van kunststof,Capsules de bouchage et de surbouchage en matières plastiques,1000 BEF,1996-01,month,19807,8,,S600.A2N_Ind_stat_1997_08.pdf,124
@@ -5004,14 +4970,14 @@ delivery_value,25221540,"Andere artikelen voor vervoer of verpakking, van kunsts
 delivery_value,25221540,"Andere artikelen voor vervoer of verpakking, van kunststof","Autres articles, en matières pour le transport ou piesiques. l'emballage",1000 BEF,1996-04,month,148908,8,,S600.A2N_Ind_stat_1997_08.pdf,124
 delivery_value,25221540,"Andere artikelen voor vervoer of verpakking, van kunststof","Autres articles, en matières pour le transport ou piesiques. l'emballage",1000 BEF,1997-02,month,170908,7,143981,S600.A2N_Ind_stat_1998_04.pdf,124
 delivery_value,25221540,"Andere artikelen voor vervoer of verpakking, van kunststof","Autres articles, en matières pour le transport ou piesiques. l'emballage",1000 BEF,1997-04,month,187013,7,156652,S600.A2N_Ind_stat_1998_04.pdf,124
-delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > |, van kunststof","Réservoirs, foudres, cuves et autres récipients > |, en mat. plastiques, pour l'équipement de la construction",1000 BEF,1996-01,month,25617,8,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > |, van kunststof","Réservoirs, foudres, cuves et autres récipients > |, en mat. plastiques, pour l'équipement de la construction",1000 BEF,1996-02,month,26311,8,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > |, van kunststof","Réservoirs, foudres, cuves et autres récipients > |, en mat. plastiques, pour l'équipement de la construction",1000 BEF,1996-03,month,43577,7,577,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > |, van kunststof","Réservoirs, foudres, cuves et autres récipients > |, en mat. plastiques, pour l'équipement de la construction",1000 BEF,1996-04,month,40725,8,,S600.A2N_Ind_stat_1997_08.pdf,124
-delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > |, van kunststof","Réservoirs, foudres, cuves et autres récipients > |, en mat. plastiques, pour l'équipement de la construction",1000 BEF,1997-01,month,32013,6,,S600.A2N_Ind_stat_1998_04.pdf,126
-delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > |, van kunststof","Réservoirs, foudres, cuves et autres récipients > |, en mat. plastiques, pour l'équipement de la construction",1000 BEF,1997-02,month,30144,6,80144,S600.A2N_Ind_stat_1998_04.pdf,126
-delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > |, van kunststof","Réservoirs, foudres, cuves et autres récipients > |, en mat. plastiques, pour l'équipement de la construction",1000 BEF,1997-03,month,38425,5,88425,S600.A2N_Ind_stat_1998_04.pdf,126
-delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > |, van kunststof","Réservoirs, foudres, cuves et autres récipients > |, en mat. plastiques, pour l'équipement de la construction",1000 BEF,1997-04,month,39789,7,,S600.A2N_Ind_stat_1998_04.pdf,126
+delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > , van kunststof","Réservoirs, foudres, cuves et autres récipients > , en mat. plastiques, pour l'équipement de la construction",1000 BEF,1996-01,month,25617,8,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > , van kunststof","Réservoirs, foudres, cuves et autres récipients > , en mat. plastiques, pour l'équipement de la construction",1000 BEF,1996-02,month,26311,8,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > , van kunststof","Réservoirs, foudres, cuves et autres récipients > , en mat. plastiques, pour l'équipement de la construction",1000 BEF,1996-03,month,43577,7,577,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > , van kunststof","Réservoirs, foudres, cuves et autres récipients > , en mat. plastiques, pour l'équipement de la construction",1000 BEF,1996-04,month,40725,8,,S600.A2N_Ind_stat_1997_08.pdf,124
+delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > , van kunststof","Réservoirs, foudres, cuves et autres récipients > , en mat. plastiques, pour l'équipement de la construction",1000 BEF,1997-01,month,32013,6,,S600.A2N_Ind_stat_1998_04.pdf,126
+delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > , van kunststof","Réservoirs, foudres, cuves et autres récipients > , en mat. plastiques, pour l'équipement de la construction",1000 BEF,1997-02,month,30144,6,80144,S600.A2N_Ind_stat_1998_04.pdf,126
+delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > , van kunststof","Réservoirs, foudres, cuves et autres récipients > , en mat. plastiques, pour l'équipement de la construction",1000 BEF,1997-03,month,38425,5,88425,S600.A2N_Ind_stat_1998_04.pdf,126
+delivery_value,25231300,"Reservoirs … e.d. bergingsmiddelen, inhoud > , van kunststof","Réservoirs, foudres, cuves et autres récipients > , en mat. plastiques, pour l'équipement de la construction",1000 BEF,1997-04,month,39789,7,,S600.A2N_Ind_stat_1998_04.pdf,126
 delivery_value,252314,"Deuren en ramen, alsmede kozijnen daarvoor en drempels voor deuren; blinden, jaloezieën en dergelijke",Menuiseries de bâtiment en matières plastiques,1000 BEF,1997-01,month,699342,6,,S600.A2N_Ind_stat_1998_04.pdf,126
 delivery_value,252314,"Deuren en ramen, alsmede kozijnen daarvoor en drempels voor deuren; blinden, jaloezieën en dergelijke",Menuiseries de bâtiment en matières plastiques,1000 BEF,1997-02,month,656396,6,652137,S600.A2N_Ind_stat_1998_04.pdf,126
 delivery_value,252314,"Deuren en ramen, alsmede kozijnen daarvoor en drempels voor deuren; blinden, jaloezieën en dergelijke",Menuiseries de bâtiment en matières plastiques,1000 BEF,1997-03,month,746168,5,739345,S600.A2N_Ind_stat_1998_04.pdf,126
@@ -5172,14 +5138,14 @@ delivery_value,26121255,,"Verres de sécurité formé de feuilles contrecollées
 delivery_value,26121255,,"Verres de sécurité formé de feuilles contrecollées pour véhicuies automobiles, tracteurs",1000 BEF,1997-02,month,368233,9,868233,S600.A2N_Ind_stat_1998_03.pdf,126
 delivery_value,26121255,,"Verres de sécurité formé de feuilles contrecollées pour véhicuies automobiles, tracteurs",1000 BEF,1997-03,month,372463,8,872463,S600.A2N_Ind_stat_1998_03.pdf,126
 delivery_value,26121255,,"Verres de sécurité formé de feuilles contrecollées pour véhicuies automobiles, tracteurs",1000 BEF,1997-04,month,385474,8,885474,S600.A2N_Ind_stat_1998_03.pdf,126
-delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : | véhicules Î,1000 BEF,1996-01,month,317454,2,,S600.A2N_Ind_stat_1997_06.pdf,126
-delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : | véhicules Î,1000 BEF,1996-02,month,288665,3,,S600.A2N_Ind_stat_1997_07.pdf,126
-delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : | véhicules Î,1000 BEF,1996-03,month,267705,3,,S600.A2N_Ind_stat_1997_07.pdf,126
-delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : | véhicules Î,1000 BEF,1996-04,month,264186,3,,S600.A2N_Ind_stat_1997_07.pdf,126
-delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : | véhicules Î,1000 BEF,1997-01,month,294564,9,,S600.A2N_Ind_stat_1998_03.pdf,126
-delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : | véhicules Î,1000 BEF,1997-02,month,256199,10,,S600.A2N_Ind_stat_1998_03.pdf,126
-delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : | véhicules Î,1000 BEF,1997-03,month,283100,8,283,S600.A2N_Ind_stat_1998_03.pdf,126
-delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : | véhicules Î,1000 BEF,1997-04,month,330790,9,,S600.A2N_Ind_stat_1998_03.pdf,126
+delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : véhicules Î,1000 BEF,1996-01,month,317454,2,,S600.A2N_Ind_stat_1997_06.pdf,126
+delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : véhicules Î,1000 BEF,1996-02,month,288665,3,,S600.A2N_Ind_stat_1997_07.pdf,126
+delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : véhicules Î,1000 BEF,1996-03,month,267705,3,,S600.A2N_Ind_stat_1997_07.pdf,126
+delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : véhicules Î,1000 BEF,1996-04,month,264186,3,,S600.A2N_Ind_stat_1997_07.pdf,126
+delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : véhicules Î,1000 BEF,1997-01,month,294564,9,,S600.A2N_Ind_stat_1998_03.pdf,126
+delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : véhicules Î,1000 BEF,1997-02,month,256199,10,,S600.A2N_Ind_stat_1998_03.pdf,126
+delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : véhicules Î,1000 BEF,1997-03,month,283100,8,283,S600.A2N_Ind_stat_1998_03.pdf,126
+delivery_value,26121270,,Autres verres de sécurité formés de im2 ! feuilles contrecoliées autres que pour : véhicules Î,1000 BEF,1997-04,month,330790,9,,S600.A2N_Ind_stat_1998_03.pdf,126
 delivery_value,261213,Spiegels van glas; meerwandig glas voor isoleringsdoeleinden,Miroirs et vitrages isolants,1000 BEF,1996-01,month,579019,2,,S600.A2N_Ind_stat_1997_06.pdf,126
 delivery_value,261213,Spiegels van glas; meerwandig glas voor isoleringsdoeleinden,Miroirs et vitrages isolants,1000 BEF,1996-02,month,601471,3,,S600.A2N_Ind_stat_1997_07.pdf,126
 delivery_value,261213,Spiegels van glas; meerwandig glas voor isoleringsdoeleinden,Miroirs et vitrages isolants,1000 BEF,1996-03,month,655484,3,,S600.A2N_Ind_stat_1997_07.pdf,126
@@ -5212,10 +5178,10 @@ delivery_value,26131,Holgas,Verre creux dont :,1000 BEF,1997-01,month,588156,9,,
 delivery_value,26131,Holgas,Verre creux dont :,1000 BEF,1997-02,month,562438,9,562488,S600.A2N_Ind_stat_1998_03.pdf,128
 delivery_value,26131,Holgas,Verre creux dont :,1000 BEF,1997-03,month,572132,9,,S600.A2N_Ind_stat_1998_03.pdf,128
 delivery_value,26131,Holgas,Verre creux dont :,1000 BEF,1997-04,month,662817,9,,S600.A2N_Ind_stat_1998_03.pdf,128
-delivery_value,26131153,"Flessen en flacons voor voedingswaren en dranken, van niet-gekleurd glas, nominale inhoud >= |",Bouteilles et flacons pour produits ali- mentaires ou boissons d'une contenance >= Î en verre non coloré,1000 BEF,1997-01,month,50135,5,,S600.A2N_Ind_stat_1998_03.pdf,128
-delivery_value,26131153,"Flessen en flacons voor voedingswaren en dranken, van niet-gekleurd glas, nominale inhoud >= |",Bouteilles et flacons pour produits ali- mentaires ou boissons d'une contenance >= Î en verre non coloré,1000 BEF,1997-02,month,50257,6,,S600.A2N_Ind_stat_1998_03.pdf,128
-delivery_value,26131153,"Flessen en flacons voor voedingswaren en dranken, van niet-gekleurd glas, nominale inhoud >= |",Bouteilles et flacons pour produits ali- mentaires ou boissons d'une contenance >= Î en verre non coloré,1000 BEF,1997-03,month,53508,6,,S600.A2N_Ind_stat_1998_03.pdf,128
-delivery_value,26131153,"Flessen en flacons voor voedingswaren en dranken, van niet-gekleurd glas, nominale inhoud >= |",Bouteilles et flacons pour produits ali- mentaires ou boissons d'une contenance >= Î en verre non coloré,1000 BEF,1997-04,month,74488,6,,S600.A2N_Ind_stat_1998_03.pdf,128
+delivery_value,26131153,"Flessen en flacons voor voedingswaren en dranken, van niet-gekleurd glas, nominale inhoud >=",Bouteilles et flacons pour produits ali- mentaires ou boissons d'une contenance >= Î en verre non coloré,1000 BEF,1997-01,month,50135,5,,S600.A2N_Ind_stat_1998_03.pdf,128
+delivery_value,26131153,"Flessen en flacons voor voedingswaren en dranken, van niet-gekleurd glas, nominale inhoud >=",Bouteilles et flacons pour produits ali- mentaires ou boissons d'une contenance >= Î en verre non coloré,1000 BEF,1997-02,month,50257,6,,S600.A2N_Ind_stat_1998_03.pdf,128
+delivery_value,26131153,"Flessen en flacons voor voedingswaren en dranken, van niet-gekleurd glas, nominale inhoud >=",Bouteilles et flacons pour produits ali- mentaires ou boissons d'une contenance >= Î en verre non coloré,1000 BEF,1997-03,month,53508,6,,S600.A2N_Ind_stat_1998_03.pdf,128
+delivery_value,26131153,"Flessen en flacons voor voedingswaren en dranken, van niet-gekleurd glas, nominale inhoud >=",Bouteilles et flacons pour produits ali- mentaires ou boissons d'une contenance >= Î en verre non coloré,1000 BEF,1997-04,month,74488,6,,S600.A2N_Ind_stat_1998_03.pdf,128
 delivery_value,26141150,,Mèches et fils en filaments de fibres de verre,1000 BEF,1997-03,month,404234,6,,S600.A2N_Ind_stat_1998_03.pdf,128
 delivery_value,26141150,,Mèches et fils en filaments de fibres de verre,1000 BEF,1997-04,month,350637,6,,S600.A2N_Ind_stat_1998_03.pdf,128
 delivery_value,261412,"Vliezen, netten, matten, matrassen, platen en dergelijke niet-geweven produkten van glasvezels",Fibres de verre isolation,1000 BEF,1996-02,month,460647,2,,S600.A2N_Ind_stat_1997_07.pdf,126
@@ -5231,9 +5197,6 @@ delivery_value,26151,Overig half-afgewerkt glas,Tubes et moulages en verre,1000 
 delivery_value,26151,Overig half-afgewerkt glas,Tubes et moulages en verre,1000 BEF,1997-01,month,217434,9,,S600.A2N_Ind_stat_1998_03.pdf,128
 delivery_value,26151,Overig half-afgewerkt glas,Tubes et moulages en verre,1000 BEF,1997-03,month,352438,9,,S600.A2N_Ind_stat_1998_03.pdf,128
 delivery_value,26151,Overig half-afgewerkt glas,Tubes et moulages en verre,1000 BEF,1997-04,month,442869,9,,S600.A2N_Ind_stat_1998_03.pdf,128
-delivery_value,262,,,1000 BEF,1997-01,month,264325,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,262,,,1000 BEF,1997-03,month,309673,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,262,,,1000 BEF,1997-04,month,3925688,2,,S600.A2N_Ind_stat_1998_04.pdf,121
 delivery_value,26211,Huishoudelijk en sieraardewerk,,1000 BEF,1996-01,month,18630,2,,S600.A2N_Ind_stat_1997_06.pdf,126
 delivery_value,26211,Huishoudelijk en sieraardewerk,,1000 BEF,1996-02,month,18079,2,,S600.A2N_Ind_stat_1997_06.pdf,126
 delivery_value,26211,Huishoudelijk en sieraardewerk,,1000 BEF,1996-03,month,17832,2,,S600.A2N_Ind_stat_1997_06.pdf,126
@@ -5265,9 +5228,6 @@ delivery_value,26261300,,"Ciments, mortiers, bétons et compositions similaires 
 delivery_value,26261300,,"Ciments, mortiers, bétons et compositions similaires réfractaires, à l'exclusion des produits du SH",1000 BEF,1997-02,month,54454,10,,S600.A2N_Ind_stat_1998_03.pdf,128
 delivery_value,26261300,,"Ciments, mortiers, bétons et compositions similaires réfractaires, à l'exclusion des produits du SH",1000 BEF,1997-03,month,43540,9,,S600.A2N_Ind_stat_1998_03.pdf,128
 delivery_value,26261300,,"Ciments, mortiers, bétons et compositions similaires réfractaires, à l'exclusion des produits du SH",1000 BEF,1997-04,month,57156,9,,S600.A2N_Ind_stat_1998_03.pdf,128
-delivery_value,264,,,1000 BEF,1997-01,month,323269,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,264,,,1000 BEF,1997-02,month,268365,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,264,,,1000 BEF,1997-03,month,265383,2,,S600.A2F_Stat_ind_1998_04.pdf,81
 delivery_value,26401,"Bakstenen, en ander tegels bouwmateriaal, van gebakken klei waarvan :",Tuiles et briques en terre cuite dont :,1000 BEF,1997-04,month,1290405,8,1290,S600.A2N_Ind_stat_1998_03.pdf,128
 delivery_value,264011,"Bakstenen, vloerstroken. (hourdis), balkbekleding en dergelijke, van niet-vuurvaste keramische stoffen waarvan :",Briques en terre cuite dont :,1000 BEF,1996-01,month,499317,2,,S600.A2N_Ind_stat_1997_06.pdf,126
 delivery_value,264011,"Bakstenen, vloerstroken. (hourdis), balkbekleding en dergelijke, van niet-vuurvaste keramische stoffen waarvan :",Briques en terre cuite dont :,1000 BEF,1996-02,month,362670,2,,S600.A2N_Ind_stat_1997_06.pdf,126
@@ -5411,14 +5371,14 @@ delivery_value,26631000,,"Béton non-réfractaire, prêt à la coulée",1000 BEF
 delivery_value,26631000,,"Béton non-réfractaire, prêt à la coulée",1000 BEF,1997-01,month,480935,2,482420,S600.A2N_Ind_stat_1998_04.pdf,130
 delivery_value,26631000,,"Béton non-réfractaire, prêt à la coulée",1000 BEF,1997-03,month,1426622,3,1431596,S600.A2N_Ind_stat_1998_04.pdf,130
 delivery_value,26631000,,"Béton non-réfractaire, prêt à la coulée",1000 BEF,1997-04,month,1583503,3,1591015,S600.A2N_Ind_stat_1998_04.pdf,130
-delivery_value,26641000,, |Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1996-01,month,64064,4,,S600.A2F_Stat_ind_1997_06.pdf,124
-delivery_value,26641000,, |Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1996-02,month,63800,4,,S600.A2F_Stat_ind_1997_06.pdf,124
-delivery_value,26641000,, |Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1996-03,month,104191,4,,S600.A2F_Stat_ind_1997_06.pdf,124
-delivery_value,26641000,, |Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1996-04,month,107728,4,,S600.A2F_Stat_ind_1997_06.pdf,124
-delivery_value,26641000,, |Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1997-01,month,47885,3,,S600.A2N_Ind_stat_1998_04.pdf,130
-delivery_value,26641000,, |Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1997-02,month,94788,5,,S600.A2N_Ind_stat_1998_04.pdf,130
-delivery_value,26641000,, |Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1997-03,month,98412,4,,S600.A2N_Ind_stat_1998_04.pdf,130
-delivery_value,26641000,, |Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1997-04,month,114053,4,,S600.A2N_Ind_stat_1998_04.pdf,130
+delivery_value,26641000,,Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1996-01,month,64064,4,,S600.A2F_Stat_ind_1997_06.pdf,124
+delivery_value,26641000,,Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1996-02,month,63800,4,,S600.A2F_Stat_ind_1997_06.pdf,124
+delivery_value,26641000,,Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1996-03,month,104191,4,,S600.A2F_Stat_ind_1997_06.pdf,124
+delivery_value,26641000,,Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1996-04,month,107728,4,,S600.A2F_Stat_ind_1997_06.pdf,124
+delivery_value,26641000,,Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1997-01,month,47885,3,,S600.A2N_Ind_stat_1998_04.pdf,130
+delivery_value,26641000,,Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1997-02,month,94788,5,,S600.A2N_Ind_stat_1998_04.pdf,130
+delivery_value,26641000,,Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1997-03,month,98412,4,,S600.A2N_Ind_stat_1998_04.pdf,130
+delivery_value,26641000,,Mortiers et bétons non-réfractaires autres que béton prêt à la couiée,1000 BEF,1997-04,month,114053,4,,S600.A2N_Ind_stat_1998_04.pdf,130
 delivery_value,26651,Artikelen van vezelcement,Ouvrages en fibre-ciment,1000 BEF,1996-01,month,318440,4,,S600.A2F_Stat_ind_1997_06.pdf,124
 delivery_value,26651,Artikelen van vezelcement,Ouvrages en fibre-ciment,1000 BEF,1996-02,month,265207,4,,S600.A2F_Stat_ind_1997_06.pdf,124
 delivery_value,26651,Artikelen van vezelcement,Ouvrages en fibre-ciment,1000 BEF,1996-03,month,382124,4,,S600.A2F_Stat_ind_1997_06.pdf,124
@@ -5706,9 +5666,6 @@ delivery_value,27442200,Staven en profielen van koper,"Barres et profilés, cuiv
 delivery_value,27442200,Staven en profielen van koper,"Barres et profilés, cuivre",1000 BEF,1997-01,month,10253,9,,S600.A2N_Ind_stat_1998_02.pdf,132
 delivery_value,27442200,Staven en profielen van koper,"Barres et profilés, cuivre",1000 BEF,1997-02,month,10468,9,,S600.A2N_Ind_stat_1998_02.pdf,132
 delivery_value,27442200,Staven en profielen van koper,"Barres et profilés, cuivre",1000 BEF,1997-03,month,12235,10,,S600.A2N_Ind_stat_1998_04.pdf,132
-delivery_value,2745,,,1000 BEF,1996-01,month,3338136,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,2745,,,1000 BEF,1996-02,month,2898771,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,2745,,,1000 BEF,1996-03,month,1533637,2,,S600.A2N_Ind_stat_1997_07.pdf,119
 delivery_value,275,Gieten van metalen waarvan :,Pièces de fonderie dont :,1000 BEF,1996-01,month,911209,4,,S600.A2F_Stat_ind_1997_08.pdf,128
 delivery_value,275,Gieten van metalen waarvan :,Pièces de fonderie dont :,1000 BEF,1996-02,month,946556,5,,S600.A2F_Stat_ind_1997_08.pdf,128
 delivery_value,275,Gieten van metalen waarvan :,Pièces de fonderie dont :,1000 BEF,1996-03,month,972728,5,,S600.A2F_Stat_ind_1997_08.pdf,128
@@ -5844,13 +5801,13 @@ delivery_value,28211,"Tanks, reservoirs en bergingsmiddelen, van ijzer, van staa
 delivery_value,28211,"Tanks, reservoirs en bergingsmiddelen, van ijzer, van staal of van aluminium",Réservoirs métalliques,1000 BEF,1997-02,month,560306,2,562760,S600.A2F_Stat_ind_1998_03.pdf,130
 delivery_value,28211,"Tanks, reservoirs en bergingsmiddelen, van ijzer, van staal of van aluminium",Réservoirs métalliques,1000 BEF,1997-03,month,518752,3,538276,S600.A2F_Stat_ind_1998_03.pdf,130
 delivery_value,28211,"Tanks, reservoirs en bergingsmiddelen, van ijzer, van staal of van aluminium",Réservoirs métalliques,1000 BEF,1997-04,month,493412,3,495991,S600.A2F_Stat_ind_1998_03.pdf,130
-delivery_value,28211130,"Andere reservoirs, kuipen e.d. bergingsmiddelen, voor vloeistoffen","Réservoirs... pour liquides autres qu'à revêtement intérieur où calorifuge, (fonte, fer, acier), contenance > |",1000 BEF,1997-01,month,182761,2,,S600.A2F_Stat_ind_1998_03.pdf,130
-delivery_value,28211130,"Andere reservoirs, kuipen e.d. bergingsmiddelen, voor vloeistoffen","Réservoirs... pour liquides autres qu'à revêtement intérieur où calorifuge, (fonte, fer, acier), contenance > |",1000 BEF,1997-03,month,213377,3,,S600.A2F_Stat_ind_1998_03.pdf,130
-delivery_value,28211130,"Andere reservoirs, kuipen e.d. bergingsmiddelen, voor vloeistoffen","Réservoirs... pour liquides autres qu'à revêtement intérieur où calorifuge, (fonte, fer, acier), contenance > |",1000 BEF,1997-04,month,169725,3,,S600.A2F_Stat_ind_1998_03.pdf,130
-delivery_value,28211150,"Reservoirs, kuipen e.d. bergingsmiddelen van of van staal, met een inhoud > jzer vaste stoffen |, voor","Réservoirs, foudres, cuves... en fonte, fer, acier, pr matières solides,d'une contenance excédant litres",1000 BEF,1997-01,month,97091,2,,S600.A2F_Stat_ind_1998_03.pdf,130
-delivery_value,28211150,"Reservoirs, kuipen e.d. bergingsmiddelen van of van staal, met een inhoud > jzer vaste stoffen |, voor","Réservoirs, foudres, cuves... en fonte, fer, acier, pr matières solides,d'une contenance excédant litres",1000 BEF,1997-02,month,139647,2,,S600.A2F_Stat_ind_1998_03.pdf,130
-delivery_value,28211150,"Reservoirs, kuipen e.d. bergingsmiddelen van of van staal, met een inhoud > jzer vaste stoffen |, voor","Réservoirs, foudres, cuves... en fonte, fer, acier, pr matières solides,d'une contenance excédant litres",1000 BEF,1997-03,month,175894,3,,S600.A2F_Stat_ind_1998_03.pdf,130
-delivery_value,28211150,"Reservoirs, kuipen e.d. bergingsmiddelen van of van staal, met een inhoud > jzer vaste stoffen |, voor","Réservoirs, foudres, cuves... en fonte, fer, acier, pr matières solides,d'une contenance excédant litres",1000 BEF,1997-04,month,177793,3,,S600.A2F_Stat_ind_1998_03.pdf,130
+delivery_value,28211130,"Andere reservoirs, kuipen e.d. bergingsmiddelen, voor vloeistoffen","Réservoirs... pour liquides autres qu'à revêtement intérieur où calorifuge, (fonte, fer, acier), contenance >",1000 BEF,1997-01,month,182761,2,,S600.A2F_Stat_ind_1998_03.pdf,130
+delivery_value,28211130,"Andere reservoirs, kuipen e.d. bergingsmiddelen, voor vloeistoffen","Réservoirs... pour liquides autres qu'à revêtement intérieur où calorifuge, (fonte, fer, acier), contenance >",1000 BEF,1997-03,month,213377,3,,S600.A2F_Stat_ind_1998_03.pdf,130
+delivery_value,28211130,"Andere reservoirs, kuipen e.d. bergingsmiddelen, voor vloeistoffen","Réservoirs... pour liquides autres qu'à revêtement intérieur où calorifuge, (fonte, fer, acier), contenance >",1000 BEF,1997-04,month,169725,3,,S600.A2F_Stat_ind_1998_03.pdf,130
+delivery_value,28211150,"Reservoirs, kuipen e.d. bergingsmiddelen van of van staal, met een inhoud > jzer vaste stoffen , voor","Réservoirs, foudres, cuves... en fonte, fer, acier, pr matières solides,d'une contenance excédant litres",1000 BEF,1997-01,month,97091,2,,S600.A2F_Stat_ind_1998_03.pdf,130
+delivery_value,28211150,"Reservoirs, kuipen e.d. bergingsmiddelen van of van staal, met een inhoud > jzer vaste stoffen , voor","Réservoirs, foudres, cuves... en fonte, fer, acier, pr matières solides,d'une contenance excédant litres",1000 BEF,1997-02,month,139647,2,,S600.A2F_Stat_ind_1998_03.pdf,130
+delivery_value,28211150,"Reservoirs, kuipen e.d. bergingsmiddelen van of van staal, met een inhoud > jzer vaste stoffen , voor","Réservoirs, foudres, cuves... en fonte, fer, acier, pr matières solides,d'une contenance excédant litres",1000 BEF,1997-03,month,175894,3,,S600.A2F_Stat_ind_1998_03.pdf,130
+delivery_value,28211150,"Reservoirs, kuipen e.d. bergingsmiddelen van of van staal, met een inhoud > jzer vaste stoffen , voor","Réservoirs, foudres, cuves... en fonte, fer, acier, pr matières solides,d'une contenance excédant litres",1000 BEF,1997-04,month,177793,3,,S600.A2F_Stat_ind_1998_03.pdf,130
 delivery_value,28219000,"Reparatie en onderhoud van tanks, reservoirs en bergingsmiddelen, van metaal","Entretien et réparation de réservoirs, citernes et conteneurs métalliques",1000 BEF,1996-01,month,22484,3,,S600.A2F_Stat_ind_1997_08.pdf,128
 delivery_value,28219000,"Reparatie en onderhoud van tanks, reservoirs en bergingsmiddelen, van metaal","Entretien et réparation de réservoirs, citernes et conteneurs métalliques",1000 BEF,1996-02,month,19071,3,,S600.A2F_Stat_ind_1997_08.pdf,128
 delivery_value,28219000,"Reparatie en onderhoud van tanks, reservoirs en bergingsmiddelen, van metaal","Entretien et réparation de réservoirs, citernes et conteneurs métalliques",1000 BEF,1996-03,month,80131,2,,S600.A2F_Stat_ind_1997_08.pdf,128
@@ -6072,22 +6029,22 @@ delivery_value,28711,"Reservoirs, fusten, trommels, bussen, blikken en dergelijk
 delivery_value,28711,"Reservoirs, fusten, trommels, bussen, blikken en dergelijke bergingsmiddelen (andere dan voor gas),van ijzer of staal",Récipients métalliques,1000 BEF,1997-02,month,248815,4,,S600.A2N_Ind_stat_1998_04.pdf,136
 delivery_value,28711,"Reservoirs, fusten, trommels, bussen, blikken en dergelijke bergingsmiddelen (andere dan voor gas),van ijzer of staal",Récipients métalliques,1000 BEF,1997-03,month,233630,6,,S600.A2N_Ind_stat_1998_04.pdf,136
 delivery_value,28711,"Reservoirs, fusten, trommels, bussen, blikken en dergelijke bergingsmiddelen (andere dan voor gas),van ijzer of staal",Récipients métalliques,1000 BEF,1997-04,month,315281,5,,S600.A2N_Ind_stat_1998_04.pdf,136
-delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <= |","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <= |",1000 BEF,1996-01,month,229653,4,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <= |","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <= |",1000 BEF,1996-02,month,195059,4,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <= |","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <= |",1000 BEF,1996-03,month,204559,4,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <= |","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <= |",1000 BEF,1996-04,month,223733,4,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <= |","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <= |",1000 BEF,1997-01,month,216036,5,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <= |","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <= |",1000 BEF,1997-02,month,200544,4,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <= |","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <= |",1000 BEF,1997-03,month,197042,6,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <= |","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <= |",1000 BEF,1997-04,month,236337,5,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, < |","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1996-01,month,73486,5,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, < |","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1996-02,month,106988,5,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, < |","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1996-03,month,76721,5,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, < |","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1996-04,month,45885,4,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, < |","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1997-01,month,39235,5,39285,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, < |","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1997-02,month,48271,5,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, < |","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1997-03,month,36588,7,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, < |","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1997-04,month,78944,6,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <=","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <=",1000 BEF,1996-01,month,229653,4,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <=","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <=",1000 BEF,1996-02,month,195059,4,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <=","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <=",1000 BEF,1996-03,month,204559,4,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <=","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <=",1000 BEF,1996-04,month,223733,4,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <=","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <=",1000 BEF,1997-01,month,216036,5,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <=","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <=",1000 BEF,1997-02,month,200544,4,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <=","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <=",1000 BEF,1997-03,month,197042,6,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28711100,"Reservoirs, fusten, … (excl. voor van ijzer of staal, >= len gassen), <=","Réservoirs, boîtes. (fonte, fer, acier) sauf pour gaz comprimés, d'une contenance de >=50 l et de <=",1000 BEF,1997-04,month,236337,5,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, <","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1996-01,month,73486,5,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, <","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1996-02,month,106988,5,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, <","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1996-03,month,76721,5,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, <","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1996-04,month,45885,4,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, <","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1997-01,month,39235,5,39285,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, <","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1997-02,month,48271,5,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, <","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1997-03,month,36588,7,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28711200,"Reservoirs, fusten, … (excl. voor gassen), van ijzer of staal, <","Réservoirs, “bidons, boîtes (fonte, ‘fer, acier) sauf pour gaz d'une comprimés contenance inférieure à litres",1000 BEF,1997-04,month,78944,6,,S600.A2N_Ind_stat_1998_04.pdf,138
 delivery_value,28721,Bergingsmiddelen van licht metaal,Emballages légers métalliques dont :,1000 BEF,1996-01,month,896872,5,,S600.A2N_Ind_stat_1997_08.pdf,136
 delivery_value,28721,Bergingsmiddelen van licht metaal,Emballages légers métalliques dont :,1000 BEF,1996-02,month,980012,5,,S600.A2N_Ind_stat_1997_08.pdf,136
 delivery_value,28721,Bergingsmiddelen van licht metaal,Emballages légers métalliques dont :,1000 BEF,1996-03,month,865828,4,866515,S600.A2N_Ind_stat_1997_08.pdf,136
@@ -6095,10 +6052,10 @@ delivery_value,28721,Bergingsmiddelen van licht metaal,Emballages légers métal
 delivery_value,28721,Bergingsmiddelen van licht metaal,Emballages légers métalliques dont :,1000 BEF,1997-01,month,840352,6,,S600.A2N_Ind_stat_1998_04.pdf,138
 delivery_value,28721,Bergingsmiddelen van licht metaal,Emballages légers métalliques dont :,1000 BEF,1997-02,month,770306,5,,S600.A2N_Ind_stat_1998_04.pdf,138
 delivery_value,28721,Bergingsmiddelen van licht metaal,Emballages légers métalliques dont :,1000 BEF,1997-04,month,900090,5,886763,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28721130,"Conservenblikken voor dranken en voedingsmiddelen, van ijzer/staal, <","fonte, acier) à fermer Boites…(fer, par soudage ou sertissage, d'une cont. < |, pour denrées alim. ou boissons",1000 BEF,1997-01,month,414143,4,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28721130,"Conservenblikken voor dranken en voedingsmiddelen, van ijzer/staal, <","fonte, acier) à fermer Boites…(fer, par soudage ou sertissage, d'une cont. < |, pour denrées alim. ou boissons",1000 BEF,1997-02,month,354160,4,8354160,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28721130,"Conservenblikken voor dranken en voedingsmiddelen, van ijzer/staal, <","fonte, acier) à fermer Boites…(fer, par soudage ou sertissage, d'une cont. < |, pour denrées alim. ou boissons",1000 BEF,1997-03,month,442561,5,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28721130,"Conservenblikken voor dranken en voedingsmiddelen, van ijzer/staal, <","fonte, acier) à fermer Boites…(fer, par soudage ou sertissage, d'une cont. < |, pour denrées alim. ou boissons",1000 BEF,1997-04,month,423561,5,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28721130,"Conservenblikken voor dranken en voedingsmiddelen, van ijzer/staal, <","fonte, acier) à fermer Boites…(fer, par soudage ou sertissage, d'une cont. < , pour denrées alim. ou boissons",1000 BEF,1997-01,month,414143,4,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28721130,"Conservenblikken voor dranken en voedingsmiddelen, van ijzer/staal, <","fonte, acier) à fermer Boites…(fer, par soudage ou sertissage, d'une cont. < , pour denrées alim. ou boissons",1000 BEF,1997-02,month,354160,4,8354160,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28721130,"Conservenblikken voor dranken en voedingsmiddelen, van ijzer/staal, <","fonte, acier) à fermer Boites…(fer, par soudage ou sertissage, d'une cont. < , pour denrées alim. ou boissons",1000 BEF,1997-03,month,442561,5,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28721130,"Conservenblikken voor dranken en voedingsmiddelen, van ijzer/staal, <","fonte, acier) à fermer Boites…(fer, par soudage ou sertissage, d'une cont. < , pour denrées alim. ou boissons",1000 BEF,1997-04,month,423561,5,,S600.A2N_Ind_stat_1998_04.pdf,138
 delivery_value,28731,Artikelen van draad waarvan :,Articles en fils métalliques dont :,1000 BEF,1996-01,month,1537132,5,,S600.A2N_Ind_stat_1997_08.pdf,136
 delivery_value,28731,Artikelen van draad waarvan :,Articles en fils métalliques dont :,1000 BEF,1996-02,month,1645393,5,,S600.A2N_Ind_stat_1997_08.pdf,136
 delivery_value,28731,Artikelen van draad waarvan :,Articles en fils métalliques dont :,1000 BEF,1996-03,month,1762799,5,,S600.A2N_Ind_stat_1997_08.pdf,136
@@ -6114,14 +6071,14 @@ delivery_value,287313,"Metaaldoek, en traliewerk, van „paas ijzer-, staal- of 
 delivery_value,287313,"Metaaldoek, en traliewerk, van „paas ijzer-, staal- of koperdraad; plaat- gaas, plaat- of bandstaal of -koper waarvan :",Grillages et toiles métalliques dont :,1000 BEF,1997-02,month,453598,5,,S600.A2N_Ind_stat_1998_04.pdf,138
 delivery_value,287313,"Metaaldoek, en traliewerk, van „paas ijzer-, staal- of koperdraad; plaat- gaas, plaat- of bandstaal of -koper waarvan :",Grillages et toiles métalliques dont :,1000 BEF,1997-03,month,552100,7,,S600.A2N_Ind_stat_1998_04.pdf,138
 delivery_value,287313,"Metaaldoek, en traliewerk, van „paas ijzer-, staal- of koperdraad; plaat- gaas, plaat- of bandstaal of -koper waarvan :",Grillages et toiles métalliques dont :,1000 BEF,1997-04,month,640013,6,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier""",1000 BEF,1996-01,month,96433,5,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier""",1000 BEF,1996-02,month,74460,5,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier""",1000 BEF,1996-03,month,100476,5,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier""",1000 BEF,1996-04,month,104428,4,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier""",1000 BEF,1997-01,month,77163,6,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier""",1000 BEF,1997-02,month,92977,5,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier""",1000 BEF,1997-03,month,94491,7,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier""",1000 BEF,1997-04,month,134845,6,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier",1000 BEF,1996-01,month,96433,5,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier",1000 BEF,1996-02,month,74460,5,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier",1000 BEF,1996-03,month,100476,5,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier",1000 BEF,1996-04,month,104428,4,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier",1000 BEF,1997-01,month,77163,6,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier",1000 BEF,1997-02,month,92977,5,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier",1000 BEF,1997-03,month,94491,7,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,28731320,"Metaalgaas en traliewerk, maas = > cm2, ijzer/staal, doorsn. draad => mm","“Grillages soudés aux points de rencontre (fils > = mm ; mailles > = 100cm2), en fils de fer ou d'acier",1000 BEF,1997-04,month,134845,6,,S600.A2N_Ind_stat_1998_04.pdf,138
 delivery_value,287314,"Draadnagels, spijkers, krammen en dergelijke artikelen waarvan :",,1000 BEF,1996-01,month,30371,4,,S600.A2N_Ind_stat_1997_08.pdf,136
 delivery_value,287314,"Draadnagels, spijkers, krammen en dergelijke artikelen waarvan :",,1000 BEF,1996-02,month,24463,4,,S600.A2N_Ind_stat_1997_08.pdf,136
 delivery_value,287314,"Draadnagels, spijkers, krammen en dergelijke artikelen waarvan :",,1000 BEF,1996-03,month,26618,4,,S600.A2N_Ind_stat_1997_08.pdf,136
@@ -6228,15 +6185,15 @@ delivery_value,28751,Metaalwaren voor huishoudelijk gebruik,Articles métallique
 delivery_value,28751,Metaalwaren voor huishoudelijk gebruik,Articles métalliques ménagers,1000 BEF,1997-03,month,311555,5,310517,S600.A2N_Ind_stat_1998_04.pdf,138
 delivery_value,28751,Metaalwaren voor huishoudelijk gebruik,Articles métalliques ménagers,1000 BEF,1997-04,month,344004,5,345170,S600.A2N_Ind_stat_1998_04.pdf,138
 delivery_value,28751,Metaalwaren voor huishoudelijk gebruik,Articles métalliques ménagers,1000 BEF,1999-06,month,428162,2,,S600.A2N_Ind_stat_2000_03.pdf,193
-delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques ',1000 BEF,1996-01,month,33830,4,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques ',1000 BEF,1996-02,month,28423,4,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques ',1000 BEF,1996-03,month,36980,4,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques ',1000 BEF,1996-04,month,34437,3,,S600.A2N_Ind_stat_1997_08.pdf,136
-delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques ',1000 BEF,1997-01,month,32859,7,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques ',1000 BEF,1997-02,month,29980,7,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques ',1000 BEF,1997-03,month,43801,7,40129,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques ',1000 BEF,1997-04,month,34757,7,,S600.A2N_Ind_stat_1998_04.pdf,138
-delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques ',1000 BEF,1999-06,month,50277,2,,S600.A2N_Ind_stat_2000_03.pdf,193
+delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques,1000 BEF,1996-01,month,33830,4,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques,1000 BEF,1996-02,month,28423,4,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques,1000 BEF,1996-03,month,36980,4,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques,1000 BEF,1996-04,month,34437,3,,S600.A2N_Ind_stat_1997_08.pdf,136
+delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques,1000 BEF,1997-01,month,32859,7,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques,1000 BEF,1997-02,month,29980,7,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques,1000 BEF,1997-03,month,43801,7,40129,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques,1000 BEF,1997-04,month,34757,7,,S600.A2N_Ind_stat_1998_04.pdf,138
+delivery_value,287511,"Gootstenen, wasbakken, badkuipen en andere toiletartikelen van ijzer, staal, koper of aluminium",Baignoires et éviers métalliques,1000 BEF,1999-06,month,50277,2,,S600.A2N_Ind_stat_2000_03.pdf,193
 delivery_value,287512,"Keukengerei en huishoudelijke artikelen, alsmede delen daarvan, van ijzer, staal, koper of aluminium waarvan :",Articles métalliques de cuisine dont :,1000 BEF,1996-01,month,295548,4,,S600.A2N_Ind_stat_1997_08.pdf,136
 delivery_value,287512,"Keukengerei en huishoudelijke artikelen, alsmede delen daarvan, van ijzer, staal, koper of aluminium waarvan :",Articles métalliques de cuisine dont :,1000 BEF,1996-02,month,259918,4,,S600.A2N_Ind_stat_1997_08.pdf,136
 delivery_value,287512,"Keukengerei en huishoudelijke artikelen, alsmede delen daarvan, van ijzer, staal, koper of aluminium waarvan :",Articles métalliques de cuisine dont :,1000 BEF,1996-03,month,290345,4,,S600.A2N_Ind_stat_1997_08.pdf,136
@@ -6446,10 +6403,10 @@ delivery_value,291313,"Regelafsluiters, schuifafsluiters, en andere kleppen en K
 delivery_value,291313,"Regelafsluiters, schuifafsluiters, en andere kleppen en Klepafsluiters afsluiters",Robinetterie et vannes industrielles,1000 BEF,1997-02,month,124459,3,123261,S600.A2N_Ind_stat_1998_04.pdf,140
 delivery_value,291313,"Regelafsluiters, schuifafsluiters, en andere kleppen en Klepafsluiters afsluiters",Robinetterie et vannes industrielles,1000 BEF,1997-03,month,181593,2,180909,S600.A2N_Ind_stat_1998_04.pdf,140
 delivery_value,291313,"Regelafsluiters, schuifafsluiters, en andere kleppen en Klepafsluiters afsluiters",Robinetterie et vannes industrielles,1000 BEF,1997-04,month,137990,3,137898,S600.A2N_Ind_stat_1998_04.pdf,140
-delivery_value,29132000,[---Delen van kranen e.d. artikelen van GS x BEF,Parties des articles du SH,1000 BEF,1996-01,month,10569,2,,S600.A2F_Stat_ind_1997_08.pdf,134
-delivery_value,29132000,[---Delen van kranen e.d. artikelen van GS x BEF,Parties des articles du SH,1000 BEF,1996-02,month,11167,2,,S600.A2F_Stat_ind_1997_08.pdf,134
-delivery_value,29132000,[---Delen van kranen e.d. artikelen van GS x BEF,Parties des articles du SH,1000 BEF,1996-03,month,13097,2,,S600.A2F_Stat_ind_1997_08.pdf,134
-delivery_value,29132000,[---Delen van kranen e.d. artikelen van GS x BEF,Parties des articles du SH,1000 BEF,1996-04,month,13866,2,,S600.A2F_Stat_ind_1997_08.pdf,134
+delivery_value,29132000,Delen van kranen e.d. artikelen van GS,Parties des articles du SH,1000 BEF,1996-01,month,10569,2,,S600.A2F_Stat_ind_1997_08.pdf,134
+delivery_value,29132000,Delen van kranen e.d. artikelen van GS,Parties des articles du SH,1000 BEF,1996-02,month,11167,2,,S600.A2F_Stat_ind_1997_08.pdf,134
+delivery_value,29132000,Delen van kranen e.d. artikelen van GS,Parties des articles du SH,1000 BEF,1996-03,month,13097,2,,S600.A2F_Stat_ind_1997_08.pdf,134
+delivery_value,29132000,Delen van kranen e.d. artikelen van GS,Parties des articles du SH,1000 BEF,1996-04,month,13866,2,,S600.A2F_Stat_ind_1997_08.pdf,134
 delivery_value,29139000,Reparatie en onderhoud van kranen en dergelijke artikelen,Entretien et réparation d'articles de robinetterie,1000 BEF,1996-01,month,9403,6,,S600.A2F_Stat_ind_1997_08.pdf,134
 delivery_value,29139000,Reparatie en onderhoud van kranen en dergelijke artikelen,Entretien et réparation d'articles de robinetterie,1000 BEF,1996-02,month,14032,6,,S600.A2F_Stat_ind_1997_08.pdf,134
 delivery_value,29139000,Reparatie en onderhoud van kranen en dergelijke artikelen,Entretien et réparation d'articles de robinetterie,1000 BEF,1996-03,month,22107,6,,S600.A2F_Stat_ind_1997_08.pdf,134
@@ -6686,10 +6643,10 @@ delivery_value,29242330,Diverse andere weegtoestellen en weeginrichtingen,Autres
 delivery_value,29242330,Diverse andere weegtoestellen en weeginrichtingen,Autres instruments divers de pesage,1000 BEF,1997-02,month,13401,3,,S600.A2N_Ind_stat_1998_04.pdf,142
 delivery_value,29242330,Diverse andere weegtoestellen en weeginrichtingen,Autres instruments divers de pesage,1000 BEF,1997-03,month,25039,3,,S600.A2N_Ind_stat_1998_04.pdf,142
 delivery_value,29242330,Diverse andere weegtoestellen en weeginrichtingen,Autres instruments divers de pesage,1000 BEF,1997-04,month,75480,3,,S600.A2N_Ind_stat_1998_04.pdf,142
-delivery_value,29242370,“Weeginrichtingen met een weegvermogen > kg; Weegbruggen” °g oge,Ponts-bascules d'une portée supérieure à kg,1000 BEF,1996-01,month,21113,7,,S600.A2N_Ind_stat_1997_08.pdf,142
-delivery_value,29242370,“Weeginrichtingen met een weegvermogen > kg; Weegbruggen” °g oge,Ponts-bascules d'une portée supérieure à kg,1000 BEF,1996-02,month,2432,6,,S600.A2N_Ind_stat_1997_08.pdf,142
-delivery_value,29242370,“Weeginrichtingen met een weegvermogen > kg; Weegbruggen” °g oge,Ponts-bascules d'une portée supérieure à kg,1000 BEF,1996-03,month,8951,7,,S600.A2N_Ind_stat_1997_08.pdf,142
-delivery_value,29242370,“Weeginrichtingen met een weegvermogen > kg; Weegbruggen” °g oge,Ponts-bascules d'une portée supérieure à kg,1000 BEF,1996-04,month,8482,7,,S600.A2N_Ind_stat_1997_08.pdf,142
+delivery_value,29242370,“Weeginrichtingen met een weegvermogen > kg; Weegbruggen” °g oge,Ponts-bascules d'une portée supérieure à,1000 BEF,1996-01,month,21113,7,,S600.A2N_Ind_stat_1997_08.pdf,142
+delivery_value,29242370,“Weeginrichtingen met een weegvermogen > kg; Weegbruggen” °g oge,Ponts-bascules d'une portée supérieure à,1000 BEF,1996-02,month,2432,6,,S600.A2N_Ind_stat_1997_08.pdf,142
+delivery_value,29242370,“Weeginrichtingen met een weegvermogen > kg; Weegbruggen” °g oge,Ponts-bascules d'une portée supérieure à,1000 BEF,1996-03,month,8951,7,,S600.A2N_Ind_stat_1997_08.pdf,142
+delivery_value,29242370,“Weeginrichtingen met een weegvermogen > kg; Weegbruggen” °g oge,Ponts-bascules d'une portée supérieure à,1000 BEF,1996-04,month,8482,7,,S600.A2N_Ind_stat_1997_08.pdf,142
 delivery_value,292424,"Blusapparaten, spuitpistolen, zand- en stoomstraal toestellen en dergelijke toestellen, niet voor land- en tuinbouw waar",Appareils de projection et extincteurs dont :,1000 BEF,1996-01,month,150719,7,,S600.A2N_Ind_stat_1997_08.pdf,142
 delivery_value,292424,"Blusapparaten, spuitpistolen, zand- en stoomstraal toestellen en dergelijke toestellen, niet voor land- en tuinbouw waar",Appareils de projection et extincteurs dont :,1000 BEF,1996-02,month,125907,6,,S600.A2N_Ind_stat_1997_08.pdf,142
 delivery_value,292424,"Blusapparaten, spuitpistolen, zand- en stoomstraal toestellen en dergelijke toestellen, niet voor land- en tuinbouw waar",Appareils de projection et extincteurs dont :,1000 BEF,1996-03,month,201465,7,,S600.A2N_Ind_stat_1997_08.pdf,142
@@ -6966,10 +6923,10 @@ delivery_value,295421,"Machines en toestellen voor het wassen, wringen, strijken
 delivery_value,295421,"Machines en toestellen voor het wassen, wringen, strijken, persen, bleken, verven, appreteren e.d. van garens en",Machines pour industries textiles spécialisées,1000 BEF,1997-02,month,45981,9,,S600.A2F_Stat_ind_1998_04.pdf,142
 delivery_value,295421,"Machines en toestellen voor het wassen, wringen, strijken, persen, bleken, verven, appreteren e.d. van garens en",Machines pour industries textiles spécialisées,1000 BEF,1997-03,month,65876,9,,S600.A2F_Stat_ind_1998_04.pdf,142
 delivery_value,295421,"Machines en toestellen voor het wassen, wringen, strijken, persen, bleken, verven, appreteren e.d. van garens en",Machines pour industries textiles spécialisées,1000 BEF,1997-04,month,62517,7,,S600.A2F_Stat_ind_1998_04.pdf,142
-delivery_value,295422,"Wasmachines; machines voor het droog reinigen; droogmachines, met een capaciteit van meer dan kg",Machines à laver le linge de type industriel,1000 BEF,1996-01,month,70969,5,,S600.A2F_Stat_ind_1997_08.pdf,140
-delivery_value,295422,"Wasmachines; machines voor het droog reinigen; droogmachines, met een capaciteit van meer dan kg",Machines à laver le linge de type industriel,1000 BEF,1996-02,month,80214,5,,S600.A2F_Stat_ind_1997_08.pdf,140
-delivery_value,295422,"Wasmachines; machines voor het droog reinigen; droogmachines, met een capaciteit van meer dan kg",Machines à laver le linge de type industriel,1000 BEF,1996-03,month,75942,5,,S600.A2F_Stat_ind_1997_08.pdf,140
-delivery_value,295422,"Wasmachines; machines voor het droog reinigen; droogmachines, met een capaciteit van meer dan kg",Machines à laver le linge de type industriel,1000 BEF,1996-04,month,75033,5,,S600.A2F_Stat_ind_1997_08.pdf,140
+delivery_value,295422,"Wasmachines; machines voor het droog reinigen; droogmachines, met een capaciteit van meer dan",Machines à laver le linge de type industriel,1000 BEF,1996-01,month,70969,5,,S600.A2F_Stat_ind_1997_08.pdf,140
+delivery_value,295422,"Wasmachines; machines voor het droog reinigen; droogmachines, met een capaciteit van meer dan",Machines à laver le linge de type industriel,1000 BEF,1996-02,month,80214,5,,S600.A2F_Stat_ind_1997_08.pdf,140
+delivery_value,295422,"Wasmachines; machines voor het droog reinigen; droogmachines, met een capaciteit van meer dan",Machines à laver le linge de type industriel,1000 BEF,1996-03,month,75942,5,,S600.A2F_Stat_ind_1997_08.pdf,140
+delivery_value,295422,"Wasmachines; machines voor het droog reinigen; droogmachines, met een capaciteit van meer dan",Machines à laver le linge de type industriel,1000 BEF,1996-04,month,75033,5,,S600.A2F_Stat_ind_1997_08.pdf,140
 delivery_value,29544,"Delen en toebehoren van machines voor de produktie van textiel, kleding en leder",Parties de machines pour les industries textiles,1000 BEF,1996-01,month,435436,5,,S600.A2F_Stat_ind_1997_08.pdf,140
 delivery_value,29544,"Delen en toebehoren van machines voor de produktie van textiel, kleding en leder",Parties de machines pour les industries textiles,1000 BEF,1996-02,month,363919,5,,S600.A2F_Stat_ind_1997_08.pdf,140
 delivery_value,29544,"Delen en toebehoren van machines voor de produktie van textiel, kleding en leder",Parties de machines pour les industries textiles,1000 BEF,1996-03,month,363171,5,,S600.A2F_Stat_ind_1997_08.pdf,140
@@ -7195,10 +7152,6 @@ delivery_value,29722000,Delen van toestellen van post van ijzer of van staal,"Pa
 delivery_value,29722000,Delen van toestellen van post van ijzer of van staal,"Parties des de cuisson et de appareils chauffage en fonte, fer ou acier du",1000 BEF,1997-02,month,56011,5,,S600.A2N_Ind_stat_1998_04.pdf,148
 delivery_value,29722000,Delen van toestellen van post van ijzer of van staal,"Parties des de cuisson et de appareils chauffage en fonte, fer ou acier du",1000 BEF,1997-03,month,63881,5,,S600.A2N_Ind_stat_1998_04.pdf,148
 delivery_value,29722000,Delen van toestellen van post van ijzer of van staal,"Parties des de cuisson et de appareils chauffage en fonte, fer ou acier du",1000 BEF,1997-04,month,59241,4,58241,S600.A2N_Ind_stat_1998_04.pdf,148
-delivery_value,30,kg,,1000 BEF,1996-01,month,30029,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,30,kg,,1000 BEF,1996-02,month,41417,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,30,kg,,1000 BEF,1996-03,month,27476,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,30,kg,,1000 BEF,1996-04,month,571108,2,,S600.A2N_Ind_stat_1997_07.pdf,119
 delivery_value,30021,Gegevensverwerkende machines en delen en toebehoren daarvan waarvan :,Ordinateurs et équipements informatiques dont :,1000 BEF,1996-02,month,340897,4,307739,S600.A2N_Ind_stat_1997_07.pdf,148
 delivery_value,30021,Gegevensverwerkende machines en delen en toebehoren daarvan waarvan :,Ordinateurs et équipements informatiques dont :,1000 BEF,1996-03,month,424876,4,391719,S600.A2N_Ind_stat_1997_07.pdf,148
 delivery_value,300216,Invoer- en uitvoereenheden,Unités d'entrée ou de sortie,1000 BEF,1996-01,month,155685,4,,S600.A2N_Ind_stat_1997_07.pdf,148
@@ -7443,10 +7396,6 @@ delivery_value,32,"RADIO-, TELEVISIE- EN TELECOMMUNICATIEAPPARATUUR waarvan :","
 delivery_value,32,"RADIO-, TELEVISIE- EN TELECOMMUNICATIEAPPARATUUR waarvan :","EQUIPEMENTS DE RADIO, TELEVISION ET COMMUNICATION dont :",1000 BEF,1996-02,month,7760375,3,,S600.A2N_Ind_stat_1997_08.pdf,150
 delivery_value,32,"RADIO-, TELEVISIE- EN TELECOMMUNICATIEAPPARATUUR waarvan :","EQUIPEMENTS DE RADIO, TELEVISION ET COMMUNICATION dont :",1000 BEF,1996-03,month,8648605,3,,S600.A2N_Ind_stat_1997_08.pdf,150
 delivery_value,32,"RADIO-, TELEVISIE- EN TELECOMMUNICATIEAPPARATUUR waarvan :","EQUIPEMENTS DE RADIO, TELEVISION ET COMMUNICATION dont :",1000 BEF,1996-04,month,7816201,3,,S600.A2N_Ind_stat_1997_08.pdf,150
-delivery_value,320,,,1000 BEF,1997-01,month,251506,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,320,,,1000 BEF,1997-02,month,254484,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,320,,,1000 BEF,1997-03,month,218855,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,320,,,1000 BEF,1997-04,month,3471905,2,,S600.A2N_Ind_stat_1998_04.pdf,121
 delivery_value,3210,Elektronenbuizen en andere elektronische onderdelen waarvan :,Composants électroniques dont :,1000 BEF,1996-01,month,1391836,3,,S600.A2N_Ind_stat_1997_08.pdf,150
 delivery_value,3210,Elektronenbuizen en andere elektronische onderdelen waarvan :,Composants électroniques dont :,1000 BEF,1996-02,month,1305165,3,,S600.A2N_Ind_stat_1997_08.pdf,150
 delivery_value,3210,Elektronenbuizen en andere elektronische onderdelen waarvan :,Composants électroniques dont :,1000 BEF,1996-03,month,1794665,3,,S600.A2N_Ind_stat_1997_08.pdf,150
@@ -7690,10 +7639,6 @@ delivery_value,35209100,Reparatie en onderhoud van rollend spoor- en tramwegmate
 delivery_value,35209100,Reparatie en onderhoud van rollend spoor- en tramwegmaterieel,Entretien et de matériel réparation ferroviaire roulant,1000 BEF,1997-02,month,44404,5,,S600.A2N_Ind_stat_1998_04.pdf,156
 delivery_value,35209100,Reparatie en onderhoud van rollend spoor- en tramwegmaterieel,Entretien et de matériel réparation ferroviaire roulant,1000 BEF,1997-03,month,46447,5,,S600.A2N_Ind_stat_1998_04.pdf,156
 delivery_value,35209100,Reparatie en onderhoud van rollend spoor- en tramwegmaterieel,Entretien et de matériel réparation ferroviaire roulant,1000 BEF,1997-04,month,41953,5,,S600.A2N_Ind_stat_1998_04.pdf,156
-delivery_value,353,,,1000 BEF,1997-01,month,257170,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,353,,,1000 BEF,1997-02,month,232777,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,353,,,1000 BEF,1997-03,month,235881,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,353,,,1000 BEF,1997-04,month,2777980,2,,S600.A2N_Ind_stat_1998_04.pdf,145
 delivery_value,3530,Lucht- en ruimtevaartuigen waarvan :,Produits de la construction aéronautique et spatiale dont :,1000 BEF,1996-01,month,1183805,8,,S600.A2F_Stat_ind_1997_08.pdf,146
 delivery_value,3530,Lucht- en ruimtevaartuigen waarvan :,Produits de la construction aéronautique et spatiale dont :,1000 BEF,1996-02,month,1295321,8,,S600.A2F_Stat_ind_1997_08.pdf,146
 delivery_value,3530,Lucht- en ruimtevaartuigen waarvan :,Produits de la construction aéronautique et spatiale dont :,1000 BEF,1996-03,month,1435861,8,4435861,S600.A2F_Stat_ind_1997_08.pdf,146
@@ -7702,9 +7647,6 @@ delivery_value,353050,Andere delen van lucht- en ruimtevaartuigen,Parties et él
 delivery_value,353050,Andere delen van lucht- en ruimtevaartuigen,Parties et éléments d'avions,1000 BEF,1996-02,month,201500,7,,S600.A2F_Stat_ind_1997_08.pdf,146
 delivery_value,353050,Andere delen van lucht- en ruimtevaartuigen,Parties et éléments d'avions,1000 BEF,1996-03,month,286621,8,,S600.A2F_Stat_ind_1997_08.pdf,146
 delivery_value,353050,Andere delen van lucht- en ruimtevaartuigen,Parties et éléments d'avions,1000 BEF,1996-04,month,252452,7,262452,S600.A2F_Stat_ind_1997_08.pdf,146
-delivery_value,354,,,1000 BEF,1996-01,month,419848,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,354,,,1000 BEF,1996-02,month,425604,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,354,,,1000 BEF,1996-03,month,210293,2,,S600.A2N_Ind_stat_1997_07.pdf,119
 delivery_value,36,MEUBELEN; OVERIGE GOEDEREN EN PRODUKTEN N.E.G. waarvan :,MEUBLES ET PRODUITS DES INDUSTRIES DIVERSES dont :,1000 BEF,1996-01,month,8708905,3,8485644,S600.A2F_Stat_ind_1997_08.pdf,146
 delivery_value,36,MEUBELEN; OVERIGE GOEDEREN EN PRODUKTEN N.E.G. waarvan :,MEUBLES ET PRODUITS DES INDUSTRIES DIVERSES dont :,1000 BEF,1996-02,month,9617347,3,9358306,S600.A2F_Stat_ind_1997_08.pdf,146
 delivery_value,36,MEUBELEN; OVERIGE GOEDEREN EN PRODUKTEN N.E.G. waarvan :,MEUBLES ET PRODUITS DES INDUSTRIES DIVERSES dont :,1000 BEF,1996-03,month,10368705,4,10115990,S600.A2F_Stat_ind_1997_08.pdf,146
@@ -8018,9 +7960,6 @@ delivery_value,366333,Drukknopen en delen daarvan; knopen; treksluitingen TOTAAL
 delivery_value,366333,Drukknopen en delen daarvan; knopen; treksluitingen TOTAAL,Boutons et fermetures à glissière TOTAL,1000 BEF,1997-02,month,71800,6,800,S600.A2N_Ind_stat_1998_04.pdf,158
 delivery_value,366333,Drukknopen en delen daarvan; knopen; treksluitingen TOTAAL,Boutons et fermetures à glissière TOTAL,1000 BEF,1997-03,month,72537,7,,S600.A2N_Ind_stat_1998_04.pdf,158
 delivery_value,366333,Drukknopen en delen daarvan; knopen; treksluitingen TOTAAL,Boutons et fermetures à glissière TOTAL,1000 BEF,1997-04,month,83531,6,,S600.A2N_Ind_stat_1998_04.pdf,158
-delivery_value,402,,,1000 BEF,1997-01,month,310429,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,402,,,1000 BEF,1997-02,month,282996,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,402,,,1000 BEF,1997-03,month,307776,2,,S600.A2N_Ind_stat_1998_04.pdf,145
 delivery_value,4820,,,1000 BEF,1996-01,month,15931,2,,S600.A2F_Stat_ind_1997_07.pdf,108
 delivery_value,4820,,,1000 BEF,1996-02,month,16216,2,,S600.A2F_Stat_ind_1997_07.pdf,108
 delivery_value,4820,,,1000 BEF,1996-03,month,16145,2,,S600.A2F_Stat_ind_1997_07.pdf,108
@@ -8028,22 +7967,6 @@ delivery_value,4820,,,1000 BEF,1996-04,month,31589,2,,S600.A2F_Stat_ind_1997_07.
 delivery_value,4820,,,1000 BEF,1997-01,month,22915,3,,S600.A2F_Stat_ind_1998_02.pdf,108
 delivery_value,4820,,,1000 BEF,1997-02,month,28674,3,,S600.A2F_Stat_ind_1998_02.pdf,108
 delivery_value,4820,,,1000 BEF,1997-03,month,28978,3,,S600.A2F_Stat_ind_1998_02.pdf,108
-delivery_value,558,,,1000 BEF,1996-01,month,688198,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,558,,,1000 BEF,1996-02,month,650982,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,558,,,1000 BEF,1996-03,month,431878,2,,S600.A2N_Ind_stat_1997_07.pdf,119
-delivery_value,60,,,1000 BEF,1997-02,month,65590,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,60,,,1000 BEF,1997-03,month,51295,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,60,,,1000 BEF,1997-04,month,818656,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,65,,,1000 BEF,1997-01,month,105339,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,65,,,1000 BEF,1997-02,month,76958,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,65,,,1000 BEF,1997-04,month,950725,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,698,,©,1000 BEF,1997-02,month,765083,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,698,,©,1000 BEF,1997-03,month,778255,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,698,,©,1000 BEF,1997-04,month,9034435,2,,S600.A2F_Stat_ind_1998_04.pdf,81
-delivery_value,7175,,,1000 BEF,1997-01,month,7549,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,7175,,,1000 BEF,1997-02,month,7802,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,7175,,,1000 BEF,1997-03,month,7911,2,,S600.A2N_Ind_stat_1998_04.pdf,121
-delivery_value,7175,,,1000 BEF,1997-04,month,94722,2,,S600.A2N_Ind_stat_1998_04.pdf,121
 delivery_value,81621157,"Alarmtoestellen tegen diefstal en brand, voor woningen e.d.","Avertisseurs électriques de protection contre le vol, l'incendie (pour ° maisons.)",1000 BEF,1997-01,month,35411,2,,S600.A2F_Stat_ind_1997_12.pdf,150
 delivery_value,81621157,"Alarmtoestellen tegen diefstal en brand, voor woningen e.d.","Avertisseurs électriques de protection contre le vol, l'incendie (pour ° maisons.)",1000 BEF,1997-02,month,52598,2,,S600.A2F_Stat_ind_1997_12.pdf,150
 delivery_value,842030,,Parties de remorques et semi-remorques dont :,1000 BEF,1996-04,month,188282,2,,S600.A2F_Stat_ind_1997_07.pdf,146
@@ -8063,6 +7986,3 @@ delivery_value,8481,,,1000 BEF,1997-01,month,9870,2,,S600.A2N_Ind_stat_1998_04.p
 delivery_value,8481,,,1000 BEF,1997-02,month,11426,4,,S600.A2N_Ind_stat_1998_04.pdf,140
 delivery_value,8481,,,1000 BEF,1997-03,month,14613,3,12453,S600.A2N_Ind_stat_1998_04.pdf,140
 delivery_value,8481,,,1000 BEF,1997-04,month,15503,3,15116,S600.A2N_Ind_stat_1998_04.pdf,140
-delivery_value,97,,,1000 BEF,1997-01,month,110662,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,97,,,1000 BEF,1997-02,month,102042,2,,S600.A2N_Ind_stat_1998_04.pdf,145
-delivery_value,97,,,1000 BEF,1997-03,month,116462,2,,S600.A2N_Ind_stat_1998_04.pdf,145
