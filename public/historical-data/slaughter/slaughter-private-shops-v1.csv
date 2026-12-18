@@ -1549,7 +1549,6 @@ private_shops,steers,Ossen,Boeufs,head,animals,2002Q4,quarter,80000,Luxembourg,7
 private_shops,steers,Ossen,Boeufs,live_weight_kg,kg,2002Q4,quarter,80000,Luxembourg,49016,checked,1,,S510.A1N_Landbouwstat_2003_1.pdf,81
 private_shops,steers,Ossen,Boeufs,carcass_weight_kg,kg,2002Q4,quarter,80000,Luxembourg,30390,checked,1,,S510.A1N_Landbouwstat_2003_1.pdf,81
 private_shops,steers,Ossen,Boeufs,head,animals,2003,year,80000,Luxembourg,4,checked,1,,S510.A1F_Stat_agri_2004_1.pdf,70
-private_shops,steers,Ossen,Boeufs,live_weight_kg,kg,2003Q1,quarter,80000,Luxembourg,1396,checked,3,,S510.A1F_Stat_agri_2004_1.pdf,70
 private_shops,steers,Ossen,Boeufs,head,animals,1969,year,90000,Namur,701,checked,1,,S510.A1F_Stat_agri_1970_04.pdf,48
 private_shops,steers,Ossen,Boeufs,live_weight_kg,kg,1969,year,90000,Namur,387751,checked,1,,S510.A1F_Stat_agri_1970_04.pdf,48
 private_shops,steers,Ossen,Boeufs,head,animals,1969Q3,quarter,90000,Namur,207,checked,4,,S510.A1F_Stat_agri_1970_02.pdf,50
@@ -2404,8 +2403,6 @@ private_shops,bulls,Stieren,Taureaux,carcass_weight_kg,kg,2000,year,04000,Brusse
 private_shops,bulls,Stieren,Taureaux,head,animals,2000Q1,quarter,04000,Brussels-Capital Region,0,checked,2,,S510.A1N_Landbouwstat_2001_1.pdf,105
 private_shops,bulls,Stieren,Taureaux,live_weight_kg,kg,2002Q2,quarter,04000,Brussels-Capital Region,0,checked,2,,S510.A1N_Landbouwstat_2002_4.pdf,43
 private_shops,bulls,Stieren,Taureaux,carcass_weight_kg,kg,2002Q2,quarter,04000,Brussels-Capital Region,0,checked,2,,S510.A1F_Stat_agri_2003_1.pdf,81
-private_shops,bulls,Stieren,Taureaux,head,animals,2004,year,04000,Brussels-Capital Region,5,checked,1,,S510.A1N_Landbouwstat_2005_1.pdf,72
-private_shops,bulls,Stieren,Taureaux,carcass_weight_kg,kg,2004,year,04000,Brussels-Capital Region,5,checked,1,,S510.A1N_Landbouwstat_2005_1.pdf,72
 private_shops,bulls,Stieren,Taureaux,head,animals,1969,year,10000,Antwerpen,1,checked,1,,S510.A1F_Stat_agri_1970_04.pdf,48
 private_shops,bulls,Stieren,Taureaux,head,animals,1970,year,10000,Antwerpen,7,checked,2,,S510.A1F_Stat_agri_1971_04.pdf,48
 private_shops,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1970,year,10000,Antwerpen,2204,checked,2,,S510.A1F_Stat_agri_1971_04.pdf,48
@@ -2441,7 +2438,6 @@ private_shops,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1999Q1,quarter,10000,A
 private_shops,bulls,Stieren,Taureaux,head,animals,1999Q2,quarter,10000,Antwerpen,10,checked,3,,S510.A1N_Landbouwstat_2000_1.pdf,108
 private_shops,bulls,Stieren,Taureaux,live_weight_kg,kg,1999Q2,quarter,10000,Antwerpen,7112,checked,1,,S510.A1N_Landbouwstat_2000_1.pdf,108
 private_shops,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1999Q2,quarter,10000,Antwerpen,4551,checked,3,,S510.A1N_Landbouwstat_2000_1.pdf,108
-private_shops,bulls,Stieren,Taureaux,live_weight_kg,kg,1999Q3,quarter,10000,Antwerpen,687,checked,3,,S510.A1N_Landbouwstat_2000_1.pdf,108
 private_shops,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1999Q3,quarter,10000,Antwerpen,440,checked,3,,S510.A1N_Landbouwstat_2000_1.pdf,108
 private_shops,bulls,Stieren,Taureaux,live_weight_kg,kg,1999Q4,quarter,10000,Antwerpen,4089,checked,1,,S510.A1N_Landbouwstat_2000_1.pdf,108
 private_shops,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1999Q4,quarter,10000,Antwerpen,2617,checked,1,,S510.A1N_Landbouwstat_2000_1.pdf,108
@@ -3099,8 +3095,6 @@ private_shops,bulls,Stieren,Taureaux,head,animals,2000,year,40000,Oost-Vlaandere
 private_shops,bulls,Stieren,Taureaux,live_weight_kg,kg,2000,year,40000,Oost-Vlaanderen,22588,checked,3,,S510.A1N_Landbouwstat_2002_1.pdf,81
 private_shops,bulls,Stieren,Taureaux,carcass_weight_kg,kg,2000,year,40000,Oost-Vlaanderen,14456,checked,3,,S510.A1F_Stat_agri_2002_1.pdf,81
 private_shops,bulls,Stieren,Taureaux,head,animals,2000Q1,quarter,40000,Oost-Vlaanderen,9,checked,5,,S510.A1N_Landbouwstat_2002_1.pdf,81
-private_shops,bulls,Stieren,Taureaux,live_weight_kg,kg,2000Q1,quarter,40000,Oost-Vlaanderen,6349,checked,7,,S510.A1N_Landbouwstat_2002_1.pdf,81
-private_shops,bulls,Stieren,Taureaux,carcass_weight_kg,kg,2000Q1,quarter,40000,Oost-Vlaanderen,4063,checked,7,,S510.A1N_Landbouwstat_2002_1.pdf,81
 private_shops,bulls,Stieren,Taureaux,head,animals,2000Q2,quarter,40000,Oost-Vlaanderen,7,checked,7,,S510.A1N_Landbouwstat_2002_1.pdf,81
 private_shops,bulls,Stieren,Taureaux,live_weight_kg,kg,2000Q2,quarter,40000,Oost-Vlaanderen,4790,checked,7,,S510.A1N_Landbouwstat_2002_1.pdf,81
 private_shops,bulls,Stieren,Taureaux,carcass_weight_kg,kg,2000Q2,quarter,40000,Oost-Vlaanderen,3066,checked,7,,S510.A1N_Landbouwstat_2002_1.pdf,81
@@ -4360,10 +4354,8 @@ private_shops,cows,Koeien,Vaches,head,animals,1992Q3,quarter,01000,Belgium,71,ch
 private_shops,cows,Koeien,Vaches,live_weight_kg,kg,1992Q3,quarter,01000,Belgium,55825,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,58
 private_shops,cows,Koeien,Vaches,carcass_weight_kg,kg,1992Q3,quarter,01000,Belgium,29027,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,58
 private_shops,cows,Koeien,Vaches,head,animals,1992Q4,quarter,01000,Belgium,165,checked,1,,S510.A1F_Stat_agri_1993_2.pdf,58
-private_shops,cows,Koeien,Vaches,live_weight_kg,kg,1992Q4,quarter,01000,Belgium,131361,checked,1,,S510.A1F_Stat_agri_1993_2.pdf,58
 private_shops,cows,Koeien,Vaches,carcass_weight_kg,kg,1992Q4,quarter,01000,Belgium,68309,checked,1,,S510.A1F_Stat_agri_1993_2.pdf,58
 private_shops,cows,Koeien,Vaches,head,animals,1993,year,01000,Belgium,527,checked,9,,S510.A1N_Landbouwstat_1996_4.pdf,50
-private_shops,cows,Koeien,Vaches,live_weight_kg,kg,1993,year,01000,Belgium,1396470,checked,6,,S510.A1F_Stat_agri_1995_1.pdf,50
 private_shops,cows,Koeien,Vaches,carcass_weight_kg,kg,1993,year,01000,Belgium,206160,checked,3,,S510.A1N_Landbouwstat_1996_4.pdf,50
 private_shops,cows,Koeien,Vaches,head,animals,1993Q1,quarter,01000,Belgium,132,checked,8,,S510.A1F_Stat_agri_1994_2.pdf,58
 private_shops,cows,Koeien,Vaches,live_weight_kg,kg,1993Q1,quarter,01000,Belgium,99468,checked,2,105142,S510.A1F_Stat_agri_1994_2.pdf,58
@@ -4375,7 +4367,6 @@ private_shops,cows,Koeien,Vaches,head,animals,1993Q3,quarter,01000,Belgium,56,ch
 private_shops,cows,Koeien,Vaches,live_weight_kg,kg,1993Q3,quarter,01000,Belgium,42289,checked,2,44697,S510.A1F_Stat_agri_1994_2.pdf,58
 private_shops,cows,Koeien,Vaches,carcass_weight_kg,kg,1993Q3,quarter,01000,Belgium,21987,checked,2,23245,S510.A1F_Stat_agri_1994_2.pdf,58
 private_shops,cows,Koeien,Vaches,head,animals,1993Q4,quarter,01000,Belgium,245,checked,2,,S510.A1F_Stat_agri_1994_2.pdf,58
-private_shops,cows,Koeien,Vaches,live_weight_kg,kg,1993Q4,quarter,01000,Belgium,1183143,checked,2,,S510.A1F_Stat_agri_1994_2.pdf,58
 private_shops,cows,Koeien,Vaches,carcass_weight_kg,kg,1993Q4,quarter,01000,Belgium,95235,checked,2,,S510.A1F_Stat_agri_1994_2.pdf,58
 private_shops,cows,Koeien,Vaches,head,animals,1994,year,01000,Belgium,521,checked,6,,S510.A1N_Landbouwstat_1998_1.pdf,66
 private_shops,cows,Koeien,Vaches,live_weight_kg,kg,1994,year,01000,Belgium,378229,checked,4,,S510.A1N_Landbouwstat_1998_1.pdf,66
@@ -6757,7 +6748,6 @@ private_shops,heifers,Vaarzen,Génisses,head,animals,1970,year,01000,Belgium,501
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1970,year,01000,Belgium,2524780,checked,30,,S510.A1N_Landbouwstat_1973_9.pdf,49
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1970,year,01000,Belgium,1388680,checked,28,,S510.A1F_Stat_agri_1973_9.pdf,49
 private_shops,heifers,Vaarzen,Génisses,head,animals,1970Q1,quarter,01000,Belgium,1268,checked,6,,S510.A1N_Landbouwstat_1972_2.pdf,63
-private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1970Q1,quarter,01000,Belgium,539660,checked,1,,S510.A1N_Landbouwstat_1971_11-12.pdf,63
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1970Q1,quarter,01000,Belgium,351802,checked,6,,S510.A1N_Landbouwstat_1972_2.pdf,63
 private_shops,heifers,Vaarzen,Génisses,head,animals,1970Q2,quarter,01000,Belgium,1053,checked,13,,S510.A1N_Landbouwstat_1972_2.pdf,63
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1970Q2,quarter,01000,Belgium,531224,checked,10,,S510.A1N_Landbouwstat_1972_4.pdf,57
@@ -6981,7 +6971,6 @@ private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1985Q1,quarter,01000,B
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1985Q1,quarter,01000,Belgium,127079,checked,6,,S510.A1N_Landbouwstat_1986_10-12.pdf,33
 private_shops,heifers,Vaarzen,Génisses,head,animals,1985Q2,quarter,01000,Belgium,392,checked,5,,S510.A1N_Landbouwstat_1986_10-12.pdf,33
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1985Q2,quarter,01000,Belgium,263869,checked,5,,S510.A1N_Landbouwstat_1986_10-12.pdf,33
-private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1985Q2,quarter,01000,Belgium,154146,consensus,5,,S510.A1N_Landbouwstat_1986_10-12.pdf,33
 private_shops,heifers,Vaarzen,Génisses,head,animals,1985Q3,quarter,01000,Belgium,349,checked,5,,S510.A1N_Landbouwstat_1986_10-12.pdf,33
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1985Q3,quarter,01000,Belgium,239199,checked,5,,S510.A1N_Landbouwstat_1986_10-12.pdf,33
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1985Q3,quarter,01000,Belgium,131574,checked,5,,S510.A1N_Landbouwstat_1986_10-12.pdf,33
@@ -7047,17 +7036,11 @@ private_shops,heifers,Vaarzen,Génisses,head,animals,1992,year,01000,Belgium,108
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1992,year,01000,Belgium,805124,checked,16,,S510.A1N_Landbouwstat_1996_4.pdf,50
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1992,year,01000,Belgium,442803,checked,16,,S510.A1N_Landbouwstat_1996_4.pdf,50
 private_shops,heifers,Vaarzen,Génisses,head,animals,1992Q1,quarter,01000,Belgium,325,checked,3,,S510.A1F_Stat_agri_1993_2.pdf,58
-private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1992Q1,quarter,01000,Belgium,243236,checked,3,,S510.A1F_Stat_agri_1993_2.pdf,58
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1992Q1,quarter,01000,Belgium,133784,checked,3,,S510.A1F_Stat_agri_1993_2.pdf,58
 private_shops,heifers,Vaarzen,Génisses,head,animals,1992Q2,quarter,01000,Belgium,211,checked,3,,S510.A1F_Stat_agri_1993_2.pdf,58
-private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1992Q2,quarter,01000,Belgium,162778,checked,3,,S510.A1F_Stat_agri_1993_2.pdf,58
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1992Q2,quarter,01000,Belgium,89516,checked,3,,S510.A1F_Stat_agri_1993_2.pdf,58
 private_shops,heifers,Vaarzen,Génisses,head,animals,1992Q3,quarter,01000,Belgium,171,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,58
-private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1992Q3,quarter,01000,Belgium,128301,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,58
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1992Q3,quarter,01000,Belgium,70566,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,58
-private_shops,heifers,Vaarzen,Génisses,head,animals,1992Q4,quarter,01000,Belgium,376,checked,1,,S510.A1F_Stat_agri_1993_2.pdf,58
-private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1992Q4,quarter,01000,Belgium,270809,checked,1,,S510.A1F_Stat_agri_1993_2.pdf,58
-private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1992Q4,quarter,01000,Belgium,148937,checked,1,,S510.A1F_Stat_agri_1993_2.pdf,58
 private_shops,heifers,Vaarzen,Génisses,head,animals,1993,year,01000,Belgium,736,checked,9,,S510.A1N_Landbouwstat_1996_4.pdf,50
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1993,year,01000,Belgium,525297,checked,4,1525297,S510.A1N_Landbouwstat_1996_4.pdf,50
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1993,year,01000,Belgium,288923,checked,4,1288923,S510.A1N_Landbouwstat_1996_4.pdf,50
@@ -7466,7 +7449,6 @@ private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,2000,year,04000,Brusse
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,2000Q2,quarter,04000,Brussels-Capital Region,0,checked,2,,S510.A1N_Landbouwstat_2001_1.pdf,106
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,2001,year,04000,Brussels-Capital Region,0,checked,1,,S510.A1N_Landbouwstat_2002_1.pdf,120
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,2001,year,04000,Brussels-Capital Region,0,checked,1,,S510.A1N_Landbouwstat_2002_1.pdf,120
-private_shops,heifers,Vaarzen,Génisses,head,animals,2002,year,04000,Brussels-Capital Region,5,checked,1,,S510.A1N_Landbouwstat_2003_1.pdf,82
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,2002Q2,quarter,04000,Brussels-Capital Region,0,checked,2,,S510.A1F_Stat_agri_2002_4.pdf,44
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,2004,year,04000,Brussels-Capital Region,5,checked,1,,S510.A1N_Landbouwstat_2005_1.pdf,73
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,2004,year,04000,Brussels-Capital Region,5,checked,1,,S510.A1N_Landbouwstat_2005_1.pdf,73
@@ -8116,7 +8098,6 @@ private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1978Q4,quarter,30000,W
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1978Q4,quarter,30000,West-Vlaanderen,29916,checked,2,,S510.A1F_Stat_agri_1979_4-6.pdf,58
 private_shops,heifers,Vaarzen,Génisses,head,animals,1979Q2,quarter,30000,West-Vlaanderen,69,checked,2,,S510.A1N_Landbouwstat_1979_9-10.pdf,52
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1979Q2,quarter,30000,West-Vlaanderen,38046,checked,2,,S510.A1N_Landbouwstat_1979_9-10.pdf,52
-private_shops,heifers,Vaarzen,Génisses,head,animals,1980,year,30000,West-Vlaanderen,258,checked,1,,S510.A1F_Stat_agri_1981_6-7.pdf,53
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1980,year,30000,West-Vlaanderen,148733,checked,1,,S510.A1F_Stat_agri_1981_6-7.pdf,53
 private_shops,heifers,Vaarzen,Génisses,head,animals,1980Q1,quarter,30000,West-Vlaanderen,67,checked,2,,S510.A1N_Landbouwstat_1980_9-10.pdf,60
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1980Q1,quarter,30000,West-Vlaanderen,38210,checked,2,,S510.A1N_Landbouwstat_1980_9-10.pdf,60
@@ -9142,7 +9123,6 @@ private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1978Q2,quarter,70000,L
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1978Q2,quarter,70000,Limburg,5188,checked,3,,S510.A1F_Stat_agri_1978_10-11.pdf,60
 private_shops,heifers,Vaarzen,Génisses,head,animals,1979Q2,quarter,70000,Limburg,15,checked,2,,S510.A1N_Landbouwstat_1979_9-10.pdf,52
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1979Q2,quarter,70000,Limburg,4555,checked,2,,S510.A1N_Landbouwstat_1979_9-10.pdf,52
-private_shops,heifers,Vaarzen,Génisses,head,animals,1980,year,70000,Limburg,54,checked,1,,S510.A1N_Landbouwstat_1981_5.pdf,51
 private_shops,heifers,Vaarzen,Génisses,head,animals,1980Q4,quarter,70000,Limburg,16,checked,2,,S510.A1N_Landbouwstat_1981_6-7.pdf,51
 private_shops,heifers,Vaarzen,Génisses,live_weight_kg,kg,1980Q4,quarter,70000,Limburg,9377,checked,2,,S510.A1N_Landbouwstat_1981_6-7.pdf,51
 private_shops,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1980Q4,quarter,70000,Limburg,5156,checked,2,,S510.A1N_Landbouwstat_1981_6-7.pdf,51
@@ -10051,7 +10031,6 @@ private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1980Q3,quarter,01000,Belgium,471992,checked,7,,S510.A1F_Stat_agri_1982_3.pdf,60
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1980Q4,quarter,01000,Belgium,1501,checked,7,,S510.A1F_Stat_agri_1982_3.pdf,60
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1981,year,01000,Belgium,5378,checked,20,,S510.A1F_Stat_agri_1984_9-10.pdf,66
-private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1981,year,01000,Belgium,8330401,checked,10,3330401,S510.A1F_Stat_agri_1984_9-10.pdf,66
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1981,year,01000,Belgium,1852917,checked,20,,S510.A1F_Stat_agri_1984_9-10.pdf,66
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1981Q1,quarter,01000,Belgium,1388,checked,7,,S510.A1N_Landbouwstat_1982_3.pdf,60
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1981Q1,quarter,01000,Belgium,866881,checked,5,,S510.A1N_Landbouwstat_1982_3.pdf,60
@@ -10176,7 +10155,6 @@ private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1971Q3,quarter,10000,Antwerpen,103,checked,2,,S510.A1N_Landbouwstat_1971_11-12.pdf,64
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1971Q3,quarter,10000,Antwerpen,54738,checked,3,,S510.A1N_Landbouwstat_1971_11-12.pdf,64
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1971Q3,quarter,10000,Antwerpen,29552,checked,3,,S510.A1N_Landbouwstat_1971_11-12.pdf,64
-private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1972,year,10000,Antwerpen,298,checked,1,,S510.A1N_Landbouwstat_1973_3-4.pdf,74
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1972,year,10000,Antwerpen,205183,checked,1,,S510.A1F_Stat_agri_1973_3-4.pdf,74
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1972,year,10000,Antwerpen,110518,checked,1,,S510.A1F_Stat_agri_1973_3-4.pdf,74
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1972Q1,quarter,10000,Antwerpen,52137,checked,1,,S510.A1N_Landbouwstat_1972_5-6.pdf,56
@@ -10827,7 +10805,6 @@ private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1971Q3,quarter,70000,Limburg,38,checked,3,,S510.A1N_Landbouwstat_1971_11-12.pdf,64
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1971Q3,quarter,70000,Limburg,19818,checked,3,,S510.A1N_Landbouwstat_1971_11-12.pdf,64
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1971Q3,quarter,70000,Limburg,10926,checked,3,,S510.A1N_Landbouwstat_1971_11-12.pdf,64
-private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1972,year,70000,Limburg,157,checked,1,,S510.A1F_Stat_agri_1973_3-4.pdf,74
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1972,year,70000,Limburg,46015,checked,2,,S510.A1F_Stat_agri_1973_3-4.pdf,74
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1972Q2,quarter,70000,Limburg,37,checked,3,,S510.A1F_Stat_agri_1972_9-10.pdf,59
 private_shops,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1972Q2,quarter,70000,Limburg,10893,checked,3,,S510.A1F_Stat_agri_1972_9-10.pdf,59
@@ -11873,10 +11850,6 @@ private_shops,calves,Kalveren,Veaux,head,animals,2000Q2,quarter,04000,Brussels-C
 private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,2000Q2,quarter,04000,Brussels-Capital Region,0,checked,2,,S510.A1F_Stat_agri_2000_3.pdf,46
 private_shops,calves,Kalveren,Veaux,head,animals,2001,year,04000,Brussels-Capital Region,0,checked,1,,S510.A1F_Stat_agri_2002_1.pdf,121
 private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,2001Q3,quarter,04000,Brussels-Capital Region,0,checked,2,,S510.A1N_Landbouwstat_2002_1.pdf,121
-private_shops,calves,Kalveren,Veaux,head,animals,2002,year,04000,Brussels-Capital Region,5,checked,1,,S510.A1N_Landbouwstat_2003_1.pdf,83
-private_shops,calves,Kalveren,Veaux,head,animals,2004,year,04000,Brussels-Capital Region,5,checked,1,,S510.A1N_Landbouwstat_2005_1.pdf,74
-private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,2004,year,04000,Brussels-Capital Region,5,checked,1,,S510.A1N_Landbouwstat_2005_1.pdf,74
-private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,2004,year,04000,Brussels-Capital Region,5,checked,1,,S510.A1N_Landbouwstat_2005_1.pdf,74
 private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,1969,year,10000,Antwerpen,4308,checked,1,,S510.A1N_Landbouwstat_1970_04.pdf,49
 private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,1969Q2,quarter,10000,Antwerpen,2171,checked,2,,S510.A1N_Landbouwstat_1969_09-10.pdf,51
 private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,1969Q2,quarter,10000,Antwerpen,1346,checked,2,,S510.A1N_Landbouwstat_1969_09-10.pdf,51
@@ -12440,8 +12413,6 @@ private_shops,calves,Kalveren,Veaux,head,animals,2000,year,40000,Oost-Vlaanderen
 private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,2000,year,40000,Oost-Vlaanderen,773,checked,1,,S510.A1N_Landbouwstat_2002_1.pdf,83
 private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,2000,year,40000,Oost-Vlaanderen,479,checked,2,,S510.A1F_Stat_agri_2002_1.pdf,83
 private_shops,calves,Kalveren,Veaux,head,animals,2000Q2,quarter,40000,Oost-Vlaanderen,1,checked,7,,S510.A1F_Stat_agri_2002_1.pdf,83
-private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,2000Q2,quarter,40000,Oost-Vlaanderen,258,consensus,7,,S510.A1F_Stat_agri_2002_1.pdf,83
-private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,2000Q2,quarter,40000,Oost-Vlaanderen,160,consensus,7,,S510.A1F_Stat_agri_2002_1.pdf,83
 private_shops,calves,Kalveren,Veaux,head,animals,2000Q3,quarter,40000,Oost-Vlaanderen,1,checked,5,,S510.A1F_Stat_agri_2002_1.pdf,83
 private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,2000Q3,quarter,40000,Oost-Vlaanderen,257,consensus,5,,S510.A1F_Stat_agri_2002_1.pdf,83
 private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,2000Q3,quarter,40000,Oost-Vlaanderen,159,consensus,5,,S510.A1F_Stat_agri_2002_1.pdf,83
@@ -12984,11 +12955,7 @@ private_shops,calves,Kalveren,Veaux,head,animals,1999Q1,quarter,70000,Limburg,2,
 private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,1999Q1,quarter,70000,Limburg,514,checked,2,,S510.A1N_Landbouwstat_2000_1.pdf,110
 private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,1999Q1,quarter,70000,Limburg,318,checked,1,,S510.A1N_Landbouwstat_1999_4.pdf,49
 private_shops,calves,Kalveren,Veaux,head,animals,1999Q2,quarter,70000,Limburg,2,checked,3,,S510.A1N_Landbouwstat_2000_1.pdf,110
-private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,1999Q2,quarter,70000,Limburg,512,checked,3,,S510.A1N_Landbouwstat_2000_1.pdf,110
-private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,1999Q2,quarter,70000,Limburg,317,checked,2,,S510.A1N_Landbouwstat_2000_1.pdf,110
 private_shops,calves,Kalveren,Veaux,head,animals,1999Q3,quarter,70000,Limburg,1,checked,3,,S510.A1N_Landbouwstat_2000_1.pdf,110
-private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,1999Q3,quarter,70000,Limburg,284,checked,3,,S510.A1N_Landbouwstat_2000_1.pdf,110
-private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,1999Q3,quarter,70000,Limburg,176,checked,2,,S510.A1N_Landbouwstat_2000_1.pdf,110
 private_shops,calves,Kalveren,Veaux,head,animals,1999Q4,quarter,70000,Limburg,2,checked,1,,S510.A1N_Landbouwstat_2000_1.pdf,110
 private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,1999Q4,quarter,70000,Limburg,536,checked,1,,S510.A1N_Landbouwstat_2000_1.pdf,110
 private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,1999Q4,quarter,70000,Limburg,332,checked,1,,S510.A1N_Landbouwstat_2000_1.pdf,110
@@ -13353,8 +13320,6 @@ private_shops,calves,Kalveren,Veaux,head,animals,2004,year,90000,Namur,5,checked
 private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,2004,year,90000,Namur,1375,checked,2,,S510.A1F_Stat_agri_2005_1.pdf,74
 private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,2004,year,90000,Namur,853,checked,2,,S510.A1F_Stat_agri_2005_1.pdf,74
 private_shops,calves,Kalveren,Veaux,head,animals,2004Q1,quarter,90000,Namur,1,consensus,4,,S510.A1F_Stat_agri_2005_1.pdf,74
-private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,2004Q1,quarter,90000,Namur,269,consensus,5,,S510.A1F_Stat_agri_2005_1.pdf,74
-private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,2004Q1,quarter,90000,Namur,167,consensus,5,,S510.A1F_Stat_agri_2005_1.pdf,74
 private_shops,calves,Kalveren,Veaux,head,animals,2004Q3,quarter,90000,Namur,2,consensus,4,,S510.A1F_Stat_agri_2005_1.pdf,74
 private_shops,calves,Kalveren,Veaux,live_weight_kg,kg,2004Q3,quarter,90000,Namur,532,consensus,4,,S510.A1F_Stat_agri_2005_1.pdf,74
 private_shops,calves,Kalveren,Veaux,carcass_weight_kg,kg,2004Q3,quarter,90000,Namur,330,consensus,4,,S510.A1F_Stat_agri_2005_1.pdf,74
@@ -14806,7 +14771,6 @@ private_shops,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,
 private_shops,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1996Q2,quarter,30000,West-Vlaanderen,233,checked,2,,S510.A1N_Landbouwstat_1997_1.pdf,41
 private_shops,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,1996Q2,quarter,30000,West-Vlaanderen,147243,checked,2,,S510.A1N_Landbouwstat_1997_1.pdf,41
 private_shops,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1996Q2,quarter,30000,West-Vlaanderen,91917,checked,2,,S510.A1N_Landbouwstat_1997_1.pdf,41
-private_shops,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1996Q3,quarter,30000,West-Vlaanderen,190,checked,2,,S510.A1N_Landbouwstat_1997_1.pdf,41
 private_shops,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,1996Q3,quarter,30000,West-Vlaanderen,115062,checked,2,,S510.A1N_Landbouwstat_1997_1.pdf,41
 private_shops,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1996Q3,quarter,30000,West-Vlaanderen,71821,checked,2,,S510.A1N_Landbouwstat_1997_1.pdf,41
 private_shops,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1996Q4,quarter,30000,West-Vlaanderen,256,checked,2,,S510.A1N_Landbouwstat_1997_1.pdf,41
@@ -17015,8 +16979,6 @@ private_shops,pigs,Varkens,Porcs,live_weight_kg,kg,1996,year,04000,Brussels-Capi
 private_shops,pigs,Varkens,Porcs,live_weight_kg,kg,2000Q2,quarter,04000,Brussels-Capital Region,0,checked,2,,S510.A1N_Landbouwstat_2002_1.pdf,84
 private_shops,pigs,Varkens,Porcs,live_weight_kg,kg,2000Q3,quarter,04000,Brussels-Capital Region,0,checked,2,,S510.A1F_Stat_agri_2001_1.pdf,108
 private_shops,pigs,Varkens,Porcs,carcass_weight_kg,kg,2000Q3,quarter,04000,Brussels-Capital Region,0,checked,2,,S510.A1F_Stat_agri_2002_1.pdf,84
-private_shops,pigs,Varkens,Porcs,head,animals,2002,year,04000,Brussels-Capital Region,5,checked,1,,S510.A1N_Landbouwstat_2003_1.pdf,84
-private_shops,pigs,Varkens,Porcs,carcass_weight_kg,kg,2002,year,04000,Brussels-Capital Region,0,checked,1,,S510.A1F_Stat_agri_2003_1.pdf,84
 private_shops,pigs,Varkens,Porcs,live_weight_kg,kg,2004,year,04000,Brussels-Capital Region,5,checked,1,,S510.A1N_Landbouwstat_2005_1.pdf,75
 private_shops,pigs,Varkens,Porcs,live_weight_kg,kg,1979Q2,quarter,10000,Antwerpen,21483,checked,2,,S510.A1N_Landbouwstat_1979_9-10.pdf,53
 private_shops,pigs,Varkens,Porcs,carcass_weight_kg,kg,1979Q2,quarter,10000,Antwerpen,17185,checked,2,,S510.A1N_Landbouwstat_1979_9-10.pdf,53
@@ -19687,8 +19649,6 @@ private_shops,goats,Geiten en geitjes,Chèvres et chevreaux,head,animals,2000Q1,
 private_shops,goats,Geiten en geitjes,Chèvres et chevreaux,live_weight_kg,kg,2000Q1,quarter,03000,Walloon Region,75,consensus,4,,S510.A1N_Landbouwstat_2001_1.pdf,109
 private_shops,goats,Geiten en geitjes,Chèvres et chevreaux,carcass_weight_kg,kg,2000Q1,quarter,03000,Walloon Region,38,consensus,4,,S510.A1N_Landbouwstat_2001_1.pdf,109
 private_shops,goats,Geiten en geitjes,Chèvres et chevreaux,head,animals,1994Q1,quarter,20000,Brabant (province until 1994),5,consensus,4,,S510.A1F_Stat_agri_1995_1.pdf,53
-private_shops,goats,Geiten en geitjes,Chèvres et chevreaux,live_weight_kg,kg,1994Q1,quarter,20000,Brabant (province until 1994),235,consensus,4,,S510.A1F_Stat_agri_1995_1.pdf,53
-private_shops,goats,Geiten en geitjes,Chèvres et chevreaux,carcass_weight_kg,kg,1994Q1,quarter,20000,Brabant (province until 1994),101,consensus,4,,S510.A1F_Stat_agri_1995_1.pdf,53
 private_shops,foals,Veulens,Poulains,head,animals,1964,year,01000,Belgium,28,consensus,13,,S510.A1N_Landbouwstat_1969_09-10.pdf,52
 private_shops,foals,Veulens,Poulains,live_weight_kg,kg,1964,year,01000,Belgium,8167,consensus,14,,S510.A1N_Landbouwstat_1969_09-10.pdf,52
 private_shops,foals,Veulens,Poulains,head,animals,1965,year,01000,Belgium,9,consensus,19,,S510.A1N_Landbouwstat_1970_07-08.pdf,60
@@ -20503,7 +20463,6 @@ private_shops,horses,Andere paarden,Autres chevaux,head,animals,2001Q2,quarter,0
 private_shops,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,2001Q2,quarter,02000,Flemish Region,581,consensus,4,,S510.A1N_Landbouwstat_2002_1.pdf,124
 private_shops,horses,Andere paarden,Autres chevaux,head,animals,2001Q3,quarter,02000,Flemish Region,0,checked,1,,S510.A1N_Landbouwstat_2002_1.pdf,124
 private_shops,horses,Andere paarden,Autres chevaux,head,animals,2001Q4,quarter,02000,Flemish Region,3,checked,1,,S510.A1F_Stat_agri_2002_1.pdf,124
-private_shops,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,2002Q1,quarter,02000,Flemish Region,583,checked,3,,S510.A1N_Landbouwstat_2003_1.pdf,86
 private_shops,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,2002Q4,quarter,02000,Flemish Region,584,checked,2,,S510.A1N_Landbouwstat_2003_1.pdf,86
 private_shops,horses,Andere paarden,Autres chevaux,head,animals,2004,year,02000,Flemish Region,12,checked,1,,S510.A1F_Stat_agri_2005_1.pdf,77
 private_shops,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,2004,year,02000,Flemish Region,6065,checked,1,,S510.A1F_Stat_agri_2005_1.pdf,77

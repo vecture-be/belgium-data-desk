@@ -2,6 +2,8 @@
 usage: python release_fishing.py BUILD.json OUT_DIR"""
 import csv, json, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
+import integrity
 
 GROUNDS = {"coastal": ("Kustzee", "Mer côtière", "Coastal sea"), "ns_south": ("Noordzee Zuid", "Mer du Nord méridionale", "North Sea south"),
            "ns_midwest": ("Noordzee Midden-West", "Mer du Nord centrale-ouest", "North Sea central-west"),
@@ -20,6 +22,13 @@ ORDER = list(GROUNDS)
 def main():
     build, out = json.load(open(sys.argv[1], encoding="utf-8")), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
+    gate, K = integrity.fishing(build)
+    cell = {K(d): d for d in build if d["table"] == "landed_belgium"}
+    integrity.write_manifest(out / "fishing-grounds-integrity-v1.csv", gate, lambda k: {
+        "fishing_ground": k[0], "measure": k[1], "period": k[2], "value": cell[k]["value"], "basis": cell[k]["method"],
+        "pdfs_agree": cell[k]["pdfs_agree"], "earlier_printing": cell[k].get("provisional_value") or "",
+        "source_pdf": cell[k]["sources"][0][0], "source_page": cell[k]["sources"][0][1]})
+    build = [d for d in build if d["table"] != "landed_belgium" or K(d) not in gate.withheld]
     rows = sorted((d for d in build if d["table"] == "landed_belgium"), key=lambda d: (ORDER.index(d["ground"]), d["measure"], d["period"]))
     sources, sidx, data = [], {}, []
     for d in rows:
@@ -28,7 +37,7 @@ def main():
         v = d["value"]; v = int(v) if v == int(v) else v
         p = d.get("provisional_value"); p = None if p is None else (int(p) if p == int(p) else p)
         data.append([d["ground"], d["measure"], d["period"], v, "a" if d["method"] == "checked" else "c", d["pdfs_agree"], p, sidx[pdf], page])
-    meta = {"version": "2026-12-15.1", "grounds": GROUNDS, "measures": MEASURES, "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/"}
+    meta = {"version": "2026-12-18.1", "integrity": integrity.summary(gate, K), "grounds": GROUNDS, "measures": MEASURES, "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/"}
     json.dump({**meta, "sources": sources, "rows": data}, open(out / "fishing-grounds-v1.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     with open(out / "fishing-grounds-v1.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)

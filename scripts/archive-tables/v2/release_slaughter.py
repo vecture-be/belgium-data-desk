@@ -8,6 +8,8 @@ usage: python release_slaughter.py BUILD.json OUT_DIR
 """
 import collections, json, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
+import integrity
 
 TABLES = {
     "total": ("Totaal van de slachtingen", "Ensemble des abattages", "All slaughterings (fit for consumption)"),
@@ -40,6 +42,13 @@ SP_ORDER, ME_ORDER = list(SPECIES), list(MEASURES)
 def main():
     build, out = json.load(open(sys.argv[1], encoding="utf-8")), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
+    gate, K = integrity.slaughter(build)
+    cell = {K(d): d for d in build}
+    integrity.write_manifest(out / "slaughter-integrity-v1.csv", gate, lambda k: {
+        "channel": k[0], "species": k[1], "measure": k[2], "period": k[3], "area_nis": k[4], "value": cell[k]["value"],
+        "basis": cell[k]["method"], "pdfs_agree": cell[k]["pdfs_agree"], "earlier_printing": cell[k].get("provisional_value") or "",
+        "source_pdf": cell[k]["sources"][0][0], "source_page": cell[k]["sources"][0][1]})
+    build = [d for d in build if K(d) not in gate.withheld]
     by = collections.defaultdict(list)
     for d in build:
         by[d["table"]].append(d)
@@ -67,7 +76,7 @@ def main():
                             "quarter" if "Q" in pe else "year", ar, AREAS[ar], v, "checked" if m == "a" else "consensus", n,
                             "" if p is None else p, sources[si], pg])
         counts[table] = len(rows)
-    meta = {"version": "2026-12-15.1", "tables": TABLES, "species": SPECIES, "measures": MEASURES, "areas": AREAS,
+    meta = {"version": "2026-12-18.1", "integrity": integrity.summary(gate, K), "tables": TABLES, "species": SPECIES, "measures": MEASURES, "areas": AREAS,
             "counts": counts, "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/",
             "periods": [min(d["period"][:4] for d in build), max(d["period"][:4] for d in build)]}
     json.dump(meta, open(out / "meta-v1.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
