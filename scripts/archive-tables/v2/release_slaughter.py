@@ -76,7 +76,7 @@ def main():
                             "quarter" if "Q" in pe else "year", ar, AREAS[ar], v, "checked" if m == "a" else "consensus", n,
                             "" if p is None else p, sources[si], pg])
         counts[table] = len(rows)
-    meta = {"version": "2026-12-18.1", "integrity": integrity.summary(gate, K), "tables": TABLES, "species": SPECIES, "measures": MEASURES, "areas": AREAS,
+    meta = {"version": "2026-12-19.1", "integrity": integrity.summary(gate, K), "tables": TABLES, "species": SPECIES, "measures": MEASURES, "areas": AREAS,
             "counts": counts, "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/",
             "periods": [min(d["period"][:4] for d in build), max(d["period"][:4] for d in build)]}
     json.dump(meta, open(out / "meta-v1.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)

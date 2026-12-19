@@ -6,19 +6,11 @@ template is chosen by the species names found in its header (any one recognised 
 or inherited from the previous block on the page when the header is lost (province sections).
 usage: python slaughter.py WORDS_GLOB OUT.jsonl.gz
 """
-import glob, gzip, json, re, sys
+import collections, glob, gzip, json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-import pages2, species
+import pages2, species, titles
 
-TABLES = [  # (code, regex on page heading); order matters
-    ("condemned", r"ongeschikt|impropres|afgekeurde|saisies"),
-    ("emergency", r"noods?lacht|naodslacht|n.?cessit"),
-    ("private_shops", r"slachterijen|tueries"),
-    ("private_abattoirs", r"(private|particuliere)\s*slachth|abattoirs\s*(particuliers|priv)"),
-    ("public_abattoirs", r"openbare|publics"),
-    ("total", r"totaal\s*van\s*de\s*slacht|ensemble\s*des\s*abat|totaal\.?\s*van\s*de\s*slacht"),
-]
 TEMPLATES = [
     ("steers", "bulls"), ("cows", "heifers"), ("calves", "cattle"), ("pigs", "sheep"), ("goats", "foals"),
     ("horses", "all"), ("adult_cattle", "calves", "cattle"), ("pigs", "sheep", "goats"), ("foals", "horses", "all"),
@@ -42,16 +34,6 @@ AREAS = [  # (code, regex) checked on lowercased label
     ("80000", r"lu[xn]emb"),
     ("90000", r"namen|namur"),
 ]
-
-
-def table_of(heading):
-    h = " ".join(heading).lower()
-    if not re.search(r"slacht|abatt|keuring|expertise", h):
-        return None
-    for code, rx in TABLES:
-        if re.search(rx, h):
-            return code
-    return None
 
 
 def area_of(label, prev_code):
@@ -106,10 +88,42 @@ PAGE_ORDER = {6: [[("steers", "bulls")], [("cows", "heifers")], [("calves", "cat
               3: [[("steers", "bulls"), ("cows", "heifers")], [("adult_cattle", "calves", "cattle"), ("pigs", "sheep", "goats")],
                   [("foals", "horses", "all")]]}
 
+# 3-page layout printed twice in a row (annual and quarterly halves on facing pages, 1988 issues)
+PAGE_ORDER_DOUBLE = [pg for pg in PAGE_ORDER[3] for _ in (0, 1)]
 
-def readings(doc):
+
+def layout_of(run_blocks):
+    """The page order a run of pages follows: the one for its length that its readable headers agree with (at least
+    4 in 5; one misread header alone decides nothing), or None. run_blocks: per page, the blocks' (template read from the header or None)."""
+    n = len(run_blocks)
+    for order in [PAGE_ORDER.get(n)] + ([PAGE_ORDER_DOUBLE] if n == 6 else []):
+        if order is None:
+            continue
+        hits = [t in order[i] for i, ts in enumerate(run_blocks) for t in ts if t]
+        if len(hits) - sum(hits) <= 1 or sum(hits) >= .8 * len(hits):
+            return order
+    return None
+
+
+def prune_columns(b):
+    """A 6- or 9-column table read with one or two extra columns (specks, split label digits): drop the extra columns when
+    they are clearly emptier than all the others. Nothing is guessed: a table with evenly filled columns is left alone."""
+    n, extra = len(b["colx"]), len(b["colx"]) % 3
+    if not extra or n - extra not in (6, 9):
+        return b
+    fill = [sum(r["v"][j] is not None for r in b["rows"]) for j in range(n)]
+    order = sorted(range(n), key=lambda j: fill[j])
+    drop, rest = set(order[:extra]), order[extra:]
+    if max(fill[j] for j in drop) > .5 * min(fill[j] for j in rest):
+        return b
+    keep = [j for j in range(n) if j not in drop]
+    return {**b, "colx": [b["colx"][j] for j in keep], "rows": [{**r, "v": [r["v"][j] for j in keep]} for r in b["rows"]]}
+
+
+def readings(doc, stats=None):
+    stats = collections.Counter() if stats is None else stats  # why blocks of slaughter pages were not read
     ed = int(re.search(r"(19|20)\d\d", doc["pdf"]).group())
-    parsed = []
+    parsed, pages = [], []
     for p in doc["pages"]:
         if not p["words"]:
             continue
@@ -117,7 +131,12 @@ def readings(doc):
             heading, blocks = pages2.page_blocks(p)
         except Exception:
             continue
-        parsed.append((p["page"], table_of(heading[:4]), blocks))
+        blocks = [prune_columns(b) for b in blocks]
+        sp = [s for b in blocks for s, _ in species.phrases_x(b["hdr"], b["cw"])]
+        pages.append((p["page"], heading, sp, any(len(b["colx"]) % 3 == 0 for b in blocks)))
+        parsed.append((p["page"], blocks))
+    table_by_page = titles.resolve_titles(pages)
+    parsed = [(pg, table_by_page.get(pg), blocks) for pg, blocks in parsed]
     # position of each page within its table run (consecutive pages with the same table code)
     runs, pos = {}, {}
     for i, (pg, tb, _) in enumerate(parsed):
@@ -127,22 +146,31 @@ def readings(doc):
             runs[pg] = runs[pg - 1]; pos[pg] = pos[pg - 1] + 1
         else:
             runs[pg] = pg; pos[pg] = 0
-    runlen = {}
+    named = {pg: [template_for(species.phrases_x(b["hdr"], b["cw"]), len(b["colx"]) // 3) for b in blocks if len(b["colx"]) % 3 == 0]
+             for pg, tb, blocks in parsed if tb}
+    run_pages = collections.defaultdict(list)
     for pg, start in runs.items():
-        runlen[start] = runlen.get(start, 0) + 1
+        run_pages[start].append(pg)
+    layout = {start: layout_of([named[pg] for pg in sorted(pgs)]) for start, pgs in run_pages.items()}
     for pg, table, blocks in parsed:
         if not table:
             continue
-        order = PAGE_ORDER.get(runlen[runs[pg]])
+        order = layout[runs[pg]]
         page_t = order[pos[pg]] if order else None
         prev_t = None
+        # a page with exactly the blocks its layout prints, in that order, names the blocks whose header is unreadable
+        in_order = page_t if page_t and [len(b["colx"]) for b in blocks] == [3 * len(x) for x in page_t] and \
+            all(a is None or a == x for a, x in zip(named[pg], page_t)) else None
         for bi, b in enumerate(blocks):
             n = len(b["colx"])
             if n % 3:
+                stats[f"skipped: {n} columns"] += 1
                 prev_t = None
                 continue
             found = species.phrases_x(b["hdr"], b["cw"])
             t = template_for(found, n // 3)
+            if t is None and in_order:
+                t = in_order[bi]
             if t is None and prev_t is not None and len(prev_t) == n // 3:
                 t = prev_t
             if t is None and page_t:
@@ -154,8 +182,10 @@ def readings(doc):
             if t is not None and page_t and t not in page_t:
                 t = None  # header name contradicts the layout: do not guess
             if t is None or not block_plausible(t, b["rows"]):
+                stats["skipped: animals unknown" if t is None else "skipped: numbers do not fit the animals"] += 1
                 prev_t = None
                 continue
+            stats["read"] += 1
             prev_t = t
             prev_area = None
             # period sanity (withhold, never repair): years read in sequence, not after the edition,

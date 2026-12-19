@@ -17,6 +17,7 @@ class Repairer:
     def __init__(self, best, cells, support, eds, contested):
         self.best, self.cells, self.support, self.eds, self.contested = best, cells, support, eds, contested
         self.changed = {}
+        self.copies = set()  # cells whose reading also stands under another table (set by the build)
 
     def holds(self, vals, n_parts):
         t, ps = vals[0], vals[1:]
@@ -35,7 +36,7 @@ class Repairer:
             for alt in self.cells[k]:
                 if alt == self.best[k]:
                     continue
-                if max(self.eds[k][p] for p in self.cells[k][alt]) < first_best:
+                if k not in self.copies and max(self.eds[k][p] for p in self.cells[k][alt]) < first_best:
                     continue  # printed only before the chosen reading: a superseded figure, not a misread
                 trial = list(vals); trial[i] = num("0" if alt == "-" else alt)
                 if self.holds(trial, len(part_keys)):

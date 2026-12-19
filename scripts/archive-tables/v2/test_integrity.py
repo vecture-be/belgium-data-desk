@@ -6,7 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-import integrity, from_public  # noqa: E402
+import integrity, from_public, titles  # noqa: E402
 
 ROOT = HERE.parents[2]
 
@@ -62,6 +62,60 @@ def test_prodcom_continuation_page():
     rows += [pc("2411", f"1996-{m:02d}", v, 118) for m, v in zip((1, 2, 3, 4), (5000, 5100, 5200, 5300))]
     g, K = integrity.prodcom(rows)
     assert {k for k in g.withheld} == {K(d) for d in rows if d["sources"][0][1] == 119}, g.withheld
+
+
+def test_table_titles():
+    nl, fr = "VI.- GESLACHTE DIEREN - ONDERWORPEN AAN DE KEURING EN GESCHIKT VERKLAARD", "VI.- ANIMAUX ABATTUS - SOUMIS A L'EXPERTISE ET DECLARES PROPRES"
+    def run(*heads):
+        return titles.resolve_titles([(i, h, [], True) for i, h in enumerate(heads, 1)])
+    # 1993_2 (Dutch) p51-58: table 3 is "particuliere", table 4 "private" slachthuizen = the slaughter shops
+    assert run([nl, "3. SLACHTINGEN IN DE PARTICULIERE SLACHTHUIZEN - AANTAL"], [nl, "4. SLACHTINGEN IN DE PRIVATE SLACHTHUIZEN - AANTAL"],
+               [nl, "SLACHTINGEN IN DE PRIVATE SLACHTHUIZEN (vervolg)"]) == {1: "private_abattoirs", 2: "private_shops", 3: "private_shops"}
+    # 1970s: "private slachthuizen" is table 3
+    assert run([nl, "3. Slachtingen in de private slachthuizen - Aantal"]) == {1: "private_abattoirs"}
+    # 1993-1994 (French): printed "ABBATOIRS PRIVES"; OCR slips; scrambled word order
+    assert run([fr, "3. ABATTAGES DANS LES ABBATOIRS PRIVES (suite) - NOMBRE ET POIDS"]) == {1: "private_abattoirs"}
+    assert run([nl, "Noodstlachtingen (vervolg) - Aantal en gewicht"]) == {1: "emergency"}
+    assert run([nl, "2, in de slachthuizen = Aantal en gewicht", "Slachtingen openbare"]) == {1: "public_abattoirs"}
+    # other chapters are not slaughter tables
+    assert run(["PECHE MARITIME (suite)", "3. Activite de la flotte de peche"]) == {}
+
+
+def test_same_weight_is_not_a_copy():
+    # bulls Oost-Vlaanderen 2000Q1: 4,063 kg in both private shops and condemned animals; each adds up to its own year
+    rows = []
+    for tb, year, qs in (("private_shops", 14456, (4063, 3066, 1316, 6011)), ("condemned", 22797, (4063, 10513, 4400, 3821))):
+        rows += [sl(tb, "bulls", "carcass_weight_kg", "2000", "40000", year, src=("x_2002_1.pdf", 81))]
+        rows += [sl(tb, "bulls", "carcass_weight_kg", f"2000Q{i}", "40000", v, src=("x_2002_1.pdf", 81)) for i, v in enumerate(qs, 1)]
+    g, K = integrity.slaughter(rows)
+    assert not g.withheld, g.withheld
+
+
+def test_channel_sum():
+    # 1965: "all animals" of the total table was read from the column of animals not inspected (39,478)
+    rows = [sl("total", "all", "head", "1965", "01000", 39478), sl("public_abattoirs", "all", "head", "1965", "01000", 2100000),
+            sl("private_abattoirs", "all", "head", "1965", "01000", 1900000), sl("private_shops", "all", "head", "1965", "01000", 70000),
+            sl("emergency", "all", "head", "1965", "01000", 9000)]
+    g, K = integrity.slaughter(rows)
+    assert set(g.withheld) == {("total", "all", "head", "1965", "01000")}, g.withheld
+    # steers 1985: total revised, channels not; every figure is read by 8 or more PDFs: kept, with a note
+    rows = [sl(t, "steers", "head", "1985", "01000", v, 9, ("y_1988.pdf", 43)) for t, v in
+            (("total", 36761), ("public_abattoirs", 17682), ("private_abattoirs", 17701), ("private_shops", 956), ("emergency", 43))]
+    g, K = integrity.slaughter(rows)
+    assert not g.withheld and ("total", "steers", "head", "1985", "01000") in g.notes
+
+
+def test_known_published_values():
+    # read on the scans: 1993_2 p54, 2005_1 p85 (condemned 2004 = 1,007, not the emergency total 918 later issues print there)
+    pub = ROOT / "public" / "historical-data" / "slaughter"
+    def val(tb, *k):
+        d = json.loads((pub / f"{tb}-v1.json").read_text(encoding="utf-8"))
+        return next((r[4] for r in d["rows"] if tuple(r[:4]) == k), None)
+    assert val("private_abattoirs", "pigs", "head", "1992Q3", "30000") == 1162738
+    assert val("private_abattoirs", "pigs", "head", "1992", "01000") == 8073086
+    assert val("condemned", "cows", "head", "2004", "01000") == 1007
+    assert val("emergency", "cows", "head", "2004", "01000") == 918
+    assert val("condemned", "pigs", "head", "1990", "01000") == 306965
 
 
 def test_published_files_pass():

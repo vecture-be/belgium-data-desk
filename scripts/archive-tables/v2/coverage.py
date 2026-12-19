@@ -9,10 +9,10 @@ import collections, glob, gzip, json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import rows as R
-import slaughter, milk, fishing
+import titles, slaughter, milk, fishing
 
 RELEASED = {
-    "slaughter": lambda h: slaughter.table_of(h) is not None,
+    "slaughter": lambda h: titles.own_title(h)[0] is not None,
     "milk_collection": lambda h: bool(milk.HEAD.search(" ".join(h))),
     "fishing_grounds": lambda h: bool(fishing.HEAD.search(" ".join(h))) and not fishing.ABROAD.search(" ".join(h)),
 }

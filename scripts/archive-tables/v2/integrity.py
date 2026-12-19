@@ -11,13 +11,15 @@ Order of decisions, per failing identity:
   2. otherwise withhold the most suspicious participant: the one in most failing identities, then fewest
      holding identities, then consensus before checked, then fewest agreeing PDFs. When participants
      remain indistinguishable, all of them are withheld (withhold rather than guess).
+  3. figures read identically by many PDFs that still do not add up (within 6 %) are contradictions in the bulletins
+     themselves: kept, with a note in the manifest.
   Implausible values (e.g. 2,650 kg per cow) are withheld before identities are evaluated.
 Anchors (visually adjudicated transcriptions) are never withheld; an identity they contradict
 withholds the other participants.
 
 The gate never changes a value. Everything withheld is written with its reason to a public manifest.
 """
-import collections, json, math
+import collections, json, math, re
 
 
 def tolerance(total, parts):
@@ -33,6 +35,19 @@ def one_digit_apart(a, b):
 
 def holds(total, parts):
     return abs(sum(parts) - total) <= tolerance(total, parts)
+
+
+CHANNEL_SUM = "all slaughterings = sum of channels"
+
+
+def issue(cell):
+    """Latest issue a value was read in, as (year, first month or issue number)."""
+    out = (0, 0)
+    for src in cell.get("sources") or []:
+        m = re.search(r"_(\d{4})_(\d{1,2})", src[0])
+        if m:
+            out = max(out, (int(m.group(1)), int(m.group(2))))
+    return out
 
 
 class Gate:
@@ -63,7 +78,22 @@ class Gate:
                 return choice
         return None
 
+    def _both_printed(self, n, t, ps):
+        """The bulletins contradict themselves: Statbel revised some totals without revising the channels (1985, 1986, 2000),
+        and a few annual figures carry a misprint repeated in every issue. Figures within 6 % of each other, each read
+        identically by many PDFs (4 for the channel sum, 8 for other sums), are what is printed. Both stay, with a note."""
+        tv, s, need = self._val(t), sum(self._val(p) for p in ps), 4 if n == CHANNEL_SUM else 8
+        return abs(s - tv) <= .06 * tv and all((self.cells[k].get("pdfs_agree") or 0) >= need for k in (t,) + ps if self._val(k) >= .001 * tv)
+
     def run(self):
+        sound = {k for n, t, ps in self.ids if self._val(t) and sum(1 for p in ps if self._val(p)) >= 2
+                 and holds(self._val(t), [self._val(p) for p in ps]) for k in (t,) + ps}
+        for n, t, ps in self.ids:  # a total below two or more of its own parts is not that total, unless another sum confirms it
+            if t in sound:
+                continue
+            above = [p for p in ps if self._val(p) > 1.02 * self._val(t) + 1]
+            if len(above) >= 2:
+                self.withhold(t, f"implausible: {self._val(t):.10g} is below {len(above)} of its own parts ({n})")
         by_cell = collections.defaultdict(list)
         for i, (n, t, ps) in enumerate(self.ids):
             for k in (t,) + ps:
@@ -80,6 +110,10 @@ class Gate:
                     status[i] = "vintage"
                     for k in ch:
                         self.notes[k].append(f"{n}: holds with the earlier printing {self.cells[k]['provisional_value']}")
+                elif self._both_printed(n, t, ps):
+                    status[i] = "vintage"
+                    self.notes[t].append(f"{n}: the bulletins print {self._val(t):.10g} as the total and parts adding up to "
+                                         f"{sum(self._val(p) for p in ps):.10g}; both are read identically in several issues")
                 else:
                     status[i] = "fails"
         failing = {i for i, s in status.items() if s == "fails"}
@@ -104,8 +138,14 @@ class Gate:
             if not cand:  # anchors contradict each other: cannot happen for one transcription; leave it to review
                 failing.discard(i); live.discard(i); continue
             score = lambda k: (-f[k], p[k], self.cells[k].get("method") != "consensus", self.cells[k].get("pdfs_agree") or 0)
+            if n == CHANNEL_SUM:
+                # the total and its channels are printed in the same issues: a participant last seen in an earlier issue than
+                # another one is the superseded printing
+                iss = {k: issue(self.cells[k]) for k in (t,) + ps}
+                stale = [k for k in cand if iss[k] < max(iss.values())]
+                cand = stale or cand
             best = min(score(k) for k in cand)
-            worst = [k for k in cand if score(k) == best]
+            worst = [k for k in cand if n == CHANNEL_SUM and stale or score(k) == best]
             parts_txt = f"{self._val(t)} printed vs {round(sum(self._val(x) for x in ps), 3)} summed"
             for k in worst:
                 drop(k, f"identity {n} fails ({parts_txt})")
@@ -122,7 +162,6 @@ def check_unique(rows, keyf, label):
 
 
 def check_edition(rows, label):
-    import re
     for r in rows:
         m = re.search(r"_(\d{4})", r["sources"][0][0])
         if m and int(r["period"][:4]) > int(m.group(1)):
@@ -157,7 +196,8 @@ def write_manifest(path, gate, row_of):
             row = row_of(k)
             if hdr is None:
                 hdr = list(row) + ["status", "reason"]; w.writerow(hdr)
-            w.writerow(list(row.values()) + ["published_revision", "; ".join(sorted(set(notes)))])
+            w.writerow(list(row.values()) + ["published_source_contradiction" if any("the bulletins print" in x for x in notes)
+                                             else "published_revision", "; ".join(sorted(set(notes)))])
 
 
 # ---------------------------------------------------------------- family rules
@@ -190,9 +230,18 @@ def slaughter(build):
             ids.append(("Flanders = sum of provinces", (tb, sp, me, pe, ar), [(tb, sp, me, pe, a) for a in SL_FLA]))
         if ar == "03000":
             ids.append(("Wallonia = sum of provinces", (tb, sp, me, pe, ar), [(tb, sp, me, pe, a) for a in SL_WAL]))
+        if tb == "total":
+            chans = ("public_abattoirs", "private_abattoirs", "emergency") + (("private_shops",) if int(pe[:4]) < 2005 else ())
+            ids.append((CHANNEL_SUM, (tb, sp, me, pe, ar), [(c, sp, me, pe, ar) for c in chans]))
         if sp == "adult_cattle":
             ids.append(("adult cattle = steers + bulls + cows + heifers", (tb, sp, me, pe, ar),
                         [(tb, s, me, pe, ar) for s in ("steers", "bulls", "cows", "heifers")]))
+        if sp == "cattle":
+            ids.append(("cattle = steers + bulls + cows + heifers + calves", (tb, sp, me, pe, ar),
+                        [(tb, s, me, pe, ar) for s in ("steers", "bulls", "cows", "heifers", "calves")]))
+        if sp == "all":
+            ids.append(("all animals = sum of animals", (tb, sp, me, pe, ar),
+                        [(tb, s, me, pe, ar) for s in ("cattle", "pigs", "sheep", "goats", "foals", "horses")]))
         if sp == "cattle":
             ids.append(("cattle = adult cattle + calves", (tb, sp, me, pe, ar), [(tb, s, me, pe, ar) for s in ("adult_cattle", "calves")]))
     g = Gate(cells, ids)
@@ -242,26 +291,61 @@ def _fit(v, nb):
     return abs(math.log(v / m))
 
 
+def _own_sum(cells, k):
+    """Does the cell take part in an exact sum of its own channel: year = quarters, or Belgium = provinces / regions?
+    (exact up to rounding of the parts, at least two parts above zero)"""
+    tb, sp, me, pe, ar = k
+    y = pe[:4]
+    sums = [((tb, sp, me, y, ar), [(tb, sp, me, f"{y}Q{q}", ar) for q in (1, 2, 3, 4)])]
+    for tot, parts in (("01000", SL_PROV_OLD), ("01000", SL_PROV_NEW), ("01000", ["02000", "03000", "04000"]),
+                       ("02000", SL_FLA), ("03000", SL_WAL)):
+        if ar == tot or ar in parts:
+            sums.append(((tb, sp, me, pe, tot), [(tb, sp, me, pe, a) for a in parts]))
+    for t, ps in sums:
+        if t in cells and all(p in cells for p in ps):
+            vs = [cells[p]["value"] for p in ps]
+            if sum(1 for v in vs if v) >= 2 and abs(sum(vs) - cells[t]["value"]) <= 0.5 * len(ps):
+                return True
+    return False
+
+
 def _channel_duplicates(cells, g):
-    """The same number (>= 100) under two slaughter channels for one animal type, measure, period and area is one printed
-    table read under two titles (e.g. 1993 issue: "private slachthuizen" holds the private slaughter shops). The channel
-    whose own series the value fits is kept; the others are withheld; if none fits clearly, all are withheld.
+    """The same number (>= 100) under two slaughter channels for one animal type, measure, period and area.
+    Two different causes, told apart by how much of the two tables is equal:
+      - one printed table read, or printed, under two titles (e.g. 1993 issue: "private slachthuizen" holds the private
+        slaughter shops): at least half of the comparable numbers of that animal type and year are equal. The channel whose
+        own series the value fits is kept, the others are withheld; if none fits clearly, all are withheld;
+      - coincidence: weights are head counts times a standard weight, so one horse weighs the same in every channel. A value
+        that takes part in an exact sum of its own channel is kept; one that does not is withheld.
     'total' is excluded: it equals public abattoirs where the other channels are empty."""
-    by = collections.defaultdict(lambda: collections.defaultdict(list))
+    by = collections.defaultdict(dict)
     for (tb, sp, me, pe, ar), d in cells.items():
         if tb != "total" and d["value"] >= 100:
-            by[(sp, me, pe, ar)][d["value"]].append(tb)
+            by[(sp, me, pe, ar)][tb] = d["value"]
+    same, comparable = collections.Counter(), collections.Counter()
     for (sp, me, pe, ar), vals in by.items():
-        for v, tbs in vals.items():
+        for a in vals:
+            for b in vals:
+                if a < b:
+                    comparable[(a, b, sp, pe[:4])] += 1; same[(a, b, sp, pe[:4])] += vals[a] == vals[b]
+    for (sp, me, pe, ar), vals in by.items():
+        for v in set(vals.values()):
+            tbs = sorted(t for t in vals if vals[t] == v)
             if len(tbs) < 2:
                 continue
-            fits = {tb: _fit(v, _neighbours(cells, tb, sp, me, pe, ar)) for tb in tbs}
-            good = [tb for tb, f in fits.items() if f is not None and f < math.log(2)]
-            keep = good[0] if len(good) == 1 and all(f is None or f > math.log(4) for tb, f in fits.items() if tb != good[0]) else None
+            pairs = [(a, b, sp, pe[:4]) for a in tbs for b in tbs if a < b]
+            copy = any(same[p] >= 3 and same[p] >= .5 * comparable[p] for p in pairs)
+            own = set() if copy else {tb for tb in tbs if _own_sum(cells, (tb, sp, me, pe, ar))}
+            keep = set(own)
+            if not own:
+                fits = {tb: _fit(v, _neighbours(cells, tb, sp, me, pe, ar)) for tb in tbs}
+                good = [tb for tb, f in fits.items() if f is not None and f < math.log(2)]
+                if len(good) == 1 and all(f is None or f > math.log(4) for tb, f in fits.items() if tb != good[0]):
+                    keep = {good[0]}
             for tb in tbs:
-                if tb != keep:
-                    g.withhold((tb, sp, me, pe, ar), f"duplicate: the same number {v:g} is published under {', '.join(sorted(tbs))}"
-                               + (f"; it fits the {keep} series" if keep else "; it fits neither channel's series clearly"))
+                if tb not in keep:
+                    g.withhold((tb, sp, me, pe, ar), f"duplicate: the same number {v:.10g} stands under {', '.join(tbs)}"
+                               + (f"; it belongs to {', '.join(sorted(keep))}" if keep else "; it fits neither channel's series clearly"))
 
 
 def _isolated_zeros(cells, g):
