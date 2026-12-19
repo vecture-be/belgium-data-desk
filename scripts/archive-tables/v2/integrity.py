@@ -471,15 +471,30 @@ def fishing(build):
     return g.run(), K
 
 
+def prodcom_issue(cell):
+    """Issue a PRODCOM figure is printed in, as (year, month); the typeset annual books come after all monthly issues."""
+    src = str(cell["sources"][0][0])
+    if "non-prodcom" in src:
+        return (9999, int(re.search(r"(\d{4})", src.split("prodcom_")[-1]).group(1)))
+    return issue(cell)
+
+
 def prodcom(build):
+    """Figures were revised from issue to issue, and a product's year can come from a later issue than its months. Sums are
+    therefore tested between figures of the same issue. Figures of the annual books are the document's own text: where they
+    contradict each other the book does."""
     K = lambda d: (d["table"], d["code"], d["unit"], d["period"])
-    check_unique(build, K, "prodcom"); check_edition(build, "prodcom")
+    check_unique(build, K, "prodcom")
+    check_edition([d for d in build if d.get("method") != "text"], "prodcom")
     cells = {K(d): d for d in build}
+    iss = {k: prodcom_issue(d) for k, d in cells.items()}
     ids = []
     for (tb, code, unit, pe) in cells:
         if len(pe) == 4:
-            ids.append(("year = sum of months", (tb, code, unit, pe), [(tb, code, unit, f"{pe}-{m:02d}") for m in range(1, 13)]))
-    g = Gate(cells, ids)
+            ms = [(tb, code, unit, f"{pe}-{m:02d}") for m in range(1, 13)]
+            if all(m in cells and iss[m] == iss[(tb, code, unit, pe)] for m in ms):
+                ids.append(("year = sum of months", (tb, code, unit, pe), ms))
+    g = Gate(cells, ids, anchors=[k for k, d in cells.items() if d.get("method") == "text"])
     # Right-hand pages of a two-page spread print months 05-12 and the year with no code column. When such a page
     # is read as a code page, its last month columns and the annual column come out as months 01-04 under codes
     # made of stray digits: month "04" is then the annual total, many times months "01"-"03". Every value read from
@@ -508,7 +523,7 @@ def prodcom(build):
         for n in range(len(code) - 1, 1, -1):
             pk = (tb, code[:n], unit, pe)
             if pk in cells:
-                if d["value"] > cells[pk]["value"] * 1.001 + 1:
+                if iss[pk] == iss[(tb, code, unit, pe)] and d["value"] > cells[pk]["value"] * 1.001 + 1 and tb == "value":
                     over[pk].append((tb, code, unit, pe))
                 break
     for pk, kids in over.items():
@@ -534,9 +549,19 @@ def prodcom(build):
             kids[pk].append((tb, code, unit, pe))
     for pk, ks in kids.items():
         s, v = sum(cells[k]["value"] for k in ks), cells[pk]["value"]
-        if s > v + tolerance(v, ks):
-            twins = [k for k in ks if sum(cells[x]["value"] == cells[k]["value"] for x in ks) > 1]
-            for k in twins or [pk] + ks:
-                g.withhold(k, f"implausible: the sub-codes of {pk[1]} add up to {s:.10g}, more than its {v:.10g}"
-                              + (" (the same figure stands under two codes)" if twins else ""))
+        if s <= v + tolerance(v, ks) or cells[pk].get("method") == "text" and all(cells[k].get("method") == "text" for k in ks):
+            continue
+        why = f"implausible: the sub-codes of {pk[1]} add up to {s:.10g}, more than its {v:.10g}"
+        twins = [k for k in ks if sum(cells[x]["value"] == cells[k]["value"] for x in ks) > 1]
+        stale = [k for k in ks if iss[k] < max(iss[x] for x in ks + [pk])]
+        if twins:
+            for k in twins: g.withhold(k, why + " (the same figure stands under two codes)")
+        elif stale:  # last printed in an earlier issue than the others: the product was regrouped or revised since
+            for k in stale: g.withhold(k, why + " (last printed in an earlier issue than the others)")
+        elif iss[pk] < max(iss[k] for k in ks):
+            g.withhold(pk, why + " (last printed in an earlier issue than its sub-codes)")
+        else:
+            low = min(cells[k].get("pdfs_agree") or 0 for k in [pk] + ks)
+            for k in [pk] + ks:
+                if (cells[k].get("pdfs_agree") or 0) == low: g.withhold(k, why)
     return g.run(), K

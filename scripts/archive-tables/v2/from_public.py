@@ -57,10 +57,14 @@ def main():
             build.append({"table": "landed_belgium", "ground": g, "measure": me, "period": pe, "value": v, "method": M[m],
                           "pdfs_agree": n, "provisional_value": p, "sources": [[d["sources"][si], pg]]})
     elif fam == "prodcom":
-        d = load(pub / "prodcom-v1.json")
-        for tb, code, unit, pe, v, n, p, si, pg in d["rows"]:
-            build.append({"table": tb, "code": code, "unit": unit, "period": pe, "value": v, "pdfs_agree": n,
-                          "provisional_value": p, "desc": d["descriptions"].get(code, {}), "sources": [[d["sources"][si], pg]]})
+        unit, method = {"1000 BEF": "1000bef", "EUR": "eur"}, {"typeset": "text", "checked": "checked", "consensus": "consensus"}
+        for name in ("prodcom-v1.csv", "prodcom-annual-v1.csv"):
+            for r in csv.DictReader(open(pub / name, encoding="utf-8")):
+                build.append({"table": "value" if r["table"] == "delivery_value" else "qty", "code": r["code"], "unit": unit.get(r["unit"], r["unit"]),
+                              "period": r["period"], "value": int(r["value"]), "pdfs_agree": int(r["pdfs_agree"]), "method": method[r["basis"]],
+                              "provisional_value": int(r["provisional_value"]) if r["provisional_value"] else None,
+                              "desc": {l: r[f"description_{l}_as_printed"] for l in ("nl", "fr") if r[f"description_{l}_as_printed"]},
+                              "sources": [[r["source_pdf"], int(r["source_page"])]]})
     else:
         raise SystemExit(f"unknown family {fam}")
     if "--published-only" not in sys.argv:

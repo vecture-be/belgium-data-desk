@@ -1,105 +1,191 @@
-"""Consensus + verification for PRODCOM / CPA cells (prodcom.py output).
+"""One figure per product, unit and period from the scanned issues (prodcom_monthly.py) and the typeset annual books
+(prodcom_annual.py).
 
-key = (table, code, unit, period). period 'YYYY:Y' = annual column; 'YYYY:n' = sub-period column n.
-Sub-period columns are only published with a proven meaning:
-  - n > 4 anywhere in that year's layout -> months;
-  - annual value = sum of the 4 (or 12) sub-period values (exact within rounding) -> quarters (or months), checked.
-Annual values: published by consensus (>= 4 PDFs, >= 2 editions, agreement >= 4x), or checked by the sub-period sum.
-Withheld: unit unknown, contested (2nd value with >= 2 PDFs not earlier-only), a value table child larger than
-its parent code in the same period, periods implausibly old for the edition.
-usage: python prodcom_build.py CELLS.jsonl.gz OUT.json
+Monthly figures were published as provisional and revised in later issues. The figure published is the one of the most recent
+issue in which it is confirmed:
+  - the Dutch and the French issue, two separate scans, read the same; or
+  - the year equals the sum of its twelve months on that line; or
+  - another issue prints the same figure.
+A later reading that is not confirmed counts as a misreading when it looks like one (a digit changed, lost or added); otherwise it
+may be a revision, and the cell is left out. A differing figure of an earlier issue is kept as the provisional value.
+Annual figures of the books are the document's own text and take precedence over scanned ones.
+Units: the unit printed beside a quantity is small; where it is illegible the product's unit in all other issues and in the books
+is used, when that is one and the same.
+usage: python prodcom_build.py MONTHLY.jsonl.gz ANNUAL.json OUT.json
 """
 import collections, gzip, json, re, sys
 
-cells = collections.defaultdict(lambda: collections.defaultdict(set))
-eds, src, desc = collections.defaultdict(dict), collections.defaultdict(set), collections.defaultdict(collections.Counter)
-for line in gzip.open(sys.argv[1], "rt", encoding="utf-8"):
+monthly, annual = sys.argv[1], json.load(open(sys.argv[2], encoding="utf-8"))
+stat = collections.Counter()
+issue_of = lambda pdf: re.search(r"_(\d{4}_\d{2})", pdf).group(1)
+reads = []
+for line in gzip.open(monthly, "rt", encoding="utf-8"):
     r = json.loads(line)
-    year = int(r["period"][:4])
-    if r["ed"] - year > 16 or year > r["ed"] or r["unit"] == "?":
-        continue
-    if not r["period"].endswith(":Y"):
-        # sub-period columns are months (monthly statistics; MM/YYYY notation; 99.6% of columns precede their issue).
-        # A month after the issue's own month is a misread header: dropped. Months older than 2 years: dropped.
-        im = re.search(r"_(\d{4})_(\d{2})", r["pdf"])
-        mo = int(r["period"][5:])
-        if not im or (year, mo) > (int(im.group(1)), int(im.group(2))) or int(im.group(1)) - year > 2:
-            continue
-    k = (r["table"], r["code"], r["unit"], r["period"])
-    v = "0" if r["value"] == "-" else r["value"]
-    cells[k][v].add(r["pdf"]); eds[k][r["pdf"]] = r["ed"]; src[k].add((r["pdf"], r["page"], v))
-    if r["desc"]: desc[(r["table"], r["code"], r["lang"])][r["desc"]] += 1
+    if r["dash"]:
+        stat["dash"] += 1; continue  # '-' is printed for nothing to report and for confidential figures alike
+    reads.append(r)
 
-# PRODCOM figures are provisional and revised in later issues: the value published is the one printed in the most
-# recent issue, accepted when that issue's Dutch and French versions (two independent scans of the same printing)
-# read it identically, or when at least two issues agree on it. Earlier different figures are kept as provisional.
-ISSUE = re.compile(r"_(\d{4})_(\d{2})")
-best, support, provisional, contested, basis = {}, {}, {}, set(), {}
-for k, by in cells.items():
-    per_issue = collections.defaultdict(dict)  # issue -> {lang: value}
-    for v, pdfs in by.items():
-        for p in pdfs:
-            m = ISSUE.search(p); iss = m.group(0) if m else p
-            per_issue[iss]["F" if "F_" in p.split("/")[-1][:9] else "N"] = v
-    issues = sorted(per_issue)
-    latest = per_issue[issues[-1]]
-    chosen = None
-    if len(set(latest.values())) == 1 and len(latest) == 2:
-        chosen, why = next(iter(latest.values())), "nl_fr_same_issue"
-    else:
-        agree = collections.Counter(v for d in per_issue.values() for v in set(d.values()))
-        top = [v for v, n in agree.items() if n >= 2]
-        if len(top) == 1 and top[0] in latest.values():
-            chosen, why = top[0], "two_issues_agree"
+# the unit of every product's quantity
+units = collections.defaultdict(collections.Counter)
+for d in annual:
+    if d["table"] == "qty": units[d["code"]][d["unit"]] += 200
+for r in reads:
+    if r["table"] == "qty" and r["unit"] not in ("?", "qty?"): units[r["code"]][r["unit"]] += 1
+main_unit = {c: u.most_common(1)[0][0] for c, u in units.items() if u.most_common(1)[0][1] >= .8 * sum(u.values())}
+book_units = collections.defaultdict(set)
+for d in annual:
+    if d["table"] == "qty": book_units[d["code"]].add(d["unit"])
+
+cells = collections.defaultdict(lambda: collections.defaultdict(lambda: collections.defaultdict(list)))  # key -> issue -> value -> readings
+desc = collections.defaultdict(collections.Counter)
+for r in reads:
+    u = r["unit"]
+    if r["table"] == "qty":
+        known = main_unit.get(r["code"])
+        if u in ("?", "qty?"):
+            if not known: stat["unit unknown"] += 1; continue
+            u = known; stat["unit from the other issues"] += 1
+        elif known and u != known and units[r["code"]][u] < .1 * sum(units[r["code"]].values()):
+            u = known; stat["unit misread"] += 1
+        if book_units[r["code"]]:  # 'kg P2O5' is read as 'kg'
+            longer = [b for b in book_units[r["code"]] if b.startswith(u + " ")]
+            if u not in book_units[r["code"]] and len(longer) == 1: u = longer[0]
+    k = (r["table"], r["code"], u, r["period"])
+    cells[k][issue_of(r["pdf"])][int(r["value"])].append(r)
+    if r["desc"]: desc[(r["code"], r["lang"])][r["desc"]] += 1
+codes_seen = collections.Counter(k[1] for k in cells for _ in cells[k])
+book_codes = {d["code"] for d in annual}
+
+
+def misread(a, b):
+    """Could b be a misreading of a: a digit or two changed, or digits lost or added?"""
+    a, b = str(a), str(b)
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) <= (2 if len(a) >= 5 else 1)
+    long_, short = (a, b) if len(a) > len(b) else (b, a)
+    return long_.endswith(short) or long_.startswith(short) or len(long_) - len(short) >= 3 or \
+        len(long_) - len(short) == 1 and any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+out = {}
+for k, by_issue in cells.items():
+    if not 2 <= len(k[1]) <= 8 or len(k[1]) == 7 and k[1].isdigit():
+        stat["not a product code"] += 1; continue
+    issues = sorted(by_issue)
+    printed = collections.defaultdict(set)
+    for i in issues:
+        for v in by_issue[i]: printed[v].add(i)
+    chosen = why = None
+    for pos in range(len(issues) - 1, -1, -1):
+        i = issues[pos]; vals = by_issue[i]
+        ok = {}
+        for v, rs in vals.items():
+            if len({r["lang"] for r in rs}) == 2: ok[v] = "two scans"
+            if any(r["sum_ok"] for r in rs): ok[v] = "sum"
+            if v not in ok and len(printed[v]) >= 2: ok[v] = "two issues"
+        if len(ok) > 1:  # the sum allows for rounding: between figures a few units apart the one more scans show is right
+            copies = {v: sum(len({r["pdf"] for r in by_issue[j].get(v, [])}) for j in issues) for v in ok}
+            for v in sorted(ok, key=lambda v: copies[v]):
+                if any(0 < abs(v - w) <= 7 and copies[w] > copies[v] for w in ok): del ok[v]; break
+        if len(ok) > 1:  # both languages confirmed by something: the sum decides, then the number of issues
+            best = [v for v in ok if ok[v] == "sum"] or sorted(ok, key=lambda v: -len(printed[v]))[:1]
+            ok = {best[0]: ok[best[0]]} if len(best) == 1 else {}
+        if ok:
+            chosen, why = next(iter(ok.items()))
+            later = [v for j in issues[pos + 1:] for v in by_issue[j] if v != chosen] + [v for v in vals if v != chosen]
+            if any(not misread(chosen, v) for v in later):
+                chosen = None; stat["later figure unconfirmed"] += 1
+            break
     if chosen is None:
-        contested.add(k); best[k] = max(by, key=lambda v: len(by[v])); support[k] = (len(by[best[k]]), 0, 1); continue
-    best[k] = chosen; basis[k] = why
-    older = [v for iss in issues[:-1] for v in per_issue[iss].values() if v != chosen]
-    if older: provisional[k] = collections.Counter(older).most_common(1)[0][0]
-    support[k] = (len(by[chosen]), sum(len(p) for v, p in by.items() if v != chosen), len(issues))
+        stat["not confirmed"] += 1; continue
+    if k[1] not in book_codes and codes_seen[k[1]] < 6:
+        stat["code seen too rarely"] += 1; continue
+    i = issues[pos]
+    earlier = [v for j in issues[:pos] for v in by_issue[j] if v != chosen and len(printed[v]) + len(by_issue[j][v]) >= 3]
+    n = len({r["pdf"] for j in issues for r in by_issue[j].get(chosen, [])})
+    src = sorted({(r["pdf"], r["page"]) for r in by_issue[i][chosen]})
+    out[k] = {"table": k[0], "code": k[1], "unit": k[2], "period": k[3], "value": chosen, "method": "checked" if why == "sum" else "consensus",
+              "checks": [why], "pdfs_agree": n, "provisional_value": earlier[-1] if earlier else None, "sources": src, "issue": i}
+    stat[why] += 1
 
-num = float
-verified, label = collections.defaultdict(set), {}
-by_year = collections.defaultdict(dict)
-for (tb, code, unit, per), v in best.items():
-    by_year[(tb, code, unit, per[:4])][per[5:]] = v
-for (tb, code, unit, y), d in by_year.items():
-    for s_ in d:
-        if s_ != "Y":
-            label[(tb, code, unit, f"{y}:{s_}")] = f"{y}-{int(s_):02d}"
-    if "Y" in d:
-        label[(tb, code, unit, f"{y}:Y")] = y
-        months = [str(i) for i in range(1, 13)]
-        a = num(d["Y"])
-        if all(m in d for m in months) and a and abs(sum(num(d[m]) for m in months) - a) <= 0.5 * 12:
-            for m in months: verified[(tb, code, unit, f"{y}:{m}")].add("months")
-            verified[(tb, code, unit, f"{y}:Y")].add("months")
+# ---- figures standing under a misread product code: the same series again under an unrelated code, read in far fewer scans
+related = lambda a, b: a.startswith(b) or b.startswith(a) or a.rstrip("0") == b.rstrip("0")
+where = collections.defaultdict(list)
+for k, d in out.items():
+    if d["value"] >= 1000: where[(k[0], k[3], d["value"])].append(k)
+for d in annual:
+    if d["value"] >= 1000: where[(d["table"], d["period"], d["value"])].append((d["table"], d["code"], d["unit"], d["period"]))
+twins = collections.defaultdict(set)
+for ks in where.values():
+    for a in ks:
+        for b in ks:
+            if a[1] != b[1] and not related(a[1], b[1]): twins[(a[0], a[1], b[1])].add(a[3])
+strength = collections.Counter()
+for k, d in out.items(): strength[(k[0], k[1], k[3])] = max(strength[(k[0], k[1], k[3])], d["pdfs_agree"])
+drop = set()
+for (tb, a, b), pers in twins.items():
+    if len(pers) < 2:
+        continue
+    na = sum(strength[(tb, a, p)] for p in pers) / len(pers)
+    nb = sum(50 if b in book_codes and a not in book_codes else strength[(tb, b, p)] for p in pers) / len(pers)
+    if nb >= 2 * na:
+        for k, d in out.items():
+            if k[0] == tb and k[1] == a and (k[3] in pers or d["pdfs_agree"] <= 2 and any(k[3][:4] == p[:4] for p in pers)): drop.add(k)
+for k in drop: del out[k]
+stat["under a misread code"] = len(drop)
+single = [k for k, d in out.items() if d["pdfs_agree"] < 2 and k[1] not in book_codes]
+for k in single: del out[k]  # a code no book lists, in one scan only
+stat["code and figure in one scan only"] = len(single)
 
+# ---- a year that does not equal its months in its own issue: the months two scans or fewer support are not certain
+year_read = collections.defaultdict(set)
+for k, by_issue in cells.items():
+    if len(k[3]) == 4:
+        for i, vs in by_issue.items(): year_read[(*k, i)] |= set(vs)
+months = lambda k: [(*k[:3], f"{k[3][:4]}-{m:02d}") for m in range(1, 13)]
+for k in {(*k[:3], k[3][:4]) for k in out if "-" in k[3]}:
+    ms = months(k)
+    if not all(m in out for m in ms): continue
+    ys = set().union(*(year_read.get((*k, out[m]["issue"]), set()) for m in ms)); s_ = sum(out[m]["value"] for m in ms)
+    if ys and all(abs(s_ - y) > 7 for y in ys):
+        for m in ms:
+            if out[m]["pdfs_agree"] <= 2: del out[m]; stat["month doubtful: year differs"] += 1
+        # nothing weak among the months: the year itself was misread
+        if (*k,) in out and all(m in out for m in ms) and out[k]["pdfs_agree"] <= 2 and abs(s_ - out[k]["value"]) > 7 and misread(s_, out[k]["value"]):
+            del out[k]; stat["year misread: differs from its months"] += 1
 
-def child_too_big(k):
-    tb, code, unit, per = k
-    if tb != "value": return False
-    for i in range(len(code) - 1, 1, -1):
-        pk = (tb, code[:i], unit, per)
-        if pk in best:
-            return num(best[k]) > num(best[pk])
-    return False
+# ---- a figure far from all its neighbours that no sum confirms (leading digits lost in two scans)
+series = collections.defaultdict(dict)
+for k, d in out.items():
+    if "-" in k[3]: series[k[:3]][k[3]] = d
+for key, ds in series.items():
+    per = sorted(ds)
+    for i, p in enumerate(per):
+        nb = sorted(ds[q]["value"] for q in per[max(0, i - 3):i] + per[i + 1:i + 4] if ds[q]["value"] > 0)
+        v = ds[p]["value"]
+        if len(nb) >= 4 and nb[len(nb) // 2] > 2000 and (v > 6 * nb[-1] or v < nb[0] / 6) and ds[p]["checks"] != ["sum"] and ds[p]["pdfs_agree"] <= 4:
+            if out.pop((*key, p), None): stat["far from its neighbours"] += 1
 
+for d in annual:
+    k = (d["table"], d["code"], d["unit"], d["period"])
+    old = out.get(k)
+    if old:
+        stat["annual figure of a scan also in the books"] += 1
+        stat["  equal"] += old["value"] == d["value"]
+        if old["value"] != d["value"] and d.get("provisional_value") is None and not misread(d["value"], old["value"]):
+            d["provisional_value"] = old["value"]
+    out[k] = {**d, "issue": "book"}
 
-out, stat = [], collections.Counter()
-for k, v in best.items():
-    n, other, ne = support[k]
-    if k not in label: stat["sub_period_meaning_unproven"] += 1; continue
-    if k in contested: stat["contested"] += 1; continue
-    if not desc[(k[0], k[1], "nl")] and not desc[(k[0], k[1], "fr")]: stat["no_description"] += 1; continue  # not a product row
-    if child_too_big(k): stat["child_larger_than_parent"] += 1; continue
-    m = "checked" if verified[k] else "consensus"
-    if not m: stat["withheld"] += 1; continue
-    stat[m] += 1
-    tb, code, unit, per = k
-    dl = {lang: desc[(tb, code, lang)].most_common(1)[0][0] for lang in ("nl", "fr") if desc[(tb, code, lang)]}
-    out.append({"table": tb, "code": code, "unit": unit, "period": label[k], "value": num(v), "method": m,
-                "checks": sorted(verified[k]), "pdfs_agree": n, "pdfs_disagree": other, "desc": dl,
-                "provisional_value": None if provisional.get(k) is None else num(provisional[k]), "sources": sorted({(p_, g_) for p_, g_, vv_ in src[k] if vv_ == best[k]}, key=lambda t: re.sub(r"[^0-9_]", "", t[0])[-7:], reverse=True)[:4]})
-json.dump(out, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False)
-print(len(best), "cells;", dict(stat))
+# a line "= 11+13 ..." or a tariff number is not a product: every code needs a description; the books' wording is exact
+text = collections.defaultdict(dict)
+for d in annual: text[d["code"]].update(d["desc"])
+rows = []
+for k, d in out.items():
+    names = dict(text.get(k[1], {}))
+    for lang in ("nl", "fr"):
+        if lang not in names and desc[(k[1], lang)]: names[lang] = desc[(k[1], lang)].most_common(1)[0][0]
+    if not names:
+        stat["no description"] += 1; continue
+    rows.append({**d, "desc": names})
+json.dump(rows, open(sys.argv[3], "w", encoding="utf-8"), ensure_ascii=False)
+print(len(cells), "cells ->", len(rows), dict(stat))

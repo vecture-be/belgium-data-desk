@@ -6,7 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-import integrity, from_public, titles, fishing, prodcom  # noqa: E402
+import integrity, from_public, titles, fishing, prodcom_monthly, prodcom_annual  # noqa: E402
 
 ROOT = HERE.parents[2]
 
@@ -123,17 +123,31 @@ def test_known_published_values():
     assert val("condemned", "pigs", "head", "1990", "01000") == 306965
 
 
-def test_prodcom_codes_and_month_headers():
+def test_prodcom_reading():
+    M = prodcom_monthly
     # 1997_06 p138: "parts of machines of GS 8481" is a description, not a product; 1998_01 p78: 151113 misread as 151118
-    assert prodcom.out_of_order(["291313", "8481", "29139000"]) == {1}
-    assert prodcom.out_of_order(["15111200", "151118", "15111330", "15111390"]) == {1}
-    assert prodcom.out_of_order(["1511", "15111", "151111", "15111140", "15112"]) == set()
-    # 1999_12 p140 was read as months "2 2", 2000_03 p193 as "9 6"; "01 03 04" at a double pitch has only lost a label
-    assert not prodcom.month_header_ok([(100, "1999:2"), (200, "1999:2")], False)
-    assert not prodcom.month_header_ok([(100, "1999:9"), (200, "1999:6")], False)
-    assert prodcom.month_header_ok([(100, "1999:1"), (200, "1999:2"), (300, "1999:3")], False)
-    assert prodcom.month_header_ok([(100, "1996:1"), (300, "1996:3"), (400, "1996:4")], True)
-    assert not prodcom.month_header_ok([(100, "1996:1"), (200, "1996:3"), (300, "1996:4")], True)
+    assert M.out_of_order(["291313", "8481", "29139000"]) == {1}
+    assert M.out_of_order(["15111200", "151118", "15111330", "15111390"]) == {1}
+    assert M.out_of_order(["1511", "15111", "151111", "15111140", "15112"]) == set()
+    # a right page is laid over the left one by its lines; evenly spaced lines shifted by one must not pass
+    left = [(y, None) for y in (464, 500, 553, 588, 661, 733, 769, 841)]
+    right = [(y - 8, None) for y, _ in left]
+    assert M.lay_over(left, right, 16) == {i: i for i in range(8)}
+    assert M.lay_over(left, [(300 + 37 * i, None) for i in range(8)], 16) is None
+    # 1999_11 p140: the 1000 of 'x 1000 BEF' is not a figure
+    ws = [("x", 0, 0, 5, 10), ("1000", 10, 0, 40, 10), ("BEF", 45, 0, 70, 10), ("2", 200, 0, 208, 10), ("760", 214, 0, 240, 10), ("489", 246, 0, 272, 10)]
+    assert [n for n, *_ in M.number(M.no_unit_factor(ws), 10)] == ["2760489"]
+
+
+def test_prodcom_labels():
+    import collections
+    C = collections.Counter
+    sh = lambda nl, nr, years, annual=False: {"nl": nl, "nr": nr, "years": C(years), "months": [C() for _ in range(nl + nr)],
+                                              "over": [C() for _ in range(nl + nr)], "annual": annual}
+    assert prodcom_monthly.label(sh(4, 9, {"1996": 60}, True), (1997, 7))[0][-1] == "1996"
+    assert prodcom_monthly.label(sh(4, 3, {"1999": 40}), (1999, 11))[0] == [f"1999-{m:02d}" for m in range(1, 8)]
+    assert prodcom_monthly.label(sh(4, 3, {"1999": 40, "1998": 30}), (1999, 11))[0] is None  # year unclear
+    assert prodcom_monthly.label(sh(4, 9, {"1998": 40}), (1998, 4))[0] is None  # thirteen months of an unfinished year
 
 
 def test_prodcom_subcodes_above_group():
@@ -144,11 +158,23 @@ def test_prodcom_subcodes_above_group():
     assert {k[1] for k in g.withheld} == {"151113", "151118"}, g.withheld
 
 
-def test_known_prodcom_codes():
-    d = json.loads((ROOT / "public/historical-data/industry/prodcom-v1.json").read_text(encoding="utf-8"))
-    codes = {r[1] for r in d["rows"]}
-    assert not codes & {"8481", "4820", "8438", "8461", "151118", "81621157"}, "misread or quoted codes"
-    assert {r[3][:4] for r in d["rows"]} == {"1996", "1997"}
+def test_known_prodcom_values():
+    import csv
+    pub = ROOT / "public/historical-data/industry"
+    val = {}
+    for name in ("prodcom-v1.csv", "prodcom-annual-v1.csv"):
+        for r in csv.DictReader(open(pub / name, encoding="utf-8")):
+            val[(r["table"][9], r["code"], r["unit"], r["period"])] = (int(r["value"]), r["provisional_value"])
+    get = lambda *k: val.get(k, (None, None))[0]
+    # read on the scans: 1997_07 p88-89, 1999_11 p140-141, 2000_09 p111, 2000_12 p111; on the typeset books: 2003-2004 p60
+    assert get("v", "1596", "1000 BEF", "1996-05") == 4328870 and get("v", "17", "1000 BEF", "1996-12") == 13856853
+    assert get("v", "1589", "1000 BEF", "1996-10") == 1279309 and get("v", "16001150", "1000 BEF", "1996-07") == 1446403
+    assert val[("q", "212312", "kg", "1999-05")] == (2460996, "2461725")  # revised in 2000_03
+    assert get("v", "17543", "1000 BEF", "2000-02") == 946625 and get("q", "175310", "kg", "2000-08") == 1322722
+    assert get("v", "20102", "EUR", "2003") == 52570684 and get("q", "201040", "kg", "2002") == 1067099919
+    assert get("v", "total", "EUR", "2004") == 130989517613
+    codes = {k[1] for k in val}
+    assert not codes & {"8481", "4820", "8438", "8461", "151118", "81621157", "15131180", "15113039"}, "misread or quoted codes"
 
 
 def test_fishing_grid():
