@@ -14,6 +14,7 @@ GROUNDS = {"coastal": ("Kustzee", "Mer côtière", "Coastal sea"), "ns_south": (
            "ireland_sw": ("Zuid- en West-Ierland", "Irlande méridionale et ouest", "South and west of Ireland"),
            "scotland_w": ("West-Schotland", "Écosse occidentale", "West of Scotland"), "iceland": ("IJslandzee", "Islande", "Iceland"),
            "irish_sea": ("Ierse Zee", "Mer d'Irlande", "Irish Sea"), "other": ("Andere visgronden", "Autres champs de pêche", "Other grounds"),
+           "barents": ("Barentszee", "Mer de Barents", "Barents Sea"),
            "total": ("Totaal", "Total", "All grounds")}
 MEASURES = {"qty_1000kg": ("Quantity", "1000 kg"), "value_1000bef": ("Value", "1000 BEF"), "value_100eur": ("Value", "100 EUR")}
 ORDER = list(GROUNDS)
@@ -38,7 +39,7 @@ def main():
         v = d["value"]; v = int(v) if v == int(v) else v
         p = d.get("provisional_value"); p = None if p is None else (int(p) if p == int(p) else p)
         data.append([d["ground"], d["measure"], d["period"], v, "a" if d["method"] == "checked" else "c", d["pdfs_agree"], p, sidx[pdf], page])
-    meta = {"version": "2026-12-19.1", "integrity": integrity.summary(gate, K), "grounds": GROUNDS, "measures": MEASURES, "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/"}
+    meta = {"version": "2026-12-19.2", "integrity": integrity.summary(gate, K), "grounds": GROUNDS, "measures": MEASURES, "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/"}
     json.dump({**meta, "sources": sources, "rows": data}, open(out / "fishing-grounds-v1.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     with open(out / "fishing-grounds-v1.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)

@@ -67,6 +67,8 @@ def issue(cell):
 
 
 class Gate:
+    crosswise = False  # set where every cell takes part in two independent sums (fishing: months, and grounds)
+
     def __init__(self, cells, identities, anchors=()):
         """cells: {key: {"value", "provisional_value", "method", "pdfs_agree"}}
         identities: iterable of (name, total_key, [part_keys]) -- identities with an absent key are ignored."""
@@ -101,6 +103,14 @@ class Gate:
         tv, s, need = self._val(t), sum(self._val(p) for p in ps), 4 if n == CHANNEL_SUM else 8
         return abs(s - tv) <= .06 * tv and all((self.cells[k].get("pdfs_agree") or 0) >= need for k in (t,) + ps if self._val(k) >= .001 * tv)
 
+    def _confirmed_crosswise(self, n, t, ps, status, by_cell):
+        """Every figure of the failing sum is confirmed by a sum in the other direction, or read identically in 8 PDFs: the
+        figures are read right, and the bulletin's own year and months disagree (by 6 % at most)."""
+        tv, s = self._val(t), sum(self._val(p) for p in ps)
+        return abs(s - tv) <= .06 * tv and all(
+            (self.cells[k].get("pdfs_agree") or 0) >= 8 or any(status.get(j) == "holds" for j in by_cell[k] if self.ids[j][0] != n)
+            for k in (t,) + ps if self._val(k) >= .001 * tv)
+
     def run(self):
         sound = {k for n, t, ps in self.ids if self._val(t) and sum(1 for p in ps if self._val(p)) >= 2
                  and holds(self._val(t), [self._val(p) for p in ps]) for k in (t,) + ps}
@@ -132,6 +142,13 @@ class Gate:
                                          f"{sum(self._val(p) for p in ps):.10g}; both are read identically in several issues")
                 else:
                     status[i] = "fails"
+        if self.crosswise:
+            for i in [i for i, s in status.items() if s == "fails"]:
+                n, t, ps = self.ids[i]
+                if self._confirmed_crosswise(n, t, ps, status, by_cell):
+                    status[i] = "vintage"
+                    self.notes[t].append(f"{n}: the bulletins print {self._val(t):.10g} as the total and parts adding up to "
+                                         f"{sum(self._val(p) for p in ps):.10g}; every figure is confirmed by another sum or by many scans")
         failing = {i for i, s in status.items() if s == "fails"}
         f = collections.Counter(); p = collections.Counter()
         for i in live:
@@ -214,6 +231,8 @@ def write_manifest(path, gate, row_of):
                 hdr = list(row) + ["status", "reason"]; w.writerow(hdr)
             w.writerow(list(row.values()) + ["published_source_contradiction" if any("the bulletins print" in x for x in notes)
                                              else "published_revision", "; ".join(sorted(set(notes)))])
+        if hdr is None:
+            w.writerow(["status", "reason"])  # nothing withheld, nothing noted
 
 
 # ---------------------------------------------------------------- family rules
@@ -411,6 +430,10 @@ def fish_price_bounds(period):
     return (0.03, 15.0) if int(period[:4]) < 1980 else (0.3, 40.0)
 
 
+FISHING_GROUNDS = ("coastal", "ns_south", "ns_midwest", "ns_mideast", "ns_north", "moray", "fladen", "channel", "bristol",
+                   "ireland_sw", "scotland_w", "iceland", "irish_sea", "other")
+
+
 def fishing(build):
     rows = [d for d in build if d["table"] == "landed_belgium"]
     K = lambda d: (d["ground"], d["measure"], d["period"])
@@ -420,7 +443,20 @@ def fishing(build):
     for (gr, me, pe) in cells:
         if len(pe) == 4:
             ids.append(("year = sum of months", (gr, me, pe), [(gr, me, f"{pe}-{m:02d}") for m in range(1, 13)]))
+        if gr == "total":
+            # grounds that are not published (mostly dashes OCR did not read) can only add to the sum: with any of them
+            # missing, the sum contradicts the total only when it exceeds it
+            parts = [(x, me, pe) for x in FISHING_GROUNDS if (x, me, pe) in cells]
+            tv, sv = cells[(gr, me, pe)]["value"], sum(cells[k]["value"] for k in parts)
+            if len(parts) >= 3 and (len(parts) == len(FISHING_GROUNDS) or sv > tv or holds(tv, [cells[k]["value"] for k in parts])):
+                ids.append(("total = sum of grounds", (gr, me, pe), parts))
     g = Gate(cells, ids)
+    g.crosswise = True
+    for (gr, me, pe), d in cells.items():  # a figure of another column (a value under "quantity") exceeds the total
+        t = cells.get(("total", me, pe))
+        if gr != "total" and t and d["value"] > t["value"] + 2:
+            wrong = ("total", me, pe) if (d.get("pdfs_agree") or 0) > 2 * (t.get("pdfs_agree") or 0) else (gr, me, pe)
+            g.withhold(wrong, f"implausible: {gr} {d['value']:.10g} is more than all grounds together ({t['value']:.10g})")
     for (gr, me, pe), d in cells.items():
         if me == "qty_1000kg" or not d["value"]:
             continue
@@ -489,4 +525,18 @@ def prodcom(build):
             else:
                 g.withhold(pk, f"implausible: below its sub-code {k[1]} ({pv} < {cells[k]['value']}); cannot tell which is misread")
                 g.withhold(k, f"implausible: above its parent code {pk[1]} ({cells[k]['value']} > {pv}); cannot tell which is misread")
+    # nor can its direct sub-codes together exceed it: one of them is printed under a misread code or misread itself
+    kids = collections.defaultdict(list)
+    for (tb, code, unit, pe) in cells:
+        n = {3: 2, 4: 3, 5: 4, 6: 5, 8: 6}.get(len(code))
+        pk = (tb, code[:n], unit, pe) if n else None
+        if tb == "value" and pk in cells and (tb, code, unit, pe) not in g.withheld and pk not in g.withheld:
+            kids[pk].append((tb, code, unit, pe))
+    for pk, ks in kids.items():
+        s, v = sum(cells[k]["value"] for k in ks), cells[pk]["value"]
+        if s > v + tolerance(v, ks):
+            twins = [k for k in ks if sum(cells[x]["value"] == cells[k]["value"] for x in ks) > 1]
+            for k in twins or [pk] + ks:
+                g.withhold(k, f"implausible: the sub-codes of {pk[1]} add up to {s:.10g}, more than its {v:.10g}"
+                              + (" (the same figure stands under two codes)" if twins else ""))
     return g.run(), K

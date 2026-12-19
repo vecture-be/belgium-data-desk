@@ -91,6 +91,7 @@ for k, v in best.items():
     n, other, ne = support[k]
     if k not in label: stat["sub_period_meaning_unproven"] += 1; continue
     if k in contested: stat["contested"] += 1; continue
+    if not desc[(k[0], k[1], "nl")] and not desc[(k[0], k[1], "fr")]: stat["no_description"] += 1; continue  # not a product row
     if child_too_big(k): stat["child_larger_than_parent"] += 1; continue
     m = "checked" if verified[k] else "consensus"
     if not m: stat["withheld"] += 1; continue
