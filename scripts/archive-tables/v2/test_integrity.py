@@ -177,6 +177,24 @@ def test_known_prodcom_values():
     assert not codes & {"8481", "4820", "8438", "8461", "151118", "81621157", "15131180", "15113039"}, "misread or quoted codes"
 
 
+def test_industry_activity():
+    import collections, csv
+    rows = list(csv.DictReader(open(ROOT / "public/historical-data/industry-activity/industry-activity-v1.csv", encoding="utf-8")))
+    val = {(r["survey"], r["nace_code"], r["measure"], r["unit"], r["year"]): int(r["value"]) for r in rows if r["value"]}
+    assert len({(r["survey"], r["nace_code"], r["measure"], r["unit"], r["year"]) for r in rows}) == len(rows)
+    assert all((r["status"] == "confidential") == (r["value"] == "") for r in rows) and not any(r["earlier_value"] for r in rows if not r["value"])
+    # read on the pages: 2003-2004 p17 and p10, 2000 p24 and p8
+    assert val[("prodcom", "15.9", "wages", "1000 EUR", "2004")] == 310623 and val[("prodcom", "17", "hours", "hours", "2001")] == 4387446
+    assert val[("prodcom", "1C", "production_value", "1000 EUR", "2004")] == 19352039
+    assert val[("prodcom", "18", "orders_abroad", "million BEF", "1999")] == 9648 and val[("prodcom", "14.2", "production_value", "million BEF", "1997")] == 13842
+    # the table's total is not added to its last industry
+    assert val[("prodcom", "36.A", "production_value", "million BEF", "1997")] == 4836 and val[("prodcom", "total", "production_value", "million BEF", "1997")] == 4205125
+    sums = collections.Counter()
+    for (s, c, m, u, y), v in val.items():
+        if s == "prodcom" and len(c) == 2 and m in ("persons", "wages") and y == "2004": sums[(m, u, y)] += v
+    for (m, u, y), v in sums.items(): assert abs(v - val[("prodcom", "total", m, u, y)]) <= 25, (m, v)
+
+
 def test_fishing_grid():
     # 1980_5-6 p27 and 2008_1 p96: the second table fills only three of its four grounds; Moray-Firth is all dashes
     nums = [407] * 15 + [561] * 15 + [1028, 1182] * 2 + [1338, 1494] * 24
