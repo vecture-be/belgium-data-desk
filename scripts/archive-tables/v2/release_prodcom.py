@@ -22,6 +22,7 @@ def clean_desc(t):
 
 def main():
     build = json.load(io.open(sys.argv[1], encoding="utf-8")); out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
+    integrity.clean_provisional(build)
     gate, K = integrity.prodcom(build)
     cell = {K(d): d for d in build}
     integrity.write_manifest(out / "prodcom-integrity-v1.csv", gate, lambda k: {
@@ -37,7 +38,7 @@ def main():
         p = d.get("provisional_value"); p = None if p is None else (int(p) if p == int(p) else p)
         desc.setdefault(d["code"], {k: clean_desc(v) for k, v in (d.get("desc") or {}).items() if clean_desc(v)})
         data.append([d["table"], d["code"], d["unit"], d["period"], v, d["pdfs_agree"], p, sidx[pdf], page])
-    meta = {"version": "2026-12-18.1", "integrity": integrity.summary(gate, K), "units": UNITS, "source_base": "https://doc.statbel.fgov.be/publications/S600.A2/"}
+    meta = {"version": "2026-12-19.1", "integrity": integrity.summary(gate, K), "units": UNITS, "source_base": "https://doc.statbel.fgov.be/publications/S600.A2/"}
     json.dump({**meta, "sources": sources, "descriptions": desc, "rows": data}, open(out / "prodcom-v1.json", "w", encoding="utf-8"),
               ensure_ascii=False, separators=(",", ":"))
     with open(out / "prodcom-v1.csv", "w", newline="", encoding="utf-8") as f:

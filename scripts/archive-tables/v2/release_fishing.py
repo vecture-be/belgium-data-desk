@@ -22,6 +22,7 @@ ORDER = list(GROUNDS)
 def main():
     build, out = json.load(open(sys.argv[1], encoding="utf-8")), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
+    integrity.clean_provisional(build)
     gate, K = integrity.fishing(build)
     cell = {K(d): d for d in build if d["table"] == "landed_belgium"}
     integrity.write_manifest(out / "fishing-grounds-integrity-v1.csv", gate, lambda k: {
@@ -37,7 +38,7 @@ def main():
         v = d["value"]; v = int(v) if v == int(v) else v
         p = d.get("provisional_value"); p = None if p is None else (int(p) if p == int(p) else p)
         data.append([d["ground"], d["measure"], d["period"], v, "a" if d["method"] == "checked" else "c", d["pdfs_agree"], p, sidx[pdf], page])
-    meta = {"version": "2026-12-18.1", "integrity": integrity.summary(gate, K), "grounds": GROUNDS, "measures": MEASURES, "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/"}
+    meta = {"version": "2026-12-19.1", "integrity": integrity.summary(gate, K), "grounds": GROUNDS, "measures": MEASURES, "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/"}
     json.dump({**meta, "sources": sources, "rows": data}, open(out / "fishing-grounds-v1.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     with open(out / "fishing-grounds-v1.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)

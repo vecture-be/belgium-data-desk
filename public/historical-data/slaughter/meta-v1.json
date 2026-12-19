@@ -1,19 +1,22 @@
 {
- "version": "2026-12-18.1",
+ "version": "2026-12-19.1",
  "integrity": {
-  "withheld": 329,
+  "withheld": 351,
   "by_reason": {
-   "duplicate": 180,
-   "identity year = sum of quarters": 48,
-   "identity Belgium = sum of provinces": 35,
-   "identity Belgium = sum of regions": 25,
-   "implausible": 14,
-   "identity adult cattle = steers + bulls + cows + heifers": 13,
-   "identity Wallonia = sum of provinces": 10,
-   "identity Flanders = sum of provinces": 3,
+   "duplicate": 95,
+   "identity Belgium = sum of provinces": 54,
+   "implausible": 43,
+   "identity all slaughterings = sum of channels": 35,
+   "identity year = sum of quarters": 34,
+   "identity cattle = steers + bulls + cows + heifers + calves": 25,
+   "identity Belgium = sum of regions": 22,
+   "identity adult cattle = steers + bulls + cows + heifers": 18,
+   "identity Wallonia = sum of provinces": 9,
+   "identity Flanders = sum of provinces": 8,
+   "identity all animals = sum of animals": 7,
    "identity cattle = adult cattle + calves": 1
   },
-  "vintage_notes": 228
+  "vintage_notes": 398
  },
  "tables": {
   "total": [
@@ -152,12 +155,12 @@
   "90000": "Namur"
  },
  "counts": {
-  "total": 39357,
-  "public_abattoirs": 34006,
-  "private_abattoirs": 27582,
-  "private_shops": 22584,
-  "emergency": 19711,
-  "condemned": 27538
+  "total": 44673,
+  "public_abattoirs": 39524,
+  "private_abattoirs": 33426,
+  "private_shops": 29126,
+  "emergency": 29513,
+  "condemned": 29638
  },
  "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/",
  "periods": [

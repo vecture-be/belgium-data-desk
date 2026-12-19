@@ -207,7 +207,7 @@ coastal,Kustzee,Mer côtière,quantity,1000 kg,1982-09,month,510,checked,14,,S51
 coastal,Kustzee,Mer côtière,quantity,1000 kg,1982-10,month,2103,checked,12,,S510.A1N_Landbouwstat_1984_11-12.pdf,33
 coastal,Kustzee,Mer côtière,quantity,1000 kg,1982-11,month,1781,checked,12,,S510.A1F_Stat_agri_1984_9-10.pdf,32
 coastal,Kustzee,Mer côtière,quantity,1000 kg,1982-12,month,1773,checked,8,,S510.A1F_Stat_agri_1984_9-10.pdf,32
-coastal,Kustzee,Mer côtière,quantity,1000 kg,1983,year,9837,checked,13,9837,S510.A1N_Landbouwstat_1991_7-12.pdf,32
+coastal,Kustzee,Mer côtière,quantity,1000 kg,1983,year,9837,checked,13,,S510.A1N_Landbouwstat_1991_7-12.pdf,32
 coastal,Kustzee,Mer côtière,quantity,1000 kg,1983-01,month,1458,checked,9,,S510.A1F_Stat_agri_1984_9-10.pdf,32
 coastal,Kustzee,Mer côtière,quantity,1000 kg,1983-02,month,354,checked,3,,S510.A1N_Landbouwstat_1985_10-12.pdf,33
 coastal,Kustzee,Mer côtière,quantity,1000 kg,1983-03,month,535,checked,10,,S510.A1F_Stat_agri_1984_9-10.pdf,32
@@ -729,7 +729,7 @@ coastal,Kustzee,Mer côtière,value,1000 BEF,1983-08,month,15904,checked,5,,S510
 coastal,Kustzee,Mer côtière,value,1000 BEF,1983-09,month,16447,checked,5,,S510.A1F_Stat_agri_1984_9-10.pdf,32
 coastal,Kustzee,Mer côtière,value,1000 BEF,1983-10,month,47499,checked,5,,S510.A1F_Stat_agri_1984_9-10.pdf,32
 coastal,Kustzee,Mer côtière,value,1000 BEF,1983-11,month,59664,checked,4,,S510.A1F_Stat_agri_1984_9-10.pdf,32
-coastal,Kustzee,Mer côtière,value,1000 BEF,1983-12,month,44506,checked,2,506,S510.A1F_Stat_agri_1985_10-12.pdf,33
+coastal,Kustzee,Mer côtière,value,1000 BEF,1983-12,month,44506,checked,2,,S510.A1F_Stat_agri_1985_10-12.pdf,33
 coastal,Kustzee,Mer côtière,value,1000 BEF,1984,year,481042,checked,14,,S510.A1N_Landbouwstat_1991_7-12.pdf,32
 coastal,Kustzee,Mer côtière,value,1000 BEF,1984-01,month,44687,checked,6,,S510.A1F_Stat_agri_1985_10-12.pdf,33
 coastal,Kustzee,Mer côtière,value,1000 BEF,1984-02,month,37001,checked,3,,S510.A1N_Landbouwstat_1985_10-12.pdf,33
@@ -2200,7 +2200,7 @@ ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,quantity,1000 kg,1977
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,quantity,1000 kg,1977-05,month,88,checked,11,,S510.A1F_Stat_agri_1977_9-10.pdf,35
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,quantity,1000 kg,1977-06,month,243,checked,13,,S510.A1F_Stat_agri_1977_9-10.pdf,35
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,quantity,1000 kg,1977-07,month,262,checked,11,,S510.A1F_Stat_agri_1977_9-10.pdf,35
-ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,quantity,1000 kg,1977-08,month,417,checked,6,17,S510.A1F_Stat_agri_1978_10-11.pdf,31
+ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,quantity,1000 kg,1977-08,month,417,checked,6,,S510.A1F_Stat_agri_1978_10-11.pdf,31
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,quantity,1000 kg,1977-09,month,312,checked,10,,S510.A1F_Stat_agri_1978_10-11.pdf,31
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,quantity,1000 kg,1977-10,month,432,checked,7,,S510.A1F_Stat_agri_1978_10-11.pdf,31
 ns_midwest,Noordzee Midden-West,Mer du Nord centrale-ouest,quantity,1000 kg,1977-11,month,363,checked,9,,S510.A1F_Stat_agri_1978_10-11.pdf,31
@@ -3615,7 +3615,7 @@ ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,1973-03,
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,1973-04,month,2452,checked,6,,S510.A1F_Stat_agri_1974_9-10.pdf,26
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,1973-05,month,1227,checked,6,,S510.A1F_Stat_agri_1974_9-10.pdf,26
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,1973-06,month,4779,checked,4,,S510.A1F_Stat_agri_1974_9-10.pdf,26
-ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,1973-07,month,4529,checked,3,529,S510.A1F_Stat_agri_1974_9-10.pdf,26
+ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,1973-07,month,4529,checked,3,,S510.A1F_Stat_agri_1974_9-10.pdf,26
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,1973-08,month,5289,checked,5,,S510.A1F_Stat_agri_1974_9-10.pdf,26
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,1973-09,month,4739,checked,3,,S510.A1F_Stat_agri_1974_9-10.pdf,26
 ns_mideast,Noordzee Midden-Oost,Mer du Nord centrale-est,value,1000 BEF,1973-10,month,5858,checked,3,,S510.A1F_Stat_agri_1974_9-10.pdf,26
@@ -4152,7 +4152,7 @@ fladen,Fladen,Fladen,value,1000 BEF,1969,year,54,consensus,9,,S510.A1N_Landbouws
 fladen,Fladen,Fladen,value,1000 BEF,1971,year,776,consensus,11,,S510.A1N_Landbouwstat_1975_9-10.pdf,30
 fladen,Fladen,Fladen,value,1000 BEF,1975,year,1353,consensus,24,,S510.A1F_Stat_agri_1981_9-10.pdf,28
 fladen,Fladen,Fladen,value,1000 BEF,1975-01,month,643,consensus,4,,S510.A1N_Landbouwstat_1975_9-10.pdf,30
-fladen,Fladen,Fladen,value,1000 BEF,1976,year,837,consensus,5,88838,S510.A1F_Stat_agri_1981_9-10.pdf,28
+fladen,Fladen,Fladen,value,1000 BEF,1976,year,837,consensus,5,,S510.A1F_Stat_agri_1981_9-10.pdf,28
 fladen,Fladen,Fladen,value,1000 BEF,1976-10,month,838,consensus,6,,S510.A1F_Stat_agri_1977_9-10.pdf,35
 fladen,Fladen,Fladen,value,1000 BEF,1977,year,270,consensus,24,,S510.A1F_Stat_agri_1981_5.pdf,26
 fladen,Fladen,Fladen,value,1000 BEF,1977-02,month,270,consensus,5,,S510.A1N_Landbouwstat_1977_9-10.pdf,35
@@ -5264,7 +5264,7 @@ ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,quantity,1000 kg,
 ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,quantity,1000 kg,2005-10,month,308,checked,1,,S510.A1N_Landbouwstat_2006_1.pdf,95
 ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,quantity,1000 kg,2005-11,month,182,checked,1,,S510.A1N_Landbouwstat_2006_1.pdf,95
 ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,quantity,1000 kg,2005-12,month,247,checked,1,,S510.A1N_Landbouwstat_2006_1.pdf,95
-ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,value,1000 BEF,1966,year,29436,consensus,7,804,S510.A1F_Stat_agri_1973_10-11.pdf,33
+ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,value,1000 BEF,1966,year,29436,consensus,7,,S510.A1F_Stat_agri_1973_10-11.pdf,33
 ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,value,1000 BEF,1967,year,18506,consensus,11,,S510.A1F_Stat_agri_1974_11-12.pdf,30
 ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,value,1000 BEF,1968,year,18558,consensus,15,,S510.A1N_Landbouwstat_1975_9-10.pdf,31
 ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,value,1000 BEF,1969,year,25699,consensus,23,,S510.A1F_Stat_agri_1976_9-10.pdf,32
@@ -5566,7 +5566,7 @@ ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,value,100 EUR,200
 ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,value,100 EUR,2005-10,month,13876,checked,1,,S510.A1N_Landbouwstat_2006_1.pdf,95
 ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,value,100 EUR,2005-11,month,9652,checked,1,,S510.A1N_Landbouwstat_2006_1.pdf,95
 ireland_sw,Zuid- en West-Ierland,Irlande méridionale et ouest,value,100 EUR,2005-12,month,12068,checked,1,,S510.A1N_Landbouwstat_2006_1.pdf,95
-scotland_w,West-Schotland,Écosse occidentale,quantity,1000 kg,1966,year,804,consensus,6,12973,S510.A1F_Stat_agri_1973_10-11.pdf,33
+scotland_w,West-Schotland,Écosse occidentale,quantity,1000 kg,1966,year,804,consensus,6,,S510.A1F_Stat_agri_1973_10-11.pdf,33
 scotland_w,West-Schotland,Écosse occidentale,quantity,1000 kg,1968,year,437,consensus,13,,S510.A1F_Stat_agri_1974_11-12.pdf,30
 scotland_w,West-Schotland,Écosse occidentale,quantity,1000 kg,1969,year,227,consensus,21,,S510.A1N_Landbouwstat_1976_9-10.pdf,32
 scotland_w,West-Schotland,Écosse occidentale,quantity,1000 kg,1970,year,162,consensus,28,,S510.A1N_Landbouwstat_1977_9-10.pdf,36
@@ -5641,7 +5641,7 @@ scotland_w,West-Schotland,Écosse occidentale,quantity,1000 kg,1997,year,42,cons
 scotland_w,West-Schotland,Écosse occidentale,quantity,1000 kg,1998,year,43,consensus,5,,S510.A1F_Stat_agri_2005_1.pdf,93
 scotland_w,West-Schotland,Écosse occidentale,quantity,1000 kg,1999,year,28,consensus,5,,S510.A1N_Landbouwstat_2006_1.pdf,95
 scotland_w,West-Schotland,Écosse occidentale,quantity,1000 kg,2000,year,32,consensus,4,,S510.A1N_Landbouwstat_2006_1.pdf,95
-scotland_w,West-Schotland,Écosse occidentale,value,1000 BEF,1966,year,7206,consensus,6,139029,S510.A1F_Stat_agri_1973_10-11.pdf,33
+scotland_w,West-Schotland,Écosse occidentale,value,1000 BEF,1966,year,7206,consensus,6,,S510.A1F_Stat_agri_1973_10-11.pdf,33
 scotland_w,West-Schotland,Écosse occidentale,value,1000 BEF,1967,year,3624,consensus,10,,S510.A1F_Stat_agri_1974_11-12.pdf,30
 scotland_w,West-Schotland,Écosse occidentale,value,1000 BEF,1968,year,4143,consensus,13,,S510.A1N_Landbouwstat_1975_9-10.pdf,31
 scotland_w,West-Schotland,Écosse occidentale,value,1000 BEF,1969,year,2313,consensus,22,,S510.A1F_Stat_agri_1976_9-10.pdf,32
