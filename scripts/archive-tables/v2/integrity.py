@@ -33,6 +33,22 @@ def one_digit_apart(a, b):
     return len(sa) == len(sb) and len(sa) >= 3 and sum(x != y for x, y in zip(sa, sb)) == 1
 
 
+def clean_provisional(build):
+    """The earlier-printing column must hold earlier figures, not misreadings of the published one: an earlier reading equal to
+    it, one digit away but more than 2 % different, its tail (lost or added leading digits, two numbers read as one) or more than twice as large or
+    small is dropped. Returns how many were dropped."""
+    n = 0
+    for d in build:
+        v, p = d["value"], d.get("provisional_value")
+        if p is None:
+            continue
+        a, b = f"{v:.10g}" if v < 1e9 else str(int(v)), f"{p:.10g}" if p < 1e9 else str(int(p))
+        tail = min(len(a), len(b)) >= 3 and (a.endswith(b) or b.endswith(a))
+        if a == b or tail or (one_digit_apart(v, p) and abs(v - p) > .02 * v) or (v and p and max(v / p, p / v) > 2):
+            d["provisional_value"] = None; n += 1
+    return n
+
+
 def holds(total, parts):
     return abs(sum(parts) - total) <= tolerance(total, parts)
 

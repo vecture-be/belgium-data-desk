@@ -260,7 +260,7 @@ total,steers,Ossen,Boeufs,carcass_weight_kg,kg,1983Q1,quarter,01000,Belgium,4293
 total,steers,Ossen,Boeufs,head,animals,1983Q2,quarter,01000,Belgium,9992,checked,6,,S510.A1N_Landbouwstat_1984_11-12.pdf,42
 total,steers,Ossen,Boeufs,live_weight_kg,kg,1983Q2,quarter,01000,Belgium,6692676,checked,7,,S510.A1F_Stat_agri_1984_11-12.pdf,42
 total,steers,Ossen,Boeufs,carcass_weight_kg,kg,1983Q2,quarter,01000,Belgium,3747901,checked,5,,S510.A1F_Stat_agri_1984_11-12.pdf,42
-total,steers,Ossen,Boeufs,head,animals,1983Q3,quarter,01000,Belgium,11044,checked,3,4,S510.A1N_Landbouwstat_1985_7-9.pdf,71
+total,steers,Ossen,Boeufs,head,animals,1983Q3,quarter,01000,Belgium,11044,checked,3,,S510.A1N_Landbouwstat_1985_7-9.pdf,71
 total,steers,Ossen,Boeufs,live_weight_kg,kg,1983Q3,quarter,01000,Belgium,7213852,checked,6,,S510.A1N_Landbouwstat_1984_11-12.pdf,42
 total,steers,Ossen,Boeufs,carcass_weight_kg,kg,1983Q3,quarter,01000,Belgium,4039747,checked,7,,S510.A1F_Stat_agri_1984_11-12.pdf,42
 total,steers,Ossen,Boeufs,head,animals,1983Q4,quarter,01000,Belgium,12652,checked,3,,S510.A1F_Stat_agri_1984_11-12.pdf,42
@@ -4238,13 +4238,13 @@ total,bulls,Stieren,Taureaux,live_weight_kg,kg,1973Q1,quarter,01000,Belgium,2888
 total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1973Q1,quarter,01000,Belgium,16462294,checked,3,,S510.A1F_Stat_agri_1974_9-10.pdf,40
 total,bulls,Stieren,Taureaux,head,animals,1973Q2,quarter,01000,Belgium,58540,checked,8,,S510.A1F_Stat_agri_1974_9-10.pdf,40
 total,bulls,Stieren,Taureaux,live_weight_kg,kg,1973Q2,quarter,01000,Belgium,33990436,checked,8,,S510.A1F_Stat_agri_1974_9-10.pdf,40
-total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1973Q2,quarter,01000,Belgium,19374563,checked,5,18374563,S510.A1F_Stat_agri_1974_9-10.pdf,40
+total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1973Q2,quarter,01000,Belgium,19374563,checked,5,,S510.A1F_Stat_agri_1974_9-10.pdf,40
 total,bulls,Stieren,Taureaux,head,animals,1973Q3,quarter,01000,Belgium,58292,checked,7,,S510.A1F_Stat_agri_1974_9-10.pdf,40
 total,bulls,Stieren,Taureaux,live_weight_kg,kg,1973Q3,quarter,01000,Belgium,32975723,checked,7,,S510.A1F_Stat_agri_1974_9-10.pdf,40
 total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1973Q3,quarter,01000,Belgium,18796174,checked,7,,S510.A1F_Stat_agri_1974_9-10.pdf,40
 total,bulls,Stieren,Taureaux,head,animals,1973Q4,quarter,01000,Belgium,54310,checked,6,,S510.A1F_Stat_agri_1974_9-10.pdf,40
 total,bulls,Stieren,Taureaux,live_weight_kg,kg,1973Q4,quarter,01000,Belgium,32182693,checked,5,,S510.A1F_Stat_agri_1974_9-10.pdf,40
-total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1973Q4,quarter,01000,Belgium,18344156,checked,5,18344156,S510.A1F_Stat_agri_1974_9-10.pdf,40
+total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1973Q4,quarter,01000,Belgium,18344156,checked,5,,S510.A1F_Stat_agri_1974_9-10.pdf,40
 total,bulls,Stieren,Taureaux,head,animals,1974,year,01000,Belgium,292643,checked,30,,S510.A1F_Stat_agri_1979_9-10.pdf,43
 total,bulls,Stieren,Taureaux,live_weight_kg,kg,1974,year,01000,Belgium,179376736,checked,29,,S510.A1F_Stat_agri_1979_9-10.pdf,43
 total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1974,year,01000,Belgium,102244771,checked,27,,S510.A1F_Stat_agri_1979_9-10.pdf,43
@@ -4391,7 +4391,7 @@ total,bulls,Stieren,Taureaux,head,animals,1983Q3,quarter,01000,Belgium,58754,che
 total,bulls,Stieren,Taureaux,live_weight_kg,kg,1983Q3,quarter,01000,Belgium,39254120,checked,7,,S510.A1N_Landbouwstat_1984_11-12.pdf,42
 total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1983Q3,quarter,01000,Belgium,22374867,checked,8,,S510.A1F_Stat_agri_1984_11-12.pdf,42
 total,bulls,Stieren,Taureaux,head,animals,1983Q4,quarter,01000,Belgium,61339,checked,3,,S510.A1F_Stat_agri_1984_11-12.pdf,42
-total,bulls,Stieren,Taureaux,live_weight_kg,kg,1983Q4,quarter,01000,Belgium,40625431,checked,1,625431,S510.A1N_Landbouwstat_1985_7-9.pdf,89
+total,bulls,Stieren,Taureaux,live_weight_kg,kg,1983Q4,quarter,01000,Belgium,40625431,checked,1,,S510.A1N_Landbouwstat_1985_7-9.pdf,89
 total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1983Q4,quarter,01000,Belgium,23156473,checked,3,,S510.A1F_Stat_agri_1984_11-12.pdf,42
 total,bulls,Stieren,Taureaux,head,animals,1984,year,01000,Belgium,237352,checked,14,,S510.A1N_Landbouwstat_1986_10-12.pdf,24
 total,bulls,Stieren,Taureaux,live_weight_kg,kg,1984,year,01000,Belgium,160479467,checked,13,,S510.A1F_Stat_agri_1986_10-12.pdf,24
@@ -4473,9 +4473,9 @@ total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1992Q3,quarter,01000,Belgium,2
 total,bulls,Stieren,Taureaux,head,animals,1992Q4,quarter,01000,Belgium,77473,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,39
 total,bulls,Stieren,Taureaux,live_weight_kg,kg,1992Q4,quarter,01000,Belgium,59347262,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,39
 total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1992Q4,quarter,01000,Belgium,33827943,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,39
-total,bulls,Stieren,Taureaux,head,animals,1993,year,01000,Belgium,283689,checked,9,1283689,S510.A1F_Stat_agri_1997_1.pdf,21
+total,bulls,Stieren,Taureaux,head,animals,1993,year,01000,Belgium,283689,checked,9,,S510.A1F_Stat_agri_1997_1.pdf,21
 total,bulls,Stieren,Taureaux,live_weight_kg,kg,1993,year,01000,Belgium,211300317,checked,4,,S510.A1F_Stat_agri_1997_1.pdf,21
-total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1993,year,01000,Belgium,124661288,checked,6,1124661288,S510.A1F_Stat_agri_1997_1.pdf,21
+total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1993,year,01000,Belgium,124661288,checked,6,,S510.A1F_Stat_agri_1997_1.pdf,21
 total,bulls,Stieren,Taureaux,head,animals,1993Q1,quarter,01000,Belgium,67551,checked,7,,S510.A1N_Landbouwstat_1994_2.pdf,39
 total,bulls,Stieren,Taureaux,live_weight_kg,kg,1993Q1,quarter,01000,Belgium,50580710,checked,2,52359397,S510.A1N_Landbouwstat_1994_2.pdf,39
 total,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1993Q1,quarter,01000,Belgium,29841161,checked,2,29844850,S510.A1N_Landbouwstat_1994_2.pdf,39
@@ -8878,7 +8878,7 @@ total,cows,Koeien,Vaches,live_weight_kg,kg,1983Q2,quarter,01000,Belgium,42265390
 total,cows,Koeien,Vaches,carcass_weight_kg,kg,1983Q2,quarter,01000,Belgium,21977985,checked,11,,S510.A1F_Stat_agri_1984_9-10.pdf,56
 total,cows,Koeien,Vaches,head,animals,1983Q3,quarter,01000,Belgium,57150,checked,9,,S510.A1F_Stat_agri_1984_9-10.pdf,56
 total,cows,Koeien,Vaches,live_weight_kg,kg,1983Q3,quarter,01000,Belgium,38274684,checked,9,,S510.A1F_Stat_agri_1984_9-10.pdf,56
-total,cows,Koeien,Vaches,carcass_weight_kg,kg,1983Q3,quarter,01000,Belgium,19902858,checked,6,858,S510.A1F_Stat_agri_1984_9-10.pdf,56
+total,cows,Koeien,Vaches,carcass_weight_kg,kg,1983Q3,quarter,01000,Belgium,19902858,checked,6,,S510.A1F_Stat_agri_1984_9-10.pdf,56
 total,cows,Koeien,Vaches,head,animals,1983Q4,quarter,01000,Belgium,63523,checked,6,,S510.A1F_Stat_agri_1984_9-10.pdf,56
 total,cows,Koeien,Vaches,live_weight_kg,kg,1983Q4,quarter,01000,Belgium,43016385,checked,5,,S510.A1F_Stat_agri_1984_9-10.pdf,56
 total,cows,Koeien,Vaches,carcass_weight_kg,kg,1983Q4,quarter,01000,Belgium,22368510,checked,6,,S510.A1F_Stat_agri_1984_9-10.pdf,56
@@ -8952,8 +8952,8 @@ total,cows,Koeien,Vaches,head,animals,1992Q4,quarter,01000,Belgium,80492,checked
 total,cows,Koeien,Vaches,live_weight_kg,kg,1992Q4,quarter,01000,Belgium,64123171,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,40
 total,cows,Koeien,Vaches,carcass_weight_kg,kg,1992Q4,quarter,01000,Belgium,33344055,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,40
 total,cows,Koeien,Vaches,head,animals,1993,year,01000,Belgium,307911,checked,12,,S510.A1F_Stat_agri_1997_1.pdf,22
-total,cows,Koeien,Vaches,live_weight_kg,kg,1993,year,01000,Belgium,232616267,checked,7,616267,S510.A1F_Stat_agri_1997_1.pdf,22
-total,cows,Koeien,Vaches,carcass_weight_kg,kg,1993,year,01000,Belgium,127927087,checked,5,927087,S510.A1F_Stat_agri_1997_1.pdf,22
+total,cows,Koeien,Vaches,live_weight_kg,kg,1993,year,01000,Belgium,232616267,checked,7,,S510.A1F_Stat_agri_1997_1.pdf,22
+total,cows,Koeien,Vaches,carcass_weight_kg,kg,1993,year,01000,Belgium,127927087,checked,5,,S510.A1F_Stat_agri_1997_1.pdf,22
 total,cows,Koeien,Vaches,head,animals,1993Q1,quarter,01000,Belgium,77793,checked,8,,S510.A1F_Stat_agri_1994_2.pdf,40
 total,cows,Koeien,Vaches,live_weight_kg,kg,1993Q1,quarter,01000,Belgium,58633558,checked,2,61982759,S510.A1N_Landbouwstat_1994_2.pdf,40
 total,cows,Koeien,Vaches,carcass_weight_kg,kg,1993Q1,quarter,01000,Belgium,32245486,checked,2,32231037,S510.A1N_Landbouwstat_1994_2.pdf,40
@@ -10278,7 +10278,7 @@ total,cows,Koeien,Vaches,live_weight_kg,kg,2002,year,20001,Vlaams-Brabant,54574,
 total,cows,Koeien,Vaches,carcass_weight_kg,kg,2002,year,20001,Vlaams-Brabant,33292,checked,1,,S510.A1N_Landbouwstat_2003_1.pdf,64
 total,cows,Koeien,Vaches,head,animals,2002Q1,quarter,20001,Vlaams-Brabant,34,checked,6,,S510.A1N_Landbouwstat_2003_1.pdf,64
 total,cows,Koeien,Vaches,live_weight_kg,kg,2002Q1,quarter,20001,Vlaams-Brabant,21340,checked,6,,S510.A1N_Landbouwstat_2003_1.pdf,64
-total,cows,Koeien,Vaches,carcass_weight_kg,kg,2002Q1,quarter,20001,Vlaams-Brabant,13017,checked,3,18017,S510.A1N_Landbouwstat_2003_1.pdf,64
+total,cows,Koeien,Vaches,carcass_weight_kg,kg,2002Q1,quarter,20001,Vlaams-Brabant,13017,checked,3,,S510.A1N_Landbouwstat_2003_1.pdf,64
 total,cows,Koeien,Vaches,head,animals,2002Q2,quarter,20001,Vlaams-Brabant,18,checked,5,,S510.A1F_Stat_agri_2003_1.pdf,64
 total,cows,Koeien,Vaches,live_weight_kg,kg,2002Q2,quarter,20001,Vlaams-Brabant,11586,checked,5,,S510.A1F_Stat_agri_2003_1.pdf,64
 total,cows,Koeien,Vaches,carcass_weight_kg,kg,2002Q2,quarter,20001,Vlaams-Brabant,7068,checked,5,,S510.A1F_Stat_agri_2003_1.pdf,64
@@ -12970,7 +12970,7 @@ total,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1982Q4,quarter,01000,Belgiu
 total,heifers,Vaarzen,Génisses,head,animals,1983,year,01000,Belgium,164625,checked,16,,S510.A1F_Stat_agri_1984_9-10.pdf,56
 total,heifers,Vaarzen,Génisses,live_weight_kg,kg,1983,year,01000,Belgium,104914107,checked,17,,S510.A1F_Stat_agri_1984_9-10.pdf,56
 total,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1983,year,01000,Belgium,57702751,checked,17,,S510.A1F_Stat_agri_1984_9-10.pdf,56
-total,heifers,Vaarzen,Génisses,head,animals,1983Q1,quarter,01000,Belgium,42321,checked,4,12321,S510.A1N_Landbouwstat_1985_7-9.pdf,89
+total,heifers,Vaarzen,Génisses,head,animals,1983Q1,quarter,01000,Belgium,42321,checked,4,,S510.A1N_Landbouwstat_1985_7-9.pdf,89
 total,heifers,Vaarzen,Génisses,live_weight_kg,kg,1983Q1,quarter,01000,Belgium,26616685,checked,7,,S510.A1N_Landbouwstat_1983_10-11.pdf,60
 total,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1983Q1,quarter,01000,Belgium,14639163,checked,7,,S510.A1N_Landbouwstat_1983_10-11.pdf,60
 total,heifers,Vaarzen,Génisses,head,animals,1983Q2,quarter,01000,Belgium,40070,checked,9,,S510.A1F_Stat_agri_1984_9-10.pdf,56
@@ -16107,7 +16107,7 @@ total,heifers,Vaarzen,Génisses,head,animals,2002,year,70000,Limburg,3071,checke
 total,heifers,Vaarzen,Génisses,live_weight_kg,kg,2002,year,70000,Limburg,1822895,checked,2,,S510.A1F_Stat_agri_2003_1.pdf,64
 total,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,2002,year,70000,Limburg,1148423,checked,2,,S510.A1F_Stat_agri_2003_1.pdf,64
 total,heifers,Vaarzen,Génisses,head,animals,2002Q1,quarter,70000,Limburg,1605,checked,5,,S510.A1N_Landbouwstat_2003_1.pdf,64
-total,heifers,Vaarzen,Génisses,live_weight_kg,kg,2002Q1,quarter,70000,Limburg,936043,checked,3,836043,S510.A1N_Landbouwstat_2003_1.pdf,64
+total,heifers,Vaarzen,Génisses,live_weight_kg,kg,2002Q1,quarter,70000,Limburg,936043,checked,3,,S510.A1N_Landbouwstat_2003_1.pdf,64
 total,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,2002Q1,quarter,70000,Limburg,589707,checked,6,,S510.A1N_Landbouwstat_2003_1.pdf,64
 total,heifers,Vaarzen,Génisses,head,animals,2002Q2,quarter,70000,Limburg,508,checked,6,,S510.A1F_Stat_agri_2003_1.pdf,64
 total,heifers,Vaarzen,Génisses,live_weight_kg,kg,2002Q2,quarter,70000,Limburg,298030,checked,6,,S510.A1F_Stat_agri_2003_1.pdf,64
@@ -16803,7 +16803,7 @@ total,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1967
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1967,year,01000,Belgium,209790631,checked,1,,S510.A1F_Stat_agri_1973_3-4.pdf,65
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1968,year,01000,Belgium,756042,checked,11,,S510.A1N_Landbouwstat_1973_9.pdf,41
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1968,year,01000,Belgium,388396319,checked,7,,S510.A1F_Stat_agri_1973_9.pdf,41
-total,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1968,year,01000,Belgium,212109071,checked,6,3191212109071,S510.A1F_Stat_agri_1973_9.pdf,41
+total,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1968,year,01000,Belgium,212109071,checked,6,,S510.A1F_Stat_agri_1973_9.pdf,41
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1969,year,01000,Belgium,743290,checked,12,,S510.A1F_Stat_agri_1973_9.pdf,41
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1969,year,01000,Belgium,403064591,checked,4,,S510.A1F_Stat_agri_1973_9.pdf,41
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1969,year,01000,Belgium,219924861,checked,4,,S510.A1F_Stat_agri_1973_10-11.pdf,50
@@ -16874,7 +16874,7 @@ total,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1976Q3,quarter,01000,Belgium,219952,checked,2,,S510.A1F_Stat_agri_1976_11-12.pdf,48
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1976Q3,quarter,01000,Belgium,68329115,checked,3,,S510.A1F_Stat_agri_1976_11-12.pdf,48
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1977,year,01000,Belgium,759739,checked,14,,S510.A1F_Stat_agri_1982_3.pdf,51
-total,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1977,year,01000,Belgium,444112050,checked,2,112050,S510.A1F_Stat_agri_1979_11-12.pdf,56
+total,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1977,year,01000,Belgium,444112050,checked,2,,S510.A1F_Stat_agri_1979_11-12.pdf,56
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1977,year,01000,Belgium,243201557,checked,7,,S510.A1F_Stat_agri_1979_11-12.pdf,56
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1977Q1,quarter,01000,Belgium,189954,checked,1,,S510.A1N_Landbouwstat_1978_3-5.pdf,40
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1977Q1,quarter,01000,Belgium,109662778,checked,1,,S510.A1N_Landbouwstat_1978_3-5.pdf,40
@@ -16905,7 +16905,7 @@ total,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1978
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1978Q4,quarter,01000,Belgium,60717865,checked,4,,S510.A1F_Stat_agri_1979_11-12.pdf,56
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1979,year,01000,Belgium,758573,checked,15,,S510.A1N_Landbouwstat_1982_3.pdf,51
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1979,year,01000,Belgium,450650454,checked,6,,S510.A1F_Stat_agri_1984_9-10.pdf,57
-total,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1979,year,01000,Belgium,246375777,checked,5,375777,S510.A1F_Stat_agri_1984_9-10.pdf,57
+total,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1979,year,01000,Belgium,246375777,checked,5,,S510.A1F_Stat_agri_1984_9-10.pdf,57
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1979Q1,quarter,01000,Belgium,184247,checked,3,,S510.A1N_Landbouwstat_1981_1-2.pdf,41
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1979Q1,quarter,01000,Belgium,108540586,checked,3,,S510.A1N_Landbouwstat_1981_1-2.pdf,41
 total,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1979Q1,quarter,01000,Belgium,59324795,checked,2,,S510.A1N_Landbouwstat_1981_1-2.pdf,41
@@ -17467,7 +17467,7 @@ total,calves,Kalveren,Veaux,live_weight_kg,kg,1968,year,01000,Belgium,36597857,c
 total,calves,Kalveren,Veaux,carcass_weight_kg,kg,1968,year,01000,Belgium,22690667,checked,6,,S510.A1N_Landbouwstat_1973_10-11.pdf,50
 total,calves,Kalveren,Veaux,head,animals,1969,year,01000,Belgium,273488,checked,11,,S510.A1F_Stat_agri_1973_9.pdf,41
 total,calves,Kalveren,Veaux,live_weight_kg,kg,1969,year,01000,Belgium,40869648,checked,7,,S510.A1F_Stat_agri_1973_9.pdf,41
-total,calves,Kalveren,Veaux,carcass_weight_kg,kg,1969,year,01000,Belgium,25339186,checked,7,648125339186,S510.A1F_Stat_agri_1973_9.pdf,41
+total,calves,Kalveren,Veaux,carcass_weight_kg,kg,1969,year,01000,Belgium,25339186,checked,7,,S510.A1F_Stat_agri_1973_9.pdf,41
 total,calves,Kalveren,Veaux,head,animals,1969Q2,quarter,01000,Belgium,72948,checked,5,,S510.A1F_Stat_agri_1970_07-08.pdf,48
 total,calves,Kalveren,Veaux,live_weight_kg,kg,1969Q2,quarter,01000,Belgium,10526487,checked,5,,S510.A1F_Stat_agri_1970_07-08.pdf,48
 total,calves,Kalveren,Veaux,carcass_weight_kg,kg,1969Q2,quarter,01000,Belgium,6526414,checked,5,,S510.A1F_Stat_agri_1970_07-08.pdf,48
@@ -17715,8 +17715,8 @@ total,calves,Kalveren,Veaux,carcass_weight_kg,kg,1992Q4,quarter,01000,Belgium,15
 total,calves,Kalveren,Veaux,head,animals,1993,year,01000,Belgium,378996,checked,7,,S510.A1N_Landbouwstat_1997_1.pdf,23
 total,calves,Kalveren,Veaux,live_weight_kg,kg,1993,year,01000,Belgium,98318256,checked,7,,S510.A1N_Landbouwstat_1997_1.pdf,23
 total,calves,Kalveren,Veaux,carcass_weight_kg,kg,1993,year,01000,Belgium,60957317,checked,7,,S510.A1N_Landbouwstat_1997_1.pdf,23
-total,calves,Kalveren,Veaux,head,animals,1993Q1,quarter,01000,Belgium,86540,checked,7,86540,S510.A1N_Landbouwstat_1994_2.pdf,41
-total,calves,Kalveren,Veaux,live_weight_kg,kg,1993Q1,quarter,01000,Belgium,22033265,checked,7,22033265,S510.A1N_Landbouwstat_1994_2.pdf,41
+total,calves,Kalveren,Veaux,head,animals,1993Q1,quarter,01000,Belgium,86540,checked,7,,S510.A1N_Landbouwstat_1994_2.pdf,41
+total,calves,Kalveren,Veaux,live_weight_kg,kg,1993Q1,quarter,01000,Belgium,22033265,checked,7,,S510.A1N_Landbouwstat_1994_2.pdf,41
 total,calves,Kalveren,Veaux,carcass_weight_kg,kg,1993Q1,quarter,01000,Belgium,13660609,checked,7,,S510.A1N_Landbouwstat_1994_2.pdf,41
 total,calves,Kalveren,Veaux,head,animals,1993Q2,quarter,01000,Belgium,96137,checked,5,,S510.A1N_Landbouwstat_1994_2.pdf,41
 total,calves,Kalveren,Veaux,live_weight_kg,kg,1993Q2,quarter,01000,Belgium,25004586,checked,5,,S510.A1N_Landbouwstat_1994_2.pdf,41
@@ -20916,10 +20916,10 @@ total,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1966,year,01000,
 total,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,1966,year,01000,Belgium,399448866,checked,1,,S510.A1F_Stat_agri_1971_02.pdf,40
 total,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1967,year,01000,Belgium,1013958,checked,3,,S510.A1F_Stat_agri_1970_07-08.pdf,48
 total,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,1967,year,01000,Belgium,418485253,checked,1,,S510.A1F_Stat_agri_1971_01.pdf,40
-total,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1967,year,01000,Belgium,230882744,checked,3,882744,S510.A1F_Stat_agri_1973_3-4.pdf,65
+total,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1967,year,01000,Belgium,230882744,checked,3,,S510.A1F_Stat_agri_1973_3-4.pdf,65
 total,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1968,year,01000,Belgium,1023477,checked,9,,S510.A1N_Landbouwstat_1973_10-11.pdf,50
 total,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,1968,year,01000,Belgium,424994176,checked,6,,S510.A1N_Landbouwstat_1973_10-11.pdf,50
-total,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1968,year,01000,Belgium,234799738,checked,9,799738,S510.A1F_Stat_agri_1973_9.pdf,41
+total,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1968,year,01000,Belgium,234799738,checked,9,,S510.A1F_Stat_agri_1973_9.pdf,41
 total,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1969,year,01000,Belgium,1016778,checked,7,,S510.A1F_Stat_agri_1973_9.pdf,41
 total,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,1969,year,01000,Belgium,443934239,checked,4,,S510.A1F_Stat_agri_1973_9.pdf,41
 total,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1969,year,01000,Belgium,245264047,checked,3,,S510.A1F_Stat_agri_1973_9.pdf,41
@@ -21157,10 +21157,10 @@ total,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1992Q4,quarter,0
 total,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,1992Q4,quarter,01000,Belgium,176080646,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,41
 total,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1992Q4,quarter,01000,Belgium,97938084,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,41
 total,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1993,year,01000,Belgium,1100962,checked,7,,S510.A1N_Landbouwstat_1997_1.pdf,23
-total,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,1993,year,01000,Belgium,633616924,checked,4,1633616924,S510.A1N_Landbouwstat_1997_1.pdf,23
-total,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1993,year,01000,Belgium,366522592,checked,4,1366522592,S510.A1N_Landbouwstat_1997_1.pdf,23
-total,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1993Q1,quarter,01000,Belgium,264537,checked,7,264537,S510.A1N_Landbouwstat_1994_2.pdf,41
-total,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1993Q1,quarter,01000,Belgium,88944884,consensus,5,88944884,S510.A1F_Stat_agri_1994_1.pdf,45
+total,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,1993,year,01000,Belgium,633616924,checked,4,,S510.A1N_Landbouwstat_1997_1.pdf,23
+total,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1993,year,01000,Belgium,366522592,checked,4,,S510.A1N_Landbouwstat_1997_1.pdf,23
+total,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1993Q1,quarter,01000,Belgium,264537,checked,7,,S510.A1N_Landbouwstat_1994_2.pdf,41
+total,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1993Q1,quarter,01000,Belgium,88944884,consensus,5,,S510.A1F_Stat_agri_1994_1.pdf,45
 total,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1993Q2,quarter,01000,Belgium,270851,checked,5,,S510.A1N_Landbouwstat_1994_2.pdf,41
 total,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1993Q3,quarter,01000,Belgium,269823,checked,3,,S510.A1N_Landbouwstat_1994_2.pdf,41
 total,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1993Q4,quarter,01000,Belgium,295751,checked,1,,S510.A1N_Landbouwstat_1994_2.pdf,41
@@ -27827,7 +27827,7 @@ total,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,1979Q4,quarter,0
 total,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1979Q4,quarter,01000,Belgium,1124927,checked,2,,S510.A1F_Stat_agri_1980_9-10.pdf,52
 total,sheep,Schapen en lammeren,Moutons et agneaux,carcass_weight_kg,kg,1979Q4,quarter,01000,Belgium,506239,checked,2,,S510.A1F_Stat_agri_1980_9-10.pdf,52
 total,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,1980,year,01000,Belgium,94558,checked,11,,S510.A1F_Stat_agri_1984_9-10.pdf,57
-total,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1980,year,01000,Belgium,4440050,checked,9,440050,S510.A1F_Stat_agri_1984_9-10.pdf,57
+total,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1980,year,01000,Belgium,4440050,checked,9,,S510.A1F_Stat_agri_1984_9-10.pdf,57
 total,sheep,Schapen en lammeren,Moutons et agneaux,carcass_weight_kg,kg,1980,year,01000,Belgium,1998217,checked,16,,S510.A1F_Stat_agri_1984_9-10.pdf,57
 total,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,1980Q3,quarter,01000,Belgium,18846,checked,3,,S510.A1F_Stat_agri_1981_9-10.pdf,43
 total,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1980Q3,quarter,01000,Belgium,880837,checked,3,,S510.A1F_Stat_agri_1981_9-10.pdf,43
@@ -30698,7 +30698,7 @@ total,sheep,Schapen en lammeren,Moutons et agneaux,carcass_weight_kg,kg,2000,yea
 total,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,2000Q1,quarter,80000,Luxembourg,29,checked,6,,S510.A1F_Stat_agri_2002_1.pdf,66
 total,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,2000Q1,quarter,80000,Luxembourg,1187,checked,6,,S510.A1F_Stat_agri_2002_1.pdf,66
 total,sheep,Schapen en lammeren,Moutons et agneaux,carcass_weight_kg,kg,2000Q1,quarter,80000,Luxembourg,595,checked,6,,S510.A1F_Stat_agri_2002_1.pdf,66
-total,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,2000Q2,quarter,80000,Luxembourg,123,checked,2,120,S510.A1F_Stat_agri_2002_1.pdf,66
+total,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,2000Q2,quarter,80000,Luxembourg,123,checked,2,,S510.A1F_Stat_agri_2002_1.pdf,66
 total,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,2000Q2,quarter,80000,Luxembourg,5070,checked,2,4938,S510.A1F_Stat_agri_2002_1.pdf,66
 total,sheep,Schapen en lammeren,Moutons et agneaux,carcass_weight_kg,kg,2000Q2,quarter,80000,Luxembourg,2535,checked,2,2469,S510.A1F_Stat_agri_2002_1.pdf,66
 total,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,2000Q3,quarter,80000,Luxembourg,153,checked,2,138,S510.A1F_Stat_agri_2002_1.pdf,66
@@ -34334,7 +34334,7 @@ total,foals,Veulens,Poulains,live_weight_kg,kg,2002,year,03000,Walloon Region,10
 total,foals,Veulens,Poulains,carcass_weight_kg,kg,2002,year,03000,Walloon Region,63739,checked,1,,S510.A1N_Landbouwstat_2003_1.pdf,67
 total,foals,Veulens,Poulains,head,animals,2002Q1,quarter,03000,Walloon Region,135,checked,4,,S510.A1N_Landbouwstat_2003_1.pdf,67
 total,foals,Veulens,Poulains,live_weight_kg,kg,2002Q1,quarter,03000,Walloon Region,34836,checked,4,,S510.A1N_Landbouwstat_2003_1.pdf,67
-total,foals,Veulens,Poulains,carcass_weight_kg,kg,2002Q1,quarter,03000,Walloon Region,20900,checked,2,20300,S510.A1N_Landbouwstat_2003_1.pdf,67
+total,foals,Veulens,Poulains,carcass_weight_kg,kg,2002Q1,quarter,03000,Walloon Region,20900,checked,2,,S510.A1N_Landbouwstat_2003_1.pdf,67
 total,foals,Veulens,Poulains,head,animals,2002Q2,quarter,03000,Walloon Region,77,checked,3,,S510.A1N_Landbouwstat_2003_1.pdf,67
 total,foals,Veulens,Poulains,live_weight_kg,kg,2002Q2,quarter,03000,Walloon Region,20362,checked,5,,S510.A1F_Stat_agri_2003_1.pdf,67
 total,foals,Veulens,Poulains,carcass_weight_kg,kg,2002Q2,quarter,03000,Walloon Region,12218,checked,4,,S510.A1N_Landbouwstat_2003_1.pdf,67
@@ -36975,7 +36975,7 @@ total,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1971Q1,quarter,0
 total,horses,Andere paarden,Autres chevaux,head,animals,1971Q2,quarter,01000,Belgium,5384,checked,6,,S510.A1F_Stat_agri_1972_3.pdf,54
 total,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,1971Q2,quarter,01000,Belgium,3100052,checked,7,,S510.A1N_Landbouwstat_1972_4.pdf,49
 total,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1971Q2,quarter,01000,Belgium,1860019,checked,7,,S510.A1F_Stat_agri_1972_3.pdf,54
-total,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,1971Q3,quarter,01000,Belgium,2780148,checked,4,148,S510.A1N_Landbouwstat_1972_4.pdf,49
+total,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,1971Q3,quarter,01000,Belgium,2780148,checked,4,,S510.A1N_Landbouwstat_1972_4.pdf,49
 total,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1971Q3,quarter,01000,Belgium,1668077,checked,4,,S510.A1N_Landbouwstat_1972_4.pdf,49
 total,horses,Andere paarden,Autres chevaux,head,animals,1971Q4,quarter,01000,Belgium,5155,checked,4,,S510.A1N_Landbouwstat_1972_4.pdf,49
 total,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,1971Q4,quarter,01000,Belgium,3065563,checked,3,,S510.A1F_Stat_agri_1972_3.pdf,54
@@ -37515,7 +37515,7 @@ total,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,2000Q2,quarter,0
 total,horses,Andere paarden,Autres chevaux,head,animals,2000Q3,quarter,02000,Flemish Region,3199,checked,2,2716,S510.A1F_Stat_agri_2002_1.pdf,68
 total,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,2000Q3,quarter,02000,Flemish Region,1630052,checked,2,1388537,S510.A1F_Stat_agri_2002_1.pdf,68
 total,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,2000Q3,quarter,02000,Flemish Region,978031,checked,2,833122,S510.A1F_Stat_agri_2002_1.pdf,68
-total,horses,Andere paarden,Autres chevaux,head,animals,2000Q4,quarter,02000,Flemish Region,4444,checked,2,424,S510.A1F_Stat_agri_2002_1.pdf,68
+total,horses,Andere paarden,Autres chevaux,head,animals,2000Q4,quarter,02000,Flemish Region,4444,checked,2,,S510.A1F_Stat_agri_2002_1.pdf,68
 total,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,2000Q4,quarter,02000,Flemish Region,2126925,checked,2,2031013,S510.A1F_Stat_agri_2002_1.pdf,68
 total,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,2000Q4,quarter,02000,Flemish Region,1276152,checked,2,1218605,S510.A1F_Stat_agri_2002_1.pdf,68
 total,horses,Andere paarden,Autres chevaux,head,animals,2001,year,02000,Flemish Region,15531,checked,2,,S510.A1F_Stat_agri_2002_1.pdf,106
@@ -39811,7 +39811,7 @@ total,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,2000Q2,quarter,6
 total,horses,Andere paarden,Autres chevaux,head,animals,2000Q3,quarter,60000,Liège,36,checked,6,,S510.A1F_Stat_agri_2002_1.pdf,68
 total,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,2000Q3,quarter,60000,Liège,18363,checked,6,,S510.A1N_Landbouwstat_2002_1.pdf,68
 total,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,2000Q3,quarter,60000,Liège,11018,checked,6,,S510.A1F_Stat_agri_2002_1.pdf,68
-total,horses,Andere paarden,Autres chevaux,head,animals,2000Q4,quarter,60000,Liège,59,checked,2,4,S510.A1F_Stat_agri_2002_1.pdf,68
+total,horses,Andere paarden,Autres chevaux,head,animals,2000Q4,quarter,60000,Liège,59,checked,2,,S510.A1F_Stat_agri_2002_1.pdf,68
 total,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,2000Q4,quarter,60000,Liège,28204,checked,2,21012,S510.A1F_Stat_agri_2002_1.pdf,68
 total,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,2000Q4,quarter,60000,Liège,16922,checked,2,12607,S510.A1F_Stat_agri_2002_1.pdf,68
 total,horses,Andere paarden,Autres chevaux,head,animals,2001,year,60000,Liège,118,checked,2,,S510.A1N_Landbouwstat_2002_1.pdf,106
@@ -40822,12 +40822,12 @@ total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1964,year,01000,
 total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1965,year,01000,Belgium,19692614,consensus,15,,S510.A1F_Stat_agri_1970_07-08.pdf,50
 total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1965,year,01000,Belgium,11815625,consensus,18,,S510.A1F_Stat_agri_1970_07-08.pdf,50
 total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1966,year,01000,Belgium,15078106,consensus,26,,S510.A1F_Stat_agri_1972_4.pdf,49
-total,all,Alle dieren,Ensemble des animaux,head,animals,1967,year,01000,Belgium,4964559,checked,2,25363,S510.A1N_Landbouwstat_1972_5-6.pdf,48
-total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1967,year,01000,Belgium,817583994,checked,2,2657820,S510.A1N_Landbouwstat_1972_5-6.pdf,48
+total,all,Alle dieren,Ensemble des animaux,head,animals,1967,year,01000,Belgium,4964559,checked,2,,S510.A1N_Landbouwstat_1972_5-6.pdf,48
+total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1967,year,01000,Belgium,817583994,checked,2,,S510.A1N_Landbouwstat_1972_5-6.pdf,48
 total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1967,year,01000,Belgium,537964063,checked,1,,S510.A1F_Stat_agri_1972_5-6.pdf,48
-total,all,Alle dieren,Ensemble des animaux,head,animals,1968,year,01000,Belgium,5402514,checked,3,29538,S510.A1F_Stat_agri_1973_10-11.pdf,51
-total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1968,year,01000,Belgium,866379256,checked,3,5124799,S510.A1F_Stat_agri_1973_10-11.pdf,51
-total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1968,year,01000,Belgium,575849106,checked,3,9074894,S510.A1F_Stat_agri_1973_10-11.pdf,51
+total,all,Alle dieren,Ensemble des animaux,head,animals,1968,year,01000,Belgium,5402514,checked,3,,S510.A1F_Stat_agri_1973_10-11.pdf,51
+total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1968,year,01000,Belgium,866379256,checked,3,,S510.A1F_Stat_agri_1973_10-11.pdf,51
+total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1968,year,01000,Belgium,575849106,checked,3,,S510.A1F_Stat_agri_1973_10-11.pdf,51
 total,all,Alle dieren,Ensemble des animaux,head,animals,1968Q1,quarter,01000,Belgium,7747,checked,9,,S510.A1N_Landbouwstat_1970_02.pdf,42
 total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1968Q1,quarter,01000,Belgium,3887778,checked,9,,S510.A1N_Landbouwstat_1970_02.pdf,42
 total,all,Alle dieren,Ensemble des animaux,head,animals,1968Q2,quarter,01000,Belgium,7489,checked,9,,S510.A1N_Landbouwstat_1970_02.pdf,42
@@ -40835,14 +40835,14 @@ total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1968Q2,quarter,0100
 total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1968Q3,quarter,01000,Belgium,3643223,checked,11,,S510.A1F_Stat_agri_1969_09-10.pdf,42
 total,all,Alle dieren,Ensemble des animaux,head,animals,1968Q4,quarter,01000,Belgium,7121,checked,8,,S510.A1F_Stat_agri_1969_09-10.pdf,42
 total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1968Q4,quarter,01000,Belgium,2291560,checked,9,,S510.A1N_Landbouwstat_1969_09-10.pdf,42
-total,all,Alle dieren,Ensemble des animaux,head,animals,1969,year,01000,Belgium,5596176,checked,6,30938,S510.A1F_Stat_agri_1974_11-12.pdf,45
-total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1969,year,01000,Belgium,897606205,checked,8,17162083,S510.A1F_Stat_agri_1974_11-12.pdf,45
-total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1969,year,01000,Belgium,599280546,checked,6,297253,S510.A1F_Stat_agri_1974_11-12.pdf,45
+total,all,Alle dieren,Ensemble des animaux,head,animals,1969,year,01000,Belgium,5596176,checked,6,,S510.A1F_Stat_agri_1974_11-12.pdf,45
+total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1969,year,01000,Belgium,897606205,checked,8,,S510.A1F_Stat_agri_1974_11-12.pdf,45
+total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1969,year,01000,Belgium,599280546,checked,6,,S510.A1F_Stat_agri_1974_11-12.pdf,45
 total,all,Alle dieren,Ensemble des animaux,head,animals,1969Q1,quarter,01000,Belgium,8280,checked,6,,S510.A1N_Landbouwstat_1969_09-10.pdf,42
 total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1969Q1,quarter,01000,Belgium,2771878,checked,5,,S510.A1N_Landbouwstat_1969_09-10.pdf,42
 total,all,Alle dieren,Ensemble des animaux,head,animals,1969Q4,quarter,01000,Belgium,7492,checked,6,,S510.A1F_Stat_agri_1970_07-08.pdf,50
-total,all,Alle dieren,Ensemble des animaux,head,animals,1970,year,01000,Belgium,6540375,checked,7,29900,S510.A1F_Stat_agri_1974_11-12.pdf,45
-total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1970,year,01000,Belgium,1020474357,checked,5,185,S510.A1F_Stat_agri_1974_11-12.pdf,45
+total,all,Alle dieren,Ensemble des animaux,head,animals,1970,year,01000,Belgium,6540375,checked,7,,S510.A1F_Stat_agri_1974_11-12.pdf,45
+total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1970,year,01000,Belgium,1020474357,checked,5,,S510.A1F_Stat_agri_1974_11-12.pdf,45
 total,all,Alle dieren,Ensemble des animaux,head,animals,1970Q2,quarter,01000,Belgium,7138,checked,11,,S510.A1N_Landbouwstat_1972_4.pdf,49
 total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1970Q2,quarter,01000,Belgium,2402611,consensus,9,,S510.A1N_Landbouwstat_1972_4.pdf,49
 total,all,Alle dieren,Ensemble des animaux,head,animals,1970Q3,quarter,01000,Belgium,7234,checked,8,,S510.A1N_Landbouwstat_1972_4.pdf,49
@@ -40852,10 +40852,10 @@ total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1970Q4,quarter,0
 total,all,Alle dieren,Ensemble des animaux,head,animals,1971,year,01000,Belgium,6964172,checked,6,,S510.A1F_Stat_agri_1974_11-12.pdf,45
 total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1971,year,01000,Belgium,1065037084,checked,2,,S510.A1N_Landbouwstat_1975_1-2.pdf,56
 total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1971,year,01000,Belgium,729174411,checked,5,,S510.A1F_Stat_agri_1974_11-12.pdf,45
-total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1971Q2,quarter,01000,Belgium,184312595,checked,2,2005949,S510.A1N_Landbouwstat_1972_5-6.pdf,48
-total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1971Q3,quarter,01000,Belgium,178664061,checked,2,1814883,S510.A1N_Landbouwstat_1972_5-6.pdf,48
+total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1971Q2,quarter,01000,Belgium,184312595,checked,2,,S510.A1N_Landbouwstat_1972_5-6.pdf,48
+total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1971Q3,quarter,01000,Belgium,178664061,checked,2,,S510.A1N_Landbouwstat_1972_5-6.pdf,48
 total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1971Q4,quarter,01000,Belgium,277416473,checked,2,,S510.A1N_Landbouwstat_1972_5-6.pdf,48
-total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1971Q4,quarter,01000,Belgium,189868058,checked,2,1994994,S510.A1N_Landbouwstat_1972_5-6.pdf,48
+total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1971Q4,quarter,01000,Belgium,189868058,checked,2,,S510.A1N_Landbouwstat_1972_5-6.pdf,48
 total,all,Alle dieren,Ensemble des animaux,head,animals,1972,year,01000,Belgium,7198280,checked,12,,S510.A1F_Stat_agri_1977_9-10.pdf,59
 total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1972,year,01000,Belgium,1087537262,checked,9,,S510.A1F_Stat_agri_1977_9-10.pdf,59
 total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1972,year,01000,Belgium,752701103,checked,13,,S510.A1N_Landbouwstat_1976_9-10.pdf,47
@@ -40887,7 +40887,7 @@ total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1974Q2,quarter,0100
 total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1974Q2,quarter,01000,Belgium,223320430,checked,7,,S510.A1F_Stat_agri_1974_11-12.pdf,45
 total,all,Alle dieren,Ensemble des animaux,head,animals,1974Q3,quarter,01000,Belgium,2165338,checked,7,,S510.A1N_Landbouwstat_1975_9-10.pdf,46
 total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1974Q3,quarter,01000,Belgium,328640807,checked,9,,S510.A1N_Landbouwstat_1975_9-10.pdf,46
-total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1974Q3,quarter,01000,Belgium,227494470,checked,5,470,S510.A1F_Stat_agri_1976_3-4.pdf,50
+total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1974Q3,quarter,01000,Belgium,227494470,checked,5,,S510.A1F_Stat_agri_1976_3-4.pdf,50
 total,all,Alle dieren,Ensemble des animaux,head,animals,1974Q4,quarter,01000,Belgium,2163516,checked,7,,S510.A1N_Landbouwstat_1975_9-10.pdf,46
 total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1974Q4,quarter,01000,Belgium,336862864,checked,7,,S510.A1N_Landbouwstat_1975_9-10.pdf,46
 total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1974Q4,quarter,01000,Belgium,230765810,checked,6,,S510.A1F_Stat_agri_1976_3-4.pdf,50
@@ -41105,7 +41105,7 @@ total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1994,year,01000,Bel
 total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1994,year,01000,Belgium,1362072857,checked,7,,S510.A1F_Stat_agri_1998_1.pdf,52
 total,all,Alle dieren,Ensemble des animaux,head,animals,1994Q1,quarter,01000,Belgium,2959063,checked,6,,S510.A1N_Landbouwstat_1995_1.pdf,36
 total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1994Q1,quarter,01000,Belgium,462071094,checked,5,,S510.A1N_Landbouwstat_1995_1.pdf,36
-total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1994Q1,quarter,01000,Belgium,338148315,checked,4,1338148315,S510.A1F_Stat_agri_1995_1.pdf,36
+total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1994Q1,quarter,01000,Belgium,338148315,checked,4,,S510.A1F_Stat_agri_1995_1.pdf,36
 total,all,Alle dieren,Ensemble des animaux,head,animals,1994Q2,quarter,01000,Belgium,2972977,checked,4,,S510.A1F_Stat_agri_1995_1.pdf,36
 total,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1994Q2,quarter,01000,Belgium,459463989,checked,4,,S510.A1F_Stat_agri_1995_1.pdf,36
 total,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1994Q2,quarter,01000,Belgium,336553290,checked,4,,S510.A1F_Stat_agri_1995_1.pdf,36

@@ -64,6 +64,11 @@ def test_prodcom_continuation_page():
     assert {k for k in g.withheld} == {K(d) for d in rows if d["sources"][0][1] == 119}, g.withheld
 
 
+def test_earlier_printing_is_a_figure():
+    rows = [{"value": v, "provisional_value": p} for v, p in ((337682213, 7621337682213), (254518, 518), (13395352, 17395352), (187036, 5), (11217, 11596), (576, 570))]
+    assert integrity.clean_provisional(rows) == 4 and [r["provisional_value"] for r in rows[4:]] == [11596, 570]
+
+
 def test_table_titles():
     nl, fr = "VI.- GESLACHTE DIEREN - ONDERWORPEN AAN DE KEURING EN GESCHIKT VERKLAARD", "VI.- ANIMAUX ABATTUS - SOUMIS A L'EXPERTISE ET DECLARES PROPRES"
     def run(*heads):
@@ -125,7 +130,7 @@ def test_published_files_pass():
     with tempfile.TemporaryDirectory() as tmp:
         for fam, d in (("slaughter", "slaughter"), ("milk", "dairy"), ("fishing", "fishing"), ("prodcom", "industry")):
             out = Path(tmp) / f"{fam}.json"
-            sys.argv = ["from_public.py", fam, str(pub / d), str(out)]
+            sys.argv = ["from_public.py", fam, str(pub / d), str(out), "--published-only"]
             from_public.main()
             build = json.loads(out.read_text(encoding="utf-8"))
             if fam == "milk":

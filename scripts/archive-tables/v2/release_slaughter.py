@@ -42,6 +42,7 @@ SP_ORDER, ME_ORDER = list(SPECIES), list(MEASURES)
 def main():
     build, out = json.load(open(sys.argv[1], encoding="utf-8")), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
+    integrity.clean_provisional(build)
     gate, K = integrity.slaughter(build)
     cell = {K(d): d for d in build}
     integrity.write_manifest(out / "slaughter-integrity-v1.csv", gate, lambda k: {

@@ -15,7 +15,7 @@ public_abattoirs,steers,Ossen,Boeufs,head,animals,1967,year,01000,Belgium,67986,
 public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1967,year,01000,Belgium,35901900,checked,35,,S510.A1F_Stat_agri_1972_4.pdf,51
 public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1967,year,01000,Belgium,20105077,checked,41,,S510.A1F_Stat_agri_1972_4.pdf,51
 public_abattoirs,steers,Ossen,Boeufs,head,animals,1967Q1,quarter,01000,Belgium,15928,checked,4,,S510.A1N_Landbouwstat_1969_04.pdf,44
-public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1967Q1,quarter,01000,Belgium,8441840,checked,1,840,S510.A1N_Landbouwstat_1969_04.pdf,44
+public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1967Q1,quarter,01000,Belgium,8441840,checked,1,,S510.A1N_Landbouwstat_1969_04.pdf,44
 public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1967Q1,quarter,01000,Belgium,4727432,checked,2,,S510.A1N_Landbouwstat_1969_03.pdf,47
 public_abattoirs,steers,Ossen,Boeufs,head,animals,1967Q2,quarter,01000,Belgium,16335,checked,4,,S510.A1N_Landbouwstat_1969_04.pdf,44
 public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1967Q2,quarter,01000,Belgium,8526870,checked,3,,S510.A1N_Landbouwstat_1969_03.pdf,47
@@ -259,7 +259,7 @@ public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1983Q1,quarter,01000,B
 public_abattoirs,steers,Ossen,Boeufs,head,animals,1983Q2,quarter,01000,Belgium,3835,checked,5,,S510.A1F_Stat_agri_1985_7-9.pdf,74
 public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1983Q2,quarter,01000,Belgium,2582179,checked,6,,S510.A1F_Stat_agri_1984_11-12.pdf,45
 public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1983Q2,quarter,01000,Belgium,1446020,checked,5,,S510.A1F_Stat_agri_1984_11-12.pdf,45
-public_abattoirs,steers,Ossen,Boeufs,head,animals,1983Q3,quarter,01000,Belgium,4113,checked,2,113,S510.A1F_Stat_agri_1985_7-9.pdf,74
+public_abattoirs,steers,Ossen,Boeufs,head,animals,1983Q3,quarter,01000,Belgium,4113,checked,2,,S510.A1F_Stat_agri_1985_7-9.pdf,74
 public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1983Q3,quarter,01000,Belgium,2691923,checked,6,,S510.A1F_Stat_agri_1984_11-12.pdf,45
 public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1983Q3,quarter,01000,Belgium,1507476,checked,6,,S510.A1F_Stat_agri_1984_11-12.pdf,45
 public_abattoirs,steers,Ossen,Boeufs,head,animals,1983Q4,quarter,01000,Belgium,5249,checked,5,,S510.A1N_Landbouwstat_1984_11-12.pdf,45
@@ -364,8 +364,8 @@ public_abattoirs,steers,Ossen,Boeufs,head,animals,1994,year,01000,Belgium,4121,c
 public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1994,year,01000,Belgium,2722344,checked,6,,S510.A1N_Landbouwstat_1998_1.pdf,53
 public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1994,year,01000,Belgium,1633403,checked,7,,S510.A1N_Landbouwstat_1998_1.pdf,53
 public_abattoirs,steers,Ossen,Boeufs,head,animals,1994Q1,quarter,01000,Belgium,1100,checked,6,,S510.A1F_Stat_agri_1995_1.pdf,37
-public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1994Q1,quarter,01000,Belgium,743369,checked,4,1743369,S510.A1F_Stat_agri_1995_1.pdf,37
-public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1994Q1,quarter,01000,Belgium,446022,checked,4,1446022,S510.A1F_Stat_agri_1995_1.pdf,37
+public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1994Q1,quarter,01000,Belgium,743369,checked,4,,S510.A1F_Stat_agri_1995_1.pdf,37
+public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1994Q1,quarter,01000,Belgium,446022,checked,4,,S510.A1F_Stat_agri_1995_1.pdf,37
 public_abattoirs,steers,Ossen,Boeufs,head,animals,1994Q2,quarter,01000,Belgium,1036,checked,4,,S510.A1F_Stat_agri_1995_1.pdf,37
 public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1994Q2,quarter,01000,Belgium,693315,checked,4,,S510.A1F_Stat_agri_1995_1.pdf,37
 public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1994Q2,quarter,01000,Belgium,415988,checked,4,,S510.A1F_Stat_agri_1995_1.pdf,37
@@ -2918,7 +2918,7 @@ public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1972Q2,quarter,80000,Luxe
 public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1972Q2,quarter,80000,Luxembourg,133332,checked,3,,S510.A1F_Stat_agri_1972_9-10.pdf,52
 public_abattoirs,steers,Ossen,Boeufs,head,animals,1973,year,80000,Luxembourg,2282,checked,2,,S510.A1F_Stat_agri_1974_3-4.pdf,45
 public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1973,year,80000,Luxembourg,751090,checked,2,,S510.A1F_Stat_agri_1974_3-4.pdf,45
-public_abattoirs,steers,Ossen,Boeufs,head,animals,1973Q1,quarter,80000,Luxembourg,604,checked,2,504,S510.A1N_Landbouwstat_1973_9.pdf,43
+public_abattoirs,steers,Ossen,Boeufs,head,animals,1973Q1,quarter,80000,Luxembourg,604,checked,2,,S510.A1N_Landbouwstat_1973_9.pdf,43
 public_abattoirs,steers,Ossen,Boeufs,live_weight_kg,kg,1973Q1,quarter,80000,Luxembourg,370151,checked,4,,S510.A1N_Landbouwstat_1973_9.pdf,43
 public_abattoirs,steers,Ossen,Boeufs,carcass_weight_kg,kg,1973Q1,quarter,80000,Luxembourg,207284,checked,3,,S510.A1N_Landbouwstat_1973_9.pdf,43
 public_abattoirs,steers,Ossen,Boeufs,head,animals,1973Q2,quarter,80000,Luxembourg,371,checked,2,,S510.A1F_Stat_agri_1973_10-11.pdf,52
@@ -3862,7 +3862,7 @@ public_abattoirs,bulls,Stieren,Taureaux,live_weight_kg,kg,1982Q3,quarter,01000,B
 public_abattoirs,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1982Q3,quarter,01000,Belgium,14295148,checked,5,,S510.A1F_Stat_agri_1984_9-10.pdf,59
 public_abattoirs,bulls,Stieren,Taureaux,head,animals,1982Q4,quarter,01000,Belgium,37675,checked,6,,S510.A1F_Stat_agri_1984_9-10.pdf,59
 public_abattoirs,bulls,Stieren,Taureaux,live_weight_kg,kg,1982Q4,quarter,01000,Belgium,23879792,checked,6,,S510.A1F_Stat_agri_1984_9-10.pdf,59
-public_abattoirs,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1982Q4,quarter,01000,Belgium,13611502,checked,5,18611502,S510.A1F_Stat_agri_1984_9-10.pdf,59
+public_abattoirs,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1982Q4,quarter,01000,Belgium,13611502,checked,5,,S510.A1F_Stat_agri_1984_9-10.pdf,59
 public_abattoirs,bulls,Stieren,Taureaux,head,animals,1983,year,01000,Belgium,158510,checked,18,,S510.A1N_Landbouwstat_1986_10-12.pdf,27
 public_abattoirs,bulls,Stieren,Taureaux,live_weight_kg,kg,1983,year,01000,Belgium,105567600,checked,17,,S510.A1N_Landbouwstat_1986_10-12.pdf,27
 public_abattoirs,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1983,year,01000,Belgium,60173532,checked,17,,S510.A1N_Landbouwstat_1986_10-12.pdf,27
@@ -7411,7 +7411,7 @@ public_abattoirs,bulls,Stieren,Taureaux,live_weight_kg,kg,1992,year,90000,Namur,
 public_abattoirs,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1992,year,90000,Namur,9100830,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,45
 public_abattoirs,bulls,Stieren,Taureaux,head,animals,1992Q1,quarter,90000,Namur,4561,checked,3,,S510.A1F_Stat_agri_1993_2.pdf,45
 public_abattoirs,bulls,Stieren,Taureaux,live_weight_kg,kg,1992Q1,quarter,90000,Namur,3471170,checked,4,,S510.A1F_Stat_agri_1993_2.pdf,45
-public_abattoirs,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1992Q1,quarter,90000,Namur,1978569,checked,2,1878569,S510.A1F_Stat_agri_1993_2.pdf,45
+public_abattoirs,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1992Q1,quarter,90000,Namur,1978569,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,45
 public_abattoirs,bulls,Stieren,Taureaux,head,animals,1992Q2,quarter,90000,Namur,3265,checked,4,,S510.A1F_Stat_agri_1993_2.pdf,45
 public_abattoirs,bulls,Stieren,Taureaux,live_weight_kg,kg,1992Q2,quarter,90000,Namur,2515585,checked,4,,S510.A1F_Stat_agri_1993_2.pdf,45
 public_abattoirs,bulls,Stieren,Taureaux,carcass_weight_kg,kg,1992Q2,quarter,90000,Namur,1433883,checked,4,,S510.A1F_Stat_agri_1993_2.pdf,45
@@ -7814,7 +7814,7 @@ public_abattoirs,cows,Koeien,Vaches,carcass_weight_kg,kg,1977Q1,quarter,01000,Be
 public_abattoirs,cows,Koeien,Vaches,head,animals,1977Q2,quarter,01000,Belgium,37124,checked,12,,S510.A1N_Landbouwstat_1978_10-11.pdf,56
 public_abattoirs,cows,Koeien,Vaches,live_weight_kg,kg,1977Q2,quarter,01000,Belgium,22085738,checked,13,,S510.A1N_Landbouwstat_1978_10-11.pdf,56
 public_abattoirs,cows,Koeien,Vaches,carcass_weight_kg,kg,1977Q2,quarter,01000,Belgium,11484581,checked,11,,S510.A1F_Stat_agri_1978_10-11.pdf,54
-public_abattoirs,cows,Koeien,Vaches,head,animals,1977Q3,quarter,01000,Belgium,38319,checked,8,319,S510.A1N_Landbouwstat_1978_10-11.pdf,56
+public_abattoirs,cows,Koeien,Vaches,head,animals,1977Q3,quarter,01000,Belgium,38319,checked,8,,S510.A1N_Landbouwstat_1978_10-11.pdf,56
 public_abattoirs,cows,Koeien,Vaches,live_weight_kg,kg,1977Q3,quarter,01000,Belgium,22711446,checked,10,,S510.A1N_Landbouwstat_1977_11-12.pdf,58
 public_abattoirs,cows,Koeien,Vaches,carcass_weight_kg,kg,1977Q3,quarter,01000,Belgium,11809951,checked,11,,S510.A1N_Landbouwstat_1978_10-11.pdf,56
 public_abattoirs,cows,Koeien,Vaches,head,animals,1977Q4,quarter,01000,Belgium,41379,checked,5,,S510.A1N_Landbouwstat_1978_10-11.pdf,56
@@ -7898,7 +7898,7 @@ public_abattoirs,cows,Koeien,Vaches,head,animals,1983,year,01000,Belgium,109781,
 public_abattoirs,cows,Koeien,Vaches,live_weight_kg,kg,1983,year,01000,Belgium,73990541,checked,15,,S510.A1N_Landbouwstat_1986_10-12.pdf,27
 public_abattoirs,cows,Koeien,Vaches,carcass_weight_kg,kg,1983,year,01000,Belgium,38475085,checked,17,,S510.A1N_Landbouwstat_1986_10-12.pdf,27
 public_abattoirs,cows,Koeien,Vaches,head,animals,1983Q1,quarter,01000,Belgium,27516,checked,5,,S510.A1N_Landbouwstat_1983_10-11.pdf,63
-public_abattoirs,cows,Koeien,Vaches,live_weight_kg,kg,1983Q1,quarter,01000,Belgium,18449520,checked,3,520,S510.A1F_Stat_agri_1985_7-9.pdf,74
+public_abattoirs,cows,Koeien,Vaches,live_weight_kg,kg,1983Q1,quarter,01000,Belgium,18449520,checked,3,,S510.A1F_Stat_agri_1985_7-9.pdf,74
 public_abattoirs,cows,Koeien,Vaches,carcass_weight_kg,kg,1983Q1,quarter,01000,Belgium,9593756,checked,5,,S510.A1N_Landbouwstat_1983_10-11.pdf,63
 public_abattoirs,cows,Koeien,Vaches,head,animals,1983Q2,quarter,01000,Belgium,28215,checked,10,,S510.A1N_Landbouwstat_1984_11-12.pdf,45
 public_abattoirs,cows,Koeien,Vaches,live_weight_kg,kg,1983Q2,quarter,01000,Belgium,19129415,checked,7,,S510.A1F_Stat_agri_1984_11-12.pdf,45
@@ -12351,7 +12351,7 @@ public_abattoirs,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1999Q4,quarter,0
 public_abattoirs,heifers,Vaarzen,Génisses,head,animals,2000,year,03000,Walloon Region,7623,checked,2,7448,S510.A1F_Stat_agri_2002_1.pdf,70
 public_abattoirs,heifers,Vaarzen,Génisses,live_weight_kg,kg,2000,year,03000,Walloon Region,4623739,checked,2,,S510.A1F_Stat_agri_2001_1.pdf,94
 public_abattoirs,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,2000,year,03000,Walloon Region,2981015,checked,2,,S510.A1F_Stat_agri_2002_1.pdf,70
-public_abattoirs,heifers,Vaarzen,Génisses,head,animals,2000Q2,quarter,03000,Walloon Region,1833,checked,5,1833,S510.A1N_Landbouwstat_2001_1.pdf,94
+public_abattoirs,heifers,Vaarzen,Génisses,head,animals,2000Q2,quarter,03000,Walloon Region,1833,checked,5,,S510.A1N_Landbouwstat_2001_1.pdf,94
 public_abattoirs,heifers,Vaarzen,Génisses,live_weight_kg,kg,2000Q2,quarter,03000,Walloon Region,1205688,checked,2,1174824,S510.A1F_Stat_agri_2002_1.pdf,70
 public_abattoirs,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,2000Q2,quarter,03000,Walloon Region,759584,checked,2,740140,S510.A1F_Stat_agri_2002_1.pdf,70
 public_abattoirs,heifers,Vaarzen,Génisses,head,animals,2000Q3,quarter,03000,Walloon Region,1736,checked,4,,S510.A1F_Stat_agri_2001_1.pdf,94
@@ -13130,7 +13130,7 @@ public_abattoirs,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1983,year,30000,
 public_abattoirs,heifers,Vaarzen,Génisses,head,animals,1983Q2,quarter,30000,West-Vlaanderen,4593,checked,2,,S510.A1F_Stat_agri_1983_10-11.pdf,63
 public_abattoirs,heifers,Vaarzen,Génisses,live_weight_kg,kg,1983Q2,quarter,30000,West-Vlaanderen,2940957,checked,2,,S510.A1F_Stat_agri_1983_10-11.pdf,63
 public_abattoirs,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1983Q2,quarter,30000,West-Vlaanderen,1617526,checked,2,,S510.A1F_Stat_agri_1983_10-11.pdf,63
-public_abattoirs,heifers,Vaarzen,Génisses,head,animals,1983Q3,quarter,30000,West-Vlaanderen,4919,checked,2,919,S510.A1F_Stat_agri_1984_7-8.pdf,41
+public_abattoirs,heifers,Vaarzen,Génisses,head,animals,1983Q3,quarter,30000,West-Vlaanderen,4919,checked,2,,S510.A1F_Stat_agri_1984_7-8.pdf,41
 public_abattoirs,heifers,Vaarzen,Génisses,live_weight_kg,kg,1983Q3,quarter,30000,West-Vlaanderen,3154366,checked,4,,S510.A1F_Stat_agri_1984_7-8.pdf,41
 public_abattoirs,heifers,Vaarzen,Génisses,carcass_weight_kg,kg,1983Q3,quarter,30000,West-Vlaanderen,1734899,checked,4,,S510.A1F_Stat_agri_1984_7-8.pdf,41
 public_abattoirs,heifers,Vaarzen,Génisses,head,animals,1984,year,30000,West-Vlaanderen,17160,checked,2,,S510.A1F_Stat_agri_1985_7-9.pdf,92
@@ -15459,7 +15459,7 @@ public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animal
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1974Q4,quarter,01000,Belgium,83595626,checked,3,,S510.A1N_Landbouwstat_1975_7-8.pdf,54
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1974Q4,quarter,01000,Belgium,45884884,checked,2,,S510.A1N_Landbouwstat_1975_7-8.pdf,54
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1975,year,01000,Belgium,504825,checked,12,,S510.A1F_Stat_agri_1980_9-10.pdf,55
-public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1975,year,01000,Belgium,289505021,checked,7,505021,S510.A1F_Stat_agri_1979_9-10.pdf,47
+public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1975,year,01000,Belgium,289505021,checked,7,,S510.A1F_Stat_agri_1979_9-10.pdf,47
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1975,year,01000,Belgium,159258073,checked,13,,S510.A1F_Stat_agri_1979_9-10.pdf,47
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1975Q2,quarter,01000,Belgium,120060,checked,2,,S510.A1F_Stat_agri_1976_9-10.pdf,49
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1975Q3,quarter,01000,Belgium,119261,checked,2,,S510.A1F_Stat_agri_1976_9-10.pdf,49
@@ -15468,7 +15468,7 @@ public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animal
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1975Q4,quarter,01000,Belgium,71653101,checked,2,,S510.A1F_Stat_agri_1976_9-10.pdf,49
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1975Q4,quarter,01000,Belgium,39329960,checked,2,,S510.A1F_Stat_agri_1976_9-10.pdf,49
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,head,animals,1976,year,01000,Belgium,487445,checked,9,,S510.A1F_Stat_agri_1982_3.pdf,54
-public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1976,year,01000,Belgium,280239232,checked,6,239232,S510.A1N_Landbouwstat_1979_9-10.pdf,47
+public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1976,year,01000,Belgium,280239232,checked,6,,S510.A1N_Landbouwstat_1979_9-10.pdf,47
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1976,year,01000,Belgium,153750929,checked,11,,S510.A1F_Stat_agri_1979_9-10.pdf,47
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,live_weight_kg,kg,1976Q1,quarter,01000,Belgium,68072210,checked,1,,S510.A1N_Landbouwstat_1978_1-2.pdf,55
 public_abattoirs,adult_cattle,Totaal groot vee,Ensemble gros bétail,carcass_weight_kg,kg,1976Q1,quarter,01000,Belgium,37399952,checked,1,,S510.A1N_Landbouwstat_1978_1-2.pdf,55
@@ -16433,7 +16433,7 @@ public_abattoirs,calves,Kalveren,Veaux,head,animals,1974Q4,quarter,01000,Belgium
 public_abattoirs,calves,Kalveren,Veaux,live_weight_kg,kg,1974Q4,quarter,01000,Belgium,6144140,checked,2,,S510.A1N_Landbouwstat_1975_7-8.pdf,54
 public_abattoirs,calves,Kalveren,Veaux,carcass_weight_kg,kg,1974Q4,quarter,01000,Belgium,3809370,checked,3,,S510.A1N_Landbouwstat_1975_7-8.pdf,54
 public_abattoirs,calves,Kalveren,Veaux,head,animals,1975,year,01000,Belgium,126875,checked,22,,S510.A1F_Stat_agri_1981_5.pdf,46
-public_abattoirs,calves,Kalveren,Veaux,live_weight_kg,kg,1975,year,01000,Belgium,22419928,checked,17,87522419928,S510.A1F_Stat_agri_1980_9-10.pdf,55
+public_abattoirs,calves,Kalveren,Veaux,live_weight_kg,kg,1975,year,01000,Belgium,22419928,checked,17,,S510.A1F_Stat_agri_1980_9-10.pdf,55
 public_abattoirs,calves,Kalveren,Veaux,carcass_weight_kg,kg,1975,year,01000,Belgium,13900398,checked,20,,S510.A1F_Stat_agri_1980_9-10.pdf,55
 public_abattoirs,calves,Kalveren,Veaux,head,animals,1975Q2,quarter,01000,Belgium,33636,checked,2,,S510.A1F_Stat_agri_1976_9-10.pdf,49
 public_abattoirs,calves,Kalveren,Veaux,live_weight_kg,kg,1975Q2,quarter,01000,Belgium,5933913,checked,2,,S510.A1F_Stat_agri_1976_9-10.pdf,49
@@ -19909,7 +19909,7 @@ public_abattoirs,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,
 public_abattoirs,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1992Q4,quarter,01000,Belgium,50352695,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,47
 public_abattoirs,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1993,year,01000,Belgium,479643,checked,10,,S510.A1N_Landbouwstat_1996_4.pdf,39
 public_abattoirs,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,1993,year,01000,Belgium,287835617,checked,4,,S510.A1F_Stat_agri_1997_1.pdf,29
-public_abattoirs,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1993,year,01000,Belgium,167113598,checked,5,1167113598,S510.A1F_Stat_agri_1997_1.pdf,29
+public_abattoirs,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1993,year,01000,Belgium,167113598,checked,5,,S510.A1F_Stat_agri_1997_1.pdf,29
 public_abattoirs,cattle,Totaal runderen,Ensemble des bovidés,head,animals,1993Q1,quarter,01000,Belgium,123507,checked,8,,S510.A1F_Stat_agri_1994_2.pdf,47
 public_abattoirs,cattle,Totaal runderen,Ensemble des bovidés,live_weight_kg,kg,1993Q1,quarter,01000,Belgium,75575616,checked,2,78616293,S510.A1F_Stat_agri_1994_2.pdf,47
 public_abattoirs,cattle,Totaal runderen,Ensemble des bovidés,carcass_weight_kg,kg,1993Q1,quarter,01000,Belgium,43795257,checked,2,43789136,S510.A1F_Stat_agri_1994_2.pdf,47
@@ -23050,7 +23050,7 @@ public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1974Q4,quarter,01000,Be
 public_abattoirs,pigs,Varkens,Porcs,head,animals,1975,year,01000,Belgium,1775318,checked,14,,S510.A1F_Stat_agri_1980_9-10.pdf,55
 public_abattoirs,pigs,Varkens,Porcs,live_weight_kg,kg,1975,year,01000,Belgium,177438355,checked,8,,S510.A1F_Stat_agri_1979_11-12.pdf,59
 public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1975,year,01000,Belgium,141950686,checked,12,,S510.A1F_Stat_agri_1979_9-10.pdf,47
-public_abattoirs,pigs,Varkens,Porcs,head,animals,1975Q1,quarter,01000,Belgium,443706,checked,2,706,S510.A1N_Landbouwstat_1976_11-12.pdf,51
+public_abattoirs,pigs,Varkens,Porcs,head,animals,1975Q1,quarter,01000,Belgium,443706,checked,2,,S510.A1N_Landbouwstat_1976_11-12.pdf,51
 public_abattoirs,pigs,Varkens,Porcs,live_weight_kg,kg,1975Q1,quarter,01000,Belgium,43632384,checked,4,,S510.A1N_Landbouwstat_1976_11-12.pdf,51
 public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1975Q1,quarter,01000,Belgium,34905914,checked,2,,S510.A1N_Landbouwstat_1976_11-12.pdf,51
 public_abattoirs,pigs,Varkens,Porcs,head,animals,1975Q2,quarter,01000,Belgium,440825,checked,6,,S510.A1F_Stat_agri_1976_9-10.pdf,49
@@ -23074,7 +23074,7 @@ public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1976Q2,quarter,01000,Be
 public_abattoirs,pigs,Varkens,Porcs,head,animals,1976Q3,quarter,01000,Belgium,453606,checked,7,,S510.A1F_Stat_agri_1977_9-10.pdf,61
 public_abattoirs,pigs,Varkens,Porcs,live_weight_kg,kg,1976Q3,quarter,01000,Belgium,46139086,checked,7,,S510.A1F_Stat_agri_1977_9-10.pdf,61
 public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1976Q3,quarter,01000,Belgium,36911270,checked,7,,S510.A1F_Stat_agri_1977_9-10.pdf,61
-public_abattoirs,pigs,Varkens,Porcs,head,animals,1976Q4,quarter,01000,Belgium,494614,checked,2,614,S510.A1F_Stat_agri_1977_11-12.pdf,59
+public_abattoirs,pigs,Varkens,Porcs,head,animals,1976Q4,quarter,01000,Belgium,494614,checked,2,,S510.A1F_Stat_agri_1977_11-12.pdf,59
 public_abattoirs,pigs,Varkens,Porcs,live_weight_kg,kg,1976Q4,quarter,01000,Belgium,49144526,checked,3,,S510.A1F_Stat_agri_1977_9-10.pdf,61
 public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1976Q4,quarter,01000,Belgium,39315621,checked,4,,S510.A1F_Stat_agri_1977_9-10.pdf,61
 public_abattoirs,pigs,Varkens,Porcs,head,animals,1977,year,01000,Belgium,1846667,checked,16,,S510.A1F_Stat_agri_1982_3.pdf,54
@@ -23120,13 +23120,13 @@ public_abattoirs,pigs,Varkens,Porcs,live_weight_kg,kg,1979Q4,quarter,01000,Belgi
 public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1979Q4,quarter,01000,Belgium,39269207,checked,8,,S510.A1F_Stat_agri_1981_5.pdf,46
 public_abattoirs,pigs,Varkens,Porcs,head,animals,1980,year,01000,Belgium,1956563,checked,15,,S510.A1F_Stat_agri_1982_3.pdf,54
 public_abattoirs,pigs,Varkens,Porcs,live_weight_kg,kg,1980,year,01000,Belgium,198430132,checked,8,,S510.A1N_Landbouwstat_1984_11-12.pdf,46
-public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1980,year,01000,Belgium,158744124,checked,8,744124,S510.A1F_Stat_agri_1984_11-12.pdf,46
+public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1980,year,01000,Belgium,158744124,checked,8,,S510.A1F_Stat_agri_1984_11-12.pdf,46
 public_abattoirs,pigs,Varkens,Porcs,head,animals,1980Q2,quarter,01000,Belgium,489050,checked,4,,S510.A1F_Stat_agri_1982_3.pdf,54
 public_abattoirs,pigs,Varkens,Porcs,live_weight_kg,kg,1980Q2,quarter,01000,Belgium,49883100,checked,3,,S510.A1F_Stat_agri_1982_3.pdf,54
 public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1980Q2,quarter,01000,Belgium,39906486,checked,4,,S510.A1F_Stat_agri_1982_3.pdf,54
 public_abattoirs,pigs,Varkens,Porcs,head,animals,1980Q3,quarter,01000,Belgium,494447,checked,2,,S510.A1F_Stat_agri_1982_3.pdf,54
 public_abattoirs,pigs,Varkens,Porcs,live_weight_kg,kg,1980Q3,quarter,01000,Belgium,50682300,checked,5,,S510.A1F_Stat_agri_1982_3.pdf,54
-public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1980Q3,quarter,01000,Belgium,40545838,checked,3,545838,S510.A1F_Stat_agri_1982_3.pdf,54
+public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1980Q3,quarter,01000,Belgium,40545838,checked,3,,S510.A1F_Stat_agri_1982_3.pdf,54
 public_abattoirs,pigs,Varkens,Porcs,head,animals,1980Q4,quarter,01000,Belgium,498586,checked,3,,S510.A1F_Stat_agri_1982_3.pdf,54
 public_abattoirs,pigs,Varkens,Porcs,live_weight_kg,kg,1980Q4,quarter,01000,Belgium,50241130,checked,2,,S510.A1N_Landbouwstat_1981_11-12.pdf,81
 public_abattoirs,pigs,Varkens,Porcs,carcass_weight_kg,kg,1980Q4,quarter,01000,Belgium,40192915,checked,2,,S510.A1N_Landbouwstat_1981_11-12.pdf,81
@@ -25903,7 +25903,7 @@ public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,1973Q
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1973Q1,quarter,01000,Belgium,608300,checked,5,,S510.A1F_Stat_agri_1974_11-12.pdf,47
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,carcass_weight_kg,kg,1973Q1,quarter,01000,Belgium,273765,checked,5,,S510.A1F_Stat_agri_1974_11-12.pdf,47
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,1973Q2,quarter,01000,Belgium,10998,checked,5,,S510.A1F_Stat_agri_1974_11-12.pdf,47
-public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1973Q2,quarter,01000,Belgium,479814,checked,3,814,S510.A1F_Stat_agri_1974_11-12.pdf,47
+public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1973Q2,quarter,01000,Belgium,479814,checked,3,,S510.A1F_Stat_agri_1974_11-12.pdf,47
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,carcass_weight_kg,kg,1973Q2,quarter,01000,Belgium,215922,checked,5,,S510.A1F_Stat_agri_1974_11-12.pdf,47
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,1973Q3,quarter,01000,Belgium,8608,checked,5,,S510.A1F_Stat_agri_1974_11-12.pdf,47
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1973Q3,quarter,01000,Belgium,377639,checked,6,,S510.A1F_Stat_agri_1974_11-12.pdf,47
@@ -25927,7 +25927,7 @@ public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,1974Q
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1974Q4,quarter,01000,Belgium,900685,checked,5,,S510.A1N_Landbouwstat_1975_11-12.pdf,54
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,carcass_weight_kg,kg,1974Q4,quarter,01000,Belgium,405324,checked,3,,S510.A1N_Landbouwstat_1975_11-12.pdf,54
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,1975,year,01000,Belgium,63041,checked,5,,S510.A1F_Stat_agri_1980_9-10.pdf,55
-public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1975,year,01000,Belgium,2699518,checked,22,699518,S510.A1F_Stat_agri_1981_5.pdf,46
+public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1975,year,01000,Belgium,2699518,checked,22,,S510.A1F_Stat_agri_1981_5.pdf,46
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,carcass_weight_kg,kg,1975,year,01000,Belgium,1214841,checked,18,,S510.A1F_Stat_agri_1980_9-10.pdf,55
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,head,animals,1975Q1,quarter,01000,Belgium,15150,checked,4,,S510.A1N_Landbouwstat_1976_11-12.pdf,51
 public_abattoirs,sheep,Schapen en lammeren,Moutons et agneaux,live_weight_kg,kg,1975Q1,quarter,01000,Belgium,703954,checked,4,,S510.A1N_Landbouwstat_1976_11-12.pdf,51
@@ -29102,7 +29102,7 @@ public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,carcass_weight_kg
 public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,head,animals,1979Q4,quarter,01000,Belgium,59,checked,8,,S510.A1F_Stat_agri_1981_5.pdf,46
 public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,live_weight_kg,kg,1979Q4,quarter,01000,Belgium,2008,checked,7,,S510.A1F_Stat_agri_1981_5.pdf,46
 public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,carcass_weight_kg,kg,1979Q4,quarter,01000,Belgium,863,checked,8,,S510.A1F_Stat_agri_1981_5.pdf,46
-public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,head,animals,1980,year,01000,Belgium,198,checked,3,193,S510.A1F_Stat_agri_1984_11-12.pdf,46
+public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,head,animals,1980,year,01000,Belgium,198,checked,3,,S510.A1F_Stat_agri_1984_11-12.pdf,46
 public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,live_weight_kg,kg,1980,year,01000,Belgium,6390,checked,18,,S510.A1F_Stat_agri_1982_3.pdf,54
 public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,carcass_weight_kg,kg,1980,year,01000,Belgium,2755,checked,18,,S510.A1F_Stat_agri_1982_3.pdf,54
 public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,live_weight_kg,kg,1980Q1,quarter,01000,Belgium,1293,checked,2,,S510.A1N_Landbouwstat_1980_9-10.pdf,55
@@ -30671,16 +30671,16 @@ public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,head,animals,2002
 public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,carcass_weight_kg,kg,2002Q3,quarter,90000,Namur,0,checked,2,,S510.A1F_Stat_agri_2003_1.pdf,73
 public_abattoirs,goats,Geiten en geitjes,Chèvres et chevreaux,carcass_weight_kg,kg,2006,year,90000,Namur,60,checked,2,,S510.A1F_Stat_agri_2007_1.pdf,74
 public_abattoirs,foals,Veulens,Poulains,head,animals,1964,year,01000,Belgium,5570,checked,7,,S510.A1F_Stat_agri_1970_04.pdf,44
-public_abattoirs,foals,Veulens,Poulains,live_weight_kg,kg,1964,year,01000,Belgium,1619152,checked,4,619152,S510.A1F_Stat_agri_1970_04.pdf,44
+public_abattoirs,foals,Veulens,Poulains,live_weight_kg,kg,1964,year,01000,Belgium,1619152,checked,4,,S510.A1F_Stat_agri_1970_04.pdf,44
 public_abattoirs,foals,Veulens,Poulains,carcass_weight_kg,kg,1964,year,01000,Belgium,971491,checked,6,,S510.A1F_Stat_agri_1970_04.pdf,44
 public_abattoirs,foals,Veulens,Poulains,head,animals,1965,year,01000,Belgium,5311,checked,9,,S510.A1F_Stat_agri_1970_10.pdf,46
-public_abattoirs,foals,Veulens,Poulains,live_weight_kg,kg,1965,year,01000,Belgium,1557520,checked,6,557520,S510.A1F_Stat_agri_1970_10.pdf,46
+public_abattoirs,foals,Veulens,Poulains,live_weight_kg,kg,1965,year,01000,Belgium,1557520,checked,6,,S510.A1F_Stat_agri_1970_10.pdf,46
 public_abattoirs,foals,Veulens,Poulains,carcass_weight_kg,kg,1965,year,01000,Belgium,934512,checked,10,,S510.A1F_Stat_agri_1970_10.pdf,46
 public_abattoirs,foals,Veulens,Poulains,head,animals,1966,year,01000,Belgium,4353,checked,8,,S510.A1F_Stat_agri_1970_10.pdf,46
-public_abattoirs,foals,Veulens,Poulains,live_weight_kg,kg,1966,year,01000,Belgium,1272649,checked,6,272649,S510.A1F_Stat_agri_1970_09.pdf,46
+public_abattoirs,foals,Veulens,Poulains,live_weight_kg,kg,1966,year,01000,Belgium,1272649,checked,6,,S510.A1F_Stat_agri_1970_09.pdf,46
 public_abattoirs,foals,Veulens,Poulains,carcass_weight_kg,kg,1966,year,01000,Belgium,763588,checked,10,,S510.A1F_Stat_agri_1970_10.pdf,46
 public_abattoirs,foals,Veulens,Poulains,head,animals,1967,year,01000,Belgium,3652,checked,10,,S510.A1N_Landbouwstat_1970_07-08.pdf,54
-public_abattoirs,foals,Veulens,Poulains,live_weight_kg,kg,1967,year,01000,Belgium,1111184,checked,8,111184,S510.A1F_Stat_agri_1972_11-12.pdf,74
+public_abattoirs,foals,Veulens,Poulains,live_weight_kg,kg,1967,year,01000,Belgium,1111184,checked,8,,S510.A1F_Stat_agri_1972_11-12.pdf,74
 public_abattoirs,foals,Veulens,Poulains,carcass_weight_kg,kg,1967,year,01000,Belgium,666717,checked,12,,S510.A1F_Stat_agri_1972_11-12.pdf,74
 public_abattoirs,foals,Veulens,Poulains,head,animals,1967Q1,quarter,01000,Belgium,654,checked,4,,S510.A1N_Landbouwstat_1969_02.pdf,49
 public_abattoirs,foals,Veulens,Poulains,live_weight_kg,kg,1967Q1,quarter,01000,Belgium,168732,checked,4,,S510.A1N_Landbouwstat_1969_02.pdf,49
@@ -33153,7 +33153,7 @@ public_abattoirs,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,1969Q3,q
 public_abattoirs,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1969Q3,quarter,01000,Belgium,1840213,checked,6,,S510.A1N_Landbouwstat_1970_07-08.pdf,54
 public_abattoirs,horses,Andere paarden,Autres chevaux,head,animals,1970,year,01000,Belgium,22043,checked,9,,S510.A1F_Stat_agri_1975_7-8.pdf,55
 public_abattoirs,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,1970,year,01000,Belgium,13108942,checked,8,,S510.A1F_Stat_agri_1974_11-12.pdf,48
-public_abattoirs,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1970,year,01000,Belgium,7865337,checked,11,1959330,S510.A1F_Stat_agri_1974_11-12.pdf,48
+public_abattoirs,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1970,year,01000,Belgium,7865337,checked,11,,S510.A1F_Stat_agri_1974_11-12.pdf,48
 public_abattoirs,horses,Andere paarden,Autres chevaux,head,animals,1970Q1,quarter,01000,Belgium,6345,checked,2,,S510.A1N_Landbouwstat_1970_07-08.pdf,54
 public_abattoirs,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,1970Q1,quarter,01000,Belgium,3806866,checked,2,,S510.A1N_Landbouwstat_1970_07-08.pdf,54
 public_abattoirs,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1970Q1,quarter,01000,Belgium,2284113,checked,2,,S510.A1N_Landbouwstat_1970_07-08.pdf,54
@@ -33405,8 +33405,8 @@ public_abattoirs,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1992Q
 public_abattoirs,horses,Andere paarden,Autres chevaux,head,animals,1992Q2,quarter,01000,Belgium,718,checked,4,,S510.A1N_Landbouwstat_1993_2.pdf,50
 public_abattoirs,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,1992Q2,quarter,01000,Belgium,336973,checked,4,,S510.A1N_Landbouwstat_1993_2.pdf,50
 public_abattoirs,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1992Q2,quarter,01000,Belgium,202185,checked,4,,S510.A1N_Landbouwstat_1993_2.pdf,50
-public_abattoirs,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,1992Q3,quarter,01000,Belgium,294626,checked,4,294626,S510.A1F_Stat_agri_1993_2.pdf,50
-public_abattoirs,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1992Q3,quarter,01000,Belgium,176777,checked,4,176777,S510.A1N_Landbouwstat_1993_2.pdf,50
+public_abattoirs,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,1992Q3,quarter,01000,Belgium,294626,checked,4,,S510.A1F_Stat_agri_1993_2.pdf,50
+public_abattoirs,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1992Q3,quarter,01000,Belgium,176777,checked,4,,S510.A1N_Landbouwstat_1993_2.pdf,50
 public_abattoirs,horses,Andere paarden,Autres chevaux,head,animals,1992Q4,quarter,01000,Belgium,662,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,50
 public_abattoirs,horses,Andere paarden,Autres chevaux,live_weight_kg,kg,1992Q4,quarter,01000,Belgium,330614,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,50
 public_abattoirs,horses,Andere paarden,Autres chevaux,carcass_weight_kg,kg,1992Q4,quarter,01000,Belgium,198368,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,50
@@ -36270,8 +36270,8 @@ public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1969Q
 public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1969Q3,quarter,01000,Belgium,556676,checked,8,,S510.A1N_Landbouwstat_1970_07-08.pdf,54
 public_abattoirs,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1969Q3,quarter,01000,Belgium,108606963,checked,8,,S510.A1N_Landbouwstat_1970_07-08.pdf,54
 public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1969Q3,quarter,01000,Belgium,69465421,checked,7,,S510.A1N_Landbouwstat_1970_07-08.pdf,54
-public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1970,year,01000,Belgium,2577729,checked,11,609541,S510.A1F_Stat_agri_1974_11-12.pdf,48
-public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1970,year,01000,Belgium,312159506,checked,8,74630930,S510.A1F_Stat_agri_1974_11-12.pdf,48
+public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1970,year,01000,Belgium,2577729,checked,11,,S510.A1F_Stat_agri_1974_11-12.pdf,48
+public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1970,year,01000,Belgium,312159506,checked,8,,S510.A1F_Stat_agri_1974_11-12.pdf,48
 public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1970Q1,quarter,01000,Belgium,597646,checked,2,,S510.A1N_Landbouwstat_1970_07-08.pdf,54
 public_abattoirs,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1970Q1,quarter,01000,Belgium,114018595,checked,1,,S510.A1N_Landbouwstat_1970_07-08.pdf,54
 public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1970Q1,quarter,01000,Belgium,73492810,checked,2,,S510.A1N_Landbouwstat_1970_07-08.pdf,54
@@ -36288,7 +36288,7 @@ public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1972Q1,quarte
 public_abattoirs,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1972Q1,quarter,01000,Belgium,120076447,checked,3,,S510.A1N_Landbouwstat_1974_3-4.pdf,47
 public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1972Q1,quarter,01000,Belgium,77199688,checked,3,,S510.A1N_Landbouwstat_1974_3-4.pdf,47
 public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1972Q2,quarter,01000,Belgium,608779,checked,4,,S510.A1F_Stat_agri_1974_3-4.pdf,47
-public_abattoirs,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1972Q2,quarter,01000,Belgium,117846581,checked,4,846581,S510.A1F_Stat_agri_1974_3-4.pdf,47
+public_abattoirs,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1972Q2,quarter,01000,Belgium,117846581,checked,4,,S510.A1F_Stat_agri_1974_3-4.pdf,47
 public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1972Q2,quarter,01000,Belgium,76296791,checked,6,,S510.A1F_Stat_agri_1972_11-12.pdf,74
 public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1972Q3,quarter,01000,Belgium,621086,checked,3,,S510.A1N_Landbouwstat_1974_3-4.pdf,47
 public_abattoirs,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1972Q3,quarter,01000,Belgium,116013304,checked,3,,S510.A1F_Stat_agri_1972_11-12.pdf,74
@@ -36524,13 +36524,13 @@ public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1992Q
 public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1992Q2,quarter,01000,Belgium,700909,checked,3,,S510.A1N_Landbouwstat_1993_2.pdf,50
 public_abattoirs,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1992Q2,quarter,01000,Belgium,142936472,checked,4,,S510.A1N_Landbouwstat_1993_2.pdf,50
 public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1992Q2,quarter,01000,Belgium,94610580,checked,4,,S510.A1N_Landbouwstat_1993_2.pdf,50
-public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1992Q3,quarter,01000,Belgium,693031,checked,4,693031,S510.A1F_Stat_agri_1993_2.pdf,50
+public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1992Q3,quarter,01000,Belgium,693031,checked,4,,S510.A1F_Stat_agri_1993_2.pdf,50
 public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1992Q4,quarter,01000,Belgium,771333,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,50
 public_abattoirs,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1992Q4,quarter,01000,Belgium,163400075,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,50
 public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1992Q4,quarter,01000,Belgium,108402159,checked,2,,S510.A1F_Stat_agri_1993_2.pdf,50
 public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1993,year,01000,Belgium,3068042,checked,8,,S510.A1F_Stat_agri_1997_1.pdf,32
-public_abattoirs,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1993,year,01000,Belgium,576354826,checked,5,1576354826,S510.A1F_Stat_agri_1997_1.pdf,32
-public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1993,year,01000,Belgium,396795419,checked,3,1396795419,S510.A1F_Stat_agri_1997_1.pdf,32
+public_abattoirs,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1993,year,01000,Belgium,576354826,checked,5,,S510.A1F_Stat_agri_1997_1.pdf,32
+public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1993,year,01000,Belgium,396795419,checked,3,,S510.A1F_Stat_agri_1997_1.pdf,32
 public_abattoirs,all,Alle dieren,Ensemble des animaux,head,animals,1993Q1,quarter,01000,Belgium,772681,checked,7,,S510.A1N_Landbouwstat_1994_2.pdf,50
 public_abattoirs,all,Alle dieren,Ensemble des animaux,live_weight_kg,kg,1993Q1,quarter,01000,Belgium,148816433,consensus,6,,S510.A1F_Stat_agri_1994_1.pdf,54
 public_abattoirs,all,Alle dieren,Ensemble des animaux,carcass_weight_kg,kg,1993Q1,quarter,01000,Belgium,99690557,checked,1,,S510.A1N_Landbouwstat_1994_2.pdf,50
