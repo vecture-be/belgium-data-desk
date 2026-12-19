@@ -59,7 +59,7 @@ TITLE = re.compile(r"^\s*([0-9IVX]{1,4})\s*[.\-]+\s*-?\s*([A-Za-zÀ-ÿ].{6,})")
 YEAR = re.compile(r"^(19[4-9]\d|20[0-1]\d)\b")
 SITU = re.compile(r"(toestand van het|situation d[eu']\s*l?.?\s*(?:ann[ée]e|trimestre)|toestand)\D*(19\d\d|20\d\d)", re.I)
 QUARTER = re.compile(r"^(1|2|3|4)\s*[eè°r]{0,3}\s*(kwartaal|trimestre)", re.I)
-MONTHS = ["jan", "feb", "maa|mar", "apr|avr", "mei|mai", "jun|juin", "jul|juil", "aug|aoû|aou", "sep", "okt|oct", "nov", "dec|déc"]
+MONTHS = ["jan", "feb|f.v", "maa|mar", "apr|avr", "mei|mai", "jun|juin", "jul|juil", "aug|aoû|aou", "sep", "okt|oct", "nov", "dec|déc"]
 
 
 def month_of(t):

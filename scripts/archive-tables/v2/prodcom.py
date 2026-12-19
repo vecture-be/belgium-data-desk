@@ -36,7 +36,11 @@ def period_columns(L, cw):
             if m and 1 <= int(m.group(1)) <= 12:
                 cols.append((w[3], f"{m.group(2)}:{int(m.group(1))}"))
         if cols:
-            return cols, y
+            yr = [per[:4] for _, per in cols]
+            top = max(set(yr), key=yr.count)
+            if len(cols) >= 3 and yr.count(top) == len(cols) - 1:  # '01/1996 02/1986 03/1996': one year misread
+                cols = [(x, f"{top}{per[4:]}") for x, per in cols]
+            return (cols, y) if month_header_ok(cols, True) else (None, None)
         years = [(w, R.PUNCT.sub("", w[0])) for w in ws if re.fullmatch(r"(19|20)\d\d", R.PUNCT.sub("", w[0]))]
         if years:
             yw, year = years[-1]
@@ -45,9 +49,40 @@ def period_columns(L, cw):
                 subs = [w for w in ws2 if re.fullmatch(r"\d{1,2}", R.PUNCT.sub("", w[0])) and 1 <= int(R.PUNCT.sub("", w[0])) <= 12
                         and w[1] > yw[1] - 30 * cw]
                 if len(subs) >= 2:
-                    return [(w[3], f"{year}:{int(R.PUNCT.sub('', w[0]))}") for w in subs], y2
+                    cols = [(w[3], f"{year}:{int(R.PUNCT.sub('', w[0]))}") for w in subs]
+                    return (cols, y2) if month_header_ok(cols, False) else (None, None)
             return [(yw[3], f"{year}:Y")], y
     return None, None
+
+
+def month_header_ok(cols, explicit):
+    """Month columns stand in order at an even pitch. explicit: the header prints 'MM/YYYY', so a lost label leaves a gap
+    ('01 03 04') that the pitch confirms. Bare digits ('2 2', '9 6') must run on without a gap and be at least three:
+    otherwise a digit is misread, and no column of the page can be trusted to be the month it says."""
+    cols = sorted(cols)
+    n = [int(per[:4]) * 12 + int(per[5:]) for _, per in cols]
+    steps = [b - a for a, b in zip(n, n[1:])]
+    if any(d < 1 for d in steps) or (not explicit and (len(n) < 3 or any(d != 1 for d in steps))):
+        return False
+    pitch = [(x1 - x0) / d for (x0, _), (x1, _), d in zip(cols, cols[1:], steps)]
+    return not pitch or max(pitch) <= 1.35 * min(pitch)
+
+
+def out_of_order(codes):
+    """Positions of codes that break the printed order. Codes ascend down every page (a group stands above its sub-codes);
+    a tariff heading quoted in a description ('parts of machines of SH 8481') or a misread digit does not fit in. Of two equally long orders the one within the page's own divisions (first two digits) wins."""
+    n = len(codes); prev = [-1] * n
+    div = [c[:2] for c in codes]
+    weight = [1 + div.count(d) / (n + 1) for d in div]
+    best = list(weight)
+    for i in range(n):
+        for j in range(i):
+            if codes[j] < codes[i] and best[j] + weight[i] > best[i]:
+                best[i], prev[i] = best[j] + weight[i], j
+    keep, i = set(), max(range(n), key=lambda i: best[i], default=-1)
+    while i >= 0:
+        keep.add(i); i = prev[i]
+    return set(range(n)) - keep
 
 
 def value_clusters(L, cw, xmin):
@@ -145,7 +180,12 @@ def readings(doc):
                 j = min(range(len(cols)), key=lambda j: abs(cols[j][0] - x1))
                 if abs(cols[j][0] - x1) <= 4 * cw and cols[j][1] not in cur["vals"]:
                     cur["vals"][cols[j][1]] = val
-        for it in items:
+        wrong = out_of_order([it["code"] for it in items])
+        if len(wrong) > .3 * len(items):
+            continue  # a right-hand page (months 05-12 and the year, no codes): its "codes" are stray digits of numbers
+        for n_it, it in enumerate(items):
+            if n_it in wrong:
+                continue
             for per, v in it["vals"].items():
                 yield {"table": kind, "code": it["code"], "period": per, "value": v,
                        "unit": money if kind == "value" else (it["unit"] or "?"),

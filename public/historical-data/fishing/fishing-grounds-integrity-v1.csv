@@ -1,3 +1,7 @@
 fishing_ground,measure,period,value,basis,pdfs_agree,earlier_printing,source_pdf,source_page,status,reason
-bristol,value_100eur,2005-01,5,checked,1,,S510.A1N_Landbouwstat_2006_1.pdf,95,withheld,implausible: 0.10 EUR per kg landed
-coastal,value_1000bef,1980,344263,consensus,10,,S510.A1F_Stat_agri_1988_7-12.pdf,79,withheld,identity year = sum of months fails (344263 printed vs 334262 summed)
+bristol,value_100eur,2005-01,5.0,checked,1,,S510.A1N_Landbouwstat_2006_1.pdf,95,withheld,implausible: 0.10 EUR per kg landed
+ns_midwest,qty_1000kg,2005-01,39.0,checked,4,,S510.A1N_Landbouwstat_2007_1.pdf,96,withheld,identity total = sum of grounds fails (1590.0 printed vs 1595.0 summed)
+iceland,qty_1000kg,1976,5296.0,checked,55,,S510.A1F_Stat_agri_1982_3.pdf,34,published_source_contradiction,year = sum of months: the bulletins print 5296 as the total and parts adding up to 5262; every figure is confirmed by another sum or by many scans
+iceland,value_1000bef,1976,138580.0,checked,44,,S510.A1F_Stat_agri_1982_3.pdf,34,published_source_contradiction,year = sum of months: the bulletins print 138580 as the total and parts adding up to 137790; every figure is confirmed by another sum or by many scans
+ireland_sw,qty_1000kg,1982,1845.0,checked,26,,S510.A1F_Stat_agri_1988_7-12.pdf,80,published_source_contradiction,year = sum of months: the bulletins print 1845 as the total and parts adding up to 1835; both are read identically in several issues
+irish_sea,value_1000bef,1990,265460.0,checked,8,,S510.A1N_Landbouwstat_1997_2.pdf,18,published_source_contradiction,year = sum of months: the bulletins print 265460 as the total and parts adding up to 261333; every figure is confirmed by another sum or by many scans

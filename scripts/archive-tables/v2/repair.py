@@ -17,6 +17,7 @@ class Repairer:
     def __init__(self, best, cells, support, eds, contested):
         self.best, self.cells, self.support, self.eds, self.contested = best, cells, support, eds, contested
         self.changed = {}
+        self.locked = set()  # cells another sum already confirms: never replaced (set by the build)
         self.copies = set()  # cells whose reading also stands under another table (set by the build)
 
     def holds(self, vals, n_parts):
@@ -32,6 +33,8 @@ class Repairer:
             return False
         fits = []
         for i, k in enumerate(keys):
+            if k in self.locked:
+                continue
             first_best = min(self.eds[k][p] for p in self.cells[k][self.best[k]])
             for alt in self.cells[k]:
                 if alt == self.best[k]:

@@ -6,7 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-import integrity, from_public, titles  # noqa: E402
+import integrity, from_public, titles, fishing, prodcom  # noqa: E402
 
 ROOT = HERE.parents[2]
 
@@ -121,6 +121,67 @@ def test_known_published_values():
     assert val("condemned", "cows", "head", "2004", "01000") == 1007
     assert val("emergency", "cows", "head", "2004", "01000") == 918
     assert val("condemned", "pigs", "head", "1990", "01000") == 306965
+
+
+def test_prodcom_codes_and_month_headers():
+    # 1997_06 p138: "parts of machines of GS 8481" is a description, not a product; 1998_01 p78: 151113 misread as 151118
+    assert prodcom.out_of_order(["291313", "8481", "29139000"]) == {1}
+    assert prodcom.out_of_order(["15111200", "151118", "15111330", "15111390"]) == {1}
+    assert prodcom.out_of_order(["1511", "15111", "151111", "15111140", "15112"]) == set()
+    # 1999_12 p140 was read as months "2 2", 2000_03 p193 as "9 6"; "01 03 04" at a double pitch has only lost a label
+    assert not prodcom.month_header_ok([(100, "1999:2"), (200, "1999:2")], False)
+    assert not prodcom.month_header_ok([(100, "1999:9"), (200, "1999:6")], False)
+    assert prodcom.month_header_ok([(100, "1999:1"), (200, "1999:2"), (300, "1999:3")], False)
+    assert prodcom.month_header_ok([(100, "1996:1"), (300, "1996:3"), (400, "1996:4")], True)
+    assert not prodcom.month_header_ok([(100, "1996:1"), (200, "1996:3"), (300, "1996:4")], True)
+
+
+def test_prodcom_subcodes_above_group():
+    # 15111 in 1997-01: fresh pork stands under 151113 and again under the misread code 151118
+    pc = lambda code, v: {"table": "value", "code": code, "unit": "1000bef", "period": "1997-01", "value": v, "pdfs_agree": 2,
+                          "provisional_value": None, "sources": [["S600.A2F_Stat_ind_1998_02.pdf", 78]], "desc": {}}
+    g, K = integrity.prodcom([pc("15111", 2109968), pc("151111", 437557), pc("151113", 1356341), pc("151114", 153932), pc("151118", 1356341)])
+    assert {k[1] for k in g.withheld} == {"151113", "151118"}, g.withheld
+
+
+def test_known_prodcom_codes():
+    d = json.loads((ROOT / "public/historical-data/industry/prodcom-v1.json").read_text(encoding="utf-8"))
+    codes = {r[1] for r in d["rows"]}
+    assert not codes & {"8481", "4820", "8438", "8461", "151118", "81621157"}, "misread or quoted codes"
+    assert {r[3][:4] for r in d["rows"]} == {"1996", "1997"}
+
+
+def test_fishing_grid():
+    # 1980_5-6 p27 and 2008_1 p96: the second table fills only three of its four grounds; Moray-Firth is all dashes
+    nums = [407] * 15 + [561] * 15 + [1028, 1182] * 2 + [1338, 1494] * 24
+    g = fishing.fit_grid(nums, [], 4, 10, True)
+    assert g and abs(g[4] - 1028) < 16 and abs(g[2] - 717) < 16, g
+    # numbers of two grounds only fit several grids: not read
+    assert fishing.fit_grid([600, 750] * 20, [], 4, 10, False) is None
+
+
+def fish(gr, me, pe, v, n=3):
+    return {"table": "landed_belgium", "ground": gr, "measure": me, "period": pe, "value": v, "pdfs_agree": n, "method": "checked",
+            "provisional_value": None, "sources": [["S510.A1N_Landbouwstat_1992_4.pdf", 36]]}
+
+
+def test_fishing_sum_of_grounds():
+    G = dict(coastal=325, ns_south=436, ns_midwest=1516, ns_mideast=131, channel=65, bristol=46, ireland_sw=69, iceland=619, irish_sea=74)
+    rows = [fish(k, "qty_1000kg", "1973-09", v, 5) for k, v in G.items()] + [fish("total", "qty_1000kg", "1973-09", 3281, 6)]
+    assert not integrity.fishing(rows)[0].withheld
+    # 1974_11-12 p30, columns shifted: a value in BEF under "quantity"
+    g, K = integrity.fishing(rows + [fish("other", "qty_1000kg", "1973-09", 12619, 1)])
+    assert set(g.withheld) == {("other", "qty_1000kg", "1973-09")}, g.withheld
+
+
+def test_known_fishing_values():
+    # read on the scans: 1992_4 p36 and 1982_4-5 p29
+    d = json.loads((ROOT / "public/historical-data/fishing/fishing-grounds-v1.json").read_text(encoding="utf-8"))
+    val = {tuple(r[:3]): r[3] for r in d["rows"]}
+    assert val[("irish_sea", "value_1000bef", "1990-01")] == 11590 and val[("other", "qty_1000kg", "1990-08")] == 13
+    assert val[("scotland_w", "value_1000bef", "1989")] == 3551 and val[("fladen", "qty_1000kg", "1976")] == 27
+    assert val[("ns_north", "qty_1000kg", "1981-04")] == 59 and val[("channel", "value_1000bef", "1981-12")] == 39312
+    assert not any(k[0] == "other" and k[2] < "1974" and v for k, v in val.items())
 
 
 def test_published_files_pass():
