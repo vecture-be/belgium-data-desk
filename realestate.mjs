@@ -1,3 +1,4 @@
+import { rents } from "./rents.mjs";
 // real_estate_prices: what homes sell for in a Belgian municipality, province, region or Belgium, from Statbel's real-estate sales
 // statistics (deeds of sale; CC BY 4.0). Read from committed tables built by scripts/build-statbel-immo.mjs: no upstream request.
 // A median of few sales swings from year to year, so answers say how many sales a figure rests on and rankings skip small samples.
@@ -93,6 +94,8 @@ async function rank(P,assets,{within="Belgium",type="house",order="highest",limi
 
 export async function realEstatePrices(client,args={},{assets}={}){
   const P=await places(assets);if(!P)return{error:"The Statbel tables could not be read; try again shortly."};
+  if(args.market==="rent")return rents(P,assets,args);
+  if(args.landlord!=null||args.min_leases!=null)return {error:"landlord and min_leases require market=rent."};
   const meta=(await assets.json("/statbel/immo-areas-v1.json"))?.meta;
   if(!meta?.years?.length)return{error:"The Statbel real-estate metadata is unavailable."};
   if(args.rank_by&&args.rank_by!=="median_price")return{error:"rank_by must be median_price."};
