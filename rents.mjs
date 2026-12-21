@@ -1,11 +1,17 @@
 // FPS Finance annual housing leases. Never pool medians across municipalities,
 // lessor categories, years or property types. See scripts/build-rents.py.
+import {
+  dwellingContext,
+  quarterReader,
+  reversals,
+  seasonNote,
+} from "./rent-context.mjs";
 import { _statbelPlaces } from "./statbel.mjs";
 const { resolvePlace, label } = _statbelPlaces;
 const first = 2016,
   last = 2025;
 const mix =
-  "Registered student rooms and studios can pull the median down in university towns. These tables do not identify students, bedrooms or floor area. A low median alone cannot establish the cause or the rent of a family home.";
+  "Registered student rooms and studios can pull the median down in university towns. The register tables cannot isolate students or provide bedrooms, bathrooms or €/m². Dropping Q3 can remove ordinary leases and retain student leases. A low median alone cannot establish the cause or the rent of a family home.";
 const scope =
   "Monthly contractual base rent in euros excluding charges, for registered housing leases taking effect that year. Registration may be incomplete. These are neither asking rents nor the indexed rents of all sitting tenants.";
 const cohort =
@@ -169,6 +175,10 @@ export async function rents(P, assets, args) {
       processed_by: "Vecture BV",
     },
   };
+  const reader = typed
+    ? null
+    : await quarterReader(assets, years, tables, index, rank_by);
+  if (reader) common.quarterly_source = reader.source;
   const summary = typed ? typedNote : scope;
   function figure(k, history) {
     const current = observation(tables[0][k], index);
@@ -236,6 +246,11 @@ export async function rents(P, assets, args) {
             ? ranking[i - 1].rank
             : i + 1),
     );
+    if (reader)
+      for (const row of ranking) row.seasonality = reader.read(row.nis_code);
+    const flagged = ranking.filter(
+      (row) => row.seasonality?.q3_majority_lower_median,
+    );
     const ties = rows
       .slice(limit)
       .filter((v) => v.median_eur === ranking.at(-1)?.median_eur).length;
@@ -262,6 +277,16 @@ export async function rents(P, assets, args) {
             rows[0].median_eur +
             "/month. Equal medians share a rank."
           : "No eligible municipalities.",
+        ...(flagged.length
+          ? [
+              "Q3 accounts for most starts at a lower median than each other quarter in " +
+                flagged
+                  .map((r) => r.municipality.split(" / ")[0])
+                  .join(", ")
+                  .slice(0, 420) +
+                ". Annual ranks can reflect the mix of leases.",
+            ]
+          : []),
         summary,
         mix,
       ],
@@ -288,7 +313,14 @@ export async function rents(P, assets, args) {
     const row = tables[0][k],
       f = figure(k, true);
     const entry = { ...area, ...f };
+    if (area.level === "municipality")
+      entry.dwelling_context = dwellingContext(
+        k,
+        P.data.places[k].region,
+        year,
+      );
     if (!typed && row) {
+      entry.seasonality = reader.read(k);
       const privateRent = observation(row, 0),
         all = observation(row, 1);
       entry.comparison = {
@@ -325,7 +357,8 @@ export async function rents(P, assets, args) {
             (f.leases ? " from " + f.leases + " leases" : "") +
             (f.small_sample ? " (small sample)" : "")
           : f.status) +
-        ".",
+        "." +
+        seasonNote(entry.seasonality),
     );
   }
   if (!places.length)
@@ -333,8 +366,22 @@ export async function rents(P, assets, args) {
       error: errors.map((e) => e.error).join(" "),
       place_errors: errors,
     };
+  const pairs = reversals(places);
+  if (pairs.length) {
+    const first = pairs[0];
+    const a = places.find(
+      (p) => p.nis_code === first.lower_annual_but_higher_in_q1_q2_q4,
+    );
+    const b = places.find((p) => p.nis_code === first.compared_with);
+    const i = places.indexOf(a);
+    facts[i] +=
+      " Its annual median is lower than that of " +
+      b.place +
+      ", yet higher in each of Q1, Q2 and Q4.";
+  }
   return {
     ...common,
+    ...(pairs.length ? { seasonal_rank_reversals: pairs } : {}),
     places,
     key_facts: [
       ...facts,

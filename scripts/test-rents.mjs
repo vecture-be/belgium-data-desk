@@ -24,7 +24,11 @@ async function call(args, fail = false) {
     await handleMcp(
       new Request("https://desk.example/mcp", { method: "POST", body }),
       env,
-      { dov: { fetchImpl: async () => assert.fail("unexpected upstream fetch") } },
+      {
+        dov: {
+          fetchImpl: async () => assert.fail("unexpected upstream fetch"),
+        },
+      },
     )
   ).json();
   assert.equal(
@@ -154,3 +158,99 @@ for (let year = 2016; year <= 2025; year++) {
   }
 }
 console.log("Rental MCP coverage and source controls passed");
+
+// Compare like calendar quarters without interpreting any lease as a student lease.
+const { quarterEvidence, quarterReader } = await import("../rent-context.mjs");
+const comparison = await rent({
+  places: ["Leuven", "Zottegem", "Gand", "Namur", "City of Brussels", "Herent"],
+});
+const [leuven, zottegem, ghent, namur, brussels] = comparison.places;
+assert.deepEqual(
+  leuven.seasonality.quarters.map((q) => [q.leases, q.median_eur]),
+  [
+    [630, 940],
+    [607, 970],
+    [4257, 575],
+    [754, 975],
+  ],
+);
+assert.equal(leuven.seasonality.q3_share_pct, 68.1);
+assert.deepEqual(
+  leuven.seasonality.other_quarter_medians_range_eur,
+  [940, 975],
+);
+assert.deepEqual(
+  leuven.seasonality.q3_majority_lower_median_years,
+  [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+);
+assert.equal(ghent.seasonality.q3_majority_lower_median, true);
+assert.equal(zottegem.seasonality.q3_majority_lower_median, false);
+assert.ok(
+  comparison.seasonal_rank_reversals.some(
+    (r) =>
+      r.lower_annual_but_higher_in_q1_q2_q4 === "24062" &&
+      r.compared_with === "41081",
+  ),
+);
+assert.match(comparison.key_facts[0], /Q1, Q2 and Q4/);
+assert.match(namur.dwelling_context.regional_estimator.url, /wallonie/);
+assert.match(brussels.dwelling_context.regional_estimator.url, /brussels/);
+assert.equal(leuven.dwelling_context.independent_benchmarks[1].mean_eur, 1110);
+const allLeuven = (await rent({ landlord: "all", places: ["Leuven"] }))
+  .places[0];
+assert.equal(allLeuven.seasonality.quarters[2].leases, 7725);
+assert.equal(allLeuven.seasonality.quarters[2].median_eur, 570);
+const old = (await rent({ places: ["Leuven"], year: 2016 })).places[0];
+assert.equal(old.dwelling_context.independent_benchmarks, undefined);
+assert.deepEqual(old.seasonality.comparable_years, [2016]);
+assert.equal(
+  (await rent({ places: ["Leuven"], type: "house" })).places[0].seasonality,
+  undefined,
+);
+const bottom = await rent({
+  rank_by: "median_price",
+  order: "lowest",
+  limit: 25,
+});
+assert.equal(
+  bottom.ranking.find((r) => r.nis_code === "24062").seasonality
+    .q3_majority_lower_median,
+  true,
+);
+assert.match(bottom.key_facts.join(" "), /Leuven/);
+const evidence = (n, m = 500) =>
+  quarterEvidence(
+    [
+      [20, 600],
+      [20, 650],
+      [n, m],
+      [20, 700],
+    ],
+    60 + n,
+  );
+assert.equal(evidence(60).q3_majority_lower_median, false);
+assert.equal(evidence(61, 600).q3_majority_lower_median, false);
+assert.equal(evidence(61).q3_majority_lower_median, true);
+assert.equal(evidence(61, null).status, "insufficient_quarterly_evidence");
+assert.equal(evidence(19).status, "insufficient_quarterly_evidence");
+assert.equal(
+  quarterEvidence(
+    [
+      [20, 600],
+      [20, 650],
+      [61, 500],
+      [20, 700],
+    ],
+    122,
+  ).status,
+  "unmatched_or_incomplete_counts",
+);
+const missing = await quarterReader(
+  { json: async () => null },
+  [2025],
+  [{}],
+  0,
+  false,
+);
+assert.equal(missing.read("24062").status, "unmatched_or_incomplete_counts");
+console.log("Quarterly lease comparisons and missing-data checks passed");
