@@ -1,3 +1,4 @@
+import { enrichRent } from "./rent-benchmarks.mjs";
 // FPS Finance annual housing leases. Never pool medians across municipalities,
 // lessor categories, years or property types. See scripts/build-rents.py.
 import {
@@ -355,7 +356,12 @@ export async function rents(P, assets, args) {
             f.median_eur +
             "/month" +
             (f.leases ? " from " + f.leases + " leases" : "") +
-            (f.small_sample ? " (small sample)" : "")
+            (f.small_sample ? " (small sample)" : "") +
+            (f.median_including_reported_charges_eur
+              ? ", €" +
+                f.median_including_reported_charges_eur +
+                " including reported charges"
+              : "")
           : f.status) +
         "." +
         seasonNote(entry.seasonality),
@@ -366,6 +372,14 @@ export async function rents(P, assets, args) {
       error: errors.map((e) => e.error).join(" "),
       place_errors: errors,
     };
+  common.benchmark_notes = await enrichRent(
+    P,
+    assets,
+    places,
+    year,
+    typed,
+    (k) => observation(tables[0][k], index),
+  );
   const pairs = reversals(places);
   if (pairs.length) {
     const first = pairs[0];
@@ -378,6 +392,71 @@ export async function rents(P, assets, args) {
       " Its annual median is lower than that of " +
       b.place +
       ", yet higher in each of Q1, Q2 and Q4.";
+  }
+  if (places.length === 1) {
+    const p = places[0],
+      local = p.local_comparison,
+      b = p.budget;
+    if (b)
+      facts.push(
+        "Twelve months at this rent: €" +
+          b.annualized_rent_eur +
+          (b.annualized_including_reported_charges_eur
+            ? ", or €" +
+              b.annualized_including_reported_charges_eur +
+              " with reported charges"
+            : "") +
+          ". On €4,000 monthly household take-home pay the rent alone would use " +
+          b.scenarios[1].rent_pct +
+          "%.",
+      );
+    if (local?.higher_than_requested != null)
+      facts.push(
+        "Of " +
+          local.eligible_neighbours +
+          " eligible bordering municipalities, " +
+          local.higher_than_requested +
+          " have a higher median, " +
+          local.lower_than_requested +
+          " lower and " +
+          local.same_as_requested +
+          " equal." +
+          (local.province?.median_eur
+            ? " Province €" + local.province.median_eur + "."
+            : "") +
+          (local.region?.median_eur
+            ? " Region €" + local.region.median_eur + "."
+            : ""),
+      );
+    if (p.family_housing)
+      facts.push(
+        "Family suitability is unknown. The tables do not show bedrooms, usable area or bathrooms." +
+          (p.family_housing.house_median_eur
+            ? " The separate all-landlord workbook reports a house median of €" +
+              p.family_housing.house_median_eur +
+              " by signature year."
+            : ""),
+      );
+    const { real_rent: r, rent_relative_to_income: i } = p.purchasing_power;
+    if (r.from)
+      facts.push(
+        "Inflation-adjusted median rent change (" +
+          r.from +
+          "–" +
+          r.to +
+          "): " +
+          r.relative_change_pct +
+          "%." +
+          (i.from
+            ? " Rent relative to taxable income per resident (" +
+              i.from +
+              "–" +
+              i.to +
+              ") changed by " +
+              i.relative_change_pct +
+              "%."
+            : ""),
+      );
   }
   return {
     ...common,

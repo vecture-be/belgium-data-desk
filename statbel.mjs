@@ -518,4 +518,8 @@ export async function belgianStatistics(client,args,{assets}={}){
 }
 
 /** Place resolution shared with other Statbel-based tools (tools/real-estate-prices.mjs): names, NIS codes, 2025 mergers. */
-export const _statbelPlaces={places,resolvePlace,label};
+async function incomePerResident(P,assets,r){
+  const rows=(await series(P,assets,r))?.income;
+  return new Map(uniqueValid(rows,INC,validIncome).map(v=>[v.year,v.net_taxable/v.residents]));
+}
+export const _statbelPlaces={places,resolvePlace,label,incomePerResident};

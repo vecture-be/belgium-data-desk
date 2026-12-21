@@ -69,3 +69,43 @@ Municipal results link to the relevant regional estimator. Two independent
 2025 Leuven observations are quoted with their own sources, populations and
 units as context. The listing link is for current asking prices only. No
 external comparison is included in a calculation or ranking.
+
+## Municipal comparisons, budgets and purchasing power
+
+For an example use `{"market":"rent","places":["Leuven","Zottegem"]}`.
+The default result for each requested place includes annualized medians,
+three hypothetical monthly take-home budgets (€2,500, €4,000, €5,500) and
+matched growth periods. Household income can come from one or several people.
+These amounts are examples, independent of fiscal statistics. A rent share
+is not a lending or affordability recommendation. Multiply each published
+monthly median separately by 12. Charges may omit utilities. Never infer
+typical charges from a difference between two medians.
+
+Municipal results compare the same year, landlord group and property series
+in all Belgian municipalities sharing a line segment on 1 January 2025.
+The geography is fixed even for older years. Percentage changes in the mix
+of properties are not controlled for. Point contacts are excluded. Entries
+without a usable median or with fewer than 20 reported leases cannot determine
+the comparison counts. Counts are unavailable for the dwelling workbook.
+Province and region use directly published medians in the combined residential
+series only. Brussels has no province. The dwelling workbook gives comparison
+prices for houses and apartments without establishing family suitability.
+
+For inflation use the arithmetic mean of 12 monthly national all-items CPI
+values (base 2013). For income use unrounded Statbel net taxable income per
+resident, by income year. Match both rent endpoints to available benchmark
+years, ending at the requested year for CPI and the latest common year for
+income. The earliest usable baseline in the preceding five years sets the
+length. Exclude known small rent samples and report insufficient evidence
+when fewer than two endpoints qualify. Relative change is 100 ×
+((rent_end / rent_start) / (benchmark_end / benchmark_start) − 1).
+No tax returns are equated with households. No income series is used at
+arrondissement level.
+
+To refresh, download the Statbel [2025 statistical sectors](https://statbel.fgov.be/en/open-data/statistical-sectors-2025)
+(Lambert 72 shapefile) and [CPI](https://statbel.fgov.be/en/open-data/consumer-price-index-and-health-index)
+(all base years ZIP) linked in public/rents/benchmarks.json. Run
+`python3 scripts/build-rent-benchmarks.py geo.zip cpi.zip` with pyshp 3.
+Review the hashes, boundary vintage, neighbour symmetry and monthly coverage.
+Income uses the validated Statbel shards already used by belgian_statistics.
+These are Belgium Data Desk calculations using Statbel and FPS Finance data.
