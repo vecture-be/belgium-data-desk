@@ -254,3 +254,124 @@ const missing = await quarterReader(
 );
 assert.equal(missing.read("24062").status, "unmatched_or_incomplete_counts");
 console.log("Quarterly lease comparisons and missing-data checks passed");
+
+const { budget, growth } = await import("../rent-benchmarks.mjs");
+const benchmarks = JSON.parse(
+  readFileSync(new URL("../public/rents/benchmarks.json", import.meta.url)),
+);
+const registry = JSON.parse(
+  readFileSync(new URL("../public/statbel/places-v1.json", import.meta.url)),
+).places;
+assert.deepEqual(
+  Object.keys(benchmarks.neighbours).sort(),
+  Object.keys(registry).sort(),
+);
+let boundaries = 0;
+for (const [code, adj] of Object.entries(benchmarks.neighbours)) {
+  assert.equal(adj.length, new Set(adj).size);
+  assert.ok(adj.length > 0 && !adj.includes(code));
+  for (const other of adj)
+    assert.ok(benchmarks.neighbours[other].includes(code));
+  boundaries += adj.length;
+}
+assert.equal(boundaries, 3160);
+for (let y = 2016; y <= 2025; y++) {
+  const months = benchmarks.monthly_cpi_2013[y];
+  assert.equal(months.length, 12);
+  assert.ok(months.every((n) => Number.isFinite(n) && n > 0));
+}
+assert.deepEqual(
+  leuven.local_comparison.adjacent.map((p) => p.nis_code),
+  ["24009", "24011", "24033", "24038", "24043", "24066", "24086", "24094"],
+);
+assert.equal(leuven.local_comparison.higher_than_requested, 8);
+assert.equal(leuven.local_comparison.province.median_eur, 925);
+assert.equal(leuven.local_comparison.region.median_eur, 850);
+assert.equal(brussels.local_comparison.province, undefined);
+assert.equal(brussels.local_comparison.region.nis_code, "04000");
+assert.equal(leuven.family_housing.suitability, "unknown");
+assert.equal(leuven.family_housing.house_median_eur, 720);
+assert.equal(leuven.budget.annualized_including_reported_charges_eur, 8880);
+assert.deepEqual(zottegem.budget.scenarios[1], {
+  monthly_take_home_eur: 4000,
+  rent_pct: 19.88,
+  including_reported_charges_pct: 20.5,
+  remaining_after_rent_eur: 3205,
+  remaining_after_reported_total_eur: 3180,
+});
+assert.equal(zottegem.purchasing_power.real_rent.relative_change_pct, -0.94);
+assert.equal(zottegem.purchasing_power.rent_relative_to_income.from, 2019);
+assert.equal(zottegem.purchasing_power.rent_relative_to_income.to, 2024);
+assert.equal(
+  zottegem.purchasing_power.rent_relative_to_income.relative_change_pct,
+  -1.98,
+);
+assert.equal(
+  old.purchasing_power.real_rent.status,
+  "insufficient_matched_years",
+);
+assert.equal(
+  old.purchasing_power.rent_relative_to_income.status,
+  "insufficient_matched_years",
+);
+assert.equal(budget({}), undefined);
+assert.equal(
+  budget({ median_eur: 800 }).scenarios[0].including_reported_charges_pct,
+  undefined,
+);
+const missingCPI = growth(
+  [
+    { year: 2020, median_eur: 500 },
+    { year: 2025, median_eur: 600 },
+  ],
+  { 2020: Array(12).fill(100), 2025: Array(11).fill(110) },
+  null,
+  2025,
+);
+assert.equal(missingCPI.real_rent.status, "insufficient_matched_years");
+const typedPlace = (await rent({ places: ["Leuven"], type: "apartment" }))
+  .places[0];
+assert.equal(
+  typedPlace.budget.annualized_including_reported_charges_eur,
+  undefined,
+);
+assert.equal(typedPlace.local_comparison.province, undefined);
+assert.equal(
+  typedPlace.local_comparison.adjacent.find((p) => p.nis_code === "24038")
+    .median_eur,
+  920,
+);
+const mixed = await rent({ places: ["Leuven", "not-a-place"] });
+assert.equal(mixed.partial_success, true);
+assert.ok(
+  mixed.key_facts.some((f) => f.includes("including reported charges")),
+);
+const six = await rent({
+  places: ["21004", "11002", "32003", "62063", "41081", "24062"],
+});
+assert.ok(
+  six.places.every(
+    (p) => p.purchasing_power.rent_relative_to_income.to === 2024,
+  ),
+);
+assert.equal(
+  (await rent({ places: ["Herstappe"] })).places[0].budget,
+  undefined,
+);
+assert.equal(
+  (await rent({ places: ["Halle-Vilvoorde"] })).places[0].purchasing_power
+    .rent_relative_to_income.status,
+  "insufficient_matched_years",
+);
+console.log(
+  "Rent budgets, adjacency, family evidence and matched growth passed",
+);
+const merger = (await rent({ places: ["73111"] })).places[0];
+assert.equal(
+  merger.purchasing_power.rent_relative_to_income.status,
+  "insufficient_matched_years",
+);
+assert.equal(
+  merger.purchasing_power.real_rent.status,
+  "insufficient_matched_years",
+);
