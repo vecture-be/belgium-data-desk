@@ -32,7 +32,7 @@ import { fluviusEvidence } from "./lib/fluvius-evidence.mjs";
 import { consumptionReconciliation } from "./lib/fluvius-consumption-evidence.mjs";
 import { favvMunicipalIntent, favvMunicipalMetadata, favvMunicipalObservation } from "./lib/favv-municipal-evidence.mjs";
 
-export const MCP_VERSION="0.9.8";
+export const MCP_VERSION="0.10.0";
 const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
 export const DOC_CHUNK=100,DETAIL_CHUNK=50;
 const MAX_LIMIT=20,MAX_QUERY_TOKENS=5,MAX_ASSET_READS=30,MAX_GROUP_WORDS=12,MAX_DOC_CHUNKS=8,CANDIDATE_POOL=60;

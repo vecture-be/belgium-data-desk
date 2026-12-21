@@ -1,0 +1,350 @@
+// FPS Finance annual housing leases. Never pool medians across municipalities,
+// lessor categories, years or property types. See scripts/build-rents.py.
+import { _statbelPlaces } from "./statbel.mjs";
+const { resolvePlace, label } = _statbelPlaces;
+const first = 2016,
+  last = 2025;
+const mix =
+  "Registered student rooms and studios can pull the median down in university towns. These tables do not identify students, bedrooms or floor area. A low median alone cannot establish the cause or the rent of a family home.";
+const scope =
+  "Monthly contractual base rent in euros excluding charges, for registered housing leases taking effect that year. Registration may be incomplete. These are neither asking rents nor the indexed rents of all sitting tenants.";
+const cohort =
+  "Private means natural-person lessors, with all tenant types. All includes legal persons and mixed lessors. Legal persons can include companies, universities and social landlords. The gap reflects different lease mixes and cannot isolate a social housing discount.";
+const typedNote =
+  "Separate FPS Finance 1-3-20 workbook by signature year and landlord-declared dwelling type. No landlord breakdown, counts or quartiles. Location follows registration. Do not combine these medians with the effective-year series.";
+const positive = (n) => Number.isFinite(n) && n > 0;
+const validCount = (n) => Number.isSafeInteger(n) && n > 0;
+const round = (n) => Math.round(n * 100) / 100;
+function observation(row, index) {
+  if (index >= 4) {
+    const value = row?.[index];
+    return positive(value)
+      ? { median_eur: value }
+      : {
+          status:
+            value === "ND"
+              ? "suppressed"
+              : value === "NC"
+                ? "no_contracts"
+                : "unavailable",
+        };
+  }
+  const [n, lo, m, hi, total] = row?.[index] ?? [];
+  const counts = validCount(n) ? { leases: n } : {};
+  if (
+    !validCount(n) ||
+    !positive(m) ||
+    !Number.isFinite(lo) ||
+    lo < 0 ||
+    lo > m ||
+    !positive(hi) ||
+    m > hi
+  )
+    return { ...counts, status: "unavailable" };
+  return {
+    ...counts,
+    p25_eur: lo,
+    median_eur: m,
+    p75_eur: hi,
+    ...(positive(total)
+      ? { median_including_reported_charges_eur: total }
+      : {}),
+    ...(n < 20 ? { small_sample: true } : {}),
+  };
+}
+
+function resolve(P, districts, raw, preferArea = false) {
+  if (typeof raw !== "string" || !raw.trim())
+    return { error: "Provide a place name or NIS code." };
+  const q = raw.trim().toLowerCase();
+  for (const [code, names] of Object.entries(districts)) {
+    if (
+      q === code ||
+      names.some((n) => n.toLowerCase() === q) ||
+      (q === "halle-vilvoorde" && code === "23000")
+    )
+      return { nis_code: code, place: names[0], level: "arrondissement" };
+  }
+  const r = resolvePlace(P, raw, { preferArea });
+  if (r.error) return r;
+  if (r.merged_from)
+    return {
+      error:
+        "Former municipality. Ask for the current municipality " +
+        label(P, r) +
+        " explicitly. Lease medians cannot be pooled.",
+    };
+  return {
+    nis_code: r.type === "country" ? "01000" : r.key,
+    place: label(P, r),
+    level: r.type,
+    ...(r.note ? { note: r.note } : {}),
+  };
+}
+
+export async function rents(P, assets, args) {
+  const {
+    year = last,
+    type = "all",
+    rank_by,
+    within = "Belgium",
+    min_leases = 20,
+    limit = 10,
+    order = "highest",
+  } = args;
+  const typed = type !== "all",
+    landlord = args.landlord ?? (typed ? "all" : "private");
+  if (!["house", "apartment", "all"].includes(type))
+    return {
+      error: "No facade breakdown for rents. Use all, house or apartment.",
+    };
+  if (typed && landlord !== "all")
+    return {
+      error:
+        "Private-only rents by dwelling type are not published. Omit type for private leases or request landlord=all for the separate municipal workbook.",
+    };
+  if (args.min_sales != null)
+    return {
+      error:
+        "min_sales only applies to sales. Use min_leases for residential lease rankings.",
+    };
+  if (!rank_by && args.min_leases != null)
+    return { error: "min_leases requires rank_by=median_price." };
+  if (typed && args.min_leases != null)
+    return {
+      error:
+        "Dwelling-type counts are not published. A minimum sample cannot be verified.",
+    };
+  if (rank_by && args.places?.length)
+    return {
+      error: "Use within for rankings or omit rank_by to compare places.",
+    };
+  if (!Number.isInteger(year) || year < (typed ? 2017 : first) || year > last)
+    return {
+      error:
+        "Available rent years: " + (typed ? 2017 : first) + "–" + last + ".",
+    };
+  const index = typed
+    ? type === "house"
+      ? 4
+      : 5
+    : landlord === "private"
+      ? 0
+      : 1;
+  const meta = await assets.json("/rents/sources.json");
+  const years = Array.from(
+    { length: year - (typed ? 2017 : first) + 1 },
+    (_, i) => year - i,
+  );
+  const tables = await Promise.all(
+    years.map((y) => assets.json("/rents/" + y + ".json")),
+  );
+  if (!meta?.sources || tables.some((t) => !t?.["01000"]))
+    return { error: "Incomplete FPS Finance snapshot. Please retry." };
+  const common = {
+    market: "rent",
+    reference_year: year,
+    landlord,
+    type,
+    unit: "EUR/month",
+    interpretation: typed
+      ? [typedNote, mix]
+      : [
+          scope,
+          cohort,
+          mix,
+          "The including-charges median comes directly from lease totals. Separate medians cannot be added.",
+        ],
+    geography:
+      "Current municipal NIS codes with source-year observations only. No reconstruction across mergers. Boundaries and the mix of properties can change.",
+    provenance: {
+      source:
+        "FPS Finance (AAPD), " +
+        (typed
+          ? "1-3-20 residential rents by dwelling type"
+          : "Real estate leases, annual version, HousingRegistration, TakerType TOTAL"),
+      licence: typed ? "CC0" : "CC BY 4.0",
+      url: meta.sources[typed ? "rent.xlsx" : "a" + year + ".zip"].url,
+      editions: "https://data.vecture.be/rents/sources.json",
+      processed_by: "Vecture BV",
+    },
+  };
+  const summary = typed ? typedNote : scope;
+  function figure(k, history) {
+    const current = observation(tables[0][k], index);
+    const trend = years
+      .map((y, i) => {
+        const { median_eur, leases, small_sample, status } = observation(
+          tables[i][k],
+          index,
+        );
+        return { year: y, median_eur, leases, small_sample, status };
+      })
+      .reverse();
+    const base = trend.find((v) => v.year === year - 5);
+    if (current.median_eur && base?.median_eur) {
+      current.median_change_5y_pct = round(
+        (current.median_eur / base.median_eur - 1) * 100,
+      );
+      current.base_5y = base;
+      if (base.small_sample || current.small_sample)
+        current.change_small_sample = true;
+    }
+    if (history) current.trend = trend;
+    return current;
+  }
+  if (rank_by) {
+    const area = resolve(P, meta.districts, within, true);
+    if (area.error) return area;
+    if (area.level === "municipality")
+      return {
+        error: "Rank within Belgium, a region, province or arrondissement.",
+      };
+    const field = { region: "region", province: "prov", arrondissement: "arr" }[
+      area.level
+    ];
+    const rows = [];
+    let unavailable = 0,
+      below = 0;
+    for (const [k, p] of Object.entries(P.data.places)) {
+      if (field && p[field] !== area.nis_code) continue;
+      const f = figure(k, false);
+      if (!f.median_eur) {
+        unavailable++;
+        continue;
+      }
+      if (!typed && f.leases < min_leases) {
+        below++;
+        continue;
+      }
+      rows.push({
+        nis_code: k,
+        municipality: label(P, { type: "municipality", key: k }),
+        ...f,
+      });
+    }
+    rows.sort(
+      (a, b) =>
+        (order === "lowest" ? 1 : -1) * (a.median_eur - b.median_eur) ||
+        a.nis_code.localeCompare(b.nis_code),
+    );
+    const ranking = rows.slice(0, limit);
+    ranking.forEach(
+      (v, i) =>
+        (v.rank =
+          i && ranking[i - 1].median_eur === v.median_eur
+            ? ranking[i - 1].rank
+            : i + 1),
+    );
+    const ties = rows
+      .slice(limit)
+      .filter((v) => v.median_eur === ranking.at(-1)?.median_eur).length;
+    return {
+      ...common,
+      within: area.place,
+      order,
+      ranking,
+      municipalities_compared: rows.length,
+      excluded_unavailable: unavailable,
+      excluded_low_count: below,
+      cutoff_ties_not_shown: ties,
+      ...(typed ? {} : { min_leases }),
+      key_facts: [
+        rows.length
+          ? area.place +
+            ", " +
+            year +
+            " (" +
+            order +
+            " first): " +
+            rows[0].municipality +
+            " €" +
+            rows[0].median_eur +
+            "/month. Equal medians share a rank."
+          : "No eligible municipalities.",
+        summary,
+        mix,
+      ],
+    };
+  }
+  const places = [],
+    facts = [],
+    errors = [];
+  for (const raw of args.places?.length ? args.places : ["Belgium"]) {
+    const area = resolve(P, meta.districts, raw);
+    if (area.error) {
+      errors.push({ requested: raw, error: area.error });
+      continue;
+    }
+    const k = area.nis_code;
+    if (typed && area.level !== "municipality") {
+      errors.push({
+        requested: raw,
+        error: "Specify a municipality for house or apartment rents.",
+      });
+      continue;
+    }
+    if (places.some((p) => p.nis_code === k)) continue;
+    const row = tables[0][k],
+      f = figure(k, true);
+    const entry = { ...area, ...f };
+    if (!typed && row) {
+      const privateRent = observation(row, 0),
+        all = observation(row, 1);
+      entry.comparison = {
+        private: privateRent,
+        all,
+        legal_person_leases: row[2],
+        mixed_leases: row[3],
+      };
+      if (privateRent.median_eur && all.median_eur)
+        entry.comparison.private_minus_all_eur = round(
+          privateRent.median_eur - all.median_eur,
+        );
+      if (area.level === "municipality" && year >= 2017)
+        entry.by_dwelling_type = {
+          house: observation(row, 4),
+          apartment: observation(row, 5),
+          note: typedNote,
+          source: meta.sources["rent.xlsx"].url,
+          licence: "CC0",
+        };
+    }
+    places.push(entry);
+    facts.push(
+      area.place +
+        ", " +
+        year +
+        " (" +
+        (typed ? type : landlord + " landlords") +
+        "): " +
+        (f.median_eur
+          ? "€" +
+            f.median_eur +
+            "/month" +
+            (f.leases ? " from " + f.leases + " leases" : "") +
+            (f.small_sample ? " (small sample)" : "")
+          : f.status) +
+        ".",
+    );
+  }
+  if (!places.length)
+    return {
+      error: errors.map((e) => e.error).join(" "),
+      place_errors: errors,
+    };
+  return {
+    ...common,
+    places,
+    key_facts: [
+      ...facts,
+      summary,
+      mix,
+      ...(typed ? [] : [cohort]),
+      ...(errors.length
+        ? ["Some places could not be resolved. See place_errors."]
+        : []),
+    ],
+    ...(errors.length ? { place_errors: errors, partial_success: true } : {}),
+  };
+}
