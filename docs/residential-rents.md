@@ -41,3 +41,31 @@ social status, floor area and property-level yields cannot be inferred.
 
 Run `npm test`. The deployment smoke test checks the national count and Leuven
 median through MCP in addition to the pre-existing sale call.
+
+## Seasonality and property comparisons
+
+Build the [quarterly FPS Finance series](https://opendata.fin.belgium.be/download/ATOM/84d5f470-51ca-11eb-8a67-3448ed25ad7c-nl.xml)
+with `python3 scripts/build-rent-quarters.py /tmp/rent-cache` after the annual
+build. Each file records four CC BY 4.0 edition URLs and SHA-256 hashes.
+For each annual NIS the two arrays contain private and all lessors, each
+with four [lease count, monthly base rent median] pairs in calendar order.
+Blank counts stay unknown. The Brussels region has no provincial substitute.
+
+For example, compare Leuven and Zottegem in 2025. Leuven has a lower annual
+median and a higher median in each of Q1, Q2 and Q4. The comparison uses the
+same lease definition in both places. No quarter is removed from the annual
+statistic or from rankings. Quarter-specific results are unavailable for the
+separate signature-year house and apartment workbook.
+
+Flag a Q3 concentration only when counts reconcile with the annual figure,
+all four quarters have at least 20 starts and a published median, and Q3 has
+a strict majority of starts and a strictly lower median than every other
+quarter. Twenty is a display safeguard. It does not imply statistical
+significance. Prior years use the same test and end at the requested year.
+A missing quarter cannot become evidence of absence. There is no inference of
+tenant status, no pooling of quarterly medians and no estimate of rent per m².
+
+Municipal results link to the relevant regional estimator. Two independent
+2025 Leuven observations are quoted with their own sources, populations and
+units as context. The listing link is for current asking prices only. No
+external comparison is included in a calculation or ranking.
