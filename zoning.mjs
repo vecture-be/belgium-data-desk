@@ -202,6 +202,6 @@ export async function zoningAtLocation(client,args,{assets}={}){
       terms:"https://assets.vlaanderen.be/image/upload/v1679331485/GratisopendatalicentieVlaanderenv12_bqxu2t.pdf",
       url:"https://dsi.omgeving.vlaanderen.be",service:MERCATOR,
       citation:"Departement Omgeving, Digitaal Stedenbouwkundige Informatie en Omgevingsloket, geraadpleegd op "+new Date().toISOString().slice(0,10)+" via Mercator.",
-      geocoding:loc.geocoded?"Address located with the Geolocation service of Digitaal Vlaanderen (Flemish address register).":undefined}
+      geocoding:loc.geocoded===true?"Address located with the Geolocation service of Digitaal Vlaanderen (Flemish address register).":undefined}
   });
 }

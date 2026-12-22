@@ -43,7 +43,9 @@ for(const [addr,hit] of [
 ]){
   const client=makeDovClient({fetchImpl:async()=>geocodeResponse(hit),hosts:["geo.api.vlaanderen.be"],maxRequests:2});
   const result=await _dov.resolveLocation(client,{address:addr},{area:"flanders"});
-  assert.match(result.error,/resolver|place/i,"reject mismatched address "+addr);
+  // a town is never read as a street that carries its name: Walloon towns are known (and lie outside Flanders), Bruges is the city itself
+  if(addr==="Bruges"){assert.equal(result.loc.nis_code,"31005");continue}
+  assert.match(result.error,/resolver|place|outside the Flemish Region/i,"reject mismatched address "+addr);
 }
 for(const addr of ["Korenmarkt 10, 9000 Gent","Gent","Bruxelles"]){
   // Some official municipality results provide only FormattedAddress, not Municipality.

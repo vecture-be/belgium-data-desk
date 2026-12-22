@@ -34,6 +34,7 @@ const {getJson,resolveLocation,clean,round,num,DAY}=_dov;
 
 const K="https://opendata.meteo.be/service";
 const MA="https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium";
+const dayValue=(week,date,key)=>{const v=week.days?.find(r=>r.date===date)?.[key];return typeof v==="number"?" ("+v+" °C)":""};
 export const WEATHER_HOSTS=Object.freeze(["opendata.meteo.be","feeds.meteoalarm.org"]);
 export const MA_DISCLAIMER="Time delays between this website and the www.meteoalarm.org website are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.";
 // KMI's warning area for a municipality: the first digits of its NIS code give the province
@@ -335,7 +336,7 @@ export async function weather(client,args,{assets}={}){
   if(week)facts.push("LAST 7 DAYS at KMI station "+week.station+" ("+week.distance_km+" km): "+(week.precip_complete?
     week.total_precip_mm+" mm of rain on "+week.days_with_rain+" days with 1 mm or more":week.days_with_precipitation_data?
     week.observed_precip_mm+" mm on "+week.days_with_precipitation_data+" of 7 days with precipitation data; full-week rainfall unavailable":"no precipitation observations; full-week rainfall unavailable")+
-    (week.warmest?"; warmest reported day "+week.warmest:"")+(week.coldest?", coldest reported night "+week.coldest:"")+".");
+    (week.warmest?"; warmest reported day "+week.warmest+dayValue(week,week.warmest,"temp_max_c"):"")+(week.coldest?", coldest reported night "+week.coldest+dayValue(week,week.coldest,"temp_min_c"):"")+".");
 
   const d=new Date().toISOString().slice(0,10);
   return clean({key_facts:facts,

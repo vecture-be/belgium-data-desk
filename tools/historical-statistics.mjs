@@ -48,7 +48,16 @@ export default defineTool({
         }
       }
     }
-    return {key_facts:[out.rows.length+" published observation(s) match the request in the source-checked historical preview.",
+    // first, last and extremes of each published series: what most questions about a historical series ask
+    const series=new Map();for(const r of out.rows){const k=[r.metric,r.scope,r.area_name||""].join("|");(series.get(k)||series.set(k,[]).get(k)).push(r)}
+    const says=v=>Number(v).toLocaleString("en-US",{maximumFractionDigits:2}),summary=[];
+    for(const rows of series.values()){
+      if(rows.length<2||summary.length>=5)continue;
+      const s=[...rows].sort((a,b)=>a.year-b.year),a=s[0],z=s.at(-1),top=s.reduce((m,r)=>r.value>m.value?r:m),low=s.reduce((m,r)=>r.value<m.value?r:m);
+      summary.push([String(a.scope||"").replace(/_/g," "),a.metric&&a.metric.replace(/_/g," "),a.area_name].filter(Boolean).join(", ")+": "+says(a.value)+" in "+a.year+", "+says(z.value)+" in "+z.year+" ("+a.unit+
+        "); highest "+says(top.value)+" in "+top.year+", lowest "+says(low.value)+" in "+low.year+", over "+s.length+" published years.");
+    }
+    return {key_facts:[...summary,out.rows.length+" published observation(s) match the request in the source-checked historical preview.",
       ...(out.rows.length===1?[out.rows[0].year+": "+out.rows[0].value+" "+out.rows[0].unit+" ("+out.rows[0].scope+(out.rows[0].area_name?", "+out.rows[0].area_name:"")+")."]:[]),
       ...(out.coverage.missing_years.length?[out.coverage.missing_years.length+" year(s) in the selected coverage interval have no matching verified observation; see coverage for reasons. Missing is not zero."]:[]),
       ...(out.reconciliation?.recovered_pdf_count_evidence?.rows?.some(r=>r.status==="match_one_pdf"||r.status==="match_both_language_editions"||r.status==="match_multiple_pdf_readings")?["Recovered withheld PDF count readings match both structured editions for "+out.reconciliation.recovered_pdf_count_evidence.rows.filter(r=>r.status==="match_one_pdf"||r.status==="match_both_language_editions"||r.status==="match_multiple_pdf_readings").length+" additional year(s); see reconciliation. These remain outside the released PDF preview."]:[]),

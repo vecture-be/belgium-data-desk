@@ -300,6 +300,8 @@ export async function airQuality(client,args,{assets}={}){
   if(!Object.keys(nearestLocalByPollutant).length||stations?.error||stations?.lookup_status!=="ok"||stations?.stations?.some(s=>s.error||s.conflicting_latest_pollutants?.length||s.unsupported_unit_pollutants?.length))missing.push("station observations");
   if(missing.length)facts.push("Incomplete or not current: "+missing.join(", ")+". Missing data are not interpreted as zero or clean air.");
   if(!facts.length)return{error:"IRCEL returned no usable observations."};
+  // the source-quality note on black carbon comes after the readings people ask for
+  const bcNotes=facts.filter(f=>f.startsWith("Black carbon:"));if(bcNotes.length)facts.splice(0,facts.length,...facts.filter(f=>!bcNotes.includes(f)),...bcNotes);
   const answer=clean({key_facts:facts,complete:missing.length?false:null,missing_or_not_current:missing.length?missing:null,location:clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}),place,
     now:current,bc_model_quality:bcQuality,last_24h:last24,forecast_belaqi:forecast,annual_street_level:streetOut,annual_background:annualOut,nearest_stations:stations?.stations||(stations?.error?{error:stations.error}:null),
     nearest_current_by_pollutant:nearestCurrentByPollutant,

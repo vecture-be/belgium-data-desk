@@ -174,6 +174,6 @@ export async function heritageAtLocation(client,args,{assets}={}){
       terms:"https://assets.vlaanderen.be/image/upload/v1679331485/GratisopendatalicentieVlaanderenv12_bqxu2t.pdf",
       url:"https://www.onroerenderfgoed.be",service:MERCATOR,
       citation:"Agentschap Onroerend Erfgoed, aanduidingsobjecten en inventaris onroerend erfgoed, geraadpleegd op "+new Date().toISOString().slice(0,10)+" via Mercator (Departement Omgeving).",
-      geocoding:loc.geocoded?"Address located with the Geolocation service of Digitaal Vlaanderen (Flemish address register).":undefined}
+      geocoding:loc.geocoded===true?"Address located with the Geolocation service of Digitaal Vlaanderen (Flemish address register).":undefined}
   });
 }

@@ -202,6 +202,10 @@ export async function searchSubsurface(client,args,{assets}={}){
   const where=area.municipality?"in "+area.municipality:area.radius_m?"within "+area.radius_m+" m":"in Flanders";
   const facts=[(matched===null?"At least "+outer.rows.length:matched)+" "+(type==="groundwater_permits"?"groundwater permit records":type.replace(/_/g," "))+" "+where+(Object.keys(applied).length?" matching "+Object.entries(applied).map(([k,v])=>k+"="+v).join(", "):"")+"; showing "+rows.length+" by "+(sort==="nearest"&&!nearestVerified?"distance among retrieved rankable records":sort.replace(/_/g," "))+ "."+(matched===null?" Total matching count is unknown.":"")];
   if(sort==="nearest"&&!nearestVerified)facts.push("A closer unranked record may exist; the nearest set could not be verified.");
+  // name the first records, so the answer says what was found and not only how many
+  const told=rows.slice(0,3).map(r=>{const d=[r.depth_m!=null&&r.depth_m+" m deep",r.screen_bottom_m!=null&&"screen bottom at "+r.screen_bottom_m+" m",r.aquifer,r.date,r.levels&&"water levels "+r.levels,r.licensed_m3_per_year!=null&&fmtM3(r.licensed_m3_per_year)+" a year",
+    r.distance_m!=null&&r.distance_m+" m away"].filter(Boolean);return r.id&&d.length?r.id+" ("+d.join(", ")+")":null}).filter(Boolean);
+  if(told.length)facts.push("First "+(told.length===1?"record":told.length+" records")+": "+told.join("; ")+".");
   if(summary?.aggregation_complete)facts.push("Sum of published annual maxima "+where+": "+fmtM3(summary.licensed_m3_per_year)+" a year"+(summary.by_aquifer[0]?", mostly from "+summary.by_aquifer[0].aquifer:"")+".");
   else if(summary)facts.push(summary.aggregation_note);
   return {...clean({key_facts:facts,record_type:type,area,filters:applied,sort,results:rows,summary,
@@ -210,5 +214,5 @@ export async function searchSubsurface(client,args,{assets}={}){
       (matched===null?"The source did not establish the matching count; count_lower_bound is the retrieved row count. ":"count is every matching DOV record satisfying the area and filters. ")+
       (sort!=="nearest"?"Records without the sort field are excluded. ":"")+
       (type==="groundwater_permits"?"Follow each permit URL for the source record. Annual, daily and project limits are different quantities; they are not actual abstraction. Names of private persons are withheld.":"Use get_subsurface_record with a result id for details; the DOV page of any id is https://www.dov.vlaanderen.be/data/<id>."),
-    provenance:provenance([T.dataset,...(area.municipality?["Voorlopig referentiebestand gemeentegrenzen 2025 (Digitaal Vlaanderen)"]:[])].sort(),{geocoded:!!pt?.geocoded})}),...countEvidence(outer)};
+    provenance:provenance([T.dataset,...(area.municipality?["Voorlopig referentiebestand gemeentegrenzen 2025 (Digitaal Vlaanderen)"]:[])].sort(),{geocoded:pt?.geocoded===true})}),...countEvidence(outer)};
 }
