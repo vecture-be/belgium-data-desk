@@ -21,6 +21,7 @@
 //   (45,000 rows a day). It holds only trains that ran: a cancelled train leaves no trace there.
 // - Today's hourly table comes unsorted; it is sorted here. Realtime timestamps are UTC.
 import { _dov } from "./dov.mjs";
+import { cachedSource } from "./lib/source-cache.mjs";
 const {getJson,resolveLocation,clean,round,num,DAY,HOUR}=_dov;
 
 const ODS="https://opendata.infrabel.be/api/explore/v2.1/catalog/datasets/";
@@ -54,7 +55,16 @@ const titleCase=s=>String(s||"").toLowerCase().replace(/(^|[\s\-\/(])([a-zà-ÿ]
 // Infrabel writes a time of exactly midnight as a spreadsheet zero date ("1899-12-30 00:00:00"); the date lives in the matching *_date_* field.
 const TIME_FIELDS=["planned_time_arr","planned_time_dep","real_time_arr","real_time_dep"];
 export function clockTime(v){const m=/(\d{2}:\d{2}(?::\d{2})?)\s*$/.exec(String(v));return m?m[1]:String(v)}
-async function ods(client,ds,params,{ttl=6*HOUR,exportAll=false,maxBytes=512*1024}={}){
+// share: keep a validated copy for every visitor. Only for monthly tables (each row names its month) and for a complete service day,
+// whose key and check carry the date, so a copy can never be mistaken for another period.
+async function ods(client,ds,params,{share=null,...opts}={}){
+  if(!share||!client.sourceCache)return odsRead(client,ds,params,opts);
+  const ttl=opts.ttl??6*HOUR;
+  return cachedSource(client.sourceCache,{key:JSON.stringify(["infrabel",ds,params,share.key??null]),freshSeconds:ttl,maxAgeSeconds:share.maxAgeSeconds??4*ttl,
+    load:()=>odsRead(client,ds,params,opts),valid:v=>Array.isArray(v.rows)&&v.rows.length>0&&(!share.valid||share.valid(v.rows))});
+}
+const MONTHLY={};
+async function odsRead(client,ds,params,{ttl=6*HOUR,exportAll=false,maxBytes=512*1024}={}){
   const r=await getJson(client,ODS+ds+(exportAll?"/exports/json?":"/records?")+new URLSearchParams(params),{maxBytes,ttl});
   if(r.error)return{error:r.error};
   const rows=exportAll?r.json:r.json?.results;
@@ -67,10 +77,10 @@ async function ods(client,ds,params,{ttl=6*HOUR,exportAll=false,maxBytes=512*102
 /** The latest month of the per-stop table: every passenger stop with names, coordinates and that month's punctuality. Two requests. */
 async function stopsLatest(client,month){
   let m=month;
-  if(!m){const x=await ods(client,"maandelijkse-stiptheid-per-stopplaats",{select:"max(datum) as last",limit:"1"});if(x.error)return x;m=monthOf(x.rows[0]?.last)}
+  if(!m){const x=await ods(client,"maandelijkse-stiptheid-per-stopplaats",{select:"max(datum) as last",limit:"1"},{share:MONTHLY});if(x.error)return x;m=monthOf(x.rows[0]?.last)}
   if(!/^\d{4}-\d{2}$/.test(m||""))return{error:"Infrabel did not say which month is the latest"};
   const r=await ods(client,"maandelijkse-stiptheid-per-stopplaats",{select:"ptcar_no,installatienaam_nederlands,installatienaam_frans,installatienaam_engels,stiptheid,sumoftel,sumofreg,geo_point_2d",
-    where:"datum = date'"+m+"-01'"},{exportAll:true,ttl:6*HOUR});
+    where:"datum = date'"+m+"-01'"},{exportAll:true,ttl:6*HOUR,share:MONTHLY});
   if(r.error)return r;
   return{month:m,stops:r.rows.map(s=>({id:s.ptcar_no,nl:s.installatienaam_nederlands,fr:s.installatienaam_frans,en:s.installatienaam_engels,pct:num(s.stiptheid),tel:num(s.sumoftel),reg:num(s.sumofreg),
     lat:s.geo_point_2d?.lat,lon:s.geo_point_2d?.lon}))};
@@ -144,13 +154,15 @@ async function stationAnswer(client,args,loc){
   // the station's last 13 months; the average over all stops per month (same measurement); yesterday's arrivals there
   const since=(()=>{const [y,mo]=latest.month.split("-").map(Number);const d=new Date(Date.UTC(y,mo-13,1));return d.toISOString().slice(0,10)})();
   const D1="ruwe-gegevens-van-stiptheid-d-1",at='ptcar_lg_nm_nl = "'+nl.replace(/"/g,"")+'"';
-  const expectedDay=yesterdayBelgium(),dayFilter=" and datdep = date\'"+expectedDay+"\'";
-  const [hist,avg,sum,bands,worst,inc]=await Promise.all([
+  const expectedDay=yesterdayBelgium(),onDay=d=>" and datdep = date'"+d+"'";
+  const dayBands=d=>ods(client,D1,{select:"train_serv,count(*) as n",where:at+onDay(d)+" and delay_arr is not null",group_by:"train_serv,range(delay_arr, *, 60, 360, 900, *) as band",limit:"100"},{ttl:HOUR});
+  const dayWorst=d=>ods(client,D1,{select:"train_no,relation_direction,train_serv,planned_time_arr,delay_arr",where:at+onDay(d)+" and delay_arr >= 360",order_by:"delay_arr desc",limit:"5"},{ttl:HOUR});
+  let [hist,avg,sum,bands,worst,inc]=await Promise.all([
     ods(client,"maandelijkse-stiptheid-per-stopplaats",{select:"datum,stiptheid,sumoftel,sumofreg",where:"ptcar_no = "+Number(st.id)+" and datum >= date'"+since+"' and datum <= date'"+latest.month+"-01'",order_by:"datum desc",limit:"13"}),
-    ods(client,"maandelijkse-stiptheid-per-stopplaats",{select:"datum,sum(sumofreg) as reg,sum(sumoftel) as tel",where:"datum >= date'"+since+"' and datum <= date'"+latest.month+"-01'",group_by:"datum",order_by:"datum desc",limit:"13"}),
+    ods(client,"maandelijkse-stiptheid-per-stopplaats",{select:"datum,sum(sumofreg) as reg,sum(sumoftel) as tel",where:"datum >= date'"+since+"' and datum <= date'"+latest.month+"-01'",group_by:"datum",order_by:"datum desc",limit:"13"},{share:MONTHLY}),
     ods(client,D1,{select:"max(datdep) as day,min(datdep) as first_day,count(*) as passes,count(delay_arr) as arrivals,avg(delay_arr) as avg_arr,count(delay_dep) as departures",where:at,limit:"1"},{ttl:HOUR}),
-    ods(client,D1,{select:"train_serv,count(*) as n",where:at+dayFilter+" and delay_arr is not null",group_by:"train_serv,range(delay_arr, *, 60, 360, 900, *) as band",limit:"100"},{ttl:HOUR}),
-    ods(client,D1,{select:"train_no,relation_direction,train_serv,planned_time_arr,delay_arr",where:at+dayFilter+" and delay_arr >= 360",order_by:"delay_arr desc",limit:"5"},{ttl:HOUR}),
+    dayBands(expectedDay),
+    dayWorst(expectedDay),
     incidentsAt(client,[...new Set([st.nl,st.fr].filter(Boolean))])
   ]);
   const history=uniqueMonths(hist.rows,"datum"),bench=uniqueMonths(avg.rows,"datum");
@@ -176,7 +188,9 @@ async function stationAnswer(client,args,loc){
     missing_months:last12.filter(m=>m.observation_status!=="reported").map(m=>m.month)});
   // Daily data can be stale or change between independent aggregate calls.
   // Never claim a share if the disjoint delay bands do not reconcile.
-  const s0=sum.rows?.[0]||{},day=dayKey(s0.day),firstDay=dayKey(s0.first_day);
+  const s0=sum.rows?.[0]||{},day=dayKey(s0.day),firstDay=dayKey(s0.first_day),lateEvidence=!sum.error&&day===firstDay&&lateDay(day,expectedDay);
+  // yesterday is not out yet: read the one day that is, under its own date
+  if(lateEvidence)[bands,worst]=await Promise.all([dayBands(day),dayWorst(day)]);
   const reportedArrivals=count(s0.arrivals),passes=count(s0.passes);
   const band={on_time_under_1:0,late_1_to_6:0,late_6_to_15:0,late_15_plus:0},byOp=Object.create(null),seen=new Set();
   let bandValid=!bands.error&&Array.isArray(bands.rows);
@@ -187,7 +201,7 @@ async function stationAnswer(client,args,loc){
   const arr=Object.values(band).reduce((a,b)=>a+b,0),ontime=band.on_time_under_1+band.late_1_to_6;
   const reasons=[];
   if(sum.error||!day||!firstDay||day!==firstDay)reasons.push("single service day not established");
-  if(day!==expectedDay)reasons.push("source service day is not yesterday in Belgium");
+  if(day!==expectedDay&&!lateEvidence)reasons.push("source service day is not yesterday in Belgium");
   if(reportedArrivals===null||passes===null||reportedArrivals>passes)reasons.push("invalid source arrival or row count");
   if(!bandValid||arr!==reportedArrivals)reasons.push("delay bands do not reconcile with independent measured-arrival count");
   const dailyEvidence=clean({source_service_day:day,first_service_day:firstDay,expected_service_day:expectedDay,
@@ -197,6 +211,7 @@ async function stationAnswer(client,args,loc){
     by_operator:Object.fromEntries(Object.entries(byOp).map(([k,v])=>[k,{arrivals:v.arrivals,on_time_pct:pct(pctOf(v.on_time,v.arrivals))}])),
     records_without_measured_arrival:passes-reportedArrivals,
     late_trains:(worst.rows||[]).filter(r=>num(r.delay_arr)>=360).map(r=>clean({train_no:r.train_no,relation:r.relation_direction,operator:r.train_serv,planned_arrival:String(r.planned_time_arr||"").slice(0,5),delay_min:mins(num(r.delay_arr))}))}):null;
+  const late=lateEvidence&&!!yesterday,dayText=day?(late?"On "+weekday(day):"Yesterday ("+weekday(day)+")"):"";
   const name=titleCase(st.nl)+(fold(st.fr)!==fold(st.nl)?" ("+titleCase(st.fr)+")":"");
   const facts=[];
   facts.push(name+": in "+monthName(latest.month)+", "+(selected&&selected.tel>0?pct(pctOf(selected.reg,selected.tel))+" % of the "+nf(selected.tel)+" trains that stopped there arrived less than 6 minutes late (Infrabel)":"no valid positive denominator and punctual-train count")+(allStops!==null?", against "+pct(allStops)+" % over all "+latest.stops.length+" Belgian stops":"; all-stops benchmark unavailable")+
@@ -207,31 +222,40 @@ async function stationAnswer(client,args,loc){
   const sncb=yesterday?.by_operator?.["SNCB/NMBS"],intl=yesterday&&sncb&&sncb.arrivals<arr;
   if(args.month&&(yesterday||inc.rows?.length))facts.push("The following recent observations and incidents are current context, not part of the requested historical month.");
   if(!yesterday&&reasons.length)facts.push("Yesterday’s punctuality share withheld: "+reasons.join("; ")+".");
-  if(yesterday)facts.push("Yesterday ("+weekday(day)+"): "+nf(ontime)+" of "+nf(arr)+" measured arrivals on time ("+yesterday.on_time_pct+" %"+(intl?"; SNCB trains only: "+sncb.on_time_pct+" % of "+nf(sncb.arrivals):"")+"); "+band.late_6_to_15+" arrived 6 to 15 minutes late and "+band.late_15_plus+" at least 15 minutes late; average delay "+(yesterday.average_delay_min!=null?yesterday.average_delay_min+" min":"not reported")+".");
+  if(late)facts.push(lateFact(expectedDay,day));
+  if(yesterday)facts.push(dayText+": "+nf(ontime)+" of "+nf(arr)+" measured arrivals on time ("+yesterday.on_time_pct+" %"+(intl?"; SNCB trains only: "+sncb.on_time_pct+" % of "+nf(sncb.arrivals):"")+"); "+band.late_6_to_15+" arrived 6 to 15 minutes late and "+band.late_15_plus+" at least 15 minutes late; average delay "+(yesterday.average_delay_min!=null?yesterday.average_delay_min+" min":"not reported")+".");
   if(yesterday?.records_without_measured_arrival>0)facts.push(nf(yesterday.records_without_measured_arrival)+" source records had no measured arrival and are excluded from the punctuality denominator; these may include pass-throughs or unrecorded arrivals, not necessarily cancellations.");
-  if(yesterday?.late_trains?.length)facts.push("Most delayed arrivals there yesterday: "+yesterday.late_trains.slice(0,3).map(t=>"train "+t.train_no+" ("+fmtRel(t.relation)+", due "+t.planned_arrival+") "+t.delay_min+" min late").join("; ")+".");
+  if(yesterday?.late_trains?.length)facts.push("Most delayed arrivals there "+(late?"that day":"yesterday")+": "+yesterday.late_trains.slice(0,3).map(t=>"train "+t.train_no+" ("+fmtRel(t.relation)+", due "+t.planned_arrival+") "+t.delay_min+" min late").join("; ")+".");
   if(inc.rows?.length)facts.push("Major incidents Infrabel recorded at "+titleCase(st.nl)+" in the last 13 months: "+inc.rows.slice(0,3).map(fmtIncident).join("; ")+".");
   if(note)facts.push(note);
   facts.push("On time = less than 6 minutes late on arrival. Cancelled trains are not in these figures (Infrabel publishes cancellations only nationally), and a station's figure is measured at every stop, so it is not comparable with the national figure (measured at destinations).");
   return{facts,body:{station:clean({name_nl:titleCase(st.nl),name_fr:titleCase(st.fr),name_en:titleCase(st.en),ptcar_no:st.id,latitude:st.lat,longitude:st.lon,distance_km:st.distance_km}),
     month:clean({month:latest.month,on_time_pct:selected?pct(pctOf(selected.reg,selected.tel)):null,trains:selected?.tel,on_time_trains:selected?.reg,all_stops_pct:pct(allStops),stops:latest.stops.length,benchmark_complete:benchmarkComplete,rank,ranked_stops:rank?peers.length:null}),
-    last_13_months:months,rolling_12_months:rolling,yesterday,daily_evidence:dailyEvidence,major_incidents:inc.rows?.length?inc.rows.map(incidentView):null,errors:[hist,avg,sum,bands,worst,inc].filter(x=>x.error).map(x=>x.error)}};
+    last_13_months:months,rolling_12_months:rolling,...(late?{complete:false,latest_service_day:yesterday}:{yesterday}),daily_evidence:dailyEvidence,major_incidents:inc.rows?.length?inc.rows.map(incidentView):null,errors:[hist,avg,sum,bands,worst,inc].filter(x=>x.error).map(x=>x.error)}};
 }
 
 // A rolling D-1 feed may be stale, mixed or not yet refreshed. Fail closed
 // rather than labelling older/mixed observations as yesterday.
+// One complete earlier day is still a true answer about that day: it is returned under its own date, never as yesterday.
+const LATE_DAYS=7;
+const lateDay=(day,expected)=>!!day&&day<expected&&Date.parse(expected)-Date.parse(day)<=LATE_DAYS*864e5;
 function serviceDayEvidence(rows){
-  const expected=yesterdayBelgium(),days=[...new Set(rows.map(r=>dayKey(r.datdep)))];
-  return {expected_service_day:expected,source_service_days:days,verified:days.length===1&&days[0]===expected};
+  const expected=yesterdayBelgium(),days=[...new Set(rows.map(r=>dayKey(r.datdep)))],late=days.length===1&&lateDay(days[0],expected);
+  return {expected_service_day:expected,source_service_days:days,verified:days.length===1&&days[0]===expected,...(late?{latest_published_day:days[0]}:{})};
 }
+const lateFact=(expected,day)=>"Infrabel has not published yesterday's trains ("+weekday(expected)+") yet. The daily figures here are for "+weekday(day)+", the latest day available, not for yesterday.";
 const serviceDayError=e=>"Infrabel service day could not be verified as yesterday ("+e.expected_service_day+"); source days: "+(e.source_service_days.map(d=>d??"invalid").join(", ")||"none")+". No daily figures returned.";
 // ---------- one train yesterday ----------
 async function trainAnswer(client,no){
   const r=await ods(client,"ruwe-gegevens-van-stiptheid-d-1",{select:"datdep,relation,relation_direction,train_serv,ptcar_lg_nm_nl,planned_date_arr,planned_time_arr,real_time_arr,delay_arr,planned_date_dep,planned_time_dep,real_time_dep,delay_dep",
     where:'train_no = "'+no+'"',limit:"100"},{ttl:HOUR});
   if(r.error)return{error:r.error};
+  if(!r.rows.length){
+    const d=await ods(client,"ruwe-gegevens-van-stiptheid-d-1",{select:"max(datdep) as day",limit:"1"},{ttl:HOUR}),day=dayKey(d.rows?.[0]?.day),expected=yesterdayBelgium();
+    if(lateDay(day,expected))return{error:"Train "+no+" does not appear in the latest day Infrabel has published ("+weekday(day)+"). Yesterday's trains ("+weekday(expected)+") are not published yet; try again later today."};
+  }
   if(!r.rows.length)return{error:"Train "+no+" does not appear in Infrabel's data for yesterday: it did not run yesterday, was cancelled, or the number is not a Belgian passenger train. Only yesterday's trains are published train by train."};
-  const dailyEvidence=serviceDayEvidence(r.rows);if(!dailyEvidence.verified)return{error:serviceDayError(dailyEvidence)};
+  const dailyEvidence=serviceDayEvidence(r.rows),late=dailyEvidence.latest_published_day;if(!dailyEvidence.verified&&!late)return{error:serviceDayError(dailyEvidence)};
   if(r.total_count==null||r.total_count!==r.rows.length)return{error:"The complete point list for train "+no+" could not be established (returned "+r.rows.length+", source total "+(r.total_count??"not supplied")+"). Destination and punctuality claims withheld."};
   const reconciled=reconcileTrainPoints(r.rows),identity=serviceIdentity(reconciled.rows);
   if(reconciled.integrity.invalid_rows||!identity.consistent)return{error:"Train "+no+" has invalid planned point times or conflicting service identities. A single ordered service could not be established; punctuality claims withheld."};
@@ -256,7 +280,8 @@ async function trainAnswer(client,no){
       :" and reached "+titleCase(last.ptcar_lg_nm_nl)+" "+(finalDelay!=null?fmtDelay(finalDelay):"(no arrival time recorded)")+(onTime===null?".":onTime?", on time by Infrabel's 6-minute rule.":", late by Infrabel's 6-minute rule."))];
   if(junction)facts.push("At "+titleCase(junction.ptcar_lg_nm_nl)+", its first Brussels North-South junction stop (also an official measuring point): "+fmtDelay(junction.delay_arr)+".");
   if(peak&&peak.d>=60)facts.push("Its delay peaked at "+mins(peak.d)+" min at "+titleCase(peak.at)+(grow&&grow.d>=60?"; it lost the most time between "+titleCase(grow.from)+" and "+titleCase(grow.to)+" (+"+mins(grow.d)+" min)":"")+".");
-  return{facts,body:{train:clean({train_no:no,date:day,relation:first.relation,direction:first.relation_direction,operator:first.train_serv,points:stops.length,
+  if(late)facts.unshift(lateFact(dailyEvidence.expected_service_day,late));
+  return{facts,body:{...(late?{complete:false}:{}),train:clean({train_no:no,date:day,relation:first.relation,direction:first.relation_direction,operator:first.train_serv,points:stops.length,
     final_arrival_delay_min:abroad?null:mins(finalDelay),last_belgian_point_delay_min:abroad?mins(finalDelay):null,continues_abroad_to:abroad?titleCase(destName):null,on_time_at_destination:onTime,junction_stop:junction?clean({point:titleCase(junction.ptcar_lg_nm_nl),arrival_delay_min:mins(junction.delay_arr)}):null,
     peak_delay:peak?{min:mins(peak.d),at:titleCase(peak.at)}:null,largest_loss:grow&&grow.d>0?{min:mins(grow.d),between:titleCase(grow.from)+" and "+titleCase(grow.to)}:null}),
     stops:view,daily_evidence:dailyEvidence,point_observation_integrity:reconciled.integrity},ic:/^IC\b/.test(first.relation||"")?first.relation:null};
@@ -331,6 +356,16 @@ function summariseLeg(list){
     first_departure:list[0]?.dep,last_departure:list.at(-1)?.dep,
     lines:[...new Set(list.map(x=>x.relation).filter(Boolean))].slice(0,8)});
 }
+const TABLE_NOTE="Complete list of matched trains in this direction. service is a position (from 0) in services. departs and arrives are scheduled Brussels times on the service day; +1 marks the following calendar day. Delays are signed seconds, null when not measured; on time is arrival_delay_seconds < 360.";
+/** Every matched train, each repeated text once: the lines and directions are listed in services and the date in service_day. */
+export function trainTable(list,day){
+  const services=[],index=new Map();
+  const service=j=>{const row=[j.relation??null,j.direction?fmtRel(j.direction):null,j.operator??null],k=JSON.stringify(row);if(!index.has(k)){index.set(k,services.length);services.push(row)}return index.get(k)};
+  const clock=v=>{const [d,t]=v.split("T"),after=Math.round((Date.parse(d)-Date.parse(day))/864e5);return t.replace(/:00$/,"")+(after?(after>0?"+":"")+after:"")};
+  const rows=list.map(j=>[j.train_no,service(j),clock(j.planned_departure_local),clock(j.planned_arrival_local),j.dep_delay_s,j.arr_delay_s]);
+  return{service_day:day,service_columns:["line","direction","operator"],services,
+    columns:["train_no","service","departs","arrives","departure_delay_seconds","arrival_delay_seconds"],rows,row_count:list.length,note:TABLE_NOTE};
+}
 async function journeyAnswer(client,from,to){
   const latest=await stopsLatest(client);if(latest.error)return{error:latest.error};
   const a=matchStation(latest.stops,from);if(a.error)return{error:"from_station: "+a.error};
@@ -339,30 +374,31 @@ async function journeyAnswer(client,from,to){
   const A=a.stop.nl,B=b.stop.nl,q=s=>'"'+s.replace(/"/g,"")+'"';
   const [r,inc]=await Promise.all([
     ods(client,"ruwe-gegevens-van-stiptheid-d-1",{select:"datdep,train_no,relation,relation_direction,train_serv,ptcar_lg_nm_nl,planned_date_arr,planned_time_arr,planned_date_dep,planned_time_dep,delay_arr,delay_dep",
-      where:"ptcar_lg_nm_nl in ("+q(A)+","+q(B)+")"},{exportAll:true,ttl:HOUR,maxBytes:4<<20}),
+      where:"ptcar_lg_nm_nl in ("+q(A)+","+q(B)+")"},{exportAll:true,ttl:HOUR,maxBytes:4<<20,share:{key:yesterdayBelgium(),valid:rows=>serviceDayEvidence(rows).verified}}),
     incidentsAt(client,[...new Set([A,B,a.stop.fr,b.stop.fr].filter(Boolean))])]);
   if(r.error)return{error:r.error};
-  const dailyEvidence=serviceDayEvidence(r.rows);if(!dailyEvidence.verified)return{error:serviceDayError(dailyEvidence)};
-  const day=dailyEvidence.expected_service_day;
+  const dailyEvidence=serviceDayEvidence(r.rows),late=dailyEvidence.latest_published_day;if(!dailyEvidence.verified&&!late)return{error:serviceDayError(dailyEvidence)};
+  const day=late||dailyEvidence.expected_service_day,when=late?"on "+weekday(day):"yesterday ("+weekday(day)+")";
   const outward=connectionEvidence(r.rows,A,B),inward=connectionEvidence(r.rows,B,A),go=outward.trains,back=inward.trains;
   const nA=titleCase(A),nB=titleCase(B);
-  if(!go.length&&!back.length)return{error:!outward.integrity.complete||!inward.integrity.complete?"No unambiguous direct journey could be established from the returned Infrabel observations; some source records were invalid or ambiguous. This is not evidence that no trains ran.":"No train stopped at both "+nA+" and "+nB+" yesterday in Infrabel's data. They may need a change of train (this tool follows one train at a time), or no train ran between them yesterday."};
+  if(!go.length&&!back.length)return{error:!outward.integrity.complete||!inward.integrity.complete?"No unambiguous direct journey could be established from the returned Infrabel observations; some source records were invalid or ambiguous. This is not evidence that no trains ran.":"No train stopped at both "+nA+" and "+nB+" "+(late?when:"yesterday")+" in Infrabel's data. They may need a change of train (this tool follows one train at a time), or no train ran between them that day."};
   const S=summariseLeg(go),R=summariseLeg(back);
   const facts=[];
   if(!outward.integrity.complete||!inward.integrity.complete)facts.push("Some source services had ambiguous visits, conflicting service identities or invalid planned times; these services are excluded. The following statistics describe only the matched observations, not all direct trains.");
   if(go.length){
-    facts.push(nA+" → "+nB+" yesterday ("+weekday(day)+"): "+go.length+" direct train"+(go.length>1?"s":"")+" stopped at both; "+(S.measured?S.on_time+" of "+S.measured+" ("+S.on_time_pct+" %) arrived at "+nB+" less than 6 minutes late, average arrival delay "+S.average_arrival_delay_min+" min"+(S.late_15_plus?", "+S.late_15_plus+" at least 15 minutes late":""):"no arrival times recorded")+".");
+    facts.push(nA+" → "+nB+" "+when+": "+go.length+" direct train"+(go.length>1?"s":"")+" stopped at both; "+(S.measured?S.on_time+" of "+S.measured+" ("+S.on_time_pct+" %) arrived at "+nB+" less than 6 minutes late, average arrival delay "+S.average_arrival_delay_min+" min"+(S.late_15_plus?", "+S.late_15_plus+" at least 15 minutes late":""):"no arrival times recorded")+".");
     facts.push("Journey time "+nA+" → "+nB+": "+S.scheduled_minutes_median+" min scheduled (median; fastest "+S.scheduled_minutes_fastest+" min)"+(S.actual_minutes_median!=null?", "+S.actual_minutes_median+" min as actually run (median)":"")+"; first scheduled departure "+S.first_departure+", last "+S.last_departure+".");
     const worst=go.filter(x=>x.arr_delay_s>=ON_TIME_S).sort((x,y)=>y.arr_delay_s-x.arr_delay_s).slice(0,3);
     if(worst.length)facts.push("Most delayed on arrival at "+nB+": "+worst.map(x=>"train "+x.train_no+" ("+fmtRel(x.direction)+", "+x.dep+" from "+nA+") "+mins(x.arr_delay_s)+" min late").join("; ")+".");
     if(S.by_period)facts.push("By time of day: "+S.by_period.map(p=>p.period+" "+p.on_time_pct+" % of "+p.trains).join(", ")+".");
-  }else facts.push("No direct train stopped at "+nA+" and then "+nB+" yesterday ("+weekday(day)+") in Infrabel's data.");
+  }else facts.push("No direct train stopped at "+nA+" and then "+nB+" "+when+" in Infrabel's data.");
   if(back.length)facts.push("Return direction "+nB+" → "+nA+": "+back.length+" direct train"+(back.length>1?"s":"")+(R.measured?", "+R.on_time_pct+" % arrived less than 6 minutes late, average delay "+R.average_arrival_delay_min+" min":"")+".");
   const mo=s=>pct(s.pct)+" % at "+titleCase(s.nl);
   facts.push("For comparison, in "+monthName(latest.month)+" Infrabel measured "+mo(a.stop)+" and "+mo(b.stop)+" (all trains stopping there, every stop counted).");
   if(inc.rows?.length)facts.push("Major incidents recorded by Infrabel at these stations in the last 13 months: "+inc.rows.slice(0,3).map(fmtIncident).join("; ")+".");
   if(a.note||b.note)facts.push([a.note,b.note].filter(Boolean).join(" "));
   facts.push("Only trains that ran are in Infrabel's data: a cancelled train leaves no trace there, so these shares are of trains that ran. Direct trains only (no changes); on time = arriving less than 6 minutes late.");
+  if(late)facts.unshift(lateFact(dailyEvidence.expected_service_day,day));
   const previewLimit=5,tableThreshold=12;
   const list=x=>x.slice(0,x.length>tableThreshold?previewLimit:x.length).map(j=>clean({train_no:j.train_no,line:j.relation,direction:fmtRel(j.direction),operator:j.operator,departs:j.dep,arrives:j.arr,
     planned_departure_local:j.planned_departure_local,planned_arrival_local:j.planned_arrival_local,
@@ -370,10 +406,8 @@ async function journeyAnswer(client,from,to){
   // Keep small journeys readable; larger ones use a short preview plus all
   // observations in one column-labelled table (no additional upstream call).
   const leg=(x,s)=>x.length?{...s,trains_list:list(x),list_returned:x.length>tableThreshold?previewLimit:x.length,list_truncated:x.length>tableThreshold,
-    ...(x.length>tableThreshold?{all_trains:{columns:["train_no","line","direction","operator","planned_departure_local","planned_arrival_local","departure_delay_seconds","arrival_delay_seconds"],
-      rows:x.map(j=>[j.train_no,j.relation??null,j.direction?fmtRel(j.direction):null,j.operator??null,j.planned_departure_local,j.planned_arrival_local,j.dep_delay_s,j.arr_delay_s]),
-      row_count:x.length,note:"Complete list of matched trains in this direction; null delay means not measured. On time is arrival_delay_seconds < 360. Times are scheduled Brussels wall-clock date-times; delays are signed seconds, not timestamps."}}:{})}:null;
-  return{facts,body:{journey:clean({from:titleCase(A),to:titleCase(B),date:day,from_ptcar_no:a.stop.id,to_ptcar_no:b.stop.id,
+    ...(x.length>tableThreshold?{all_trains:trainTable(x,day)}:{})}:null;
+  return{facts,body:{...(late?{complete:false}:{}),journey:clean({from:titleCase(A),to:titleCase(B),date:day,from_ptcar_no:a.stop.id,to_ptcar_no:b.stop.id,
       time_basis:"Europe/Brussels local scheduled times; date is the service day. A train may arrive after midnight on the following calendar day."}),
     outbound:leg(go,S),return:leg(back,R),daily_evidence:dailyEvidence,journey_observation_integrity:{outbound:outward.integrity,return:inward.integrity},
     stations_month:{month:latest.month,[titleCase(A)]:pct(a.stop.pct),[titleCase(B)]:pct(b.stop.pct)},
@@ -387,7 +421,7 @@ const incidentView=r=>clean({date:r.date,place:r.plaats&&r.plaats!=="-"?titleCas
 async function incidentsAt(client,places){
   const since=new Date(Date.now()-400*DAY*1000).toISOString().slice(0,7)+"-01";
   return ods(client,"belangrijkste-incidenten",{select:"date,lijn,plaats,aard_van_incident,incident_desciption,min_delay,sup",
-    where:"plaats in ("+places.map(p=>'"'+p.replace(/"/g,"")+'"').join(",")+") and month >= date'"+since+"'",order_by:"min_delay desc",limit:"10"},{ttl:6*HOUR});
+    where:"plaats in ("+places.map(p=>'"'+p.replace(/"/g,"")+'"').join(",")+") and month >= date'"+since+"'",order_by:"min_delay desc",limit:"10"},{ttl:6*HOUR,share:MONTHLY});
 }
 
 // ---------- IC relation ----------

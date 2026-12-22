@@ -140,6 +140,15 @@ jobs:
       - name: Build current ChatGPT submission ZIP
         run: python3 scripts/package-chatgpt.py
 
+      # The Worker needs the same token to recognise our own checks. GitHub holds the only stored copy; it goes in through stdin.
+      - name: Share the self-test token with the Worker
+        env:
+          MCP_TEST_TOKEN: ${{ secrets.MCP_TEST_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$MCP_TEST_TOKEN" ]; then echo "::warning::MCP_TEST_TOKEN is not set: our own checks count as visitors"; exit 0; fi
+          printf '%s' "$MCP_TEST_TOKEN" | npx wrangler secret put MCP_TEST_TOKEN
       - name: Deploy to Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -163,7 +172,11 @@ jobs:
         run: node scripts/smoke-compact-profile.mjs ${{ vars.PUBLIC_URL || 'https://data.vecture.be' }}
 
       - name: Golden facts (answers with officially known values)
+        env:
+          BDD_TEST_TOKEN: ${{ secrets.MCP_TEST_TOKEN }}
         run: node scripts/check-golden.mjs ${{ vars.PUBLIC_URL || 'https://data.vecture.be' }}
       - name: Verify catalogue, relay, MCP and pages
         continue-on-error: true
+        env:
+          BDD_TEST_TOKEN: ${{ secrets.MCP_TEST_TOKEN }}
         run: node scripts/verify-live.mjs ${{ vars.PUBLIC_URL || 'https://data.vecture.be' }}

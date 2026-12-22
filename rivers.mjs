@@ -36,6 +36,9 @@ const LIVE_TTL=600,FRESH_H=3,STAT_TTL=86400;
 // A slow publisher should degrade the optional context, not stall the complete MCP call
 // for three sequential 12-second waits. Station measurements get a longer budget.
 const CORE_TIMEOUT_MS=8000,OPTIONAL_TIMEOUT_MS=4000,FORECAST_TIMEOUT_MS=8000;
+// A copy checked at most 30 minutes ago is served when the publisher needs longer than this to refresh it. Every reading keeps its own
+// time, and readings older than FRESH_H are never presented as current, whatever the age of the copy.
+const SLOW={patienceMs:2500,patienceMaxAgeSeconds:1800};
 export const RIVER_LIMITS=Object.freeze({radiusKm:{default:10,max:30},stations:{default:3,max:6}});
 // Short-term deterministic forecasts (KT-det) the publishers run every few hours and draw on waterinfo.be:
 // VMM: about 330 gauges, water level in m TAW for 48 h after the run (the series also holds ~36 h of hindcast before the run), plus the
@@ -83,7 +86,7 @@ async function riverJsonRetry(client,endpoint,opts,retryMs){
   return {...await getJson(client,endpoint,{...opts,timeoutMs:retryMs}),attempts:2};
 }
 async function stationLayer(client,key){
-  return cachedSource(client.sourceCache,{key:"river-stations:"+key,freshSeconds:300,maxAgeSeconds:3600,
+  return cachedSource(client.sourceCache,{key:"river-stations:"+key,freshSeconds:300,maxAgeSeconds:FRESH_H*3600,...SLOW,
     load:()=>stationLayerRead(client,key),valid:v=>Array.isArray(v.stations)&&v.stations.some(s=>s.value!=null&&currentTime(s.time))});
 }
 async function stationLayerRead(client,key){
@@ -126,7 +129,7 @@ function levels(s,value){
  *  24-hour window would not reach back to the reading 24 hours before it. */
 async function history(client,key,ids){
   const stable=[...new Set(ids.map(String))].sort();
-  return cachedSource(client.sourceCache,{key:JSON.stringify(["river-history",key,stable]),freshSeconds:300,maxAgeSeconds:3600,load:()=>historyRead(client,key,stable),valid:v=>stable.every(id=>Array.isArray(v[id])&&v[id].length>0)});
+  return cachedSource(client.sourceCache,{key:JSON.stringify(["river-history",key,stable]),freshSeconds:300,maxAgeSeconds:FRESH_H*3600,...SLOW,load:()=>historyRead(client,key,stable),valid:v=>stable.every(id=>Array.isArray(v[id])&&v[id].length>0)});
 }
 async function historyRead(client,key,ids){
   const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValues",ts_id:ids.join(","),period:"PT26H",returnfields:"Timestamp,Value",
@@ -136,6 +139,9 @@ async function historyRead(client,key,ids){
 }
 /** Status, forecast status and (HIC) threshold layers of one provider, keyed by station number (one request). */
 async function statusLayer(client,key){
+  return cachedSource(client.sourceCache,{key:"river-status:"+key,freshSeconds:300,maxAgeSeconds:3600,...SLOW,load:()=>statusLayerRead(client,key),valid:v=>Object.keys(v.by||{}).length>0});
+}
+async function statusLayerRead(client,key){
   const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValueLayer",timeseriesgroup_id:KIWIS[key].status,metadata:"true",
     md_returnfields:"ts_id,ts_name,station_no"}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:OPTIONAL_TIMEOUT_MS});
   if(r.error||!Array.isArray(r.json))return{error:r.error||"no status layer"};
@@ -146,6 +152,13 @@ async function statusLayer(client,key){
 /** Long-term statistics. VMM: analysis-period exceedance levels (m TAW). SPW: inter-annual percentiles for today's calendar day
  *  (relative to the gauge zero) and the highest level recorded. Two or three requests; null when the provider has none. */
 async function longTerm(client,key,stations){
+  if(key!=="vmm"&&key!=="spw")return{};
+  // yearly statistics (and, for SPW, today's calendar-day percentiles): a day-old copy is the same answer
+  const out=await cachedSource(client.sourceCache,{key:JSON.stringify(["river-statistics",key,stations.map(s=>s.station_no).sort(),key==="spw"?new Date().toISOString().slice(0,10):null]),
+    freshSeconds:STAT_TTL,maxAgeSeconds:key==="spw"?STAT_TTL:7*STAT_TTL,load:()=>longTermRead(client,key,stations),valid:v=>Object.keys(v).length>0});
+  const {source_cache,...rest}=out;return rest;
+}
+async function longTermRead(client,key,stations){
   const p=KIWIS[key],nos=stations.map(s=>s.station_no).join(",");
   const names=key==="vmm"?["AnalysePeriodeP10","AnalysePeriodeP25","AnalysePeriodeP75","AnalysePeriodeP90"]
     :key==="spw"?["75-Hauteur.InterAn.Jour.P10","73-Hauteur.InterAn.Jour.Median","78-Hauteur.InterAn.Jour.P90"]:null;
@@ -437,7 +450,7 @@ export async function riverLevels(client,args,{assets}={}){
   const details=await Promise.all(provs.map(async k=>{
     const ss=picked.filter(x=>x.s.provider===k).map(x=>x.s);
     const [hist,status,lt,fc]=await Promise.all([history(client,k,ss.map(s=>s.ts_id)),statusLayer(client,k),longTerm(client,k,ss),
-      cachedSource(client.sourceCache,{key:JSON.stringify(["river-forecast",k,ss.map(s=>s.station_no).sort()]),freshSeconds:300,maxAgeSeconds:3600,
+      cachedSource(client.sourceCache,{key:JSON.stringify(["river-forecast",k,ss.map(s=>s.station_no).sort()]),freshSeconds:300,maxAgeSeconds:3600,...SLOW,
         load:async()=>{
           const fl=FORECAST[k]?await forecastLayer(client,k):{by:{}};
           const by=Object.fromEntries(ss.flatMap(s=>fl.by[s.station_no]?[[s.station_no,fl.by[s.station_no]]]:[]));

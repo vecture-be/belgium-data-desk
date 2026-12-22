@@ -141,10 +141,21 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
     assert.equal(out.rolling_12_months.complete,false);assert.equal(out.rolling_12_months.on_time_pct,undefined);
     assert.ok(out.rolling_12_months.missing_months.length);
   }
-  for(const meta of [{day:"2026-11-13",first_day:"2026-11-13"},{day:"2026-11-14",first_day:"2026-11-13"},{arrivals:101},{arrivals:null},{passes:99}]){
+  for(const meta of [{day:"2026-11-15",first_day:"2026-11-15"},{day:"2026-10-20",first_day:"2026-10-20"},{day:"2026-11-14",first_day:"2026-11-13"},{arrivals:101},{arrivals:null},{passes:99}]){
     const out=await run({station:"Leuven"},{alter:(ds,p)=>ds==="ruwe-gegevens-van-stiptheid-d-1"&&p.select?.startsWith("max(datdep)")?recs([{day:"2026-11-14",first_day:"2026-11-14",passes:120,arrivals:100,avg_arr:150,...meta}]):null});
     assert.equal(out.yesterday,undefined,JSON.stringify(meta));assert.equal(out.daily_evidence.complete,false);
     assert.match(out.key_facts.join(" "),/punctuality share withheld/);
+  }
+  { // Infrabel is a day late: the one published day is answered under its own date, never as yesterday
+    const asked=[],late=await run({station:"Leuven"},{alter:(ds,p)=>{if(ds!=="ruwe-gegevens-van-stiptheid-d-1")return null;
+      if(p.select?.startsWith("max(datdep)"))return recs([{day:"2026-11-13",first_day:"2026-11-13",passes:120,arrivals:100,avg_arr:150}]);
+      asked.push(p.where.match(/date'([^']+)'/)[1]);return p.where.includes("2026-11-13")?null:recs([])}});
+    assert.equal(late.yesterday,undefined);assert.equal(late.complete,false);
+    assert.equal(late.latest_service_day.date,"2026-11-13");assert.equal(late.latest_service_day.on_time_pct,90);
+    assert.equal(late.daily_evidence.current_day_verified,false);assert.ok(asked.includes("2026-11-13"));
+    const text=late.key_facts.join("\n");
+    assert.match(text,/has not published yesterday's trains \(Saturday 14 November\) yet.*Friday 13 November, the latest day available, not for yesterday/);
+    assert.match(text,/On Friday 13 November: 90 of 100/);assert.doesNotMatch(text,/^Yesterday|there yesterday/m);
   }
   const badBand=await run({station:"Leuven"},{alter:(ds,p)=>ds==="ruwe-gegevens-van-stiptheid-d-1"&&p.group_by?.startsWith("train_serv")?recs([{train_serv:"SNCB/NMBS",band:"[*, 59]",n:100},{train_serv:"SNCB/NMBS",band:"unknown",n:0}]):null});
   assert.equal(badBand.yesterday,undefined);
@@ -273,8 +284,11 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   assert.equal(leg.trains,62);assert.equal(leg.list_returned,5);assert.equal(leg.trains_list.length,5);assert.equal(leg.list_truncated,true);
   assert.deepEqual(checkAnswer(out,{maxBytes:20000}),[]);
   assert.equal(t.row_count,62);assert.equal(t.rows.length,62);assert.equal(new Set(t.rows.map(r=>r[0])).size,62);
-  assert.equal(t.rows.filter(r=>r[7]!=null&&r[7]<360).length,leg.on_time);
-  assert.equal(t.rows.at(-1)[0],"500");assert.equal(t.rows.at(-1)[5],"2026-11-15T00:20:00");
+  assert.equal(t.rows.filter(r=>r[5]!=null&&r[5]<360).length,leg.on_time);
+  assert.deepEqual(t.columns,["train_no","service","departs","arrives","departure_delay_seconds","arrival_delay_seconds"]);
+  assert.equal(t.service_day,"2026-11-14");assert.ok(t.rows.every(r=>t.services[r[1]]?.length===3),"every row names a listed service");
+  assert.ok(JSON.stringify(t.rows).length/t.row_count<48,"bytes per train: "+JSON.stringify(t.rows).length/t.row_count);
+  assert.equal(t.rows.at(-1)[0],"500");assert.deepEqual(t.rows.at(-1),["500",t.rows.at(-1)[1],"23:50","00:20+1",0,1000]);assert.deepEqual(t.services[t.rows.at(-1)[1]],["IC 01","IC 01 X → Y","SNCB/NMBS"]);
   assert.equal(leg.trains_list[0].planned_departure_local,"2026-11-14T08:00:00");
   assert.match(out.definitions.journey,/scheduled local times/);
 }
@@ -282,13 +296,22 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   const args={from_station:"Leuven",to_station:"Groot"};
   const good=await run(args);
   assert.deepEqual(good.daily_evidence,{expected_service_day:"2026-11-14",source_service_days:["2026-11-14"],verified:true});
-  for(const pair of [PAIR.map(r=>({...r,datdep:"2026-11-13"})),[...PAIR,{...PAIR[0],datdep:"2026-11-13"}],PAIR.map(r=>({...r,datdep:null}))]){
+  for(const pair of [PAIR.map(r=>({...r,datdep:"2026-11-15"})),PAIR.map(r=>({...r,datdep:"2026-10-20"})),[...PAIR,{...PAIR[0],datdep:"2026-11-13"}],PAIR.map(r=>({...r,datdep:null}))]){
     const rejected=await run(args,{pair});
     assert.match(rejected.error,/service day could not be verified as yesterday/);
     assert.equal(rejected.outbound,undefined);
   }
-  const rejected=await run({train_number:"2112"},{alter:(ds,p)=>ds==="ruwe-gegevens-van-stiptheid-d-1"&&p.where?.startsWith("train_no")?recs([{...PAIR[0],datdep:"2026-11-13"}]):null});
+  const rejected=await run({train_number:"2112"},{alter:(ds,p)=>ds==="ruwe-gegevens-van-stiptheid-d-1"&&p.where?.startsWith("train_no")?recs([{...PAIR[0],datdep:"2026-10-20"}]):null});
   assert.match(rejected.error,/service day could not be verified as yesterday/);
+  // one complete earlier day is answered under its own date
+  const late=await run(args,{pair:PAIR.map(r=>({...r,datdep:"2026-11-13"}))});
+  assert.equal(late.complete,false);assert.equal(late.journey.date,"2026-11-13");assert.equal(late.daily_evidence.verified,false);assert.equal(late.daily_evidence.latest_published_day,"2026-11-13");
+  assert.match(late.key_facts[0],/has not published yesterday's trains \(Saturday 14 November\) yet.*not for yesterday/);
+  assert.match(late.key_facts[1],/^Leuven → Groot on Friday 13 November: 3 direct trains/);assert.doesNotMatch(late.key_facts.slice(1).join(" "),/yesterday/i);
+  const lateTrain=await run({train_number:"100"},{alter:(ds,p)=>ds==="ruwe-gegevens-van-stiptheid-d-1"&&p.where?.startsWith("train_no")?recs(PAIR.slice(0,2).map(r=>({...r,datdep:"2026-11-13",planned_date_arr:r.planned_date_arr&&"2026-11-13",planned_date_dep:r.planned_date_dep&&"2026-11-13"}))):null});
+  assert.equal(lateTrain.train.date,"2026-11-13");assert.equal(lateTrain.complete,false);assert.match(lateTrain.key_facts[0],/latest day available, not for yesterday/);
+  const lateMissing=await run({train_number:"99999"},{alter:(ds,p)=>ds==="ruwe-gegevens-van-stiptheid-d-1"&&p.select==="max(datdep) as day"?recs([{day:"2026-11-13"}]):null});
+  assert.match(lateMissing.error,/latest day Infrabel has published \(Friday 13 November\).*not published yet/);
   const individual=await run({train_number:"2112"},{train:"abroad"});
   assert.equal(individual.daily_evidence.verified,true);
 }
