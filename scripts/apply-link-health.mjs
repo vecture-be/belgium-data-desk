@@ -50,6 +50,14 @@ export function loadColumns(files){
   return new Map([...observations].filter(([,v])=>!v.invalid).map(([url,v])=>[url,v.cols]));
 }
 
+/** Columns of files a plain header check cannot read (Excel, zipped tables, map layers), written by scripts/read-columns.mjs, and of the Access snapshot. */
+export function loadReadColumns(file,accessFile){
+  const out=new Map(),add=(url,cols)=>{const c=(cols||[]).filter(x=>x?.name).slice(0,80);if(c.length)out.set(url,c)};
+  if(accessFile&&fs.existsSync(accessFile))for(const [url,t] of Object.entries(JSON.parse(fs.readFileSync(accessFile,"utf8")).files))add(url,t.columns.map(([name,type])=>({name,type})));
+  if(file&&fs.existsSync(file))for(const line of fs.readFileSync(file,"utf8").split("\n")){let r;try{r=JSON.parse(line)}catch{continue}if(r?.url&&Array.isArray(r.cols))add(r.url,r.cols)}
+  return out;
+}
+
 /** Latest positive format observation per distribution, independent of the
  * link-check summary. Timeouts and refusals do not establish file format. */
 export function loadFormatEvidence(files){
@@ -148,7 +156,11 @@ function main(){
   const file=path.resolve(i>=0?args[i+1]:path.join(__dirname,"../.cache/link-probe.jsonl"));
   const {byUrl,at}=loadProbes(file);
   const files=[file,path.join(path.dirname(file),"full-check.jsonl")];
+  // a layer or archive that was opened also shows that its link works; the newest check of a link wins
+  const readFile=path.join(path.dirname(file),"columns.jsonl");
+  for(const [url,h] of loadProbes(readFile).byUrl)if(!byUrl.has(url)||Date.parse(h.checkedAt)>Date.parse(byUrl.get(url).checkedAt))byUrl.set(url,h);
   const columns=loadColumns(files),formatEvidence=loadFormatEvidence(files);
+  for(const [url,cols] of loadReadColumns(readFile,path.join(pub,"previews/access-v1.json")))if(!columns.has(url))columns.set(url,cols);
   if(!byUrl.size)console.log("[link-health] no probe file at "+file+"; only grouping copies of portal datasets");
   const manifestPath=path.join(pub,"catalogue-manifest.json"),manifest=fs.existsSync(manifestPath)?JSON.parse(fs.readFileSync(manifestPath,"utf8")):{files:{}};
   let total=0;

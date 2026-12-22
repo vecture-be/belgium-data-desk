@@ -63,6 +63,18 @@ export async function loadCuratedWork(){
   }
   return out;
 }
+const NEVER_ASK=new Set(["www.sodha.be","datasets.omgeving.vlaanderen.be"]);   // they refuse automated requests
+/** One link that shows whether a dataset without table files is reachable: a data file first, else its own page. Map services are left to the column reader. */
+export function fallbackLink(item){
+  const rank=f=>/^(gml|kml|geopackage|shapefile|geotiff|zip|dwca)$/i.test(f)?0:/^(html|pdf|esri rest)$/i.test(f)?1:9,out=[];
+  for(const d of item.distributions||[]){
+    let u;try{u=new URL(d?.url||"")}catch{continue}
+    const r=rank(String(d.format||"").trim());
+    if(u.protocol!=="https:"||NEVER_ASK.has(u.hostname)||r>1||u.pathname.length<2||/[{}]/.test(d.url)||/\/wms\b|service=w|request=/i.test(d.url))continue;
+    out.push([r,{url:d.url,probeUrl:d.url,fmt:"PAGE",ds:item.id,prov:item.provider}]);
+  }
+  return out.sort((a,b)=>a[0]-b[0])[0]?.[1]||null;
+}
 async function loadWork(){
   const items=[];
   const idx=path.join(pub,"national-catalog.json");
@@ -79,6 +91,11 @@ async function loadWork(){
     if(!fmt||!BULK_FORMATS.has(fmt))continue;
     const probeUrl=spatialFormats.has(fmt)?curatedProbeUrl(d.url):d.url;
     if(probeUrl)seen.set(d.url,{url:d.url,probeUrl,fmt,ds:it.id,prov:it.provider});
+  }
+  // a dataset with no file of the kinds above: check one link, so that every dataset has an answer to "does it work?"
+  for(const it of items){
+    if(it.dataKind&&it.dataKind!=="dataset"||(it.distributions||[]).some(d=>seen.has(d?.url)))continue;
+    const w=fallbackLink(it);if(w)seen.set(w.url,w);
   }
   for(const w of await loadCuratedWork())if(!seen.has(w.url))seen.set(w.url,w);
   return [...seen.values()];

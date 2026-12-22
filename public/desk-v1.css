@@ -41,3 +41,8 @@
 .dataset-toolbar .dataset-search-control{flex:1 1 100%}
 .dataset-toolbar select{flex:1 1 150px;min-width:0;max-width:260px}
 @media(max-width:560px){.dataset-toolbar select{max-width:none}.hero-search button{padding:0 14px}}
+/* one verdict above the separate checks */
+.trust-verdict{margin:12px 0 4px;padding:11px 13px;border-left:4px solid var(--m,#66706b);background:color-mix(in srgb,var(--m,#66706b) 9%,transparent);line-height:1.45}
+.trust-verdict b{margin-right:6px}
+.trust-verdict.known{border-color:#0f766e;background:color-mix(in srgb,#0f766e 9%,transparent)}
+.trust-verdict.check{border-color:#b45309;background:color-mix(in srgb,#b45309 10%,transparent)}
