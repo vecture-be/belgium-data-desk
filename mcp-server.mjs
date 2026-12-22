@@ -1871,7 +1871,7 @@ export async function handleSiteApi(request,env,{previewFile=null}={}){
     const limiter=env?.ADDRESS_RATE_LIMITER;
     if(limiter?.limit&&(await limiter.limit({key:"preview:"+(request.headers.get("cf-connecting-ip")||"unknown")}).catch(()=>({success:false})))?.success===false)
       return jsonResponse({error:"Too many previews right now. Try again in a minute."},429);
-    const out=await previewDataset(reader,{id:String(p.get("id")||"").slice(0,400),rows:8},previewFile);
+    const out=await previewDataset(reader,{id:String(p.get("id")||"").slice(0,400),rows:5},previewFile);
     return jsonResponse(out,200,out?.error?{}:cache);
   }
   if(url.pathname==="/api/overview")return jsonResponse(await catalogueOverview(reader),200,cache);
