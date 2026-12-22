@@ -75,4 +75,10 @@ assert.deepEqual(readArguments(P1,{rank_by:"population",city:"Gent"}).unused,["c
 assert.deepEqual(readArguments(P2,{city:"Namur"}).args,{address:"Namur"});
 assert.deepEqual(readArguments(P2,{latitude:50,longitude:4,place:"x"}).unused,["place"]);
 assert.deepEqual(readArguments({municipality:{}},{municipality:"Leuven"}).args,{municipality:"Leuven"});
+// ---- topics whose figures sit partly outside the catalogue: the right region, never the wrong one
+const where=q=>officialElsewhere(tokenize(q))?.url||"";
+assert.match(where("GDP by province"),/dataexplorer\.nbb/);assert.match(where("GDP per capita Flanders"),/dataexplorer\.nbb/);assert.equal(need("GDP per capita Flanders"),undefined);assert.match(where("hospital beds"),/general-hospitals/);assert.match(where("ziekenhuisbedden"),/general-hospitals/);assert.match(where("nombre de lits d'hôpital"),/general-hospitals/);
+assert.match(where("huisartsen per gemeente"),/workforce-distribution/);assert.match(where("finances communales Bruxelles"),/ibsa/);assert.match(where("gemeentefinanciën"),/statistiek-vlaanderen/);
+assert.equal(officialElsewhere(tokenize("municipal finances")).also.length,1);assert.equal(where("dette des communes wallonnes"),"");
+for(const q of ["budget participatif commune","huisartsen Gent","BBP plan Brussel","finances communales Bruxelles"])assert.ok(!/GDP|finances|GPs/.test(need(q)||""),q+" -> "+need(q));
 console.log("answer quality tests passed");

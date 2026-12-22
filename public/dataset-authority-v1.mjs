@@ -463,6 +463,87 @@ export const AUTHORITIES=[
     caveat:"Migration is not nationality or origin: the population tables hold those. Asylum applications are counted by the CGRS."
   },
   {
+    need:"GDP by province or district",
+    when:[["gdp","pib","bbp"],["province","provinces","provincie","provincies","regional","region","regions","regio","arrondissement","arrondissements","district","districts","wallonie","wallonia"]],
+    completeTerms:true,
+    unless:["plan","plans","ppas","zoning","bestemmingsplan","historical","flandre","vlaanderen","flanders"],
+    ids:["harvest:open-data-wallonie-bruxelles:209300"],
+    why:"IWEPS publishes GDP per inhabitant for the Walloon provinces and districts, in euros and against the Walloon and Belgian average.",
+    caveat:"Walloon provinces and districts only, per inhabitant. The National Bank publishes GDP for all Belgian provinces and districts."
+  },
+  {
+    need:"GDP of Belgium",
+    when:[["gdp","pib","bbp"]],
+    completeTerms:true,
+    unless:["plan","plans","ppas","zoning","bestemmingsplan","historical","brussel","brussels","bruxelles","flanders","vlaanderen","vlaamse","flandre","intensity","intensite","debt","schuld","dette"],
+    ids:["national:nbb-nadetail"],
+    why:"The National Bank of Belgium compiles GDP; this table gives its components and distribution.",
+    caveat:"National figures. Check whether a series is in current prices or corrected for inflation."
+  },
+  {
+    need:"municipal finances",
+    when:[["municipal","municipality","municipalities","gemeente","gemeenten","gemeentelijke","commune","communes","communal","communales","communaux","lokale"],["finance","finances","financien","debt","debts","dette","dettes","schuld","schulden","budget","budgets","begroting","begrotingen","endettement","comptes"]],
+    completeTerms:true,
+    unless:["participatif","participatieve","participatory","compteurs","holidays","household","huishoud","menage","menages","vlaanderen","vlaamse","flanders","flemish","flandre","brussel","brussels","bruxelles","bruxelloises"],
+    ids:["harvest:open-data-wallonie-bruxelles:811506"],
+    why:"IWEPS publishes the debt in the accounts of every Walloon municipality, long and short term.",
+    caveat:"Wallonia only, and debt only: not income, spending or budgets. Flemish and Brussels figures are published by Statistiek Vlaanderen and IBSA."
+  },
+  {
+    need:"municipal finances",
+    when:[["gemeentefinancien","gemeenteschuld","gemeentebegroting","gemeentebegrotingen"]],
+    completeTerms:true,
+    unless:["participatif","participatieve","participatory","compteurs","holidays","household","huishoud","menage","menages","vlaanderen","vlaamse","flanders","flemish","flandre","brussel","brussels","bruxelles","bruxelloises"],
+    ids:["harvest:open-data-wallonie-bruxelles:811506"],
+    why:"IWEPS publishes the debt in the accounts of every Walloon municipality, long and short term.",
+    caveat:"Wallonia only, and debt only: not income, spending or budgets. Flemish and Brussels figures are published by Statistiek Vlaanderen and IBSA."
+  },
+  {
+    need:"GPs per inhabitant",
+    when:[["huisartsen","huisarts","generalistes","generaliste","gps"]],
+    completeTerms:true,
+    unless:["covid","sentinel","barometer","gent","ghent","vlaanderen","vlaamse","flanders","flemish","flandre","brussel","brussels","bruxelles","bruxelloises"],
+    ids:["harvest:open-data-wallonie-bruxelles:8140000"],
+    why:"IWEPS publishes the number of inhabitants per full-time equivalent GP for every Walloon municipality.",
+    caveat:"Wallonia only, and a ratio, not a head count: a higher figure means fewer GPs. City open data has address lists of GPs for some cities, such as Ghent."
+  },
+  {
+    need:"GPs per inhabitant",
+    when:[["general","family"],["practitioner","practitioners","doctor","doctors"]],
+    completeTerms:true,
+    unless:["covid","sentinel","barometer","gent","ghent","vlaanderen","vlaamse","flanders","flemish","flandre","brussel","brussels","bruxelles","bruxelloises"],
+    ids:["harvest:open-data-wallonie-bruxelles:8140000"],
+    why:"IWEPS publishes the number of inhabitants per full-time equivalent GP for every Walloon municipality.",
+    caveat:"Wallonia only, and a ratio, not a head count: a higher figure means fewer GPs. City open data has address lists of GPs for some cities, such as Ghent."
+  },
+  {
+    need:"nursing home beds in Wallonia",
+    when:[["beds","lits","bedden"],["nursing","repos","mrs","rusthuis","rusthuizen","woonzorgcentra","elderly"]],
+    completeTerms:true,
+    unless:["vlaanderen","vlaamse","flanders","flemish","flandre","brussel","brussels","bruxelles","bruxelloises"],
+    ids:["harvest:open-data-wallonie-bruxelles:204200"],
+    why:"IWEPS publishes beds in nursing and rest homes against the number of older inhabitants.",
+    caveat:"Wallonia only. These are not hospital beds."
+  },
+  {
+    need:"municipal income tax rates",
+    when:[["tax","taxes","belasting","belastingen","personenbelasting","impot","impots","ipp"],["rate","rates","taux","aanslagvoet","tarief","percentage"],["municipal","municipality","municipalities","gemeente","gemeenten","gemeentelijke","commune","communes","communal","communale","communaux"]],
+    completeTerms:true,
+    unless:["property","onroerende","precompte","immobilier","vat","btw","tva","unemployment"],
+    ids:["national:Taux-IPP-Com"],
+    why:"FPS Finance publishes the rate of the municipal surcharge on personal income tax, per municipality and assessment year.",
+    caveat:"The rate applies to the basic income tax, not to income. Surcharges on property tax (opcentiemen, centimes additionnels) are not in this table."
+  },
+  {
+    need:"municipal income tax rates",
+    when:[["gemeentebelasting","gemeentebelastingen"]],
+    completeTerms:true,
+    unless:["property","onroerende","precompte","immobilier","vat","btw","tva","unemployment"],
+    ids:["national:Taux-IPP-Com"],
+    why:"FPS Finance publishes the rate of the municipal surcharge on personal income tax, per municipality and assessment year.",
+    caveat:"The rate applies to the basic income tax, not to income. Surcharges on property tax (opcentiemen, centimes additionnels) are not in this table."
+  },
+  {
     need:"municipality codes and boundaries",
     when:[["refnis","nis","niscode","ins","boundaries","boundary","grenzen","limites","sector","sectors","sectoren","secteurs","territorial"]],
     unless:["bankrupt","bankruptcy","bankruptcies","faillissement","faillissementen","faillite","faillites","faillissements"],
@@ -743,6 +824,17 @@ export function municipalPropertyPriceIntent(queryWords){
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
 /** Common needs this catalogue does not hold: where the official figures are. Shown beside the partial matches, never instead of an official source we do have. */
 export const OFFICIAL_ELSEWHERE=[
+  {need:"GDP by province or district",when:[["gdp","pib","bbp"],["province","provinces","provincie","provincies","regional","region","regions","regio","arrondissement","arrondissements","district","districts","wallonie","wallonia","flanders","vlaanderen","vlaamse","flandre","brussels","brussel","bruxelles"]],unless:["plan","plans","ppas","zoning","bestemmingsplan","historical"],publisher:"National Bank of Belgium (NBB.Stat)",url:"https://dataexplorer.nbb.be/",note:"GDP, GDP per inhabitant, value added and jobs for every Belgian region, province and district: open the table 'Regional accounts by A10 - NUTS 3' (DF_REGACA10)."},
+  {need:"hospital beds",when:[["hospital","hospitals","ziekenhuis","ziekenhuizen","hopital","hopitaux","hospitaliers"],["bed","beds","bedden","lit","lits"]],publisher:"FPS Public Health (For a Healthy Belgium)",url:"https://www.healthybelgium.be/en/key-data-in-healthcare/general-hospitals/organisation-en",note:"Accredited hospital beds in Belgium, by type and over time. An accredited bed is not always an available one."},
+  {need:"hospital beds",when:[["ziekenhuisbedden","ziekenhuisbed"]],publisher:"FPS Public Health (For a Healthy Belgium)",url:"https://www.healthybelgium.be/en/key-data-in-healthcare/general-hospitals/organisation-en",note:"Accredited hospital beds in Belgium, by type and over time. An accredited bed is not always an available one."},
+  {need:"GPs per inhabitant",when:[["huisartsen","huisarts","generalistes","generaliste","gps"]],unless:["gent","ghent","covid"],publisher:"KCE and NIHDI (For a Healthy Belgium)",url:"https://www.healthybelgium.be/en/health-system-performance-assessment/accessibility-of-care/health-workforce-distribution",note:"Practising GPs per 10,000 inhabitants by district, for all of Belgium. Not by municipality."},
+  {need:"GPs per inhabitant",when:[["general","family"],["practitioner","practitioners","doctor","doctors"]],unless:["gent","ghent","covid"],publisher:"KCE and NIHDI (For a Healthy Belgium)",url:"https://www.healthybelgium.be/en/health-system-performance-assessment/accessibility-of-care/health-workforce-distribution",note:"Practising GPs per 10,000 inhabitants by district, for all of Belgium. Not by municipality."},
+  {need:"municipal finances in Brussels",when:[["municipal","municipality","municipalities","gemeente","gemeenten","gemeentelijke","commune","communes","communal","communales","communaux","lokale"],["finance","finances","financien","debt","debts","dette","dettes","schuld","schulden","budget","budgets","begroting","begrotingen","endettement","comptes"],["brussel","brussels","bruxelles","bruxelloises","brusselse"]],unless:["participatif","participatieve","participatory","compteurs","holidays","household","menages"],publisher:"IBSA (Brussels)",url:"https://ibsa.brussels/themes/finances-publiques/finances-des-communes-bruxelloises",note:"Income and spending of the 19 Brussels municipalities, with historical series."},
+  {need:"municipal finances in Flanders",when:[["municipal","municipality","municipalities","gemeente","gemeenten","gemeentelijke","commune","communes","communal","communales","communaux","lokale"],["finance","finances","financien","debt","debts","dette","dettes","schuld","schulden","budget","budgets","begroting","begrotingen","endettement","comptes"],["vlaanderen","vlaamse","flanders","flemish","flandre"]],unless:["participatif","participatieve","participatory","compteurs","holidays","household","menages"],publisher:"Statistiek Vlaanderen",url:"https://www.vlaanderen.be/statistiek-vlaanderen/overheidsfinancien",note:"Spending, income and debt of Flemish municipalities and their welfare centres."},
+  {need:"municipal finances in Flanders and Brussels",when:[["municipal","municipality","municipalities","gemeente","gemeenten","gemeentelijke","commune","communes","communal","communales","communaux","lokale"],["finance","finances","financien","debt","debts","dette","dettes","schuld","schulden","budget","budgets","begroting","begrotingen","endettement","comptes"]],unless:["participatif","participatieve","participatory","compteurs","holidays","household","menages","wallonie","wallonia","wallon","wallonnes","waalse"],publisher:"Statistiek Vlaanderen",url:"https://www.vlaanderen.be/statistiek-vlaanderen/overheidsfinancien",note:"Spending, income and debt of Flemish municipalities and their welfare centres.",also:[{"publisher":"IBSA (Brussels)","url":"https://ibsa.brussels/themes/finances-publiques/finances-des-communes-bruxelloises","note":"Income and spending of the 19 Brussels municipalities, with historical series."}]},
+  {need:"municipal finances in Brussels",when:[["gemeentefinancien","gemeenteschuld","gemeentebegroting","gemeentebegrotingen"],["brussel","brussels","bruxelles","bruxelloises","brusselse"]],unless:["participatif","participatieve","participatory","compteurs","holidays","household","menages"],publisher:"IBSA (Brussels)",url:"https://ibsa.brussels/themes/finances-publiques/finances-des-communes-bruxelloises",note:"Income and spending of the 19 Brussels municipalities, with historical series."},
+  {need:"municipal finances in Flanders",when:[["gemeentefinancien","gemeenteschuld","gemeentebegroting","gemeentebegrotingen"],["vlaanderen","vlaamse","flanders","flemish","flandre"]],unless:["participatif","participatieve","participatory","compteurs","holidays","household","menages"],publisher:"Statistiek Vlaanderen",url:"https://www.vlaanderen.be/statistiek-vlaanderen/overheidsfinancien",note:"Spending, income and debt of Flemish municipalities and their welfare centres."},
+  {need:"municipal finances in Flanders and Brussels",when:[["gemeentefinancien","gemeenteschuld","gemeentebegroting","gemeentebegrotingen"]],unless:["participatif","participatieve","participatory","compteurs","holidays","household","menages","wallonie","wallonia","wallon","wallonnes","waalse"],publisher:"Statistiek Vlaanderen",url:"https://www.vlaanderen.be/statistiek-vlaanderen/overheidsfinancien",note:"Spending, income and debt of Flemish municipalities and their welfare centres.",also:[{"publisher":"IBSA (Brussels)","url":"https://ibsa.brussels/themes/finances-publiques/finances-des-communes-bruxelloises","note":"Income and spending of the 19 Brussels municipalities, with historical series."}]},
   {need:"asylum applications and decisions",when:[["asylum","asiel","asile","asielaanvragen","asielzoekers","refugees","vluchtelingen","refugies"]],publisher:"Office of the Commissioner General for Refugees and Stateless Persons (CGRS)",url:"https://www.cgrs.be/en/figures",note:"Monthly figures on applications, decisions and countries of origin."},
   {need:"minimum wages",when:[["minimumloon","minimumlonen"]],publisher:"FPS Employment, Labour and Social Dialogue",url:"https://www.minimumlonen.be/index.html",note:"Minimum wages per joint committee (sector)."},
   {need:"minimum wages",when:[["minimum","minimums","minima"],["wage","wages","loon","lonen","salaire","salaires"]],publisher:"FPS Employment, Labour and Social Dialogue",url:"https://www.salairesminimums.be/index.html",note:"Minimum wages per joint committee (sector), in French; the Dutch version is minimumlonen.be."},
@@ -752,7 +844,7 @@ export const OFFICIAL_ELSEWHERE=[
 export function officialElsewhere(queryWords){
   const words=queryWords.map(norm);
   const m=OFFICIAL_ELSEWHERE.find(e=>!(e.unless||[]).some(u=>words.includes(u))&&e.when.every(g=>words.some(w=>g.includes(w))));
-  return m?{need:m.need,publisher:m.publisher,url:m.url,note:m.note+" Not in this catalogue, so not checked here."}:null;
+  return m?{need:m.need,publisher:m.publisher,url:m.url,note:m.note+" Not in this catalogue, so not checked here.",...(m.also?{also:m.also}:{})}:null;
 }
 export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords),modelIntent=regionalModelIntent(queryWords),schoolIntent=schoolDirectoryIntent(queryWords),propertyPriceIntent=municipalPropertyPriceIntent(queryWords)}={}){
   const words=authorityWords(queryWords);

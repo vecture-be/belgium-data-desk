@@ -1218,5 +1218,75 @@
     "q": "immigratie",
     "expect": ".",
     "required_id": "national:b313057ca0602754adcb2ea61663e7d58e75ecb7"
+  },
+  {
+    "q": "GDP by province",
+    "expect": ".",
+    "required_id": "harvest:open-data-wallonie-bruxelles:209300"
+  },
+  {
+    "q": "bbp per provincie",
+    "expect": ".",
+    "required_id": "harvest:open-data-wallonie-bruxelles:209300"
+  },
+  {
+    "q": "PIB par province",
+    "expect": ".",
+    "required_id": "harvest:open-data-wallonie-bruxelles:209300"
+  },
+  {
+    "q": "GDP Belgium",
+    "expect": ".",
+    "required_id": "national:nbb-nadetail"
+  },
+  {
+    "q": "municipal finances",
+    "expect": ".",
+    "required_id": "harvest:open-data-wallonie-bruxelles:811506"
+  },
+  {
+    "q": "gemeentefinanciën",
+    "expect": ".",
+    "required_id": "harvest:open-data-wallonie-bruxelles:811506"
+  },
+  {
+    "q": "dette des communes wallonnes",
+    "expect": ".",
+    "required_id": "harvest:open-data-wallonie-bruxelles:811506"
+  },
+  {
+    "q": "budget commune wallonie",
+    "expect": ".",
+    "required_id": "harvest:open-data-wallonie-bruxelles:811506"
+  },
+  {
+    "q": "huisartsen per gemeente",
+    "expect": ".",
+    "required_id": "harvest:open-data-wallonie-bruxelles:8140000"
+  },
+  {
+    "q": "médecins généralistes par commune",
+    "expect": ".",
+    "required_id": "harvest:open-data-wallonie-bruxelles:8140000"
+  },
+  {
+    "q": "general practitioners per municipality",
+    "expect": ".",
+    "required_id": "harvest:open-data-wallonie-bruxelles:8140000"
+  },
+  {
+    "q": "tax rate municipality",
+    "expect": ".",
+    "required_id": "national:Taux-IPP-Com"
+  },
+  {
+    "q": "aanvullende gemeentebelasting",
+    "expect": ".",
+    "required_id": "national:Taux-IPP-Com"
+  },
+  {
+    "q": "taux IPP commune",
+    "expect": ".",
+    "required_id": "national:Taux-IPP-Com"
   }
 ]
