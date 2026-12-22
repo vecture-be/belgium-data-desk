@@ -363,7 +363,7 @@ function askCatalogue(){
       // the figure's own source, left out of the results only because its record does not state the year
       if(!j.results.length&&j.excluded_source?.id)partial.set(j.excluded_source.id,0);
       showAnswer(q,!!(j.gdp_figures||j.related_tool?.topic||j.related_tool?.places)).finally(settled);
-      found={q,scope,full,partial,few:false,list:j.results};renderList();
+      found={q,scope,full,partial,few:false,list:j.results.length?j.results:j.excluded_source?.id&&j.excluded_source.title?[j.excluded_source]:[]};renderList();
     }catch{}   // the page's own matching stays
   },350);
 }

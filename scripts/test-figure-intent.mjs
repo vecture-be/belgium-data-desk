@@ -21,8 +21,13 @@ for(const q of ["median income Leuven","mediaan inkomen Gent","average house pri
 assert.deepEqual(readFigureQuestion("population of De Haan").places,["of de haan","de haan","haan"]);
 // in the search: arguments are filled in for an everyday question, never when filters or a settled selection say otherwise
 if(fs.existsSync(new URL("../public/mcp/manifest.json",import.meta.url))&&JSON.parse(fs.readFileSync(new URL("../public/mcp/manifest.json",import.meta.url),"utf8")).records>1000){
-  const { makeReader }=await import("../mcp-server.mjs"),env={ASSETS:{fetch:async r=>{const f=new URL(PUB.href+decodeURIComponent(new URL(r.url||r).pathname));return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("",{status:404})}}},R=makeReader(env,"https://x.example"),s=a=>searchDatasets(R,a);
+  const { makeReader }=await import("../mcp-server.mjs"),env={ASSETS:{fetch:async r=>{const f=new URL(PUB.href+decodeURIComponent(new URL(r.url||r).pathname));return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response("",{status:404})}}},s=a=>searchDatasets(makeReader(env,"https://x.example"),a);   // one reader per search, as in production: each has a limited number of reads
   const a=await s({query:"huizenprijzen Gent"});assert.equal(a.related_tool.name,"real_estate_prices");assert.deepEqual(a.related_tool.places,["gent"]);assert.ok(a.results.length);
+  // the dataset behind the figure comes first, once, within the limit
+  for(const [query,title] of [["huizenprijzen Hasselt",/^Real estate sales/],["prix maison Namur",/^Real estate sales/],["average income Leuven",/^Fiscal statistics on income/i],["gemiddeld inkomen Gent",/^Fiscal statistics on income/i]]){
+    const r=await s({query,limit:5});assert.match(r.results[0].title,title,query);assert.equal(r.results[0].matches_only,undefined);assert.equal(r.results.filter(x=>x.id===r.results[0].id).length,1);assert.notEqual(r.match_status,"partial_matches_only");assert.equal(r.results.length,5);
+  }
+  assert.notEqual((await s({query:"soil map Hasselt"})).results[0].id,"national:NodeID1675");
   assert.equal((await s({query:"huizenprijzen Gent",language:"nl"})).related_tool?.places,undefined);
   assert.equal((await s({query:"median house price Ghent"})).related_tool.year,2025);
 }

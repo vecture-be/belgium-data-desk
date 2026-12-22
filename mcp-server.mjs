@@ -374,10 +374,20 @@ export async function searchDatasets(reader,args={}){
     const t=out.related_tool,settled=t&&(t.places||t.topic||t.dataset_id)||Object.keys(out).some(k=>k.endsWith("_observation"));
     if(settled||args.topic||args.language||args.open_licence_only||args.covers_year!=null)return out;
     const route=await figureRoute(args.query,reader).catch(()=>null);
-    return route&&(!t||t.name===route.name)?{...out,related_tool:route}:out;
+    return route&&(!t||t.name===route.name)?sourceFirst(reader,{...out,related_tool:route},Number(args.limit)||10):out;
   }
   const {query,scope,...rest}=out;
   return{query,scope,...gdp,...rest};
+}
+/** The reviewed catalogue record behind a figure. Labour rates have none: the datasets listed cover other ages and periods than the quarterly table they come from. */
+const FIGURE_SOURCE={real_estate_prices:()=>"national:NodeID1675",belgian_statistics:t=>t.topic==="income"?"curated:statbel-fiscal-income-municipality":null};
+/** The dataset a figure comes from goes first: word matches alone put a soil map of Hasselt above the sales behind "huizenprijzen Hasselt". */
+async function sourceFirst(reader,out,limit){
+  const id=FIGURE_SOURCE[out.related_tool.name]?.(out.related_tool);if(!id)return out;
+  const rec=await loadRecord(reader,id).catch(()=>null);if(!rec?.d||rec.error||rec.quarantine)return out;
+  const first={...summary(rec.d),authoritative_source:true,match_basis:"source_of_related_figure"};
+  const {match_note,...rest}=out,results=[first,...(out.results||[]).filter(r=>r.id!==rec.d.id)].slice(0,Math.min(MAX_LIMIT,Math.max(1,limit)));
+  return["partial_matches_only","no_results"].includes(out.match_status)?{...rest,match_status:"authoritative_topic_match",results}:{...out,results};
 }
 async function searchCatalogue(reader,args){
   const rawQuery=String(args?.query||""),q=rawQuery.slice(0,200),scope=["datasets","maps","publications","research","metadata","all"].includes(args?.scope)?args.scope:"datasets";
