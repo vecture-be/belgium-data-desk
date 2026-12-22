@@ -301,8 +301,8 @@ async function hydrateNational({focus=false}={}){
   btn.disabled=true;btn.textContent="National index loading…";
   try{
     const j=await nationalCatalogueJson();
-    // preparing 23,000 records keeps the browser busy: a figure that is on its way is shown first
-    await Promise.race([figureSettled,new Promise(r=>setTimeout(r,1500))]);
+    // preparing 23,000 records keeps the browser busy: the best matches and a figure that is on its way are shown first
+    await Promise.race([figureSettled,new Promise(r=>setTimeout(r,1500))]);await new Promise(r=>setTimeout(r,50));   // and the quick results are drawn
     if(!Array.isArray(j.items)||!j.items.length)throw new Error("published national catalogue contains no datasets");
     state.national=j.items.map(h=>harvestToAsset({...h,discovery:"data.gov.be",harvestedAt:j.generatedAt||null}));refreshCatalogue();
     state.nationalSeries=new Map((j.series||[]).map(s=>[s.id,s]));state.nationalLoaded=true;state.nationalMetaLoaded=true;state.nationalHealth={...(j.health||{}),generatedAt:j.generatedAt||null,datasetCount:j.itemCount||j.items.length};state.nationalProfileSummary=j.profileSummary||null;
@@ -363,7 +363,7 @@ function askCatalogue(){
       // the figure's own source, left out of the results only because its record does not state the year
       if(!j.results.length&&j.excluded_source?.id)partial.set(j.excluded_source.id,0);
       showAnswer(q,!!(j.gdp_figures||j.related_tool?.topic||j.related_tool?.places)).finally(settled);
-      found={q,scope,full,partial,few:false};renderList();
+      found={q,scope,full,partial,few:false,list:j.results};renderList();
     }catch{}   // the page's own matching stays
   },350);
 }
@@ -521,8 +521,29 @@ function row(a,familyCount=1){
     '<div class="asset-line">'+(familyCount>1?'<span class="family-chip">'+(seriesOf(a)?'COLLECTION · '+(familyCount<seriesOf(a).count?familyCount.toLocaleString()+' of '+seriesOf(a).count.toLocaleString()+' match':seriesOf(a).count.toLocaleString()+' datasets')+(seriesOf(a).yearMin?' · '+seriesOf(a).yearMin+'–'+seriesOf(a).yearMax:''):'FAMILY · '+familyCount+' records')+'</span>':"")+'<span class="analysis-badge '+analysis.kind+'" title="'+esc(analysis.detail)+'">'+analysis.label+'</span>'+(previewable&&analysis.kind!=="ready"&&analysis.kind!=="possible"?'<span class="data-capability">PREVIEWABLE</span>':"")+(ldes.status==="publisher_declared"?'<span class="ldes-label" title="LDES endpoint listed in publisher metadata; operational availability and history not verified">LDES STREAM</span>':"")+licenceChip(a)+probeChip(a)+(a.recordCount!=null?'<span>'+esc(rowCountLabel(a))+'</span>':"")+'</div></button><button type="button" class="asset-pin '+(pinned?"active":"")+'" data-dataset-pin="'+id+'" aria-pressed="'+pinned+'" aria-label="'+(pinned?"Unpin ":"Pin ")+esc(a.title)+'">'+(pinned?"✓ PINNED":"+ PIN")+'</button></div>';
 }
 
+// Until the whole catalogue is in the browser, the server's best matches are listed as they are. They carry no contacts, files or link checks, so they are
+// not shown as full records: a trust panel built from them would call things missing that are only not loaded yet.
+const loadingAll=()=>!!state.q&&!state.nationalLoaded&&state.nationalHealth?.ok!==false;
+function quickResults(){
+  if(!loadingAll()||state.source||state.kind||state.format||state.depth||state.delivery||state.analysis||state.topic||state.licence||state.pinnedOnly||state.nationalOnly)return null;
+  const list=foundFor()?.list;return list?.length?list.map(r=>({...r,id:r.id.replace(/^curated:/,"")})):null;
+}
+const searchingText=()=>"earching "+(catalogueTotals?.records?"all "+catalogueTotals.records.toLocaleString()+" records":"the whole catalogue")+"…";
+function renderQuickList(list){
+  if(!list.some(r=>r.id===state.selected))state.selected=list[0].id;
+  $("#dsCount").textContent=list.length+" best match"+(list.length===1?"":"es")+" · s"+searchingText();
+  $("#assetList").innerHTML=list.map(r=>{
+    const a=by(r.id);if(a)return row(a);
+    const on=r.id===state.selected?" active":"",y=r.covers_years;
+    return '<div class="asset-entry'+on+'"><button type="button" class="asset-row'+on+'" data-asset="'+esc(r.id)+'"><div class="asset-row-top"><span>'+esc(r.publisher||"")+'</span></div><b>'+esc(r.title)+'</b><div class="asset-line">'+[(r.formats||[]).slice(0,4).join(" / "),r.licence,y?.length?(y[0]===y.at(-1)?y[0]:y[0]+"–"+y.at(-1)):""].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join("")+'</div></button></div>';
+  }).join("");
+  if(by(state.selected))return renderInspector();
+  const r=list.find(x=>x.id===state.selected),url=/^https?:\/\//.test(r.landing_page||"")?r.landing_page:"";
+  $("#assetInspector").innerHTML='<header class="asset-inspector-head"><div class="hierarchy"><span>'+esc(r.publisher||"")+'</span></div><h2>'+esc(r.title)+'</h2>'+(url?'<div class="dataset-actions"><a href="'+esc(url)+'" target="_blank" rel="noopener">Official ↗</a></div>':"")+'</header>'+(r.snippet?'<p class="harvest-note">'+esc(r.snippet)+'</p>':"")+'<p class="dk-note" role="status">Loading files, licence, contact and checks…</p>';
+}
 function renderList(){
   askCatalogue();
+  const quick=quickResults();if(quick)return renderQuickList(quick);
   // counted again on every draw: more of the catalogue may have loaded since
   if(foundFor()){found.few=false;found.few=all().filter(a=>inScope(a,state.scope)&&matchesBase(a)).length<FEW_MATCHES;relevanceQuery=null}
   const unscoped=all().filter(matchesBase),scopeTotals=scopeCounts(unscoped);
@@ -539,8 +560,8 @@ function renderList(){
     :state.groupFamilies
     ?groups.length.toLocaleString()+" families · "+list.length.toLocaleString()+" records"
     :(filtered?list.length.toLocaleString()+" of "+total.toLocaleString()+" datasets":total.toLocaleString()+" unique datasets");
-  const searching=state.q&&!state.nationalLoaded&&state.nationalHealth?.ok!==false;
-  if(searching)$("#dsCount").textContent="Searching "+(catalogueTotals?.records?"all "+catalogueTotals.records.toLocaleString()+" records":"the whole catalogue")+"…";
+  const searching=loadingAll();
+  if(searching)$("#dsCount").textContent="S"+searchingText();
   else if(foundFor()?.few&&foundFor().partial.size)$("#dsCount").textContent+=" · includes close matches";
   $("#assetList").innerHTML=(shown.map(g=>row(g.representative,g.members.length)).join("")+(groups.length>limit?'<div class="dataset-empty">Showing first '+limit+' families. Refine search to narrow '+groups.length.toLocaleString()+' matches.</div>':""))||(searching?'<div class="dataset-empty">Searching…</div>':"")||'<div class="dataset-empty">No datasets match the selected filters'+(state.scope!=="all"&&scopeTotals.all>(scopeTotals[state.scope]||0)?'. '+(scopeTotals.all-(scopeTotals[state.scope]||0)).toLocaleString()+' matching records exist under the other views above (maps, publications, research, metadata only), choose one or Everything.':'')+'</div>';
   const selected=by(state.selected),visible=selected&&(state.groupFamilies?shown.some(g=>g.key===familyKey(selected,srcLabel(selected))):shown.some(g=>g.representative.id===selected.id));
