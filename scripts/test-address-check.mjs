@@ -32,9 +32,34 @@ const c=card({key_facts:["Black carbon: withheld","NO2 20"],additional_facts:["m
 assert.deepEqual(c.facts,["NO2 20","more","Black carbon: withheld"]);assert.equal(c.complete,false);assert.equal(c.source.url,"https://s.example/");
 // regions
 const by=t=>CARDS.find(x=>x.topic===t);
-assert.equal(unavailable(by("flood"),"Vlaams Gewest"),null);assert.match(unavailable(by("flood"),"Waals Gewest"),/Flanders/);assert.match(unavailable(by("zoning"),"Brussels Hoofdstedelijk Gewest"),/Flanders/);
+assert.equal(unavailable(by("flood"),"Vlaams Gewest"),null);assert.match(unavailable(by("flood"),"Waals Gewest"),/Flanders/);assert.equal(unavailable(by("zoning"),"Brussels Hoofdstedelijk Gewest"),null);assert.match(unavailable(by("soil"),"Brussels Hoofdstedelijk Gewest"),/Flanders/);
 assert.equal(unavailable(by("water"),"Brussels Hoofdstedelijk Gewest"),null);assert.ok(unavailable(by("water"),"Waals Gewest"));assert.equal(unavailable(by("air"),"Waals Gewest"),null);
 assert.match(reportText("T",[{name:"Air",data:{...c}},{name:"Flood",data:{off:"No"}}],"2026-12-22"),/Air\n- NO2 20[\s\S]*did not answer in full\.\nSource: C\n\nFlood\n- No/);
+// Brussels: its own registers, only inside the region, and a silent source is never a "no"
+{
+  const {ZONES,worstHazard}=await import("../brussels.mjs");
+  const at={topic:"flood",latitude:50.8242,longitude:4.3554,nis_code:"21013"};
+  const run=async(topic,answer)=>{
+    const seen=[],fetchImpl=async u=>{const q=new URL(u).searchParams,layer=q.get("typeNames")||q.get("typeName"),near=/buffer|DWITHIN/.test(q.get("exp_filter")||q.get("cql_filter"));seen.push(layer);
+      const f=/Regional_boundary/.test(layer)?answer.outside?[]:[{ID:1}]:answer[layer.split(":").pop()+(near?"@":"")]??[];
+      return f==="down"?new Response("<ServiceExceptionReport/>",{status:200}):new Response(JSON.stringify({type:"FeatureCollection",features:f.map(properties=>({properties}))}))};
+    const r=await handleAddressCheck(post({...at,topic}),env,{dov:{fetchImpl}});return{...await r.json(),seen};
+  };
+  let r=await run("flood",{"flood_hazardmap_combined_2025@":[{class:"T1000"},{class:"T100"}],"flood_hazardmap_pluvial_2025@":[{class:"T100"}]});
+  assert.match(r.facts[0],/not in a flood hazard zone/);assert.match(r.facts[1],/Within 25 m.*medium flood hazard zone \(about once in 100 years/);assert.match(r.facts[2],/heavy rain/);assert.equal(r.complete,true);
+  r=await run("flood",{flood_hazardmap_combined_2025:[{class:"T25"}],"flood_hazardmap_combined_2025@":[{class:"T25"}]});assert.match(r.facts[0],/in a high flood hazard zone/);assert.ok(!r.facts.some(f=>/Within 25 m/.test(f)));
+  r=await run("flood",{flood_hazardmap_combined_2025:"down"});assert.match(r.error,/nothing can be said/);assert.equal(r.facts,undefined);
+  assert.equal(worstHazard([{class:"T7"}])[1],"unclassified");assert.equal(worstHazard([]),null);
+  r=await run("zoning",{outside:true});assert.match(r.error,/outside the Brussels/);assert.equal(r.seen.length,1);
+  const home={AFFECTATION:"AfZHabitat",NAME_FR:"zones d'habitation",NAME_NL:"typisch woongebieden",URL_P_FR:"https://perspective.brussels/x"};
+  r=await run("zoning",{A10_AF_AFFECT:[home]});assert.match(r.facts[0],/typical residential area \(zones d'habitation/);assert.equal(r.source.url,"https://perspective.brussels/x");
+  r=await run("zoning",{"A10_AF_AFFECT@":[home,home]});assert.match(r.facts[0],/usually on a street.*typical residential/);
+  assert.equal(Object.keys(ZONES).length,21);
+  r=await run("heritage",{Heritage:[{ID_DOSSIER:1,BENAMING_FR:"Maison A",TYPE_VRIJWARING_FR:"Classement AG2",DATUM_AG2:"1963-10-16"}],Protection_area:[{ID_DOSSIER:1,BENAMING_FR:"Maison A"},{ID_DOSSIER:2,BENAMING_FR:"Maison B"}]});
+  assert.match(r.facts[0],/protected heritage at this point: 'Maison A' \(decision of 1963-10-16/);assert.match(r.facts[1],/'Maison B'/);assert.doesNotMatch(r.facts[1],/Maison A/);
+  r=await run("heritage",{Heritage:[{BENAMING_FR:"C",TYPE_VRIJWARING_FR:"Classement AG1"}],Protection_area:"down"});assert.match(r.facts[0],/procedure has been opened for 'C'/);assert.equal(r.complete,false);
+  assert.equal(points.at(-1).blobs[1],"brussels_heritage");
+}
 // the page never puts source text into the page as markup
 assert.doesNotMatch(fs.readFileSync(new URL("../public/address/address-v1.mjs",import.meta.url),"utf8"),/innerHTML|insertAdjacentHTML/);
 JSON.parse(fs.readFileSync(new URL("../public/.well-known/glama.json",import.meta.url),"utf8"));

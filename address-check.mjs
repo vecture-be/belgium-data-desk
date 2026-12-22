@@ -1,5 +1,6 @@
 // "Check an address" (public/address/): the official answers about one place, side by side. Each card is one existing answer tool, so the
-// website and an AI assistant give the same answer from the same source, with the same caveats.
+// website and an AI assistant give the same answer from the same source, with the same caveats. Flood, zoning and heritage in Brussels have no
+// answer tool; brussels.mjs reads the Brussels registers for this page.
 //   POST /api/address {topic, address | latitude+longitude, nis_code?}
 // POST, so an address never becomes part of a URL (request logs, browser history, referrers). Nothing about the address is stored.
 import { callTool, publicOrigin, recordUsage } from "./mcp-server.mjs";
@@ -7,6 +8,7 @@ import { _dov, makeDovClient } from "./dov.mjs";
 import { placeContext } from "./place.mjs";
 import { GEOCODER_HOSTS } from "./lib/tool-contract.mjs";
 import { makeReader } from "./mcp-server.mjs";
+import { BRUSSELS_TOPICS, brusselsAnswer } from "./brussels.mjs";
 
 export const TOPICS=Object.freeze({
   flood:"flood_risk",zoning:"zoning_at_location",heritage:"heritage_at_location",soil:"subsurface_at_location",
@@ -55,9 +57,11 @@ export async function handleAddressCheck(request,env,{dov}){
     if(!/^\d{5}$/.test(String(b.nis_code||"")))return reply({error:"The municipality is not known."},400);
     delete args.address;delete args.latitude;delete args.longitude;args.places=[String(b.nis_code)];
   }
+  // the municipality only picks the register; brussels.mjs tests the point against the regional boundary itself
+  const brussels=/^21\d{3}$/.test(String(b.nis_code||""))&&Object.hasOwn(BRUSSELS_TOPICS,topic);
   const started=Date.now();let out;
-  try{out=JSON.parse((await callTool(env,origin,TOPICS[topic],args,{dov})).content[0].text)}
+  try{out=brussels?await brusselsAnswer(topic,args,dov):JSON.parse((await callTool(env,origin,TOPICS[topic],args,{dov})).content[0].text)}
   catch{out={error:"This answer failed on our side. Try again in a minute."}}
-  recordUsage(env,{method:"site/address",tool:TOPICS[topic],status:out.error?"error":"ok",durationMs:Date.now()-started});
+  recordUsage(env,{method:"site/address",tool:brussels?"brussels_"+topic:TOPICS[topic],status:out.error?"error":"ok",durationMs:Date.now()-started});
   return reply(card(out));
 }
