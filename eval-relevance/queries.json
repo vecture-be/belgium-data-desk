@@ -1222,22 +1222,22 @@
   {
     "q": "GDP by province",
     "expect": ".",
-    "required_id": "harvest:open-data-wallonie-bruxelles:209300"
+    "required_id": "curated:nbbstat-regional-gdp"
   },
   {
     "q": "bbp per provincie",
     "expect": ".",
-    "required_id": "harvest:open-data-wallonie-bruxelles:209300"
+    "required_id": "curated:nbbstat-regional-gdp"
   },
   {
     "q": "PIB par province",
     "expect": ".",
-    "required_id": "harvest:open-data-wallonie-bruxelles:209300"
+    "required_id": "curated:nbbstat-regional-gdp"
   },
   {
     "q": "GDP Belgium",
     "expect": ".",
-    "required_id": "national:nbb-nadetail"
+    "required_id": "curated:nbbstat-regional-gdp"
   },
   {
     "q": "municipal finances",
@@ -1288,5 +1288,10 @@
     "q": "taux IPP commune",
     "expect": ".",
     "required_id": "national:Taux-IPP-Com"
+  },
+  {
+    "q": "GDP per capita Flanders",
+    "expect": ".",
+    "required_id": "curated:nbbstat-regional-gdp"
   }
 ]

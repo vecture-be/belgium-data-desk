@@ -42,6 +42,9 @@ jobs:
           node scripts/refresh-statbel-income.mjs
           node scripts/data-sanity.mjs
 
+      - name: Refresh regional GDP (keeps the figures in place when the National Bank does not answer or a check fails)
+        run: node scripts/build-regional-gdp.mjs || echo "::warning::regional GDP not refreshed; the committed figures stay"
+
       - name: Catalogue cache key (one harvest per ISO week and harvester version)
         id: key
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"

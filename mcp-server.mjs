@@ -2,6 +2,7 @@
 // Stateless Streamable-HTTP JSON-RPC. It answers only from pre-built static shards (public/mcp/**), never fetches a user-supplied URL,
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
+import { gdpAnswer } from "./regional-gdp.mjs";
 import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionalToolBlocked,mapEditionEvidence,normalizeEnvironmentalGeography,environmentalGeographyNote,geospatialAccess,namedMapEditionIntent} from "./public/environment-discovery-v1.mjs";
 import {createSpatialSample} from "./public/spatial-sample-v1.mjs";
 import {environmentalSourceEvidence} from "./public/environment-source-evidence-v1.mjs";
@@ -360,7 +361,16 @@ export function stripDownstreamContext(q){
     .replace(/^\s*(?:Microsoft\s+Fabric|Microsoft\s+Power\s+BI|Power\s+BI)\s*:\s*/i,"").trim();
   return contextual||q;
 }
-export async function searchDatasets(reader,args){
+/** Dataset search; a question about regional GDP also gets the figures themselves (regional-gdp.mjs), beside the datasets found. */
+export async function searchDatasets(reader,args={}){
+  const out=await searchCatalogue(reader,args);
+  if(!out||out.error||!["datasets","all"].includes(args?.scope||"datasets"))return out;
+  const year=Number(args?.covers_year),q=String(args?.query||"").slice(0,200),gdp=await gdpAnswer(Number.isInteger(year)&&year>1900&&!q.includes(String(year))?q+" "+year:q,reader).catch(()=>null);
+  if(!gdp)return out;
+  const {query,scope,...rest}=out;
+  return{query,scope,...gdp,...rest};
+}
+async function searchCatalogue(reader,args){
   const rawQuery=String(args?.query||""),q=rawQuery.slice(0,200),scope=["datasets","maps","publications","research","metadata","all"].includes(args?.scope)?args.scope:"datasets";
   const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(stripDownstreamContext(q));let tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
   const dataScope=scope==="datasets"||scope==="all";
