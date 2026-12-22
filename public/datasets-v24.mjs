@@ -330,12 +330,28 @@ let found={q:"",scope:"",full:new Map(),partial:new Map()},findTimer=0;
 const FEW_MATCHES=5,searchKeys=a=>[a.depth==="modelled"?"curated:"+a.id:a.id,...(a.aliases||[])];
 const foundRank=(a,hits)=>{for(const k of searchKeys(a)){const n=hits.get(k);if(n!==undefined)return n}return-1};
 const foundFor=()=>found.q===state.q&&found.scope===state.scope?found:null;
+// A search for one exact figure ("median house price Ghent") gets the figure above the datasets, with its source.
+let answered="";
+async function showAnswer(q,wanted){
+  const box=$("#directAnswer");if(!box||!wanted||answered===q)return;answered=q;
+  try{
+    const r=await fetch("/api/answer?q="+encodeURIComponent(q)),a=r.ok?(await r.json()).answer:null;
+    if(!a?.facts?.length||state.q!==q)return;
+    const s=a.source||{},name=esc(s.name||"the publisher");
+    box.innerHTML='<b>'+esc(a.facts[0])+'</b>'+a.facts.slice(1).map(f=>'<p>'+esc(f)+'</p>').join("")+'<small>Source: '+(/^https:\/\//.test(s.url||"")?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+name+' ↗</a>':name)+(s.licence?' · '+esc(s.licence):"")+'</small>';
+    box.hidden=false;
+  }catch{}   // the datasets below stay
+}
 function askCatalogue(){
+  if(answered&&answered!==state.q){answered="";$("#directAnswer").hidden=true}
   clearTimeout(findTimer);const q=state.q,scope=state.scope;if(q.length<3||foundFor())return;
   findTimer=setTimeout(async()=>{
     try{const r=await fetch("/api/search?q="+encodeURIComponent(q)+"&scope="+encodeURIComponent(scope)),j=r.ok?await r.json():null;
       if(!Array.isArray(j?.results)||q!==state.q||scope!==state.scope)return;
       const full=new Map(),partial=new Map();for(const x of j.results){const m=x.matches_only?partial:full;m.set(x.id,m.size)}
+      // the figure's own source, left out of the results only because its record does not state the year
+      if(!j.results.length&&j.excluded_source?.id)partial.set(j.excluded_source.id,0);
+      showAnswer(q,!!(j.gdp_figures||j.related_tool?.topic||j.related_tool?.places));
       found={q,scope,full,partial,few:false};renderList();
     }catch{}   // the page's own matching stays
   },350);
