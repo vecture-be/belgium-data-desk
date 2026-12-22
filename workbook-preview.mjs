@@ -12,11 +12,12 @@ const plain=xml=>xml.replace(/<(\/?)[A-Za-z][\w.-]*:(?=[A-Za-z])/g,"<$1");
 const textOf=xml=>[...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g,"").matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(m=>unxml(m[1])).join("");
 
 /** Members of the ZIP, from its central directory. */
-export function zipMembers(b){
+export function zipMembers(b,offset=0){
   const v=new DataView(b.buffer,b.byteOffset,b.byteLength);let e=-1;
   for(let i=b.length-22;i>=0&&i>=b.length-65557;i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}
   if(e<0)throw new Error("the file is not a complete Excel workbook.");
-  const out=new Map(),n=v.getUint16(e+10,true);let p=v.getUint32(e+16,true);
+  const out=new Map(),n=v.getUint16(e+10,true);let p=v.getUint32(e+16,true)-offset;
+  if(p<0)throw new Error("the workbook's file list is damaged.");
   for(let i=0;i<n;i++){
     if(p+46>b.length||v.getUint32(p,true)!==0x02014b50)throw new Error("the workbook's file list is damaged.");
     const nl=v.getUint16(p+28,true),name=new TextDecoder().decode(b.subarray(p+46,p+46+nl));
@@ -24,6 +25,27 @@ export function zipMembers(b){
     p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);
   }
   return out;
+}
+/** The parts of a workbook that is too large to read whole: `read(from,to)` fetches a byte range. Only the end of the file (its list of
+ *  parts) and the start of the parts a preview needs are read. */
+const RANGE_PART=768*1024;
+async function rangeSource({size,read}){
+  let tail=await read(Math.max(0,size-65536),size);const v=()=>new DataView(tail.buffer,tail.byteOffset,tail.byteLength);let e=-1;
+  for(let i=tail.length-22;i>=0;i--)if(v().getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw new Error("the file is not a complete Excel workbook.");
+  const length=v().getUint32(e+12,true),at=v().getUint32(e+16,true),start=size-tail.length;
+  if(at>=size||length>2*1024*1024)throw new Error("the workbook's file list is damaged.");
+  if(at<start){const head=await read(at,start),all=new Uint8Array(head.length+tail.length);all.set(head);all.set(tail,head.length);tail=all}
+  return{parts:zipMembers(tail,size-tail.length),async part(m,cap,enough){
+    if(m.encrypted||![0,8].includes(m.method))throw new Error("the workbook is encrypted or uses an unsupported compression.");
+    // a local header repeats the name and may carry extra fields
+    const b=await read(m.at,Math.min(size,m.at+m.size+1024,m.at+RANGE_PART)),d=new DataView(b.buffer,b.byteOffset,b.byteLength);
+    if(b.length<30||d.getUint32(0,true)!==0x04034b50)throw new Error("a part of the workbook is damaged.");
+    const from=30+d.getUint16(26,true)+d.getUint16(28,true),raw=b.subarray(from,from+m.size),complete=raw.length===m.size;
+    if(!m.method)return{text:plain(new TextDecoder().decode(raw)),whole:complete};
+    // a small first bite is usually enough; unpack more only when it is not
+    for(let k=Math.min(cap,192*1024);;k=Math.min(cap,k*4)){const r=inflateStart(raw,k),text=new TextDecoder().decode(r.bytes);if(r.whole||r.bytes.length<k||k>=cap||enough?.(text))return{text:plain(text),whole:r.whole}}
+  }};
 }
 /** Inflates one member as text until `enough(text)` or the byte cap; `whole` says whether the end was reached. */
 async function readPart(b,m,cap,enough=null){
@@ -135,8 +157,9 @@ function headerNames(rows,h){
 }
 /** {sheets, sheet, columns:[{name,type}], rows:[[...]], header_row, above:[...], declared_range, rows_read, whole_sheet_read} */
 export async function readWorkbook(bytes,want=10){
-  if(/^(?:\ufeff)?\s*</.test(new TextDecoder().decode(bytes.subarray(0,200))))throw new Error("the publisher answered with a web page instead of an Excel file; the download link may have moved.");
-  const parts=zipMembers(bytes),part=async(n,cap=PART_BYTES)=>parts.has(n)?readPart(bytes,parts.get(n),cap):null;
+  const ranged=!(bytes instanceof Uint8Array),far=ranged?await rangeSource(bytes):null;
+  if(!ranged&&/^(?:\ufeff)?\s*</.test(new TextDecoder().decode(bytes.subarray(0,200))))throw new Error("the publisher answered with a web page instead of an Excel file; the download link may have moved.");
+  const parts=ranged?far.parts:zipMembers(bytes),open=(m,cap,enough=null)=>ranged?far.part(m,cap,enough):readPart(bytes,m,cap,enough),part=async(n,cap=PART_BYTES)=>parts.has(n)?open(parts.get(n),cap):null;
   const book=await part("xl/workbook.xml"),rels=await part("xl/_rels/workbook.xml.rels");
   if(!book||!rels)throw new Error("the file is not an Excel workbook.");
   const target=new Map([...rels.text.matchAll(/<Relationship\s([^>]*)>/g)].map(m=>{const t=attr(m[1],"Target")||"";return[attr(m[1],"Id"),t.startsWith("/")?t.slice(1):"xl/"+t.replace(/^\.\//,"")]}));
@@ -145,7 +168,7 @@ export async function readWorkbook(bytes,want=10){
   const d1904=/<workbookPr\s[^>]*date1904="(?:1|true)"/.test(book.text),styles=dateStyles((await part("xl/styles.xml"))?.text||"");
   const visible=sheets.filter(s=>!s.hidden),need=want+LEAD_ROWS,seen=[];
   for(const s of(visible.length?visible:sheets).slice(0,SHEETS_READ)){
-    const x=await readPart(bytes,parts.get(s.part),SHEET_BYTES,t=>{let n=0,i=-1;while((i=t.indexOf("row>",i+1))>=0)if(++n>need)return true;return false});
+    const x=await open(parts.get(s.part),SHEET_BYTES,t=>{let n=0,i=-1;while((i=t.indexOf("row>",i+1))>=0)if(++n>need)return true;return false});
     const found=rowsIn(x.text,x.whole),raw=found.slice(0,need).map(m=>cellsIn(m[2])),at=found.map((m,i)=>Number(attr(m[1],"r"))||i+1);
     seen.push({s,raw,at,whole:x.whole&&found.length<=need,range:attr(/<dimension\s([^>]*)>/.exec(x.text)?.[1]||"","ref"),width:Math.max(0,...raw.map(r=>r.filter(Boolean).length))});
     if(seen.at(-1).width>=3&&raw.length>=5)break;
@@ -154,7 +177,7 @@ export async function readWorkbook(bytes,want=10){
   if(!best?.raw.length)throw new Error("the first sheets of the workbook hold no cells.");
   const wanted=Math.max(-1,...best.raw.flat().filter(c=>c?.t==="s").map(c=>Number(c.v)));let strings=[],missing=0;
   if(wanted>=0){
-    const x=parts.has("xl/sharedStrings.xml")?await readPart(bytes,parts.get("xl/sharedStrings.xml"),PART_BYTES,wanted<5000?t=>{let n=0,i=-1;while((i=t.indexOf("si>",i+1))>=0)n++;return n>2*wanted+4}:null):{text:""};
+    const x=parts.has("xl/sharedStrings.xml")?await open(parts.get("xl/sharedStrings.xml"),PART_BYTES,wanted<5000?t=>{let n=0,i=-1;while((i=t.indexOf("si>",i+1))>=0)n++;return n>2*wanted+4}:null):{text:""};
     strings=[...x.text.matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)].map(m=>textOf(m[1]||""));
   }
   const value=c=>{

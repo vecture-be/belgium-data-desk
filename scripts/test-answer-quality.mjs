@@ -51,7 +51,8 @@ for(const name of ["flood_risk","heritage_at_location","zoning_at_location"]){
 
 // ---- summaries carry figures
 const bank=await callTool({},"https://x.example","bankruptcy_statistics",{},{reader,dov:{fetchImpl:fetch}}).then(x=>JSON.parse(x.content[0].text));
-const last=bank.rows.slice(-12).reduce((a,x)=>a+x.bankruptcies,0);
+assert.ok(bank.rows.length>=262&&JSON.stringify(bank).length<22000);   // every month, with the column names given once
+const last=bank.rows.slice(-12).reduce((a,x)=>a+x[bank.row_columns.indexOf("bankruptcies")],0);
 assert.ok(bank.key_facts.some(f=>f.startsWith("Twelve months to ")&&f.includes(last.toLocaleString("en-US"))));assert.ok(bank.key_facts.some(f=>/^A year earlier/.test(f)));
 const old=await callTool({},"https://x.example","historical_statistics",{dataset:"property_sales",scope:"houses",metric:"average_price_1000_bef"},{reader,dov:{fetchImpl:fetch}}).then(x=>JSON.parse(x.content[0].text));
 assert.match(old.key_facts[0],/758 in 1975, 2,896 in 1998/);

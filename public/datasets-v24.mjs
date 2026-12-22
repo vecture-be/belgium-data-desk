@@ -231,7 +231,7 @@ function renderCatalogueMeta(){
   el.textContent=pools.join(" · ")+" → "+unique.toLocaleString()+" loaded · "+details.join(" · ");
   const health=state.nationalHealth,loadedPublishers=new Set(all().map(srcLabel).filter(Boolean)).size,publishers=state.nationalLoaded?(Number(health?.publisherCount)||loadedPublishers):loadedPublishers;
   el.title="Pool counts overlap after browser-side deduplication. Direct harvest generated "+(state.harvestStatus?.generatedAt||"at an unknown time")+(health?"; data.gov.be generated "+(health.generatedAt||"unknown")+" with "+Number(health.datasetCount||state.national.length).toLocaleString()+" datasets / "+Number(health.publisherCount||0).toLocaleString()+" publishers. The national records load only after a search, filter, deep link or explicit National index action.":".");
-  document.dispatchEvent(new CustomEvent("bdd:catalogue-stats",{detail:{datasets:scopeCounts(all()).datasets,records:unique,publishers,structured,sampled,nationalLoaded:state.nationalLoaded}}));
+  document.dispatchEvent(new CustomEvent("bdd:catalogue-stats",{detail:{datasets:catalogueTotals?.scopes.datasets||scopeCounts(all()).datasets,records:catalogueTotals?.records||unique,publishers:catalogueTotals?.publishers||publishers,complete:!!catalogueTotals?.publishers,structured,sampled,nationalLoaded:state.nationalLoaded}}));
 }
 let catalogueManifestPromise,nationalIndexPromise;
 async function catalogueRequest(name){
@@ -323,10 +323,27 @@ function expandedSearchText(a){let h=hayCache.get(a);if(h===undefined){h=expandS
 let datedQuery=null,datedSolar=null;
 function browserSolarYear(){if(datedQuery!==state.q){datedQuery=state.q;datedSolar=historicalSolarYear(state.q)}return datedSolar}
 function browserReviewedYear(a){const year=browserSolarYear()?.year;if(!year)return null;return reviewedObservationCoverage(a.id,a.officialUrl||a.evidence?.[0])?.observed_years.includes(year)??null}
+// The page matches words; the catalogue's own search (/api/search, the one AI assistants use) also knows places, synonyms and three languages.
+// Its results join the page's list. Records that match only part of the question are added when little else was found, and the count line says so.
+let found={q:"",scope:"",full:new Map(),partial:new Map()},findTimer=0;
+const FEW_MATCHES=5,searchKeys=a=>[a.depth==="modelled"?"curated:"+a.id:a.id,...(a.aliases||[])];
+const foundRank=(a,hits)=>{for(const k of searchKeys(a)){const n=hits.get(k);if(n!==undefined)return n}return-1};
+const foundFor=()=>found.q===state.q&&found.scope===state.scope?found:null;
+function askCatalogue(){
+  clearTimeout(findTimer);const q=state.q,scope=state.scope;if(q.length<3||foundFor())return;
+  findTimer=setTimeout(async()=>{
+    try{const r=await fetch("/api/search?q="+encodeURIComponent(q)+"&scope="+encodeURIComponent(scope)),j=r.ok?await r.json():null;
+      if(!Array.isArray(j?.results)||q!==state.q||scope!==state.scope)return;
+      const full=new Map(),partial=new Map();for(const x of j.results){const m=x.matches_only?partial:full;m.set(x.id,m.size)}
+      found={q,scope,full,partial,few:false};renderList();
+    }catch{}   // the page's own matching stays
+  },350);
+}
+const foundMatch=a=>{const f=foundFor();return!!f&&(foundRank(a,f.full)>=0||f.few&&foundRank(a,f.partial)>=0)};
 function matchesBase(a){
   const terms=queryTerms(state.q),reviewedYear=browserReviewedYear(a);
   if(reviewedYear===false)return false;
-  return(!state.pinnedOnly||state.stack.has(a.id))&&(!state.nationalOnly||isNationalIndexed(a))&&(!terms.length||reviewedYear===true||terms.every(t=>expandedSearchText(a).includes(t))||authorityIdsFor(state.q).has(a.depth==="modelled"?"curated:"+a.id:a.id))&&(!state.depth||a.depth===state.depth)&&(!state.source||publisherFilterKey(a)===state.source)&&(!state.kind||a.kind===state.kind)&&(!state.format||normalizedFormats(a).includes(state.format))&&(!state.delivery||matchesDelivery(a,state.delivery))&&(!state.topic||a.topic===state.topic)&&(!state.licence||licenceGroup(a)===state.licence);
+  return(!state.pinnedOnly||state.stack.has(a.id))&&(!state.nationalOnly||isNationalIndexed(a))&&(!terms.length||reviewedYear===true||terms.every(t=>expandedSearchText(a).includes(t))||foundMatch(a)||authorityIdsFor(state.q).has(a.depth==="modelled"?"curated:"+a.id:a.id))&&(!state.depth||a.depth===state.depth)&&(!state.source||publisherFilterKey(a)===state.source)&&(!state.kind||a.kind===state.kind)&&(!state.format||normalizedFormats(a).includes(state.format))&&(!state.delivery||matchesDelivery(a,state.delivery))&&(!state.topic||a.topic===state.topic)&&(!state.licence||licenceGroup(a)===state.licence);
 }
 function matches(a){return matchesBase(a)&&(!state.analysis||analysisReadiness(a).kind===state.analysis)}
 // Relevance depends only on the asset and the query; cache per asset object and reset when the query changes.
@@ -346,6 +363,8 @@ function computeRelevance(a){
   if(authorityIdsFor(state.q).has(a.depth==="modelled"?"curated:"+a.id:a.id)||browserReviewedYear(a)===true)score+=400;
   if(title!==q&&id!==q)score-=100*lifecycleRank(a.id,a.officialUrl||a.evidence?.[0],lifecycleSearchIntent(state.q));
   if(id===q)score+=120;if(title===q)score+=100;if(title.startsWith(q))score+=35;if(id.startsWith(q))score+=30;
+  const hits=foundFor(),place=hits?foundRank(a,hits.full):-1,near=hits?.few&&place<0?foundRank(a,hits.partial):-1;
+  if(place>=0)score+=600-12*place;else if(near>=0)return 200-8*near;else if(hits?.few)score+=300;   // close matches: the catalogue's order, below every real match
   const titleHay=expandedTitle(a);
   for(const t of terms){if(title.includes(t))score+=14;else if(titleHay.includes(t))score+=8;   // the word's translation is in the title ("bevolking" -> population)
     if(id.includes(t))score+=16;if(publisher.includes(t))score+=8;if(searchNorm(a.kind).includes(t))score+=5;if((a.schema||[]).some(f=>searchNorm(f[0]).includes(t)))score+=3}
@@ -406,6 +425,15 @@ function fillLicences(){
   const el=$("#dsLicence");if(!el)return;
   el.innerHTML='<option value="">All licences</option>'+Object.entries(LICENCE_GROUPS).map(([id,label])=>'<option value="'+id+'">'+esc(label)+'</option>').join("");el.value=state.licence;
 }
+// The browser first loads part of the catalogue; the published index knows how large all of it is.
+let catalogueTotals=null;
+async function loadTotals(){
+  try{const r=await fetch("/mcp/manifest.json"),m=r.ok?await r.json():null;if(!m?.records||!m.scopes?.datasets?.count)return;
+    catalogueTotals={records:m.records,publishers:m.publishers||0,scopes:Object.fromEntries(Object.entries(m.scopes).map(([k,v])=>[k,v.count]))};renderCatalogueMeta();renderList();
+  }catch{}
+}
+const anyFilter=()=>!!(state.q||state.source||state.kind||state.format||state.depth||state.delivery||state.analysis||state.topic||state.licence||state.pinnedOnly||state.nationalOnly);
+const wholeTotals=()=>catalogueTotals&&!state.nationalLoaded&&!anyFilter()?catalogueTotals:null;
 function renderScopeBar(totals){
   const box=$("#dsScope");if(!box)return;
   box.innerHTML=SCOPES.map(s=>'<button type="button" data-scope="'+s.id+'" aria-pressed="'+(state.scope===s.id)+'" title="'+esc(s.hint)+'" class="'+(state.scope===s.id?"active":"")+'">'+esc(s.label)+' <b>'+(totals[s.id]||0).toLocaleString()+'</b></button>').join("");
@@ -469,8 +497,11 @@ function row(a,familyCount=1){
 }
 
 function renderList(){
+  askCatalogue();
+  // counted again on every draw: more of the catalogue may have loaded since
+  if(foundFor()){found.few=false;found.few=all().filter(a=>inScope(a,state.scope)&&matchesBase(a)).length<FEW_MATCHES;relevanceQuery=null}
   const unscoped=all().filter(matchesBase),scopeTotals=scopeCounts(unscoped);
-  renderScopeBar(scopeTotals);
+  renderScopeBar(wholeTotals()?.scopes||scopeTotals);
   const base=unscoped.filter(a=>inScope(a,state.scope)).sort((a,b)=>relevance(b)-relevance(a)||titleCollator.compare(a.title,b.title));
   const list=(state.analysis?base.filter(a=>analysisReadiness(a).kind===state.analysis):base),limit=240;
   const groups=state.groupFamilies?familyGroups(list):list.map(a=>({representative:a,members:[a],key:familyKey(a,srcLabel(a))})),shown=groups.slice(0,limit);
@@ -478,9 +509,12 @@ function renderList(){
   const forced=state.forceVisible&&by(state.forceVisible);
   if(forced){const fk=familyKey(forced,srcLabel(forced));if(!shown.some(g=>g.key===fk)){const g=groups.find(x=>x.key===fk);if(g)shown.unshift(g)}}
   const total=all().length,filtered=!!(state.q||state.source||state.kind||state.format||state.depth||state.delivery||state.analysis||state.pinnedOnly||state.nationalOnly);
-  $("#dsCount").textContent=state.groupFamilies
+  $("#dsCount").textContent=wholeTotals()
+    ?(wholeTotals().scopes[state.scope]||0).toLocaleString()+" records · search or filter to see them all"
+    :state.groupFamilies
     ?groups.length.toLocaleString()+" families · "+list.length.toLocaleString()+" records"
     :(filtered?list.length.toLocaleString()+" of "+total.toLocaleString()+" datasets":total.toLocaleString()+" unique datasets");
+  if(foundFor()?.few&&foundFor().partial.size)$("#dsCount").textContent+=" · includes close matches";
   $("#assetList").innerHTML=(shown.map(g=>row(g.representative,g.members.length)).join("")+(groups.length>limit?'<div class="dataset-empty">Showing first '+limit+' families. Refine search to narrow '+groups.length.toLocaleString()+' matches.</div>':""))||'<div class="dataset-empty">No datasets match the selected filters'+(state.scope!=="all"&&scopeTotals.all>(scopeTotals[state.scope]||0)?'. '+(scopeTotals.all-(scopeTotals[state.scope]||0)).toLocaleString()+' matching records exist under the other views above (maps, publications, research, metadata only), choose one or Everything.':'')+'</div>';
   const selected=by(state.selected),visible=selected&&(state.groupFamilies?shown.some(g=>g.key===familyKey(selected,srcLabel(selected))):shown.some(g=>g.representative.id===selected.id));
   if(!visible&&shown[0])state.selected=shown[0].representative.id;
@@ -975,6 +1009,9 @@ function init(){
   $("#dsTopic").onchange=e=>{state.topic=e.target.value;renderList();if(!state.nationalLoaded)loadNational()};
   $("#dsLicence").onchange=e=>{state.licence=e.target.value;renderList();if(!state.nationalLoaded)loadNational()};
   const applyDatasetSearch=()=>{state.q=$("#datasetSearch").value.trim();setCollectionActive("");renderList();if(state.q&&!state.nationalLoaded)loadNational()};
+  const heroSearch=$("#heroSearch");
+  if(heroSearch)heroSearch.onsubmit=e=>{e.preventDefault();const box=$("#datasetSearch");box.value=heroSearch.elements.q.value;applyDatasetSearch();$(".dataset-atlas").scrollIntoView({block:"start"});box.focus({preventScroll:true})};
+  loadTotals();
   $("#datasetSearch").oninput=applyDatasetSearch;
   $("#datasetSearch").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();applyDatasetSearch()}};
   $("#dsSearchBtn").onclick=applyDatasetSearch;

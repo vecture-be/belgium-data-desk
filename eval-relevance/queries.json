@@ -1293,5 +1293,20 @@
     "q": "GDP per capita Flanders",
     "expect": ".",
     "required_id": "curated:nbbstat-regional-gdp"
+  },
+  {
+    "q": "gemiddeld inkomen per gemeente",
+    "expect": ".",
+    "required_top1": "Fiscal statistics on income by municipality"
+  },
+  {
+    "q": "average income per municipality",
+    "expect": ".",
+    "required_top1": "Fiscal statistics on income by municipality"
+  },
+  {
+    "q": "revenu moyen par commune",
+    "expect": ".",
+    "required_top1": "Fiscal statistics on income by municipality"
   }
 ]

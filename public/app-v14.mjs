@@ -134,7 +134,7 @@ function setView(v){
   state.view=v;
   $$(".view").forEach(e=>e.hidden=e.dataset.view!==v);
   $$(".nav-tab").forEach(e=>e.classList.toggle("active",e.dataset.view===v));
-  $("#globalSearchWrap").hidden=v!=="explorer";
+  $("#globalSearchWrap").hidden=v!=="explorer";$("#heroSearch").hidden=v!=="datasets";
   if(v==="network")renderGraph();
   if(v==="builder"){renderBuilder();renderCode()}
   if(v==="compare")renderCompare();
@@ -411,11 +411,11 @@ $("#saveProject").onclick=saveProject;
 
 document.addEventListener("bdd:dataset-stack-change",e=>{datasetPinned=e.detail?.items||[];renderStack()});
 loadView();builderInit();networkInit();compareInit();
-$("#sourceStat").textContent=SOURCES.length;$("#workflowStat").textContent=WORKFLOWS.length;$("#identifierStat").textContent=IDENTIFIERS.length;$("#bridgeStat").textContent=BRIDGES.length;
+$("#identifierStat").textContent=IDENTIFIERS.length;$("#bridgeStat").textContent=BRIDGES.length;
 document.addEventListener("bdd:catalogue-stats",e=>{
   const d=e.detail||{};if(!d.datasets)return;
   $("#sourceStat").textContent=Number(d.datasets).toLocaleString();$("#sourceStatLabel").textContent=d.records?"datasets · "+Number(d.records).toLocaleString()+" records incl. maps & documents":"unique datasets";
-  $("#workflowStat").textContent=Number(d.publishers||0).toLocaleString();$("#workflowStatLabel").textContent=d.nationalLoaded?"national publishers":"publishers loaded";
+  $("#workflowStat").textContent=Number(d.publishers||0).toLocaleString();$("#workflowStatLabel").textContent=d.complete?"publishers":d.nationalLoaded?"national publishers":"publishers loaded";
   $("#identifierStat").textContent=Number(d.structured||0).toLocaleString();$("#identifierStatLabel").textContent="publisher schemas";
   $("#bridgeStat").textContent=Number(d.sampled||0).toLocaleString();$("#bridgeStatLabel").textContent="record samples";
 });
