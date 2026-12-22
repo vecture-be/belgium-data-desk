@@ -126,7 +126,7 @@ export async function proxyDatasetFile(request,env={},options={}){
   const origin=request.headers.get("origin");if(origin&&origin!==url.origin)return errorResponse("Cross-origin use is not allowed.",403);
   const m=url.pathname.match(/^\/api\/dataset-file\/(f_[a-f0-9]{32})$/i);if(!m)return errorResponse("Unknown dataset relay.",404);
   const id=m[1].toLowerCase(),index=options.index||RELAY_INDEX,entry=index[id];
-  if(!entry)return errorResponse("Unknown dataset relay.",404);
+  if(!entry||entry.workbook||entry.archive)return errorResponse("Unknown dataset relay.",404);
   if(!validateRelayTarget(entry))return errorResponse("Dataset relay target is not safe.",502);
   const requestedBytes=requestedBytesFromRange(request.headers.get("range"));
   if(requestedBytes===null)return errorResponse("Only a single range starting at byte 0 is supported.",416);

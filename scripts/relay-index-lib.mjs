@@ -6,6 +6,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { distributionKind,isPreviewableService } from "./distribution-kind.mjs";
 import { fileURLToPath } from "node:url";
+import { isWorkbookFile,WORKBOOK_BYTES } from "../workbook-preview.mjs";
 import { ASSETS } from "../public/dataset-atlas-v1.mjs";
 import { EXTRA_ATLAS_ASSETS } from "../public/dataset-atlas-extra-v1.mjs";
 import { COMPLETENESS_ASSETS } from "../public/dataset-atlas-completeness-v1.mjs";
@@ -36,6 +37,18 @@ const relayableDistribution=d=>{
   const hay=(x.name+" "+x.format+" "+u.pathname).toLowerCase();
   return /\b(?:csv|tsv)\b|file-type\/(?:csv|tsv)|\.(?:csv|tsv)$/.test(hay);
 };
+// These hosts refuse automated requests; do not add their files.
+const REFUSING_HOSTS=new Set(["www.sodha.be","datasets.omgeving.vlaanderen.be"]);
+// Excel files are read only by preview_dataset on the server, and only for records without a CSV/TSV file; the browser relay does not serve them.
+const workbookDistribution=d=>{
+  const x=relayDistributionParts(d),u=safeRelayUrl(x.url);return !!u&&!REFUSING_HOSTS.has(u.hostname)&&["download","declared_download"].includes(distributionKind(x,Array.isArray(d)))&&isWorkbookFile(x)&&!(x.byteSize>WORKBOOK_BYTES);
+};
+// ZIP files that open with a text table (Statbel publishes each table as .xlsx and as a zipped .txt); only its first rows are read, on the server.
+const TEXT_ARCHIVE_HOSTS=new Set(["statbel.fgov.be","opendata.fin.belgium.be"]);
+const archiveDistribution=(d,item)=>{
+  const x=relayDistributionParts(d),u=safeRelayUrl(x.url);if(!u||!TEXT_ARCHIVE_HOSTS.has(u.hostname)||!["download","declared_download"].includes(distributionKind(x,Array.isArray(d)))||!(/^zip$/i.test(clean(x.format))||/\.zip$/i.test(u.pathname)))return false;
+  const first=item?.distributionChecks?.[x.url]?.spatial_prefix?.member_extensions_seen?.[0];return !first||["txt","csv","tsv"].includes(first);
+};
 function relayHosts(host){
   const h=String(host||"").toLowerCase().replace(/\.$/,"");
   return h?[h]:[];
@@ -45,15 +58,15 @@ function relayHosts(host){
 export function buildRelayIndex(items){
   const entries=new Map(),datasets=new Set();
   for(const item of items||[]){
-    let matched=false;
-    for(const d of item?.distributions||[]){
-      if(!relayableDistribution(d))continue;
+    let matched=false;const all=item?.distributions||[],delimited=all.some(relayableDistribution);
+    for(const d of all){
+      const workbook=!delimited&&workbookDistribution(d),archive=!delimited&&!workbook&&archiveDistribution(d,item);if(!workbook&&!archive&&!relayableDistribution(d))continue;
       const {url,format,byteSize}=relayDistributionParts(d),u=safeRelayUrl(url),id=relayId(url);
       if(!u)continue;matched=true;
       const existing=entries.get(id);
       if(existing&&existing.url!==String(url))throw new Error("relay id collision for "+id);
       const knownSizes=[existing?.byteSize,byteSize].filter(x=>Number.isFinite(x)&&x>=0);
-      entries.set(id,{url:String(url),hosts:relayHosts(u.hostname),format:clean(format||existing?.format||"CSV"),byteSize:knownSizes.length?Math.max(...knownSizes):null});
+      entries.set(id,{url:String(url),hosts:relayHosts(u.hostname),format:clean(format||existing?.format||"CSV"),byteSize:knownSizes.length?Math.max(...knownSizes):null,...(workbook&&(!existing||existing.workbook)?{workbook:true}:{}),...(archive&&(!existing||existing.archive)?{archive:true}:{})});
     }
     if(matched)datasets.add(item.id||item.datasetId||item.title);
   }

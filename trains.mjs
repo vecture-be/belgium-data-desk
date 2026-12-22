@@ -225,7 +225,7 @@ async function stationAnswer(client,args,loc){
   if(late)facts.push(lateFact(expectedDay,day));
   if(yesterday)facts.push(dayText+": "+nf(ontime)+" of "+nf(arr)+" measured arrivals on time ("+yesterday.on_time_pct+" %"+(intl?"; SNCB trains only: "+sncb.on_time_pct+" % of "+nf(sncb.arrivals):"")+"); "+band.late_6_to_15+" arrived 6 to 15 minutes late and "+band.late_15_plus+" at least 15 minutes late; average delay "+(yesterday.average_delay_min!=null?yesterday.average_delay_min+" min":"not reported")+".");
   if(yesterday?.records_without_measured_arrival>0)facts.push(nf(yesterday.records_without_measured_arrival)+" source records had no measured arrival and are excluded from the punctuality denominator; these may include pass-throughs or unrecorded arrivals, not necessarily cancellations.");
-  if(yesterday?.late_trains?.length)facts.push("Most delayed arrivals there "+(late?"that day":"yesterday")+": "+yesterday.late_trains.slice(0,3).map(t=>"train "+t.train_no+" ("+fmtRel(t.relation)+", due "+t.planned_arrival+") "+t.delay_min+" min late").join("; ")+".");
+  if(yesterday?.late_trains?.length)facts.push("Most delayed arrivals there "+(late?"that day":"yesterday")+": "+yesterday.late_trains.slice(0,3).map(t=>"train "+t.train_no+" ("+(t.relation?fmtRel(t.relation)+", ":"")+"due "+t.planned_arrival+") "+t.delay_min+" min late").join("; ")+".");
   if(inc.rows?.length)facts.push("Major incidents Infrabel recorded at "+titleCase(st.nl)+" in the last 13 months: "+inc.rows.slice(0,3).map(fmtIncident).join("; ")+".");
   if(note)facts.push(note);
   facts.push("On time = less than 6 minutes late on arrival. Cancelled trains are not in these figures (Infrabel publishes cancellations only nationally), and a station's figure is measured at every stop, so it is not comparable with the national figure (measured at destinations).");
@@ -507,7 +507,7 @@ async function nationalAnswer(client,month){
 export async function trainPunctuality(client,args){
   const month=typeof args?.month==="string"?args.month.trim():"";
   if(month&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return{error:"month must look like 2026-10."};
-  const tn=args?.train_number!=null?String(args.train_number).trim():"";
+  const tn=args?.train_number!=null?String(args.train_number).trim().replace(/^(?:train|trein|ic|l|p|s\d{0,2}|ict|ec|eurst)\s+(?=\d+$)/i,""):"";
   if(tn&&!/^\d{1,6}$/.test(tn))return{error:"train_number is the number on the departure board, e.g. 2112 (digits only)."};
   const ic=args?.ic_line?normIc(args.ic_line):null;
   if(args?.ic_line&&!ic)return{error:"ic_line looks like 'IC 01' or 'IC 16-1'."};
