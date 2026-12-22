@@ -70,3 +70,66 @@ and source evidence. No other discrepancies were substituted from the
 retrospective structured series. Official identity reference:
 https://statbel.fgov.be/nl/open-data/refnis-code-0 and
 https://walstat.iweps.be/walstat-fiche-entite.php?entite_id=63000.
+
+
+## Recovered count-level evidence (2026-12-14)
+
+The original regional-result artifact (run 46664084038, artifact 15499446880)
+retains 2,161 individual OCR readings, including withheld numeric values and
+source pages. Reconciled against the verified structured-property artifact
+15935665178 (run 47526051566, snapshot 2026-12-05.1), with all 43 district
+shard SHA-256 digests verified and the documented 63000/64000 correction applied.
+
+Of 252 comparable withheld district/category/year keys (annual houses,
+apartments and building land): 64 have Dutch and French readings of the same annual publication matching
+both structured editions (separate OCR inputs, not independent statistical sources), 138 have one numeric PDF reading matching both,
+44 have no numeric PDF reading, 6 disagree. These are counts only, from
+column groups selected against the national anchor. The original sum
+identity release gate remains unchanged; do not infer that proceeds or
+area have been verified or that later editions have identical definitions.
+
+`public/historical-data/regional-count-evidence-v1.json` retains all 252
+keys and the original source-page references (including unreadable readings
+and disagreements). `scripts/recover-regional-count-evidence.py` reproduces
+the asset from the two original ZIPs, verifies the source hashes, and the
+normal historical-data regression test rechecks every row against the
+reviewed structured shards. MCP `historical_statistics` exposes the evidence
+under reconciliation, not as newly released PDF rows.
+
+
+## Durable raw-reading audit (2026-12-14)
+
+The original December 1 raw readings are preserved byte-for-byte after gzip
+decompression in `archive/regional-readings-2026-12-01.json.gz`. Verify with
+`gzip -dc ... | sha256sum`: the expected SHA-256 is
+`713eb19ae2a86d7f519a9fbc6bb1a6443476286baacc2dfc48cffafd09dd0524`.
+The original workflow artifact expires on December 31, 2026; this archive
+does not depend on its retention period.
+
+`scripts/audit-regional-reading-offsets.py` independently reconciles every
+comparable district-level original reading with the pinned structured snapshot.
+It compares readings, not unique observations, and includes villas separately
+because their historical category definitions need additional reconciliation.
+Seven non-villa readings have a +5 offset (four apartments, three building
+land). All seven failed or lacked the required hierarchy checks and none
+of those erroneous readings entered the release. The other 19 +5 offsets
+belong to villas, which have a broad all-positive discrepancy distribution
+(+1 to +52; 71 mismatches passed hierarchy checks). A category-definition
+difference (historical herenhuizen + villa's versus the structured villa
+category) is plausible and requires a separate comparability audit, not OCR
+correction. Two hierarchy-passing house-count mismatches also remain vintage
+discrepancies, with cause unproven.
+
+The 12 archived component traces support three decisions without using the
+structured data: Borgworm 1998, Veurne 1996 and Bastogne 1997 have complete
+French readings that pass the hierarchy and identical private-sale groups
+to the rejected Dutch readings. Bastogne differs in a single public count
+cell; Borgworm and Veurne differ in several public-group cells, so use the
+whole passing edition, never a splice. The later structured totals confirm
+these three decisions only afterwards. Ieper 1998, Oudenaarde 1999, Borgworm
+1999 and Philippeville 1998 remain unresolved. Oudenaarde is consistent
+with 3/8 confusion, but the missing correction is not established by the
+PDF evidence. For future sparse public-sale columns, flag suspect 5/8
+tokens in mostly-zero columns for visual review when no passing counterpart
+exists. Never infer a corrected count from the structured total. No
+automatic offset correction or release promotion is authorized by this audit.

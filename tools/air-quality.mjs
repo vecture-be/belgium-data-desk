@@ -11,7 +11,7 @@ export default defineTool({
   }},
   source:{publisher:"IRCEL-CELINE (Belgian Interregional Environment Agency)",licence:"CC BY 4.0",url:"https://www.irceline.be"},
   hosts:["geo.irceline.be",...GEOCODER_HOSTS],
-  maxRequests:16,
+  maxRequests:36,
   run:airQuality,
   examples:[
     {args:{address:"Rue Neuve 1, 1000 Bruxelles"},note:"How is the air in central Brussels now, and over the year?",replay:true},

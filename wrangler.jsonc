@@ -26,9 +26,9 @@
   // Report queue for report_data_issue (feedback.mjs). Sending stays off until the MAIL_API_KEY and FEEDBACK_SECRET secrets and the
   // FEEDBACK_MAIL_FROM var are set; FEEDBACK_DIGEST=send releases the weekly publisher digests (default: held).
   "durable_objects": {
-    "bindings": [{ "name": "FEEDBACK", "class_name": "FeedbackDesk" }]
+    "bindings": [{ "name": "FEEDBACK", "class_name": "FeedbackDesk" }, { "name": "SOURCE_CACHE", "class_name": "SourceCacheDesk" }]
   },
-  "migrations": [{ "tag": "v1-feedback", "new_sqlite_classes": ["FeedbackDesk"] }],
+  "migrations": [{ "tag": "v1-feedback", "new_sqlite_classes": ["FeedbackDesk"] }, { "tag": "v2-source-cache", "new_sqlite_classes": ["SourceCacheDesk"] }],
   // Mondays 07:00 UTC: queue clean-up and the weekly digest.
   "triggers": { "crons": ["0 7 * * 1"] },
   "analytics_engine_datasets": [
@@ -60,6 +60,23 @@
       "namespace_id": "91340723",
       "simple": {
         "limit": 60,
+        "period": 60
+      }
+    },
+    // Website address check: one check is nine calls. Per visitor (the address is only a counter key), then for everyone together.
+    {
+      "name": "ADDRESS_RATE_LIMITER",
+      "namespace_id": "91340724",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "ADDRESS_GLOBAL_RATE_LIMITER",
+      "namespace_id": "91340725",
+      "simple": {
+        "limit": 360,
         "period": 60
       }
     }

@@ -18,6 +18,9 @@ const __dirname=path.dirname(fileURLToPath(import.meta.url)),pub=path.resolve(__
 const args=Object.fromEntries(process.argv.slice(2).reduce((a,x,i,all)=>x.startsWith("--")?[...a,[x.slice(2),all[i+1]&&!all[i+1].startsWith("--")?all[i+1]:"1"]]:a,[]));
 const outFile=path.resolve(args.out||path.join(__dirname,"../.cache/link-probe.jsonl")),limit=Number(args.limit||0);
 const FORMATS=new Set((args.formats||"CSV,TSV,JSON,GeoJSON,XLSX,XLS,Parquet,XML,LDES,GML,KML,GeoPackage,Shapefile,GEOTIFF,ZIP,WFS,WMS,WMTS,WCS").split(","));
+// Map services and spatial files are checked for hand-reviewed records only: adding every harvested one
+// would multiply the requests to the same publisher hosts. Pass --formats to check them all.
+const BULK_FORMATS=new Set((args.formats||"CSV,TSV,JSON,GeoJSON,XLSX,XLS,Parquet,XML,LDES").split(","));
 const UA="Belgium-Data-Desk-QA/1.0 (+https://data.vecture.be)";
 
 export function sniff(buf){
@@ -73,7 +76,7 @@ async function loadWork(){
   for(const it of items)for(const d of it.distributions||[]){
     if(!d?.url||!/^https:\/\//i.test(d.url)||seen.has(d.url))continue;
     const fmt=FORMATS.has(d.format)?d.format:/^(?:geo ?tiff?|tiff?)$/i.test(d.format||"")?"GEOTIFF":null;
-    if(!fmt||!FORMATS.has(fmt))continue;
+    if(!fmt||!BULK_FORMATS.has(fmt))continue;
     const probeUrl=spatialFormats.has(fmt)?curatedProbeUrl(d.url):d.url;
     if(probeUrl)seen.set(d.url,{url:d.url,probeUrl,fmt,ds:it.id,prov:it.provider});
   }
@@ -103,6 +106,13 @@ export function createHostGate({after=REFUSE_AFTER}={}){
   };
 }
 
+/** Retry-After as milliseconds (seconds or an HTTP date), null when absent or unusable. */
+export function retryAfterMs(value,now=Date.now()){
+  const v=String(value??"").trim();if(!v)return null;
+  const ms=/^\d+$/.test(v)?Number(v)*1000:Date.parse(v)-now;
+  return Number.isFinite(ms)?Math.max(0,ms):null;
+}
+
 export async function probe(w,{fetchImpl=fetch,timeoutMs=20000}={}){
   const t0=Date.now(),r={url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov,...(w.probeUrl&&w.probeUrl!==w.url?{probe_url:w.probeUrl}:{})};
   // LDES pages can put their stream vocabulary after large JSON-LD contexts or members: read 128 KiB
@@ -115,6 +125,7 @@ export async function probe(w,{fetchImpl=fetch,timeoutMs=20000}={}){
     const m=/^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(cr||""),rangeLength=m?Number(m[2])+1:null,rangeTotal=m&&m[3]!=="*"?Number(m[3]):null;
     const validRange=!!m&&identity&&Number(m[1])===0&&Number.isSafeInteger(rangeLength)&&rangeLength>0&&(rangeTotal===null||Number.isSafeInteger(rangeTotal)&&rangeTotal>=rangeLength)&&(!cl||Number(cl)===rangeLength);
     r.total=res.status===206&&validRange?rangeTotal:res.status===200&&identity&&cl?Number(cl):null;
+    if(res.status===429||res.status===503){const wait=retryAfterMs(res.headers.get("retry-after"));if(wait!==null)r.retryAfterMs=wait}
     r.range=res.status===206;r.lastModified=res.headers.get("last-modified")||null;r.cors=res.headers.get("access-control-allow-origin")||null;
     if(!res.ok){
       try{await res.body?.cancel()}catch{}
@@ -151,64 +162,135 @@ function profileFile(buf,r,w){
   }catch(e){return{error:String(e.message||e).slice(0,120)}}
 }
 
-export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=20000,retryDelayMs=2000,refuseAfter=REFUSE_AFTER,concurrency=3,onProgress=null}={}){
-  const byHost=new Map();
+const THROTTLED=/^HTTP (429|503)$/,DENIED=/^HTTP (401|403)$/;
+const sleepMs=ms=>new Promise(z=>setTimeout(z,ms));
+/** At most `max` holders at a time. Connecting to every host at once starved the event loop and made healthy hosts look unreachable. */
+export function limiter(max){
+  let free=max;const waiting=[];
+  return async fn=>{
+    if(free>0)free--;else await new Promise(z=>waiting.push(z));
+    try{return await fn()}finally{const next=waiting.shift();if(next)next();else free++}
+  };
+}
+
+/**
+ * Probe every link, politely.
+ * - at most `maxConcurrent` requests in total and `concurrency` per host;
+ * - a throttled host (429/503) is slowed down for the rest of the run: wait as long as it asks (Retry-After, capped) or back off, then
+ *   continue one request at a time. Throttling is an instruction to slow down, not a refusal;
+ * - a host that never answers is set aside after `refuseAfter` failures and tried once more at the end, one request at a time.
+ *   Only 401/403 is taken as a final no on the first pass;
+ * - nothing starts after `deadlineMs`: what is left is recorded as not_checked, which says nothing about the link.
+ */
+export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=20000,retryDelayMs=2000,refuseAfter=REFUSE_AFTER,concurrency=3,maxConcurrent=24,maxBackoffMs=60000,throttleRetries=4,deadlineMs=Infinity,onProgress=null}={}){
+  const byHost=new Map(),startedAt=Date.now(),slot=limiter(maxConcurrent);
   for(const w of work){const h=hostOf(w.url);(byHost.get(h)||byHost.set(h,[]).get(h)).push(w)}
-  const gate=createHostGate({after:refuseAfter});
-  const stats={probed:0,retried:0,ok:0,formatMismatch:0,broken:0,inconclusive:0,hostRefused:0,refused:{}};
+  const stats={probed:0,retried:0,ok:0,formatMismatch:0,broken:0,inconclusive:0,hostRefused:0,notChecked:0,throttled:0,secondPassHosts:0,refused:{},refusedWith:{},throttledHosts:{},inconclusiveWith:{}};
   const recordLine=raw=>{
     const row={...raw,...interpretProbe(raw),url:raw.url,fmt:raw.fmt};
     if(outStream)outStream.write(JSON.stringify(row)+"\n");
     stats.probed++;
     if(raw.retried)stats.retried++;
     if(row.ok){stats.ok++;if(row.formatMatch===false)stats.formatMismatch++}
-    else if(raw.error==="host_refused"){stats.hostRefused++;stats.inconclusive++;const h=hostOf(raw.url);stats.refused[h]=(stats.refused[h]||0)+1}
+    else if(raw.error==="host_refused"){stats.hostRefused++;stats.inconclusive++;const h=hostOf(raw.url);stats.refused[h]=(stats.refused[h]||0)+1;stats.refusedWith[h]=raw.refused_with}
+    else if(raw.error==="not_checked"){stats.notChecked++;stats.inconclusive++}
     else if(probeIsConclusive(raw))stats.broken++;
-    else stats.inconclusive++;
+    else{stats.inconclusive++;const k=failureKey(raw);stats.inconclusiveWith[k]=(stats.inconclusiveWith[k]||0)+1}
     if(onProgress)onProgress(stats.probed);
     return row;
   };
-  const results=[];
-  const lane=async(h,q)=>{
-    while(q.length){
-      const w=q.shift();
-      const refusedWith=gate.refused(h);
-      if(refusedWith){
-        results.push(recordLine({url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov,error:"host_refused",refused_with:refusedWith,ms:0,checkedAt:new Date().toISOString()}));
-        continue;
+  const results=[],emit=r=>results.push(recordLine(r));
+  const skipped=(w,error,extra={})=>({url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov,error,...extra,ms:0,checkedAt:new Date().toISOString()});
+  const late=()=>Date.now()-startedAt>=deadlineMs;
+
+  async function runHost(h,queue,{lanes,final}){
+    const gate=createHostGate({after:refuseAfter});
+    const pace={gapMs:0,nextAt:0,strikes:0,slow:false},setAside=[],failures=new Set();
+    const turn=async()=>{   // reserve this host's next start time, then wait for it
+      const at=Math.max(Date.now(),pace.nextAt);pace.nextAt=at+pace.gapMs;
+      if(at>Date.now())await sleepMs(at-Date.now());
+    };
+    const ask=async w=>{await turn();return slot(()=>probe(w,{fetchImpl,timeoutMs}))};
+    const throttle=r=>{
+      stats.throttled++;stats.throttledHosts[h]=(stats.throttledHosts[h]||0)+1;pace.strikes++;pace.slow=true;
+      const wait=Math.min(maxBackoffMs,r.retryAfterMs??retryDelayMs*2**(pace.strikes-1));
+      pace.gapMs=Math.min(maxBackoffMs,Math.max(retryDelayMs/8,pace.gapMs*2));
+      pace.nextAt=Math.max(pace.nextAt,Date.now()+wait);
+    };
+    const lane=async n=>{
+      while(queue.length){
+        if(pace.slow&&n>0)return;   // a throttled host continues in one lane
+        const w=queue.shift();
+        if(late()){emit(skipped(w,"not_checked"));continue}
+        const refusedWith=gate.refused(h);
+        if(refusedWith){
+          if(final||[...failures].every(k=>DENIED.test(k)))emit(skipped(w,"host_refused",{refused_with:refusedWith}));
+          else setAside.push(w);
+          continue;
+        }
+        let r=await ask(w),k=failureKey(r),retried=false;
+        for(let i=0;k&&THROTTLED.test(k)&&i<throttleRetries&&!gate.refused(h)&&!late();i++){throttle(r);retried=true;r=await ask(w);k=failureKey(r)}
+        if(k&&TRANSIENT.test(k)&&!retried){
+          if(retryDelayMs>0)await sleepMs(retryDelayMs);
+          retried=true;r=await ask(w);k=failureKey(r);
+        }
+        if(!k){pace.strikes=0;if(retried)r.retried=true}else failures.add(k);
+        gate.record(h,r);
+        // an unanswered link of a silent host is asked again in the second pass rather than recorded now
+        if(k&&!final&&REFUSAL.test(k)&&!DENIED.test(k))setAside.push(w);
+        else emit(r);
       }
-      let r=await probe(w,{fetchImpl,timeoutMs});
-      const fk=failureKey(r);
-      if(fk&&TRANSIENT.test(fk)){
-        if(retryDelayMs>0)await new Promise(z=>setTimeout(z,retryDelayMs));
-        const r2=await probe(w,{fetchImpl,timeoutMs});
-        if(!failureKey(r2))r2.retried=true;
-        r=r2;
-      }
-      gate.record(h,r);
-      results.push(recordLine(r));
-    }
-  };
-  const lanes=[];for(const [h,q] of byHost)for(let i=0;i<concurrency;i++)lanes.push(lane(h,q));   // at most N concurrent requests per host
-  await Promise.all(lanes);
+    };
+    await Promise.all(Array.from({length:lanes},(_,n)=>lane(n)));
+    return setAside;
+  }
+
+  const again=[];
+  await Promise.all([...byHost].map(async([h,q])=>{const left=await runHost(h,q,{lanes:concurrency,final:false});if(left.length)again.push([h,left])}));
+  stats.secondPassHosts=again.length;
+  await Promise.all(again.map(([h,q])=>runHost(h,q,{lanes:1,final:true})));
   return{stats,results};
 }
+
+/**
+ * Keep the last conclusive result of links this run could not judge (host silent, throttled, not reached), with its original date.
+ * Results older than `maxAgeDays` are dropped: a link nobody has seen working for that long is unknown again.
+ */
+export function carryForward(currentRows,previousRows,{now=Date.now(),maxAgeDays=35}={}){
+  const known=new Set(),asked=new Set(),best=new Map();
+  for(const r of currentRows){asked.add(r.url);if(probeIsConclusive(r))known.add(r.url)}
+  for(const r of previousRows){
+    if(!asked.has(r.url)||known.has(r.url)||!probeIsConclusive(r))continue;
+    const at=Date.parse(r.checkedAt),old=best.get(r.url);
+    if(!Number.isFinite(at)||at>now||now-at>maxAgeDays*86400000)continue;
+    if(!old||at>Date.parse(old.checkedAt))best.set(r.url,{...r,carried:true});
+  }
+  return [...best.values()];
+}
+const readRows=file=>!file||!fs.existsSync(file)?[]:fs.readFileSync(file,"utf8").split("\n").flatMap(l=>{try{const r=JSON.parse(l);return r?.url?[r]:[]}catch{return[]}});
 
 async function main(){
   fs.mkdirSync(path.dirname(outFile),{recursive:true});
   // municipality code list for NIS detection in column profiles (committed with the Statbel tables)
   setNisReference(JSON.parse(fs.readFileSync(path.join(pub,"statbel/places-v1.json"),"utf8")).places);
   const done=new Set();
-  if(fs.existsSync(outFile))for(const l of fs.readFileSync(outFile,"utf8").split("\n")){try{done.add(JSON.parse(l).url)}catch{}}
+  if(fs.existsSync(outFile))for(const l of fs.readFileSync(outFile,"utf8").split("\n")){try{const r=JSON.parse(l);if(!r.carried)done.add(r.url)}catch{}}
   // --curated-only checks just the hand-reviewed links (a quick run after the atlas changes)
   let work=(args["curated-only"]?[...new Map((await loadCuratedWork()).map(w=>[w.url,w])).values()]:await loadWork()).filter(w=>!done.has(w.url));
   if(limit)work=work.slice(0,limit);
   const out=fs.createWriteStream(outFile,{flags:"a"});
   const {stats}=await runProbes(work,{
     outStream:out,
+    deadlineMs:Number(args["deadline-minutes"]||90)*60000,
     onProgress:n=>{if(n%500===0)console.error(n+"/"+work.length)},
   });
   await new Promise(r=>out.end(r));
+  if(args.previous){
+    const rows=readRows(outFile),already=new Set(rows.filter(r=>r.carried).map(r=>r.url));
+    const kept=carryForward(rows,readRows(path.resolve(args.previous))).filter(r=>!already.has(r.url));
+    if(kept.length)fs.appendFileSync(outFile,kept.map(r=>JSON.stringify(r)).join("\n")+"\n");
+    stats.carriedForward=kept.length;
+  }
   console.log("probed "+stats.probed+" URLs -> "+outFile);
   console.log("[link-health] "+JSON.stringify(stats));
 }

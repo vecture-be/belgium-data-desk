@@ -23,7 +23,7 @@ const incomeDistribution="https://statbel.fgov.be/sites/default/files/files/open
 const provenance=(keys,extra={})=>clean({source:"Statbel (Directorate-General Statistics – Statistics Belgium)",licence:"CC BY 4.0",
   datasets:keys.map(k=>clean({title:SOURCES[k].title,page:SOURCES[k].page})),
   citation:"Statbel (DG Statistics – Statistics Belgium), "+keys.map(k=>SOURCES[k].title).join("; ")+", CC BY 4.0, retrieved "+today()+".",retrieved:today(),...extra});
-const snapshotProvenance=(keys,meta,py,iy)=>provenance(keys,{publisher:"Statbel",processed_by:"Vecture BV",processing:"Validated, aggregated and harmonised to the snapshot municipality boundaries.",read_mode:"reviewed_snapshot",tables_built:meta.built,snapshot_built:meta.built,retrieved_on:today(),retrieval_note:"The retrieval date refers to the Belgium Data Desk snapshot, not a new publisher download.",citation:"Statbel, "+keys.map(k=>SOURCES[k].title).join("; ")+", CC BY 4.0; reviewed snapshot built "+(meta.built||"on an unspecified date")+", retrieved from Belgium Data Desk "+today()+".",source_distributions:[...(keys.includes("population")?[{reference_year:py,url:populationDistribution(py),role:"selected_population_year"},{reference_year:meta.population.years[0],url:populationDistribution(meta.population.years[0]),role:"series_baseline"}]:[]),...(keys.includes("income")?[{income_year:iy,url:incomeDistribution,role:"income_series"}]:[])]});
+const snapshotProvenance=(keys,meta,py,iy)=>provenance(keys,{publisher:"Statbel",processed_by:"Belgium Data Desk",processing:"Validated, aggregated and harmonised to the snapshot municipality boundaries.",read_mode:"reviewed_snapshot",tables_built:meta.built,snapshot_built:meta.built,retrieved_on:today(),retrieval_note:"The retrieval date refers to the Belgium Data Desk snapshot, not a new publisher download.",citation:"Statbel, "+keys.map(k=>SOURCES[k].title).join("; ")+", CC BY 4.0; reviewed snapshot built "+(meta.built||"on an unspecified date")+", retrieved from Belgium Data Desk "+today()+".",source_distributions:[...(keys.includes("population")?[{reference_year:py,url:populationDistribution(py),role:"selected_population_year"},{reference_year:meta.population.years[0],url:populationDistribution(meta.population.years[0]),role:"series_baseline"}]:[]),...(keys.includes("income")?[{income_year:iy,url:incomeDistribution,role:"income_series"}]:[])]});
 
 // ---------- places ----------
 const fold=s=>String(s??"").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"").replace(/[’'`]/g,"'").replace(/[^a-z0-9']+/g," ").trim();
@@ -83,7 +83,8 @@ function resolvePlace(P,raw,{preferArea=false}={}){
   if(preferArea&&ar)return{...ar};
   if(hit)return{...hit};
   // a near miss: names that start the same way, to suggest rather than guess
-  const pre=q.slice(0,4),sug=[...new Set([...P.idx.keys()].filter(k=>k.startsWith(pre)&&!/^\d/.test(k)).map(k=>label(P,P.idx.get(k))))].slice(0,6);
+  const distance=(a,b)=>{let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=next;}return prev[b.length];};
+  const sug=[...new Set([...P.idx.keys()].filter(k=>!/^\d/.test(k)&&q.length>=4&&Math.abs(k.length-q.length)<=2).map(k=>({k,d:distance(q,k)})).filter(x=>x.d<=(q.length>=7?2:1)).sort((a,b)=>a.d-b.d||a.k.localeCompare(b.k)).map(x=>label(P,P.idx.get(x.k))))].slice(0,6);
   return{error:"Unknown place '"+String(raw).slice(0,60)+"'."+(sug.length?" Did you mean: "+sug.join(", ")+"?":"")};
 }
 // Catalogue routing may verify a place's identity using the same reviewed
@@ -150,7 +151,7 @@ export async function reviewedStatisticalObservation(assets,raw,year,measure){
         definition:DEF.income}),
       boundaries:P.data.meta.boundaries||"2025 municipality boundaries",...(P.data.meta.built?{snapshot_built:P.data.meta.built}:{}),
       source:SOURCES[topic].page,source_distribution:population?populationDistribution(year):incomeDistribution,
-      publisher:"Statbel",processed_by:"Vecture BV",read_mode:"reviewed_snapshot",
+      publisher:"Statbel",processed_by:"Belgium Data Desk",read_mode:"reviewed_snapshot",
       note:"Exact unique "+topic+" row passed the statistics tool's validation checks. Historical figures use harmonized 2025 boundaries; this is snapshot evidence, not proof of coverage in a current publisher distribution."};
   }catch{return {status:"snapshot_unavailable"}}
 }
@@ -517,4 +518,8 @@ export async function belgianStatistics(client,args,{assets}={}){
 }
 
 /** Place resolution shared with other Statbel-based tools (tools/real-estate-prices.mjs): names, NIS codes, 2025 mergers. */
-export const _statbelPlaces={places,resolvePlace,label};
+async function incomePerResident(P,assets,r){
+  const rows=(await series(P,assets,r))?.income;
+  return new Map(uniqueValid(rows,INC,validIncome).map(v=>[v.year,v.net_taxable/v.residents]));
+}
+export const _statbelPlaces={places,resolvePlace,label,incomePerResident};

@@ -37,6 +37,17 @@ for(const [key,meta] of Object.entries(m.areas)){
 }
 assert.deepEqual(levelCounts,{country:1,district:43,municipality:564,province:10,region:3});
 assert.equal(count,331696);assert.equal(months.size,262);
+// Prove sparse municipality facts exhaust each published district ALL total;
+// also reject orphan municipality contributions with no matching district.
+const districtTotals=new Map(),municipalityTotals=new Map();
+for(const [month,level,area,sector,count] of allRows){
+ if(sector!=="ALL")continue;
+ if(level==="district")districtTotals.set(month+":"+area,count);
+ if(level==="municipality"){const key=month+":"+area.slice(0,2)+"000";municipalityTotals.set(key,(municipalityTotals.get(key)||0)+count);}
+}
+assert.ok(districtTotals.size>10000);
+for(const [key,count] of districtTotals)assert.equal(municipalityTotals.get(key)||0,count,"district additivity "+key);
+for(const [key,count] of municipalityTotals)assert.equal(districtTotals.get(key),count,"district coverage "+key);
 for(const a of m.anchors)assert.equal(months.get(a.month),a.expected);
 const official=JSON.parse(fs.readFileSync(new URL("../research/bankruptcy/official-regional-anchors-v1.json",import.meta.url),"utf8"));
 assert.equal(official.months.length,13);
@@ -55,22 +66,23 @@ const places=JSON.parse(fs.readFileSync(new URL("../public/statbel/places-v1.jso
 const assets={json:async p=>{try{return p==="/statbel/places-v1.json"?places:read(p.split("/").at(-1))}catch{return null}}};
 const run=args=>tool.run(null,args,{assets});
 const oct=await run({month_from:"2026-10",month_to:"2026-10"});
-assert.deepEqual(oct.rows,[{month:"2026-10",bankruptcies:1130,full_time_workers:1345,part_time_workers:634,estimated_salaried_employer_losses:868,self_employed_workers:868,workers_total:2847}]);
+assert.deepEqual(oct.rows,[{month:"2026-10",bankruptcies:1130,full_time_workers:1345,part_time_workers:634,estimated_salaried_employer_losses:868,workers_total:2847}]);
 assert.equal((await run({month_from:"2026-09",month_to:"2026-09"})).publication_vintages[0].revision_from_initial,25);
 assert.match(oct.methodology.note,/March 2025/);
 assert.equal(oct.provenance.publisher,"Statbel");
-assert.equal(oct.provenance.processed_by,"Vecture BV");
+assert.equal(oct.provenance.processed_by,"Belgium Data Desk");
 assert.ok(!oct.provenance.citation.includes("Vecture"));
 assert.equal(oct.provenance.inspected_on,m.inspected_on);
 assert.match(oct.provenance.retrieved_on,/^\d{4}-\d{2}-\d{2}$/);
 assert.match(oct.key_facts.at(-1),/not a live publisher-file query/);
+assert.match(oct.key_facts[0],/^2026-10: 1130 bankruptcies and 2847 associated job losses/);
 assert.match(oct.methodology.legacy_alias.self_employed_workers,/do not add twice/);
-assert.equal(oct.rows[0].estimated_salaried_employer_losses,oct.rows[0].self_employed_workers);
+assert.equal(Object.hasOwn(oct.rows[0],"self_employed_workers"),false);
 assert.equal((await run({})).rows.length,262);
 const herstappe=await run({geography_level:"municipality",area:"73028",month_from:"2026-09",month_to:"2026-10"});
 assert.equal(herstappe.coverage_status,"valid_current_municipality_without_source_facts");
 assert.deepEqual(herstappe.rows,[]);
-assert.deepEqual(herstappe.missing_months,["2026-09","2026-10"]);
+assert.deepEqual(herstappe.missing_months,["2026-09","2026-10"]);assert.deepEqual(herstappe.implied_zero_months,["2026-09","2026-10"]);
 assert.equal(herstappe.current_municipality.name_nl,"Herstappe");
 assert.equal(herstappe.provenance.area_sha256,undefined);
 assert.ok((await run({geography_level:"municipality",area:"99999"})).error);

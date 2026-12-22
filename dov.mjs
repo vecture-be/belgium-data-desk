@@ -23,7 +23,7 @@ const SERVICE_NAME={"www.dov.vlaanderen.be":"DOV","geo.api.vlaanderen.be":"The F
   "bestat.statbel.fgov.be":"Statbel","statbel.fgov.be":"Statbel","inspirepub.waterinfo.be":"VMM's map service (waterinfo.be)","best.pr.fedservices.be":"The federal BeST address service",
   "download.waterinfo.be":"waterinfo.be (VMM)","hicws.vlaanderen.be":"waterinfo.be (HIC)","hydrometrie.wallonie.be":"SPW hydrometry","opendata.meteo.be":"KMI/IRM open data","opendata.elia.be":"Elia Open Data","opendata.infrabel.be":"Infrabel open data","feeds.meteoalarm.org":"MeteoAlarm (EUMETNET)","lokaalbeslist.vlaanderen.be":"Lokaal Beslist","data.lblod.info":"The LBLOD organisation register","www.mercator.vlaanderen.be":"Mercator (Departement Omgeving)"};
 const WFS=DOV_ORIGIN+"/geoserver/wfs",WMS=DOV_ORIGIN+"/geoserver/wms",EXPORT=DOV_ORIGIN+"/xdov/proxy/export",XSD=DOV_ORIGIN+"/xdov/schema/latest/xsd/kern/interpretatie/";
-const TIMEOUT_MS=12000,MAX_UPSTREAM=20,MAX_POINTS=500,NEAREST=5,DEEPEST=3,MAX_LAYERS=80,MAX_TEXT=240;
+const TIMEOUT_MS=12000,MAX_UPSTREAM=20,HARD_UPSTREAM_LIMIT=36,MAX_POINTS=500,NEAREST=5,DEEPEST=3,MAX_LAYERS=80,MAX_TEXT=240;
 const DAY=86400,HOUR=3600;
 // Maximum radius is bounded to avoid unexpectedly large WFS responses in dense areas.
 export const RADIUS={default:250,min:25,max:500};
@@ -61,11 +61,12 @@ export function wgs84ToLambert72(lat,lon){
 // ---------- bounded upstream access ----------
 /** One client per tool call: fixed hosts, a request budget, a timeout, a byte cap, manual redirects and edge caching.
  *  The MCP server passes each tool's own declared `hosts` and `maxRequests` (tools/*.mjs, checked by lib/tool-contract.mjs), so a tool
- *  can reach only the services it names; HOSTS is the default for direct callers such as tests. The budget never exceeds MAX_UPSTREAM. */
-export function makeDovClient({fetchImpl=fetch,hosts=HOSTS,maxRequests=MAX_UPSTREAM}={}){
+ *  can reach only the services it names; HOSTS is the default for direct callers such as tests. The default budget remains 20; a larger declared budget is capped at HARD_UPSTREAM_LIMIT. */
+export function makeDovClient({fetchImpl=fetch,hosts=HOSTS,maxRequests=MAX_UPSTREAM,sourceCache=fetchImpl===fetch?globalThis.caches?.default:null}={}){
   let used=0;
-  const allowed=new Set(hosts),budget=Math.min(maxRequests,MAX_UPSTREAM);
+  const allowed=new Set(hosts),budget=Math.min(maxRequests,HARD_UPSTREAM_LIMIT);
   return{
+    sourceCache,
     get used(){return used},
     async get(url,{maxBytes=1<<20,ttl=HOUR,binary=false,timeoutMs=TIMEOUT_MS,accept="*/*"}={}){
       const wait=Math.min(TIMEOUT_MS,Math.max(1000,timeoutMs));
@@ -166,8 +167,11 @@ function provenance(datasets,{geocoded=false}={}){
 // as 'street number, postcode municipality'. Used where the Flemish geolocation service has no match (Wallonia).
 const BEST="https://best.pr.fedservices.be/api/opendata/best/v1/belgianAddress/v2/addresses";
 export function splitAddress(s){
-  const m=String(s).match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s*,\s*(?:(\d{4})\s+)?([^,]+?)\s*$/)||String(s).match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s+(\d{4})\s+([^,]+?)\s*$/);
-  return m?{street:m[1],number:m[2],postcode:m[3]||null,municipality:m[4]}:null;
+  // Unit identifiers are not house numbers. Resolve the building, not the apartment.
+  let box=null;
+  const normalized=String(s).replace(/(\d+[A-Za-z]?)(?:\s+(?:bus|bo[iî]te|box|b)\.?\s*|\s*\/\s*)([A-Za-z0-9-]+)(?=\s*(?:,|\d{4}\s))/iu,(_,house,unit)=>{box=unit;return house});
+  const m=normalized.match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s*,\s*(?:(\d{4})\s+)?([^,]+?)\s*$/)||normalized.match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s+(\d{4})\s+([^,]+?)\s*$/);
+  return m?{street:m[1],number:m[2],postcode:m[3]||null,municipality:m[4],...(box?{box}:{})}:null;
 }
 // An upstream top-ranked fuzzy result is NOT evidence that it is the requested place.
 // Validate the house number and postcode for an address, and reject unrelated street/municipality
@@ -186,11 +190,26 @@ export function geocodeMatchError(address,hit){
   if(p){
     const formatted=splitAddress(hit.FormattedAddress||"");
     if(houseFold(hit.Housenumber??formatted?.number)!==houseFold(p.number))
-      return "The address resolver matched house number "+(hit.Housenumber??"(none)")+" instead of "+p.number+". No location-based answer was produced; verify the address or pass coordinates.";
+      return "The address resolver could not confirm house number "+p.number+". No location-based answer was produced; verify the address or pass coordinates.";
     if(p.postcode&&String(formatted?.postcode||hit.Postcode||hit.Zipcode||"")!==p.postcode)
       return "The address resolver did not confirm postcode "+p.postcode+". No location-based answer was produced; verify the address or pass coordinates.";
     if(!matchesName(p.street,[hit.Thoroughfarename,formatted?.street]))return "The address resolver did not confirm street '"+p.street+"'. Verify the address or pass coordinates.";
     if(!matchesName(p.municipality,[hit.Municipality,formatted?.municipality],cityKey))return "The address resolver did not confirm locality '"+p.municipality+"'. Verify the address or pass coordinates.";
+  }else if(/^([^,]+),\s*(\d{4})\s+([^,]+)$/.test(address)){
+    const [,street,postcode,municipality]=address.match(/^([^,]+),\s*(\d{4})\s+([^,]+)$/);
+    // An approximate street is only accepted when the official result identifies
+    // the same street and municipality; never silently degrade a numbered address.
+    if(/\d\s*$/.test(street)||houseFold(hit.Housenumber)||!matchesName(street,[hit.Thoroughfarename])||
+       !matchesName(municipality,[hit.Municipality],cityKey))
+      return "The address resolver did not confirm the requested street and locality. Verify the address or pass coordinates.";
+    const returnedPostcode=String(hit.Zipcode||hit.Postcode||"");
+    if(returnedPostcode&&returnedPostcode!==postcode)
+      return "The address resolver did not confirm postcode "+postcode+". Verify the address or pass coordinates.";
+  }else if(/^(\d{4})\s+([^,]+)$/.test(address)){
+    const [,postcode,municipality]=address.match(/^(\d{4})\s+([^,]+)$/);
+    if(houseFold(hit.Housenumber)||hit.Thoroughfarename||!matchesName(municipality,[hit.Municipality,hit.FormattedAddress],cityKey)||
+       String(hit.Zipcode||hit.Postcode||"")!==postcode)
+      return "The address resolver did not confirm the requested postcode and locality. Verify the place or pass coordinates.";
   }else if(!/[0-9,]/.test(address)){
     const q=geoFold(address),names=[hit.Municipality,hit.Thoroughfarename,hit.FormattedAddress].map(geoFold);
     if(!names.includes(q)&&!matchesName(address,[hit.Municipality,hit.FormattedAddress],cityKey))return "The place '"+address+"' did not match the returned municipality or street ('"+(hit.FormattedAddress||"unknown")+"'). Supply a full address or coordinates.";
@@ -230,15 +249,26 @@ async function resolveLocation(client,args,{area="flanders"}={}){
   }else if(x!==null&&y!==null){
     const [la2,lo2]=lambert72ToWgs84(x,y);loc={x:round(x),y:round(y),latitude:round(la2,6),longitude:round(lo2,6),input:"coordinates (Lambert 72)"};
   }else if(address){
-    const lookup=CITY_ALIASES[geoFold(address)]||address;
-    const r=await getJson(client,GEO_ORIGIN+"/geolocation/v4/Location?"+new URLSearchParams({q:lookup,c:"1"}),{maxBytes:64*1024,ttl:7*DAY});
-    const hit=r.json?.LocationResult?.[0];
-    const matchError=hit?.Location?geocodeMatchError(lookup,hit):null;
+    const parts=splitAddress(address);
+    const lookup=parts?.box?[parts.street+" "+parts.number,[parts.postcode,parts.municipality].filter(Boolean).join(" ")].join(", "):CITY_ALIASES[geoFold(address)]||address;
+    const r=await getJson(client,GEO_ORIGIN+"/geolocation/v4/Location?"+new URLSearchParams({q:lookup,c:"5"}),{maxBytes:64*1024,ttl:7*DAY});
+    const candidates=r.json?.LocationResult||[];
+    const exact=candidates.filter(h=>h?.Location&&!geocodeMatchError(lookup,h));
+    const positions=new Set(exact.map(h=>JSON.stringify([h.Location.X_Lambert72,h.Location.Y_Lambert72])));
+    if(positions.size>1)return{error:"The address resolver returned multiple distinct matching locations; supply coordinates to disambiguate."};
+    const hit=exact[0]||candidates[0];
+    const mismatch=hit?.Location?geocodeMatchError(lookup,hit):null;
+    const suggestions=[...new Set(candidates.filter(h=>h?.Location&&h.FormattedAddress&&(!parts||(()=>{const p=splitAddress(h.FormattedAddress);return p&&matchesName(parts.street,[p.street])&&matchesName(parts.municipality,[p.municipality],cityKey)&&(!parts.postcode||p.postcode===parts.postcode)})())).map(h=>h.FormattedAddress))].slice(0,5);
+    const matchError=mismatch?(mismatch+(suggestions.length?" No exact match among the returned candidates. Registered candidates to check: "+suggestions.join("; ")+".":"")):null;
     if(hit?.Location&&!matchError){
       loc={x:round(num(hit.Location.X_Lambert72)),y:round(num(hit.Location.Y_Lambert72)),latitude:round(num(hit.Location.Lat_WGS84),6),longitude:round(num(hit.Location.Lon_WGS84),6),
         input:"address",matched_address:hit.FormattedAddress||null,match_type:hit.LocationType||null,municipality:hit.Municipality||null,geocoded:true};
-      loc.precision=hit.Housenumber!=null?"building":hit.Thoroughfarename?"street":"municipality";
-      if(hit.Housenumber==null)loc.note="The address matched a street or municipality, not a building: the point is approximate.";
+      loc.precision=houseFold(hit.Housenumber)?"building":hit.Thoroughfarename?"street":"municipality";
+      if(loc.precision!=="building"){
+        loc.note="The address matched a street or municipality, not a building: the point is approximate.";
+        if(/,\s*\d{4}\s+/.test(address)&&!hit.Zipcode&&!hit.Postcode)
+          loc.note+=" The street and locality were confirmed; the geocoder did not independently return a postcode.";
+      }
     }else if(area==="belgium"&&splitAddress(address)){
       // Exact structured BeST address lookup may recover a valid address that fuzzy geocoding missed.
       loc=await bestGeocode(client,address);
@@ -250,6 +280,7 @@ async function resolveLocation(client,args,{area="flanders"}={}){
     }else return{error:r.error?"The address could not be looked up: "+r.error+". Pass latitude and longitude instead."
       :"Address not found in the Flemish address register. Write it as 'street number, postcode municipality' (e.g. 'Grote Markt 1, 3000 Leuven') or pass latitude and longitude. Only addresses in Flanders can be looked up."};
   }else return{error:"Give an address, or latitude and longitude (WGS84), or x_lambert72 and y_lambert72."};
+  if(address&&splitAddress(address)?.box){loc.requested_box=splitAddress(address).box;loc.note=[loc.note,"Building-level location; apartment/box identifier was not independently verified."].filter(Boolean).join(" ");}
   if(loc.x===null||loc.y===null)return{error:"The location has no usable coordinates."};
   if(loc.x<box.minX||loc.x>box.maxX||loc.y<box.minY||loc.y>box.maxY)return{error:"The location is outside "+where+".",location:{x_lambert72:loc.x,y_lambert72:loc.y}};
   return{loc};
@@ -284,7 +315,7 @@ const POINT_LAYERS=[
   {key:"groundwater_bodies",layer:"gw_beleid:gwlv2_grondwaterlichamen",geom:"geom",dataset:"Grondwaterlichamen",many:true,
     props:["Grondwaterlichaam_code","Grondwaterlichaam_naam","horizonten"],map:p=>clean({code:p.Grondwaterlichaam_code,name:p.Grondwaterlichaam_naam,horizons:p.horizonten})},
   {key:"drinking_water_protection_zone",layer:"gw_bescherming:beschermingszones",geom:"geom",dataset:"Grondwaterwingebieden en beschermingszones",many:true,
-    props:["winning","zone_","fgemeente","besluit_to"],map:p=>clean({abstraction:p.winning,zone:p.zone_,municipality:p.fgemeente,operator:p.besluit_to})}
+    props:["winning","zone_","fgemeente"],map:p=>clean({abstraction:p.winning,zone:p.zone_,municipality:p.fgemeente})}
 ];
 const BOREHOLE_FLAGS=["formele_stratigrafie","lithologische_beschrijving","gecodeerde_lithologie","hydrogeologische_stratigrafie","quartaire_stratigrafie","informele_stratigrafie","geotechnische_codering","informele_hydrostratigrafie"];
 const NEARBY=[
@@ -475,21 +506,19 @@ export function keyFacts(r){
 }
 
 // ---------- groundwater abstraction permits ----------
-// DOV publishes the operator name of every permit, including private persons (mostly farmers). An answer about a place should not hand
-// out the names of private individuals near an address, so a name is shown only for registered enterprises and public bodies.
+// DOV's operator field is unstructured and can contain natural-person names
+// and residential addresses even when a KBO number or legal form is present.
+// Do not disclose it without independently verified legal-person identity.
+// A KBO number alone is not sufficient (sole traders are natural persons).
 export const WIDE_RADIUS=1000;
-const PUBLIC_BODY=/\b(gemeente|stad|provincie|ocmw|politiezone|intercommunale|vlaamse|vlaams|federale|belgische|nationale|universiteit|hogeschool|school|kerkfabriek|polder|watering|ziekenhuis|agentschap|maatschappij|departement|ministerie|zorg|vzw|nv|bv|bvba|cvba|cv|sa|srl|sprl|comm\.?v|vof)\b/i;
-export function operatorName(p){
-  const n=String(p?.exploitant_naam||"").trim();
-  if(!n)return null;
-  if(p.exploitant_KBOnr||PUBLIC_BODY.test(n)||/^[A-Z0-9 &.'\-]{4,}$/.test(n))return cut(n,80);   // KBO-registered, a public body or legal form, or an all-capitals company name
+export function operatorName(_p){
   return null;
 }
 const PERMIT_IDENTITY_PROPS=["id","vergunning","installatie","vlaremrubriek","vergund_jaardebiet","vergund_volume_per_projectdebiet","aquifer_HCOVv2_vergunning"];
 const permitIdentity=(v,kind)=>{try{const u=new URL(String(v??""));return u.protocol==="https:"&&["www.dov.vlaanderen.be","dov.vlaanderen.be"].includes(u.hostname)&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash?new RegExp("^/data/"+kind+"/(\\d{4}-\\d{6})/?$").exec(u.pathname)?.[1]??null:null}catch{return null}};
 const volume=v=>{if(typeof v!=="number"&&typeof v!=="string")return null;const n=num(v);return n!==null&&n>=0?n:null};
-const PERMIT_PROPS=[...PERMIT_IDENTITY_PROPS,"exploitant_naam","exploitant_KBOnr","vergund_dagdebiet","van_datum_termijn","tot_datum_termijn","vergunde_diepte_m","vergund_aantal_putten","inrichtingsklasse","IIOA_nacebelcode","installatie_X_mL72","installatie_Y_mL72"];
-export const permitView=(p,d,compact=false)=>clean({distance_m:d==null?null:Math.round(d),operator:operatorName(p)||"not named (private person or unregistered operator)",sector:p.IIOA_nacebelcode&&!/^0000/.test(p.IIOA_nacebelcode)?p.IIOA_nacebelcode.replace(/^\d+:\s*/,""):null,
+const PERMIT_PROPS=[...PERMIT_IDENTITY_PROPS,"vergund_dagdebiet","van_datum_termijn","tot_datum_termijn","vergunde_diepte_m","vergund_aantal_putten","inrichtingsklasse","IIOA_nacebelcode","installatie_X_mL72","installatie_Y_mL72"];
+export const permitView=(p,d,compact=false)=>clean({distance_m:d==null?null:Math.round(d),operator:operatorName(p)||"not named (operator identity not independently verified)",sector:p.IIOA_nacebelcode&&!/^0000/.test(p.IIOA_nacebelcode)?p.IIOA_nacebelcode.replace(/^\d+:\s*/,""):null,
   permit_id:permitIdentity(p.vergunning,"vergunning"),installation_id:permitIdentity(p.installatie,"installatie"),source_record_id:typeof p.id==="number"||typeof p.id==="string"&&/^\d+$/.test(p.id)?String(p.id):null,
   licensed_m3_per_year:volume(p.vergund_jaardebiet),licensed_m3_per_day:volume(p.vergund_dagdebiet),licensed_m3_per_project:volume(p.vergund_volume_per_projectdebiet),aquifer:p.aquifer_HCOVv2_vergunning,depth_m:num(p.vergunde_diepte_m),wells:num(p.vergund_aantal_putten),
   vlarem_heading:p.vlaremrubriek,...(compact?{}:{class:p.inrichtingsklasse,valid:p.van_datum_termijn?p.van_datum_termijn+" to "+(p.tot_datum_termijn||"open-ended"):null}),url:permitIdentity(p.vergunning,"vergunning")?DOV_ORIGIN+"/data/vergunning/"+permitIdentity(p.vergunning,"vergunning"):null});
@@ -533,7 +562,7 @@ async function permitsNear(client,x,y,radius,used){
   const largest=rows.filter(o=>!shown.has(o.p)&&volume(o.p.vergund_jaardebiet)!==null).sort((a,b)=>b.p.vergund_jaardebiet-a.p.vergund_jaardebiet).slice(0,DEEPEST);
   return {...clean({radius_m:radius,...summary,...rankEvidence(r,rows),
     nearest:nearest.map(o=>permitView(o.p,o.d,true)),largest_others:largest.map(o=>permitView(o.p,o.d,true)),
-    note:"Current permits for pumping groundwater (licensed maxima, not measured abstraction). Names of private persons are withheld."+(rankNote(r,rows)?" "+rankNote(r,rows):"")}),...countEvidence(r)};
+    note:"Current permits for pumping groundwater (licensed maxima, not measured abstraction). Unstructured operator identities are withheld, including registered operators, unless independently verified as legal persons."+(rankNote(r,rows)?" "+rankNote(r,rows):"")}),...countEvidence(r)};
 }
 
 // ---------- soil profiles (bodemlocaties) ----------

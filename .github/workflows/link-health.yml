@@ -61,7 +61,7 @@ jobs:
         run: if [ -f .cache/link-probe.jsonl ]; then mv .cache/link-probe.jsonl .cache/link-probe-prev.jsonl; fi
       - name: Probe links and profile CSV/TSV files
         run: |
-          node scripts/probe-links.mjs --out .cache/link-probe.jsonl | tee .cache/link-probe.log
+          node scripts/probe-links.mjs --out .cache/link-probe.jsonl --previous .cache/link-probe-prev.jsonl | tee .cache/link-probe.log
           node -e '
             const fs=require("fs"),lines=fs.readFileSync(".cache/link-probe.log","utf8").split("\n");
             const row=lines.find(l=>l.startsWith("[link-health] "));
@@ -72,7 +72,10 @@ jobs:
               `- Probed: **${s.probed}** (retried: ${s.retried})\n`+
               `- OK: **${s.ok}** (format mismatches: ${s.formatMismatch})\n`+
               `- Broken (conclusive): **${s.broken}**\n`+
-              `- Inconclusive: **${s.inconclusive}** (host-refused skipped: ${s.hostRefused})\n`);
+              `- Inconclusive: **${s.inconclusive}** (host refused: ${s.hostRefused}, not reached in time: ${s.notChecked})\n`+
+              `- Last good result kept with its date: **${s.carriedForward||0}**\n`+
+              `- Hosts that asked us to slow down: ${Object.keys(s.throttledHosts).length}; hosts tried again: ${s.secondPassHosts}\n`+
+              (Object.keys(s.refused).length?`\n| Host refused | Links | With |\n|---|---:|---|\n`+Object.entries(s.refused).sort((a,b)=>b[1]-a[1]).map(([h,n])=>`| ${h} | ${n} | ${s.refusedWith[h]} |`).join("\n")+"\n":""));
           '
       - uses: actions/cache/save@v5
         with:

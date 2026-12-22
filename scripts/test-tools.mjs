@@ -38,6 +38,12 @@ function fixtureReplay(tool,fx){
       const select=u.searchParams.get("select")||"",where=u.searchParams.get("where")||"";
       if(select.includes("min(datdep) as first_day")||where.includes(" and datdep = date'"))return new Response("Unrecorded daily query; refresh source fixture",{status:503});
     }
+    // Geocoder candidate count increased from one to five; archived fixtures
+    // provide the original single candidate, not synthetic new matches.
+    if(u.pathname==="/geolocation/v4/Location"&&u.searchParams.get("c")==="5"&&!fx.calls.some(c=>c.url===String(url))){
+      u.searchParams.set("c","1");
+      if(fx.calls.some(c=>c.url===u.href))return replay(u.href,init);
+    }
     return replay(url,init);
   };
 }
@@ -118,11 +124,15 @@ for(const tool of LIVE_TOOLS){
   assert.ok(validateVatSnapshot(s),"reviewed crosstables reconcile at all dimensions");
   const e=await vatEvidence(assets,VAT_ID);
   assert.equal(e.published_cell_positions,432);
+  const {createHash}=await import("node:crypto");
+  const raw=fs.readFileSync(new URL("../public/structured-data/vat-enterprises/2025.json",import.meta.url));
+  assert.equal(e.source_json_audit.snapshot_sha256,createHash("sha256").update(raw).digest("hex"));
+  assert.equal(e.source_json_audit.matched,432);assert.equal(e.source_json_audit.distributions.length,3);
   assert.equal(Object.values(s.tables).flatMap(t=>Object.values(t).flat()).filter(v=>v===null).length,e.null_cells);
   assert.equal(await vatEvidence(assets,"curated:statbel-vat-legal-form-2025"),null);
   const q=(args={},a=assets)=>vatEnterpriseStatistics.run(null,{year:2025,nace_vintage:2025,...args},{assets:a});
   const all=await q();
-  assert.equal(all.rows.length,23);
+  assert.equal(all.rows.length,23);assert.equal(all.provenance.source_json_audit.matched,432);
   assert.ok(!all.rows.some(r=>r.nace_section==="ALL"));
   assert.equal(all.published_total.active,1202139);
   assert.equal(all.published_total.registrations,119189);
@@ -180,7 +190,7 @@ console.log(JSON.stringify({ok:true,tools:LIVE_TOOLS.length,replays:report}));
 
 // A map service that does not answer must not be reported as "not flood-prone": replay flood_risk with the river map failing.
 {
-  const flood=LIVE_TOOLS.find(t=>t.name==="flood_risk"),fx=readFixture("flood_risk"),replay=replayFetch(fx);
+  const flood=LIVE_TOOLS.find(t=>t.name==="flood_risk"),fx=readFixture("flood_risk"),replay=fixtureReplay(flood,fx);
   const fetchImpl=async url=>{if(/fluviaal/.test(url))throw Object.assign(new Error("timeout"),{name:"TimeoutError"});return replay(url)};
   const out=await atTime(fx.recordedAt,()=>flood.run(makeDovClient({fetchImpl,hosts:flood.hosts}),fx.args,{assets}));
   assert.doesNotMatch(out.key_facts[0],/any of the three/,"must not claim all three maps");

@@ -5,6 +5,7 @@
 // Each fact: {question, tool, args, expect: [{path, equals | between: [lo, hi] | matches: "regex"}], optional max_bytes, source, why}.
 import fs from "node:fs";
 import { callExpectedDeployment } from "./smoke-retry.mjs";
+import { testHeaders } from "./test-signature.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,8 +38,8 @@ async function main(){
     let answer;
     try{
       const r=await callExpectedDeployment(async()=>{
-        const response=await fetch(origin+"/mcp",{method:"POST",headers:{"content-type":"application/json",accept:"application/json, text/event-stream","mcp-protocol-version":"2025-06-18"},
-          body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:f.tool,arguments:f.args}})});
+        const body=JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:f.tool,arguments:f.args}});
+        const response=await fetch(origin+"/mcp",{method:"POST",headers:{"content-type":"application/json",accept:"application/json, text/event-stream","mcp-protocol-version":"2025-06-18",...testHeaders(body)},body});
         return {revision:response.headers.get("x-bdd-deployment-revision"),body:await response.text()};
       },EXPECTED);
       answer=JSON.parse(JSON.parse(r.body).result.content[0].text);

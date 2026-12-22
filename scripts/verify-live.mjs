@@ -2,6 +2,7 @@
 //   node scripts/verify-live.mjs [origin]      exit code 1 when any check fails
 // Read-only; makes a few hundred small requests. Each check prints PASS/WARN/FAIL with the evidence.
 import { createHash } from "node:crypto";
+import { testHeaders } from "./test-signature.mjs";
 
 const origin=(process.argv[2]||"https://data.vecture.be").replace(/\/$/,"");
 const results=[];
@@ -9,7 +10,7 @@ const rec=(level,name,detail="")=>{results.push({level,name,detail});console.log
 const check=(ok,name,detail)=>rec(ok?"PASS":"FAIL",name,detail);
 const get=async(p,opt)=>fetch(origin+p,{cache:"no-store",...opt});
 const json=async p=>{const r=await get(p);if(!r.ok)throw new Error(p+" "+r.status);return r.json()};
-const rpc=async(name,args)=>{const r=await fetch(origin+"/mcp",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})});return(await r.json()).result?.structuredContent};
+const rpc=async(name,args)=>{const body=JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}}),r=await fetch(origin+"/mcp",{method:"POST",headers:{"content-type":"application/json",...testHeaders(body)},body});return(await r.json()).result?.structuredContent};
 const sha=s=>createHash("sha256").update(s).digest("hex").slice(0,16);
 const rng=(()=>{let a=20261002;return()=>(a=(a*1664525+1013904223)%4294967296)/4294967296})();
 const pick=(arr,n)=>Array.from({length:n},()=>arr[Math.floor(rng()*arr.length)]);

@@ -3,8 +3,11 @@ import { RELAY_INDEX } from "./relay-index.mjs";
 import { DEPLOYMENT_REVISION } from "./deployment-revision.mjs";
 import { handleMcp, handleSiteApi, publicOrigin } from "./mcp-server.mjs";
 import { handleFeedbackHttp, runDigest } from "./feedback.mjs";
+import { handleAddressCheck } from "./address-check.mjs";
 // The report queue (feedback.mjs): a Durable Object class must be exported from the Worker's main module.
 export { FeedbackDesk } from "./feedback.mjs";
+export { SourceCacheDesk } from "./lib/durable-source-cache.mjs";
+import {layeredSourceCache} from "./lib/durable-source-cache.mjs";
 
 const MAX_RELAY_BYTES=8*1024*1024;
 const PREVIEW_RELAY_BYTES=512*1024;
@@ -69,6 +72,16 @@ function boundedBody(body,maxBytes){
     cancel(){return reader.cancel().catch(()=>{})}
   });
 }
+// Files this service hosts itself (digitized archive tables) are read from its own static assets: a Worker fetching its
+// own hostname over the network is refused by the edge (HTTP 522). Same Range header, no network, other hosts unchanged.
+export const OWN_HOSTS=new Set(["data.vecture.be"]);
+export function ownAssetFetch(env,fetchImpl=fetch){
+  return(url,init={})=>{
+    let host="";try{host=new URL(String(url)).hostname.toLowerCase()}catch{}
+    if(env?.ASSETS&&OWN_HOSTS.has(host)){const{cf,signal,redirect,...rest}=init;return env.ASSETS.fetch(new Request(String(url),{...rest,redirect:"manual"}))}
+    return fetchImpl(url,init);
+  };
+}
 async function fetchPublisher(entry,method,requestedBytes,fetchImpl){
   let current=validateRelayTarget(entry);if(!current)throw Object.assign(new Error("Relay target is not a valid approved public HTTPS URL."),{status:502});
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),UPSTREAM_TIMEOUT_MS);
@@ -120,7 +133,7 @@ export async function proxyDatasetFile(request,env={},options={}){
   if(!(await rateLimit(env,id)))return errorResponse("Dataset relay rate limit exceeded.",429,{"retry-after":"60"});
   let upstream,finalUrl;
   try{
-    const result=await fetchPublisher(entry,request.method,requestedBytes,options.fetchImpl||fetch);upstream=result.response;finalUrl=result.finalUrl;
+    const result=await fetchPublisher(entry,request.method,requestedBytes,ownAssetFetch(env,options.fetchImpl||fetch));upstream=result.response;finalUrl=result.finalUrl;
   }catch(e){return errorResponse(e?.message||"Publisher fetch failed.",Number(e?.status)||502)}
   const contentRange=upstream.headers.get("content-range")||"",rangeTotal=Number(contentRange.match(/\/(\d+)$/)?.[1])||0;
   const reported=rangeTotal||Number(upstream.headers.get("content-length"))||0;
@@ -151,7 +164,7 @@ export function makePreviewFile(env={},options={}){
     if(!(await rateLimit(env,id)))return{error:"the preview rate limit for this file was reached; try again in a minute."};
     const budget=Math.max(1024,Math.min(MAX_RELAY_BYTES,maxBytes));
     let upstream;
-    try{upstream=(await fetchPublisher(entry,"GET",budget,options.fetchImpl||fetch)).response}
+    try{upstream=(await fetchPublisher(entry,"GET",budget,ownAssetFetch(env,options.fetchImpl||fetch))).response}
     catch(e){return{error:String(e?.message||"Publisher fetch failed.")}}
     if(![200,206].includes(upstream.status)){await upstream.body?.cancel().catch(()=>{});return{error:"the publisher answered HTTP "+upstream.status+"."}}
     const reader=upstream.body?.getReader(),parts=[];let size=0,truncated=false;
@@ -208,12 +221,15 @@ export function stampDeployment(response,revision){
 }
 
 export default{
-  async fetch(request,env){
+  async fetch(request,env,ctx){
     const url=new URL(request.url);
     if(url.pathname==="/.well-known/openai-apps-challenge")return openaiAppsChallenge(env);
     if(url.pathname.startsWith("/api/dataset-file/"))return proxyDatasetFile(request,env);
+    const sourceCache=()=>layeredSourceCache(globalThis.caches?.default,env.SOURCE_CACHE,{waitUntil:ctx?.waitUntil?p=>ctx.waitUntil(p):null});
+    if(url.pathname==="/api/address")return handleAddressCheck(request,env,{dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache()}});
     if(url.pathname==="/mcp"){
-      const response=await handleMcp(request,env,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),rateLimit:()=>dovRateLimit(env)}});
+      const mcpEnv=url.searchParams.get("profile")==="compact"?{...env,MCP_RESPONSE_DETAIL_PREVIEW:"1"}:env;
+      const response=await handleMcp(request,mcpEnv,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache(),rateLimit:()=>dovRateLimit(env)}});
       return stampDeployment(response,DEPLOYMENT_REVISION);
     }
     if(url.pathname==="/api/publisher-file")return errorResponse("This URL-based proxy has been removed. Use a catalogue-backed dataset relay ID.",410);

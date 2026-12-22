@@ -1,0 +1,4 @@
+Contact: mailto:info@vecture.be
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en, nl, fr
+Canonical: https://data.vecture.be/.well-known/security.txt

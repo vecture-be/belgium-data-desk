@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIndex, inheritCuratedLicences, reviewedCoverage, writeIndex, loadCuratedItems } from "./build-mcp-index.mjs";
-import { handleMcp, idShard, prefixKey, publicOrigin, tokenize, tokenShard, withPrecision, normalizeSearchIntent, historicalQueryHint, mcpTrafficClass, researchHits, researchDocument } from "../mcp-server.mjs";
+import { handleMcp, idShard, prefixKey, publicOrigin, tokenize, tokenShard, withPrecision, normalizeSearchIntent, stripDownstreamContext, historicalQueryHint, mcpTrafficClass, researchHits, researchDocument } from "../mcp-server.mjs";
 import worker, { makePreviewFile } from "../worker.mjs";
 import { AUTHORITIES, authoritiesFor, vatStatisticsIntent, municipalPvIntent, PV_REGIONAL_SOURCES } from "../public/dataset-authority-v1.mjs";
 import { expandWord } from "../public/dataset-synonyms-v1.mjs";
@@ -511,6 +511,15 @@ assert.equal(s4.results.length,0,"non-commercial licence is excluded by open_lic
 }
 
 const s5=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"air quality"}})).body.result.structuredContent;
+const fabricContext=(await rpc("tools/call",{name:"search_datasets",arguments:{query:"air quality for Microsoft Fabric"}})).body.result.structuredContent;
+assert.equal(fabricContext.results[0].id,s5.results[0].id);
+assert.equal(fabricContext.normalized_query,"air quality");
+assert.equal(fabricContext.query_terms_not_ranked,undefined);
+assert.equal(stripDownstreamContext("Microsoft Fabric: population annual census municipality Belgium"),"population annual census municipality Belgium");
+assert.equal(stripDownstreamContext("population annual census municipality Belgium for Microsoft Fabric"),"population annual census municipality Belgium");
+assert.equal(stripDownstreamContext("textile fabric"),"textile fabric");
+assert.equal(stripDownstreamContext("air quality AND Microsoft Fabric"),"air quality AND Microsoft Fabric");
+assert.equal(stripDownstreamContext("Microsoft Fabric"),"Microsoft Fabric");
 assert.equal(s5.results[0].id,"national:3");
 assert.equal((await rpc("tools/call",{name:"search_datasets",arguments:{query:"???"}})).body.result.isError,true);
 
@@ -2478,4 +2487,57 @@ console.log(JSON.stringify({ok:true,mcp:"search/get/preview/overview/authority",
   const evidence=publisherDescriptionEvidence("De metingen zijn per 5 minuten gegroepeerd. "+("Description of measures ".repeat(20))+"No Data waarde: NaN Van 19 tot en met 21 maart en van 29/10 tot en met 4/11 is er geen data vanwege een defect.");
   assert.match(evidence.observation_gap.excerpt,/19 tot en met 21 maart/);
   assert.match(evidence.observation_gap.excerpt,/geen data vanwege een defect/);
+}
+
+{const {reviewedColumn}=await import("../mcp-server.mjs");
+const id="harvest:brussels-open-data:bornes-de-recharge-pour-voitures-electriques-rbc",url="https://bruxellesdata.opendatasoft.com/explore/dataset/bornes-de-recharge-pour-voitures-electriques-rbc/download/?format=csv",col={name:"power",type:"integer",min:230,max:1000};
+const c=reviewedColumn(id,col,url);assert.equal(c.unit,"V");assert.equal(c.type,"string");assert.equal(c.max,undefined);assert.equal(reviewedColumn(id,col,"https://other.example/file"),col);}
+
+{ // Feature preview is not part of the production lock. Full is exact.
+  const {toolsFor}=await import("../mcp-server.mjs");
+  const {projectDetail}=await import("../lib/response-detail.mjs");
+  const previewEnv={...env,MCP_RESPONSE_DETAIL_PREVIEW:"1"};
+  const baseline=toolsFor(env),candidate=toolsFor(previewEnv);
+  assert.equal(candidate.length,baseline.length);
+  assert.equal(baseline.find(t=>t.name==="electricity_grid").inputSchema.properties.detail,undefined);
+  assert.deepEqual(candidate.find(t=>t.name==="electricity_grid").inputSchema.properties.detail.enum,["summary","full"]);
+  assert.ok(candidate.find(t=>t.name==="weather").description.length<baseline.find(t=>t.name==="weather").description.length);
+  assert.equal(candidate.find(t=>t.name==="fetch").inputSchema.properties.detail,undefined);
+  const component={complete:true,expected_for_era:true,quarter_hours:96,expected_quarter_hours:96,missing_row_quarter_hours:0,null_or_non_numeric_quarter_hours:0,conflicting_quarter_hours:0};
+  const partial={...component,complete:false,quarter_hours:32,null_or_non_numeric_quarter_hours:64};
+  const full={complete:false,key_facts:["64 intervals missing"],provenance:{source:"Elia"},generation_mix:{interval_coverage_complete:false,observed_gwh:210.9,component_coverage:[...Array.from({length:18},()=>({...component})),partial],fuel_coverage:[component,partial],by_fuel:[{fuel:"Water",observed_share_pct:1}]}};
+  const before=JSON.stringify(full),summary=projectDetail("electricity_grid",full);
+  assert.equal(JSON.stringify(full),before);assert.equal(projectDetail("electricity_grid",full,"full"),full);
+  assert.equal(summary.complete,false);assert.deepEqual(summary.key_facts,full.key_facts);assert.deepEqual(summary.provenance,full.provenance);
+  assert.deepEqual(summary.generation_mix.component_coverage,[partial]);assert.equal(summary.generation_mix.component_coverage_summary.complete_rows_omitted,18);
+  assert.equal(summary.generation_mix.observed_gwh,210.9);assert.deepEqual(summary.generation_mix.by_fuel,full.generation_mix.by_fuel);
+  assert.ok(JSON.stringify(summary).length<before.length*0.5,"representative component-heavy fixture should shrink by >50%");
+  const issue={duplicate_rows:1};assert.equal(projectDetail("electricity_grid",{imbalance_observation_integrity:issue}).imbalance_observation_integrity,issue);
+  const err={error:"upstream unavailable"};assert.equal(projectDetail("electricity_grid",err),err);
+  const card={card:{columns:[{name:"power",type:"string",unit:"V",multi_value:{separator:";"},min:230,max:1000}],facts:[{text:"publisher evidence"}]},licence:{label:"CC BY"},analysis:{download:"https://example.org/data.csv",duckdb:"SELECT *"}};
+  const c=projectDetail("get_dataset",card);assert.equal(c.card.columns[0].unit,"V");assert.equal(c.card.columns[0].max,undefined);
+  assert.deepEqual(c.card.facts,card.card.facts);assert.equal(c.analysis.download,card.analysis.download);assert.equal(c.analysis.duckdb,undefined);
+  const q={query:"population"};
+  const old=await mcpCall(env)("search_datasets",q),explicit=await mcpCall(previewEnv)("search_datasets",{...q,detail:"full"});
+  assert.deepEqual(explicit,old);
+  const compact=await mcpCall(previewEnv)("search_datasets",q);
+  assert.equal(compact.structuredContent.detail,"summary");
+  assert.deepEqual(compact.structuredContent.results,old.structuredContent.results);
+  assert.equal((await mcpCall(previewEnv)("search_datasets",{...q,detail:"invalid"})).isError,true);
+}
+
+{ // Explicit compact endpoint; legacy clients receive identical tool metadata and full answers.
+  const call=async(profile,method,params)=>(await (await worker.fetch(new Request("https://desk.example/mcp"+(profile?"?profile="+profile:""),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})}),env)).json()).result;
+  const legacy=await call(null,"tools/list",{}),compact=await call("compact","tools/list",{});
+  assert.equal(legacy.tools.length,24);assert.equal(compact.tools.length,24);
+  assert.equal(legacy.tools.find(t=>t.name==="electricity_grid").inputSchema.properties.detail,undefined);
+  assert.equal(compact.tools.find(t=>t.name==="electricity_grid").inputSchema.properties.detail.default,"summary");
+  const args={name:"get_dataset",arguments:{id:"national:1"}};
+  const full=await call(null,"tools/call",args),short=await call("compact","tools/call",args);
+  assert.equal(short.structuredContent.detail,"summary");
+  assert.deepEqual(await call("compact","tools/call",{...args,arguments:{...args.arguments,detail:"full"}}),full);
+  assert.deepEqual(await call("unknown","tools/call",args),full);
+  const {projectDetail}=await import("../lib/response-detail.mjs");
+  const partial={rolling_12_months:{complete:false},last_13_months:[{month:"2026-01",on_time_pct:90}]};
+  assert.deepEqual(projectDetail("train_punctuality",partial).last_13_months,partial.last_13_months);
 }

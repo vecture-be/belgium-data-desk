@@ -75,6 +75,16 @@ for(const addr of ["Korenmarkt 10 9000 Gent","Korenmarkt 10, 9000 Gand"]){
  const client=makeDovClient({fetchImpl:async()=>geocodeResponse(geoHit("10","Gent","Korenmarkt","Korenmarkt 10, 9000 Gent")),hosts:["geo.api.vlaanderen.be"],maxRequests:2});
  assert.ok((await _dov.resolveLocation(client,{address:addr})).loc);
 }
+for(const addr of ["Korenmarkt 10 bus 2, 9000 Gent","Korenmarkt 10 b2, 9000 Gent","Korenmarkt 10/2, 9000 Gent","Korenmarkt 10 boîte 2, 9000 Gent"]){
+ const exact=geoHit("10","Gent","Korenmarkt","Korenmarkt 10, 9000 Gent");
+ const client=makeDovClient({fetchImpl:async url=>{
+   assert.equal(new URL(url).searchParams.get("q"),"Korenmarkt 10, 9000 Gent");
+   return new Response(JSON.stringify({LocationResult:[geoHit("20","Gent","Korenmarkt","Korenmarkt 20, 9000 Gent"),exact]}),{headers:{"content-type":"application/json"}});
+ },hosts:["geo.api.vlaanderen.be"],maxRequests:2});
+ const result=await _dov.resolveLocation(client,{address:addr});
+ assert.equal(result.loc?.requested_box,"2");
+ assert.equal(result.loc?.matched_address,exact.FormattedAddress);
+}
 // Federal fallback must independently validate the street, locality, and identity.
 const bestHit={status:"current",houseNumber:"1",hasPostalInfo:{postCode:"4000",name:{fr:"Liège"}},hasStreetName:{name:{fr:"Place Saint-Lambert"}},hasMunicipality:{name:{fr:"Liège",nl:"Luik"},nisCode:"62063"},addressPosition:{lambert72:{x:235267.5,y:148934.59},wgs84:{lat:50.644814,long:5.574376}}};
 const federal=items=>makeDovClient({hosts:["geo.api.vlaanderen.be","best.pr.fedservices.be"],maxRequests:2,fetchImpl:async url=>new Response(JSON.stringify(new URL(url).hostname==="geo.api.vlaanderen.be"?{LocationResult:[]}:{items}),{headers:{"content-type":"application/json"}})});
@@ -404,14 +414,25 @@ assert.equal(view.permit_id,"2023-071719");assert.equal(view.installation_id,"20
 assert.equal(view.licensed_m3_per_year,3203428);
 assert.equal(_dov.permitView({...p1,vergund_jaardebiet:-5},null).licensed_m3_per_year,undefined);
 
-assert.equal(operatorName({exploitant_naam:"Janssens Jan"}),null,"private persons are not named");
-assert.equal(operatorName({exploitant_naam:"Janssens Jan",exploitant_KBOnr:"0123456789"}),"Janssens Jan","a KBO-registered enterprise is named");
-assert.equal(operatorName({exploitant_naam:"Gemeente Zandhoven"}),"Gemeente Zandhoven");assert.equal(operatorName({exploitant_naam:"FINGO - FREDERICKX"}),"FINGO - FREDERICKX");
+// Unstructured operator names are not a verified legal-person identity.
+for(const p of [
+  {exploitant_naam:"Example Person"},
+  {exploitant_naam:"Example Person",exploitant_KBOnr:"0123456789"},
+  {exploitant_naam:"Example CV – Example Person, met als adres Example Street 12, 9000 Gent"},
+  {exploitant_naam:"EXAMPLE PERSON"},
+  {exploitant_naam:"Gemeente Example – contact Example Person"},
+  {exploitant_naam:"Example BV"}
+]){
+  assert.equal(operatorName(p),null);
+  const output=JSON.stringify(_dov.permitView(p,10));
+  assert.ok(!output.includes(p.exploitant_naam));
+  assert.ok(!output.includes("Example Street"));
+}
 const L2=await subsurfaceAtLocation(makeDovClient({fetchImpl:fakeFetch}),{address:"Grote Markt 1, 3000 Leuven"});
 const gp=L2.nearby.groundwater_permits;
 assert.equal(gp.count,3);assert.equal(gp.radius_m,1000);assert.equal(gp.licensed_m3_per_year,2432500);
 assert.deepEqual(gp.by_aquifer[0],{aquifer:"A0620: Zand van Brussel",permits:2,licensed_m3_per_year:2427500});
-assert.equal(gp.nearest[0].operator,"not named (private person or unregistered operator)");assert.equal(gp.nearest[0].sector,"Fokken van varkens");
+assert.equal(gp.nearest[0].operator,"not named (operator identity not independently verified)");assert.equal(gp.nearest[0].sector,"Fokken van varkens");
 assert.ok(!JSON.stringify(L2).includes("Janssens"),"a private name never appears anywhere in the answer");
 assert.equal(L2.nearby.soil_profiles.nearest[0].id,"bodemlocatie/1964-007478");
 // the nearest pumping well's distance is in the key fact, not only in the nearby block

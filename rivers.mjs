@@ -18,6 +18,7 @@
 // - SPW publishes levels relative to the gauge zero (with the zero in m DNG = TAW); Wallonia publishes no watch/alarm levels per gauge,
 //   but its flood-warning service InfoCrue gives a status per river basin.
 import { _dov } from "./dov.mjs";
+import {cachedSource} from "./lib/source-cache.mjs";
 import { placeContext } from "./place.mjs";
 const {getJson,resolveLocation,clean,round,num}=_dov;
 
@@ -34,7 +35,10 @@ export const RIVER_HOSTS=Object.freeze(ENABLED.map(k=>new URL(KIWIS[k].base).hos
 const LIVE_TTL=600,FRESH_H=3,STAT_TTL=86400;
 // A slow publisher should degrade the optional context, not stall the complete MCP call
 // for three sequential 12-second waits. Station measurements get a longer budget.
-const CORE_TIMEOUT_MS=8000,OPTIONAL_TIMEOUT_MS=4000;
+const CORE_TIMEOUT_MS=8000,OPTIONAL_TIMEOUT_MS=4000,FORECAST_TIMEOUT_MS=8000;
+// A copy checked at most 30 minutes ago is served when the publisher needs longer than this to refresh it. Every reading keeps its own
+// time, and readings older than FRESH_H are never presented as current, whatever the age of the copy.
+const SLOW={patienceMs:2500,patienceMaxAgeSeconds:1800};
 export const RIVER_LIMITS=Object.freeze({radiusKm:{default:10,max:30},stations:{default:3,max:6}});
 // Short-term deterministic forecasts (KT-det) the publishers run every few hours and draw on waterinfo.be:
 // VMM: about 330 gauges, water level in m TAW for 48 h after the run (the series also holds ~36 h of hindcast before the run), plus the
@@ -75,11 +79,21 @@ const cm=d=>d==null?null:Math.round(d*100)||0;   // no "-0 cm"
 const fmtM=v=>v==null?null:v.toFixed(2)+" m";
 
 /** One provider's station layer -> stations with their latest level (one row per station: the newest, preferring Pv series). */
+async function riverJsonRetry(client,endpoint,opts,retryMs){
+  const first=await getJson(client,endpoint,opts);
+  if(!first.transient||first.status===429)return {...first,attempts:1};
+  await new Promise(resolve=>setTimeout(resolve,250));
+  return {...await getJson(client,endpoint,{...opts,timeoutMs:retryMs}),attempts:2};
+}
 async function stationLayer(client,key){
+  return cachedSource(client.sourceCache,{key:"river-stations:"+key,freshSeconds:300,maxAgeSeconds:FRESH_H*3600,...SLOW,
+    load:()=>stationLayerRead(client,key),valid:v=>Array.isArray(v.stations)&&v.stations.some(s=>s.value!=null&&currentTime(s.time))});
+}
+async function stationLayerRead(client,key){
   const p=KIWIS[key];
-  const r=await getJson(client,url(p,{request:"getTimeseriesValueLayer",timeseriesgroup_id:p.level,metadata:"true",
-    md_returnfields:"ts_id,ts_name,station_no,station_name,ts_unitsymbol,ca_sta",ca_sta_returnfields:p.levelCa}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:CORE_TIMEOUT_MS});
-  if(r.error)return{error:r.error};
+  const r=await riverJsonRetry(client,url(p,{request:"getTimeseriesValueLayer",timeseriesgroup_id:p.level,metadata:"true",
+    md_returnfields:"ts_id,ts_name,station_no,station_name,ts_unitsymbol,ca_sta",ca_sta_returnfields:p.levelCa}),{maxBytes:1<<20,ttl:client.sourceCache?0:LIVE_TTL,timeoutMs:CORE_TIMEOUT_MS},4000);
+  if(r.error)return{error:r.error,attempts:r.attempts};
   if(!Array.isArray(r.json))return{error:p.short+" answered without a station list"};
   const by=new Map();
   for(const row of r.json){
@@ -96,7 +110,7 @@ async function stationLayer(client,key){
     const newer=!old||valid&&!oldValid||valid===!!oldValid&&((Date.parse(s.time)||0)>(Date.parse(old.time)||0)||((Date.parse(s.time)||0)===(Date.parse(old.time)||0)&&/^Pv/.test(s.ts_name)&&!/^Pv/.test(old.ts_name)));
     if(newer)by.set(s.station_no,s);
   }
-  return{stations:[...by.values()]};
+  return{stations:[...by.values()],attempts:r.attempts};
 }
 
 /** Absolute level (m TAW/DNG) and the level above the gauge zero, per provider convention. */
@@ -114,13 +128,20 @@ function levels(s,value){
 /** 26 h of values for the chosen series of one provider (one request): the newest reading is up to ~20 min old, so a
  *  24-hour window would not reach back to the reading 24 hours before it. */
 async function history(client,key,ids){
+  const stable=[...new Set(ids.map(String))].sort();
+  return cachedSource(client.sourceCache,{key:JSON.stringify(["river-history",key,stable]),freshSeconds:300,maxAgeSeconds:FRESH_H*3600,...SLOW,load:()=>historyRead(client,key,stable),valid:v=>stable.every(id=>Array.isArray(v[id])&&v[id].length>0)});
+}
+async function historyRead(client,key,ids){
   const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValues",ts_id:ids.join(","),period:"PT26H",returnfields:"Timestamp,Value",
-    metadata:"true",md_returnfields:"ts_id"}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:CORE_TIMEOUT_MS});
+    metadata:"true",md_returnfields:"ts_id"}),{maxBytes:1<<20,ttl:client.sourceCache?0:LIVE_TTL,timeoutMs:CORE_TIMEOUT_MS});
   if(r.error||!Array.isArray(r.json))return{error:r.error||"water-level history did not answer"};
   return Object.fromEntries(r.json.map(t=>[String(t.ts_id),normalizeGaugeSeries(t.data,{maxTime:Date.now()+5*60e3})]));
 }
 /** Status, forecast status and (HIC) threshold layers of one provider, keyed by station number (one request). */
 async function statusLayer(client,key){
+  return cachedSource(client.sourceCache,{key:"river-status:"+key,freshSeconds:300,maxAgeSeconds:3600,...SLOW,load:()=>statusLayerRead(client,key),valid:v=>Object.keys(v.by||{}).length>0});
+}
+async function statusLayerRead(client,key){
   const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValueLayer",timeseriesgroup_id:KIWIS[key].status,metadata:"true",
     md_returnfields:"ts_id,ts_name,station_no"}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:OPTIONAL_TIMEOUT_MS});
   if(r.error||!Array.isArray(r.json))return{error:r.error||"no status layer"};
@@ -131,6 +152,13 @@ async function statusLayer(client,key){
 /** Long-term statistics. VMM: analysis-period exceedance levels (m TAW). SPW: inter-annual percentiles for today's calendar day
  *  (relative to the gauge zero) and the highest level recorded. Two or three requests; null when the provider has none. */
 async function longTerm(client,key,stations){
+  if(key!=="vmm"&&key!=="spw")return{};
+  // yearly statistics (and, for SPW, today's calendar-day percentiles): a day-old copy is the same answer
+  const out=await cachedSource(client.sourceCache,{key:JSON.stringify(["river-statistics",key,stations.map(s=>s.station_no).sort(),key==="spw"?new Date().toISOString().slice(0,10):null]),
+    freshSeconds:STAT_TTL,maxAgeSeconds:key==="spw"?STAT_TTL:7*STAT_TTL,load:()=>longTermRead(client,key,stations),valid:v=>Object.keys(v).length>0});
+  const {source_cache,...rest}=out;return rest;
+}
+async function longTermRead(client,key,stations){
   const p=KIWIS[key],nos=stations.map(s=>s.station_no).join(",");
   const names=key==="vmm"?["AnalysePeriodeP10","AnalysePeriodeP25","AnalysePeriodeP75","AnalysePeriodeP90"]
     :key==="spw"?["75-Hauteur.InterAn.Jour.P10","73-Hauteur.InterAn.Jour.Median","78-Hauteur.InterAn.Jour.P90"]:null;
@@ -155,7 +183,7 @@ async function longTerm(client,key,stations){
 async function forecastLayer(client,key){
   const f=FORECAST[key];
   const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValueLayer",timeseriesgroup_id:f.group,metadata:"true",
-    md_returnfields:"ts_id,station_no,parametertype_name"}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:OPTIONAL_TIMEOUT_MS});
+    md_returnfields:"ts_id,station_no,parametertype_name"}),{maxBytes:1<<20,ttl:LIVE_TTL,timeoutMs:FORECAST_TIMEOUT_MS});
   if(r.error||!Array.isArray(r.json))return{by:{},error:r.error||"no forecast list"};
   const by={};
   for(const row of r.json){
@@ -170,7 +198,7 @@ async function forecastLayer(client,key){
  *  hindcast before it); HIC answers nothing at all when a from/to window is given, so none is. */
 async function forecastValues(client,key,ids){
   if(!ids.length)return{values:{}};
-  const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValues",ts_id:ids.join(","),returnfields:"Timestamp,Value",metadata:"true",md_returnfields:"ts_id"}),{maxBytes:2<<20,ttl:LIVE_TTL,timeoutMs:OPTIONAL_TIMEOUT_MS});
+  const r=await getJson(client,url(KIWIS[key],{request:"getTimeseriesValues",ts_id:ids.join(","),returnfields:"Timestamp,Value",metadata:"true",md_returnfields:"ts_id"}),{maxBytes:2<<20,ttl:LIVE_TTL,timeoutMs:FORECAST_TIMEOUT_MS});
   if(r.error||!Array.isArray(r.json))return{values:{},error:r.error||"no forecast values"};
   return{values:Object.fromEntries(r.json.map(t=>[String(t.ts_id),normalizeGaugeSeries(t.data)]))};
 }
@@ -385,14 +413,16 @@ export async function riverLevels(client,args,{assets}={}){
   if(where?.error)return{error:where.error,...(where.location?{location:where.location}:{})};
   const loc=where?.loc||null;
   const failed=ENABLED.filter((k,i)=>layers[i].error).map(k=>KIWIS[k].short);
+  const cachedLayers=Object.fromEntries(ENABLED.flatMap((k,i)=>layers[i].source_cache?[[KIWIS[k].short,layers[i].source_cache]]:[]));
+  const cacheFallback=Object.entries(cachedLayers).filter(([,v])=>v.status==="last_known_good_after_refresh_failure").map(([k])=>k);
   const all=layers.flatMap(l=>l.stations||[]);
-  if(!all.length)return{error:"The gauge services of waterinfo.be did not answer; try again in a minute."};
+  if(!all.length)return{error:"The gauge services of waterinfo.be did not answer; try again in a minute.",...(Object.keys(cachedLayers).length?{gauge_list_source_cache:cachedLayers}:{})};
   // A provider whose gauge list did not answer must not read as "no such gauge": its gauges are simply unknown right now.
   const downWhy=failed.length?"the "+failed.join(" and ")+" gauge list did not answer just now ("+layers[ENABLED.findIndex((k,i)=>layers[i].error)].error+")":"";
-  const notFound=msg=>failed.length?{error:msg.replace(/\.$/,"")+" among the gauges that answered, but "+downWhy+", so try again in a minute.",services_not_answering:failed}:{error:msg};
+  const notFound=msg=>cacheFallback.length?{error:msg.replace(/\.$/,"")+" in the available gauge lists; the "+cacheFallback.join(" and ")+" list could not be refreshed, so absence is not established.",gauge_list_source_cache:cachedLayers}:failed.length?{error:msg.replace(/\.$/,"")+" among the gauges that answered, but "+downWhy+", so try again in a minute.",services_not_answering:failed}:{error:msg};
   let pool=all.filter(s=>s.value!=null&&currentTime(s.time));
   const retired=all.length-pool.length;
-  if(river&&!station){pool=gaugesForRiver(pool,river);if(!pool.length)return failed.length?notFound("No gauge reporting now has river '"+river+"'."):{error:"No gauge reporting now has river '"+river+"'. Use the published river name (e.g. 'Zeeschelde' rather than 'Schelde') or a station search."}}
+  if(river&&!station){pool=gaugesForRiver(pool,river);if(!pool.length)return failed.length||cacheFallback.length?notFound("No gauge reporting now has river '"+river+"'."):{error:"No gauge reporting now has river '"+river+"'. Use the published river name (e.g. 'Zeeschelde' rather than 'Schelde') or a station search."}}
   let picked,mode;
   if(station){
     const q=fold(station),exact=all.filter(s=>fold(s.station_no)===q);
@@ -403,13 +433,14 @@ export async function riverLevels(client,args,{assets}={}){
     const fresh=new Set(pool),byName=onRiver.filter(s=>fresh.has(s));
     if(!byName.length){const any=onRiver[0];
       if(any)return{error:"Gauge "+any.name+" ("+any.station_no+") has not reported in the last "+FRESH_H+" hours (last value "+(utc(any.time)||"unknown")+")."};
-      return failed.length?notFound("No gauge matches '"+station+"'")
+      return failed.length||cacheFallback.length?notFound("No gauge matches '"+station+"'")
         :{error:"No gauge matches '"+station+"'. Give the station name as the portals write it (e.g. 'Korbeek-Dijle', 'Werchter', 'Lier'), its number, or an address."}}
     picked=byName.map(s=>({s,d:loc?hav(loc.latitude,loc.longitude,s.lat,s.lon):null})).sort((a,b)=>(a.d??0)-(b.d??0)).slice(0,limit);mode="station";
   }else if(loc){
     const near=pool.map(s=>({s,d:hav(loc.latitude,loc.longitude,s.lat,s.lon)})).sort((a,b)=>a.d-b.d);
     picked=near.filter(x=>x.d<=radius).slice(0,limit);mode="nearest";
     if(!picked.length){
+      if((!near.length||near[0].d>RIVER_LIMITS.radiusKm.max)&&(failed.length||cacheFallback.length))return notFound("No gauge reporting now lies within "+RIVER_LIMITS.radiusKm.max+" km.");
       if(!near.length||near[0].d>RIVER_LIMITS.radiusKm.max)return{error:"No gauge reporting now lies within "+RIVER_LIMITS.radiusKm.max+" km. This tool covers the gauges of Flanders and the Flemish waterways (VMM, HIC on waterinfo.be); Wallonia's gauges (SPW, hydrometrie.wallonie.be) may not be passed on without SPW's written permission, so they are not included.",location:clean({latitude:loc.latitude,longitude:loc.longitude,municipality:loc.municipality})};
       picked=near.slice(0,1);mode="nearest_outside_radius";
     }
@@ -418,15 +449,26 @@ export async function riverLevels(client,args,{assets}={}){
   const provs=[...new Set(picked.map(x=>x.s.provider))],now=Date.now();
   const details=await Promise.all(provs.map(async k=>{
     const ss=picked.filter(x=>x.s.provider===k).map(x=>x.s);
-    const [hist,status,lt,fl]=await Promise.all([history(client,k,ss.map(s=>s.ts_id)),statusLayer(client,k),longTerm(client,k,ss),FORECAST[k]?forecastLayer(client,k):Promise.resolve({by:{}})]);
-    // only fresh runs are read: a stale run would be dropped anyway
-    const ids=ss.flatMap(s=>{const f=fl.by[s.station_no];return f?.level&&now-f.level.run<=FC_STALE_H*36e5?[f.level.ts_id,f.rain?.ts_id].filter(Boolean):[]});
-    const fv=await forecastValues(client,k,ids);
-    return[k,{hist,status,lt,fc:{by:fl.by,values:fv.values},fcError:fl.error||fv.error||null}];
+    const [hist,status,lt,fc]=await Promise.all([history(client,k,ss.map(s=>s.ts_id)),statusLayer(client,k),longTerm(client,k,ss),
+      cachedSource(client.sourceCache,{key:JSON.stringify(["river-forecast",k,ss.map(s=>s.station_no).sort()]),freshSeconds:300,maxAgeSeconds:3600,...SLOW,
+        load:async()=>{
+          const fl=FORECAST[k]?await forecastLayer(client,k):{by:{}};
+          const by=Object.fromEntries(ss.flatMap(s=>fl.by[s.station_no]?[[s.station_no,fl.by[s.station_no]]]:[]));
+          const ids=ss.flatMap(s=>{const f=by[s.station_no];return f?.level&&now-f.level.run<=FC_STALE_H*36e5?[f.level.ts_id,f.rain?.ts_id].filter(Boolean):[]});
+          const fv=await forecastValues(client,k,ids);
+          return {by,values:fv.values,...(fl.error||fv.error?{error:fl.error||fv.error}:{})};
+        },
+        valid:v=>Object.values(v.by||{}).some(f=>f.level&&Date.now()-f.level.run<=FC_STALE_H*36e5&&v.values?.[f.level.ts_id]?.some(([t])=>t>Date.now()))&&Object.values(v.values||{}).every(a=>Array.isArray(a)&&a.length>0)
+      })]);
+    return[k,{hist,status,lt,fc:{by:fc.by,values:fc.values},fcError:fc.error||null,fcCache:fc.source_cache}];
   }));
   const D=Object.fromEntries(details);
   // a forecast that could not be read is said to be missing: silence would read as "no forecast for this gauge"
   const fcFailed=provs.filter(k=>D[k].fcError).map(k=>KIWIS[k].short);
+  const cachedHistory=Object.fromEntries(provs.flatMap(k=>D[k].hist?.source_cache?[[KIWIS[k].short,D[k].hist.source_cache]]:[]));
+  const historyFallback=Object.entries(cachedHistory).filter(([,v])=>v.status==="last_known_good_after_refresh_failure").map(([k])=>k);
+  const cachedForecasts=Object.fromEntries(provs.flatMap(k=>D[k].fcCache?[[KIWIS[k].short,D[k].fcCache]]:[]));
+  const fcFallback=Object.entries(cachedForecasts).filter(([,v])=>v.status==="last_known_good_after_refresh_failure").map(([k])=>k);
   const detailsFailed=provs.flatMap(k=>[
     ...(D[k].hist?.error?["24-hour history"]:[]),
     ...(D[k].status?.error?["official status"]:[]),
@@ -435,6 +477,9 @@ export async function riverLevels(client,args,{assets}={}){
   const views=picked.map(({s,d})=>{const x=D[s.provider];return view(s,d,x.hist,x.status?.by?.[s.provider==="spw"?null:s.station_no],x.lt?.[s.station_no],
     s.provider==="spw"&&s.basin?x.status?.by?.[s.basin]?.["00-Statut.InfoCrue.O"]:null,x.fc)});
   const facts=views.map(fact);
+  if(historyFallback.length)facts.unshift("History refresh failed for "+historyFallback.join(" and ")+"; cached readings retain original timestamps; unavailable windows are withheld.");
+  if(fcFallback.length)facts.unshift("Forecast refresh failed for "+fcFallback.join(" and ")+"; the cached forecast retains its original model run and validity timestamps.");
+  if(cacheFallback.length)facts.unshift("Gauge-list refresh failed for "+cacheFallback.join(" and ")+"; previously validated gauge observations retain their original timestamps and the same three-hour freshness limit.");
   if(mode==="nearest_outside_radius")facts.unshift("No gauge reporting now lies within "+radius+" km; the nearest one is "+views[0].distance_km+" km away.");
   const assessed=views.filter(v=>v.above_threshold!=null),watch=assessed.filter(v=>v.above_threshold!=="none"),fcw=views.filter(v=>v.forecast_status?.highest_code_expected>0||v.level_forecast?.reaches);
   const unavailable=views.length-assessed.length;
@@ -452,11 +497,15 @@ export async function riverLevels(client,args,{assets}={}){
   if(/Waals|Wallon/i.test(place?.region||""))facts.push("This place is in Wallonia: its own river gauges (SPW, hydrometrie.wallonie.be) are not included, because SPW's terms forbid passing that data on; the gauges above are Flemish ones nearby.");
   else if(/Brussel|Bruxelles/i.test(place?.region||""))facts.push("Brussels' own gauges (Flowbru) are not included; the gauges above are on the canal and around the region.");
   const d=new Date().toISOString().slice(0,10);
-  return clean({key_facts:facts.slice(0,10),complete:fcFailed.length||failed.length||detailsFailed.length||views.some(v=>v.latest.vertical_reference==="unknown"||v.history_note||v.official_status?.stale)?false:null,
+  return clean({key_facts:facts.slice(0,10),complete:historyFallback.length||fcFailed.length||fcFallback.length||failed.length||cacheFallback.length||detailsFailed.length||views.some(v=>v.latest.vertical_reference==="unknown"||v.history_note||v.official_status?.stale)?false:null,
     location:loc?clean({...loc,x_lambert72:loc.x,y_lambert72:loc.y,x:undefined,y:undefined,geocoded:undefined}):null,place,
     search:clean({mode,radius_km:loc?radius:null,river:river||null,gauges_reporting_now:pool.length,gauges_not_reporting:retired,services_not_answering:failed.length?failed:null,
+      gauge_list_attempts:layers.some(l=>l.attempts>1)?Object.fromEntries(ENABLED.map((k,i)=>[k,layers[i].attempts??1])):null,
       forecasts_not_answering:fcFailed.length?fcFailed:null,details_not_answering:detailsFailed.length?detailsFailed:null}),
     gauges:views,
+    ...(Object.keys(cachedLayers).length?{gauge_list_source_cache:cachedLayers}:{}),
+    ...(Object.keys(cachedForecasts).length?{forecast_source_cache:cachedForecasts}:{}),
+    ...(Object.keys(cachedHistory).length?{history_source_cache:cachedHistory}:{}),
     definitions:{level_m_taw:"Water level in metres above the Belgian reference level TAW/DNG (Tweede Algemene Waterpassing = Deuxième Nivellement Général). Levels at different gauges are not comparable as depths: each river bed has its own height.",
       level_above_gauge_zero_m:"The gauge's own reading above its zero; level_m_taw = reading + gauge_zero_m_taw.",
       watch_alarm:"Watch (waakpeil) and alarm (alarmpeil) levels are the publisher's operational thresholds for that gauge; they are not flood maps for a building.",

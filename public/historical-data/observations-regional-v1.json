@@ -1,7 +1,7 @@
 {
  "version": "2026-12-05.1",
  "status": "source_checked_preview",
- "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium), 'Verkopen van onroerende goederen' / 'Ventes de biens immobiliers'. Values extracted automatically by Vecture BV; not an official Statbel distribution or endorsement.",
+ "attribution": "Source: Statbel (Directorate-General Statistics – Statistics Belgium), 'Verkopen van onroerende goederen' / 'Ventes de biens immobiliers'. Values extracted automatically from historical publications; not an official Statbel distribution or endorsement.",
  "licence": "https://creativecommons.org/licenses/by/4.0/",
  "licence_evidence": "https://statbel.fgov.be/en/cc-40",
  "rights_note": "The archive DCAT distribution metadata declares CC BY 4.0 for each source PDF. Only factual aggregate figures are reproduced, not document images or text.",

@@ -370,8 +370,8 @@ function summarise(cols,parsed,whole,repairsIn,extra,delimiter){
   }
   const repairs={...(repairsIn?.coordinates&&repairsIn.coordinates.rows?{coordinates:repairsIn.coordinates}:{}),...(missing.length?{missing_codes:missing}:{})};
   const columns=cols.map((c,i)=>{
-    const type=c.filled&&c.dates/c.filled>=0.9?"date":c.filled&&c.periods/c.filled>=0.9?"period":c.filled&&c.nums/c.filled>=0.9?(c.ints===c.nums?"integer":"number"):parsed.types[i]==="boolean"?"boolean":"text";
-    const out={name:c.name,type,filled_pct:rows?pct(c.filled/rows):0,distinct:c.capped?MAX_DISTINCT+"+":c.distinct.size};
+    const type=parsed.multiValueRows?.[i]?"string":c.filled&&c.dates/c.filled>=0.9?"date":c.filled&&c.periods/c.filled>=0.9?"period":c.filled&&c.nums/c.filled>=0.9?(c.ints===c.nums?"integer":"number"):parsed.types[i]==="boolean"?"boolean":"text";
+    const out={name:c.name,type,filled_pct:rows?pct(c.filled/rows):0,distinct:c.capped?MAX_DISTINCT+"+":c.distinct.size,...(parsed.multiValueRows?.[i]?{multi_value:{separator:";",rows_observed:parsed.multiValueRows[i],scope:whole?"whole_file":"rows_read"}}:{})};
     if(type==="date"){
       // Keep the coarsest observed calendar precision. Sorting uses padded
       // dates internally, but a month label is not a day-of-month observation.
@@ -632,7 +632,7 @@ export function buildCard(record,profile,{previous=null,now=new Date().toISOStri
   }else if(previous?.schema)schema={...schema,stable_since:previous.schema.stable_since||previous.profiled_at};
 
   return{v:CARD_VERSION,id:record.id,...(record.title?{title:record.title,publisher:record.publisher||null,topic:record.topic||null}:{}),...(record.authoritative?{hand_reviewed:true}:{}),profiled_at:now.slice(0,10),
-    file:{profile_version:profile.profile_version,url:file.url||null,format:file.format||null,read:profile.rows_exact?"whole file":"first bytes",bytes_read:file.bytesRead??null,total_bytes:file.totalBytes??null,rows:profile.rows,rows_exact:profile.rows_exact,...(file.sha256?{sha256:file.sha256}:{}),...(file.headerCheck?{headers:file.headerCheck}:{})},
+    file:{profile_version:profile.profile_version,url:file.url||null,format:file.format||null,read:profile.rows_exact?"whole file":"first bytes",bytes_read:file.bytesRead??null,total_bytes:file.totalBytes??null,rows:profile.rows,rows_exact:profile.rows_exact,...(file.sha256?{sha256:file.sha256,sha256_is_prefix:file.sha256.length<64}:{}),...(file.sha256_full?{sha256_full:file.sha256_full}:{}),...(file.headerCheck?{headers:file.headerCheck}:{})},
     ...(file.change?{last_change_seen:file.change}:{}),
     ...(profile.semantic_profile_version?{semantic_profile_version:profile.semantic_profile_version}:{}),
     freshness:fresh,coverage:{time,keys,...(refreshTime?{refresh_time:refreshTime}:{}),...(validityBounds.length?{event_validity_bounds:validityBounds}:{}),...(eventTime?{event_time:eventTime}:{}),...(timeRole?{time_role:timeRole}:{}),...(reportingIntervals.length?{reporting_intervals:reportingIntervals}:{}),...(monthlyLabels.length?{monthly_label_coverage:monthlyLabels}:{}),...(yearEvidence?{observed_years:yearEvidence}:{}),...(profile.grain?{grain:profile.grain}:{})},quality:{sparse_columns:sparse,constant_columns:constant,...(cumulativeColumns.length?{potential_cumulative_columns:cumulativeColumns}:{}),...(availability.length?{observation_availability:availability}:{}),...(profile.duplicate_rows!=null?{duplicate_rows:profile.duplicate_rows}:{}),...(file.content?.rowOrderUnstable?{row_order_unstable:true}:{}),...(suspect.length?{suspect_values:suspect.map(({text,...s})=>s)}:{})},schema,

@@ -1,0 +1,170 @@
+{
+ "version": "2026-12-19.1",
+ "integrity": {
+  "withheld": 351,
+  "by_reason": {
+   "duplicate": 95,
+   "identity Belgium = sum of provinces": 54,
+   "implausible": 43,
+   "identity all slaughterings = sum of channels": 35,
+   "identity year = sum of quarters": 34,
+   "identity cattle = steers + bulls + cows + heifers + calves": 25,
+   "identity Belgium = sum of regions": 22,
+   "identity adult cattle = steers + bulls + cows + heifers": 18,
+   "identity Wallonia = sum of provinces": 9,
+   "identity Flanders = sum of provinces": 8,
+   "identity all animals = sum of animals": 7,
+   "identity cattle = adult cattle + calves": 1
+  },
+  "vintage_notes": 398
+ },
+ "tables": {
+  "total": [
+   "Totaal van de slachtingen",
+   "Ensemble des abattages",
+   "All slaughterings (fit for consumption)"
+  ],
+  "public_abattoirs": [
+   "Openbare slachthuizen",
+   "Abattoirs publics",
+   "Public abattoirs"
+  ],
+  "private_abattoirs": [
+   "Private/particuliere slachthuizen",
+   "Abattoirs particuliers",
+   "Private abattoirs"
+  ],
+  "private_shops": [
+   "Private slachterijen",
+   "Tueries particulières",
+   "Private slaughter shops"
+  ],
+  "emergency": [
+   "Noodslachtingen",
+   "Abattages de nécessité",
+   "Emergency slaughter"
+  ],
+  "condemned": [
+   "Afgekeurde dieren",
+   "Saisies",
+   "Condemned animals (unfit for consumption)"
+  ]
+ },
+ "species": {
+  "steers": [
+   "Ossen",
+   "Boeufs",
+   "Steers"
+  ],
+  "bulls": [
+   "Stieren",
+   "Taureaux",
+   "Bulls"
+  ],
+  "cows": [
+   "Koeien",
+   "Vaches",
+   "Cows"
+  ],
+  "heifers": [
+   "Vaarzen",
+   "Génisses",
+   "Heifers"
+  ],
+  "adult_cattle": [
+   "Totaal groot vee",
+   "Ensemble gros bétail",
+   "Adult cattle, total"
+  ],
+  "calves": [
+   "Kalveren",
+   "Veaux",
+   "Calves"
+  ],
+  "cattle": [
+   "Totaal runderen",
+   "Ensemble des bovidés",
+   "Cattle, total"
+  ],
+  "pigs": [
+   "Varkens",
+   "Porcs",
+   "Pigs"
+  ],
+  "sheep": [
+   "Schapen en lammeren",
+   "Moutons et agneaux",
+   "Sheep and lambs"
+  ],
+  "goats": [
+   "Geiten en geitjes",
+   "Chèvres et chevreaux",
+   "Goats and kids"
+  ],
+  "foals": [
+   "Veulens",
+   "Poulains",
+   "Foals"
+  ],
+  "horses": [
+   "Andere paarden",
+   "Autres chevaux",
+   "Other horses"
+  ],
+  "all": [
+   "Alle dieren",
+   "Ensemble des animaux",
+   "All animals"
+  ]
+ },
+ "measures": {
+  "head": [
+   "Aantal",
+   "Nombre",
+   "Number of animals",
+   "animals"
+  ],
+  "live_weight_kg": [
+   "Levend gewicht",
+   "Poids vif",
+   "Live weight",
+   "kg"
+  ],
+  "carcass_weight_kg": [
+   "Geslacht gewicht",
+   "Poids abattu",
+   "Carcass weight",
+   "kg"
+  ]
+ },
+ "areas": {
+  "01000": "Belgium",
+  "02000": "Flemish Region",
+  "03000": "Walloon Region",
+  "04000": "Brussels-Capital Region",
+  "10000": "Antwerpen",
+  "20000": "Brabant (province until 1994)",
+  "20001": "Vlaams-Brabant",
+  "20002": "Brabant wallon",
+  "30000": "West-Vlaanderen",
+  "40000": "Oost-Vlaanderen",
+  "50000": "Hainaut",
+  "60000": "Liège",
+  "70000": "Limburg",
+  "80000": "Luxembourg",
+  "90000": "Namur"
+ },
+ "counts": {
+  "total": 44673,
+  "public_abattoirs": 39524,
+  "private_abattoirs": 33426,
+  "private_shops": 29126,
+  "emergency": 29513,
+  "condemned": 29638
+ },
+ "source_base": "https://doc.statbel.fgov.be/publications/S510.A1/",
+ "periods": [
+  "1963",
+  "2007"
+ ]
+}

@@ -6,6 +6,7 @@ import { riverLevels, RIVER_HOSTS, forecastOf, gaugesForRiver, normalizeGaugeSer
 import { weather, WEATHER_HOSTS, warningAreas, kmiWarnings, interpretWarnings, MA_DISCLAIMER } from "../weather.mjs";
 import { atTime } from "../lib/fixtures.mjs";
 import { checkAnswer } from "../lib/tool-contract.mjs";
+import {cachedSource} from "../lib/source-cache.mjs";
 
 const NOW="2026-11-15T13:40:00Z",T=Date.parse(NOW);
 const at=(minAgo)=>new Date(T-minAgo*60000).toISOString().replace(".000Z","+00:00");
@@ -222,6 +223,13 @@ const river=(args,opts)=>atTime(NOW,()=>{const client=makeDovClient({fetchImpl:k
   const gap=(Date.parse(f.next_high_waters[1].time_utc)-Date.parse(f.next_high_waters[0].time_utc))/36e5;assert.ok(gap>12&&gap<13,"two high waters 12-13 h apart, got "+gap);
   assert.equal(f.next_high_waters[0].level_m_taw,5.1);
   assert.match(out.key_facts[0],/HIC forecast \(run [^)]+\): next high water \d+ Nov, \d\d:\d\d at 5\.10 m, then \d+ Nov, \d\d:\d\d at 5\.10 m; next low water/);
+}
+{ // A transient gauge-list failure gets one bounded retry, not a missing station.
+  let attempts=0;
+  const out=await river({latitude:50.838,longitude:4.643,max_stations:5},{alter:(p,host)=>{
+    if(host==="hicws.vlaanderen.be"&&p.request==="getTimeseriesValueLayer"&&p.timeseriesgroup_id==="156154"&&++attempts===1)return new Response("temporary",{status:503});
+  }});
+  assert.equal(attempts,2);assert.equal(out.search.gauge_list_attempts?.hic,2);
 }
 { // nearest gauges by coordinates; the retired gauge is counted but not listed; one service down is reported, not hidden
   const out=await river({latitude:50.838,longitude:4.643,max_stations:5},{hicDown:true});
@@ -443,7 +451,7 @@ const wx=(args,opts)=>atTime(NOW,()=>weather(makeDovClient({fetchImpl:kmi(opts),
   assert.equal(out.forecast.next_24h.precip_complete,false);
   assert.equal(out.forecast.next_24h.precip_coverage_hours,18);
   assert.equal(out.forecast.next_24h.precip_mm,undefined);
-  assert.equal(out.last_7_days.days_reported,6);assert.equal(out.last_7_days.precip_days,5);
+  assert.equal(out.last_7_days.days_reported,6);assert.equal(out.last_7_days.days_with_precipitation_data,5);
   assert.equal(out.last_7_days.total_precip_mm,undefined);assert.equal(out.last_7_days.observed_precip_mm,0);
   assert.equal(out.observed.last_24h.temperature_samples,22);assert.equal(out.observed.last_24h.temperature_complete,false);
   assert.match(out.key_facts.join(" "),/full-window total unavailable/);
@@ -501,3 +509,92 @@ const wx=(args,opts)=>atTime(NOW,()=>weather(makeDovClient({fetchImpl:kmi(opts),
 }
 
 console.log(JSON.stringify({ok:true,tests:"river_levels and weather edge cases"}));
+
+/* Validated source cache: use real Response semantics and deterministic time,
+ * not a new network or infrastructure dependency. */
+function memorySourceCache(){
+  const entries=new Map();
+  return {match:async key=>entries.get(key)?.clone(),put:async(key,response)=>{entries.set(key,response.clone());},entries};
+}
+{
+  const cache=memorySourceCache();let clock=T,loads=0,result={values:[1]};
+  const read=(key="one")=>cachedSource(cache,{key,load:async()=>{loads++;return result},valid:v=>Array.isArray(v.values)&&v.values.length>0&&v.values.every(Number.isFinite),freshSeconds:60,maxAgeSeconds:600,now:()=>clock});
+  assert.deepEqual(await read(),{values:[1]});assert.equal(loads,1);
+  clock+=30e3;let fresh=await read();assert.equal(fresh.source_cache.status,"cached_within_refresh_window");assert.equal(loads,1);
+  assert.equal(fresh.source_cache.cache_age_seconds,30);
+  result={error:"upstream timeout"};clock+=60e3;
+  const fallback=await read();assert.deepEqual(fallback.values,[1]);assert.equal(fallback.source_cache.status,"last_known_good_after_refresh_failure");
+  assert.equal(fallback.source_cache.source_checked_at,new Date(T).toISOString());
+  assert.equal(fallback.source_cache.refresh_error,"upstream timeout");assert.equal(loads,2);
+  assert.deepEqual(await read("other"),{error:"upstream timeout"},"no cross-key fallback");
+  result={values:[]};assert.deepEqual(await read(),{values:[]},"a successful empty answer is not an upstream outage");
+  result={error:"upstream timeout"};clock=T+601e3;assert.deepEqual(await read(),result,"expired cache never supplies a value");
+  result={values:[2]};assert.deepEqual(await read(),result);
+  const broken={match:async()=>{throw Error("cache unavailable")},put:async()=>{throw Error("cache unavailable")}};
+  assert.deepEqual(await cachedSource(broken,{key:"one",load:async()=>result,valid:()=>true,freshSeconds:60,maxAgeSeconds:600}),result);
+}
+{
+  const cache=memorySourceCache();
+  const run=(time,opts)=>atTime(time,()=>riverLevels(makeDovClient({fetchImpl:kiwis(opts),sourceCache:cache,hosts:RIVER_HOSTS,maxRequests:18}),{station:"L08_097"},{}));
+  const first=await run(NOW,{});
+  assert.ok(first.gauges[0].level_forecast);
+  const after=new Date(T+6*60000).toISOString();
+  const fallback=await run(after,{fcTimeout:true,historyDown:true,alter:p=>p.request==="getTimeseriesValueLayer"&&p.timeseriesgroup_id==="118730"?new Response("down",{status:503}):null});
+  assert.equal(fallback.gauge_list_source_cache.VMM.status,"last_known_good_after_refresh_failure");
+  assert.equal(fallback.forecast_source_cache.VMM.status,"last_known_good_after_refresh_failure");
+  assert.equal(fallback.history_source_cache.VMM.status,"last_known_good_after_refresh_failure");
+  assert.deepEqual(fallback.gauges[0].level_forecast.run_utc,first.gauges[0].level_forecast.run_utc);
+  assert.equal(fallback.complete,false);assert.match(fallback.key_facts.join(" "),/refresh failed/);
+  assert.deepEqual(checkAnswer(fallback),[]);
+}
+console.log("Validated source-cache and river fallback tests passed");
+
+ // Cross-colo regression: distinct edge caches share only the SQLite-backed binding.
+ import {DatabaseSync} from "node:sqlite";
+ import {SourceCacheDesk,layeredSourceCache} from "../lib/durable-source-cache.mjs";
+ {
+   const objects=new Map();
+   const binding={idFromName:n=>n,get:n=>{
+     if(!objects.has(n)){
+       const db=new DatabaseSync(":memory:");
+       const sql={exec(q,...args){if(!args.length&&/^CREATE/.test(q)){db.exec(q);return {toArray:()=>[]}}const stmt=db.prepare(q);const rows=/^SELECT/.test(q)?stmt.all(...args):(stmt.run(...args),[]);return {toArray:()=>rows}}};
+       objects.set(n,new SourceCacheDesk({storage:{sql}}));
+     }
+     return {fetch:(url,opts)=>objects.get(n).fetch(new Request(url,opts))};
+   }};
+   const edgeA=memorySourceCache(),edgeB=memorySourceCache(),a=layeredSourceCache(edgeA,binding),b=layeredSourceCache(edgeB,binding);
+   const request=(cache,key,load)=>cachedSource(cache,{key,load,valid:v=>Number.isInteger(v.code),freshSeconds:300,maxAgeSeconds:3600});
+   for(const map of ["river","rain","sea"]){
+     const result=await request(a,"flood-map-"+map,async()=>({code:0}));
+     assert.deepEqual(result.source_cache.write_status,{edge:true,shared:true});
+   }
+   for(const map of ["river","rain","sea"]){
+     const result=await request(b,"flood-map-"+map,async()=>{throw Error("cold edge must use shared result")});
+     assert.equal(result.code,0);assert.equal(result.source_cache.tier,"shared");
+   }
+   const broken={match:async()=>{throw Error("edge down")},put:async()=>{throw Error("edge down")}};
+   const result=await request(layeredSourceCache(broken,binding),"new-map",async()=>({code:2}));
+   assert.deepEqual(result.source_cache.write_status,{edge:false,shared:true});
+   assert.equal((await request(b,"new-map",async()=>{throw Error("shared write lost")})).code,2);
+ }
+ console.log("Shared source cache: all three map results survive cross-colo edge cold starts.");
+
+{ // A slow publisher: a recent validated copy answers at once and the refresh finishes for the next question.
+  const store=new Map(),later=[];let clock=1e12,loads=0,delay=0;
+  const cache={waitUntil:p=>later.push(p),async match(u){const v=store.get(u);return v?new Response(v):undefined},async put(u,res){store.set(u,await res.text())}};
+  const read=(extra={})=>cachedSource(cache,{key:"slow",freshSeconds:300,maxAgeSeconds:10800,patienceMs:20,patienceMaxAgeSeconds:1800,now:()=>clock,valid:v=>Number.isInteger(v.n),
+    load:async()=>{const n=++loads;await new Promise(z=>setTimeout(z,delay));return{n}},...extra});
+  assert.equal((await read()).n,1);
+  clock+=600e3;delay=80;
+  const quick=await read();
+  assert.equal(quick.n,1);assert.equal(quick.source_cache.status,"cached_while_refresh_is_slow");assert.equal(quick.source_cache.cache_age_seconds,600);
+  await Promise.all(later);
+  assert.equal((await read()).n,2,"the background refresh was stored");
+  clock+=3600e3;
+  assert.equal((await read()).n,3,"a copy older than the limit is not served in place of a slow answer");
+  clock+=600e3;delay=0;
+  assert.equal((await read()).n,4,"a prompt refresh is used directly");
+  clock+=600e3;
+  assert.equal((await read({load:async()=>({error:"down"})})).source_cache.status,"last_known_good_after_refresh_failure");
+}
+console.log("slow source tests passed");

@@ -290,7 +290,7 @@ function writeNationalSnapshot(payload){
     const file="national-catalog-"+String(i+1).padStart(3,"0")+".json",body=JSON.stringify({generatedAt:out.generatedAt,items})+"\n",bytes=Buffer.byteLength(body);
     if(bytes>=25*1024*1024)throw new Error(file+" exceeds Cloudflare 25 MiB asset limit");
     fs.writeFileSync(path.join(dir,file),body);
-    return{file,count:items.length,bytes,sha256:createHash("sha256").update(body).digest("hex").slice(0,16)};
+    const sha256_full=createHash("sha256").update(body).digest("hex");return{file,count:items.length,bytes,sha256:sha256_full.slice(0,16),sha256_full,sha256_is_prefix:true};
   });
   const index={generatedAt:out.generatedAt,source:out.source,itemCount:out.itemCount,thin:true,health:out.health,profileSummary:out.profileSummary||null,series:out.series||[],chunks};
   fs.writeFileSync(nationalPath,JSON.stringify(index)+"\n");
@@ -389,7 +389,7 @@ writeRelayIndex([...dedup,...nationalRelayItems]);
 const manifest={generatedAt:now,files:{}};
 for(const [name,file] of [["harvested-catalog.json",outPath],["national-catalog.json",nationalPath],["relay-index.mjs",RELAY_INDEX_PATH]]){
   const body=fs.readFileSync(file);
-  manifest.files[name]={sha256:createHash("sha256").update(body).digest("hex").slice(0,16),bytes:body.byteLength};
+  const sha256_full=createHash("sha256").update(body).digest("hex");manifest.files[name]={sha256:sha256_full.slice(0,16),sha256_full,sha256_is_prefix:true,bytes:body.byteLength};
 }
 fs.writeFileSync(manifestPath,JSON.stringify(manifest)+"\n");
 console.log("[harvest] wrote catalogue manifest for versioned browser caching");

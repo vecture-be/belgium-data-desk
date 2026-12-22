@@ -1,0 +1,222 @@
+{
+  "districts": {
+    "11000": [
+      "Arrondissement Antwerpen",
+      "Arrondissement d'Anvers"
+    ],
+    "12000": [
+      "Arrondissement Mechelen",
+      "Arrondissement de Malines"
+    ],
+    "13000": [
+      "Arrondissement Turnhout",
+      "Arrondissement de Turnhout"
+    ],
+    "21000": [
+      "Arrondissement Brussel Hoofdstad",
+      "Arrondissement de Bruxelles-Capitale"
+    ],
+    "23000": [
+      "Arrondissement Halle-Vilvoorde",
+      "Arrondissement de Hal-Vilvorde"
+    ],
+    "24000": [
+      "Arrondissement Leuven",
+      "Arrondissement de Louvain"
+    ],
+    "25000": [
+      "Arrondissement Nijvel",
+      "Arrondissement de Nivelles"
+    ],
+    "31000": [
+      "Arrondissement Brugge",
+      "Arrondissement de Bruges"
+    ],
+    "32000": [
+      "Arrondissement Diksmuide",
+      "Arrondissement de Dixmude"
+    ],
+    "33000": [
+      "Arrondissement Ieper",
+      "Arrondissement d'Ypres"
+    ],
+    "34000": [
+      "Arrondissement Kortrijk",
+      "Arrondissement de Courtrai"
+    ],
+    "35000": [
+      "Arrondissement Oostende",
+      "Arrondissement d'Ostende"
+    ],
+    "36000": [
+      "Arrondissement Roeselare",
+      "Arrondissement de Roulers"
+    ],
+    "37000": [
+      "Arrondissement Tielt",
+      "Arrondissement de Tielt"
+    ],
+    "38000": [
+      "Arrondissement Veurne",
+      "Arrondissement de Furnes"
+    ],
+    "41000": [
+      "Arrondissement Aalst",
+      "Arrondissement d'Alost"
+    ],
+    "42000": [
+      "Arrondissement Dendermonde",
+      "Arrondissement de Termonde"
+    ],
+    "43000": [
+      "Arrondissement Eeklo",
+      "Arrondissement d'Eeklo"
+    ],
+    "44000": [
+      "Arrondissement Gent",
+      "Arrondissement de Gand"
+    ],
+    "45000": [
+      "Arrondissement Oudenaarde",
+      "Arrondissement d'Audenarde"
+    ],
+    "46000": [
+      "Arrondissement Sint-Niklaas",
+      "Arrondissement de Saint-Nicolas"
+    ],
+    "51000": [
+      "Arrondissement Aat",
+      "Arrondissement d'Ath"
+    ],
+    "52000": [
+      "Arrondissement Charleroi",
+      "Arrondissement de Charleroi"
+    ],
+    "53000": [
+      "Arrondissement Bergen",
+      "Arrondissement de Mons"
+    ],
+    "55000": [
+      "Arrondissement Zinnik",
+      "Arrondissement de Soignies"
+    ],
+    "56000": [
+      "Arrondissement Thuin",
+      "Arrondissement de Thuin"
+    ],
+    "57000": [
+      "Arrondissement Doornik-Moeskroen",
+      "Arrondissement de Tournai-Mouscron"
+    ],
+    "58000": [
+      "Arrondissement La Louvi\u00e8re",
+      "Arrondissement de La Louvi\u00e8re"
+    ],
+    "61000": [
+      "Arrondissement Hoei",
+      "Arrondissement de Huy"
+    ],
+    "62000": [
+      "Arrondissement Luik",
+      "Arrondissement de Li\u00e8ge"
+    ],
+    "63000": [
+      "Arrondissement Verviers",
+      "Arrondissement de Verviers"
+    ],
+    "64000": [
+      "Arrondissement Borgworm",
+      "Arrondissement de Waremme"
+    ],
+    "71000": [
+      "Arrondissement Hasselt",
+      "Arrondissement de Hasselt"
+    ],
+    "72000": [
+      "Arrondissement Maaseik",
+      "Arrondissement de Maaseik"
+    ],
+    "73000": [
+      "Arrondissement Tongeren",
+      "Arrondissement de Tongres"
+    ],
+    "81000": [
+      "Arrondissement Aarlen",
+      "Arrondissement d'Arlon"
+    ],
+    "82000": [
+      "Arrondissement Bastenaken",
+      "Arrondissement de Bastogne"
+    ],
+    "83000": [
+      "Arrondissement Marche-en-Famenne",
+      "Arrondissement de Marche-en-Famenne"
+    ],
+    "84000": [
+      "Arrondissement Neufch\u00e2teau",
+      "Arrondissement de Neufch\u00e2teau"
+    ],
+    "85000": [
+      "Arrondissement Virton",
+      "Arrondissement de Virton"
+    ],
+    "91000": [
+      "Arrondissement Dinant",
+      "Arrondissement de Dinant"
+    ],
+    "92000": [
+      "Arrondissement Namen",
+      "Arrondissement de Namur"
+    ],
+    "93000": [
+      "Arrondissement Philippeville",
+      "Arrondissement de Philippeville"
+    ]
+  },
+  "sources": {
+    "a2016.zip": {
+      "sha256": "0e5e9200b5b86302f61607910c0d0360db8373f959878bed07b4295fdef20d46",
+      "url": "https://opendata.fin.belgium.be/download/datasets/fb6485c0-5ed8-11ee-b9b4-0050569393d1_20161231_csv_NA_01000.zip"
+    },
+    "a2017.zip": {
+      "sha256": "03d41367263bbb037ae0721d13d6d4d507360ec0190b0a001e0cbcad0daa923d",
+      "url": "https://opendata.fin.belgium.be/download/datasets/fb6485c0-5ed8-11ee-b9b4-0050569393d1_20171231_csv_NA_01000.zip"
+    },
+    "a2018.zip": {
+      "sha256": "f719908845e4b005e4d7c9d932ccb34e17d25e332b3e3c7923451542e8358dec",
+      "url": "https://opendata.fin.belgium.be/download/datasets/fb6485c0-5ed8-11ee-b9b4-0050569393d1_20181231_csv_NA_01000.zip"
+    },
+    "a2019.zip": {
+      "sha256": "30fcb32194580058c060e1fe7ce4289155e8395e805c623506ede5fddb791fb0",
+      "url": "https://opendata.fin.belgium.be/download/datasets/fb6485c0-5ed8-11ee-b9b4-0050569393d1_20191231_csv_NA_01000.zip"
+    },
+    "a2020.zip": {
+      "sha256": "b0de7b0b8bfa72aaef9667186243cb3f74770adb921f4f9ff287c8d2e95edf11",
+      "url": "https://opendata.fin.belgium.be/download/datasets/fb6485c0-5ed8-11ee-b9b4-0050569393d1_20201231_csv_NA_01000.zip"
+    },
+    "a2021.zip": {
+      "sha256": "79682ebb418dfc0fb4e6036e08a576ca57b3534b66a1d3266cbb4a8f95eac486",
+      "url": "https://opendata.fin.belgium.be/download/datasets/fb6485c0-5ed8-11ee-b9b4-0050569393d1_20211231_csv_NA_01000.zip"
+    },
+    "a2022.zip": {
+      "sha256": "c6af4ee6907c17a6157ed67d8cb1b90458a8915481cb1350f15286e6894258ed",
+      "url": "https://opendata.fin.belgium.be/download/datasets/fb6485c0-5ed8-11ee-b9b4-0050569393d1_20221231_csv_NA_01000.zip"
+    },
+    "a2023.zip": {
+      "sha256": "9e309ffc580c28e196050ee47f35f6c9a2ad036feee994ee039cabd0738e7266",
+      "url": "https://opendata.fin.belgium.be/download/datasets/fb6485c0-5ed8-11ee-b9b4-0050569393d1_20231231_csv_NA_01000.zip"
+    },
+    "a2024.zip": {
+      "sha256": "3a6cb12fd8bf5c3376ee9da58fbd81879c51d3779c3a3af484c9d539bc9de50c",
+      "url": "https://opendata.fin.belgium.be/download/datasets/fb6485c0-5ed8-11ee-b9b4-0050569393d1_20241231_csv_NA_01000.zip"
+    },
+    "a2025.zip": {
+      "sha256": "9c946a48861b9c1a41fa57ebc48e3207b72dd6b616b904763138822020e358c5",
+      "url": "https://opendata.fin.belgium.be/download/datasets/fb6485c0-5ed8-11ee-b9b4-0050569393d1_20251231_csv_NA_01000.zip"
+    },
+    "rent.xlsx": {
+      "sha256": "010ab573468a3ad9a13d72439ca243c86365c3ac4bf5e11788bc39c4d3e1728a",
+      "url": "https://financien.belgium.be/sites/default/files/Statistieken_SD/open-data/1-3-20-GemiddeldeEnMedianeHuurwaardenWoningenGemeenten-LoyersMoyensEtMediansHabitationsCommunes.xlsx"
+    }
+  }
+}

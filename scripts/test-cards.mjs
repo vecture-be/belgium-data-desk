@@ -358,3 +358,7 @@ console.log(JSON.stringify({ok:true,semantic_profile:"suppressed/unavailable mar
   assert.equal(blank.grain.identifier_evidence,undefined);
   assert.equal(profileColumns("wijknr;value\n01;1\n1;2\n").grain.keys,2,"identifiers preserve lexical zeros");
 }
+
+{const csv="id,power\n"+Array.from({length:300},(_,i)=>i+",230").join("\n")+'\n301,"230;400"\n';
+const p=profileColumns(csv,{bytesRead:csv.length,totalBytes:csv.length});const c=p.columns.find(x=>x.name==="power");
+assert.equal(c.type,"string");assert.equal(c.multi_value.rows_observed,1);assert.equal(c.min,undefined);}

@@ -1,4 +1,6 @@
 import {defineTool} from "../lib/tool-contract.mjs";
+import structuredTool from "./query-structured-dataset.mjs";
+import {regionalCountEvidence} from "../lib/regional-count-evidence.mjs";
 import {queryHistorical,mergeData,EXTRA_FILES} from "../public/historical-data/query-v1.mjs";
 export default defineTool({
   name:"historical_statistics",
@@ -12,7 +14,7 @@ export default defineTool({
     area:{type:"string",pattern:"^[0-9]{5}$",description:"property_sales_regional only: NIS code of a region (02000 Flanders, 03000 Wallonia, 04000 Brussels), province (e.g. 10000 Antwerpen, 20001 Vlaams-Brabant) or arrondissement (e.g. 11000 Antwerpen, 44000 Gent, 62000 Luik)."},
     metric:{type:"string",enum:["goods_1000_t","goods_1000_tkm","registered_holders","sales","area_are","proceeds_1000_bef","average_price_1000_bef","average_price_bef_per_m2","proceeds_eur","average_price_eur","average_price_eur_per_m2"],description:"Freight weight or tonne-kilometres; television registrations; for property sales: sales (count), area_are (land area sold, in are: 100 m² each), proceeds and average price in BEF (to 1998) or EUR (from 1999)."}
   },required:["dataset"],additionalProperties:false},
-  source:{publisher:"Statbel; digitized by Vecture BV",licence:"CC BY 4.0",url:"https://statbel.fgov.be/en/open-data/dcat-catalogue-statbels-archive-publications"},
+  source:{publisher:"Statbel",licence:"CC BY 4.0",url:"https://statbel.fgov.be/en/open-data/dcat-catalogue-statbels-archive-publications"},
   hosts:[],maxRequests:0,
   async run(client,args,ctx){
     let data=await ctx.assets.json("/historical-data/observations-v1.json");
@@ -24,11 +26,34 @@ export default defineTool({
     }
     const out=queryHistorical(data,args);
     if(out.error)return out;
+    // Compare only like-for-like annual transaction counts. Keep PDF editions
+    // and later structured editions separate, including independently available years.
+    if(["property_sales","property_sales_regional"].includes(args.dataset)&&args.metric==="sales"&&["houses","apartments","building_land"].includes(args.scope)){
+      const national=args.dataset==="property_sales",area=national?"01000":args.area;
+      const from=Math.max(1973,out.coverage.year_from),to=Math.min(2018,out.coverage.year_to);
+      if(area&&from<=to){
+        const official=await structuredTool.run(null,{dataset_id:national?"national:NodeID671":"national:NodeID674",edition:"compare",scope:args.scope,area,year_from:from,year_to:to,period:"Y"},ctx);
+        if(!official.error){
+          const pdf=new Map(out.rows.map(r=>[r.year,r]));
+          const comparisons=official.rows.map(r=>{const p=pdf.get(r.year);return {year:r.year,pdf:p?.value??null,xlsx:r.xlsx,zip:r.zip,status:!p?"structured_only":p.value===r.xlsx&&p.value===r.zip?"equal":"vintage_difference",...(p&&r.xlsx!==null?{difference_xlsx_minus_pdf:r.xlsx-p.value}:{})};});
+          const byYear=new Map(comparisons.map(r=>[r.year,r]));
+          out.rows=out.rows.map(r=>({...r,reconciliation:byYear.get(r.year)||{status:"no_matching_structured_observation"}}));
+          out.reconciliation={structured_dataset_id:official.dataset_id,structured_version:official.provenance.version,structured_provenance:official.provenance,structured_only:comparisons.filter(r=>r.status==="structured_only"),matched:comparisons.filter(r=>r.status==="equal").length,different:comparisons.filter(r=>r.status==="vintage_difference").length,note:"Differences may reflect publication vintages or definitions; structured-only values do not verify unreleased OCR. Neither edition is silently substituted."};
+          if(!national){
+            const recovered=await regionalCountEvidence(ctx.assets,{area,scope:args.scope,yearFrom:from,yearTo:to,structuredVersion:official.provenance.version,structuredRows:official.rows,publishedRows:out.rows});
+            if(recovered)out.reconciliation.recovered_pdf_count_evidence=recovered;
+          }
+        }else{
+          out.reconciliation={status:"structured_comparison_unavailable",reason:official.error,note:"The official structured comparator covers Belgium and arrondissements, not regional or provincial aggregates."};
+        }
+      }
+    }
     return {key_facts:[out.rows.length+" published observation(s) match the request in the source-checked historical preview.",
       ...(out.rows.length===1?[out.rows[0].year+": "+out.rows[0].value+" "+out.rows[0].unit+" ("+out.rows[0].scope+(out.rows[0].area_name?", "+out.rows[0].area_name:"")+")."]:[]),
       ...(out.coverage.missing_years.length?[out.coverage.missing_years.length+" year(s) in the selected coverage interval have no matching verified observation; see coverage for reasons. Missing is not zero."]:[]),
-      "Selected values digitized by Vecture BV, not an official Statbel distribution; methodological breaks apply."],
-      ...out,provenance:{source:"Statbel historical publications",publisher:"Statbel",processed_by:"Vecture BV",processing:"Source-checked digitization; not an official Statbel distribution",licence:out.licence,source_pages:out.sources,version:out.version}};
+      ...(out.reconciliation?.recovered_pdf_count_evidence?.rows?.some(r=>r.status==="match_one_pdf"||r.status==="match_both_language_editions"||r.status==="match_multiple_pdf_readings")?["Recovered withheld PDF count readings match both structured editions for "+out.reconciliation.recovered_pdf_count_evidence.rows.filter(r=>r.status==="match_one_pdf"||r.status==="match_both_language_editions"||r.status==="match_multiple_pdf_readings").length+" additional year(s); see reconciliation. These remain outside the released PDF preview."]:[]),
+      "Selected historical values are source-checked digitizations, not an official Statbel distribution; methodological breaks apply."],
+      ...out,provenance:{source:"Statbel historical publications",publisher:"Statbel",processed_by:"Belgium Data Desk",processing:"Source-checked digitization; not an official Statbel distribution",licence:out.licence,source_pages:out.sources,version:out.version}};
   },
   examples:[
     {args:{dataset:"inland_navigation",year_from:2006,year_to:2006,scope:"total",metric:"goods_1000_t"},note:"What was total inland freight in 2006?",replay:true},

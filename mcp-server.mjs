@@ -20,6 +20,7 @@ import { reviewedSearchPlace, reviewedPopulationObservation, reviewedStatistical
 import {localCivicIntent,localCivicGeography,civicEditionYear,civicTitleSupportsIntent,groupCivicRecords} from "./public/local-civic-discovery-v1.mjs";
 import {publisherDescriptionEvidence,descriptionUpdateCycle} from "./public/publisher-description-evidence-v1.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
+import { DETAIL_ENABLED, supportsDetail, detailDeclaration, projectDetail, DETAIL_INSTRUCTIONS } from "./lib/response-detail.mjs";
 import { reviewedPropertyObservation } from "./realestate.mjs";
 import { structuredEvidence, reviewedDistrictArea, reviewedDistrictObservation, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
 import { bankruptcyEvidence, reviewedBankruptcyObservation, BANKRUPTCY_ID } from "./tools/bankruptcy-statistics.mjs";
@@ -34,7 +35,7 @@ import { fluviusEvidence } from "./lib/fluvius-evidence.mjs";
 import { consumptionReconciliation } from "./lib/fluvius-consumption-evidence.mjs";
 import { favvMunicipalIntent, favvMunicipalMetadata, favvMunicipalObservation } from "./lib/favv-municipal-evidence.mjs";
 
-export const MCP_VERSION="0.9.8";
+export const MCP_VERSION="0.10.0";
 const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
 export const DOC_CHUNK=100,DETAIL_CHUNK=50;
 const MAX_LIMIT=20,MAX_QUERY_TOKENS=5,MAX_ASSET_READS=30,MAX_GROUP_WORDS=12,MAX_DOC_CHUNKS=8,CANDIDATE_POOL=60;
@@ -138,7 +139,7 @@ const jsonResponse=(body,status=200,extra={})=>new Response(JSON.stringify(body)
 const rpcError=(id,code,message)=>jsonResponse({jsonrpc:"2.0",id:id??null,error:{code,message}});
 
 // Per-request budget: every asset read goes through here so no query can exceed the subrequest limit.
-function makeReader(env,origin){
+export function makeReader(env,origin){
   let reads=0;const cache=new Map(),stats={cache_hits:0,parse_ms:0,freeze_ms:0};
   return{origin,stats,
     get reads(){return reads},
@@ -259,12 +260,14 @@ const TRUST_NOTE="Evidence, not correctness: tier 'ready' means a file link answ
 const SCOPE_OF_KIND={"map-service":"maps",publication:"publications",research:"research","metadata-only":"metadata"};
 const isOpen=doc=>!doc.lc&&(doc.lf==="open"||doc.lf==="open-sharealike");
 const NOT_DECLARED="not declared by the publisher";
+/** Digitized archive tables: the catalogue record is hand-written, the values are not individually reviewed. */
+const digitizedScope=id=>/^curated:vecture-digitized-/.test(String(id))?{hand_reviewed_scope:"catalogue description only: the values were digitized automatically from scanned Statbel PDFs and published only where the printed tables' own arithmetic or several PDFs confirm them; they were not reviewed one by one. Each row names its source page."}:{};
 const structuredHint=id=>id===VAT_ID?{name:"vat_enterprise_statistics",why:"Reviewed annual 2025 VAT counts and movements by head-office region and NACE-BEL 2025 section only. Not municipal, employer-class, legal-form, historical or NACE 2008 statistics."}:id===BANKRUPTCY_ID?{name:"bankruptcy_statistics",why:"Reviewed monthly bankruptcy and worker-loss counts (not rates) are directly queryable by REFNIS geography and NACE section; use get_dataset for source coverage and revision evidence."}:STRUCTURED_IDS.includes(id)?{name:"query_structured_dataset",why:"Reviewed historical transaction counts are directly queryable by explicit XLSX/ZIP edition. Use get_dataset for observed coverage and source comparison."}:null;
 const COVERAGE_BASIS={start_only:"Publisher start boundary only; end unknown, not evidence of later observations.",end_only:"Publisher end boundary only; start unknown, not evidence of earlier observations.",ongoing_description:"Explicit ongoing series in the reviewed description; year bounds are not proof that each year has published observations."};
 const summary=(d,year=null)=>({id:d.id,title:d.t,publisher:d.p,...(environmentalSourceEvidence(d.id)?{reviewed_data_role:environmentalSourceEvidence(d.id).role,reviewed_geographic_scope:environmentalSourceEvidence(d.id).geography}:{}),...(datasetLifecycle(d.id,d.w)?{dataset_lifecycle:datasetLifecycle(d.id,d.w)}:{}),...(datasetTemporalSemantics(d.id,d.w)?{time_coverage_role:"observation_or_forecast_valid_time",time_coverage_note:"Indexed date bounds may include forecasts, not just measured observations."}:{}),kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,...(d.ub?{updated_basis:d.ub}:{}),...(d.qw?{data_quality_warning:d.qw}:{}),
   ...(d.ld?{latest_data:d.ld}:{}),...(d.dr?{record_refresh:{...d.dr,note:"Refresh label, not observation coverage."}}:{}),...(mapEditionEvidence(d.t,d.y)?{map_edition:mapEditionEvidence(d.t,d.y)}:{}),...(d.et?{event_date_bounds:{...d.et,note:"Commissioning dates in the observed register, not historical stock coverage."}}:{}),...(d.tr?{temporal_role:d.tr,temporal_role_note:"Snapshot reference dates are not continuous reporting periods."}:{}),...(d.dg?{disagreements:d.dg,disagreements_note:"Data checks to review: "+d.dg+(d.dg>1?" points":" point")+"; get_dataset lists them."}:{}),
   ...(d.y?{covers_years:d.y,...(d.ym?{covers_years_from:"read from the file"}:{}),...(d.yb?{coverage_basis:d.yb,coverage_note:COVERAGE_BASIS[d.yb]}:{})}:{}),...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Reporting-year bounds from a whole-file profile; not a guarantee of observations for every intervening year."}:{}),...(d.fyv?{observed_year_labels:d.fyv,observed_year_note:"Labels in the selected whole-file reporting column, not proof of complete observations."}:{}),...(d.ry?{reviewed_observation_years:d.ry,reviewed_observation_note:"Dated measured-value spot checks, not full-year coverage."}:{}),...(year?{requested_year_evidence:yearCoverageEvidence(d,year)}:{}),...(d.oy?{reviewed_distribution_years:d.oy,reviewed_coverage_note:"Observed year bounds per reviewed edition; not a guarantee of every category, area or period. The publisher-declared period is retained separately."}:{}),...(d.lg?{languages:d.lg}:{}),...(d.ar?{access_rights:d.ar}:{}),
-  ...(structuredHint(d.id)?{structured_query:structuredHint(d.id)}:{}),hand_reviewed:!!d.c,landing_page:d.w||null,snippet:d.s||""});
+  ...(structuredHint(d.id)?{structured_query:structuredHint(d.id)}:{}),hand_reviewed:!!d.c,...digitizedScope(d.id),landing_page:d.w||null,snippet:d.s||""});
 /** Search filters on the period a record covers and its language. Records that declare neither are left out when the filter is set. */
 const yearInRange=(range,year)=>Array.isArray(range)&&range[0]<=year&&year<=range[1];
 export function yearCoverageEvidence(d,year){
@@ -348,9 +351,17 @@ export function bankruptcyCountIntent(query){
   if(first>last)return null;
   return {label:m[2],level:levels[m[1]]||null,month_from:first,month_to:last,nace_section:(m[4]||"ALL").toUpperCase()};
 }
+// Remove explicit downstream software context, not arbitrary catalogue
+// subjects (e.g. textile fabric), title identity, or explicit conjunctions.
+export function stripDownstreamContext(q){
+  if(/\s+AND\s+/.test(q))return q;
+  const contextual=q.replace(/\s+(?:for|in|using|with|voor|met|dans|pour|avec)\s+(?:Microsoft\s+Fabric|Microsoft\s+Power\s+BI|Power\s+BI)\s*[?.!]?\s*$/i,"")
+    .replace(/^\s*(?:Microsoft\s+Fabric|Microsoft\s+Power\s+BI|Power\s+BI)\s*:\s*/i,"").trim();
+  return contextual||q;
+}
 export async function searchDatasets(reader,args){
   const rawQuery=String(args?.query||""),q=rawQuery.slice(0,200),scope=["datasets","maps","publications","research","metadata","all"].includes(args?.scope)?args.scope:"datasets";
-  const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(q);let tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
+  const limit=Math.min(MAX_LIMIT,Math.max(1,Number(args?.limit)||10)),intentQuery=normalizeSearchIntent(stripDownstreamContext(q));let tokens=tokenize(intentQuery,{cap:MAX_QUERY_TOKENS});
   const dataScope=scope==="datasets"||scope==="all";
   const topics=["geology","water","energy","transport","health","population","economy","environment","agriculture","education","government","places","other"];
   if(args?.topic!=null&&!topics.includes(args.topic))return{error:"topic must be one of: "+topics.join(", ")+"."};
@@ -1094,6 +1105,7 @@ export async function getDataset(reader,args){
   const cols=archive?awvSchema("observations").fields:(useCardHeader?(card?.columns||[]).map(c=>c.name).filter(Boolean):mismatchedHeader?[]:x.cols||[]).filter(c=>!binaryHeader(c));
   // Say why a field is empty, so an empty value is not read as "no columns" or "link broken".
   const fieldNotes={
+    ...(x.cn&&!x.ce&&!x.cu?{contact:"Publisher declares a contact name, but no email or URL."}:{}),
     updated:(d.ub?"Publisher date selected from "+d.ub.replace(/_/g," ")+". Processing and catalogue modification do not prove a change of content or the latest observation.":"Publisher catalogue date, not necessarily when the data was refreshed; files are often replaced without touching the record.")+(canPreview?" preview_dataset compares it with dates in the file.":""),
     ...(archive?{columns:"Publisher-documented headerless positional schema; exact records are checked by partition preview."}:!cols.length?{columns:"No column list is available in this record."+(canPreview?" preview_dataset reads the real columns from the file.":"")}:x.cm===2?{columns:"Hand-reviewed conceptual schema, not a file header or independently verified exact column names."}:!x.cols?.length||x.cm?{columns:"Recorded from a file inspection; not a current-file schema guarantee."}:{}),
     ...(!x.pr?{link_check:"No conclusive weekly link-check result is recorded: the last check of its files was inconclusive (timeout, rate limit or the publisher blocking the checker) or its formats are not checked. This is not a sign of a broken link."+(canPreview?" preview_dataset reads the file live.":"")}:{}),
@@ -1112,7 +1124,7 @@ export async function getDataset(reader,args){
   const eventAudit=aggregateAudit?.period?.meaning?.startsWith("commissioning ")&&aggregateAudit.period;
   const snapshotAudit=aggregateAudit?.period?.meaning==="installed-stock snapshot month"&&aggregateAudit.period;
   const eventEvidence=eventAudit?{from:eventAudit.from,to:eventAudit.to,column:eventAudit.column,role:"commissioning_event",source:"dated whole-file audit",audited_at:aggregateAudit.downloaded_at,distinct_labels:eventAudit.distinct_labels,missing_rows:eventAudit.missing_rows,note:"Commissioning labels in the audited register, not historical stock observations."}:eventPeriod?{from:eventPeriod.from,to:eventPeriod.to,column:eventPeriod.column,role:"commissioning_event",source:"profiled file",whole_file:!!card?.file?.rows_exact,note:"Commissioning labels, not historical stock observations or proof of refresh cadence."}:null;
-  const gaps=[!d.l&&"licence",cycle.update_cycle_declared===false&&"update cycle",(!x.cols?.length||x.cm)&&"column list",!x.ce&&!x.cu&&"contact",!d.u&&"update date",!x.tc&&!measuredPeriod&&!eventEvidence&&"period covered"].filter(Boolean);
+  const gaps=[!d.l&&"licence",cycle.update_cycle_declared===false&&"update cycle",(!x.cols?.length||x.cm)&&"column list",!x.ce&&!x.cu&&(x.cn?"contact email or URL":"contact"),!d.u&&"update date",!x.tc&&!measuredPeriod&&!eventEvidence&&"period covered"].filter(Boolean);
   // What the data is about in time, language, access and lineage: declared by the publisher, or read from the file (said which).
   const about={
     ...(!archive&&x.tc?{period:{from:x.tc.s,to:x.tc.e,source:d.c?"from the hand-reviewed description of this dataset":"declared by the publisher",...(d.yb?{coverage_basis:d.yb,coverage_note:COVERAGE_BASIS[d.yb]}:{}),...(x.tc.pe?{planned_end:x.tc.pe,planned_end_note:"The publisher gives a future validity or planning date, not evidence of data coverage through that date."}:{})}}:measuredPeriod?{period:{from:measuredPeriod.from,to:measuredPeriod.to,source:"read from the file (column "+measuredPeriod.column+")"}}:{}),
@@ -1123,7 +1135,7 @@ export async function getDataset(reader,args){
   };
   const profile=card?.validation?.status==="historical_unvalidated"?{profiled_at:card.profiled_at,validation:card.validation,historical_reported_rows:card.file.historical_rows,historical_reported_whole_file:card.file.historical_rows_exact}:card?.file?{validation:card.validation,rows:card.file.rows,rows_exact:!!card.file.rows_exact,...(card.file.rows_exact?{}:{rows_note:"Rows in the first "+Math.round((card.file.bytes_read||0)/1024)+" KiB read by the weekly check; the whole file has more."}),
     ...(measuredPeriod?{period:{from:measuredPeriod.from,to:measuredPeriod.to,column:measuredPeriod.column}}:{}),profiled_at:card.profiled_at}:null;
-  return{id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,hand_reviewed:!!d.c,
+  return{id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,hand_reviewed:!!d.c,...digitizedScope(d.id),
     ...(archive?{archive_evidence:archive}:{}),
     ...(datasetLifecycle(d.id,source)?{dataset_lifecycle:datasetLifecycle(d.id,source)}:{}),
     ...(datasetTemporalSemantics(d.id,source)?{series_time_semantics:datasetTemporalSemantics(d.id,source)}:{}),
@@ -1138,7 +1150,7 @@ export async function getDataset(reader,args){
     ...(snapshotAudit?{snapshot_reference_evidence:{...snapshotAudit,source:"dated whole-file audit",audited_at:aggregateAudit.downloaded_at,note:"Observed snapshot month, not a continuous series; do not sum snapshots."}}:measuredPeriod&&temporalColumnRole(measuredPeriod.column)==="snapshot_reference"?{snapshot_reference_evidence:{...measuredPeriod,source:"profiled file",note:"Snapshot labels, not a continuous series."}}:{}),
     ...about,...(!archive&&d.fy?{file_observed_years:d.fy,file_coverage_note:"Whole-file reporting-year bounds, separate from the publisher-declared boundary."}:{}),...(!legacyEvent&&!legacyRefresh&&card?.coverage?.observed_years?{observed_year_evidence:{...card.coverage.observed_years,distribution:card.file?.url,profiled_at:card.profiled_at}}:{}),...(x.pinf?{publisher_inferred:"The catalogue record names no publisher; this one is inferred from the record's "+({kbo:"owner enterprise number",mail:"contact address",domain:"contact e-mail domain",host:"website or file host",slug:"dataset id on the publisher's own portal"}[x.pinf]||x.pinf)+"."}:{}),
     geography:x.g||null,landing_page:x.url||null,
-    source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Publisher landing page is the indexed source link (not necessarily a direct file). Catalogue record is maintained by Vecture BV; the files array lists original distribution URLs."},contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
+    source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Publisher landing page is the indexed source link (not necessarily a direct file). Catalogue record is maintained by Belgium Data Desk; the files array lists original distribution URLs."},contact:{...(x.cn?{name:x.cn}:{}),email:x.ce||null,url:x.cu||null},description:x.d||"",columns:cols,access_tier:d.tier||null,
     ...(analysis?{analysis}:{}),
     ...(spatialAccess?{geospatial_access:spatialAccess}:{}),
     ...(environmentalEvidence?{reviewed_source_evidence:environmentalEvidence}:{}),
@@ -1157,7 +1169,7 @@ export async function getDataset(reader,args){
     ...(cols.length?{column_evidence:{basis:archive?"publisher_documented_headerless":useCardHeader?"profiled_file_header":x.cm===2?"hand_reviewed_conceptual_schema":x.cm===1?"observed_file_header":x.cols?.length?"catalogue_declared":"profiled_file_header",...(useCardHeader?{distribution:card.file.url}:x.cf?{distribution:x.cf}:{}),note:"Column information is not proof of current distribution contents."}}:{}),
     // LDES endpoints: "stream" = answered with LDES/TREE vocabulary when checked; not a statement about history completeness
     ...(x.sc?{stream_check:x.sc.map(s=>({endpoint:s.url,checked_on:s.at,result:s.result,...(s.status?{http_status:s.status}:{}),...(s.error?{error:s.error}:{})}))}:{}),
-    files:(x.files||[]).map(f=>({format:f.f,url:f.u,size_bytes:f.s||null,access_kind:f.a||"unknown",...(f.check?{check_evidence:f.check}:{}),...(f.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:f.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(f.ac?{access_conditions:f.ac}:{})})),...(card?{card}:{}),
+    files:(x.files||[]).map(f=>({format:f.f,url:f.u,size_bytes:f.s||null,access_kind:f.a||"unknown",...(f.check?{check_evidence:f.check}:{}),...(f.fm?{format_warning:"A file check found a format mismatch; do not parse as declared."}:f.fu?{format_warning:"An alternate language export of this indicator returned a different format. This URL has not independently been verified; automatic CSV analysis is withheld."}:{}),...(f.ac?{access_conditions:f.ac}:{})})),...(card?{card:card.file?.sha256?{...card,file:{...card.file,sha256_is_prefix:card.file.sha256.length<64}}:card}:{}),
     trust:trustSummary(d,x,card,measuredPeriod),note:TRUST_NOTE};
 }
 
@@ -1226,7 +1238,7 @@ export async function previewDataset(reader,args,previewFile){
   const {d,x}=rec,rows=Math.min(MAX_PREVIEW_ROWS,Math.max(1,Number(args?.rows)||10));
   const files=previewable(x);
   const role=rec.quarantine?null:environmentalSourceEvidence(d.id);
-  const base={id:d.id,title:d.t,publisher:d.p,...(role?{reviewed_data_role:role.role,reviewed_geographic_scope:role.geography,data_role_note:role.note}:{}),landing_page:x.url||null,source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Catalogue record maintained by Vecture BV; file.url is the original publisher distribution URL when a file is selected."}};
+  const base={id:d.id,title:d.t,publisher:d.p,...(role?{reviewed_data_role:role.role,reviewed_geographic_scope:role.geography,data_role_note:role.note}:{}),landing_page:x.url||null,source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Catalogue record maintained by Belgium Data Desk; file.url is the original publisher distribution URL when a file is selected."}};
   if(rec.quarantine)return{...base,error:rec.quarantine};
   if(isPartitionArchive(d.id))return{...base,error:"This record is a partitioned archive; a reference-table preview would not be an observation preview. Choose an exact monthly file from archive_evidence in get_dataset.",archive_evidence:archiveEvidence(d.id)};
   if(!files.length&&(x.files||[]).some(f=>f.fm||f.fu))return{...base,error:"No verified CSV/TSV preview is available: a file check detected a format mismatch"+((x.files||[]).some(f=>f.fu)?"; alternate language exports have not independently been verified":"")+". Open the publisher landing page for the actual format."};
@@ -1318,8 +1330,8 @@ export async function previewDataset(reader,args,previewFile){
   const commaDecimals=parsed.samples.some(r=>cols.some(h=>/^-?\d{1,3}(\.\d{3})*,\d+$|^-?\d+,\d+$/.test(String(r[h]??"").trim())));
   const newest=[...freshnessDates].sort((p,q)=>q[1].localeCompare(p[1]))[0];
   const catalogueDate=d.u||null,daysAfter=newest&&catalogueDate?Math.round((Date.parse(newest[1])-Date.parse(catalogueDate))/864e5):null;
-  const freshness=newest?{latest_date_in_rows_read:newest[1],column:newest[0],date_role:isRefreshDateColumn(newest[0])?"record_refresh_timestamp":isExtractionDateColumn(newest[0])?"extraction_timestamp":"date_in_source_rows",...(d.ub?{publisher_date:catalogueDate,publisher_date_basis:d.ub}:{catalogue_updated:catalogueDate}),
-    ...(daysAfter>30?{...(d.ub?{data_newer_than_publisher_date:true}:{data_newer_than_catalogue_date:true}),note:"The file holds dates up to "+newest[1]+" ("+newest[0]+"), later than the publisher date "+catalogueDate+": the dates describe different things and do not establish when the file changed."}:{})}:null;
+  const freshness=newest?{latest_date_in_rows_read:newest[1],coverage_scope:truncated||limited?"partial_read_not_dataset_maximum":"whole_file",column:newest[0],date_role:isRefreshDateColumn(newest[0])?"record_refresh_timestamp":isExtractionDateColumn(newest[0])?"extraction_timestamp":"date_in_source_rows",...(d.ub?{publisher_date:catalogueDate,publisher_date_basis:d.ub}:{catalogue_updated:catalogueDate}),
+    ...(daysAfter>30?{...(d.ub?{data_newer_than_publisher_date:true}:{data_newer_than_catalogue_date:true}),note:"The inspected rows contain dates up to "+newest[1]+" ("+newest[0]+"), later than the publisher date "+catalogueDate+": the dates describe different things and do not establish when the file changed."}:{})}:null;
   // Compare only like-for-like distributions. A changed row count or a later date
   // is evidence of disagreement with the cached card, not a byte/content hash.
   // An equal row count and reporting period do not prove the file is unchanged.
@@ -1340,7 +1352,7 @@ export async function previewDataset(reader,args,previewFile){
     ...(extractionDates.size?{extraction_date_evidence:{columns:[...extractionDates.values()].slice(0,3),rows_read:parsed.rowCount,scope:limited?"limited_api_sample":truncated?"bounded_preview":"whole_file",note:"Extraction dates describe when records were exported, not the observation period or proof of a content change."}}:{}),
     ...(unitColumns.length?{unit_columns:unitColumns,units:"The file contains possible unit-of-measure columns ("+unitColumns.join(", ")+"). Check their values for each measure and row before comparing or aggregating; do not assume a uniform unit."}:numeric.length?{units:"No dedicated unit-of-measure column was recognized. Numeric columns ("+numeric.slice(0,6).join(", ")+(numeric.length>6?", ...":"")+") may have units in their column names, data values or publisher metadata; if none is stated, say the unit is not declared rather than guessing."}:{}),
     ...(spatialSample.result({wholeFile:!truncated&&!limited,rowsRead:parsed.rowCount})?{spatial_sample:spatialSample.result({wholeFile:!truncated&&!limited,rowsRead:parsed.rowCount})}:{}),
-    columns:cols.map((h,i)=>semanticColumn({name:h,type:parsed.types[i]||"string"})),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
+    columns:cols.map((h,i)=>reviewedColumn(d.id,semanticColumn({name:h,type:parsed.types[i]||"string",...(parsed.multiValueRows?.[i]?{multi_value:{separator:";",rows_observed:parsed.multiValueRows[i],scope:!truncated&&!limited?"whole_file":"rows_read"}}:{})}),file.u)),...(parsed.headers.length>cols.length?{columns_omitted:parsed.headers.length-cols.length}:{}),
     rows:sample(available),rows_read:parsed.rowCount,whole_file_read:!truncated&&!limited,
     ...(limited?{distribution_scope:"limited_api_sample",whole_response_read:!truncated,analysis:previewAnalysis({delimiter})}:{}),
     parse_evidence:{profile_version:PROFILE_VERSION,partial_tail_discarded:parsed.partialTail,...(parsed.headers.some((h,i)=>h!==parsed.originalHeaders[i])?{header_mapping:parsed.headers.map((name,i)=>({name,original:parsed.originalHeaders[i]})),note:"Column names were disambiguated for JSON display; the original headers are preserved here."}:{})},
@@ -1419,12 +1431,20 @@ export function trustSummary(d,x,card,measuredPeriod){
       (card?.repairs?" Values the publisher wrote in a wrong form (swapped or metre coordinates, -999 for 'unknown') are read the way they were meant, as listed; the file itself is unchanged.":"")};
 }
 
+// Exact reviewed publisher field, not a generic inference from the name 'power'.
+export function reviewedColumn(id,column,distribution){
+  if(id!=="harvest:brussels-open-data:bornes-de-recharge-pour-voitures-electriques-rbc"||column.name!=="power")return column;
+  let u;try{u=new URL(distribution)}catch{return column}
+  if(!["bruxellesdata.opendatasoft.com","opendata.brussels.be"].includes(u.hostname)||!u.pathname.startsWith("/explore/dataset/bornes-de-recharge-pour-voitures-electriques-rbc/"))return column;
+  const {min,max,...rest}=column;
+  return {...rest,type:"string",unit:"V",unit_evidence:{publisher_label:"Power (V)",reviewed_on:"2026-12-12",source:"https://opendata.brussels.be/explore/assets/bornes-de-recharge-pour-voitures-electriques-rbc/view/"},multi_value:column.multi_value||{separator:";",note:"Semicolon-separated numeric values observed in the 12 December preview; not scalar kW."}};
+}
 async function cardFor(reader,id){
   let c=(await reader.json("/cards/"+idShard(id)+".json"))?.[id];
   if(!c||limitedDistribution(c.file?.url)||suspectDataHeader((c.columns||[]).map(col=>col.name))||(c.columns||[]).some(col=>binaryHeader(col.name)))return null;
   if(!currentProfile(c.file)&&c.validation?.status!=="historical_unvalidated")c=historicalCard(c);
-  const cols=(c.columns||[]).map(col=>semanticColumn(col,"text"));
-  const identifiers=new Set(cols.filter(col=>col.role==="identifier").map(col=>col.name));
+  const cols=(c.columns||[]).map(col=>reviewedColumn(id,semanticColumn(col,"text"),c.file?.url));
+  const identifiers=new Set(cols.filter(col=>col.role==="identifier"||col.multi_value).map(col=>col.name));
   const facts=(c.facts||[]).filter(f=>!identifiers.has(f.evidence?.column)||!(Object.hasOwn(f.evidence,"min")&&Object.hasOwn(f.evidence,"max")));
   return{profiled_at:c.profiled_at,validation:c.validation,historical_profile:c.historical_profile,facts,...(c.disagreements?.length?{disagreements:c.disagreements}:{}),...(c.repairs?{repairs:c.repairs}:{}),freshness:c.freshness,...(c.last_change_seen?{last_change_seen:c.last_change_seen}:{}),coverage:c.coverage,quality:c.quality,schema:c.schema,
     file:c.file,columns:cols.slice(0,25),
@@ -1479,7 +1499,7 @@ export function researchDocument(g){
   const url=publisherUrl||catalogueUrl||g.fallback_url||null;
   const lines=[g.title,"Publisher: "+g.publisher,"Record kind: "+g.kind,"Access tier: "+g.access_tier,
     publisherUrl?"Publisher landing page: "+publisherUrl:"Publisher landing page not declared.",
-    catalogueUrl?"Catalogue metadata maintained by Vecture BV: "+catalogueUrl:"",
+    catalogueUrl?"Belgium Data Desk catalogue metadata: "+catalogueUrl:"",
     "Licence: "+(lic.label||"none stated")+" ("+(lic.family||"unknown")+")",
     lic.conflict?"Licence conflict: "+lic.conflict:"",
     lic.terms_text?"Licence terms: "+lic.terms_text:"",
@@ -1596,22 +1616,30 @@ export function withPrecision(out){
   return{...out,key_facts:[(p==="street"?"Street-level, approximate: ":"Municipality-level, approximate: ")+what+" matched a "+p+", not a building (no house number), so this answer is for one point "+(p==="street"?"on that street":"in that municipality")+". Give the house number for a building-level answer.",...out.key_facts]};
 }
 
-export const toolsFor=env=>TOOLS.filter(t=>t.name!=="report_data_issue"||feedbackConfig(env).on);
+/** The website's address check counts its answers beside the MCP calls, under its own method name; no address or place is recorded. */
+export const recordUsage=(env,row)=>writeMcpUsage(env,row);
+
+export const toolsFor=env=>TOOLS.filter(t=>t.name!=="report_data_issue"||feedbackConfig(env).on).map(t=>DETAIL_ENABLED(env)?detailDeclaration(t):t);
 
 export async function callTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch=null,reader=null}={}){
   const assets=reader||makeReader(env,origin);
+  const useDetail=DETAIL_ENABLED(env)&&supportsDetail(name);
+  const detail=useDetail?(args?.detail??"summary"):"full";
+  if(useDetail&&!["summary","full"].includes(detail))return asText({error:"detail must be summary or full."});
+  if(useDetail&&args){const {detail:ignored,...domainArgs}=args;args=domainArgs;}
+  const answer=out=>asText(projectDetail(name,out,detail));
   const tool=liveTool(name);
   if(tool){
     if(!dov?.fetchImpl)return asText({error:"Live data access is not available on this server."});
     if(dov.rateLimit&&!(await dov.rateLimit()))return asText({error:"Too many live-data requests right now; try again in a minute."});
-    const client=makeDovClient({fetchImpl:dov.fetchImpl,hosts:tool.hosts,maxRequests:tool.maxRequests});
-    return asText(withPrecision(await tool.run(client,args||{},{assets})));
+    const client=makeDovClient({fetchImpl:dov.fetchImpl,sourceCache:dov.sourceCache,hosts:tool.hosts,maxRequests:tool.maxRequests});
+    return answer(withPrecision(await tool.run(client,args||{},{assets})));
   }
   reader=assets;
-  if(name==="search_datasets")return asText(await searchDatasets(reader,args));
-  if(name==="get_dataset")return asText(await getDataset(reader,args));
-  if(name==="preview_dataset")return asText(await previewDataset(reader,args,previewFile));
-  if(name==="catalogue_overview")return asText(await catalogueOverview(reader));
+  if(name==="search_datasets")return answer(await searchDatasets(reader,args));
+  if(name==="get_dataset")return answer(await getDataset(reader,args));
+  if(name==="preview_dataset")return answer(await previewDataset(reader,args,previewFile));
+  if(name==="catalogue_overview")return answer(await catalogueOverview(reader));
   if(name==="contact_publisher"||name==="report_data_issue"){
     const g=await getDataset(reader,{id:args?.id});if(g.error)return asText({error:g.error});
     return asText(name==="contact_publisher"?contactPublisher(g,args||{},origin):await reportDataIssue(env,g,args||{},{origin,fetchImpl:mailFetch||fetch}));
@@ -1652,7 +1680,7 @@ export async function handleMcp(request,env,options={}){
       const wanted=msg.params?.protocolVersion,version=SUPPORTED_PROTOCOLS.includes(wanted)?wanted:SUPPORTED_PROTOCOLS[0];
       writeMcpUsage(env,{method:"initialize",trafficClass});
       return jsonResponse({jsonrpc:"2.0",id,result:{protocolVersion:version,capabilities:{tools:{listChanged:false}},serverInfo:{name:"belgium-open-data",title:"Belgian Open Data",version:MCP_VERSION},
-        instructions:"Belgian public data, answered from the official sources. For figures, use the answer tools: belgian_statistics (Statbel: population and income by municipality, province or region, rankings, inflation and health index, unemployment), air_quality (IRCEL-CELINE: now, forecast and annual means at an address), flood_risk (VMM's official flood-prone classes at an address in Flanders), river_levels (live river, canal and tide gauges in Flanders against their watch and alarm levels), weather (KMI/IRM: measured now, last days and a 48-hour forecast at a place), train_punctuality (Infrabel: a station, a train yesterday, an IC line or the network), and for the subsurface in Flanders subsurface_at_location, search_subsurface and get_subsurface_record (DOV). Their answers start with key_facts built from the data in the same answer; quote them with the reference date and cite the provenance block. To find datasets and files instead: search_datasets (Dutch, French or English; the official source first for common needs), get_dataset (licence, contact, link checks), preview_dataset (real columns and sample rows) and catalogue_overview. To tell a publisher about a problem in its data, contact_publisher drafts a message the user sends from their own mailbox. Catalogue results are metadata and link-check evidence, not statements about data correctness."}});
+        instructions:"Belgian public data, answered from the official sources. For figures, use the answer tools: belgian_statistics (Statbel: population and income by municipality, province or region, rankings, inflation and health index, unemployment), air_quality (IRCEL-CELINE: now, forecast and annual means at an address), flood_risk (VMM's official flood-prone classes at an address in Flanders), river_levels (live river, canal and tide gauges in Flanders against their watch and alarm levels), weather (KMI/IRM: measured now, last days and a 48-hour forecast at a place), train_punctuality (Infrabel: a station, a train yesterday, an IC line or the network), and for the subsurface in Flanders subsurface_at_location, search_subsurface and get_subsurface_record (DOV). Their answers start with key_facts built from the data in the same answer; quote them with the reference date and cite the provenance block. To find datasets and files instead: search_datasets (Dutch, French or English; the official source first for common needs), get_dataset (licence, contact, link checks), preview_dataset (real columns and sample rows) and catalogue_overview. To tell a publisher about a problem in its data, contact_publisher drafts a message the user sends from their own mailbox. Catalogue results are metadata and link-check evidence, not statements about data correctness."+(DETAIL_ENABLED(env)?DETAIL_INSTRUCTIONS:"")}});
     }
     case"ping":return jsonResponse({jsonrpc:"2.0",id,result:{}});
     case"tools/list":return jsonResponse({jsonrpc:"2.0",id,result:{tools:toolsFor(env)}});

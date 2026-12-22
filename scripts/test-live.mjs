@@ -8,7 +8,7 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { lambert72ToWgs84, makeDovClient, splitAddress, wgs84ToLambert72 } from "../dov.mjs";
 import { belgianStatistics, municipalitySummary, unzipFirst, parseCpi, parseLabour } from "../statbel.mjs";
-import { airQuality } from "../air.mjs";
+import { airQuality, blackCarbonConsistency } from "../air.mjs";
 import { floodRisk, interpretFloodIdentify } from "../flood.mjs";
 import { realEstatePrices } from "../realestate.mjs";
 
@@ -41,7 +41,7 @@ assert.match(leuven.key_facts[0],/^Leuven \/ Louvain: 105,357 inhabitants on 202
 assert.match(leuven.provenance.citation,/^Statbel, .* CC BY 4\.0; reviewed snapshot built \d{4}-\d{2}-\d{2}, retrieved from Belgium Data Desk \d{4}-\d{2}-\d{2}\.$/);
 assert.equal(leuven.provenance.read_mode,"reviewed_snapshot");
 assert.equal(leuven.provenance.publisher,"Statbel");
-assert.equal(leuven.provenance.processed_by,"Vecture BV");
+assert.equal(leuven.provenance.processed_by,"Belgium Data Desk");
 assert.match(leuven.provenance.retrieval_note,/not a new publisher download/);
 // pre-merger names, both languages, NIS codes, dedup, the City vs the Region of Brussels, province vs namesake municipality
 const m=await S({places:["Melle"],topic:"population",with_context:false});assert.equal(m.places[0].nis_code,"44088");assert.match(m.places[0].note,/Melle merged into this municipality on 1 January 2025/);
@@ -472,32 +472,17 @@ assert.deepEqual(aq.annual_street_level.no2,{ugm3:21.3,times_who_2021:2.13,above
 assert.equal(aq.place.nis_code,"24062");
 // stations sorted by real distance; a stale nearest station is named but the key fact uses the nearest one measuring now
 assert.equal(aq.nearest_stations[0].station,"NEAR - stale station");assert.match(aq.nearest_stations[0].latest.no2.stale,/h old/);
-assert.ok(aq.key_facts.some(f=>/^Nearest reporting station among 2 checked: FAR - station .* The nearer station NEAR - stale station has no current values\.$/.test(f)));
+assert.ok(aq.key_facts.some(f=>/^Distant current station observations \(regional context only, not local measurements\): FAR - station/.test(f)));
+assert.equal(aq.nearest_current_by_pollutant.no2.spatial_scope,"regional_context");
+assert.equal(aq.nearest_local_by_pollutant.no2,undefined);
+assert.ok(aq.station_pollutants_without_current_local_observation.includes("no2"));
 assert.deepEqual(aq.station_search,{candidate_count:2,checked_count:2,search_radius_km:30,all_candidates_checked:true,lookup_status:"ok",raw_count:2,rejected_rows:{invalid_identifier:0,invalid_coordinates:0},outside_radius_rows:0,duplicate_id_rows:0,conflicting_ids:0});
 // A fourth candidate is not checked: the bounded search must not claim global coverage.
 const fourStations=JSON.stringify([1,2,3,4].map((id,i)=>({properties:{id,label:"station "+id},geometry:{coordinates:[4.701+i*0.01,50.881]}})));
 const four=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),fourStations],[u=>u.pathname.endsWith("/timeseries"),sos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
-assert.equal(four.nearest_stations.length,3);
-assert.deepEqual(four.station_search,{candidate_count:4,checked_count:3,search_radius_km:30,all_candidates_checked:false,lookup_status:"ok",raw_count:4,rejected_rows:{invalid_identifier:0,invalid_coordinates:0},outside_radius_rows:0,duplicate_id_rows:0,conflicting_ids:0});
-assert.ok(four.key_facts.some(f=>f.includes("3 closest of 4 candidates")));
-
- // Expansion is bounded and occurs only when all nearer stations have stale or
- // missing values. A fourth reporting station is usable evidence, not a model.
-{
-  const seven=JSON.stringify(Array.from({length:7},(_,i)=>({properties:{id:i+1,label:"station "+(i+1)},geometry:{coordinates:[4.701+i*0.01,50.881]}})));
-  const checked=[];
-  const series=u=>{
-    const id=Number(u.searchParams.get("station"));checked.push(id);
-    return new Response(JSON.stringify([{parameters:{phenomenon:{label:"Nitrogen dioxide"}},uom:"µg/m³",lastValue:{timestamp:id===4?now-3600e3:now-200*24*3600e3,value:7.5}}]),{status:200});
-  };
-  const adaptive=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),seven],[u=>u.pathname.endsWith("/timeseries"),series],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
-  assert.deepEqual(checked.sort((a,b)=>a-b),[1,2,3,4,5,6]);
-  assert.equal(adaptive.station_search.checked_count,6);
-  assert.equal(adaptive.station_search.all_candidates_checked,false);
-  assert.ok(adaptive.key_facts.some(f=>f.startsWith("Nearest reporting station among 6 checked: station 4")));
-  assert.ok(adaptive.key_facts.some(f=>f.includes("6 closest of 7 candidates")));
-}
-
+assert.equal(four.nearest_stations.length,4);
+assert.deepEqual(four.station_search,{candidate_count:4,checked_count:4,search_radius_km:30,all_candidates_checked:true,lookup_status:"ok",raw_count:4,rejected_rows:{invalid_identifier:0,invalid_coordinates:0},outside_radius_rows:0,duplicate_id_rows:0,conflicting_ids:0});
+assert.equal(four.nearest_current_by_pollutant.no2.station,"station 1");
 {
   const valid=JSON.parse(SOS_ST)[1],outside={properties:{id:99},geometry:{coordinates:[2.9,51.2]}};
   const lookup=async rows=>airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),JSON.stringify(rows)],[u=>u.pathname.endsWith("/timeseries"),sos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
@@ -578,7 +563,11 @@ const lowBC=async u=>{
 const bc=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",lowBC],[u=>u.pathname.endsWith("/stations"),SOS_ST],[u=>u.pathname.endsWith("/timeseries"),sos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
 assert.equal(bc.now.bc_ugm3,0.0196,"positive source black-carbon values must not round to zero");
 assert.equal(bc.now.no2_ugm3,29.6,"named vector layers must be mapped by identity even when returned in reverse order");
-assert.match(bc.key_facts[0],/BC 0\.0196/);
+assert.doesNotMatch(bc.key_facts[0],/BC 0\.0196/);assert.equal(bc.bc_model_quality.verification_status,"suspect_pending_publisher_confirmation");
+const flaggedSos=()=>new Response(JSON.stringify([{parameters:{phenomenon:{label:"Black Carbon"}},uom:"µg/m³",lastValue:{timestamp:Date.parse("2026-11-06T18:00:00Z"),value:2}}]));
+const flagged=await airQuality(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",lowBC],[u=>u.pathname.endsWith("/stations"),SOS_ST],[u=>u.pathname.endsWith("/timeseries"),flaggedSos],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
+assert.equal(flagged.now.bc_ugm3,0.0196);assert.ok(flagged.bc_model_quality);
+assert.doesNotMatch(flagged.key_facts[0],/BC 0\.0196/);assert.match(flagged.key_facts.join(" "),/withheld from this summary/);
 // Temporal and unit evidence: reproduce publisher timestamps and integer
 // years, with mixed-year, stale-window and threshold-edge controls.
 const edgeWms=async u=>{
@@ -634,6 +623,15 @@ const short=fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname=
 const aq2=await airQuality(makeDovClient({fetchImpl:short}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
 assert.match(aq2.error,/did not answer/,"every multi-layer answer was short: refused, nothing misread");
 
+const bcHour="2026-12-11T07:00Z";
+const bcModel={bc_ugm3:0.0032,timestamps_utc:{bc:bcHour}};
+const bcStation={station:"44R703",distance_km:0.5,latest:{bc:{value:0.2,measured:bcHour}}};
+const quality=blackCarbonConsistency(bcModel,[bcStation]);
+assert.equal(quality.model_ugm3,0.0032);
+assert.equal(quality.comparisons[0].station_to_model_ratio,62.5);
+assert.equal(blackCarbonConsistency(bcModel,[{...bcStation,latest:{bc:{value:0.2,measured:"2026-12-11T08:00Z"}}}]),null);
+assert.equal(blackCarbonConsistency(bcModel,[{...bcStation,latest:{bc:{value:0.004,measured:bcHour}}}]),null);
+
 // ---------- flood_risk ----------
 assert.equal(pointScopeLabel({precision:"municipality",matched_address:"Gent"}),'The approximate municipality-level point returned for "Gent"');
 assert.equal(pointScopeLabel({precision:"street",matched_address:"Grote Markt"}),'The approximate street-level point returned for "Grote Markt"');
@@ -644,6 +642,13 @@ const fl=await floodRisk(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWit
 assert.deepEqual(Object.fromEntries(Object.entries(fl.maps).map(([k,v])=>[k,v.class])),{river:"D",rain:"A",sea:"C"},"no feature = A; overlapping polygons: the highest class");
 assert.equal(fl.highest_class,"D");assert.match(fl.key_facts[0],/class D \(medium chance of flooding\) from rivers/);
 const municipalGeo=JSON.stringify({LocationResult:[{Municipality:"Leuven",FormattedAddress:"Leuven",LocationType:"basisregisters_gemeente",Location:{Lat_WGS84:50.879379,Lon_WGS84:4.700655,X_Lambert72:173358.14,Y_Lambert72:174387.29}}]});
+const streetHit={Municipality:"Zottegem",Thoroughfarename:"Markt",Zipcode:"9620",FormattedAddress:"Markt, 9620 Zottegem",LocationType:"basisregisters_straat",Location:{Lat_WGS84:50.8693,Lon_WGS84:3.8105,X_Lambert72:110703.87,Y_Lambert72:173360.97}};
+const streetClient=hit=>makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),JSON.stringify({LocationResult:[hit]})],[u=>u.hostname==="inspirepub.waterinfo.be",ident],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])});
+const streetFlood=await floodRisk(streetClient(streetHit),{address:"Markt, 9620 Zottegem"},{assets});
+assert.equal(streetFlood.location.precision,"street");
+assert.match(streetFlood.key_facts[0],/^The approximate street-level point/);
+for(const hit of [{...streetHit,Zipcode:"9000"},{...streetHit,Municipality:"Gent"},{...streetHit,Thoroughfarename:"Andere straat"},{...streetHit,Housenumber:"1"}])
+  assert.ok((await floodRisk(streetClient(hit),{address:"Markt, 9620 Zottegem"},{assets})).error);
 const municipalFlood=await floodRisk(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),municipalGeo],[u=>u.hostname==="inspirepub.waterinfo.be",ident],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Leuven"},{assets});
 assert.match(municipalFlood.key_facts[0],/^The approximate municipality-level point returned for "Leuven":/);
 assert.match((await floodRisk(makeDovClient({fetchImpl:fake([])}),{latitude:50.6326,longitude:5.5797},{assets})).error,/outside the Flemish Region, which these maps cover/);
@@ -699,3 +704,62 @@ assert.match(allDown.error,/did not answer after retry/);
 assert.equal(allDown.retry_after_seconds,60);
 
 console.log(JSON.stringify({ok:true,live:"coordinates/addresses/statbel-tables/statistics/prices/labour/air/flood"}));
+
+ // A stale first six must not prevent a current BC/O3 station later in the list.
+ {
+   const inventory=JSON.stringify(Array.from({length:24},(_,i)=>({properties:{id:i+1,label:"adaptive "+(i+1)},geometry:{coordinates:[4.701-i*.003,50.881]}})));
+   const phenomena=["Nitrogen dioxide","Particulate Matter < 2.5","Particulate Matter < 10","Ozone","Black Carbon"];
+   const data=u=>new Response(JSON.stringify(phenomena.map(label=>({parameters:{phenomenon:{label}},uom:"µg/m³",lastValue:{timestamp:Number(u.searchParams.get("station"))===21?now-600e3:now-7*86400e3,value:1}}))));
+   const result=await airQuality(makeDovClient({maxRequests:36,fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),inventory],[u=>u.pathname.endsWith("/timeseries"),data],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
+   assert.equal(result.nearest_current_by_pollutant.bc.station,"adaptive 21");
+   assert.equal(result.nearest_current_by_pollutant.o3.station,"adaptive 21");
+   assert.equal(result.station_search.checked_count,24);
+   assert.equal(result.bc_model_quality.verification_status,"suspect_pending_publisher_confirmation");
+ }
+
+ // Regression from Liège, Namur and Charleroi: shared 3.7 h delayed local
+ // readings beat geographically remote current ozone, without redefining current.
+ {
+   const inventory=JSON.stringify([
+     {properties:{id:1,label:"near delayed"},geometry:{coordinates:[4.711,50.879379]}},
+     {properties:{id:2,label:"second delayed"},geometry:{coordinates:[4.749,50.879379]}},
+     {properties:{id:3,label:"distant current"},geometry:{coordinates:[5.075,50.879379]}},
+     {properties:{id:4,label:"near stale"},geometry:{coordinates:[4.701,50.879379]}}
+   ]);
+   const all=["Nitrogen dioxide","Particulate Matter < 2.5","Particulate Matter < 10","Ozone","Black Carbon"];
+   const data=u=>{
+     const id=Number(u.searchParams.get("station"));
+     const phenomena=id===1?all.filter(p=>p!=="Ozone"):id===3?["Ozone"]:all;
+     const age=id===4?12:id===3?1:3.7;
+     return new Response(JSON.stringify(phenomena.map(label=>({parameters:{phenomenon:{label}},uom:"µg/m³",lastValue:{timestamp:now-age*3600e3,value:1}}))));
+   };
+   const run=(fetchData)=>airQuality(makeDovClient({maxRequests:36,fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),geo],[u=>u.hostname==="geo.irceline.be"&&u.pathname==="/wms",wms],[u=>u.pathname.endsWith("/stations"),inventory],[u=>u.pathname.endsWith("/timeseries"),fetchData],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Grote Markt 1, 3000 Leuven"},{assets});
+   const result=await run(data);
+   for(const p of ["no2","pm25","pm10","bc"]){
+     const x=result.nearest_local_by_pollutant[p];
+     assert.equal(x.station,"near delayed");assert.equal(x.freshness,"delayed");assert.equal(x.age_hours,3.7);
+     assert.equal(x.stale,undefined);assert.equal(x.spatial_scope,"local");
+     assert.equal(result.nearest_current_by_pollutant[p],undefined);
+   }
+   assert.equal(result.nearest_local_by_pollutant.o3.station,"second delayed");
+   assert.equal(result.nearest_current_by_pollutant.o3.station,"distant current");
+   assert.equal(result.nearest_current_by_pollutant.o3.spatial_scope,"regional_context");
+   assert.ok(result.key_facts.some(f=>/Latest available local station observations \(delayed, not current\): near delayed.*3\.7 h old.*NO2 1.*PM2\.5 1.*PM10 1/.test(f)));
+   assert.ok(!result.key_facts.some(f=>f.includes("distant current")));
+   assert.equal(result.station_reporting_delay_evidence.cohorts[0].local_station_count,2);
+   assert.equal(result.station_pollutants_without_current_local_observation.length,5);
+   assert.match(result.station_pollutants_without_current_observation_scope,/all checked stations/);
+   assert.deepEqual(result.station_pollutants_without_recent_local_observation,[]);
+   assert.equal(result.complete,false);
+   // A local current NO2 observation takes priority over an otherwise closer
+   // delayed station for the same pollutant; a 12 h old value is never promoted.
+   const mixedLocal=await run(async u=>{
+     const response=await data(u),rows=await response.json();
+     if(u.searchParams.get("station")==="2")for(const row of rows)if(row.parameters.phenomenon.label==="Nitrogen dioxide")row.lastValue.timestamp=now-3600e3;
+     return new Response(JSON.stringify(rows));
+   });
+   assert.equal(mixedLocal.nearest_local_by_pollutant.no2.station,"second delayed");
+   assert.equal(mixedLocal.nearest_local_by_pollutant.no2.freshness,"current");
+   assert.equal(mixedLocal.nearest_local_by_pollutant.pm25.station,"near delayed");
+   assert.ok(mixedLocal.key_facts.some(f=>f.startsWith("Current local station observations")));
+ }

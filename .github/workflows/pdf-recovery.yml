@@ -9,6 +9,7 @@ on:
       - 'scripts/pdf-family-*'
       - 'research/pdf-pilots/**'
       - 'public/historical-data/**'
+      - 'scripts/archive-tables/**'
       - '.github/workflows/pdf-recovery.yml'
   workflow_dispatch:
 
@@ -35,6 +36,7 @@ jobs:
       - run: python scripts/release-property-sales.py --check
       - run: python scripts/release-property-regional.py --check
       - run: node scripts/test-historical-data.mjs
+      - run: python scripts/archive-tables/v2/test_integrity.py
       - run: python -m pip install pdfplumber==0.11.9 reportlab==4.4.9
       - run: python scripts/test-pdf-extraction.py
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra fonts-dejavu-core

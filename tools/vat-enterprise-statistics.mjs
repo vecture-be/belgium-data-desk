@@ -39,13 +39,20 @@ export function validateVatSnapshot(s){
   }
   return true;
 }
+async function jsonAudit(assets,s){
+  const a=await assets.json("/structured-data/vat-enterprises/2025-json-audit.json");
+  if(a?.snapshot_version!==s.version||!/^\w{64}$/.test(a.snapshot_sha256||"")||!Array.isArray(a.results)||a.results.length!==3)return null;
+  if(!MEASURES.every(m=>a.results.filter(x=>x.name===m&&x.source===s.sources[m].pdf.replace(/\/PDF$/,"/JSON")&&/^[a-f0-9]{64}$/.test(x.sha256)&&Number.isSafeInteger(x.bytes)&&x.bytes>0&&x.cells===144&&x.matched===144&&Array.isArray(x.mismatches)&&!x.mismatches.length&&Number.isFinite(Date.parse(x.retrieved_at))).length===1))return null;
+  return {snapshot_sha256:a.snapshot_sha256,workflow_run:a.workflow_run,cell_positions_compared:432,matched:432,distributions:a.results.map(({name,source,retrieved_at,bytes,sha256,cells,matched})=>({name,source,retrieved_at,bytes,sha256,cells,matched})),note:"Independent later JSON export audit; hashes describe bytes retrieved at the stated dates, not the original PDF files or today's live views."};
+}
 export async function vatEvidence(assets,id){
   if(id!==VAT_ID)return null;
   const s=await assets.json(ROOT);
   if(!validateVatSnapshot(s))return null;
+  const audit=await jsonAudit(assets,s);
   return {tool:"vat_enterprise_statistics",snapshot_version:s.version,inspected_on:s.reviewed_on,reference_year:s.reference_year,nace_vintage:s.nace_vintage,
     geography:GEOGRAPHIES,sections:SECTIONS,measures:MEASURES,published_cell_positions:432,numeric_cells:375,null_cells:57,
-    distributions:s.sources,anchor_url:SOURCE,validation:"Published row and column totals reconcile against all numeric cells; 12 independent national press-release anchors agree. Blank cells preserved. No raw publisher file hashes or independent MDB validation.",
+    distributions:s.sources,anchor_url:SOURCE,validation:"Published row and column totals reconcile against all numeric cells; 12 independent national press-release anchors agree. Blank cells preserved."+(audit?" Later source JSON audit: 432/432 cells agree.":" No raw publisher file hashes or independent MDB validation."),...(audit?{source_json_audit:audit}:{}),
     note:NOTE+" "+MISSING};
 }
 const toRow=(s,section,col)=>{
@@ -63,7 +70,7 @@ export default defineTool({
     geography:{type:"string",enum:GEOGRAPHIES,description:"Select one published head-office geography; all_localities includes foreign and unknown (default)."},
     nace_section:{type:"string",enum:SECTIONS,description:"Select one NACE-BEL 2025 section, UNKNOWN activity or ALL activities. Omit for all non-overlapping sections plus a separate published total."}
   },required:["year","nace_vintage"],additionalProperties:false},
-  source:{publisher:"Statbel; crosstable transcription reviewed by Vecture BV",licence:"Statbel open data; attribute publisher",url:SOURCE},
+  source:{publisher:"Statbel",licence:"Statbel open data; attribute publisher",url:SOURCE},
   hosts:[],maxRequests:0,
   async run(client,args,{assets}){
     if(args.year!==2025||args.nace_vintage!==2025)return{error:"Only the reviewed reference year 2025 with NACE-BEL 2025 is available."};
@@ -71,6 +78,7 @@ export default defineTool({
     if(col<0||args.nace_section!==undefined&&!SECTIONS.includes(args.nace_section))return{error:"Select a supported head-office geography and NACE-BEL 2025 section."};
     const s=await assets.json(ROOT);
     if(!validateVatSnapshot(s))return{error:"The reviewed VAT enterprise snapshot could not be verified; no counts returned."};
+    const audit=await jsonAudit(assets,s);
     const selected=args.nace_section?[args.nace_section]:SECTIONS.slice(0,-1),rows=selected.map(k=>toRow(s,k,col));
     const total=toRow(s,"ALL",col);
     const focus=args.nace_section?rows[0]:total,display=v=>v===null?"not reported":String(v);
@@ -80,7 +88,7 @@ export default defineTool({
       dataset_id:VAT_ID,year:s.reference_year,nace_vintage:s.nace_vintage,geography,rows,
       ...(!args.nace_section?{published_total:total}:{}),
       measure_definitions:{active:"VAT-registered units at 31 December 2025",registrations:"Annual first registrations and re-registrations",deregistrations:"Annual VAT deregistrations",registration_balance:"Registrations minus deregistrations, only when both published counts are numeric"},
-      provenance:{source:"Statbel annual VAT enterprise statistics, three official be.STAT PDF crosstables",version:s.version,reviewed_on:s.reviewed_on,distributions:s.sources,independent_anchors:SOURCE,method:s.method},
+      provenance:{source:"Statbel annual VAT enterprise statistics, three official be.STAT PDF crosstables",version:s.version,reviewed_on:s.reviewed_on,distributions:s.sources,independent_anchors:SOURCE,method:audit?s.method+" Later independently reconciled against all 432 cell positions in official JSON exports; see source_json_audit.":s.method,...(audit?{source_json_audit:audit}:{})},
       note:NOTE+" "+MISSING};
   },
   examples:[

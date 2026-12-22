@@ -37,6 +37,9 @@ function uniqueHeaders(raw){
     used.add(name);return name;
   });
 }
+function numericList(v){
+  const s=clean(v);return s.length<=512&&s.includes(";")&&/^[+-]?\d+(?:[.,]\d+)?(?:\s*;\s*[+-]?\d+(?:[.,]\d+)?)+$/.test(s);
+}
 function valueType(v){
   const s=clean(v);if(!s)return null;
   if(/^(?:true|false|yes|no|ja|nee)$/i.test(s))return"boolean";
@@ -92,7 +95,7 @@ function mergeType(a,b){
 export function createDelimitedAccumulator(delimiter,options){return accumulator(delimiter,options)}
 function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT_INFER_ROWS,onRow=null,onHeader=null,headerMode="present"}={}){
   let cell="",row=[],state="start",skipLF=false,headers=null,rawHeaders=null,rowCount=0,nonEmptyRows=0,malformed=0,widthErrors=0,quoteErrors=0,recordBad=false,recordStarted=false,partialTail=false,headerSuspect=false;
-  const samples=[],types=[];
+  const samples=[],types=[],multiValueRows=[];
   const badQuote=()=>{recordBad=true;quoteErrors++};
   const finishRow=()=>{
     const values=[...row,cell],blank=!recordStarted&&!values.some(v=>clean(v));
@@ -117,6 +120,7 @@ function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT
     if(values.length!==headers.length){malformed++;widthErrors++;return}
     rowCount++;
     if(onRow)onRow(values,headers);
+    if(inferRows>0)values.forEach((v,i)=>{if(numericList(v))multiValueRows[i]=(multiValueRows[i]||0)+1});
     if(rowCount<=inferRows)values.forEach((v,i)=>types[i]=mergeType(types[i],valueType(v)));
     if(samples.length<sampleRows)samples.push(Object.fromEntries(headers.map((h,i)=>[h,values[i]])));
   };
@@ -143,7 +147,7 @@ function accumulator(delimiter,{sampleRows=DEFAULT_SAMPLE_ROWS,inferRows=DEFAULT
       else if(state==="quoted"){badQuote();malformed++}
       else finishRow();
     }
-    return{headers:headers||[],originalHeaders:rawHeaders||[],rowCount,samples,types:(headers||[]).map((_,i)=>types[i]||"string"),nonEmptyRows,
+    return{headers:headers||[],originalHeaders:rawHeaders||[],rowCount,samples,types:(headers||[]).map((_,i)=>multiValueRows[i]?"string":types[i]||"string"),multiValueRows:(headers||[]).map((_,i)=>multiValueRows[i]||0),nonEmptyRows,
       malformedRows:malformed,widthErrors,quoteErrors,partialTail,headerSuspect};
   };
   return{push,finish};
