@@ -117,7 +117,7 @@ const rankOf=it=>(5-SCOPE_ORDER[scopeOf(it)])*10000+(it.curated?5000:0)+(TIER_RA
 
 function quarantineItem(it){
   const urls=(it.distributions||[]).map(d=>d?.url);
-  const warning=[it.id,...(it.aliases||[])].map(id=>semanticQuarantine(id,urls)).find(Boolean);
+  const warning=[it.id,...(it.aliases||[])].map(id=>semanticQuarantine(id,urls,it.fields)).find(Boolean);
   return warning?{...it,quarantineWarning:warning,distributions:[],fields:[],formats:[],probe:null,streamCheck:null,schemaOrigin:null,tier:"metadata"}:it;
 }
 export function toDocs(it,relay){

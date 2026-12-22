@@ -392,7 +392,8 @@ function computeRelevance(a){
   if(title!==q&&id!==q)score-=100*lifecycleRank(a.id,a.officialUrl||a.evidence?.[0],lifecycleSearchIntent(state.q));
   if(id===q)score+=120;if(title===q)score+=100;if(title.startsWith(q))score+=35;if(id.startsWith(q))score+=30;
   const hits=foundFor(),place=hits?foundRank(a,hits.full):-1,near=hits?.few&&place<0?foundRank(a,hits.partial):-1;
-  if(place>=0)score+=600-12*place;else if(near>=0)return 200-8*near;else if(hits?.few)score+=300;   // close matches: the catalogue's order, below every real match
+  if(place>=0)return 3000-8*place;   // the server has ranked these: word bonuses would reorder them by the language of the title, after the quick list was shown
+  if(near>=0)return 200-8*near;if(hits?.few)score+=300;   // close matches: the catalogue's order, below every real match
   for(const t of terms){if(title.includes(t))score+=14;else if(hayHasTerm(title,t))score+=8;   // the word's translation is in the title ("bevolking" -> population)
     if(id.includes(t))score+=16;if(publisher.includes(t))score+=8;if(searchNorm(a.kind).includes(t))score+=5;if((a.schema||[]).some(f=>searchNorm(f[0]).includes(t)))score+=3}
   // equal matches: better-evidenced records first, not the alphabet
@@ -864,7 +865,7 @@ function trustAssessment(a){
 }
 const CHECK_MARK={pass:"✓",warn:"!",fail:"✕",unknown:"?"};
 function assetAsTrustItem(a){
-  return{officialUrl:a.officialUrl||a.evidence?.[0]||"",provider:srcLabel(a),contactEmail:a.contactEmail,contactUrl:a.contactUrl,license:a.license,licenseFamily:a.licenseFamily,licenseUri:a.licenseUri,
+  return{id:a.id,officialUrl:a.officialUrl||a.evidence?.[0]||"",provider:srcLabel(a),contactEmail:a.contactEmail,contactUrl:a.contactUrl,license:a.license,licenseFamily:a.licenseFamily,licenseUri:a.licenseUri,
     updatedAt:a.dataProcessedAt||a.updatedAt||a.metadataProcessedAt||"",frequency:/^[A-Z_0-9]+$/.test(a.cadence||"")?a.cadence:"",fields:a.schema||[],fieldsObserved:a.schemaOrigin==="observed-file-header",probe:a.probe||null,
     distributions:(a.distributions||[]).map(d=>({url:d[4],format:d[1]}))};
 }

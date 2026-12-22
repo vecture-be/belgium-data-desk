@@ -16,6 +16,7 @@ import { awvCalendarIntent, awvCalendarAccess, reviewedAwvCalendar } from "./lib
 import { awvReviewedReferenceAudit, awvReviewedMonthAudit, awvReviewedHistoricalAudit } from "./public/awv-audit-evidence-v1.mjs";
 import { awvSchema, createAwvObservationAudit, inspectAwvReference } from "./public/awv-observation-v1.mjs";
 import { archiveEvidence, archivePartition, archivePartitionId, archiveReferenceId, archiveMonthIntent, isPartitionArchive, AWV_ARCHIVE_ID } from "./public/dataset-archive-v1.mjs";
+import { contentMismatch } from "./public/content-mismatch-v1.mjs";
 import { limitedDistribution, suspectDataHeader } from "./public/tabular-records-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn, isReportingYearColumn, temporalColumnRole } from "./scripts/tabular-profile.mjs";
@@ -65,7 +66,9 @@ export function normalizeSearchIntent(q){
   // Translate only the explicit photovoltaic compounds; generic solar radiation,
   // solar thermal energy and generic advertising panels remain distinct.
   const pv=folded.replace(/\bsolar[ -]+panels?\b|\bpanneaux?\s+photovoltaiques?\b|\bfotovoltaische?\s+panelen?\b/g,"photovoltaic");
-  return normalizeEnvironmentalGeography(reviewedSearchQuery(pv!==folded?pv:s),s);
+  // Dutch writes these rates as one word, which no catalogue title uses.
+  const rate=s.replace(/\b(?:werkzaamheids|tewerkstellings|werkgelegenheids)gra(?:ad|den)\b/gi,"employment rate").replace(/\bwerkloosheids(?:gra(?:ad|den)|percentages?)\b/gi,"unemployment rate");
+  return normalizeEnvironmentalGeography(reviewedSearchQuery(pv!==folded?pv:rate),s);
 }
 // A search whose words ask for figures or conditions, not files, is pointed at the live tool that answers it. The words come from
 // each tool's `routing` in tools/; a query word may match only one tool (scripts/test-tools.mjs checks that).
@@ -811,7 +814,7 @@ async function searchCatalogue(reader,args){
   }
   // "dienstregeling De Lijn": the pinned source the user names (in its title or publisher) goes first.
   const names=d=>tokenize(d.t+" "+d.p,{cap:40}).filter(w=>tokens.includes(w)).length;
-  pinned.sort((a,b)=>names(b)-names(a));
+  if(!authority?.fixedOrder)pinned.sort((a,b)=>names(b)-names(a));
   const pinnedIds=new Set(pinned.map(d=>d.id));
   for(const [idx] of candidates){
     const chunk=Math.floor(idx/DOC_CHUNK);
@@ -1013,7 +1016,8 @@ async function searchCatalogue(reader,args){
 
 // Known semantic source mismatch (issue #199). Shared with the index builder
 // so search results, derived cards and exact lookups obey the same decision.
-export function semanticQuarantine(id,urls){
+export function semanticQuarantine(id,urls,columns){
+  const mismatch=contentMismatch(id,columns);if(mismatch)return mismatch;
   if(id!=="national:87d9fa1f-59f8-4276-8a98-940f36f189d9")return null;
   const bad=(urls||[]).some(url=>{
     try{const u=new URL(url);return /(^|\.)vmm\.(?:vlaanderen\.be|be)$/i.test(u.hostname)&&/\/indicator-concentratie-ammoniak\/nh3-/i.test(u.pathname)}catch{return false}
@@ -1030,7 +1034,7 @@ async function loadRecord(reader,rawId){
   if(!d||!x)return{error:"The record for '"+id.slice(0,80)+"' could not be read from the index; try again shortly."};
   // Legacy indexes may still carry offending links; retain a runtime guard.
   const urls=(x.files||[]).map(f=>f.u);
-  const warning=d.qw||semanticQuarantine(d.id,urls)||semanticQuarantine(id,urls);
+  const warning=d.qw||semanticQuarantine(d.id,urls,x.cols)||semanticQuarantine(id,urls,x.cols);
   if(warning){
     return{d:{...d,tier:"metadata",f:[],qw:warning},x:{...x,files:[],cols:[],cm:0,pr:null,d:[x.d,warning].filter(Boolean).join(" ")},quarantine:warning};
   }

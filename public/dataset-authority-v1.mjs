@@ -249,6 +249,16 @@ export const AUTHORITIES=[
     why:"Statbel compiles the official road-accident statistics from police accident reports.",
     caveat:"Only accidents with casualties that the police recorded are included; damage-only accidents are not."
   },
+  // Labour Force Survey rates for the country, a region or no place at all (labourRateIntent). Order is fixed: titles are in one language each, so words
+  // shared with the query say nothing about which source fits. WalStat covers Wallonia only and follows for Walloon questions.
+  ...[["employment","national:NodeID5720",["national:236410-0","national:235301-0"],"ages 20–64"],["unemployment","national:NodeID5759",["harvest:open-data-wallonie-bruxelles:236400","harvest:open-data-wallonie-bruxelles:213500"],"ages 15–74"]].flatMap(([m,id,walloon,ages])=>[false,true].map(w=>({
+    need:m+" rate"+(w?" in Wallonia":""),
+    when:[[(w?"walloon":"")+m+"rateintent"]],
+    completeTerms:true,fixedOrder:true,
+    ids:[id,...(w?walloon:[])],
+    why:"Statbel publishes the "+m+" rate from the Labour Force Survey ("+ages+") for Belgium, the regions and the provinces."+(w?" IWEPS (WalStat) publishes Walloon rates, both by the international (ILO) definition and from administrative records.":""),
+    caveat:"Survey rates and administrative rates are different indicators, and age groups differ between datasets. Compare only like with like."
+  }))),
   {
     need:"localised municipal unemployment rates",
     when:[["unemployment","werkloosheid","chomage"],["rate","rates","taux","graad","percentage"],["municipality","municipalities","municipal","gemeente","gemeenten","commune","communes"]],
@@ -829,6 +839,14 @@ export function municipalPropertyPriceIntent(queryWords){
   return any(local)&&(any(compound)||any(subject)&&any(price))&&[...words].every(w=>allowed.has(w));
 }
 
+/** "taux d'emploi Wallonie", "unemployment rate Belgium": a labour rate for the country, a region or no named place. Any other word (an age, a town, a sex) fails closed. */
+export function labourRateIntent(queryWords){
+  const words=[...new Set(queryWords.map(norm))],has=xs=>words.some(w=>xs.includes(w));
+  const un=["unemployment","werkloosheid","chomage"],em=["employment","emploi","tewerkstelling","werkgelegenheid"],rate=["rate","rates","taux","graad","percentage"];
+  const walloon=["wallonia","wallonie","walloon","wallonne","waals","waalse"],place=["belgium","belgie","belgique","flanders","vlaanderen","flandre","flemish","vlaams","vlaamse","flamande","brussels","brussel","bruxelles","region","regions","regio","gewest"],when=["latest","current","actuele","huidige","dernier","actuel"];
+  if(has(un)===has(em)||!has(rate)||!words.every(w=>[...un,...em,...rate,...walloon,...place,...when].includes(w)))return null;
+  return(has(walloon)?"walloon":"")+(has(un)?"unemployment":"employment")+"rateintent";
+}
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
 /** Common needs this catalogue does not hold: where the official figures are. Shown beside the partial matches, never instead of an official source we do have. */
 export const OFFICIAL_ELSEWHERE=[
@@ -856,6 +874,7 @@ export function officialElsewhere(queryWords){
 export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords),modelIntent=regionalModelIntent(queryWords),schoolIntent=schoolDirectoryIntent(queryWords),propertyPriceIntent=municipalPropertyPriceIntent(queryWords)}={}){
   const words=authorityWords(queryWords);
   if(schoolIntent)words.push(schoolIntent);
+  const labourRate=labourRateIntent(words);if(labourRate)words.push(labourRate);
   if(propertyPriceIntent)words.push("municipalpropertypriceintent");
   if(vatIntent)words.push("vatstatisticalintent",vatIntent.kind);
   if(modelIntent)words.push(modelIntent);
