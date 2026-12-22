@@ -464,21 +464,21 @@ export const AUTHORITIES=[
   },
   {
     need:"GDP by province or district",
-    when:[["gdp","pib","bbp"],["province","provinces","provincie","provincies","regional","region","regions","regio","arrondissement","arrondissements","district","districts","wallonie","wallonia"]],
+    when:[["gdp","pib","bbp"],["province","provinces","provincie","provincies","regional","region","regions","regio","arrondissement","arrondissements","district","districts","wallonie","wallonia","flanders","vlaanderen","vlaamse","flandre","brussels","brussel","bruxelles","capita"]],
     completeTerms:true,
-    unless:["plan","plans","ppas","zoning","bestemmingsplan","historical","flandre","vlaanderen","flanders"],
-    ids:["harvest:open-data-wallonie-bruxelles:209300"],
-    why:"IWEPS publishes GDP per inhabitant for the Walloon provinces and districts, in euros and against the Walloon and Belgian average.",
-    caveat:"Walloon provinces and districts only, per inhabitant. The National Bank publishes GDP for all Belgian provinces and districts."
+    unless:["plan","plans","ppas","zoning","bestemmingsplan","historical"],
+    ids:["curated:nbbstat-regional-gdp","harvest:open-data-wallonie-bruxelles:209300"],
+    why:"The National Bank of Belgium compiles GDP and GDP per inhabitant for every region, province and district; IWEPS republishes the Walloon areas.",
+    caveat:"Current prices, counted at the place of work. Not published per municipality. IWEPS can lag behind the National Bank's revisions."
   },
   {
     need:"GDP of Belgium",
     when:[["gdp","pib","bbp"]],
     completeTerms:true,
-    unless:["plan","plans","ppas","zoning","bestemmingsplan","historical","brussel","brussels","bruxelles","flanders","vlaanderen","vlaamse","flandre","intensity","intensite","debt","schuld","dette"],
-    ids:["national:nbb-nadetail"],
-    why:"The National Bank of Belgium compiles GDP; this table gives its components and distribution.",
-    caveat:"National figures. Check whether a series is in current prices or corrected for inflation."
+    unless:["plan","plans","ppas","zoning","bestemmingsplan","historical","intensity","intensite","debt","schuld","dette"],
+    ids:["curated:nbbstat-regional-gdp","national:nbb-nadetail"],
+    why:"The National Bank of Belgium compiles GDP; the first table gives GDP by area, the second its components.",
+    caveat:"Check whether a series is in current prices or corrected for inflation."
   },
   {
     need:"municipal finances",
@@ -824,7 +824,6 @@ export function municipalPropertyPriceIntent(queryWords){
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
 /** Common needs this catalogue does not hold: where the official figures are. Shown beside the partial matches, never instead of an official source we do have. */
 export const OFFICIAL_ELSEWHERE=[
-  {need:"GDP by province or district",when:[["gdp","pib","bbp"],["province","provinces","provincie","provincies","regional","region","regions","regio","arrondissement","arrondissements","district","districts","wallonie","wallonia","flanders","vlaanderen","vlaamse","flandre","brussels","brussel","bruxelles"]],unless:["plan","plans","ppas","zoning","bestemmingsplan","historical"],publisher:"National Bank of Belgium (NBB.Stat)",url:"https://dataexplorer.nbb.be/",note:"GDP, GDP per inhabitant, value added and jobs for every Belgian region, province and district: open the table 'Regional accounts by A10 - NUTS 3' (DF_REGACA10)."},
   {need:"hospital beds",when:[["hospital","hospitals","ziekenhuis","ziekenhuizen","hopital","hopitaux","hospitaliers"],["bed","beds","bedden","lit","lits"]],publisher:"FPS Public Health (For a Healthy Belgium)",url:"https://www.healthybelgium.be/en/key-data-in-healthcare/general-hospitals/organisation-en",note:"Accredited hospital beds in Belgium, by type and over time. An accredited bed is not always an available one."},
   {need:"hospital beds",when:[["ziekenhuisbedden","ziekenhuisbed"]],publisher:"FPS Public Health (For a Healthy Belgium)",url:"https://www.healthybelgium.be/en/key-data-in-healthcare/general-hospitals/organisation-en",note:"Accredited hospital beds in Belgium, by type and over time. An accredited bed is not always an available one."},
   {need:"GPs per inhabitant",when:[["huisartsen","huisarts","generalistes","generaliste","gps"]],unless:["gent","ghent","covid"],publisher:"KCE and NIHDI (For a Healthy Belgium)",url:"https://www.healthybelgium.be/en/health-system-performance-assessment/accessibility-of-care/health-workforce-distribution",note:"Practising GPs per 10,000 inhabitants by district, for all of Belgium. Not by municipality."},

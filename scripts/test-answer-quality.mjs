@@ -77,8 +77,19 @@ assert.deepEqual(readArguments(P2,{latitude:50,longitude:4,place:"x"}).unused,["
 assert.deepEqual(readArguments({municipality:{}},{municipality:"Leuven"}).args,{municipality:"Leuven"});
 // ---- topics whose figures sit partly outside the catalogue: the right region, never the wrong one
 const where=q=>officialElsewhere(tokenize(q))?.url||"";
-assert.match(where("GDP by province"),/dataexplorer\.nbb/);assert.match(where("GDP per capita Flanders"),/dataexplorer\.nbb/);assert.equal(need("GDP per capita Flanders"),undefined);assert.match(where("hospital beds"),/general-hospitals/);assert.match(where("ziekenhuisbedden"),/general-hospitals/);assert.match(where("nombre de lits d'hôpital"),/general-hospitals/);
+assert.match(need("GDP per capita Flanders"),/^GDP/);assert.match(where("hospital beds"),/general-hospitals/);assert.match(where("ziekenhuisbedden"),/general-hospitals/);assert.match(where("nombre de lits d'hôpital"),/general-hospitals/);
 assert.match(where("huisartsen per gemeente"),/workforce-distribution/);assert.match(where("finances communales Bruxelles"),/ibsa/);assert.match(where("gemeentefinanciën"),/statistiek-vlaanderen/);
 assert.equal(officialElsewhere(tokenize("municipal finances")).also.length,1);assert.equal(where("dette des communes wallonnes"),"");
 for(const q of ["budget participatif commune","huisartsen Gent","BBP plan Brussel","finances communales Bruxelles"])assert.ok(!/GDP|finances|GPs/.test(need(q)||""),q+" -> "+need(q));
+// ---- regional GDP: the figures themselves, for the area and year asked, or a plain no
+const {gdpAnswer,gdpIntent,AREAS}=await import("../regional-gdp.mjs"),{build,rows}=await import("./build-regional-gdp.mjs"),fsx=await import("node:fs");
+const G=JSON.parse(fsx.readFileSync(new URL("../public/nbb/regional-gdp-v1.json",import.meta.url),"utf8")),gr={json:async()=>G},gdp=async q=>(await gdpAnswer(q,gr)),v=(c,y,k="gdp")=>G.areas[c][k][y-G.years[0]];
+assert.equal(Object.keys(G.areas).length,56);assert.ok(Object.values(G.areas).every(a=>a.gdp.length===G.years[1]-G.years[0]+1&&[...a.gdp,...a.per].every(x=>x>0)));
+for(let y=G.years[0];y<=G.years[1];y++)for(const p of ["200","300","210","230","320","330"]){const s=Object.keys(AREAS).filter(c=>AREAS[c].parent===p).reduce((t,c)=>t+v(c,y),0);assert.ok(Math.abs(s-v(p,y))<=1,p+" "+y)}
+const list=await gdp("bbp per provincie");assert.equal(list.gdp_figures.areas.length,11);assert.equal(list.gdp_figures.areas[0].gdp_million_eur,v("210",G.years[1]));assert.match((await gdp("bbp per inwoner per provincie")).key_facts[0],/per inhabitant/);
+assert.equal((await gdp("PIB Hainaut 2020")).gdp_figures.areas[0].gdp_per_inhabitant_eur,v("320",2020,"per"));assert.equal((await gdp("GDP by district in West Flanders")).gdp_figures.areas.length,8);
+assert.deepEqual((await gdp("GDP Antwerp")).gdp_figures.areas.map(a=>a.level),["province","district"]);assert.deepEqual((await gdp("bbp provincie Luik")).gdp_figures.areas.map(a=>a.nis_code),["60000"]);
+assert.match((await gdp("GDP Aalter")).key_facts[0],/not published for Aalter/);assert.equal((await gdp("GDP Belgium 1995")).gdp_figures.status,"year_not_available");assert.equal((await gdp("GDP Brussels vs Flanders 2008")).gdp_figures.areas.length,2);
+for(const q of ["GDP France","government debt GDP","BBP plan Brussel","population of Gent","quarterly GDP Belgium","GDP by sector"])assert.equal(gdpIntent(q),null,q);
+assert.throws(()=>rows("<html>\r\n<body>"),/did not send the table/);assert.throws(()=>build([],[],"x"));
 console.log("answer quality tests passed");
