@@ -1,0 +1,31 @@
+name: Legislative Gazette ELI evidence
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - legislation/gazette-eli-evidence
+    paths:
+      - scripts/audit-gazette-eli.py
+      - scripts/test-gazette-eli.py
+      - .github/workflows/legislation-gazette-eli.yml
+  pull_request:
+    paths:
+      - scripts/audit-gazette-eli.py
+      - scripts/test-gazette-eli.py
+      - .github/workflows/legislation-gazette-eli.yml
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-gazette-eli.py -v
+  publisher-audit:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/audit-gazette-eli.py
