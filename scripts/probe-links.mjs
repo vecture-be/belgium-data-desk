@@ -113,6 +113,12 @@ export function retryAfterMs(value,now=Date.now()){
   return Number.isFinite(ms)?Math.max(0,ms):null;
 }
 
+/** What a host says when it asks us to slow down: its quota headers and the start of its message, so a refusal can be explained afterwards. */
+async function objection(res){
+  const left=res.headers.get("x-ratelimit-remaining"),reset=res.headers.get("x-ratelimit-reset"),retry=res.headers.get("retry-after");let text="";
+  try{const reader=res.body?.getReader();if(reader){const {value}=await reader.read();text=new TextDecoder().decode((value||new Uint8Array()).subarray(0,600)).replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,200);await reader.cancel()}}catch{}
+  return [left!==null&&"requests left "+left,reset&&"reset "+reset,retry&&"retry after "+retry,text].filter(Boolean).join("; ")||"no reason given";
+}
 export async function probe(w,{fetchImpl=fetch,timeoutMs=20000}={}){
   const t0=Date.now(),r={url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov,...(w.probeUrl&&w.probeUrl!==w.url?{probe_url:w.probeUrl}:{})};
   // LDES pages can put their stream vocabulary after large JSON-LD contexts or members: read 128 KiB
@@ -128,7 +134,8 @@ export async function probe(w,{fetchImpl=fetch,timeoutMs=20000}={}){
     if(res.status===429||res.status===503){const wait=retryAfterMs(res.headers.get("retry-after"));if(wait!==null)r.retryAfterMs=wait}
     r.range=res.status===206;r.lastModified=res.headers.get("last-modified")||null;r.cors=res.headers.get("access-control-allow-origin")||null;
     if(!res.ok){
-      try{await res.body?.cancel()}catch{}
+      if(res.status===429||res.status===503)r.objection=await objection(res);
+      else try{await res.body?.cancel()}catch{}
       r.ms=Date.now()-t0;r.checkedAt=new Date().toISOString();
       return r;
     }
@@ -185,7 +192,7 @@ export function limiter(max){
 export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=20000,retryDelayMs=2000,refuseAfter=REFUSE_AFTER,concurrency=3,maxConcurrent=24,maxBackoffMs=60000,maxGapMs=8000,throttleRetries=4,deadlineMs=Infinity,onProgress=null}={}){
   const byHost=new Map(),startedAt=Date.now(),slot=limiter(maxConcurrent),orderOf=new WeakMap();
   for(const w of work){const h=hostOf(w.url);(byHost.get(h)||byHost.set(h,[]).get(h)).push(w)}
-  const stats={probed:0,retried:0,ok:0,formatMismatch:0,broken:0,inconclusive:0,hostRefused:0,notChecked:0,throttled:0,secondPassHosts:0,refused:{},refusedWith:{},throttledHosts:{},inconclusiveWith:{}};
+  const stats={probed:0,retried:0,ok:0,formatMismatch:0,broken:0,inconclusive:0,hostRefused:0,notChecked:0,throttled:0,secondPassHosts:0,refused:{},refusedWith:{},throttledHosts:{},objections:{},inconclusiveWith:{}};
   const recordLine=raw=>{
     const row={...raw,...interpretProbe(raw),url:raw.url,fmt:raw.fmt};
     if(outStream)outStream.write(JSON.stringify(row)+"\n");
@@ -216,7 +223,8 @@ export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=2
     // once a host has objected, retries from the lanes that were already running queue up too
     const ask=w=>pace.slow?oneAtATime(()=>send(w)):send(w);
     const throttle=r=>{
-      stats.throttled++;stats.throttledHosts[h]=(stats.throttledHosts[h]||0)+1;pace.slow=true;pace.answered=0;
+      stats.throttled++;stats.objections[h]??=r.objection;
+stats.throttledHosts[h]=(stats.throttledHosts[h]||0)+1;pace.slow=true;pace.answered=0;
       // requests already under way when the host first objected are one objection, not several
       const fresh=orderOf.get(r)>pace.slowedAt;if(fresh){pace.strikes++;pace.slowedAt=asked}
       const wait=Math.min(maxBackoffMs,r.retryAfterMs??retryDelayMs*2**(pace.strikes-1));
@@ -279,6 +287,16 @@ export function oldestFirst(work,previousRows){
   for(const r of previousRows){const at=probeIsConclusive(r)?Date.parse(r.checkedAt):NaN;if(at>(seen.get(r.url)||0))seen.set(r.url,at)}
   return work.map((w,i)=>[seen.get(w.url)||0,i,w]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
 }
+/** Rows with a conclusive answer younger than `days`, one per link (the newest): a catch-up run keeps these instead of asking again. */
+export function recentRows(previousRows,days,now=Date.now()){
+  const best=new Map();
+  for(const r of previousRows){
+    const at=Date.parse(r.checkedAt);
+    if(!probeIsConclusive(r)||!Number.isFinite(at)||at>now||now-at>days*86400000)continue;
+    if(!best.has(r.url)||at>Date.parse(best.get(r.url).checkedAt))best.set(r.url,r);
+  }
+  return best;
+}
 const readRows=file=>!file||!fs.existsSync(file)?[]:fs.readFileSync(file,"utf8").split("\n").flatMap(l=>{try{const r=JSON.parse(l);return r?.url?[r]:[]}catch{return[]}});
 
 async function main(){
@@ -291,13 +309,17 @@ async function main(){
   let work=(args["curated-only"]?[...new Map((await loadCuratedWork()).map(w=>[w.url,w])).values()]:await loadWork()).filter(w=>!done.has(w.url));
   if(args.previous)work=oldestFirst(work,readRows(path.resolve(args.previous)));
   if(limit)work=work.slice(0,limit);
+  // --missing-only DAYS: a catch-up run asks only for links without a conclusive answer in that time and keeps the others as they were
+  const kept=args["missing-only"]&&args.previous?recentRows(readRows(path.resolve(args.previous)),Number(args["missing-only"])||4):new Map();
+  const keep=work.filter(w=>kept.has(w.url)).map(w=>({...kept.get(w.url),carried:true}));work=work.filter(w=>!kept.has(w.url));
+  if(keep.length)fs.appendFileSync(outFile,keep.map(r=>JSON.stringify(r)).join("\n")+"\n");
   const out=fs.createWriteStream(outFile,{flags:"a"});
   const {stats}=await runProbes(work,{
     outStream:out,
     deadlineMs:Number(args["deadline-minutes"]||90)*60000,
     onProgress:n=>{if(n%500===0)console.error(n+"/"+work.length)},
   });
-  await new Promise(r=>out.end(r));
+  await new Promise(r=>out.end(r));stats.keptRecent=keep.length;
   if(args.previous){
     const rows=readRows(outFile),already=new Set(rows.filter(r=>r.carried).map(r=>r.url));
     const kept=carryForward(rows,readRows(path.resolve(args.previous))).filter(r=>!already.has(r.url));

@@ -1,11 +1,18 @@
 name: Link health
 
-# Weekly: request every catalogued file link once (HEAD/ranged GET) and keep the results for the next deploy,
+# Sunday: request every catalogued file link once (HEAD/ranged GET) and keep the results for the next deploy,
 # which marks records as ready, download-only or broken. Then redeploys so the evidence goes live.
+# Wednesday: a catch-up for links without a conclusive answer in the last 4 days (host busy, quota used up, run out of time).
 on:
   schedule:
     - cron: '17 2 * * 0'
+    - cron: '17 2 * * 3'
   workflow_dispatch:
+    inputs:
+      missing_only:
+        description: "Only links without a conclusive answer in the last 4 days"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -60,8 +67,10 @@ jobs:
       - name: Keep it as the previous probe
         run: if [ -f .cache/link-probe.jsonl ]; then mv .cache/link-probe.jsonl .cache/link-probe-prev.jsonl; fi
       - name: Probe links and profile CSV/TSV files
+        env:
+          MISSING_ONLY: ${{ (github.event.schedule == '17 2 * * 3' || inputs.missing_only) && '--missing-only 4' || '' }}
         run: |
-          node scripts/probe-links.mjs --out .cache/link-probe.jsonl --previous .cache/link-probe-prev.jsonl | tee .cache/link-probe.log
+          node scripts/probe-links.mjs --out .cache/link-probe.jsonl --previous .cache/link-probe-prev.jsonl $MISSING_ONLY | tee .cache/link-probe.log
           node -e '
             const fs=require("fs"),lines=fs.readFileSync(".cache/link-probe.log","utf8").split("\n");
             const row=lines.find(l=>l.startsWith("[link-health] "));
@@ -75,7 +84,7 @@ jobs:
               `- Inconclusive: **${s.inconclusive}** (host refused: ${s.hostRefused}, not reached in time: ${s.notChecked})\n`+
               `- Last good result kept with its date: **${s.carriedForward||0}**\n`+
               `- Hosts that asked us to slow down: ${Object.keys(s.throttledHosts).length}; hosts tried again: ${s.secondPassHosts}\n`+
-              (Object.keys(s.refused).length?`\n| Host refused | Links | With |\n|---|---:|---|\n`+Object.entries(s.refused).sort((a,b)=>b[1]-a[1]).map(([h,n])=>`| ${h} | ${n} | ${s.refusedWith[h]} |`).join("\n")+"\n":""));
+              (Object.keys(s.refused).length?`\n| Host refused | Links | With | What it said |\n|---|---:|---|---|\n`+Object.entries(s.refused).sort((a,b)=>b[1]-a[1]).map(([h,n])=>`| ${h} | ${n} | ${s.refusedWith[h]} | ${(s.objections?.[h]||"").replace(/[|<>`]/g," ")} |`).join("\n")+"\n":""));
           '
       - uses: actions/cache/save@v5
         with:
