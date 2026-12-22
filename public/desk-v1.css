@@ -46,3 +46,9 @@
 .trust-verdict b{margin-right:6px}
 .trust-verdict.known{border-color:#0f766e;background:color-mix(in srgb,#0f766e 9%,transparent)}
 .trust-verdict.check{border-color:#b45309;background:color-mix(in srgb,#b45309 10%,transparent)}
+/* the figure a search asked for, above the datasets */
+.direct-answer{margin:14px 0;padding:14px 16px;border-left:4px solid #0f766e;background:color-mix(in srgb,#0f766e 9%,transparent);line-height:1.45}
+.direct-answer[hidden]{display:none}
+.direct-answer b{font-size:1.12rem}
+.direct-answer p{margin:6px 0 0;font-size:.86rem}
+.direct-answer small{display:block;margin-top:8px}
