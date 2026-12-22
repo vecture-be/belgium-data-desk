@@ -36,3 +36,6 @@ assert.equal(brief({start:"2025-01-01",end:"2019-12-31"}).time,"not clearly stat
 assert.equal(brief({start:(current+5)+"-01-01",end:null}).time,"not clearly stated");
 assert.equal(inferDatasetBrief({title:"Census 2011",period:{start:"2011-01-01",end:null}}).time,"Start: 2011 (end unknown)");
 console.log("discovery intelligence tests passed");
+// the quick word test gives the same answer as writing the synonyms into the text
+{const {hayHasTerm}=await import("../public/dataset-discovery-intelligence-v1.mjs"),texts=["", "bevolking per gemeente 2024","kadaster perceel","numero d'entreprise bce","elektriciteit en klimaat","route des vins","crop map","postnummer","nothing here"],words=["population","gemeente","municipal","energy","company","number","d'entreprise","street","rue","cultu","postal","code","2024","zzz","e","kbo","parcel"];
+ for(const t of texts)for(const w of words)assert.equal(hayHasTerm(t,w),expandSearchHay(t).includes(w),t+" / "+w)}

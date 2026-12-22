@@ -10,7 +10,7 @@ import { pythonValidationRecipe, sqlValidationRecipe, validationRecipeKind } fro
 import { LOCAL_FILE_LIMITS, validateLocalFiles } from "./dataset-local-files-v2.mjs";
 import { isNationalIndexed, mergeDiscoveredAssets, sourceAlias } from "./dataset-discovery-v1.mjs";
 import { inspectTabularInBrowser, isTabularDistribution, tabularDistributionForAsset } from "./dataset-tabular-preview-v5.mjs";
-import { expandSearchHay, familyKey, familyTitle, inferDatasetBrief, inferIdentifierHints, joinHint } from "./dataset-discovery-intelligence-v1.mjs";
+import { familyKey, familyTitle, inferDatasetBrief, hayHasTerm, inferIdentifierHints, joinHint } from "./dataset-discovery-intelligence-v1.mjs";
 import { SOURCES as BASE } from "./data.mjs";
 import { EXTRA_SOURCES } from "./deep-data.mjs";
 import { SOURCE_OVERRIDES } from "./factcheck-v1.mjs";
@@ -36,19 +36,25 @@ const MODELED=[...ASSETS,...EXTRA_ATLAS_ASSETS,...COMPLETENESS_ASSETS,...COMPLET
 const SOURCES=[...BASE,...EXTRA_SOURCES].map(s=>({...s,...(SOURCE_OVERRIDES[s.id]||{})}));
 const sourceBy=id=>SOURCES.find(s=>s.id===id);
 const modeledBy=id=>MODELED.find(a=>a.id===id);
+const FORMAT_PATTERNS=[
+  ["GeoJSON",/geojson|\.geojson(?:$|[?#])/],["JSON-LD",/json-ld|ld\+json/],["CSV",/\bcsv\b|text\/csv|file-type\/csv|\.csv(?:$|[?#])/],
+  ["TSV",/\btsv\b|tab[- ]separated|\.tsv(?:$|[?#])/],["JSON",/\bjson\b|application\/json|file-type\/json|\.json(?:$|[?#])/],
+  ["XML",/\bxml\b|application\/xml|text\/xml|file-type\/xml|\.xml(?:$|[?#])/],["XLSX",/xlsx|openxmlformats-officedocument\.spreadsheetml|\.xlsx(?:$|[?#])/],
+  ["XLS",/\bxls\b|vnd\.ms-excel|\.xls(?:$|[?#])/],["PDF",/\bpdf\b|application\/pdf|\.pdf(?:$|[?#])/],["ZIP",/\bzip\b|application\/zip|\.zip(?:$|[?#])/],
+  ["GeoPackage",/geopackage|\bgpkg\b|\.gpkg(?:$|[?#])/],["Shapefile",/shapefile|\bshp\b|\.shp(?:$|[?#])/],["GML",/\bgml\b|\.gml(?:$|[?#])/],
+  ["KML",/\bkml\b|\.kml(?:$|[?#])/],["WFS",/\bwfs\b|wfs_srvc/],["WMS",/\bwms\b|wms_srvc/],["WCS",/\bwcs\b|wcs_srvc/],
+  ["OGC API Features",/ogc api features|\/collections(?:\/|$)/],["GTFS",/\bgtfs\b/],["Parquet",/parquet|\.parquet(?:$|[?#])/],["NetCDF",/netcdf|\.nc(?:$|[?#])/]
+];
+// Every record's formats are read when it loads and again for the filters: a label already given for an address is not worked out twice.
+const formatLabels=new Map();
 const canonicalFormatLabel=(value,url="")=>{
+  const key=(value||"")+"\n"+url,known=formatLabels.get(key);if(known!==undefined)return known;
+  const label=readFormatLabel(value,url);formatLabels.set(key,label);if(label!=="Other")formatLabels.set(label+"\n"+url,label);return label;
+};
+const readFormatLabel=(value,url)=>{
   const raw=String(value||"").trim(),hay=(raw+" "+url).toLowerCase();
   if(isLdesEndpoint(url)||/\bldes\b|linked data event stream/i.test(raw))return"LDES";
-  const map=[
-    ["GeoJSON",/geojson|\.geojson(?:$|[?#])/],["JSON-LD",/json-ld|ld\+json/],["CSV",/\bcsv\b|text\/csv|file-type\/csv|\.csv(?:$|[?#])/],
-    ["TSV",/\btsv\b|tab[- ]separated|\.tsv(?:$|[?#])/],["JSON",/\bjson\b|application\/json|file-type\/json|\.json(?:$|[?#])/],
-    ["XML",/\bxml\b|application\/xml|text\/xml|file-type\/xml|\.xml(?:$|[?#])/],["XLSX",/xlsx|openxmlformats-officedocument\.spreadsheetml|\.xlsx(?:$|[?#])/],
-    ["XLS",/\bxls\b|vnd\.ms-excel|\.xls(?:$|[?#])/],["PDF",/\bpdf\b|application\/pdf|\.pdf(?:$|[?#])/],["ZIP",/\bzip\b|application\/zip|\.zip(?:$|[?#])/],
-    ["GeoPackage",/geopackage|\bgpkg\b|\.gpkg(?:$|[?#])/],["Shapefile",/shapefile|\bshp\b|\.shp(?:$|[?#])/],["GML",/\bgml\b|\.gml(?:$|[?#])/],
-    ["KML",/\bkml\b|\.kml(?:$|[?#])/],["WFS",/\bwfs\b|wfs_srvc/],["WMS",/\bwms\b|wms_srvc/],["WCS",/\bwcs\b|wcs_srvc/],
-    ["OGC API Features",/ogc api features|\/collections(?:\/|$)/],["GTFS",/\bgtfs\b/],["Parquet",/parquet|\.parquet(?:$|[?#])/],["NetCDF",/netcdf|\.nc(?:$|[?#])/]
-  ];
-  for(const [label,re] of map)if(re.test(hay))return label;
+  for(const [label,re] of FORMAT_PATTERNS)if(re.test(hay))return label;
   const tail=raw.split(/[\/#]/).filter(Boolean).pop()?.replace(/[_-]+/g," ").trim();
   return tail&&tail.length<=32?tail:"Other";
 };
@@ -116,7 +122,9 @@ function publisherOptions(){
     return{value:g.key,label:labels[0]||g.key,count:g.count};
   }).sort((a,b)=>a.label.localeCompare(b.label));
 }
-const normalizedFormats=a=>[...new Set([...(a.formats||[]).map(f=>canonicalFormatLabel(f)),...(a.distributions||[]).map(x=>canonicalFormatLabel(x[1],x[4]))].filter(x=>x&&x!=="Other"))];
+const formatCache=new WeakMap();
+const normalizedFormats=a=>{let f=formatCache.get(a);if(!f)formatCache.set(a,f=readFormats(a));return f};
+const readFormats=a=>[...new Set([...(a.formats||[]).map(f=>canonicalFormatLabel(f)),...(a.distributions||[]).map(x=>canonicalFormatLabel(x[1],x[4]))].filter(x=>x&&x!=="Other"))];
 const daysSince=value=>{const t=Date.parse(String(value||""));return Number.isFinite(t)?Math.max(0,Math.floor((Date.now()-t)/86400000)):null};
 const recencyPoints=age=>age==null?0:age<=31?15:age<=183?13:age<=366?10:age<=731?7:4;
 function freshnessSignal(a){
@@ -293,6 +301,8 @@ async function hydrateNational({focus=false}={}){
   btn.disabled=true;btn.textContent="National index loading…";
   try{
     const j=await nationalCatalogueJson();
+    // preparing 23,000 records keeps the browser busy: a figure that is on its way is shown first
+    await Promise.race([figureSettled,new Promise(r=>setTimeout(r,1500))]);
     if(!Array.isArray(j.items)||!j.items.length)throw new Error("published national catalogue contains no datasets");
     state.national=j.items.map(h=>harvestToAsset({...h,discovery:"data.gov.be",harvestedAt:j.generatedAt||null}));refreshCatalogue();
     state.nationalSeries=new Map((j.series||[]).map(s=>[s.id,s]));state.nationalLoaded=true;state.nationalMetaLoaded=true;state.nationalHealth={...(j.health||{}),generatedAt:j.generatedAt||null,datasetCount:j.itemCount||j.items.length};state.nationalProfileSummary=j.profileSummary||null;
@@ -303,7 +313,7 @@ async function hydrateNational({focus=false}={}){
   }catch(e){
     btn.textContent="National index unavailable";btn.title=e.message;
     state.nationalHealth={ok:false,error:e.message};
-    renderCatalogueMeta();
+    renderCatalogueMeta();renderList();
   }finally{btn.disabled=false}
 }
 let nationalLoadPromise=null;
@@ -320,7 +330,7 @@ function searchText(a){
 }
 // Search text is a pure function of the asset: build it once, and only when a query actually needs it.
 const hayCache=new WeakMap();
-function expandedSearchText(a){let h=hayCache.get(a);if(h===undefined){h=expandSearchHay(searchText(a));hayCache.set(a,h)}return h}
+const searchHay=a=>{let h=hayCache.get(a);if(h===undefined){h=searchNorm(searchText(a));hayCache.set(a,h)}return h};
 let datedQuery=null,datedSolar=null;
 function browserSolarYear(){if(datedQuery!==state.q){datedQuery=state.q;datedSolar=historicalSolarYear(state.q)}return datedSolar}
 function browserReviewedYear(a){const year=browserSolarYear()?.year;if(!year)return null;return reviewedObservationCoverage(a.id,a.officialUrl||a.evidence?.[0])?.observed_years.includes(year)??null}
@@ -331,7 +341,7 @@ const FEW_MATCHES=5,searchKeys=a=>[a.depth==="modelled"?"curated:"+a.id:a.id,...
 const foundRank=(a,hits)=>{for(const k of searchKeys(a)){const n=hits.get(k);if(n!==undefined)return n}return-1};
 const foundFor=()=>found.q===state.q&&found.scope===state.scope?found:null;
 // A search for one exact figure ("median house price Ghent") gets the figure above the datasets, with its source.
-let answered="";
+let answered="",figureSettled=Promise.resolve();
 async function showAnswer(q,wanted){
   const box=$("#directAnswer");if(!box||!wanted||answered===q)return;answered=q;
   try{
@@ -345,13 +355,14 @@ async function showAnswer(q,wanted){
 function askCatalogue(){
   if(answered&&answered!==state.q){answered="";$("#directAnswer").hidden=true}
   clearTimeout(findTimer);const q=state.q,scope=state.scope;if(q.length<3||foundFor())return;
+  let settled;figureSettled=new Promise(r=>{settled=r});
   findTimer=setTimeout(async()=>{
     try{const r=await fetch("/api/search?q="+encodeURIComponent(q)+"&scope="+encodeURIComponent(scope)),j=r.ok?await r.json():null;
       if(!Array.isArray(j?.results)||q!==state.q||scope!==state.scope)return;
       const full=new Map(),partial=new Map();for(const x of j.results){const m=x.matches_only?partial:full;m.set(x.id,m.size)}
       // the figure's own source, left out of the results only because its record does not state the year
       if(!j.results.length&&j.excluded_source?.id)partial.set(j.excluded_source.id,0);
-      showAnswer(q,!!(j.gdp_figures||j.related_tool?.topic||j.related_tool?.places));
+      showAnswer(q,!!(j.gdp_figures||j.related_tool?.topic||j.related_tool?.places)).finally(settled);
       found={q,scope,full,partial,few:false};renderList();
     }catch{}   // the page's own matching stays
   },350);
@@ -360,7 +371,7 @@ const foundMatch=a=>{const f=foundFor();return!!f&&(foundRank(a,f.full)>=0||f.fe
 function matchesBase(a){
   const terms=queryTerms(state.q),reviewedYear=browserReviewedYear(a);
   if(reviewedYear===false)return false;
-  return(!state.pinnedOnly||state.stack.has(a.id))&&(!state.nationalOnly||isNationalIndexed(a))&&(!terms.length||reviewedYear===true||terms.every(t=>expandedSearchText(a).includes(t))||foundMatch(a)||authorityIdsFor(state.q).has(a.depth==="modelled"?"curated:"+a.id:a.id))&&(!state.depth||a.depth===state.depth)&&(!state.source||publisherFilterKey(a)===state.source)&&(!state.kind||a.kind===state.kind)&&(!state.format||normalizedFormats(a).includes(state.format))&&(!state.delivery||matchesDelivery(a,state.delivery))&&(!state.topic||a.topic===state.topic)&&(!state.licence||licenceGroup(a)===state.licence);
+  return(!state.pinnedOnly||state.stack.has(a.id))&&(!state.nationalOnly||isNationalIndexed(a))&&(!terms.length||reviewedYear===true||terms.every(t=>hayHasTerm(searchHay(a),t))||foundMatch(a)||authorityIdsFor(state.q).has(a.depth==="modelled"?"curated:"+a.id:a.id))&&(!state.depth||a.depth===state.depth)&&(!state.source||publisherFilterKey(a)===state.source)&&(!state.kind||a.kind===state.kind)&&(!state.format||normalizedFormats(a).includes(state.format))&&(!state.delivery||matchesDelivery(a,state.delivery))&&(!state.topic||a.topic===state.topic)&&(!state.licence||licenceGroup(a)===state.licence);
 }
 function matches(a){return matchesBase(a)&&(!state.analysis||analysisReadiness(a).kind===state.analysis)}
 // Relevance depends only on the asset and the query; cache per asset object and reset when the query changes.
@@ -382,14 +393,11 @@ function computeRelevance(a){
   if(id===q)score+=120;if(title===q)score+=100;if(title.startsWith(q))score+=35;if(id.startsWith(q))score+=30;
   const hits=foundFor(),place=hits?foundRank(a,hits.full):-1,near=hits?.few&&place<0?foundRank(a,hits.partial):-1;
   if(place>=0)score+=600-12*place;else if(near>=0)return 200-8*near;else if(hits?.few)score+=300;   // close matches: the catalogue's order, below every real match
-  const titleHay=expandedTitle(a);
-  for(const t of terms){if(title.includes(t))score+=14;else if(titleHay.includes(t))score+=8;   // the word's translation is in the title ("bevolking" -> population)
+  for(const t of terms){if(title.includes(t))score+=14;else if(hayHasTerm(title,t))score+=8;   // the word's translation is in the title ("bevolking" -> population)
     if(id.includes(t))score+=16;if(publisher.includes(t))score+=8;if(searchNorm(a.kind).includes(t))score+=5;if((a.schema||[]).some(f=>searchNorm(f[0]).includes(t)))score+=3}
   // equal matches: better-evidenced records first, not the alphabet
   return score+Math.min(datasetEvidence(a).score,100)/100;
 }
-const titleHayCache=new WeakMap();
-function expandedTitle(a){let h=titleHayCache.get(a);if(h===undefined){h=expandSearchHay(searchNorm(a.title));titleHayCache.set(a,h)}return h}
 let authorityQuery=null,authorityIds=new Set();
 function authorityIdsFor(q){if(q!==authorityQuery){authorityQuery=q;authorityIds=new Set(authoritiesFor(queryTerms(q)).flatMap(x=>x.ids))}return authorityIds}
 function familyGroups(items){
@@ -531,8 +539,10 @@ function renderList(){
     :state.groupFamilies
     ?groups.length.toLocaleString()+" families · "+list.length.toLocaleString()+" records"
     :(filtered?list.length.toLocaleString()+" of "+total.toLocaleString()+" datasets":total.toLocaleString()+" unique datasets");
-  if(foundFor()?.few&&foundFor().partial.size)$("#dsCount").textContent+=" · includes close matches";
-  $("#assetList").innerHTML=(shown.map(g=>row(g.representative,g.members.length)).join("")+(groups.length>limit?'<div class="dataset-empty">Showing first '+limit+' families. Refine search to narrow '+groups.length.toLocaleString()+' matches.</div>':""))||'<div class="dataset-empty">No datasets match the selected filters'+(state.scope!=="all"&&scopeTotals.all>(scopeTotals[state.scope]||0)?'. '+(scopeTotals.all-(scopeTotals[state.scope]||0)).toLocaleString()+' matching records exist under the other views above (maps, publications, research, metadata only), choose one or Everything.':'')+'</div>';
+  const searching=state.q&&!state.nationalLoaded&&state.nationalHealth?.ok!==false;
+  if(searching)$("#dsCount").textContent="Searching "+(catalogueTotals?.records?"all "+catalogueTotals.records.toLocaleString()+" records":"the whole catalogue")+"…";
+  else if(foundFor()?.few&&foundFor().partial.size)$("#dsCount").textContent+=" · includes close matches";
+  $("#assetList").innerHTML=(shown.map(g=>row(g.representative,g.members.length)).join("")+(groups.length>limit?'<div class="dataset-empty">Showing first '+limit+' families. Refine search to narrow '+groups.length.toLocaleString()+' matches.</div>':""))||(searching?'<div class="dataset-empty">Searching…</div>':"")||'<div class="dataset-empty">No datasets match the selected filters'+(state.scope!=="all"&&scopeTotals.all>(scopeTotals[state.scope]||0)?'. '+(scopeTotals.all-(scopeTotals[state.scope]||0)).toLocaleString()+' matching records exist under the other views above (maps, publications, research, metadata only), choose one or Everything.':'')+'</div>';
   const selected=by(state.selected),visible=selected&&(state.groupFamilies?shown.some(g=>g.key===familyKey(selected,srcLabel(selected))):shown.some(g=>g.representative.id===selected.id));
   if(!visible&&shown[0])state.selected=shown[0].representative.id;
   renderInspector();
@@ -869,7 +879,7 @@ function whyResult(a){
   if(title===q)reasons.push("exact title match");else if(terms.some(t=>title.includes(t)))reasons.push("title match");
   if(terms.some(t=>publisher.includes(t)))reasons.push("publisher match");
   if(terms.some(t=>schema.some(f=>f.includes(t))))reasons.push("field/schema match");
-  const expanded=expandedSearchText(a),raw=searchText(a);if(terms.some(t=>!raw.includes(t)&&expanded.includes(t)))reasons.push("NL / FR / EN synonym match");
+  const hay=searchHay(a);if(terms.some(t=>!hay.includes(t)&&hayHasTerm(hay,t)))reasons.push("NL / FR / EN synonym match");
   const ids=mergedIdentifierHints(a);if(ids.length)reasons.push(ids.slice(0,2).map(x=>x.label).join(" + "));
   if(analysisReadiness(a).kind==="ready")reasons.push("SQL-ready");
   return [...new Set(reasons)].slice(0,6);
@@ -918,7 +928,7 @@ function topJoinCandidates(a,query=""){
   const terms=queryTerms(query),cacheKey=!terms.length?a.id:"";
   if(cacheKey&&joinCandidateCache.has(cacheKey))return joinCandidateCache.get(cacheKey);
   const result=all().filter(x=>x.id!==a.id&&familyKey(x,srcLabel(x))!==familyKey(a,srcLabel(a)))
-    .filter(x=>!terms.length||terms.every(t=>expandedSearchText(x).includes(t)))
+    .filter(x=>!terms.length||terms.every(t=>hayHasTerm(searchHay(x),t)))
     .map(x=>({asset:x,hint:joinHint(a,x),score:joinCandidateScore(a,x)}))
     .filter(x=>terms.length||x.score>0)
     .sort((x,y)=>y.score-x.score||relevance(y.asset)-relevance(x.asset))
@@ -939,6 +949,22 @@ function joinCandidateMarkup(candidates){
   return candidates.length?candidates.map(x=>'<button type="button" class="join-candidate" data-join-target="'+esc(x.asset.id)+'"><div><b>'+esc(x.asset.title)+'</b><small>'+esc(srcLabel(x.asset))+(statedGrain(x.asset)?' · '+esc(inferDatasetBrief(x.asset).grain):"")+'</small></div></button>').join(""):'<div class="dk-empty">No obvious candidate from the current metadata. Search by dataset title, publisher, field or topic.</div>';
 }
 function renderJoinCandidates(a,query=""){return joinCandidateMarkup(topJoinCandidates(a,query))}
+// Comparing a dataset with every other one reads all their descriptions once: done in short slices after the page is drawn, so it never blocks a search.
+let joinRun=0;
+function fillJoinFinder(a){
+  const run=++joinRun,list=all();let i=0;
+  const step=()=>{
+    if(run!==joinRun||state.selected!==a.id)return;
+    for(const end=performance.now()+20;i<list.length&&performance.now()<end;i++){inferIdentifierHints(list[i]);inferDatasetBrief(list[i])}
+    if(i<list.length)return void setTimeout(step);
+    topJoinCandidates(a);const slot=$("#joinFinderSlot");if(slot){slot.outerHTML=renderJoinFinder(a);bindJoinFinder(a)}
+  };
+  setTimeout(step,60);
+}
+function bindJoinFinder(a){
+  const jf=$("#joinFinderSearch");if(jf)jf.oninput=e=>{$("#joinFinderResults").innerHTML=renderJoinCandidates(a,e.target.value)};
+  const jc=$("#joinFinderClear");if(jc)jc.onclick=()=>{if(jf)jf.value="";const first=topJoinCandidates(a)[0]?.asset||null;state.joinTarget=first?.id||"";$("#joinFinderResults").innerHTML=renderJoinCandidates(a);$("#joinFinderPlan").innerHTML=renderJoinPlanLite(a,first)};
+}
 function renderJoinFinder(a){
   const best=topJoinCandidates(a),initial=best[0]?.asset||null;
   state.joinTarget=state.joinTarget&&by(state.joinTarget)?state.joinTarget:(initial?.id||"");
@@ -971,18 +997,18 @@ const plainText=v=>String(v??"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").
 function renderInspector(){
   const a=by(state.selected);if(!a)return;
   const modelled=a.depth==="modelled",observedFile=a.schemaOrigin==="observed-file-header",fresh=publisherFreshness(a),liveKind=livePreviewKind(a);
+  const joinReady=joinCandidateCache.has(a.id);
   const analysis=analysisReadiness(a),previewable=(a.distributions||[]).some(x=>distributionCapability(x).group==="inspectable");
   $("#assetInspector").innerHTML=
     '<header class="asset-inspector-head"><div class="hierarchy"><span>'+esc(srcLabel(a))+'</span></div><h2>'+esc(a.title)+'</h2><div class="dataset-actions"><button id="assetStackToggle" class="'+(state.stack.has(a.id)?"stacked":"")+'">'+(state.stack.has(a.id)?"✓ Pinned":"+ Pin")+'</button>'+(a.evidence?.[0]?'<a href="'+esc(a.evidence[0])+'" target="_blank" rel="noopener">Official ↗</a>':"")+'</div></header>'+(descAfterTitle(a)?'<p class="harvest-note">'+esc(descAfterTitle(a))+'</p>':"")+'<div class="analysis-banner '+analysis.kind+'"><div><b>'+analysis.label+'</b><span>'+esc(analysis.detail)+'</span></div>'+(analysis.kind==="ready"||analysis.kind==="possible"?'<button type="button" data-analyze-asset="'+esc(a.id)+'">'+(analysis.kind==="ready"?"Analyze in SQL":"Try in SQL")+'</button>':"")+'</div>'+renderWhyResult(a)+renderLdesPanel(a)+renderAboutData(a)+renderFamilySection(a)+
-    renderJoinFinder(a)+
+    (joinReady?renderJoinFinder(a):'<section class="join-finder" id="joinFinderSlot"><div class="section-cap"><h3>Join Finder</h3><span>looking for datasets that share a code…</span></div></section>')+
     snapshotPreview(a)+distributionGroups(a)+ (liveKind?'<section class="live-preview-section"><div class="section-cap"><h3>'+ (liveKind==="tabular"?"Browser data profiler":liveKind==="server"?"First rows":"Live API preview") +'</h3><button id="previewBtn">'+(liveKind==="tabular"?"Preview sample":a.previewRows?.length?"Refresh live":"Preview 5 rows")+'</button></div><div id="livePreview"></div></section>':"")+feedbackCard(a,srcLabel(a))+
     (modelled&&a.caveat?'<div class="one-warning"><b>Watch</b> '+esc(a.caveat)+'</div>':"")+
     (modelled?renderKnowledge(a):"")+(modelled?detailsModeled(a):detailsHarvested(a));
   $("#assetStackToggle").onclick=()=>toggleDatasetPin(a.id);
   const pb=$("#previewBtn");if(pb)pb.onclick=()=>loadPreview(a);
   const pt=$("#datasetPlanTarget");if(pt)pt.onchange=e=>{state.planTarget=e.target.value;const t=modeledBy(state.planTarget);$("#datasetPlanResult").innerHTML=t?renderPlanCard(a,t):""};
-  const jf=$("#joinFinderSearch");if(jf)jf.oninput=e=>{$("#joinFinderResults").innerHTML=renderJoinCandidates(a,e.target.value)};
-  const jc=$("#joinFinderClear");if(jc)jc.onclick=()=>{if(jf)jf.value="";const first=topJoinCandidates(a)[0]?.asset||null;state.joinTarget=first?.id||"";$("#joinFinderResults").innerHTML=renderJoinCandidates(a);$("#joinFinderPlan").innerHTML=renderJoinPlanLite(a,first)};
+  joinReady?bindJoinFinder(a):fillJoinFinder(a);
   fillCardSlots($("#assetInspector")).catch(()=>{});   // dataset card, fetched lazily from /cards/
 }
 function saveStack(){
