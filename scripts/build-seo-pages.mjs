@@ -272,7 +272,7 @@ export function buildSeoSite(items,{origin=DEFAULT_ORIGIN,generatedAt=null,links
   addCore(Object.fromEntries(LANGS.map(l=>[l,sectionUrl(origin,"topics",l)])));
   addCore(Object.fromEntries(LANGS.map(l=>[l,sectionUrl(origin,"publishers",l)])));
   addCore(Object.fromEntries(LANGS.map(l=>[l,sectionUrl(origin,"connect",l)])));
-  for(const p of staticPages)core.push('<url><loc>'+xml(origin+p)+'</loc><lastmod>'+today+'</lastmod></url>');   // hand-written English pages
+  for(const p of staticPages)core.push('<url><loc>'+xml(p)+'</loc><lastmod>'+today+'</lastmod></url>');   // hand-written English pages
   for(const id of topicIds)addCore(Object.fromEntries(LANGS.map(l=>[l,topicHref(id,l)])));
   for(const [name] of pubList)addCore(Object.fromEntries(LANGS.map(l=>[l,pubHref(name,l)])));
   const ns='xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"';
@@ -329,17 +329,17 @@ function main(){
   const args=process.argv.slice(2),oi=args.indexOf("--origin"),origin=(oi>=0?args[oi+1]:process.env.SITE_ORIGIN)||DEFAULT_ORIGIN;
   return import("./lib-catalogue.mjs").then(async({loadCatalogueItems})=>{
     const {items,generatedAt,linksCheckedAt}=await loadCatalogueItems(pub);
-    const site=buildSeoSite(items,{staticPages:["/address/","/historical-data/","/about/"].filter(p=>fs.existsSync(path.join(pub,p,"index.html"))),origin,generatedAt,linksCheckedAt});
-    const {validateSite}=await import("./validate-seo-site.mjs");
     // Hand-written static pages (e.g. /historical-data/slaughter/) are valid link targets: their own canonical URL,
     // read from the file on disk. Generated directories are excluded (they are validated from site.files).
-    const staticKnown=[];
+    const staticKnown=[],indexable=[];   // the sitemap lists the ones search engines may index
     const walk=(dir,depth)=>{for(const e of fs.readdirSync(dir,{withFileTypes:true})){
       if(!e.isDirectory()||depth>3||["datasets","topics","publishers","connect","nl","fr","cards"].includes(e.name)&&depth===0)continue;
       const f=path.join(dir,e.name,"index.html");
-      if(fs.existsSync(f)){const c=(fs.readFileSync(f,"utf8").match(/<link rel="canonical" href="([^"]+)"/)||[])[1];if(c&&c.startsWith(origin))staticKnown.push(c)}
+      if(fs.existsSync(f)){const h=fs.readFileSync(f,"utf8"),c=(h.match(/<link rel="canonical" href="([^"]+)"/)||[])[1];if(c&&c.startsWith(origin)){staticKnown.push(c);if(!/<meta name="robots" content="[^"]*noindex/i.test(h))indexable.push(c)}}
       walk(path.join(dir,e.name),depth+1)}};
     walk(pub,0);
+    const site=buildSeoSite(items,{origin,staticPages:indexable,generatedAt,linksCheckedAt});
+    const {validateSite}=await import("./validate-seo-site.mjs");
     const problems=validateSite(site.files,origin,{extraKnown:staticKnown});
     if(problems.length){console.error("[seo] "+problems.length+" structural problems; refusing to write pages:\n  "+problems.slice(0,25).join("\n  "));process.exit(1)}
     // everything below is generated: start from a clean slate so removed datasets do not leave stale pages
