@@ -56,7 +56,7 @@ export function validateSite(files,origin,{extraKnown=[]}={}){
     }
   }
   for(const name of [...files.keys()].filter(k=>/^sitemap-.*\.xml$/.test(k))){
-    for(const m of files.get(name).matchAll(/<loc>([^<]*)<\/loc>/g))if(m[1]!==origin+"/"&&!info.has(m[1]))add(name,"sitemap URL has no page: "+m[1]);
+    for(const m of files.get(name).matchAll(/<loc>([^<]*)<\/loc>/g))if(m[1]!==origin+"/"&&!info.has(m[1])&&!extraKnown.includes(m[1]))add(name,"sitemap URL has no page: "+m[1]);
   }
   if(!files.has("sitemap.xml")||!files.has("robots.txt"))add("site","sitemap.xml and robots.txt required");
   return problems;

@@ -106,6 +106,13 @@ const locs=name=>[...files.get(name).matchAll(/<loc>([^<]*)<\/loc>/g)].map(m=>m[
 const core=locs("sitemap-core.xml"),dsLocs=locs("sitemap-datasets-1.xml");
 for(const u of [...core,...dsLocs])assert.ok(u===ORIGIN+"/"||info.has(u),"sitemap URL has no page: "+u);
 assert.equal(dsLocs.length,sel.length);
+{ // hand-written pages are listed when they exist, and only then
+  const page=ORIGIN+"/address/",withPage=buildSeoSite(items,{origin:ORIGIN,generatedAt:"2026-10-02T08:00:00Z",minPublisherPages:3,staticPages:[page]});
+  assert.ok(withPage.files.get("sitemap-core.xml").includes("<loc>"+page+"</loc>"));
+  const {validateSite}=await import("./validate-seo-site.mjs");
+  assert.deepEqual(validateSite(withPage.files,ORIGIN,{extraKnown:[page]}),[]);
+  assert.match(JSON.stringify(validateSite(withPage.files,ORIGIN)),/sitemap URL has no page/);
+}
 assert.match(files.get("sitemap-core.xml"),/xhtml:link rel="alternate" hreflang="nl"/);
 assert.match(files.get("robots.txt"),/Sitemap: https:\/\/seo\.example\/sitemap\.xml/);assert.match(files.get("robots.txt"),/Disallow: \/mcp/);
 assert.ok(files.has("llms.txt")&&files.has(".seo-managed"));

@@ -136,7 +136,7 @@ const jsonResponse=(body,status=200,extra={})=>new Response(JSON.stringify(body)
 const rpcError=(id,code,message)=>jsonResponse({jsonrpc:"2.0",id:id??null,error:{code,message}});
 
 // Per-request budget: every asset read goes through here so no query can exceed the subrequest limit.
-function makeReader(env,origin){
+export function makeReader(env,origin){
   let reads=0;const cache=new Map(),stats={cache_hits:0,parse_ms:0,freeze_ms:0};
   return{origin,stats,
     get reads(){return reads},
@@ -1567,6 +1567,9 @@ export function withPrecision(out){
   const what=loc.matched_address?"'"+loc.matched_address+"'":"The address";
   return{...out,key_facts:[(p==="street"?"Street-level, approximate: ":"Municipality-level, approximate: ")+what+" matched a "+p+", not a building (no house number), so this answer is for one point "+(p==="street"?"on that street":"in that municipality")+". Give the house number for a building-level answer.",...out.key_facts]};
 }
+
+/** The website's address check counts its answers beside the MCP calls, under its own method name; no address or place is recorded. */
+export const recordUsage=(env,row)=>writeMcpUsage(env,row);
 
 export const toolsFor=env=>TOOLS.filter(t=>t.name!=="report_data_issue"||feedbackConfig(env).on).map(t=>DETAIL_ENABLED(env)?detailDeclaration(t):t);
 

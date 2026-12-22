@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Check a Belgian address: flood, zoning, air | Belgium Data Desk</title>
+  <meta name="description" content="Flood maps, zoning, protected heritage, soil, air quality, trains and house prices for one Belgian address, each from its official source. Free, no account.">
+  <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+  <meta name="theme-color" content="#0d1714">
+  <link rel="canonical" href="https://data.vecture.be/address/">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles-v6.css"><link rel="stylesheet" href="/address/address-v1.css">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Check a Belgian address">
+  <meta property="og:description" content="Flood maps, zoning, heritage, soil, air, trains and prices for one address, each from its official source.">
+  <meta property="og:url" content="https://data.vecture.be/address/">
+  <meta property="og:image" content="https://data.vecture.be/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Check a Belgian address","url":"https://data.vecture.be/address/","applicationCategory":"ReferenceApplication","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"publisher":{"@type":"Organization","name":"Vecture","url":"https://vecture.be"},"description":"Official Belgian flood, zoning, heritage, soil, air quality, rail and property price data for one address."}</script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="brandmark">B</span><span class="brandtext">Belgium Data Desk</span></a>
+  <nav class="mainnav" aria-label="Main">
+    <a class="nav-tab nav-link" href="/">Datasets</a>
+    <a class="nav-tab nav-link active" href="/address/" aria-current="page">Check an address</a>
+    <a class="nav-tab nav-link" href="/historical-data/">Historical data</a>
+    <a class="nav-tab nav-link" href="/connect/">Use with AI</a>
+    <a class="nav-tab nav-link" href="/about/">About</a>
+  </nav>
+  <div class="top-actions"></div>
+</header>
+<main class="ac">
+  <h1>Check an address</h1>
+  <p class="ac-lead">What the official sources say about one place in Belgium: flood maps, zoning, heritage, soil, air, rivers, trains and house prices.</p>
+  <form id="acForm" class="ac-form">
+    <label for="acInput">Address</label>
+    <div><input id="acInput" name="address" type="text" maxlength="200" required autocomplete="street-address" placeholder="Groenplaats 1, 2000 Antwerpen"><button type="submit">Check</button></div>
+    <p>Write street, number, postcode and municipality. Try <button type="button" data-example="Groenplaats 1, 2000 Antwerpen">Groenplaats 1, 2000 Antwerpen</button> or <button type="button" data-example="Rue de Fer 24, 5000 Namur">Rue de Fer 24, 5000 Namur</button>.</p>
+  </form>
+  <p id="acStatus" class="ac-status" role="status" aria-live="polite"></p>
+  <section id="acPlace" class="ac-place" hidden></section>
+  <section id="acCards" class="ac-cards" aria-label="Answers"></section>
+  <section class="ac-notes">
+    <h2>What this covers</h2>
+    <p>Air quality, trains and house prices cover all of Belgium. Flood maps, zoning, heritage and soil cover Flanders only for now, and river gauges cover Flanders and the Flemish waterways.</p>
+    <p>This is a starting point, not legal or technical advice. For a sale, a permit or a building project, ask the municipality or a notary for the official documents.</p>
+    <p>Your address goes to the official address registers and, as a point on the map, to the sources named on each card. We do not log it.</p>
+  </section>
+</main>
+<script type="module" src="/address/address-v1.mjs"></script>
+</body>
+</html>
