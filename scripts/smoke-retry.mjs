@@ -37,7 +37,9 @@ export async function callPreviewWithFallback(call,ids,{log=console.log}={}){
 // A fixed public tool version cannot identify internal builds. Check every
 // response, including errors, before interpreting its contents. Only a
 // revision mismatch is retried here; a correct-build wrong answer must fail.
-export async function callExpectedDeployment(call,expected,{waits=[5000,5000,5000,5000,5000,5000],sleep=ms=>new Promise(r=>setTimeout(r,ms)),log=console.log}={}){
+// 22 December 2026: a good deploy still got the previous version 30 seconds after publishing, so this waits up to two minutes.
+export const ROLLOUT_WAITS=[...Array(6).fill(5000),...Array(9).fill(10000)];
+export async function callExpectedDeployment(call,expected,{waits=ROLLOUT_WAITS,sleep=ms=>new Promise(r=>setTimeout(r,ms)),log=console.log}={}){
   if(expected&&!/^[a-f0-9]{40}\.[0-9]+\.[0-9]+$/.test(expected))throw Error("Invalid expected deployment revision");
   let response=await call();
   if(!expected)return response;

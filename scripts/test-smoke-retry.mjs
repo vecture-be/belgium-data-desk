@@ -1,6 +1,6 @@
 // The smoke test waits out a deploy that is still rolling out, and nothing else.
 import assert from "node:assert/strict";
-import { callThroughRollout, isRolloutMiss, isPreviewPublisherTimeout, callPreviewWithFallback, callExpectedDeployment } from "./smoke-retry.mjs";
+import { callThroughRollout, isRolloutMiss, isPreviewPublisherTimeout, callPreviewWithFallback, callExpectedDeployment, ROLLOUT_WAITS } from "./smoke-retry.mjs";
 
 const unknown={status:200,body:{jsonrpc:"2.0",id:1,error:{code:-32602,message:"Unknown tool 'electricity_grid'. Available: search_datasets."}}};
 const ok={status:200,body:{jsonrpc:"2.0",id:1,result:{content:[{type:"text",text:"{}"}]}}};
@@ -63,5 +63,6 @@ const revision="a".repeat(40)+".123.2",older="a".repeat(40)+".123.1";
 {
   const c=seq([ok]);assert.equal(await callExpectedDeployment(c,"",quiet),ok);
   await assert.rejects(callExpectedDeployment(c,"invalid",quiet),/Invalid expected/);
+  assert.equal(ROLLOUT_WAITS.reduce((a,b)=>a+b,0),120000);
   assert.equal(c.count(),1);
 }

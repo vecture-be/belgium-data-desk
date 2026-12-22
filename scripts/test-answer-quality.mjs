@@ -57,4 +57,12 @@ const old=await callTool({},"https://x.example","historical_statistics",{dataset
 assert.match(old.key_facts[0],/758 in 1975, 2,896 in 1998/);
 const rank=await callTool({},"https://x.example","belgian_statistics",{rank_by:"income_per_inhabitant",within:"Vlaams-Brabant",limit:10},{reader,dov:{fetchImpl:fetch}}).then(x=>JSON.parse(x.content[0].text));
 assert.match(rank.key_facts[0],/€35,324.*10\. /);
+// ---- everyday search topics reach their official source, and never a namesake
+const {authoritiesFor,officialElsewhere}=await import("../public/dataset-authority-v1.mjs"),{tokenize}=await import("../mcp-server.mjs");
+const need=q=>authoritiesFor(tokenize(q))[0]?.need;
+for(const [q,n] of [["wages by sector",/^wages/],["lonen per sector",/^wages/],["salaires par secteur",/^wages/],["postcodes Belgium",/^postcodes/],["codes postaux belges",/^postcodes/],["postal codes",/^postcodes/],["soil pollution",/Flanders/],["bodemverontreiniging",/Flanders/],
+  ["sols pollués wallonie",/BDES/],["pollution des sols",/BDES/],["waterkwaliteit zwemwater",/^bathing/],["PFAS measurements",/^PFAS/],["statistical sector boundaries",/^municipality codes/]])assert.match(need(q)||"",n,q);
+for(const q of ["gender wage gap","minimum wage","soil map","sol argileux","air pollution","post office locations"])assert.ok(!/wages|soil|postcodes/.test(need(q)||""),q+" -> "+need(q));
+assert.match(officialElsewhere(tokenize("asylum applications")).url,/cgrs/);assert.match(officialElsewhere(tokenize("minimum wage")).url,/minimum/);assert.match(officialElsewhere(tokenize("aantal elektrische auto's per gemeente")).url,/statbel/);
+assert.equal(officialElsewhere(tokenize("electric car charging stations")),null);assert.equal(officialElsewhere(tokenize("population by municipality")),null);
 console.log("answer quality tests passed");
