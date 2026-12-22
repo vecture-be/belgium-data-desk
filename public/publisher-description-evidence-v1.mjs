@@ -35,11 +35,17 @@ function interval(t){
 }
 export function publisherDescriptionEvidence(description){
   const found={};const schedules=[];
-  for(const sentence of sentences(description)){
+  const parts=sentences(description);
+  for(const [index,sentence] of parts.entries()){
     const t=fold(sentence);
     const excerpt=bounded(sentence);
     if(!found.suspension&&!/\b(?:not|never|niet|pas)\s+(?:suspended|paused|on hold|suspendue?s?|interrompue?s?)\b/.test(t)&&SUSPENDED.some(r=>r.test(t)))found.suspension={excerpt};
     if(!found.incomplete_inventory&&INCOMPLETE.some(r=>r.test(t)))found.incomplete_inventory={excerpt};
+    // A publisher may refer back to the inventory in the immediately
+    // preceding sentence; only accept an explicit noun and an explicit
+    // incomplete assertion, not an arbitrary "it" elsewhere in the text.
+    if(!found.incomplete_inventory&&index>0&&/\b(?:inventaire|inventaris|inventory)\b/.test(fold(parts[index-1]))&&/^(?:celui ci n est pas (?:encore )?complet|deze is (?:nog )?niet volledig|this is (?:not yet complete|incomplete))\b/.test(t.replace(/[-'’]/g," ")))
+      found.incomplete_inventory={excerpt:bounded(parts[index-1]+" "+sentence)};
     // Exact marker statement, not an arbitrary mention of the token.
     if(!found.missing_value_marker){
       const m=/\b(?:no data (?:value|waarde)|nodata (?:value|waarde)|missing value (?:code|marker)|ontbrekende waarde|valeur (?:manquante|nodata))\s*[:=]\s*(nan|null|-9999|-999)\b/i.exec(sentence);

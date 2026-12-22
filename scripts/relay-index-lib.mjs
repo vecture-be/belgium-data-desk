@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { distributionKind } from "./distribution-kind.mjs";
+import { distributionKind,isPreviewableService } from "./distribution-kind.mjs";
 import { fileURLToPath } from "node:url";
 import { ASSETS } from "../public/dataset-atlas-v1.mjs";
 import { EXTRA_ATLAS_ASSETS } from "../public/dataset-atlas-extra-v1.mjs";
@@ -32,7 +32,7 @@ const safeRelayUrl=value=>{
   }catch{return null}
 };
 const relayableDistribution=d=>{
-  const x=relayDistributionParts(d),u=safeRelayUrl(x.url);if(!u||!["download","declared_download"].includes(distributionKind(x,Array.isArray(d))))return false;
+  const x=relayDistributionParts(d),u=safeRelayUrl(x.url);if(!u||(!["download","declared_download"].includes(distributionKind(x,Array.isArray(d)))&&!isPreviewableService(x)))return false;
   const hay=(x.name+" "+x.format+" "+u.pathname).toLowerCase();
   return /\b(?:csv|tsv)\b|file-type\/(?:csv|tsv)|\.(?:csv|tsv)$/.test(hay);
 };

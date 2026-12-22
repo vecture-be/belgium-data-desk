@@ -1,0 +1,30 @@
+// Dated catalogue/preview review of exact environmental records. These are
+// source-role assertions, not a row-level join, current file profile or API
+// integration. Retain the catalogue publisher separately from the producer.
+const noise="harvest:brussels-open-data:capteurs-de-bruit-en-region-de-bruxelles-capitale";
+const surface="harvest:brussels-open-data:surveillance-de-la-qualite-chimique-et-physico-chimique-des-eaux-de-surface-en-r";
+const gwlevel="national:stationsGW_controles_2007.xml";
+const gwquality="national:reseau_surv_piezo_art8.xml";
+const trees="harvest:brussels-open-data:arbres-bomen-vbx-be-bm";
+const waterApp="curated:brussels-bruwater",noiseApp="curated:brussels-noisemonitoring";
+const officialWater="https://environnement.brussels/pro/documentation-et-outils/sites-web-et-outils-interactifs/bruwater-donnees-sur-les-eaux-de-surface-et-les-eaux-souterraines-en-region-bruxelloise";
+const officialNoise="https://environnement.brussels/citoyen/documentation-et-outils/sites-web-et-outils-interactifs/noisemonitoring-le-suivi-des-niveaux-sonores-en-region-bruxelloise";
+const cityPortal="https://bruxellesdata.opendatasoft.com/explore/dataset/";
+const datastore="https://datastore.brussels/web/data/dataset/";
+const waterLink={dataset_id:waterApp,role:"observation_access_application",url:officialWater};
+const noiseLink={dataset_id:noiseApp,role:"observation_access_application",url:officialNoise};
+const rows={
+ [noise]:{role:"monitoring_station_inventory",geography:"Brussels-Capital Region",producer:"Bruxelles Environnement",source:cityPortal+"capteurs-de-bruit-en-region-de-bruxelles-capitale/",basis:"publisher description and reviewed delimited preview",candidate_keys:["gid","gml_id","new_nom"],related:[noiseLink],note:"Station locations and dominant sound sources, not measured noise levels. Station identifier compatibility with the observation application has not been verified."},
+ [surface]:{role:"monitoring_station_inventory",geography:"Brussels-Capital Region",source:cityPortal+"surveillance-de-la-qualite-chimique-et-physico-chimique-des-eaux-de-surface-en-r/",basis:"publisher description and reviewed delimited preview",candidate_keys:["gid","code"],related:[waterLink],note:"Monitoring sites for the Canal, Senne and Woluwe, not measured concentrations or legal water-quality status. Verify station IDs, sampling dates, parameter codes and units before joining."},
+ [gwlevel]:{role:"monitoring_station_inventory",geography:"Brussels-Capital Region",producer:"Bruxelles Environnement",source:datastore+"stationsGW_controles_2007.xml",basis:"publisher description; spatial distribution not independently profiled",related:[waterLink,{dataset_id:gwquality,role:"related_monitoring_network"}],note:"Piezometric monitoring site locations, not groundwater-level measurements. Shared GML URLs do not establish that the two catalogue networks are identical."},
+ [gwquality]:{role:"monitoring_station_inventory",geography:"Brussels-Capital Region",producer:"Bruxelles Environnement",source:datastore+"reseau_surv_piezo_art8.xml",basis:"publisher description; spatial distribution not independently profiled",related:[waterLink,{dataset_id:gwlevel,role:"related_monitoring_network"}],note:"Groundwater quality monitoring site locations, not concentrations or a groundwater status assessment. Shared GML URLs do not establish identical networks."},
+ ["national:a2272f9a-5594-11f0-90f9-00090ffe0001"]:{role:"report_and_observation_access",geography:"Brussels-Capital Region",producer:"Bruxelles Environnement",source:datastore+"a2272f9a-5594-11f0-90f9-00090ffe0001",basis:"publisher description and distribution listing",related:[waterLink],note:"Indexed distributions are water-management plan PDFs and an application link, not an inspected table of measured concentrations."},
+ ["national:73b4f29a-cff0-4d6a-a239-cb99d3140531"]:{role:"modelled_raster_indicator",geography:"Brussels-Capital Region",producer:"Bruxelles Environnement",source:datastore+"73b4f29a-cff0-4d6a-a239-cb99d3140531",basis:"publisher description and distribution listing",indicator:{name:"standardised WBGT heat-stress indicator",declared_range:[0,100],unit:"dimensionless index; not degrees Celsius"},note:"Publisher describes a standardised 0–100 raster indicator. No raster pixels, CRS, nodata, actual min/max or point values have been independently inspected."},
+ [trees]:{role:"incomplete_asset_inventory",geography:"City of Brussels municipality (not the whole Brussels-Capital Region)",source:cityPortal+"arbres-bomen-vbx-be-bm/",basis:"publisher description and reviewed delimited preview",candidate_keys:["id"],note:"The publisher describes an incomplete inventory of trees managed by the City, Brussels Environment and Brussels Mobility on City of Brussels territory, with possible maintenance lag. A row count is not the city's total tree population."},
+ [waterApp]:{role:"observation_access_application",geography:"Brussels-Capital Region",producer:"Bruxelles Environnement",source:officialWater,basis:"reviewed publisher application landing page",related:[{dataset_id:surface,role:"related_station_inventory"},{dataset_id:gwlevel,role:"related_station_inventory"},{dataset_id:gwquality,role:"related_station_inventory"}],note:"Publisher application for accessing observations. No direct observation API, complete export, identifier join or reuse licence has been validated."},
+ [noiseApp]:{role:"observation_access_application",geography:"Brussels-Capital Region",producer:"Bruxelles Environnement",source:officialNoise,basis:"reviewed publisher application landing page",related:[{dataset_id:noise,role:"related_station_inventory"}],note:"Publisher application for measured noise levels. The station inventory is not an observation file, and the historic WebNoise interface is not assumed to be API-compatible."}
+};
+export function environmentalSourceEvidence(id){
+ if(!Object.hasOwn(rows,id))return null;
+ return {...rows[id],reviewed_on:"2026-12-10",relationship_status:"discovery_only_no_validated_join"};
+}

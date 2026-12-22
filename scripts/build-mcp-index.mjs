@@ -17,9 +17,10 @@ import { inferPublishers } from "./national-dcat.mjs";
 import { AUTHORITIES } from "../public/dataset-authority-v1.mjs";
 import { reviewedObservationCoverage } from "../public/dataset-lifecycle-v1.mjs";
 import { PV_CONCEPT_KEY, photovoltaicEvidence, reviewedConceptKeys } from "../public/dataset-synonyms-v1.mjs";
+import {regionalCatalogueEvidence,regionPostingKey,mapEditionEvidence} from "../public/environment-discovery-v1.mjs";
 import {civicSubjectKeys} from "../public/local-civic-discovery-v1.mjs";
 import {publisherDescriptionEvidence} from "../public/publisher-description-evidence-v1.mjs";
-import { distributionKind } from "./distribution-kind.mjs";
+import { distributionKind,isPreviewableService } from "./distribution-kind.mjs";
 import { REVIEWED_PUBLICATIONS, REVIEWED_APPLICATIONS } from "./reviewed-publications.mjs";
 import { DETAIL_CHUNK, DOC_CHUNK, idShard, prefixKey, tokenShard, tokenize, titleIdentity, isVmmPublisher, semanticQuarantine } from "../mcp-server.mjs";
 
@@ -140,7 +141,7 @@ export function toDocs(it,relay){
     const r=relayIdFor(d.url);
     const kind=distributionKind({...d,format:formatLabel(d.format||"")},!!it.curated);
     const mismatch=(it.formatMismatchUrls||[]).includes(d.url),unverified=!mismatch&&(it.formatUnverifiedUrls||[]).includes(d.url);
-    return{f:formatLabel(d.format||""),u:d.url,a:kind,...(it.distributionChecks?.[d.url]?{check:it.distributionChecks[d.url]}:{}),...(mismatch?{fm:1}:{}),...(unverified?{fu:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&!unverified&&relay&&relay[r]&&["download","declared_download"].includes(kind)?{r}:{})};
+    return{f:formatLabel(d.format||""),u:d.url,a:kind,...(it.distributionChecks?.[d.url]?{check:it.distributionChecks[d.url]}:{}),...(mismatch?{fm:1}:{}),...(unverified?{fu:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&!unverified&&relay&&relay[r]&&(["download","declared_download"].includes(kind)||isPreviewableService({...d,format:formatLabel(d.format||"")}))?{r}:{})};
   });
   const descriptionEvidence=publisherDescriptionEvidence(desc);
   const detail={fq:cleanFrequency(it.frequency),...(descriptionEvidence?{de:descriptionEvidence}:{}),g:cityGeography(it.provider,it.geoCoverage),url:httpsLink(it.officialUrl||""),ce:it.contactEmail||"",cu:it.contactUrl||"",d:cutText(desc,600),...(desc.length>600||/…$/.test(desc)?{dt:1}:{}),...(dp||mp||cm?{pd:{...(dp?{data_processed_at:dp}:{}),...(mp?{metadata_processed_at:mp}:{}),...(cm?{catalogue_modified_at:cm}:{})}}:{}),
@@ -254,6 +255,9 @@ export function buildIndex(rawItems,{relay=null,observedCoverage={}}={}){
     // Exact publisher alias: do not infer VMM from a description mentioning it.
     if(isVmmPublisher(d.p))toks.add("vmm");
     for(const key of reviewedConceptKeys({title:d.t,description:details[i].d,publisher:d.p}))toks.add(key);
+    const mapEdition=mapEditionEvidence(d.t,d.y);
+    if(mapEdition)toks.add("~mapedition"+mapEdition.title_edition_year);
+    for(const region of regionalCatalogueEvidence({geography:details[i].g,title:d.t,publisher:d.p}))toks.add(regionPostingKey(region));
     for(const key of civicSubjectKeys(d.t))toks.add(key);
     if([...toks].some(t=>photovoltaicEvidence(t,d.tp)))toks.add(PV_CONCEPT_KEY);
     for(const t of [...toks]){const pk=prefixKey(t);if(pk&&!t.startsWith("~"))toks.add(pk)}

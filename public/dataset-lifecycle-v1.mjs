@@ -19,7 +19,14 @@ function eliaSourceId(id,landingPage){
 }
 const AWV_CURRENT="national:bf074674-ee4c-46aa-b018-dbea38ec6084";
 const awvHistoric=new Set(["curated:awv-speed-regimes-archive","awv-speed-regimes-archive","national:7a744336-c0e9-4f81-ac61-e2a66a5a5739"]);
+// Official Brussels flood-map release states that the 2025 edition uses a
+// different methodology from 2019 and 2013. Compare maps only with that caveat.
+const BRUSSELS_FLOOD_CURRENT="national:5b0aca75-af4c-4e2f-86ad-8f5bc56ee0e4";
+const brusselsFloodHistorical=new Set(["national:2f75f24b-961a-45f1-a2ca-0eed6b55d812","national:e221af21-96e7-4782-bccb-d6bbe1d75ca3"]);
+const brusselsFloodSource="https://environnement.brussels/citoyen/documentation-et-outils/etat-des-lieux-de-lenvironnement/inondations-et-impermeabilisation-des-sols";
 export function datasetLifecycle(id,landingPage){
+  if(id===BRUSSELS_FLOOD_CURRENT)return{status:"current_map_edition",source:brusselsFloodSource,note:"The official 2025 hazard map uses a different methodology from 2019 and 2013. Edition is not observation coverage or legal parcel-level proof."};
+  if(brusselsFloodHistorical.has(id))return{status:"historical_archive",successor:BRUSSELS_FLOOD_CURRENT,source:brusselsFloodSource,note:"Earlier hazard map edition; the current 2025 methodology differs. Not a like-for-like time series. The successor is not a verified schema-equivalent INSPIRE distribution."};
   if(awvHistoric.has(id))return{status:"historical_archive",successor:AWV_CURRENT,source:"https://www.vlaanderen.be/datavindplaats/catalogus/snelheidsregimes-langs-de-genummerde-wegen-in-beheer-van-awv",note:"Publisher marks this layer historical. The current derived layer differs in network scope and method; it is not legal proof of a speed limit or a schema-equivalent replacement."};
   if(id===AWV_CURRENT)return{status:"current_derived_layer",source:"https://www.vlaanderen.be/datavindplaats/catalogus/afgeleide-snelheidsregimes-vlaams-gewest",note:"Publisher marks the derived layer continuously updated; its quality depends on the road and traffic-sign registers. Not legal proof of a speed limit; consult the applicable signs and rules. Publisher metadata also states reuse conditions."};
   const key=eliaSourceId(id,landingPage);

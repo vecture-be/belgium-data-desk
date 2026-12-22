@@ -90,8 +90,8 @@ export function canonicalFormat(value,url=""){
     ["XLS",/(?:\bxls\b|vnd\.ms-excel|\.xls(?:$|[?#]))/],["PDF",/(?:\bpdf\b|application\/pdf|\.pdf(?:$|[?#]))/],
     ["ZIP",/(?:\bzip\b|application\/zip|\.zip(?:$|[?#]))/],["GZIP",/(?:gzip|\.gz(?:$|[?#]))/],
     ["GeoPackage",/(?:geopackage|\bgpkg\b|\.gpkg(?:$|[?#]))/],["Shapefile",/(?:shapefile|\bshp\b|\.shp(?:$|[?#]))/],
-    ["GML",/(?:\bgml\b|\.gml(?:$|[?#]))/],["KML",/(?:\bkml\b|\.kml(?:$|[?#]))/],
-    ["WFS",/(?:\bwfs\b|wfs_srvc)/],["WMS",/(?:\bwms\b|wms_srvc)/],["WCS",/(?:\bwcs\b|wcs_srvc)/],
+    ["GEOTIFF",/(?:geo[- ]?tiff?|\btiff?\b|\.tiff?(?:$|[?#]))/],["GML",/(?:\bgml\b|\.gml(?:$|[?#]))/],["KML",/(?:\bkml\b|\.kml(?:$|[?#]))/],
+    ["WFS",/(?:\bwfs\b|wfs_srvc)/],["WMS",/(?:\bwms\b|wms_srvc)/],["WCS",/(?:\bwcs\b|wcs_srvc)/],["WMTS",/(?:\bwmts\b|wmts_srvc)/],
     ["OGC API Features",/(?:ogc api features|\/collections(?:\/|$))/],["GTFS",/(?:\bgtfs\b)/],
     ["RDF",/(?:\brdf\b|rdf_xml|rdf\/xml)/],["Turtle RDF",/(?:turtle|text\/turtle)/],
     ["Parquet",/(?:parquet|\.parquet(?:$|[?#]))/],["NetCDF",/(?:netcdf|\.nc(?:$|[?#]))/]

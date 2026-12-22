@@ -110,10 +110,28 @@ export { freshness, summarizeChecks, trustChecks };
 
 /* ---------- link-probe interpretation ---------- */
 const SNIFF_OK={CSV:["delimited"],TSV:["delimited"],JSON:["json"],GeoJSON:["json"],XLSX:["zip/xlsx"],XLS:["ole/xls","xml","zip/xlsx"],Parquet:["parquet"],XML:["xml"],LDES:["ldes"]};
+// Prefix evidence can establish a container or document type, not its contents.
+// An unrecognized prefix is inconclusive, not an automatic format mismatch.
+export function spatialFormatMatch(p){
+  const k=p.spatial?.kind,fmt=String(p.fmt||"").toUpperCase();
+  if(!["GML","KML","GEOPACKAGE","SHAPEFILE","GEOTIFF","TIFF","ZIP","WFS","WMS","WMTS","WCS"].includes(fmt))return undefined;
+  if(k==="ogc_exception"||p.sniff==="html")return false;
+  if(["WFS","WMS","WMTS","WCS"].includes(fmt)){
+    if(k==="ogc_capabilities")return p.spatial.service===fmt;
+    return null; // a valid feature/schema/map response is not a capabilities document
+  }
+  if(fmt==="ZIP")return k==="zip_container"||p.sniff==="zip/xlsx"?true:null;
+  if(fmt==="GEOPACKAGE")return k==="geopackage_header"?true:k==="sqlite_header"?false:null;
+  if(fmt==="SHAPEFILE")return k==="shapefile_header"?true:null;
+  if(fmt==="GEOTIFF"||fmt==="TIFF")return k==="tiff_header"?(fmt==="TIFF"||p.spatial.geotiff_tag_seen?true:null):null;
+  if(fmt==="GML")return k==="gml_feature_collection"?true:null;
+  if(fmt==="KML")return k==="kml_document"?true:null;
+  return null;
+}
 export function interpretProbe(p){
   const ok=!p.error&&p.status>=200&&p.status<300;
-  const expected=SNIFF_OK[p.fmt];
-  return{ok,status:p.status||null,error:p.error||null,formatMatch:ok&&expected?expected.includes(p.sniff):null,sniff:p.sniff||null,total:p.total??null,cors:!!p.cors,range:!!p.range,lastModified:p.lastModified||null};
+  const expected=SNIFF_OK[p.fmt],spatial=spatialFormatMatch(p);
+  return{ok,status:p.status||null,error:p.error||null,formatMatch:ok?(spatial===undefined?(expected?expected.includes(p.sniff):null):spatial):null,sniff:p.sniff||null,total:p.total??null,cors:!!p.cors,range:!!p.range,lastModified:p.lastModified||null};
 }
 /** Whether a probe result says something about the link itself, not about where the probe ran. A success, a definitive "gone"
  *  (404, 410), a host that does not exist or a malformed URL are conclusive. Timeouts, refused or reset connections, 401/403/429
