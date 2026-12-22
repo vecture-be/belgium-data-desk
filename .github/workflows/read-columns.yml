@@ -1,0 +1,57 @@
+name: Read columns
+
+# Saturday: read the column names of datasets that publish none and whose files are Excel, zipped tables or map layers,
+# so that people can search by what is inside a file. Each file is asked about once in four weeks. The next deploy uses the result.
+on:
+  schedule:
+    - cron: '17 3 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: read-columns
+  cancel-in-progress: false
+
+jobs:
+  read:
+    if: github.repository == 'vecture-be/belgium-data-desk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - name: Restore catalogue
+        id: catalogue
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            public/harvested-catalog.json
+            public/national-catalog.json
+            public/national-catalog-*.json
+            public/catalogue-manifest.json
+            relay-index.mjs
+          key: catalogue-none
+          restore-keys: catalogue-
+      - name: Use the deployed catalogue when no cached copy exists
+        if: steps.catalogue.outputs.cache-matched-key == ''
+        run: npm run snapshot
+      - name: Restore earlier columns
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/columns.jsonl
+          key: columns-none
+          restore-keys: columns-
+      - run: node scripts/build-mcp-index.mjs
+      - run: node scripts/read-columns.mjs --out .cache/columns.jsonl --minutes 40
+      - uses: actions/cache/save@v5
+        with:
+          path: .cache/columns.jsonl
+          key: columns-${{ github.run_id }}
+      - name: Redeploy with the new columns
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo "${{ github.repository }}" --ref main

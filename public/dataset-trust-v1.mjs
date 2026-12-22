@@ -38,14 +38,27 @@ export function trustChecks(item,{health={},now=Date.now()}={}){
   checks.push({id:"freshness",label:"Freshness",status:{current:"pass",static:"pass",dated:"unknown",unknown:"unknown",old:"warn",stale:"warn"}[fr.state],detail:fr.note});
   // The catalogue ships a compact per-record probe summary (scripts/apply-link-health.mjs); per-URL health is only available offline.
   if(!probed.length&&pr&&pr.n){
-    checks.push({id:"access",label:"Link works",status:pr.ok===pr.n?"pass":pr.ok?"warn":"fail",detail:pr.ok+" of "+pr.n+" file links answered when checked on "+pr.at+"."});
-    checks.push({id:"format",label:"Format is what it says",status:pr.mm?"warn":"pass",detail:pr.mm?pr.mm+" file(s) did not look like their declared format.":"Downloaded bytes matched the declared format."});
+    checks.push({id:"access",label:"Link works",status:pr.ok===pr.n?"pass":pr.ok?"warn":"fail",detail:pr.ok+" of "+pr.n+" checked links answered on "+pr.at+"."});
+    // only links whose content was compared with the declared format say anything about it
+    if(pr.mm||pr.matched||pr.matched===undefined&&pr.ok)checks.push({id:"format",label:"Format is what it says",status:pr.mm?"warn":"pass",detail:pr.mm?pr.mm+" file(s) did not look like their declared format.":"Downloaded bytes matched the declared format."});
   }else if(!probed.length)checks.push({id:"access",label:"Link works",status:"unknown",detail:dists.length?"Not link-checked yet.":"No download or service link."});
   else checks.push({id:"access",label:"Link works",status:okLinks.length===probed.length?"pass":okLinks.length?"warn":"fail",detail:okLinks.length+" of "+probed.length+" checked file links answered."});
   if(probed.length)checks.push({id:"format",label:"Format is what it says",status:mism.length?"warn":"pass",detail:mism.length?mism.length+" file(s) did not look like their declared format.":"Downloaded bytes match the declared format."});
   checks.push({id:"contact",label:"Who to ask",status:item.contactEmail||item.contactUrl?"pass":"warn",detail:item.contactEmail||item.contactUrl?"Publisher contact is published.":"No publisher contact in the record."});
-  checks.push({id:"structure",label:"Columns known",status:(item.fields||[]).length?"pass":"unknown",detail:(item.fields||[]).length?(item.fields.length)+" publisher-declared fields.":(item.distributions||[]).some(d=>/csv|tsv|json|xlsx?|parquet|geojson/i.test(Array.isArray(d)?d[1]:d?.format||""))?"Not declared; the browser profiler reads them from the file.":"Not declared, and there is no table file to read them from (map service, document or metadata only)."});
+  checks.push({id:"structure",label:"Columns known",status:(item.fields||[]).length?"pass":"unknown",detail:(item.fields||[]).length?(item.fields.length)+(item.fieldsObserved?" columns, read from the data itself.":" publisher-declared fields."):(item.distributions||[]).some(d=>/csv|tsv|json|xlsx?|parquet|geojson/i.test(Array.isArray(d)?d[1]:d?.format||""))?"Not declared; the browser profiler reads them from the file.":"Not declared, and there is no table file to read them from (map service, document or metadata only)."});
   return checks;
+}
+const PROBLEM={licence:"no licence is stated",freshness:"it may be out of date",access:"a link did not answer",format:"a file is not the format it claims",source:"no publisher page is given"};
+const GOOD={licence:"the licence allows reuse",freshness:"it is up to date for its cycle",access:"the link works",format:"the format is right",structure:"the columns are known"};
+const OPEN={freshness:"how current it is",access:"whether the link works",structure:"which columns it has"};
+const listed=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a.at(-1);
+/** One plain verdict from the checks. It says how much is known about a dataset, never that its figures are correct. */
+export function trustVerdict(checks){
+  const by=Object.fromEntries(checks.map(c=>[c.id,c])),is=(id,s)=>by[id]?.status===s,ids=(m,s)=>Object.keys(m).filter(id=>s.includes(by[id]?.status));
+  const problems=ids(PROBLEM,["fail","warn"]).map(id=>id==="licence"&&is("licence","warn")?"the licence has conditions":id==="access"&&is("access","fail")?"no checked link answered":PROBLEM[id]),good=ids(GOOD,["pass"]).map(id=>GOOD[id]),open=ids(OPEN,["unknown"]).map(id=>OPEN[id]);
+  const level=is("access","fail")||is("format","warn")||is("licence","fail")?"check":problems.length||open.length>1?"partly":"known";
+  const label={known:"Well documented",partly:"Partly documented",check:"Check before you use it"}[level],cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  return{level,label,text:[problems.length?cap(listed(problems))+".":"",good.length?cap(listed(good))+".":"",open.length?"Not known: "+listed(open)+".":""].filter(Boolean).join(" ")};
 }
 export function summarizeChecks(checks){
   const n=s=>checks.filter(c=>c.status===s).length;

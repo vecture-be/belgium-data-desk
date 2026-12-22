@@ -261,7 +261,7 @@ export default{
       return stampDeployment(response,DEPLOYMENT_REVISION);
     }
     if(url.pathname==="/api/publisher-file")return errorResponse("This URL-based proxy has been removed. Use a catalogue-backed dataset relay ID.",410);
-    if(url.pathname==="/api/search"||url.pathname==="/api/dataset"||url.pathname==="/api/overview")return handleSiteApi(request,env);
+    if(url.pathname==="/api/search"||url.pathname==="/api/dataset"||url.pathname==="/api/overview"||url.pathname==="/api/preview")return handleSiteApi(request,env,{previewFile:makePreviewFile(env)});
     if(url.pathname.startsWith("/feedback/"))return handleFeedbackHttp(request,env);
     return env.ASSETS.fetch(request);
   },

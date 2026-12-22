@@ -16,7 +16,8 @@ import { EXTRA_SOURCES } from "./deep-data.mjs";
 import { SOURCE_OVERRIDES } from "./factcheck-v1.mjs";
 import { feedbackCard, openDatasetFeedback } from "./dataset-feedback-v1.mjs";
 import { createPublisherNamer, publisherReference } from "./dataset-publisher-v1.mjs";
-import { summarizeChecks, trustChecks } from "./dataset-trust-v1.mjs";
+import { layerOf, serverPreviewKind } from "./layer-source-v1.mjs";
+import { summarizeChecks, trustChecks, trustVerdict } from "./dataset-trust-v1.mjs";
 import { LICENSE_FAMILY_NOTE, normalizeLicense } from "./dataset-licence-v1.mjs";
 import { authoritiesFor } from "./dataset-authority-v1.mjs";
 import { fillCardSlots, renderReviewedSource } from "./dataset-card-panel-v3.mjs";
@@ -530,7 +531,8 @@ function apiDistribution(d){
 function distributionCapability(d){
   if(isLdesDistribution(d))return{group:"stream",label:"LDES event stream",kind:"stream"};
   if(isTabularDistribution(d))return{group:"inspectable",label:"browser tabular",kind:"tabular"};
-  if(apiDistribution(d))return{group:"inspectable",label:"browser API",kind:"api"};
+  if(apiDistribution(d)&&!layerOf({u:d?.[4]}))return{group:"inspectable",label:"browser API",kind:"api"};
+  const opened=serverPreviewKind({format:d?.[1],url:d?.[4]});if(opened)return{group:"inspectable",label:opened+", preview below",kind:"server"};
   const hay=norm([d?.[0],d?.[1],d?.[4]].join(" "));
   if(/\b(?:pdf|doc|docx|html|jpeg|jpg|png|tiff?)\b/.test(hay))return{group:"other",label:"document / image",kind:"document"};
   if(/\b(?:zip|gzip|gz|7z|tar)\b/.test(hay))return{group:"other",label:"archive",kind:"archive"};
@@ -544,14 +546,14 @@ function matchesDelivery(a,mode){
   return true;
 }
 function previewUrl(a){
-  const urls=(a.distributions||[]).filter(apiDistribution).map(d=>d[4]).filter(Boolean);
+  const urls=(a.distributions||[]).filter(d=>apiDistribution(d)&&!layerOf({u:d[4]})).map(d=>d[4]).filter(Boolean);
   const ods=urls.find(u=>/\/api\/explore\/v2\.1\/catalog\/datasets\/[^/]+\/records/.test(u));
   if(ods)return /[?&]limit=\d+/.test(ods)?ods.replace(/([?&]limit=)\d+/,(_,prefix)=>prefix+"5"):ods+(ods.includes("?")?"&":"?")+"limit=5";
   const u=urls.find(u=>/\/items(?:\?|$)/.test(u));
   if(!u)return null;
   return /\/items$/.test(u)?u+"?limit=5":u.replace(/limit=20/,"limit=5");
 }
-function livePreviewKind(a){return tabularDistributionForAsset(a)?"tabular":previewUrl(a)?"api":null}
+function livePreviewKind(a){return tabularDistributionForAsset(a)?"tabular":previewUrl(a)?"api":(a.distributions||[]).some(d=>distributionCapability(d).kind==="server")?"server":null}
 function cell(v){if(v==null)return"none";if(typeof v==="object")v=JSON.stringify(v);v=String(v);return v.length>120?v.slice(0,117)+"…":v}
 const PREVIEW_BYTES=512*1024,PROFILE_BYTES=64*1024*1024;
 const sizeLabel=n=>!n?"unknown size":n<1024*1024?Math.round(n/1024).toLocaleString()+" KiB":(n/1024/1024).toFixed(n<10*1024*1024?1:0)+" MiB";
@@ -573,8 +575,20 @@ async function runTabularProfile(a,box,businessKey=[]){
     }};
   }catch(e){box.innerHTML='<div class="preview-error">'+esc(e.message)+' Direct download remains available above.</div>'}
 }
+// Excel, zipped tables, Access and map layers: a browser cannot open these, so the catalogue's server reads the first rows from the publisher.
+async function loadServerPreview(a,box){
+  box.innerHTML='<div class="preview-loading">reading the first rows from the publisher…</div>';
+  try{
+    const r=await fetch("/api/preview?id="+encodeURIComponent(searchKeys(a)[0])),p=await r.json();
+    if(p.error||!p.columns)throw new Error(p.error||"No preview is available.");
+    if(state.selected!==a.id)return;
+    const total=p.features_in_layer??p.rows_in_table,facts=[p.columns.length+(p.columns_omitted||0)+" columns",total!=null?Number(total).toLocaleString()+(p.features_in_layer!=null?" features reported":" rows on "+p.read_on):"",p.sheet?"sheet "+p.sheet:p.table?"table "+p.table:p.layer?"layer "+p.layer:p.file?.file_in_archive||""].filter(Boolean);
+    box.innerHTML='<div class="harvest-facts">'+facts.map(x=>'<span>'+esc(x)+'</span>').join("")+'</div>'+(p.rows.length?previewGrid(p.rows,40):'<div class="dataset-empty">The file or layer has no rows.</div>')+'<small>'+esc(p.note||"")+'</small>';
+  }catch(e){box.innerHTML='<div class="preview-error">'+esc(e.message)+'</div>'}
+}
 async function loadPreview(a){
-  const box=$("#livePreview"),api=previewUrl(a),tab=tabularDistributionForAsset(a);if(!box||(!api&&!tab))return;
+  const box=$("#livePreview"),api=previewUrl(a),tab=tabularDistributionForAsset(a);if(!box)return;
+  if(!api&&!tab)return loadServerPreview(a,box);
   box.innerHTML='<div class="preview-loading">'+(tab?"loading a small browser preview…":"loading bounded live preview…")+'</div>';
   if(api&&!tab){
     try{
@@ -804,9 +818,10 @@ function trustAssessment(a){
 const CHECK_MARK={pass:"✓",warn:"!",fail:"✕",unknown:"?"};
 function assetAsTrustItem(a){
   return{officialUrl:a.officialUrl||a.evidence?.[0]||"",provider:srcLabel(a),contactEmail:a.contactEmail,contactUrl:a.contactUrl,license:a.license,licenseFamily:a.licenseFamily,licenseUri:a.licenseUri,
-    updatedAt:a.dataProcessedAt||a.updatedAt||a.metadataProcessedAt||"",frequency:/^[A-Z_0-9]+$/.test(a.cadence||"")?a.cadence:"",fields:a.schema||[],probe:a.probe||null,
+    updatedAt:a.dataProcessedAt||a.updatedAt||a.metadataProcessedAt||"",frequency:/^[A-Z_0-9]+$/.test(a.cadence||"")?a.cadence:"",fields:a.schema||[],fieldsObserved:a.schemaOrigin==="observed-file-header",probe:a.probe||null,
     distributions:(a.distributions||[]).map(d=>({url:d[4],format:d[1]}))};
 }
+function verdictLine(checks){const v=trustVerdict(checks);return '<p class="trust-verdict '+v.level+'"><b>'+esc(v.label)+'</b> '+esc(v.text)+'</p>'}
 function renderAboutData(a){
   const b=inferDatasetBrief(a),ids=mergedIdentifierHints(a),checks=trustChecks(assetAsTrustItem(a));
   const guess=b.oneRow.replace(/^Likely one row represents |^One row represents /,"").replace(/\.$/,"");
@@ -815,6 +830,7 @@ function renderAboutData(a){
   const cell=(k,label,value,note)=>'<div><dt>'+label+'</dt><dd data-about="'+k+'">'+value+(note?' <em>'+note+'</em>':"")+'</dd></div>';
   const rows=checks.map(c=>'<li class="trust-check '+c.status+'" data-check="'+c.id+'"><span class="trust-mark" aria-label="'+c.status+'">'+CHECK_MARK[c.status]+'</span><div><b>'+esc(c.label)+'</b><span>'+esc(plainDash(c.detail))+'</span></div></li>').join("");
   return '<section class="about-data" data-about-for="'+esc(a.id)+'"><div class="section-cap"><h3>About this data</h3><span data-about="when"></span></div>'+
+    verdictLine(checks)+
     '<dl class="about-grid">'+
       cell("grain","One row",esc(guess),tested?"":"guess from the column names")+
       cell("size","Size",a.recordCount!=null?esc(rowCountLabel(a)):"not known","")+
@@ -943,7 +959,7 @@ function renderInspector(){
   $("#assetInspector").innerHTML=
     '<header class="asset-inspector-head"><div class="hierarchy"><span>'+esc(srcLabel(a))+'</span></div><h2>'+esc(a.title)+'</h2><div class="dataset-actions"><button id="assetStackToggle" class="'+(state.stack.has(a.id)?"stacked":"")+'">'+(state.stack.has(a.id)?"✓ Pinned":"+ Pin")+'</button>'+(a.evidence?.[0]?'<a href="'+esc(a.evidence[0])+'" target="_blank" rel="noopener">Official ↗</a>':"")+'</div></header>'+(descAfterTitle(a)?'<p class="harvest-note">'+esc(descAfterTitle(a))+'</p>':"")+'<div class="analysis-banner '+analysis.kind+'"><div><b>'+analysis.label+'</b><span>'+esc(analysis.detail)+'</span></div>'+(analysis.kind==="ready"||analysis.kind==="possible"?'<button type="button" data-analyze-asset="'+esc(a.id)+'">'+(analysis.kind==="ready"?"Analyze in SQL":"Try in SQL")+'</button>':"")+'</div>'+renderWhyResult(a)+renderLdesPanel(a)+renderAboutData(a)+renderFamilySection(a)+
     renderJoinFinder(a)+
-    snapshotPreview(a)+distributionGroups(a)+ (liveKind?'<section class="live-preview-section"><div class="section-cap"><h3>'+ (liveKind==="tabular"?"Browser data profiler":"Live API preview") +'</h3><button id="previewBtn">'+(liveKind==="tabular"?"Preview sample":a.previewRows?.length?"Refresh live":"Preview 5 rows")+'</button></div><div id="livePreview"></div></section>':"")+feedbackCard(a,srcLabel(a))+
+    snapshotPreview(a)+distributionGroups(a)+ (liveKind?'<section class="live-preview-section"><div class="section-cap"><h3>'+ (liveKind==="tabular"?"Browser data profiler":liveKind==="server"?"First rows":"Live API preview") +'</h3><button id="previewBtn">'+(liveKind==="tabular"?"Preview sample":a.previewRows?.length?"Refresh live":"Preview 5 rows")+'</button></div><div id="livePreview"></div></section>':"")+feedbackCard(a,srcLabel(a))+
     (modelled&&a.caveat?'<div class="one-warning"><b>Watch</b> '+esc(a.caveat)+'</div>':"")+
     (modelled?renderKnowledge(a):"")+(modelled?detailsModeled(a):detailsHarvested(a));
   $("#assetStackToggle").onclick=()=>toggleDatasetPin(a.id);

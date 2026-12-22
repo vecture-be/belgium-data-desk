@@ -1851,7 +1851,7 @@ export async function handleMcp(request,env,options={}){
 }
 
 /** Read-only JSON for the website (GET /api/search, /api/dataset, /api/overview): the same search and records the MCP tools return. */
-export async function handleSiteApi(request,env){
+export async function handleSiteApi(request,env,{previewFile=null}={}){
   if(request.method!=="GET"&&request.method!=="HEAD")return jsonResponse({error:"Method not allowed."},405,{allow:"GET"});
   const url=new URL(request.url),origin=publicOrigin(env,request),reader=makeReader(env,origin),p=url.searchParams;
   const cache={"cache-control":"public, max-age=300"};
@@ -1865,6 +1865,14 @@ export async function handleSiteApi(request,env){
   if(url.pathname==="/api/dataset"){
     const out=await getDataset(reader,{id:String(p.get("id")||"").slice(0,400)});
     return jsonResponse(out,out?.error?404:200,out?.error?{}:cache);
+  }
+  // The website's preview button for files a browser cannot open itself: the same answer as preview_dataset.
+  if(url.pathname==="/api/preview"){
+    const limiter=env?.ADDRESS_RATE_LIMITER;
+    if(limiter?.limit&&(await limiter.limit({key:"preview:"+(request.headers.get("cf-connecting-ip")||"unknown")}).catch(()=>({success:false})))?.success===false)
+      return jsonResponse({error:"Too many previews right now. Try again in a minute."},429);
+    const out=await previewDataset(reader,{id:String(p.get("id")||"").slice(0,400),rows:8},previewFile);
+    return jsonResponse(out,200,out?.error?{}:cache);
   }
   if(url.pathname==="/api/overview")return jsonResponse(await catalogueOverview(reader),200,cache);
   return jsonResponse({error:"Unknown API path."},404);
