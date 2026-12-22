@@ -79,6 +79,14 @@ assert.match(oct.key_facts[0],/^2026-10: 1130 bankruptcies and 2847 associated j
 assert.match(oct.methodology.legacy_alias.self_employed_workers,/do not add twice/);
 assert.equal(Object.hasOwn(oct.rows[0],"self_employed_workers"),false);
 assert.equal((await run({})).rows.length,262);
+// a name does what its code does, says which area it was read as, and is never swapped for another level
+const same=async(x,y)=>assert.deepEqual((await run(x)).rows,(await run(y)).rows);
+await same({area:"Gent",month_from:"2026-01"},{geography_level:"municipality",area:"44021",month_from:"2026-01"});
+await same({geography_level:"province",area:"Liège",month_from:"2026-01"},{geography_level:"province",area:"60000",month_from:"2026-01"});
+await same({geography_level:"region",area:"Vlaanderen",nace_section:"I"},{geography_level:"region",area:"02000",nace_section:"I"});
+await same({area:"arrondissement Leuven"},{geography_level:"district",area:"24000"});await same({area:"44000"},{geography_level:"district",area:"44000"});await same({area:"België"},{});
+assert.match((await run({area:"Gent",nace_section:"I"})).key_facts[0],/^2026-10 in Gent \/ Gand, accommodation and food service: /);assert.equal((await run({area:"44000"})).area_name,"Ghent district");
+for(const [args,why] of [[{geography_level:"province",area:"Gent"},/is a municipality, not a province/],[{geography_level:"district",area:"Aalter"},/No arrondissement/],[{geography_level:"municipality",area:"Wondelgem"},/part of Gent/],[{geography_level:"municipality",area:"Vlaanderen"},/not a municipality/],[{area:"Atlantis"},/Unknown place/],[{geography_level:"district"},/Give area/],[{geography_level:"planet",area:"44021"},/geography_level must be/]]){const r=await run(args);assert.match(r.error,why);assert.equal(r.rows,undefined)}
 const herstappe=await run({geography_level:"municipality",area:"73028",month_from:"2026-09",month_to:"2026-10"});
 assert.equal(herstappe.coverage_status,"valid_current_municipality_without_source_facts");
 assert.deepEqual(herstappe.rows,[]);

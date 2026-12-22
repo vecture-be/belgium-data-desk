@@ -92,4 +92,8 @@ assert.deepEqual((await gdp("GDP Antwerp")).gdp_figures.areas.map(a=>a.level),["
 assert.match((await gdp("GDP Aalter")).key_facts[0],/not published for Aalter/);assert.equal((await gdp("GDP Belgium 1995")).gdp_figures.status,"year_not_available");assert.equal((await gdp("GDP Brussels vs Flanders 2008")).gdp_figures.areas.length,2);
 for(const q of ["GDP France","government debt GDP","BBP plan Brussel","population of Gent","quarterly GDP Belgium","GDP by sector"])assert.equal(gdpIntent(q),null,q);
 assert.throws(()=>rows("<html>\r\n<body>"),/did not send the table/);assert.throws(()=>build([],[],"x"));
+// ---- historical sales by district: a name works, the figures are in the facts, and the two editions are never chosen between
+{const q=(await import("../tools/query-structured-dataset.mjs")).default,assets={json:async p=>{try{return JSON.parse(fsx.readFileSync(new URL("../public"+p,import.meta.url),"utf8"))}catch{return null}}},run=a=>q.run(null,{dataset_id:"national:NodeID674",edition:"xlsx",scope:"houses",...a},{assets});
+const byName=await run({area:"Gent",year_from:2010}),byCode=await run({area:"44000",year_from:2010});assert.deepEqual(byName.rows,byCode.rows);assert.ok(byName.key_facts[1].includes(byName.rows[0].year+": "+byName.rows[0].transactions.toLocaleString("en-US")));
+assert.match((await run({area:"Aalter"})).error,/GENT 44000/);assert.match((await run({area:"Gent",edition:undefined})).error,/^Give edition/);}
 console.log("answer quality tests passed");
