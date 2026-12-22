@@ -3,6 +3,7 @@
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
 import { gdpAnswer } from "./regional-gdp.mjs";
+import { firstTextMember, readWorkbook, WORKBOOK_BYTES } from "./workbook-preview.mjs";
 import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionalToolBlocked,mapEditionEvidence,normalizeEnvironmentalGeography,environmentalGeographyNote,geospatialAccess,namedMapEditionIntent} from "./public/environment-discovery-v1.mjs";
 import {createSpatialSample} from "./public/spatial-sample-v1.mjs";
 import {environmentalSourceEvidence} from "./public/environment-source-evidence-v1.mjs";
@@ -1019,6 +1020,15 @@ async function loadRecord(reader,rawId){
 }
 // Files preview_dataset can read: CSV/TSV distributions that the harvest put in the catalogue relay index.
 const previewable=x=>(x.files||[]).filter(f=>f.r&&!f.fm&&!f.fu&&(!f.a||["download","declared_download"].includes(f.a)||f.a==="service"&&limitedDistribution(f.u)));
+/** Excel files the server may read (workbook-preview.mjs); listed only for records without a CSV/TSV file. */
+const workbooks=x=>(x.files||[]).filter(f=>f.xr&&!f.fm&&!f.fu);
+/** ZIP files that open with a text table; same condition. */
+const archives=x=>(x.files||[]).filter(f=>f.zr&&!f.fm&&!f.fu);
+const serverReadable=(d,x)=>!structuredHint(d.id)&&(archives(x).length>0||workbooks(x).length>0);
+const zipText=previewFile=>async(id,max)=>{
+  const got=await previewFile(id,PREVIEW_BYTES*2);if(got.error)return got;
+  try{const m=await firstTextMember(got.bytes,max);return{bytes:m.bytes,truncated:!m.whole,totalBytes:null,zipBytes:got.totalBytes,contentType:"",member:m.name}}catch(e){return{error:e.message}}
+};
 // A profile belongs to a URL, not to the dataset's other language editions.
 // Keep the default preview and analysis on the same inspected distribution.
 function chooseDistribution(x,card,files){
@@ -1066,7 +1076,7 @@ function analysisFor(x,origin,id,dialect=null,card=null,structured=null,selected
   const localFormat=String(f.f||"").toUpperCase();
   if(limitedDistribution(f.u))return{access_note:"Publisher supplies a limited API sample, not a complete dataset export. Use the source service to establish total coverage and pagination before analysis.",download:f.u,download_kind:"limited_api_sample",hosts_to_allow:hosts};
   const profileNote=card?.file?.url===f.u?(card.validation?.status==="historical_unvalidated"?LEGACY_NOTE+" ":card.file.rows_exact?"The recorded dataset card read the whole file at its profiling date; its row count is exact for that version. ":"The recorded dataset card covers a bounded sample of this distribution. "):"No whole-file profile is available for this distribution. ";
-  const previewNote=previewable(x).length?"preview_dataset reads a bounded portion, and whole_file_read indicates whether that read was complete. ":"preview_dataset is not available for this record. ";
+  const previewNote=previewable(x).length||serverReadable({id:id},x)?"preview_dataset reads a bounded portion, and whole_file_read indicates whether that read was complete. ":"preview_dataset is not available for this record. ";
   const localNote=delimited?(oversized?"Download directly from the publisher and analyse locally; the file exceeds the 8 MiB relay limit.":browserRoute?"Download the file for fresh whole-file analysis, or try web_sql if the file can be read in the browser (source access and size limits apply).":"Download the selected distribution directly for fresh whole-file analysis; the dataset-level browser link does not guarantee this edition."):/XLSX|XLS|ODS/.test(localFormat)?"Download the workbook, identify the correct sheet and inspect its structure before analysing locally. The browser CSV/TSV SQL lab cannot read this workbook directly.":/ZIP/.test(localFormat)?"Download the archive, inspect its members and choose the correct data file before analysis. The browser CSV/TSV SQL lab cannot query this archive directly.":"Download the file and use a format-appropriate local reader; direct browser CSV/TSV SQL analysis is not available for this distribution.";
   return{whole_file:profileNote+previewNote+localNote,
     ...(structured?{reviewed_query:{tool:structured.tool,snapshot_version:structured.snapshot_version,note:"For supported measures and periods, use the reviewed query; it answers from a verified snapshot, not the current publisher file."}}:{}),
@@ -1109,7 +1119,7 @@ export async function getDataset(reader,args){
   const aggregateAudit=rec.quarantine?null:await fluviusEvidence(reader,d.id,analysis?.download);
   const consumptionAudit=rec.quarantine?null:await consumptionReconciliation(reader,d.id,analysis?.download);
   const municipalSnapshot=relationships?await favvMunicipalMetadata(reader,d.id,analysis?.download):null;
-  const canPreview=!archive&&previewable(x).length>0;
+  const canPreview=!archive&&(previewable(x).length>0||serverReadable(d,x));
   const spatialAccess=rec.quarantine?null:geospatialAccess(x.files);
   const environmentalEvidence=rec.quarantine?null:environmentalSourceEvidence(d.id);
   const mismatchedHeader=x.cm===1&&x.cf&&analysis?.download&&x.cf!==analysis.download;
@@ -1242,17 +1252,43 @@ async function previewArchivePartition(reader,partition,args,previewFile,referen
   while(rows.length>1&&JSON.stringify(rows).length>6000)rows.pop();
   return{...base,file:{...base.file,size_bytes:got.totalBytes??null},delimiter:DELIMITER_NAMES[delimiter]||delimiter,encoding,distribution_scope:reference?"reference_table":"calendar_month_partition",whole_file_read:!got.truncated,whole_series_read:false,header_status:conforms?"publisher_documented_headerless":"unverified_first_record_preserved",schema_evidence:{...schema,live_row_shape:conforms?"conforms":"mismatch_or_data_issue"},...(conforms?{columns:schema.fields}:{}),...(audit?{observation_evidence:evidence}:{reference_evidence:evidence}),raw_records_read:parsed.rowCount,raw_records:rows,raw_field_count:parsed.headers.length,raw_fields_displayed:fields.length,display_evidence:{returned_records:rows.length,available_sample_records:parsed.samples.length,cell_character_limit:80},parse_evidence:{partial_tail_discarded:parsed.partialTail},note:conforms?"Publisher-documented headerless positional records; first record preserved. Columns correspond to positions in raw_records. No complete observation coverage, historical join or bicycle total is established. Display cells may be clipped.":"Raw records retained because the checked rows do not fully conform to the reviewed schema. Do not interpret positional fields as validated measurements."};
 }
-export async function previewDataset(reader,args,previewFile){
+/** First rows of an Excel-only dataset, in the shape of a CSV preview, plus which sheet and header row were read. */
+async function previewWorkbook(d,x,base,rows,previewFile,reader){
+  if(!previewFile)return{...base,error:"File preview is not available on this server."};
+  const file=workbooks(x)[0],shown={format:file.f,url:file.u},web_url=reader.origin+"/?dataset="+encodeURIComponent(d.id);
+  const got=await previewFile(file.xr,WORKBOOK_BYTES);
+  if(got.error)return{...base,file:shown,error:"The publisher's file could not be read: "+got.error};
+  if(got.truncated)return{...base,file:{...shown,size_bytes:got.totalBytes||null},error:"This Excel file is larger than the "+WORKBOOK_BYTES/1024/1024+" MB a preview reads"+(got.totalBytes?" ("+Math.round(got.totalBytes/1024/1024*10)/10+" MB)":"")+", and an Excel file can only be opened whole. Download it from file.url.",web_url};
+  let w;try{w=await readWorkbook(got.bytes,rows)}catch(e){return{...base,file:shown,error:"The Excel file could not be previewed: "+(/^(the|a|its) /.test(e?.message||"")?e.message:"its content could not be read.")+" Download it from file.url.",web_url}}
+  const columns=w.columns.slice(0,MAX_PREVIEW_COLUMNS);let cellCap=MAX_CELL_CHARS;
+  const sample=n=>w.rows.slice(0,n).map(r=>Object.fromEntries(columns.map((c,i)=>[c.name,typeof r[i]==="string"?cut(r[i],cellCap):r[i]??""])));
+  const out={...base,file:{...shown,size_bytes:got.totalBytes||got.bytes.length},sheet:w.sheet,...(w.sheets.length>1?{sheets:w.sheets.slice(0,30),sheet_note:"The workbook has "+w.sheets.length+" sheets; these rows are from '"+w.sheet+"', the first with a table."}:{}),
+    header_row:w.header_row,...(w.above.length?{text_above_table:w.above.map(t=>cut(t,300))}:{}),...(w.declared_range?{declared_range:w.declared_range}:{}),
+    columns:columns.map(c=>reviewedColumn(d.id,semanticColumn(c),file.u)),...(w.columns.length>columns.length?{columns_omitted:w.columns.length-columns.length}:{}),
+    rows:sample(w.rows.length),rows_read:w.rows_read,whole_sheet_read:w.whole_sheet_read,
+    note:"Cells are the values saved in the publisher's workbook; dates are written as YYYY-MM-DD. "+(w.header_row===null?"No header row was recognised, so the columns are numbered. ":(w.header_rows>1?"The table has two header rows; column names join them as 'group | column'. ":"The header row was recognised by its shape: check it against the sheet if the names look odd. "))+(w.whole_sheet_read?"":"rows_read counts the rows read for this preview, not the rows in the sheet. ")+(w.declared_range?"declared_range is the range the workbook states for the sheet.":"")};
+  const size=()=>new TextEncoder().encode(JSON.stringify(out)).byteLength;
+  while(out.rows.length>1&&size()>MAX_PREVIEW_TEXT)out.rows.pop();
+  while(out.rows.length&&size()>MAX_PREVIEW_TEXT&&cellCap>16){cellCap=Math.max(16,Math.floor(cellCap/2));out.rows=sample(out.rows.length)}
+  return out;
+}
+
+export async function previewDataset(reader,args,previewFile,zip=false){
   const reference=archiveReferenceId(args?.id);if(reference)return previewArchivePartition(reader,null,args,previewFile,reference);
   const partition=archivePartitionId(args?.id);
   if(partition)return partition.status==="listed_at_review"?previewArchivePartition(reader,partition,args,previewFile):{error:"Requested partition was not listed in the dated publisher directory.",archive_selection:partition};
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,rows=Math.min(MAX_PREVIEW_ROWS,Math.max(1,Number(args?.rows)||10));
-  const files=previewable(x);
+  const files=zip?archives(x).map(f=>({...f,r:f.zr})):previewable(x);
   const role=rec.quarantine?null:environmentalSourceEvidence(d.id);
   const base={id:d.id,title:d.t,publisher:d.p,...(role?{reviewed_data_role:role.role,reviewed_geographic_scope:role.geography,data_role_note:role.note}:{}),landing_page:x.url||null,source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Catalogue record maintained by Belgium Data Desk; file.url is the original publisher distribution URL when a file is selected."}};
   if(rec.quarantine)return{...base,error:rec.quarantine};
   if(isPartitionArchive(d.id))return{...base,error:"This record is a partitioned archive; a reference-table preview would not be an observation preview. Choose an exact monthly file from archive_evidence in get_dataset.",archive_evidence:archiveEvidence(d.id)};
+  if(!files.length&&!structuredHint(d.id)&&archives(x).length&&previewFile){
+    const out=await previewDataset(reader,args,zipText(previewFile),true);
+    if(!out.error||!workbooks(x).length)return out;
+  }
+  if(!files.length&&!structuredHint(d.id)&&workbooks(x).length)return previewWorkbook(d,x,base,rows,previewFile,reader);
   if(!files.length&&(x.files||[]).some(f=>f.fm||f.fu))return{...base,error:"No verified CSV/TSV preview is available: a file check detected a format mismatch"+((x.files||[]).some(f=>f.fu)?"; alternate language exports have not independently been verified":"")+". Open the publisher landing page for the actual format."};
   if(!files.length&&structuredHint(d.id))return{...base,error:d.id===VAT_ID?"No CSV/TSV preview is available. Use vat_enterprise_statistics for reviewed 2025 regional NACE-BEL 2025 counts; get_dataset describes the snapshot coverage.":d.id===BANKRUPTCY_ID?"No CSV/TSV preview is available. Use bankruptcy_statistics for reviewed monthly counts by geography and NACE section. Use get_dataset for source coverage.":"No CSV/TSV preview is available. Use query_structured_dataset for reviewed historical transaction counts; choose xlsx, zip or compare explicitly. Use get_dataset for the source coverage.",related_tool:structuredHint(d.id)};
   if(!files.length)return{...base,error:"No previewable CSV/TSV file for this dataset (formats listed: "+((d.f||[]).join(", ")||"none")+"). Open the landing page or the web app link to inspect it.",web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)};
@@ -1262,7 +1298,7 @@ export async function previewDataset(reader,args,previewFile){
   const limited=limitedDistribution(file.u);
   // Keep the original file list so a dataset-level browser link is not
   // advertised as a distribution-specific SQL route.
-  const previewAnalysis=dialect=>analysisFor(x,reader.origin,d.id,{...dialect,encoding,totalBytes:got.totalBytes},card,null,file);
+  const previewAnalysis=dialect=>zip?{note:"The table is the first file inside a ZIP archive: download the archive from file.url and unpack it before querying."}:analysisFor(x,reader.origin,d.id,{...dialect,encoding,totalBytes:got.totalBytes},card,null,file);
   let got=await previewFile(file.r,PREVIEW_BYTES);
   if(got.error)return{...base,file:{format:file.f,url:file.u},error:"The publisher's file could not be read: "+got.error};
   let bytes=got.bytes;
@@ -1356,7 +1392,7 @@ export async function previewDataset(reader,args,previewFile){
   // Measures only: identifiers, codes, years and flags have no unit.
   const numeric=parsed.headers.slice(0,MAX_PREVIEW_COLUMNS).filter((h,i)=>/^(integer|number)$/.test(parsed.types[i]||"")&&!identifierKind(h)&&!isExtractionDateColumn(h)&&!/(^|[_\s-])(id|code|nis|refnis|ins|postcode|zip|jaar|year|annee|indicator|flag|nr|nummer|number)([_\s-]|$)/i.test(String(h).trim()));
   const unitColumns=parsed.headers.filter(h=>/^(unit|units|unit of measure|unit of measurement|unite|unites|unite de mesure|eenheid|eenheden|meeteenheid|masseinheit|uom)$/.test(String(h).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[_-]+/g," ").trim()));
-  const out={...base,file:{format:file.f,url:file.u,size_bytes:got.totalBytes||file.s||null},delimiter:DELIMITER_NAMES[delimiter]||delimiter,encoding,
+  const out={...base,file:{format:file.f,url:file.u,size_bytes:got.zipBytes||got.totalBytes||file.s||null,...(got.member?{file_in_archive:got.member}:{})},delimiter:DELIMITER_NAMES[delimiter]||delimiter,encoding,
     ...(commaDecimals?{decimal_separator:"comma"}:{}),...(freshness&&!seriesSemantics&&!limited?{freshness}:{}),
     ...(seriesSemantics?{series_time_semantics:seriesSemantics}:{}),...(seriesTime?{series_time_evidence:seriesTime}:{}),
     ...(cardComparison?{card_comparison:cardComparison}:{}),
@@ -1530,7 +1566,7 @@ export function researchDocument(g){
     g.authoritative_source?"Reviewed source guidance: "+g.authoritative_source.why+" "+(g.authoritative_source.caveat||""):"",
     g.reviewed_source_scope?"Reviewed regional source scope: "+JSON.stringify(g.reviewed_source_scope)+". Not evidence of a complete national observation.":"",
     g.columns?.length?"Columns: "+g.columns.join(", ")+". "+(g.field_notes?.columns||""):"",
-    "CSV/TSV preview available: "+(g.preview_available?"yes (bounded sample; live access may fail)":"no"),
+    "Preview available: "+(g.preview_available?"yes (bounded sample; live access may fail)":"no"),
     g.files?.length?"Publisher links (not necessarily verified data downloads):\n"+g.files.map(f=>"- "+f.format+" "+f.url+" ["+f.access_kind+"]"+(f.format_warning?" WARNING: "+f.format_warning:"")+(f.access_conditions?" Conditions: "+f.access_conditions:"")).join("\n"):"",
     g.analysis?.whole_file||g.analysis?.access_note||"",
     g.link_check?"Historical link checks: "+g.link_check.files_ok+"/"+g.link_check.files_checked+" answered; newest check "+g.link_check.checked_on+"; recorded format mismatches: "+g.link_check.format_mismatches+". "+g.link_check.note:"",
@@ -1653,6 +1689,8 @@ async function otherRegion(topic,args,dov,assets,flemish){
 
 // A misnamed argument used to be dropped in silence, so {municipality:"Gent"} got the figures for all of Belgium. A place under a usual
 // other name is read as the declared one; anything else is named in the answer. Declared arguments always win.
+/** Other common names for an argument, used only when the tool has the real one and it was not given. */
+const ARGUMENT_WORDS={train:"train_number",line:"ic_line",from:"from_station",to:"to_station",property_type:"type",date_from:"month_from",date_to:"month_to"};
 const PLACE_WORDS=["place","municipality","municipalities","city","town","commune","gemeente","location","area"];
 export function readArguments(properties,args){
   if(!properties||!args||typeof args!=="object"||Array.isArray(args))return{args,read_as:null,unused:[]};
@@ -1660,6 +1698,8 @@ export function readArguments(properties,args){
   for(const k of Object.keys(args)){
     if(properties[k])continue;
     delete out[k];
+    const real=ARGUMENT_WORDS[k.toLowerCase()];
+    if(real&&properties[real]&&out[real]==null&&["string","number"].includes(typeof args[k])){out[real]=args[k];continue}
     const v=args[k],usable=typeof v==="string"&&v.trim()||Array.isArray(v)&&v.length&&v.every(x=>typeof x==="string");
     if(target&&usable&&PLACE_WORDS.includes(k.toLowerCase())&&out[target]==null&&(target==="places"||typeof v==="string")&&!properties.municipality&&out.latitude==null&&out.within==null&&out.rank_by==null){out[target]=target==="places"&&!Array.isArray(v)?[v]:v;read_as={[k]:target}}
     else unused.push(k);

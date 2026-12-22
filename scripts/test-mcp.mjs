@@ -1439,7 +1439,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
       if(report.issuedAt)assert.match(citation.text,new RegExp("First published: "+report.issuedAt));
       else assert.doesNotMatch(citation.text,/First published:/);
       assert.match(citation.text,new RegExp("Reference period: "+year+"-01-01 to "+year+"-12-31"));
-      assert.match(citation.text,/CSV\/TSV preview available: no/);
+      assert.match(citation.text,/Preview available: no/);
       assert.match(citation.text,/linked report\/file itself was not read by fetch/);
       assert.equal(citation.metadata.kind,"publication");
       assert.equal(citation.metadata.url_role,"publisher_landing_page");
@@ -2244,7 +2244,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.match(heldMetadata.files[0].format_warning,/format mismatch/);
   assert.match(heldMetadata.files[1].format_warning,/not independently been verified/);
   const research=JSON.parse((await heldCall("fetch",{id:"national:pv"})).content[0].text);
-  assert.match(research.text,/CSV\/TSV preview available: no/);
+  assert.match(research.text,/Preview available: no/);
   assert.match(research.text,/WARNING: A file check found a format mismatch/);
   assert.match(research.text,/not independently been verified/);
   assert.equal(research.metadata.preview_available,false);

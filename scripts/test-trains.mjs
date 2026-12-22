@@ -175,7 +175,8 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
 }
 { // unknown train, invalid inputs
   assert.match((await run({train_number:"99999"})).error,/does not appear in Infrabel's data for yesterday/);
-  assert.match((await run({train_number:"IC 2112"})).error,/digits only/);
+  assert.match((await run({train_number:"IC 21-12"})).error,/digits only/);
+  assert.deepEqual((await run({train_number:"IC 2112"})).key_facts,(await run({train_number:"2112"})).key_facts);
   assert.match((await run({month:"2026-13"})).error,/2026-10/);
   assert.match((await run({ic_line:"ICE"})).error,/IC 01/);
   assert.match((await run({ic_line:"IC 99"})).error,/no punctuality for IC 99/);

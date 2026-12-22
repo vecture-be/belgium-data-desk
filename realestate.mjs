@@ -6,6 +6,7 @@ import { _statbelPlaces } from "./statbel.mjs";
 import { clean, today } from "./lib/tool-kit.mjs";
 
 const {places,resolvePlace,label}=_statbelPlaces;
+const TYPE_WORDS={houses:"house",huis:"house",huizen:"house",maison:"house",maisons:"house",apartments:"apartment",flat:"apartment",flats:"apartment",appartement:"apartment",appartementen:"apartment",appartements:"apartment"};
 export const TYPE_LABEL={house:"houses (all)",h23:"terraced and semi-detached houses (2-3 facades)",h4:"detached houses (4+ facades)",apartment:"apartments"};
 const AREA_NIS={country:()=>"01000",region:r=>r.key,province:r=>r.key};
 export const MIN_SALES=20;
@@ -96,6 +97,7 @@ export async function realEstatePrices(client,args={},{assets}={}){
   const P=await places(assets);if(!P)return{error:"The Statbel tables could not be read; try again shortly."};
   if(args.market==="rent")return rents(P,assets,args);
   if(args.landlord!=null||args.min_leases!=null)return {error:"landlord and min_leases require market=rent."};
+  if(typeof args.type==="string"){const t=TYPE_WORDS[args.type.trim().toLowerCase()];if(t)args={...args,type:t}}
   const meta=(await assets.json("/statbel/immo-areas-v1.json"))?.meta;
   if(!meta?.years?.length)return{error:"The Statbel real-estate metadata is unavailable."};
   if(args.rank_by&&args.rank_by!=="median_price")return{error:"rank_by must be median_price."};
