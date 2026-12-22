@@ -3,6 +3,7 @@
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
 import { gdpAnswer } from "./regional-gdp.mjs";
+import { figureRoute } from "./figure-intent.mjs";
 import { layerOf, readFeatures } from "./layer-preview.mjs";
 import { firstTextMember, readWorkbook, WORKBOOK_BYTES } from "./workbook-preview.mjs";
 import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionalToolBlocked,mapEditionEvidence,normalizeEnvironmentalGeography,environmentalGeographyNote,geospatialAccess,namedMapEditionIntent} from "./public/environment-discovery-v1.mjs";
@@ -368,7 +369,13 @@ export async function searchDatasets(reader,args={}){
   const out=await searchCatalogue(reader,args);
   if(!out||out.error||!["datasets","all"].includes(args?.scope||"datasets"))return out;
   const year=Number(args?.covers_year),q=String(args?.query||"").slice(0,200),gdp=await gdpAnswer(Number.isInteger(year)&&year>1900&&!q.includes(String(year))?q+" "+year:q,reader).catch(()=>null);
-  if(!gdp)return out;
+  if(!gdp){
+    // An everyday question for one figure gets the tool with its arguments filled in, unless the search already settled or refused a selection.
+    const t=out.related_tool,settled=t&&(t.places||t.topic||t.dataset_id)||Object.keys(out).some(k=>k.endsWith("_observation"));
+    if(settled||args.topic||args.language||args.open_licence_only||args.covers_year!=null)return out;
+    const route=await figureRoute(args.query,reader).catch(()=>null);
+    return route&&(!t||t.name===route.name)?{...out,related_tool:route}:out;
+  }
   const {query,scope,...rest}=out;
   return{query,scope,...gdp,...rest};
 }
