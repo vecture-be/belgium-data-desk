@@ -109,6 +109,14 @@ export const AUTHORITIES=[
     caveat:"This is a distinct administrative measure, not generic disposable income or fiscal income. Upper-geography administrative poverty figures are benchmarks, not official SILC poverty rates. The actual row and distribution contents have not been independently verified."
   },
   {
+    need:"income by municipality",
+    when:[["income","incomes","inkomen","inkomens","revenu","revenus","einkommen"],["municipality","municipalities","gemeente","gemeenten","commune","communes","gemeinde"]],
+    unless:["disposable","disponible","beschikbaar","beschikbare","farm","farms","landbouw","agricole","agriculture","integration","leefloon","leeflonen","rate","rates","tarief","aanslagvoet","taux","surcharge","aanvullende","additionnelle","additionnels","wallonie","wallonia","walstat","budget","begroting","finances","debt","dette"],
+    ids:["curated:statbel-fiscal-income-municipality"],
+    why:"Statbel publishes the official personal income statistics by municipality of residence, from tax returns.",
+    caveat:"This is taxable income from tax returns, not disposable income; the income year is one year before the assessment year. belgian_statistics gives the average per inhabitant and the median per return directly."
+  },
+  {
     need:"personal taxable income statistics",
     when:[["fiscal","fiscale","fiscaux","tax","taxable","belasting","belastbaar","imposable","impot"],["income","incomes","inkomen","inkomens","revenu","revenus","einkommen"]],
     unless:["cadastre","kadaster","cadastral","parcel","perceel","percelen","parcelles","vennootschap","corporate"],

@@ -6,7 +6,8 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { distributionKind,isPreviewableService } from "./distribution-kind.mjs";
 import { fileURLToPath } from "node:url";
-import { isWorkbookFile,WORKBOOK_BYTES } from "../workbook-preview.mjs";
+import { isWorkbookFile } from "../workbook-preview.mjs";
+import { NOT_TEXT } from "../archive-contents.mjs";
 import { ASSETS } from "../public/dataset-atlas-v1.mjs";
 import { EXTRA_ATLAS_ASSETS } from "../public/dataset-atlas-extra-v1.mjs";
 import { COMPLETENESS_ASSETS } from "../public/dataset-atlas-completeness-v1.mjs";
@@ -41,16 +42,19 @@ const relayableDistribution=d=>{
 const REFUSING_HOSTS=new Set(["www.sodha.be","datasets.omgeving.vlaanderen.be"]);
 // Excel files are read only by preview_dataset on the server, and only for records without a CSV/TSV file; the browser relay does not serve them.
 const workbookDistribution=d=>{
-  const x=relayDistributionParts(d),u=safeRelayUrl(x.url);return !!u&&!REFUSING_HOSTS.has(u.hostname)&&["download","declared_download"].includes(distributionKind(x,Array.isArray(d)))&&isWorkbookFile(x)&&!(x.byteSize>WORKBOOK_BYTES);
+  const x=relayDistributionParts(d),u=safeRelayUrl(x.url);return !!u&&!REFUSING_HOSTS.has(u.hostname)&&["download","declared_download"].includes(distributionKind(x,Array.isArray(d)))&&isWorkbookFile(x);
 };
 // ZIP files that open with a text table (Statbel publishes each table as .xlsx and as a zipped .txt); only its first rows are read, on the server.
+const ACCESS=new Set(Object.keys(JSON.parse(fs.readFileSync(path.resolve(__dirname,"../public/previews/access-v1.json"),"utf8")).files));
 const TEXT_ARCHIVE_HOSTS=new Set(["statbel.fgov.be","opendata.fin.belgium.be"]);
 const archiveDistribution=(d,item)=>{
   const x=relayDistributionParts(d),u=safeRelayUrl(x.url);if(!u||!TEXT_ARCHIVE_HOSTS.has(u.hostname)||!["download","declared_download"].includes(distributionKind(x,Array.isArray(d)))||!(/^zip$/i.test(clean(x.format))||/\.zip$/i.test(u.pathname)))return false;
+  if(NOT_TEXT.has(u.href)||NOT_TEXT.has(x.url)||ACCESS.has(x.url))return false;
   const first=item?.distributionChecks?.[x.url]?.spatial_prefix?.member_extensions_seen?.[0];return !first||["txt","csv","tsv"].includes(first);
 };
 function relayHosts(host){
   const h=String(host||"").toLowerCase().replace(/\.$/,"");
+  if(h==="pensionstat.be")return[h,"www."+h]; // its files redirect to the www address
   return h?[h]:[];
 }
 

@@ -1,3 +1,4 @@
+import { LAYER_BYTES } from "./layer-preview.mjs";
 import { archivePartitionId, archiveReferenceId } from "./public/dataset-archive-v1.mjs";
 import { RELAY_INDEX } from "./relay-index.mjs";
 import { DEPLOYMENT_REVISION } from "./deployment-revision.mjs";
@@ -9,7 +10,7 @@ export { FeedbackDesk } from "./feedback.mjs";
 export { SourceCacheDesk } from "./lib/durable-source-cache.mjs";
 import {layeredSourceCache} from "./lib/durable-source-cache.mjs";
 
-const MAX_RELAY_BYTES=8*1024*1024;
+const MAX_RELAY_BYTES=8*1024*1024,MAX_PART_BYTES=2*1024*1024;
 const PREVIEW_RELAY_BYTES=512*1024;
 const UPSTREAM_TIMEOUT_MS=20000;
 const EDGE_TTL_SECONDS=300;
@@ -82,16 +83,16 @@ export function ownAssetFetch(env,fetchImpl=fetch){
     return fetchImpl(url,init);
   };
 }
-async function fetchPublisher(entry,method,requestedBytes,fetchImpl){
+async function fetchPublisher(entry,method,requestedBytes,fetchImpl,from=0){
   let current=validateRelayTarget(entry);if(!current)throw Object.assign(new Error("Relay target is not a valid approved public HTTPS URL."),{status:502});
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),UPSTREAM_TIMEOUT_MS);
   try{
     for(let i=0;i<=MAX_REDIRECTS;i++){
-      const headers={accept:FIXED_ACCEPT,"user-agent":"Belgium-Data-Desk/5.0",range:"bytes=0-"+(requestedBytes-1)};
+      const headers={accept:FIXED_ACCEPT,"user-agent":"Belgium-Data-Desk/5.0",range:"bytes="+from+"-"+(from+requestedBytes-1)};
       const currentUrl=String(current),cacheKey=currentUrl+(currentUrl.includes("?")?"&":"?")+"__bdd_relay_bytes="+requestedBytes;
       let r;
       try{
-        r=await fetchImpl(currentUrl,{method,headers,redirect:"manual",signal:controller.signal,cf:method==="GET"?{cacheEverything:true,cacheTtl:EDGE_TTL_SECONDS,cacheKey}:undefined});
+        r=await fetchImpl(currentUrl,{method,headers,redirect:"manual",signal:controller.signal,cf:method==="GET"&&!from?{cacheEverything:true,cacheTtl:EDGE_TTL_SECONDS,cacheKey}:undefined});
       }catch(e){
         if(e?.name==="AbortError")throw Object.assign(new Error("Publisher fetch timed out."),{status:504});
         throw Object.assign(new Error("Publisher fetch failed."),{status:502});
@@ -153,8 +154,35 @@ export async function proxyDatasetFile(request,env={},options={}){
 
 /** For the MCP preview_dataset tool: the first maxBytes of a catalogue-indexed file, with the same host, redirect, timeout and rate limits as
  *  the browser relay. Only an opaque relay id from the generated index is accepted, never a URL. */
+async function readAll(response,limit){
+  const reader=response.body?.getReader(),parts=[];let size=0;
+  for(;reader;){const {done,value}=await reader.read();if(done)break;parts.push(value);size+=value.length;if(size>limit){await reader.cancel().catch(()=>{});break}}
+  const bytes=new Uint8Array(size);let o=0;for(const p of parts){bytes.set(p,o);o+=p.length}
+  return bytes;
+}
 export function makePreviewFile(env={},options={}){
-  return async(relayId,maxBytes)=>{
+  const get=ownAssetFetch(env,options.fetchImpl||fetch);
+  /** A byte range of an indexed Excel file that is too large to read whole (workbook-preview.mjs). */
+  const part=async(relayId,from,to,total)=>{
+    const entry=(options.index||RELAY_INDEX)[relayId];
+    if(!entry?.workbook||!(from>=0&&to>from&&to<=total&&to-from<=MAX_PART_BYTES))return{error:"the requested part is not available."};
+    try{
+      const r=(await fetchPublisher(entry,"GET",to-from,get,from)).response;
+      if(r.status!==206||r.headers.get("content-range")!=="bytes "+from+"-"+(to-1)+"/"+total){await r.body?.cancel().catch(()=>{});return{error:"the publisher does not serve parts of files."}}
+      const bytes=await readAll(r,to-from);return bytes.length===to-from?{bytes}:{error:"the publisher's answer was incomplete."};
+    }catch(e){return{error:String(e?.message||"Publisher fetch failed.")}}
+  };
+  /** A few features of a map layer named in the published index (layer-preview.mjs checks the host). */
+  const layer=async(l,count)=>{
+    if(!(await rateLimit(env,"layer:"+l.host)))return{error:"the preview rate limit for this service was reached; try again in a minute."};
+    try{
+      const r=(await fetchPublisher({url:l.request(count),hosts:[l.host]},"GET",LAYER_BYTES,get)).response;
+      if(![200,206].includes(r.status)){await r.body?.cancel().catch(()=>{});return{error:"it answered HTTP "+r.status+"."}}
+      const bytes=await readAll(r,LAYER_BYTES),cutOff=/^bytes \d+-(\d+)\/(\d+)$/.exec(r.headers.get("content-range")||"");
+      return{text:new TextDecoder().decode(bytes),truncated:bytes.length>LAYER_BYTES||!!cutOff&&Number(cutOff[1])+1<Number(cutOff[2])};
+    }catch(e){return{error:String(e?.message||"Publisher fetch failed.")}}
+  };
+  return Object.assign(async(relayId,maxBytes)=>{
     const id=String(relayId||"").toLowerCase();
     const partition=archivePartitionId(id),reference=archiveReferenceId(id);
     // Virtual archive IDs resolve only through the publisher directory
@@ -194,7 +222,7 @@ export function makePreviewFile(env={},options={}){
     if(upstream.status===206&&(total===null||rangeLength<total))truncated=true;
     const bytes=new Uint8Array(size);let o=0;for(const p of parts){bytes.set(p,o);o+=p.length}
     return{bytes,truncated,totalBytes:total,contentType:upstream.headers.get("content-type")||""};
-  };
+  },{part,layer});
 }
 
 /** For the DOV tools: one rate-limit check per tool call (key "dov"), on top of the per-answer request budget in dov.mjs. */

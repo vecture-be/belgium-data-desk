@@ -3,6 +3,7 @@
 // and bounds asset reads and parsed JSON per request. The shard format is produced by scripts/build-mcp-index.mjs.
 
 import { gdpAnswer } from "./regional-gdp.mjs";
+import { layerOf, readFeatures } from "./layer-preview.mjs";
 import { firstTextMember, readWorkbook, WORKBOOK_BYTES } from "./workbook-preview.mjs";
 import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionalToolBlocked,mapEditionEvidence,normalizeEnvironmentalGeography,environmentalGeographyNote,geospatialAccess,namedMapEditionIntent} from "./public/environment-discovery-v1.mjs";
 import {createSpatialSample} from "./public/spatial-sample-v1.mjs";
@@ -1024,7 +1025,11 @@ const previewable=x=>(x.files||[]).filter(f=>f.r&&!f.fm&&!f.fu&&(!f.a||["downloa
 const workbooks=x=>(x.files||[]).filter(f=>f.xr&&!f.fm&&!f.fu);
 /** ZIP files that open with a text table; same condition. */
 const archives=x=>(x.files||[]).filter(f=>f.zr&&!f.fm&&!f.fu);
-const serverReadable=(d,x)=>!structuredHint(d.id)&&(archives(x).length>0||workbooks(x).length>0);
+/** Access databases read once and published as a dated snapshot (index flag ax). */
+const databases=x=>(x.files||[]).filter(f=>f.ax&&!f.fm&&!f.fu);
+/** Map layers a WFS or OGC API Features service returns as a table (layer-preview.mjs). */
+const layers=x=>(x.files||[]).map(f=>({f,layer:layerOf(f)})).filter(l=>l.layer);
+const serverReadable=(d,x)=>!structuredHint(d.id)&&(archives(x).length>0||workbooks(x).length>0||databases(x).length>0||layers(x).length>0);
 const zipText=previewFile=>async(id,max)=>{
   const got=await previewFile(id,PREVIEW_BYTES*2);if(got.error)return got;
   try{const m=await firstTextMember(got.bytes,max);return{bytes:m.bytes,truncated:!m.whole,totalBytes:null,zipBytes:got.totalBytes,contentType:"",member:m.name}}catch(e){return{error:e.message}}
@@ -1252,14 +1257,49 @@ async function previewArchivePartition(reader,partition,args,previewFile,referen
   while(rows.length>1&&JSON.stringify(rows).length>6000)rows.pop();
   return{...base,file:{...base.file,size_bytes:got.totalBytes??null},delimiter:DELIMITER_NAMES[delimiter]||delimiter,encoding,distribution_scope:reference?"reference_table":"calendar_month_partition",whole_file_read:!got.truncated,whole_series_read:false,header_status:conforms?"publisher_documented_headerless":"unverified_first_record_preserved",schema_evidence:{...schema,live_row_shape:conforms?"conforms":"mismatch_or_data_issue"},...(conforms?{columns:schema.fields}:{}),...(audit?{observation_evidence:evidence}:{reference_evidence:evidence}),raw_records_read:parsed.rowCount,raw_records:rows,raw_field_count:parsed.headers.length,raw_fields_displayed:fields.length,display_evidence:{returned_records:rows.length,available_sample_records:parsed.samples.length,cell_character_limit:80},parse_evidence:{partial_tail_discarded:parsed.partialTail},note:conforms?"Publisher-documented headerless positional records; first record preserved. Columns correspond to positions in raw_records. No complete observation coverage, historical join or bicycle total is established. Display cells may be clipped.":"Raw records retained because the checked rows do not fully conform to the reviewed schema. Do not interpret positional fields as validated measurements."};
 }
+/** Rows that fit the answer: whole rows are left out first, then long cells are clipped, and both are said. */
+function fitRows(out,sample,total){
+  const size=()=>new TextEncoder().encode(JSON.stringify(out)).byteLength;let cap=MAX_CELL_CHARS;
+  out.rows=sample(total,cap);
+  while(out.rows.length>1&&size()>MAX_PREVIEW_TEXT)out.rows.pop();
+  while(out.rows.length&&size()>MAX_PREVIEW_TEXT&&cap>16){cap=Math.max(16,Math.floor(cap/2));out.rows=sample(out.rows.length,cap)}
+  return out;
+}
+const cell=(v,cap)=>v===null||v===undefined?"":typeof v==="object"?cut(JSON.stringify(v),cap):typeof v==="string"?cut(v,cap):v;
+async function previewLayer(d,x,base,rows,previewFile){
+  const {f,layer}=layers(x)[0],file={format:f.f,url:f.u},ask=n=>previewFile.layer(layer,n);
+  if(!previewFile?.layer)return{...base,error:"File preview is not available on this server."};
+  let got=await ask(rows);if(got.truncated)got=await ask(1);
+  if(got.error)return{...base,file,error:"The map service could not be read: "+got.error};
+  if(got.truncated)return{...base,file,error:"One feature of this layer is larger than a preview reads (a very detailed shape). Open the layer in a GIS program."};
+  let g;try{g=readFeatures(got.text)}catch(e){return{...base,file,error:"The layer could not be previewed: "+e.message}}
+  const columns=g.columns.slice(0,MAX_PREVIEW_COLUMNS);
+  return fitRows({...base,file,layer:layer.layer,service:layer.kind,sample_url:layer.request(rows),...(g.total!==null?{features_in_layer:g.total}:{}),...(g.geometry.length?{geometry_types_in_sample:g.geometry}:{}),
+    columns:columns.map(c=>reviewedColumn(d.id,semanticColumn(c),f.u)),...(g.columns.length>columns.length?{columns_omitted:g.columns.length-columns.length}:{}),
+    rows:[],rows_read:g.rows.length,whole_file_read:g.total!==null&&g.total===g.rows.length,
+    note:(g.rows.length?"The first features the publisher's map service returned just now, as a table; the shapes themselves are left out. ":"The map service answered, but the layer returned no features. ")+(g.total!==null?"features_in_layer is the count the service reports"+(g.total&&g.total%1000===0?"; a round number like this can be the service's own limit rather than the real total":"")+". ":"The service does not report how many features the layer has. ")+"Types are inferred from the sample. sample_url returns the same features as GeoJSON."},
+    (n,cap)=>g.rows.slice(0,n).map(r=>Object.fromEntries(columns.map(c=>[c.name,cell(r[c.name],cap)]))),g.rows.length);
+}
+async function previewDatabase(d,x,base,rows,reader){
+  const f=databases(x)[0],S=await reader.json("/previews/access-v1.json"),t=S?.files?.[f.u];
+  if(!t)return{...base,file:{format:f.f,url:f.u},error:"The recorded preview of this Access database is not available."};
+  return fitRows({...base,file:{format:f.f,url:f.u,size_bytes:t.bytes,file_in_archive:t.member},read_on:S.read_on,table:t.table,rows_in_table:t.rows_total,
+    columns:t.columns.map(([name,type])=>reviewedColumn(d.id,semanticColumn({name,type}),f.u)),other_tables:t.other_tables,rows:[],rows_read:t.rows.length,whole_file_read:false,
+    note:"An Access database inside a ZIP. This preview was read from the publisher's file on "+S.read_on+", not just now: rows_in_table and the first rows are as they were that day. The other tables explain the codes."},
+    (n,cap)=>t.rows.slice(0,Math.min(n,rows)).map(r=>Object.fromEntries(t.columns.map(([k],i)=>[k,cell(r[i],cap)]))),t.rows.length);
+}
 /** First rows of an Excel-only dataset, in the shape of a CSV preview, plus which sheet and header row were read. */
 async function previewWorkbook(d,x,base,rows,previewFile,reader){
   if(!previewFile)return{...base,error:"File preview is not available on this server."};
   const file=workbooks(x)[0],shown={format:file.f,url:file.u},web_url=reader.origin+"/?dataset="+encodeURIComponent(d.id);
   const got=await previewFile(file.xr,WORKBOOK_BYTES);
   if(got.error)return{...base,file:shown,error:"The publisher's file could not be read: "+got.error};
-  if(got.truncated)return{...base,file:{...shown,size_bytes:got.totalBytes||null},error:"This Excel file is larger than the "+WORKBOOK_BYTES/1024/1024+" MB a preview reads"+(got.totalBytes?" ("+Math.round(got.totalBytes/1024/1024*10)/10+" MB)":"")+", and an Excel file can only be opened whole. Download it from file.url.",web_url};
-  let w;try{w=await readWorkbook(got.bytes,rows)}catch(e){return{...base,file:shown,error:"The Excel file could not be previewed: "+(/^(the|a|its) /.test(e?.message||"")?e.message:"its content could not be read.")+" Download it from file.url.",web_url}}
+  let source=got.bytes;
+  if(got.truncated&&got.totalBytes&&previewFile.part)source={size:got.totalBytes,read:async(from,to)=>{
+    if(to<=got.bytes.length)return got.bytes.subarray(from,to);
+    const r=await previewFile.part(file.xr,from,to,got.totalBytes);if(r.error)throw Error("the publisher's file could not be read in parts ("+r.error.replace(/\.$/,"")+").");return r.bytes}};
+  else if(got.truncated)return{...base,file:{...shown,size_bytes:got.totalBytes||null},error:"This Excel file is larger than the "+WORKBOOK_BYTES/1024/1024+" MB a preview reads"+(got.totalBytes?" ("+Math.round(got.totalBytes/1024/1024*10)/10+" MB)":"")+", and an Excel file can only be opened whole. Download it from file.url.",web_url};
+  let w;try{w=await readWorkbook(source,rows)}catch(e){return{...base,file:shown,error:"The Excel file could not be previewed: "+(/^(the|a|its) /.test(e?.message||"")?e.message:"its content could not be read.")+" Download it from file.url.",web_url}}
   const columns=w.columns.slice(0,MAX_PREVIEW_COLUMNS);let cellCap=MAX_CELL_CHARS;
   const sample=n=>w.rows.slice(0,n).map(r=>Object.fromEntries(columns.map((c,i)=>[c.name,typeof r[i]==="string"?cut(r[i],cellCap):r[i]??""])));
   const out={...base,file:{...shown,size_bytes:got.totalBytes||got.bytes.length},sheet:w.sheet,...(w.sheets.length>1?{sheets:w.sheets.slice(0,30),sheet_note:"The workbook has "+w.sheets.length+" sheets; these rows are from '"+w.sheet+"', the first with a table."}:{}),
@@ -1291,6 +1331,8 @@ export async function previewDataset(reader,args,previewFile,zip=false){
     return book.error?{...book,archive_error:out.error}:book;
   }
   if(!files.length&&!structuredHint(d.id)&&workbooks(x).length)return previewWorkbook(d,x,base,rows,previewFile,reader);
+  if(!files.length&&!structuredHint(d.id)&&databases(x).length)return previewDatabase(d,x,base,rows,reader);
+  if(!files.length&&!structuredHint(d.id)&&layers(x).length)return previewLayer(d,x,base,rows,previewFile);
   if(!files.length&&(x.files||[]).some(f=>f.fm||f.fu))return{...base,error:"No verified CSV/TSV preview is available: a file check detected a format mismatch"+((x.files||[]).some(f=>f.fu)?"; alternate language exports have not independently been verified":"")+". Open the publisher landing page for the actual format."};
   if(!files.length&&structuredHint(d.id))return{...base,error:d.id===VAT_ID?"No CSV/TSV preview is available. Use vat_enterprise_statistics for reviewed 2025 regional NACE-BEL 2025 counts; get_dataset describes the snapshot coverage.":d.id===BANKRUPTCY_ID?"No CSV/TSV preview is available. Use bankruptcy_statistics for reviewed monthly counts by geography and NACE section. Use get_dataset for source coverage.":"No CSV/TSV preview is available. Use query_structured_dataset for reviewed historical transaction counts; choose xlsx, zip or compare explicitly. Use get_dataset for the source coverage.",related_tool:structuredHint(d.id)};
   if(!files.length)return{...base,error:"No previewable CSV/TSV file for this dataset (formats listed: "+((d.f||[]).join(", ")||"none")+"). Open the landing page or the web app link to inspect it.",web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)};
@@ -1714,6 +1756,14 @@ export async function callTool(env,origin,name,args,options={}){
   if(!read.unused.length||!Array.isArray(out?.key_facts))return result;
   return asText({...out,key_facts:[...out.key_facts,"Not used, because this tool has no such argument: "+read.unused.map(k=>"'"+k.slice(0,40)+"'").join(", ")+". Check that the answer covers what was asked."],arguments_not_used:read.unused});
 }
+/** A long monthly series as one list of column names and a list of values per month: every month stays, the repeated names go. */
+const LONG_SERIES=36;
+export function compactMonths(out){
+  if(!Array.isArray(out?.rows)||out.rows.length<=LONG_SERIES)return out;
+  const row_columns=Object.keys(out.rows[0]),next={};
+  for(const [k,v] of Object.entries(out)){if(k==="rows")next.row_columns=row_columns;next[k]=k==="rows"?v.map(r=>row_columns.map(c=>r[c])):v}
+  return next;
+}
 async function runTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch=null,reader=null}={}){
   const assets=reader||makeReader(env,origin);
   const useDetail=DETAIL_ENABLED(env)&&supportsDetail(name);
@@ -1728,7 +1778,7 @@ async function runTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch
     const client=makeDovClient({fetchImpl:dov.fetchImpl,sourceCache:dov.sourceCache,hosts:tool.hosts,maxRequests:tool.maxRequests});
     let out=await tool.run(client,args||{},{assets});
     if(out?.error&&REGIONAL_TOPICS[name])out=await otherRegion(REGIONAL_TOPICS[name],args||{},dov,assets,out);
-    return answer(withPrecision(out,name));
+    return answer(withPrecision(name==="bankruptcy_statistics"?compactMonths(out):out,name));
   }
   reader=assets;
   if(name==="search_datasets")return answer(await searchDatasets(reader,args));

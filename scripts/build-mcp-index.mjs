@@ -26,6 +26,7 @@ import { DETAIL_CHUNK, DOC_CHUNK, idShard, prefixKey, tokenShard, tokenize, titl
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url)),pub=path.resolve(__dirname,"../public");
 const clean=s=>String(s??"").replace(/\s+/g," ").trim();
+const accessPreviews=new Set(Object.keys(JSON.parse(fs.readFileSync(new URL("../public/previews/access-v1.json",import.meta.url),"utf8")).files));
 const relayIdFor=url=>"f_"+createHash("sha256").update(url).digest("hex").slice(0,32);
 /** Some catalogues declare a format as a vocabulary URI; show the last path segment. */
 // One label per format: ISO and DCAT records spell them "ESRI Shapefile (.shp)", "CSV CSV", "TIFF (.tif, .tiff)", "application/xml", "x c"…
@@ -141,7 +142,7 @@ export function toDocs(it,relay){
     const r=relayIdFor(d.url);
     const kind=distributionKind({...d,format:formatLabel(d.format||"")},!!it.curated);
     const mismatch=(it.formatMismatchUrls||[]).includes(d.url),unverified=!mismatch&&(it.formatUnverifiedUrls||[]).includes(d.url);
-    return{f:formatLabel(d.format||""),u:d.url,a:kind,...(it.distributionChecks?.[d.url]?{check:it.distributionChecks[d.url]}:{}),...(mismatch?{fm:1}:{}),...(unverified?{fu:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&!unverified&&relay&&relay[r]&&(["download","declared_download"].includes(kind)||isPreviewableService({...d,format:formatLabel(d.format||"")}))?(relay[r].workbook?{xr:r}:relay[r].archive?{zr:r}:{r}):{})};
+    return{f:formatLabel(d.format||""),u:d.url,a:kind,...(it.distributionChecks?.[d.url]?{check:it.distributionChecks[d.url]}:{}),...(mismatch?{fm:1}:{}),...(unverified?{fu:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&!unverified&&accessPreviews.has(d.url)?{ax:1}:{}),...(!mismatch&&!unverified&&relay&&relay[r]&&(["download","declared_download"].includes(kind)||isPreviewableService({...d,format:formatLabel(d.format||"")}))?(relay[r].workbook?{xr:r}:relay[r].archive?{zr:r}:{r}):{})};
   });
   const descriptionEvidence=publisherDescriptionEvidence(desc);
   const detail={fq:cleanFrequency(it.frequency),...(descriptionEvidence?{de:descriptionEvidence}:{}),g:cityGeography(it.provider,it.geoCoverage),url:httpsLink(it.officialUrl||""),ce:it.contactEmail||"",cu:it.contactUrl||"",d:cutText(desc,600),...(desc.length>600||/…$/.test(desc)?{dt:1}:{}),...(dp||mp||cm?{pd:{...(dp?{data_processed_at:dp}:{}),...(mp?{metadata_processed_at:mp}:{}),...(cm?{catalogue_modified_at:cm}:{})}}:{}),
@@ -387,7 +388,7 @@ async function main(){
     end_only:built.docs.filter(d=>d.yb==="end_only").length,explicit_ongoing:built.docs.filter(d=>d.yb==="ongoing_description").length,
     previously_inferred_current_year:affected.length,top_affected_publishers:Object.entries(publisherCounts).sort((a,b)=>b[1]-a[1]).slice(0,8)}));
   const indexJson=fs.existsSync(idx)?JSON.parse(fs.readFileSync(idx,"utf8")):{};
-  const meta={server:"belgium-open-data",catalogue_built:hv.generatedAt||indexJson.generatedAt||null,records:built.docs.length,curated_records:curated.length,ranges:built.ranges,
+  const meta={server:"belgium-open-data",catalogue_built:hv.generatedAt||indexJson.generatedAt||null,records:built.docs.length,publishers:new Set(built.docs.map(d=>d.p).filter(Boolean)).size,curated_records:curated.length,ranges:built.ranges,
     scopes:Object.fromEntries(SCOPES.map(s=>[s.id,{label:s.label,hint:s.hint,count:counts[s.id]||0}])),
     dataset_topics_scope:"datasets",
     dataset_topics:Object.fromEntries(Object.entries(topics).sort((a,b)=>b[1]-a[1]).map(([id,n])=>[id,{label:TOPIC_LABELS[id],count:n}])),

@@ -5,7 +5,9 @@ import { firstTextMember, inflateStart, readWorkbook, isWorkbookFile, WORKBOOK_B
 import { previewDataset, getDataset, readArguments } from "../mcp-server.mjs";
 import { buildRelayIndex, relayId } from "./relay-index-lib.mjs";
 import { toDocs } from "./build-mcp-index.mjs";
-import { proxyDatasetFile } from "../worker.mjs";
+import { makePreviewFile, proxyDatasetFile } from "../worker.mjs";
+import { randomBytes } from "node:crypto";
+import { NOT_TEXT } from "../archive-contents.mjs";
 
 const zip=files=>{
   const parts=[],dir=[];let at=0;
@@ -60,12 +62,12 @@ const long=book([{name:"L",ref:"A1:B60001",rows:`<row r="1">${t("A1","a")}${t("B
 assert.equal(l.rows.length,5);assert.equal(l.whole_sheet_read,false);assert.ok(l.rows_read<60);
 await assert.rejects(readWorkbook(new TextEncoder().encode("<!doctype html><title>moved</title>")),/web page/);await assert.rejects(readWorkbook(long.subarray(0,5000)),/not a complete/);
 
-// only Excel-only records list a workbook; refused hosts and oversized files stay out; the browser relay does not serve it
+// only Excel-only records list a workbook; refused hosts stay out; the browser relay does not serve it
 const U="https://statbel.fgov.be/files/a.xlsx",rec=(id,distributions)=>({id,title:"Permits "+id,provider:"Statbel",dataKind:"dataset",distributions});
 const X={name:"a.xlsx",format:"XLSX",url:U},C={name:"b.csv",format:"CSV",url:"https://statbel.fgov.be/files/b.csv"};
 assert.ok(isWorkbookFile(X)&&!isWorkbookFile(C)&&!isWorkbookFile({format:"XLS",url:"https://a.be/a.xls"}));
 const {index}=buildRelayIndex([rec("one",[X])]);assert.equal(index[relayId(U)].workbook,true);
-assert.ok(!buildRelayIndex([rec("two",[X,C])]).index[relayId(U)]);assert.ok(!buildRelayIndex([rec("big",[{...X,byteSize:WORKBOOK_BYTES+1}])]).index[relayId(U)]);
+assert.ok(!buildRelayIndex([rec("two",[X,C])]).index[relayId(U)]);assert.equal(buildRelayIndex([rec("big",[{...X,byteSize:WORKBOOK_BYTES+1}])]).index[relayId(U)].workbook,true);
 assert.deepEqual(buildRelayIndex([rec("no",[{...X,url:"https://www.sodha.be/a.xlsx"}])]).index,{});
 let fetched=0;assert.equal((await proxyDatasetFile(new Request("https://data.vecture.be/api/dataset-file/"+relayId(U)),{},{index,fetchImpl:async()=>{fetched++;return new Response("x")}})).status,404);assert.equal(fetched,0);
 const Z={name:"a.zip",format:"ZIP",url:"https://statbel.fgov.be/files/a.zip"},both=buildRelayIndex([rec("one",[X,Z])]).index;assert.equal(both[relayId(Z.url)].archive,true);
@@ -91,4 +93,20 @@ const neither=await previewDataset(reader2,{id:"one"},async id=>id===relayId(Z.u
 // other common argument names reach the argument the tool has, never over a value that was given
 const P={train_number:{},ic_line:{},station:{}};
 assert.deepEqual(readArguments(P,{train:"IC 1515"}).args,{train_number:"IC 1515"});assert.deepEqual(readArguments(P,{train:1,train_number:2}),{args:{train_number:2},read_as:null,unused:["train"]});
+// a workbook over the limit is read in parts: same answer as reading it whole, for a fraction of the bytes
+{const wide=book([{name:"Cover",rows:`<row r="1">${t("A1","Read me")}</row>`},{name:"Big",ref:"A1:C9000",rows:`<row r="1">${t("A1","a")}${t("B1","b")}${t("C1","s")}</row>`+Array.from({length:9000},(_,i)=>`<row r="${i+2}">${n("A"+(i+2),i)}${t("B"+(i+2),i<9?"x"+i:randomBytes(500).toString("base64"))}${s("C"+(i+2),i%2)}</row>`).join("")}],{strings:["<t>one</t>","<t>two</t>"]});
+assert.ok(wide.length>WORKBOOK_BYTES);let asked=0;
+const source={size:wide.length,read:async(a,b)=>{assert.ok(a>=0&&b<=wide.length&&b>a);asked+=b-a;return wide.subarray(a,b)}},inParts=await readWorkbook(source,5);
+assert.deepEqual(inParts,await readWorkbook(wide,5));assert.equal(inParts.sheet,"Big");assert.deepEqual(inParts.rows[1],[1,"x1","two"]);assert.ok(asked<wide.length/2,asked+" of "+wide.length);
+// through the Worker: only byte ranges of the listed file, each checked; a publisher without ranges gives a plain error
+const ranges=[],serve=async(url,o)=>{assert.equal(url,U);const [,a,b]=/^bytes=(\d+)-(\d+)$/.exec(o.headers.range).map(Number);ranges.push([a,b]);const e=Math.min(b,wide.length-1);return new Response(wide.subarray(a,e+1),{status:206,headers:{"content-range":`bytes ${a}-${e}/${wide.length}`}})};
+const q=await previewDataset(reader,{id:"one",rows:3},makePreviewFile({},{index,fetchImpl:serve}));
+assert.equal(q.error,undefined);assert.equal(q.sheet,"Big");assert.deepEqual(q.rows[0],{a:0,b:"x0",s:"one"});assert.ok(ranges.some(([a])=>a>0));
+const once=async(url,o)=>/^bytes=0-/.test(o.headers.range)?serve(url,o):new Response("x",{status:200});
+assert.match((await previewDataset(reader,{id:"one"},makePreviewFile({},{index,fetchImpl:once}))).error,/does not serve parts/);
+const outside=makePreviewFile({},{index,fetchImpl:async()=>assert.fail("not fetched")});
+assert.ok((await outside.part("f_"+"0".repeat(32),0,10,100)).error);assert.ok((await outside.part(relayId(U),90,200,100)).error);assert.ok((await outside.part(relayId(U),0,9e6,1e7)).error);
+await assert.rejects(readWorkbook({size:9e6,read:async(a,b)=>new Uint8Array(b-a)}),/not a complete/)}
+// archives known to hold something other than a text table promise no preview
+{const known=[...NOT_TEXT][0];assert.deepEqual(buildRelayIndex([rec("map",[{name:"a",format:"ZIP",url:known}])]).index,{})}
 console.log("workbook preview tests passed");
