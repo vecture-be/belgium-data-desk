@@ -3,7 +3,7 @@
 ## Where it runs
 
 - Cloudflare account dedicated to Belgium Data Desk (Workers free plan). Worker `belgium-data-desk`, `https://belgium-data-desk.belgian-data.workers.dev`.
-- Deploys come from `.github/workflows/deploy.yml` on push to `main`, weekly (Monday 04:43 UTC, catalogue refresh) and after the Sunday link-health probe.
+- Deploys come from `.github/workflows/deploy.yml` on push to `main`, weekly (Monday 04:43 UTC, catalogue refresh) and after the link-health probe (Sunday in full, Wednesday only for links without a recent answer).
 - Repository settings it needs: secrets `CLOUDFLARE_API_TOKEN` (scoped: Workers Scripts Edit, Workers Routes Edit, Account Analytics Read) and `CLOUDFLARE_ACCOUNT_ID`; variables `PUBLIC_URL` (the address the post-deploy smoke test calls) and `GOOGLE_SITE_VERIFICATION` (the Search Console token, already public in the page).
 - One-time account step: enable Workers Analytics Engine in the dashboard (Workers & Pages → Analytics Engine). Until then a deploy fails with error 10089, because `wrangler.jsonc` binds `MCP_USAGE`.
 

@@ -375,3 +375,14 @@ console.log("probe-links pacing and carry-forward tests passed");
   assert.deepEqual(order.map(w=>w.url),["never","failed","old","new"]);
   console.log("pace recovery and oldest-first tests passed");
 }
+
+// A refusal keeps the host's own explanation, and a catch-up run knows which links it can leave alone.
+{
+  const {runProbes,recentRows}=await import("./probe-links.mjs");
+  const r=await runProbes([{url:"https://quota.example/a.csv",fmt:"CSV"}],{retryDelayMs:1,maxBackoffMs:2,fetchImpl:async()=>new Response("<b>Too many</b> requests",{status:429,headers:{"x-ratelimit-remaining":"0"}})});
+  assert.equal(r.stats.objections["quota.example"],"requests left 0; Too many requests");
+  const now=Date.parse("2026-12-23T00:00:00Z"),row=(url,checkedAt,extra={})=>({url,fmt:"CSV",status:200,sniff:"delimited",checkedAt,...extra});
+  const kept=recentRows([row("a","2026-12-21T00:00:00Z"),row("a","2026-12-22T00:00:00Z"),row("old","2026-12-10T00:00:00Z"),{url:"b",fmt:"CSV",error:"host_refused",checkedAt:"2026-12-22T00:00:00Z"}],4,now);
+  assert.deepEqual([...kept].map(([u,x])=>[u,x.checkedAt]),[["a","2026-12-22T00:00:00Z"]]);
+  console.log("objection and catch-up tests passed");
+}
