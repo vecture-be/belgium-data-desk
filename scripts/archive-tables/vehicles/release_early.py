@@ -54,6 +54,26 @@ def weak_columns(s):
     s["closed"] = [n for n in s["closed"] if all(r[8][L.index(n)] is None or r[8][L.index(n)] >= .34 for r in s["rows"])]
 
 
+def true_totals(s):
+    """a closed column is published with the total it adds up to, and only when that total was read on the page.
+    Where some towns stay unread, what is left for them must itself be a possible row: nothing negative, and adding up."""
+    if not s["total"]: s["closed"] = []; return
+    L = s["layout"]; every = [r[4] for r in s["rows"]] + [x[2] for x in s["extra_values"]]
+    if L[-1] == T and None not in s["total"] and any(None in v for v in every):
+        left = [t - sum(v[k] or 0 for v in every) for k, t in enumerate(s["total"])]
+        if min(left) >= 0 and sum(left[:-1]) == left[-1]: return
+    keep = []
+    for n in s["closed"]:
+        k = s["layout"].index(n); v = [r[4][k] for r in s["rows"]] + [x[2][k] for x in s["extra_values"]]
+        if None in v or sum(v) not in [t[k] for t in s["total_reads"]] and sum(v) != s["total"][k]: DROPPED.append((s["year"], s["arr"], n)); continue
+        if sum(v) != s["total"][k]: FIXED.append((s["year"], s["arr"], n, s["total"][k], sum(v))); s["total"][k] = sum(v)
+        keep.append(n)
+    s["closed"] = keep
+
+
+DROPPED, FIXED = [], []
+
+
 def spikes(rows):
     """figures far out of line with the volumes before and after (corrected for the general growth) are withheld"""
     bad = set()
@@ -81,7 +101,7 @@ def spikes(rows):
 def main():
     D = json.load(open(sys.argv[1], encoding="utf-8")); rows = []; stats = {}
     for s in D:
-        weak_columns(s); y, L, a = s["year"], s["layout"], s["arr"]; two = y >= 1966; nis, nl, fr = arr_name(a); st = stats.setdefault(y, collections.Counter())
+        true_totals(s); weak_columns(s); y, L, a = s["year"], s["layout"], s["arr"]; two = y >= 1966; nis, nl, fr = arr_name(a); st = stats.setdefault(y, collections.Counter())
         put = lambda v: [("" if (x := dict(zip(L, v)).get(k)) is None else x) for k in OUT]
         t = s["total"]
         if t:
@@ -104,6 +124,7 @@ def main():
     rows.sort(key=lambda r: (r[0], r[1], r[2] or "99999", r[3], r[5]))
     for r in rows:  # 1964 counts motorcycles in two classes
         if r[13] != "" and r[14] != "": r[12] = r[13] + r[14]
+    print("columns no longer closed", len(DROPPED), DROPPED[:20]); print("totals corrected", len(FIXED), FIXED)
     out = Path(sys.argv[2])
     src = sorted({r[17] for r in rows}); si = {x: i for i, x in enumerate(src)}; areas = {}; num = lambda x: None if x == "" else x
     for r in rows: areas.setdefault((r[1], r[2], r[3], r[4], r[5] if r[1] == "municipality" else ""), []).append([r[0], *map(num, r[6:13]), num(r[15]), {"closed": 0, "two_pdfs": 1, "row_sum": 3}[r[16]], si[r[17]], r[18]])

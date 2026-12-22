@@ -1,7 +1,7 @@
 const el=id=>document.getElementById(id),KIND={country:"Country",arrondissement:"Arrondissement",municipality:"Municipality"};
 const BASIS=["adds up with the arrondissement","same in Dutch and French volume","sum of arrondissements","adds up, readings agree"];
 let d,area;
-const label=a=>(a[2]===a[3]?a[2]:a[2]+" / "+a[3])+(a[0]==="municipality"?(!a[1]&&a[5]?" (arr. "+a[5]+")":""):" ("+KIND[a[0]].toLowerCase()+")");
+const label=a=>(a[2]===a[3]?a[2]:a[2]+" / "+a[3])+(a[6]?a[6]:a[0]==="municipality"?(!a[1]&&a[5]?" (arr. "+a[5]+")":""):" ("+KIND[a[0]].toLowerCase()+")");
 const num=v=>v==null?"–":v.toLocaleString("en-BE");
 const fold=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 function render(){
@@ -23,5 +23,7 @@ try{const [late,early]=await Promise.all(["./vehicle-stock-v1.json","./vehicle-s
   const at=late.sources.length,known=new Map(late.areas.filter(a=>a[1]).map(a=>[a[0]+a[1],a]));d=late;d.sources.push(...early.sources);
   for(const [kind,nis,nl,fr,arr,rows] of early.areas){for(const r of rows)r[10]+=at;const a=nis&&known.get(kind+nis);
     if(a)a[4]=rows.concat(a[4]);else d.areas.push([kind,nis,nl,fr,rows,arr])}
+  const twice=new Map();for(const a of d.areas)twice.set(label(a),(twice.get(label(a))||0)+1);
+  for(const a of d.areas)if(twice.get(label(a))>1){const y=a[4].map(r=>r[0]);a[6]=" ("+(a[5]?"arr. "+a[5]+", ":"")+y[0]+"–"+y.at(-1)+")"} // same name, other code
   for(const a of d.areas)el("areas").append(new Option(label(a)));
   el("area").value=label(d.areas[0]);render()}catch{el("status").textContent="Data could not be loaded."}
