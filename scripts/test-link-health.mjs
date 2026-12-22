@@ -386,3 +386,22 @@ console.log("probe-links pacing and carry-forward tests passed");
   assert.deepEqual([...kept].map(([u,x])=>[u,x.checkedAt]),[["a","2026-12-22T00:00:00Z"]]);
   console.log("objection and catch-up tests passed");
 }
+
+// A used-up daily quota stops the requests to that host at once; a quota on one dataset skips only that dataset.
+{
+  const {runProbes,quotaOf}=await import("./probe-links.mjs");
+  const body=(error)=>JSON.stringify({error,reset_time:new Date(Date.now()+6*3600000).toISOString(),call_limit:5000,limit_time_unit:"day"});
+  const run=async error=>{let asked=0;
+    const r=await runProbes(Array.from({length:40},(_,i)=>({url:"https://quota.example/"+i+".csv",fmt:"CSV"})),{retryDelayMs:1,maxBackoffMs:5,fetchImpl:async u=>{asked++;
+      return error&&(error.includes("dataset")?String(u).endsWith("/3.csv"):true)?new Response(body(error),{status:429}):new Response("a;b\n1;2\n3;4\n",{status:200,headers:{"content-type":"text/csv"}})}});
+    return{asked,...r};
+  };
+  const host=await run("You have exceeded the requests limit for anonymous users.");
+  assert.ok(host.asked<=3,"asked "+host.asked);
+  assert.equal(host.stats.notChecked,40);assert.equal(host.stats.hostRefused,0);assert.equal(host.stats.broken,0);
+  assert.ok(host.stats.quotaUsedUp["quota.example"]);assert.ok(host.results.every(r=>r.quota_reset));
+  const one=await run("You have exceeded your quota of 150 api calls per day on this dataset.");
+  assert.equal(one.asked,40);assert.equal(one.stats.ok,39);assert.equal(one.stats.notChecked,1);assert.deepEqual(one.stats.quotaUsedUp,{});
+  assert.equal(quotaOf("<html>busy</html>"),null);
+  console.log("daily quota tests passed");
+}

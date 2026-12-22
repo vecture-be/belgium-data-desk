@@ -85,8 +85,8 @@ async function loadWork(){
 }
 const SNIFF_BYTES=32768,PROFILE_BYTES=256*1024;
 const LDES_ACCEPT="application/ld+json, text/turtle;q=0.9, */*;q=0.1",LDES_TERMS=/w3id\.org\/(ldes|tree)|ldes#|\bldes:EventStream|"EventStream"|\btree:(relation|member|view|node|Node)/;
-const TRANSIENT=/^(UND_ERR_CONNECT_TIMEOUT|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|UND_ERR_SOCKET|TimeoutError|AbortError|HTTP 429|HTTP 502|HTTP 503|HTTP 504)$/;
-const REFUSAL=/^(UND_ERR_CONNECT_TIMEOUT|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|UND_ERR_SOCKET|TimeoutError|AbortError|HTTP 401|HTTP 403|HTTP 429|HTTP 503)$/,REFUSE_AFTER=8;
+const TRANSIENT=/^(ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR|UND_ERR_CONNECT_TIMEOUT|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|UND_ERR_SOCKET|TimeoutError|AbortError|HTTP 429|HTTP 502|HTTP 503|HTTP 504)$/;
+const REFUSAL=/^(ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR|UND_ERR_CONNECT_TIMEOUT|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|UND_ERR_SOCKET|TimeoutError|AbortError|HTTP 401|HTTP 403|HTTP 429|HTTP 503)$/,REFUSE_AFTER=8;
 const failureKey=r=>r.error||(r.status>=400?"HTTP "+r.status:null);
 const hostOf=u=>{try{return new URL(u).host}catch{return"bad"}};
 
@@ -113,11 +113,17 @@ export function retryAfterMs(value,now=Date.now()){
   return Number.isFinite(ms)?Math.max(0,ms):null;
 }
 
+/** Opendatasoft portals say when a used-up daily quota comes back, and whether it covers the portal or only one dataset. Null for anything else. */
+export function quotaOf(text){
+  let j;try{j=JSON.parse(text)}catch{return null}
+  const resetAt=Date.parse(j?.reset_time);
+  return Number.isFinite(resetAt)&&Number(j.call_limit)>0?{scope:/on this dataset/i.test(String(j.error))?"dataset":"host",resetAt}:null;
+}
 /** What a host says when it asks us to slow down: its quota headers and the start of its message, so a refusal can be explained afterwards. */
-async function objection(res){
+async function objection(res,r){
   const left=res.headers.get("x-ratelimit-remaining"),reset=res.headers.get("x-ratelimit-reset"),retry=res.headers.get("retry-after");let text="";
-  try{const reader=res.body?.getReader();if(reader){const {value}=await reader.read();text=new TextDecoder().decode((value||new Uint8Array()).subarray(0,600)).replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,200);await reader.cancel()}}catch{}
-  return [left!==null&&"requests left "+left,reset&&"reset "+reset,retry&&"retry after "+retry,text].filter(Boolean).join("; ")||"no reason given";
+  try{const reader=res.body?.getReader();if(reader){const {value}=await reader.read();const raw=new TextDecoder().decode((value||new Uint8Array()).subarray(0,2000));r.quota=quotaOf(raw);text=raw.slice(0,600).replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,200);await reader.cancel()}}catch{}
+  r.objection=[left!==null&&"requests left "+left,reset&&"reset "+reset,retry&&"retry after "+retry,text].filter(Boolean).join("; ")||"no reason given";
 }
 export async function probe(w,{fetchImpl=fetch,timeoutMs=20000}={}){
   const t0=Date.now(),r={url:w.url,fmt:w.fmt,ds:w.ds,prov:w.prov,...(w.probeUrl&&w.probeUrl!==w.url?{probe_url:w.probeUrl}:{})};
@@ -134,7 +140,7 @@ export async function probe(w,{fetchImpl=fetch,timeoutMs=20000}={}){
     if(res.status===429||res.status===503){const wait=retryAfterMs(res.headers.get("retry-after"));if(wait!==null)r.retryAfterMs=wait}
     r.range=res.status===206;r.lastModified=res.headers.get("last-modified")||null;r.cors=res.headers.get("access-control-allow-origin")||null;
     if(!res.ok){
-      if(res.status===429||res.status===503)r.objection=await objection(res);
+      if(res.status===429||res.status===503)await objection(res,r);
       else try{await res.body?.cancel()}catch{}
       r.ms=Date.now()-t0;r.checkedAt=new Date().toISOString();
       return r;
@@ -192,7 +198,7 @@ export function limiter(max){
 export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=20000,retryDelayMs=2000,refuseAfter=REFUSE_AFTER,concurrency=3,maxConcurrent=24,maxBackoffMs=60000,maxGapMs=8000,throttleRetries=4,deadlineMs=Infinity,onProgress=null}={}){
   const byHost=new Map(),startedAt=Date.now(),slot=limiter(maxConcurrent),orderOf=new WeakMap();
   for(const w of work){const h=hostOf(w.url);(byHost.get(h)||byHost.set(h,[]).get(h)).push(w)}
-  const stats={probed:0,retried:0,ok:0,formatMismatch:0,broken:0,inconclusive:0,hostRefused:0,notChecked:0,throttled:0,secondPassHosts:0,refused:{},refusedWith:{},throttledHosts:{},objections:{},inconclusiveWith:{}};
+  const stats={probed:0,retried:0,ok:0,formatMismatch:0,broken:0,inconclusive:0,hostRefused:0,notChecked:0,throttled:0,secondPassHosts:0,refused:{},refusedWith:{},throttledHosts:{},quotaUsedUp:{},objections:{},inconclusiveWith:{}};
   const recordLine=raw=>{
     const row={...raw,...interpretProbe(raw),url:raw.url,fmt:raw.fmt};
     if(outStream)outStream.write(JSON.stringify(row)+"\n");
@@ -217,25 +223,26 @@ export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=2
       const at=Math.max(Date.now(),pace.nextAt);pace.nextAt=at+pace.gapMs;
       if(at>Date.now())await sleepMs(at-Date.now());
     };
-    let asked=0;
+    let asked=0,quotaUntil=0;
     const oneAtATime=limiter(1);
     const send=async w=>{await turn();const order=++asked,r=await slot(()=>probe(w,{fetchImpl,timeoutMs}));orderOf.set(r,order);return r};
     // once a host has objected, retries from the lanes that were already running queue up too
     const ask=w=>pace.slow?oneAtATime(()=>send(w)):send(w);
     const throttle=r=>{
-      stats.throttled++;stats.objections[h]??=r.objection;
-stats.throttledHosts[h]=(stats.throttledHosts[h]||0)+1;pace.slow=true;pace.answered=0;
+      stats.throttled++;stats.objections[h]??=r.objection;stats.throttledHosts[h]=(stats.throttledHosts[h]||0)+1;pace.slow=true;pace.answered=0;
       // requests already under way when the host first objected are one objection, not several
       const fresh=orderOf.get(r)>pace.slowedAt;if(fresh){pace.strikes++;pace.slowedAt=asked}
       const wait=Math.min(maxBackoffMs,r.retryAfterMs??retryDelayMs*2**(pace.strikes-1));
       if(fresh)pace.gapMs=Math.min(maxGapMs,Math.max(retryDelayMs/8,pace.gapMs*2));
       pace.nextAt=Math.max(pace.nextAt,Date.now()+wait);
     };
+    const usedUp=r=>!!r.quota&&r.quota.resetAt-Date.now()>maxBackoffMs;
     const lane=async n=>{
       while(queue.length){
         if(pace.slow&&n>0)return;   // a throttled host continues in one lane
         const w=queue.shift();
         if(late()){emit(skipped(w,"not_checked"));continue}
+        if(Date.now()<quotaUntil){emit(skipped(w,"not_checked",{quota_reset:new Date(quotaUntil).toISOString()}));continue}
         const refusedWith=gate.refused(h);
         if(refusedWith){
           if(final||[...failures].every(k=>DENIED.test(k)))emit(skipped(w,"host_refused",{refused_with:refusedWith}));
@@ -243,7 +250,14 @@ stats.throttledHosts[h]=(stats.throttledHosts[h]||0)+1;pace.slow=true;pace.answe
           continue;
         }
         let r=await ask(w),k=failureKey(r),retried=false;
-        for(let i=0;k&&THROTTLED.test(k)&&i<throttleRetries&&!gate.refused(h)&&!late();i++){throttle(r);retried=true;r=await ask(w);k=failureKey(r)}
+        for(let i=0;k&&THROTTLED.test(k)&&i<throttleRetries&&!usedUp(r)&&!gate.refused(h)&&!late();i++){throttle(r);retried=true;r=await ask(w);k=failureKey(r)}
+        // a quota that only returns hours from now: nothing to wait for, and it says nothing about the link
+        if(usedUp(r)){
+          const reset=new Date(r.quota.resetAt).toISOString();
+          stats.throttled++;stats.throttledHosts[h]=(stats.throttledHosts[h]||0)+1;stats.objections[h]??=r.objection;
+          if(r.quota.scope==="host"){quotaUntil=r.quota.resetAt;stats.quotaUsedUp[h]=reset}
+          emit(skipped(w,"not_checked",{quota_reset:reset}));continue;
+        }
         if(k&&TRANSIENT.test(k)&&!retried){
           if(retryDelayMs>0)await sleepMs(retryDelayMs);
           retried=true;r=await ask(w);k=failureKey(r);
