@@ -36,3 +36,8 @@ export function findPlace(address){
   return{place:found[0],others:found.slice(1),postcode:b.postcode};
 }
 export const describePlace=v=>v.kind==="part"?v.name+" (part of "+v.municipality+")":v.name;
+/** Today's municipalities that a former municipality or part-town of this name belongs to, largest part first: 'Berchem' -> Antwerpen, Kluisbergen. */
+export function partOf(name){
+  const b=barePlace(name);if(!b)return[];
+  return[...new Set([...(index().part.get(foldPlace(b.name))||[])].sort((x,y)=>y.pop-x.pop).map(v=>v.municipality))];
+}

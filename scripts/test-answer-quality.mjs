@@ -65,4 +65,14 @@ for(const [q,n] of [["wages by sector",/^wages/],["lonen per sector",/^wages/],[
 for(const q of ["gender wage gap","minimum wage","soil map","sol argileux","air pollution","post office locations"])assert.ok(!/wages|soil|postcodes/.test(need(q)||""),q+" -> "+need(q));
 assert.match(officialElsewhere(tokenize("asylum applications")).url,/cgrs/);assert.match(officialElsewhere(tokenize("minimum wage")).url,/minimum/);assert.match(officialElsewhere(tokenize("aantal elektrische auto's per gemeente")).url,/statbel/);
 assert.equal(officialElsewhere(tokenize("electric car charging stations")),null);assert.equal(officialElsewhere(tokenize("population by municipality")),null);
+// ---- a part of a town names its municipality; a misnamed argument never turns into a national answer
+const {partOf}=await import("../place-names.mjs"),{readArguments,callTool:call}=await import("../mcp-server.mjs");
+assert.deepEqual(partOf("Berchem"),["Antwerpen","Kluisbergen"]);assert.deepEqual(partOf("Jambes"),["Namen"]);assert.deepEqual(partOf("Nergensdorp"),[]);
+const P1={places:{},rank_by:{},within:{},year:{}},P2={address:{},latitude:{},longitude:{}};
+assert.deepEqual(readArguments(P1,{municipality:"Gent"}).args,{places:["Gent"]});
+assert.deepEqual(readArguments(P1,{places:["Gent"],city:"Brugge"}),{args:{places:["Gent"]},read_as:null,unused:["city"]});
+assert.deepEqual(readArguments(P1,{rank_by:"population",city:"Gent"}).unused,["city"]);
+assert.deepEqual(readArguments(P2,{city:"Namur"}).args,{address:"Namur"});
+assert.deepEqual(readArguments(P2,{latitude:50,longitude:4,place:"x"}).unused,["place"]);
+assert.deepEqual(readArguments({municipality:{}},{municipality:"Leuven"}).args,{municipality:"Leuven"});
 console.log("answer quality tests passed");
