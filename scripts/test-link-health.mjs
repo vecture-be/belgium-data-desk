@@ -358,3 +358,20 @@ console.log("probe-links resilience tests passed");
   assert.equal(loadProbesFromMemory([{url:"u:1",error:"host_refused",checkedAt:"2026-12-20T02:00:00Z"},...kept]).get("u:1").at,"2026-12-13");
 }
 console.log("probe-links pacing and carry-forward tests passed");
+
+// A host with a rate limit is slowed down, then sped up again: early objections must not cost the rest of the run.
+{
+  const {runProbes,oldestFirst}=await import("./probe-links.mjs");
+  let calls=0;
+  const limited=async()=>++calls<=12&&calls%2?new Response("",{status:429}):new Response("a;b\n1;2\n",{status:200,headers:{"content-type":"text/csv"}});
+  const work=Array.from({length:200},(_,i)=>({url:"https://limited.example/"+i+".csv",fmt:"CSV",ds:"x"+i}));
+  const t0=Date.now(),r=await runProbes(work,{fetchImpl:limited,retryDelayMs:80,maxBackoffMs:400,maxGapMs:400,deadlineMs:8000});
+  assert.equal(r.stats.notChecked,0,"a briefly throttled host is still checked in full");
+  assert.equal(r.stats.ok,200);
+  assert.ok(Date.now()-t0<8000);
+  // links nobody could judge last time come first, then the oldest results
+  const row=(url,checkedAt,status=200)=>({url,fmt:"CSV",status,sniff:"delimited",checkedAt});
+  const order=oldestFirst(["new","old","never","failed"].map(url=>({url})),[row("new","2026-12-20T00:00:00Z"),row("old","2026-12-01T00:00:00Z"),{url:"failed",fmt:"CSV",error:"not_checked",checkedAt:"2026-12-21T00:00:00Z"}]);
+  assert.deepEqual(order.map(w=>w.url),["never","failed","old","new"]);
+  console.log("pace recovery and oldest-first tests passed");
+}

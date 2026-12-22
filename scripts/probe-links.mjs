@@ -177,13 +177,13 @@ export function limiter(max){
  * Probe every link, politely.
  * - at most `maxConcurrent` requests in total and `concurrency` per host;
  * - a throttled host (429/503) is slowed down for the rest of the run: wait as long as it asks (Retry-After, capped) or back off, then
- *   continue one request at a time. Throttling is an instruction to slow down, not a refusal;
+ *   continue one request at a time. The gap between requests grows with each objection and shrinks again while the host answers. Throttling is an instruction to slow down, not a refusal;
  * - a host that never answers is set aside after `refuseAfter` failures and tried once more at the end, one request at a time.
  *   Only 401/403 is taken as a final no on the first pass;
  * - nothing starts after `deadlineMs`: what is left is recorded as not_checked, which says nothing about the link.
  */
-export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=20000,retryDelayMs=2000,refuseAfter=REFUSE_AFTER,concurrency=3,maxConcurrent=24,maxBackoffMs=60000,throttleRetries=4,deadlineMs=Infinity,onProgress=null}={}){
-  const byHost=new Map(),startedAt=Date.now(),slot=limiter(maxConcurrent);
+export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=20000,retryDelayMs=2000,refuseAfter=REFUSE_AFTER,concurrency=3,maxConcurrent=24,maxBackoffMs=60000,maxGapMs=8000,throttleRetries=4,deadlineMs=Infinity,onProgress=null}={}){
+  const byHost=new Map(),startedAt=Date.now(),slot=limiter(maxConcurrent),orderOf=new WeakMap();
   for(const w of work){const h=hostOf(w.url);(byHost.get(h)||byHost.set(h,[]).get(h)).push(w)}
   const stats={probed:0,retried:0,ok:0,formatMismatch:0,broken:0,inconclusive:0,hostRefused:0,notChecked:0,throttled:0,secondPassHosts:0,refused:{},refusedWith:{},throttledHosts:{},inconclusiveWith:{}};
   const recordLine=raw=>{
@@ -205,16 +205,19 @@ export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=2
 
   async function runHost(h,queue,{lanes,final}){
     const gate=createHostGate({after:refuseAfter});
-    const pace={gapMs:0,nextAt:0,strikes:0,slow:false},setAside=[],failures=new Set();
+    const pace={gapMs:0,nextAt:0,strikes:0,slow:false,answered:0,slowedAt:-1},setAside=[],failures=new Set();
     const turn=async()=>{   // reserve this host's next start time, then wait for it
       const at=Math.max(Date.now(),pace.nextAt);pace.nextAt=at+pace.gapMs;
       if(at>Date.now())await sleepMs(at-Date.now());
     };
-    const ask=async w=>{await turn();return slot(()=>probe(w,{fetchImpl,timeoutMs}))};
+    let asked=0;
+    const ask=async w=>{await turn();const order=++asked;const r=await slot(()=>probe(w,{fetchImpl,timeoutMs}));orderOf.set(r,order);return r};
     const throttle=r=>{
-      stats.throttled++;stats.throttledHosts[h]=(stats.throttledHosts[h]||0)+1;pace.strikes++;pace.slow=true;
+      stats.throttled++;stats.throttledHosts[h]=(stats.throttledHosts[h]||0)+1;pace.slow=true;pace.answered=0;
+      // requests already under way when the host first objected are one objection, not several
+      const fresh=orderOf.get(r)>pace.slowedAt;if(fresh){pace.strikes++;pace.slowedAt=asked}
       const wait=Math.min(maxBackoffMs,r.retryAfterMs??retryDelayMs*2**(pace.strikes-1));
-      pace.gapMs=Math.min(maxBackoffMs,Math.max(retryDelayMs/8,pace.gapMs*2));
+      if(fresh)pace.gapMs=Math.min(maxGapMs,Math.max(retryDelayMs/8,pace.gapMs*2));
       pace.nextAt=Math.max(pace.nextAt,Date.now()+wait);
     };
     const lane=async n=>{
@@ -234,7 +237,7 @@ export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=2
           if(retryDelayMs>0)await sleepMs(retryDelayMs);
           retried=true;r=await ask(w);k=failureKey(r);
         }
-        if(!k){pace.strikes=0;if(retried)r.retried=true}else failures.add(k);
+        if(!k){pace.strikes=0;if(pace.gapMs&&++pace.answered%10===0)pace.gapMs*=0.75;if(retried)r.retried=true}else failures.add(k);
         gate.record(h,r);
         // an unanswered link of a silent host is asked again in the second pass rather than recorded now
         if(k&&!final&&REFUSAL.test(k)&&!DENIED.test(k))setAside.push(w);
@@ -267,6 +270,12 @@ export function carryForward(currentRows,previousRows,{now=Date.now(),maxAgeDays
   }
   return [...best.values()];
 }
+/** Links without a recent conclusive answer first, then the oldest: a run that ends early never skips the same links every week. */
+export function oldestFirst(work,previousRows){
+  const seen=new Map();
+  for(const r of previousRows){const at=probeIsConclusive(r)?Date.parse(r.checkedAt):NaN;if(at>(seen.get(r.url)||0))seen.set(r.url,at)}
+  return work.map((w,i)=>[seen.get(w.url)||0,i,w]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
+}
 const readRows=file=>!file||!fs.existsSync(file)?[]:fs.readFileSync(file,"utf8").split("\n").flatMap(l=>{try{const r=JSON.parse(l);return r?.url?[r]:[]}catch{return[]}});
 
 async function main(){
@@ -277,6 +286,7 @@ async function main(){
   if(fs.existsSync(outFile))for(const l of fs.readFileSync(outFile,"utf8").split("\n")){try{const r=JSON.parse(l);if(!r.carried)done.add(r.url)}catch{}}
   // --curated-only checks just the hand-reviewed links (a quick run after the atlas changes)
   let work=(args["curated-only"]?[...new Map((await loadCuratedWork()).map(w=>[w.url,w])).values()]:await loadWork()).filter(w=>!done.has(w.url));
+  if(args.previous)work=oldestFirst(work,readRows(path.resolve(args.previous)));
   if(limit)work=work.slice(0,limit);
   const out=fs.createWriteStream(outFile,{flags:"a"});
   const {stats}=await runProbes(work,{
