@@ -94,6 +94,13 @@ check((await get("/api/dataset-file/f_"+"0".repeat(32))).status===404,"relay rej
 check((await get("/api/dataset-file/"+relayIds[0]+"?url=http://127.0.0.1/")).status>=400,"relay rejects query parameters");
 check((await get("/api/publisher-file?url=https://example.org/x.csv")).status===410,"arbitrary-URL proxy stays retired (410)");
 
+// A flood query that silently matches nothing would read as "safe". This point lies in a medium zone of the 2025 Brussels map (checked on the map image).
+{
+  const r=await(await get("/api/address",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({topic:"flood",latitude:50.800556,longitude:4.337331,nis_code:"21016"})})).json().catch(()=>({error:"unreadable"}));
+  if(r.error)rec("WARN","Brussels flood map finds a known flood zone",r.error);
+  else check(/in a medium flood hazard zone/.test(r.facts?.[0]||""),"Brussels flood map finds a known flood zone",r.facts?.[0]);
+}
+
 console.log("\n[5] MCP search recall and detail round-trip");
 const probes=pick(national.filter(x=>x.dataKind==="dataset"&&x.title.length>25),60);
 let found=0,top5=0,collapsed=0;

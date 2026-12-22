@@ -1,8 +1,8 @@
 // The address check page. One request finds the place, then one per card, so a slow source never holds up the others.
 export const CARDS=[
-  {topic:"flood",title:"Flood maps",flanders:"The official flood maps used here cover Flanders."},
-  {topic:"zoning",title:"Zoning and permits",flanders:"The zoning plans used here cover Flanders."},
-  {topic:"heritage",title:"Protected heritage",flanders:"The heritage register used here covers Flanders."},
+  {topic:"flood",title:"Flood maps",brussels:true,flanders:"The official flood maps used here cover Flanders and Brussels."},
+  {topic:"zoning",title:"Zoning and permits",brussels:true,flanders:"The zoning plans used here cover Flanders and Brussels."},
+  {topic:"heritage",title:"Protected heritage",brussels:true,flanders:"The heritage registers used here cover Flanders and Brussels."},
   {topic:"prices",title:"House prices in the municipality"},
   {topic:"air",title:"Air quality"},
   {topic:"trains",title:"Trains at the nearest station"},
@@ -13,7 +13,7 @@ export const FIRST=3;
 /** Why a card has no answer for this region, or null when it can be asked. */
 export function unavailable(card,region){
   const r=String(region||"");
-  if(card.flanders&&r&&!/vlaams|flemish/i.test(r))return card.flanders;
+  if(card.flanders&&r&&!/vlaams|flemish/i.test(r)&&!(card.brussels&&/bruss|brux/i.test(r)))return card.flanders;
   if(card.notWallonia&&/waals|wallon/i.test(r))return card.notWallonia;
   return null;
 }
