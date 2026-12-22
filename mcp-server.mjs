@@ -6,7 +6,7 @@ import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionalToolB
 import {createSpatialSample} from "./public/spatial-sample-v1.mjs";
 import {environmentalSourceEvidence} from "./public/environment-source-evidence-v1.mjs";
 import { expandWord, isPhotovoltaicTerm, PV_CONCEPT_KEY, photovoltaicEvidence, reviewedSearchQuery, reviewedConceptKey, reviewedConceptKeys, FASFC_TITLE_MENTION_KEY } from "./public/dataset-synonyms-v1.mjs";
-import { AUTHORITIES, authoritiesFor, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
+import { AUTHORITIES, authoritiesFor, officialElsewhere, schoolDirectoryIntent, municipalPropertyPriceIntent, populationDensityIntent, municipalPvIntent, PV_REGIONAL_SOURCES, vatStatisticsIntent, explicitModelVersion, regionalModelIntent } from "./public/dataset-authority-v1.mjs";
 import { datasetLifecycle, lifecycleSearchIntent, lifecycleRank, datasetTemporalSemantics, observeSeriesTime, seriesTimeEvidence, reviewedObservationCoverage, historicalSolarYear } from "./public/dataset-lifecycle-v1.mjs";
 import { awvCalendarIntent, awvCalendarAccess, reviewedAwvCalendar } from "./lib/awv-calendar-evidence.mjs";
 import { awvReviewedReferenceAudit, awvReviewedMonthAudit, awvReviewedHistoricalAudit } from "./public/awv-audit-evidence-v1.mjs";
@@ -955,7 +955,8 @@ export async function searchDatasets(reader,args){
     }
   }
   const publicationIntent=annualReportIntent;
-  return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,
+  const elsewhere=officialElsewhere(tokenize(q,{cap:200}));
+  return{query:q,scope,candidates_considered:counts.size,match_status:matchStatus,...(elsewhere?{official_source_outside_catalogue:elsewhere}:{}),
     ...(excludedMapEditions.length?{excluded_map_editions:excludedMapEditions,edition_note:"These are discovery alternatives, not matches to covers_year. Remove the coverage filter and search for the named edition if that is what you intended."}:{}),
     ...(alternateScopes.length?{alternate_scopes:{scopes:alternateScopes,note:"Indexed subject matches exist outside the selected scope; use an explicit scope or all. No other scope was substituted."}}:{}),
     ...(geographyNote?{geographic_query_note:geographyNote}:{}),

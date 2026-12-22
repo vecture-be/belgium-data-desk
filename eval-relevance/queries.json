@@ -1058,5 +1058,165 @@
     "scope": "all",
     "expect": "environmental permit",
     "required_id": "national:4bb69523-e833-11ee-8100-00090ffe0001"
+  },
+  {
+    "q": "wages by sector",
+    "expect": ".",
+    "required_id": "national:5632a04bda7d61aa3d52d666fce8d0a963f28130"
+  },
+  {
+    "q": "lonen per sector",
+    "expect": ".",
+    "required_id": "national:5632a04bda7d61aa3d52d666fce8d0a963f28130"
+  },
+  {
+    "q": "salaires par secteur",
+    "expect": ".",
+    "required_id": "national:5632a04bda7d61aa3d52d666fce8d0a963f28130"
+  },
+  {
+    "q": "postcodes Belgium",
+    "expect": ".",
+    "required_id": "harvest:brussels-open-data:codes-postaux-et-codes-ins-communes-belges-20250101"
+  },
+  {
+    "q": "codes postaux belges",
+    "expect": ".",
+    "required_id": "harvest:brussels-open-data:codes-postaux-et-codes-ins-communes-belges-20250101"
+  },
+  {
+    "q": "soil pollution",
+    "expect": ".",
+    "required_id": "national:f26e6ceb-7e0d-435e-b520-9f58c5c22728"
+  },
+  {
+    "q": "bodemverontreiniging",
+    "expect": ".",
+    "required_id": "national:f26e6ceb-7e0d-435e-b520-9f58c5c22728"
+  },
+  {
+    "q": "pollution des sols Wallonie",
+    "expect": ".",
+    "required_id": "harvest:open-data-wallonie-bruxelles:bdes-liste-des-parcelles-peche-par-commune"
+  },
+  {
+    "q": "zones de baignade",
+    "expect": ".",
+    "required_id": "harvest:wallonia:07983692-1ba1-4f3a-968d-dee523f76043"
+  },
+  {
+    "q": "PFAS measurements",
+    "expect": ".",
+    "required_id": "harvest:dov:pfas:pfas_analyseresultaten"
+  },
+  {
+    "q": "causes of death",
+    "expect": ".",
+    "required_id": "national:0fa4a5f6196118f74472f61c775b624a431012b8"
+  },
+  {
+    "q": "doodsoorzaken",
+    "expect": ".",
+    "required_id": "national:0fa4a5f6196118f74472f61c775b624a431012b8"
+  },
+  {
+    "q": "causes de décès",
+    "expect": ".",
+    "required_id": "national:0fa4a5f6196118f74472f61c775b624a431012b8"
+  },
+  {
+    "q": "building permits",
+    "expect": ".",
+    "required_id": "national:NodeID3461"
+  },
+  {
+    "q": "bouwvergunningen",
+    "expect": ".",
+    "required_id": "national:NodeID3461"
+  },
+  {
+    "q": "permis de bâtir",
+    "expect": ".",
+    "required_id": "national:NodeID3461"
+  },
+  {
+    "q": "huwelijken",
+    "expect": ".",
+    "required_id": "national:d3e1b14f6e635549ff4ad5baa760effdcee87976"
+  },
+  {
+    "q": "marriages and divorces",
+    "expect": ".",
+    "required_id": "national:d3e1b14f6e635549ff4ad5baa760effdcee87976"
+  },
+  {
+    "q": "echtscheidingen",
+    "expect": ".",
+    "required_id": "national:7639cee32da05404c2013e003930952847901cc7"
+  },
+  {
+    "q": "divorces",
+    "expect": ".",
+    "required_id": "national:7639cee32da05404c2013e003930952847901cc7"
+  },
+  {
+    "q": "geboorten per gemeente",
+    "expect": ".",
+    "required_id": "national:8dee136e5bb00cc54be8b447332d16de2cd88534"
+  },
+  {
+    "q": "number of births 2024",
+    "expect": ".",
+    "required_id": "national:8dee136e5bb00cc54be8b447332d16de2cd88534"
+  },
+  {
+    "q": "rent prices",
+    "expect": ".",
+    "required_id": "national:1-3-20-GemiddeldeEnMedianeHuurwaardenWoningenGemeenten-LoyersMoyensEtMediansHabitationsCommunes"
+  },
+  {
+    "q": "huurprijzen per gemeente",
+    "expect": ".",
+    "required_id": "national:1-3-20-GemiddeldeEnMedianeHuurwaardenWoningenGemeenten-LoyersMoyensEtMediansHabitationsCommunes"
+  },
+  {
+    "q": "loyers par commune",
+    "expect": ".",
+    "required_id": "national:1-3-20-GemiddeldeEnMedianeHuurwaardenWoningenGemeenten-LoyersMoyensEtMediansHabitationsCommunes"
+  },
+  {
+    "q": "co2 emissions Belgium",
+    "expect": ".",
+    "required_id": "national:2bdcf8b7b208f63e464e30f9028ba7eaeccc4a6b"
+  },
+  {
+    "q": "broeikasgassen",
+    "expect": ".",
+    "required_id": "national:2bdcf8b7b208f63e464e30f9028ba7eaeccc4a6b"
+  },
+  {
+    "q": "waste per inhabitant",
+    "expect": ".",
+    "required_id": "national:2d9f6679f323aff6094ee7c6bc7b44cebcd17def"
+  },
+  {
+    "q": "afval per inwoner",
+    "expect": ".",
+    "required_id": "national:2d9f6679f323aff6094ee7c6bc7b44cebcd17def"
+  },
+  {
+    "q": "overnachtingen toerisme",
+    "expect": ".",
+    "required_id": "national:e1ca4fef6e01ddaa8281bbba07d1d9cb1284a33d"
+  },
+  {
+    "q": "immigration",
+    "expect": ".",
+    "required_id": "national:b313057ca0602754adcb2ea61663e7d58e75ecb7"
+  },
+  {
+    "q": "immigratie",
+    "expect": ".",
+    "required_id": "national:b313057ca0602754adcb2ea61663e7d58e75ecb7"
   }
 ]

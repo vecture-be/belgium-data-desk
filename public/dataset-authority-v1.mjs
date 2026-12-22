@@ -119,6 +119,7 @@ export const AUTHORITIES=[
   {
     need:"population counts",
     when:[["population","bevolking","inwoners","habitants","inhabitants","residents","demografie","demographie","demography"]],
+    unless:["waste","afval","dechets"],
     unlessExact:["density","densities","densite","densites","dichtheid","bevolkingsdichtheid","bevolkingsdichtheden"],
     ids:["curated:statbel-pop-residence-2026","curated:statbel-pop-sector-2025-new","curated:statbel-refnis-2025"],
     why:"Statbel, the Belgian statistical office, publishes the official population on 1 January from the National Register, by municipality and statistical sector.",
@@ -263,6 +264,203 @@ export const AUTHORITIES=[
     ids:["curated:elections-2024-municipality-results","curated:ibz-election-list-results","curated:ibz-election-candidate-results"],
     why:"FPS Interior's elections directorate publishes the official results of federal, regional and European elections.",
     caveat:"Local (municipal and provincial) elections are organised by the regions, which publish those results themselves."
+  },
+  {
+    need:"wages and salaries",
+    when:[["wage","wages","salary","salaries","earnings","loon","lonen","salaris","salarissen","salaire","salaires"]],
+    unless:["minimum","minimumloon","gap","kloof","loonkloof","ecart","pension","pensioen","pensions","index","indexation","indexering"],
+    ids:["national:5632a04bda7d61aa3d52d666fce8d0a963f28130","national:3349066941e5432a3ba962f56ab18affb9543c58"],
+    why:"Statbel's yearly structure of earnings survey is the reference for what employees earn; its gross wages and salaries index follows the total wage bill of businesses.",
+    caveat:"The index shows change over time, not an amount per employee. Taxable income from tax returns (belgian_statistics) is a different measure. Check the year and the sectors covered in the file."
+  },
+  {
+    need:"postcodes",
+    when:[["postcode","postcodes","postalcode","postcodelijst"]],
+    unless:["paarden","horses"],
+    ids:["harvest:brussels-open-data:codes-postaux-et-codes-ins-communes-belges-20250101","harvest:open-data-wallonie-bruxelles:postal-codes-belgium"],
+    why:"The conversion table links Belgian postcodes to the NIS codes of municipalities on the 2025 boundaries; the second list carries bpost's postcodes per municipality.",
+    caveat:"A municipality can have several postcodes and a postcode is not a statistical area. The bpost list describes 2021. bpost publishes the current list itself."
+  },
+  {
+    need:"postcodes",
+    when:[["postal","postaux","postale","postales","post"],["code","codes"]],
+    ids:["harvest:brussels-open-data:codes-postaux-et-codes-ins-communes-belges-20250101","harvest:open-data-wallonie-bruxelles:postal-codes-belgium"],
+    why:"The conversion table links Belgian postcodes to the NIS codes of municipalities on the 2025 boundaries; the second list carries bpost's postcodes per municipality.",
+    caveat:"A municipality can have several postcodes and a postcode is not a statistical area. The bpost list describes 2021. bpost publishes the current list itself."
+  },
+  {
+    need:"soil pollution and soil investigations in Flanders",
+    when:[["bodemverontreiniging","bodemvervuiling","bodemsanering","bodemonderzoek","bodemonderzoeken","bodemattest"]],
+    unless:["pfas","brussel","brussels","wallonie","wallonia"],
+    ids:["national:f26e6ceb-7e0d-435e-b520-9f58c5c22728","harvest:dov:ovam:uitspraak_bodemonderzoeken"],
+    why:"OVAM keeps the Flemish register of soil investigations and clean-ups; these layers show where one was done and its conclusion.",
+    caveat:"No record at a place means no known investigation, not clean soil. The legal document for a sale is OVAM's soil certificate (bodemattest). Flanders only."
+  },
+  {
+    need:"soil pollution and soil investigations in Flanders",
+    when:[["soil","soils","bodem"],["pollution","polluted","contamination","contaminated","remediation","verontreiniging","verontreinigd","vervuiling","vervuild","sanering"]],
+    unless:["pfas","brussel","brussels","wallonie","wallonia"],
+    ids:["national:f26e6ceb-7e0d-435e-b520-9f58c5c22728","harvest:dov:ovam:uitspraak_bodemonderzoeken"],
+    why:"OVAM keeps the Flemish register of soil investigations and clean-ups; these layers show where one was done and its conclusion.",
+    caveat:"No record at a place means no known investigation, not clean soil. The legal document for a sale is OVAM's soil certificate (bodemattest). Flanders only; Wallonia keeps its own soil database (BDES)."
+  },
+  {
+    need:"soil status in Wallonia (BDES)",
+    when:[["sol","sols","soil"],["pollution","pollue","pollues","contamination","contamine","contamines","contaminated","polluted","assainissement"]],
+    unless:["pfas","flandre","flanders","vlaanderen","bruxelles","brussels"],
+    ids:["harvest:open-data-wallonie-bruxelles:bdes-liste-des-parcelles-peche-par-commune"],
+    why:"The Walloon soil database (BDES) lists the parcels for which steps on soil quality were or must be taken; this file gives the list per municipality.",
+    caveat:"A parcel on the list is not proof of pollution, and a parcel off the list is not proof of clean soil. Wallonia only."
+  },
+  {
+    need:"bathing water quality in Wallonia",
+    when:[["zwemwater","zwemwaterkwaliteit","zwemplaatsen","baignade","baignades","bathing"]],
+    unless:["vlaanderen","flanders","flandre","kust","coast"],
+    ids:["harvest:wallonia:07983692-1ba1-4f3a-968d-dee523f76043"],
+    why:"SPW publishes the analysis results of the official Walloon bathing areas during the season (15 May to 30 September).",
+    caveat:"Wallonia only. Flemish results, the coast included, are on kwaliteitzwemwater.be and are not in this catalogue."
+  },
+  {
+    need:"PFAS measurements in Flanders",
+    when:[["pfas","pfos","pfoa"]],
+    unless:["biota","afvalwater","wastewater","lozing","depositie","deposition","zone","zones","regret","lucht","air","wallonie","wallonia","dioxines"],
+    ids:["harvest:dov:pfas:pfas_analyseresultaten"],
+    why:"DOV brings together the PFAS analysis results that soil experts report to OVAM.",
+    caveat:"Measurements cluster around suspected sites, so they do not describe average exposure. Separate layers cover waste water, biota, air deposition and the no-regret zones. Flanders only."
+  },
+  {
+    need:"causes of death",
+    when:[["doodsoorzaken","doodsoorzaak"]],
+    completeTerms:true,
+    ids:["national:0fa4a5f6196118f74472f61c775b624a431012b8","national:NodeID2680"],
+    why:"Statbel compiles causes of death from the declaration forms filled in by the certifying doctor.",
+    caveat:"Causes appear some years after the deaths. The monthly file covers 2009-2023; earlier years are in a separate file."
+  },
+  {
+    need:"causes of death",
+    when:[["causes","cause","oorzaken"],["death","deaths","deces","mortalite","overlijden"]],
+    completeTerms:true,
+    ids:["national:0fa4a5f6196118f74472f61c775b624a431012b8","national:NodeID2680"],
+    why:"Statbel compiles causes of death from the declaration forms filled in by the certifying doctor.",
+    caveat:"Causes appear some years after the deaths. The monthly file covers 2009-2023; earlier years are in a separate file."
+  },
+  {
+    need:"building permits",
+    when:[["bouwvergunning","bouwvergunningen"]],
+    completeTerms:true,
+    ids:["national:NodeID3461","national:8a86d054c6492e8cd67fdfb1b5c8fc2f30890f17"],
+    why:"Statbel publishes permits for new buildings and renovations per month, down to the municipality, since 1996.",
+    caveat:"These are counts of permits granted, not individual files and not buildings finished."
+  },
+  {
+    need:"building permits",
+    when:[["building","batir","construire","urbanisme"],["permit","permits","permis"]],
+    completeTerms:true,
+    unless:["environmental"],
+    ids:["national:NodeID3461","national:8a86d054c6492e8cd67fdfb1b5c8fc2f30890f17"],
+    why:"Statbel publishes permits for new buildings and renovations per month, down to the municipality, since 1996.",
+    caveat:"These are counts of permits granted, not individual files and not buildings finished."
+  },
+  {
+    need:"marriages",
+    when:[["marriages","marriage","huwelijken","mariages","mariage"]],
+    completeTerms:true,
+    unless:["divorce","divorces","echtscheiding","echtscheidingen"],
+    ids:["national:d3e1b14f6e635549ff4ad5baa760effdcee87976"],
+    why:"Statbel counts all marriages contracted before a Belgian civil registrar.",
+    caveat:"Marriages contracted abroad are not in the count."
+  },
+  {
+    need:"marriages and divorces",
+    when:[["marriages","marriage","huwelijken","mariages","mariage"],["divorces","divorce","echtscheidingen","echtscheiding"]],
+    completeTerms:true,
+    ids:["national:d3e1b14f6e635549ff4ad5baa760effdcee87976","national:7639cee32da05404c2013e003930952847901cc7"],
+    why:"Statbel publishes both series from the civil registers.",
+    caveat:"A divorce year is not the marriage year, so dividing one by the other is not a divorce rate."
+  },
+  {
+    need:"divorces",
+    when:[["divorces","divorce","echtscheidingen","echtscheiding"]],
+    completeTerms:true,
+    unless:["marriages","marriage","huwelijken","mariages","mariage"],
+    ids:["national:7639cee32da05404c2013e003930952847901cc7"],
+    why:"Statbel counts all divorces recorded in the civil registers of Belgian municipalities.",
+    caveat:"Counts per year, not a rate."
+  },
+  {
+    need:"births",
+    when:[["births","geboorten","geboortes","naissances","geboortecijfer","natality","natalite"]],
+    completeTerms:true,
+    unless:["genealogie","akten","actes"],
+    ids:["national:8dee136e5bb00cc54be8b447332d16de2cd88534","national:fe2a6a9c45b5f0c5d9a82b67550a028f6a4d5153","national:NodeID532"],
+    why:"Statbel publishes births from the National Register, fertility figures, and the number of births per day since 1992.",
+    caveat:"The first figures for a year are estimates from the National Register and can be revised."
+  },
+  {
+    need:"rents per municipality",
+    when:[["huurprijzen","huurprijs","huurwaarden","huurwaarde","loyers"]],
+    completeTerms:true,
+    unless:["landbouw","agricole","agricoles","pacht","fermage","index","indexering","indexation","regie"],
+    ids:["national:1-3-20-GemiddeldeEnMedianeHuurwaardenWoningenGemeenten-LoyersMoyensEtMediansHabitationsCommunes"],
+    why:"FPS Finance publishes the average and median rent of homes per municipality from registered rental contracts.",
+    caveat:"Contracts signed in 2025, so new rents, not what all current tenants pay."
+  },
+  {
+    need:"rents per municipality",
+    when:[["rent","rents","rental"],["price","prices","average","median","municipality","municipalities","housing","house","houses","apartment","apartments","home","homes"]],
+    completeTerms:true,
+    unless:["agricultural","farmland","index","indexation"],
+    unlessExact:["land"],
+    ids:["national:1-3-20-GemiddeldeEnMedianeHuurwaardenWoningenGemeenten-LoyersMoyensEtMediansHabitationsCommunes"],
+    why:"FPS Finance publishes the average and median rent of homes per municipality from registered rental contracts.",
+    caveat:"Contracts signed in 2025, so new rents, not what all current tenants pay."
+  },
+  {
+    need:"greenhouse gas emissions",
+    when:[["greenhouse","broeikasgas","broeikasgassen","broeikasgasemissies","broeikasgasuitstoot"]],
+    completeTerms:true,
+    unless:["atmosfeer","atmosphere","concentratie","concentration","landbouw","agriculture"],
+    unlessExact:["serre","serres"],
+    ids:["national:2bdcf8b7b208f63e464e30f9028ba7eaeccc4a6b","national:b74e8052-9055-4018-b9c8-77475138c5fa"],
+    why:"The Federal Planning Bureau indicator gives net emissions for Belgium; the Flanders Environment Agency publishes them per sector for Flanders.",
+    caveat:"The two cover different areas and definitions; do not add or compare them directly."
+  },
+  {
+    need:"greenhouse gas emissions",
+    when:[["co2"],["emissions","emission","emissies","uitstoot"]],
+    completeTerms:true,
+    unless:["electricity","elektriciteit","electricite","intensity","intensiteit","intensite","vehicle","vehicles"],
+    unlessExact:["car","cars","auto","autos"],
+    ids:["national:2bdcf8b7b208f63e464e30f9028ba7eaeccc4a6b","national:b74e8052-9055-4018-b9c8-77475138c5fa"],
+    why:"The Federal Planning Bureau indicator gives net emissions for Belgium; the Flanders Environment Agency publishes them per sector for Flanders.",
+    caveat:"These are all greenhouse gases in CO2 equivalents, not CO2 alone. The two cover different areas and definitions."
+  },
+  {
+    need:"municipal and total waste",
+    when:[["waste","afval","dechets"],["household","municipal","huishoudelijk","menagers","inhabitant","inwoner","habitant","capita","production","productie","statistics","statistieken","statistiques"]],
+    completeTerms:true,
+    unless:["nuclear","radioactive","collecte","idelux"],
+    unlessExact:["wastewater","afvalwater","water"],
+    ids:["national:2d9f6679f323aff6094ee7c6bc7b44cebcd17def","national:cb4584019d222eda4005c04b43da2eb5eea52f82"],
+    why:"The Federal Planning Bureau indicator gives municipal waste per inhabitant for Belgium; Statbel's survey covers all waste, companies included.",
+    caveat:"National figures. Waste collected per municipality is only here for parts of Wallonia (IDELUX)."
+  },
+  {
+    need:"tourist arrivals and overnight stays",
+    when:[["overnachtingen","overnachting","nuitees","overnight"]],
+    completeTerms:true,
+    ids:["national:e1ca4fef6e01ddaa8281bbba07d1d9cb1284a33d"],
+    why:"Statbel measures arrivals and overnight stays in tourist accommodation, by origin and purpose.",
+    caveat:"Holiday homes rented through platforms are in a separate Statbel dataset, Platform data in residential tourism."
+  },
+  {
+    need:"international and internal migration",
+    when:[["immigration","immigratie","emigration","emigratie","migratie","migration","migratiesaldo"]],
+    completeTerms:true,
+    unless:["enterprise","enterprises","ondernemingen","entreprises","birds","vogels","oiseaux","fish","vissen","poissons","economische"],
+    ids:["national:b313057ca0602754adcb2ea61663e7d58e75ecb7"],
+    why:"Statbel publishes immigration, emigration and moves within Belgium from the National Register.",
+    caveat:"Migration is not nationality or origin: the population tables hold those. Asylum applications are counted by the CGRS."
   },
   {
     need:"municipality codes and boundaries",
@@ -543,6 +741,19 @@ export function municipalPropertyPriceIntent(queryWords){
 }
 
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
+/** Common needs this catalogue does not hold: where the official figures are. Shown beside the partial matches, never instead of an official source we do have. */
+export const OFFICIAL_ELSEWHERE=[
+  {need:"asylum applications and decisions",when:[["asylum","asiel","asile","asielaanvragen","asielzoekers","refugees","vluchtelingen","refugies"]],publisher:"Office of the Commissioner General for Refugees and Stateless Persons (CGRS)",url:"https://www.cgrs.be/en/figures",note:"Monthly figures on applications, decisions and countries of origin."},
+  {need:"minimum wages",when:[["minimumloon","minimumlonen"]],publisher:"FPS Employment, Labour and Social Dialogue",url:"https://www.minimumlonen.be/index.html",note:"Minimum wages per joint committee (sector)."},
+  {need:"minimum wages",when:[["minimum","minimums","minima"],["wage","wages","loon","lonen","salaire","salaires"]],publisher:"FPS Employment, Labour and Social Dialogue",url:"https://www.salairesminimums.be/index.html",note:"Minimum wages per joint committee (sector), in French; the Dutch version is minimumlonen.be."},
+  {need:"vehicles by fuel, electric cars included",when:[["electric","elektrische","electrique","electriques","hybrid","diesel","benzine"],["car","cars","auto","autos","wagen","wagens","voiture","voitures","vehicle","vehicles","voertuigen","vehicules"]],unless:["charging","charge","recharge","laadpalen","laadpunten","laadpaal","stations","bornes"],publisher:"Statbel",url:"https://statbel.fgov.be/en/themes/mobility/traffic/vehicle-stock",note:"Statbel's yearly vehicle stock, with passenger cars by engine type. Check there which geography is published."},
+  {need:"bathing water quality in Flanders",when:[["zwemwater","zwemwaterkwaliteit","zwemplaatsen","bathing","baignade"]],unless:["wallonie","wallonia"],publisher:"Flemish Government",url:"https://www.kwaliteitzwemwater.be/nl",note:"Measured quality of Flemish bathing and recreation water."}
+];
+export function officialElsewhere(queryWords){
+  const words=queryWords.map(norm);
+  const m=OFFICIAL_ELSEWHERE.find(e=>!(e.unless||[]).some(u=>words.includes(u))&&e.when.every(g=>words.some(w=>g.includes(w))));
+  return m?{need:m.need,publisher:m.publisher,url:m.url,note:m.note+" Not in this catalogue, so not checked here."}:null;
+}
 export function authoritiesFor(queryWords,{max=1,vatIntent=vatStatisticsIntent(queryWords),modelIntent=regionalModelIntent(queryWords),schoolIntent=schoolDirectoryIntent(queryWords),propertyPriceIntent=municipalPropertyPriceIntent(queryWords)}={}){
   const words=authorityWords(queryWords);
   if(schoolIntent)words.push(schoolIntent);
