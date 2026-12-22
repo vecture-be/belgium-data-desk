@@ -6,6 +6,7 @@
 // - Prices (CPI, inflation, health index): Statbel's open-data CPI file, read live (93 KB zip, updated monthly). be.STAT's CPI
 //   views stopped at December 2025, so they are not used.
 // - Labour market (employment, unemployment, activity rates by region): be.STAT's quarterly view, read live.
+import { partOf } from "./place-names.mjs";
 import { _dov } from "./dov.mjs";
 const {getJson,clean,num,round,DAY,HOUR}=_dov;
 
@@ -82,6 +83,9 @@ function resolvePlace(P,raw,{preferArea=false}={}){
   }
   if(preferArea&&ar)return{...ar};
   if(hit)return{...hit};
+  // a part of a town is a real place, but these figures exist per municipality: say which one, and leave the choice to the asker
+  const parents=partOf(raw);
+  if(parents.length)return{error:"'"+String(raw).trim().slice(0,60)+"' is not a municipality of its own but a part of "+parents.join(" or of ")+". These figures are published per municipality: ask for "+parents.map(p=>"'"+p+"'").join(" or ")+", and say that they cover the whole municipality.",part_of:parents};
   // a near miss: names that start the same way, to suggest rather than guess
   const distance=(a,b)=>{let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=next;}return prev[b.length];};
   const sug=[...new Set([...P.idx.keys()].filter(k=>!/^\d/.test(k)&&q.length>=4&&Math.abs(k.length-q.length)<=2).map(k=>({k,d:distance(q,k)})).filter(x=>x.d<=(q.length>=7?2:1)).sort((a,b)=>a.d-b.d||a.k.localeCompare(b.k)).map(x=>label(P,P.idx.get(x.k))))].slice(0,6);

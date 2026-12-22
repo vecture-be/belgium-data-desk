@@ -1641,7 +1641,28 @@ async function otherRegion(topic,args,dov,assets,flemish){
     "Address not found in the Belgian address registers. Write it as 'street number, postcode municipality' (e.g. 'Grote Markt 1, 3000 Leuven') or pass latitude and longitude."};
 }
 
-export async function callTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch=null,reader=null}={}){
+// A misnamed argument used to be dropped in silence, so {municipality:"Gent"} got the figures for all of Belgium. A place under a usual
+// other name is read as the declared one; anything else is named in the answer. Declared arguments always win.
+const PLACE_WORDS=["place","municipality","municipalities","city","town","commune","gemeente","location","area"];
+export function readArguments(properties,args){
+  if(!properties||!args||typeof args!=="object"||Array.isArray(args))return{args,read_as:null,unused:[]};
+  const out={...args},target=["places","address"].find(k=>properties[k]);let read_as=null;const unused=[];
+  for(const k of Object.keys(args)){
+    if(properties[k])continue;
+    delete out[k];
+    const v=args[k],usable=typeof v==="string"&&v.trim()||Array.isArray(v)&&v.length&&v.every(x=>typeof x==="string");
+    if(target&&usable&&PLACE_WORDS.includes(k.toLowerCase())&&out[target]==null&&(target==="places"||typeof v==="string")&&!properties.municipality&&out.latitude==null&&out.within==null&&out.rank_by==null){out[target]=target==="places"&&!Array.isArray(v)?[v]:v;read_as={[k]:target}}
+    else unused.push(k);
+  }
+  return{args:out,read_as,unused};
+}
+export async function callTool(env,origin,name,args,options={}){
+  const tool=toolsFor(env).find(t=>t.name===name),read=readArguments(tool?.inputSchema?.properties,args);
+  const result=await runTool(env,origin,name,read.args,options),out=result?.structuredContent;
+  if(!read.unused.length||!Array.isArray(out?.key_facts))return result;
+  return asText({...out,key_facts:[...out.key_facts,"Not used, because this tool has no such argument: "+read.unused.map(k=>"'"+k.slice(0,40)+"'").join(", ")+". Check that the answer covers what was asked."],arguments_not_used:read.unused});
+}
+async function runTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch=null,reader=null}={}){
   const assets=reader||makeReader(env,origin);
   const useDetail=DETAIL_ENABLED(env)&&supportsDetail(name);
   const detail=useDetail?(args?.detail??"summary"):"full";
