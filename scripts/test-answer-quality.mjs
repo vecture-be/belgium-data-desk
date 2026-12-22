@@ -1,0 +1,60 @@
+// Questions as people ask them: a town name instead of an address, a Brussels address, and summaries that contain the figures.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { barePlace, findPlace } from "../place-names.mjs";
+import { MUNICIPALITIES, PARTS } from "../place-centres.mjs";
+import { _dov, lambert72ToWgs84, makeDovClient } from "../dov.mjs";
+import { callTool, withPrecision } from "../mcp-server.mjs";
+
+// ---- the table
+const places=JSON.parse(fs.readFileSync(new URL("../public/statbel/places-v1.json",import.meta.url),"utf8")).places;
+assert.deepEqual(MUNICIPALITIES.map(m=>m[0]).sort(),Object.keys(places).sort(),"the same municipalities as the statistics tool");
+assert.ok(PARTS.length>1900);
+for(const [,, , ,,x,y] of MUNICIPALITIES)assert.ok(x>20000&&x<300000&&y>20000&&y<250000);
+const near=(name,lat,lon,km=3)=>{const {place}=findPlace(name),[a,b]=lambert72ToWgs84(place.x,place.y),d=Math.hypot((a-lat)*111,(b-lon)*70);assert.ok(d<km,name+" is "+d.toFixed(1)+" km off")};
+near("Namur",50.4649,4.8650);near("Liège",50.6412,5.5718);near("Oostende",51.2300,2.9200);near("Louvain-la-Neuve",50.6690,4.6120);near("Brussels",50.8467,4.3525);near("Laeken",50.8790,4.3560);near("Charleroi",50.4110,4.4440);near("Heverlee",50.8600,4.6950);
+
+// ---- names
+const nis=q=>findPlace(q)?.place?.nis;
+assert.equal(nis("Luik"),"62063");assert.equal(nis("Namur, Belgique"),"92094");assert.equal(nis("Mons"),nis("Bergen"));
+assert.equal(nis("Berchem"),"11002");assert.equal(nis("9690 Berchem"),"45060","the postcode picks the namesake");
+assert.ok(findPlace("Saint-Nicolas").ambiguous.length===2);assert.ok(findPlace("Limburg").ambiguous);
+assert.equal(findPlace("Nergenshuizen"),null);assert.equal(barePlace("Markt 1, 8000 Brugge"),null);assert.equal(findPlace("Rue de Namur, 1000 Bruxelles"),null);
+
+// ---- a street with the town's name never wins
+const geo=hits=>makeDovClient({fetchImpl:async()=>new Response(JSON.stringify({LocationResult:hits}),{headers:{"content-type":"application/json"}}),hosts:["geo.api.vlaanderen.be"],maxRequests:2});
+const hit=(m,street,x,y)=>({Municipality:m,Thoroughfarename:street,Housenumber:null,FormattedAddress:street?street+", "+m:m,Location:{X_Lambert72:x,Y_Lambert72:y,Lat_WGS84:51.21,Lon_WGS84:2.92}});
+let r=await _dov.resolveLocation(geo([hit("Oostende",null,49016,212175),hit("Oudenburg","Oostende",50000,209000)]),{address:"Oostende"},{area:"belgium"});
+assert.equal(r.loc.x,49016,"the municipality, not the street");
+r=await _dov.resolveLocation(geo([hit("Vorselaar","Mons",190000,210000)]),{address:"Mons"},{area:"belgium"});
+assert.equal(r.loc.nis_code,"53053");assert.equal(r.loc.precision,"municipality");assert.equal(r.loc.geocoded,"statbel");
+r=await _dov.resolveLocation(geo([]),{address:"Saint-Nicolas"},{area:"belgium"});assert.match(r.error,/2 places in Belgium.*NIS 62093/);
+
+// ---- what a town-level answer says
+const w=withPrecision({key_facts:["NOW 8 °C"],location:{precision:"municipality",matched_address:"Namen / Namur"}},"weather");
+assert.equal(w.key_facts[0],"NOW 8 °C");assert.match(w.key_facts[1],/centre of Namen/);
+assert.match(withPrecision({key_facts:["x"],location:{precision:"municipality",matched_address:"Gent"}},"flood_risk").key_facts[0],/^Municipality-level/);
+
+// ---- Brussels and Wallonia behind the regional tools
+const reader={json:async p=>{try{return JSON.parse(fs.readFileSync(new URL("../public"+p,import.meta.url),"utf8"))}catch{return null}}};
+const ask=async(name,args,inBrussels,down=false)=>JSON.parse((await callTool({},"https://x.example",name,args,{reader,dov:{fetchImpl:async u=>{
+  const q=new URL(u).searchParams,layer=q.get("typeNames")||q.get("typeName")||"";
+  if(down&&/flood|AFFECT|Heritage/.test(layer))return new Response("busy",{status:503});
+  return new Response(JSON.stringify({type:"FeatureCollection",features:/Regional_boundary/.test(layer)&&inBrussels?[{properties:{ID:1}}]:[],items:[]}),{headers:{"content-type":"application/json"}});
+}}})).content[0].text);
+const point={latitude:50.8242,longitude:4.3554};
+for(const name of ["flood_risk","heritage_at_location","zoning_at_location"]){
+  const b=await ask(name,point,true);assert.equal(b.region,"Brussels-Capital Region",name+": "+b.error);assert.ok(b.key_facts.length&&b.provenance.citation&&b.location.latitude);
+  const wal=await ask(name,{latitude:50.6326,longitude:5.5797},false);assert.match(wal.error,/WalOnMap/);assert.equal(wal.key_facts,undefined);
+  assert.match((await ask(name,point,true,true)).error,/did not answer/,"a silent register is never a no");
+}
+
+// ---- summaries carry figures
+const bank=await callTool({},"https://x.example","bankruptcy_statistics",{},{reader,dov:{fetchImpl:fetch}}).then(x=>JSON.parse(x.content[0].text));
+const last=bank.rows.slice(-12).reduce((a,x)=>a+x.bankruptcies,0);
+assert.ok(bank.key_facts.some(f=>f.startsWith("Twelve months to ")&&f.includes(last.toLocaleString("en-US"))));assert.ok(bank.key_facts.some(f=>/^A year earlier/.test(f)));
+const old=await callTool({},"https://x.example","historical_statistics",{dataset:"property_sales",scope:"houses",metric:"average_price_1000_bef"},{reader,dov:{fetchImpl:fetch}}).then(x=>JSON.parse(x.content[0].text));
+assert.match(old.key_facts[0],/758 in 1975, 2,896 in 1998/);
+const rank=await callTool({},"https://x.example","belgian_statistics",{rank_by:"income_per_inhabitant",within:"Vlaams-Brabant",limit:10},{reader,dov:{fetchImpl:fetch}}).then(x=>JSON.parse(x.content[0].text));
+assert.match(rank.key_facts[0],/€35,324.*10\. /);
+console.log("answer quality tests passed");

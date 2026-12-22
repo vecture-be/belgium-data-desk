@@ -9,6 +9,7 @@
 // so repeat questions do not reach DOV again. Data: (c) Flemish Government, Databank Ondergrond Vlaanderen, Modellicentie Gratis
 // Hergebruik; the provenance block of every answer carries the citation DOV asks for.
 
+import { describePlace, findPlace, foldPlace } from "./place-names.mjs";
 import { G3D_UNITS } from "./dov-model-units.mjs";
 
 export const DOV_ORIGIN="https://www.dov.vlaanderen.be",GEO_ORIGIN="https://geo.api.vlaanderen.be";
@@ -254,13 +255,26 @@ async function resolveLocation(client,args,{area="flanders"}={}){
     const r=await getJson(client,GEO_ORIGIN+"/geolocation/v4/Location?"+new URLSearchParams({q:lookup,c:"5"}),{maxBytes:64*1024,ttl:7*DAY});
     const candidates=r.json?.LocationResult||[];
     const exact=candidates.filter(h=>h?.Location&&!geocodeMatchError(lookup,h));
+    const town=parts?null:findPlace(address);
+    // a bare town name: the municipality itself wins from streets that carry its name; otherwise its centre comes from Statbel's sectors
+    const itself=town?exact.filter(h=>!h.Thoroughfarename&&!houseFold(h.Housenumber)&&foldPlace(h.Municipality)===foldPlace(town.place?.municipality)&&town.place?.kind==="municipality"):[];
+    if(itself.length)exact.splice(0,exact.length,itself[0]);
+    else if(town?.ambiguous)return{error:"'"+address+"' is the name of "+town.ambiguous.length+" places in Belgium: "+town.ambiguous.slice(0,5).map(v=>{const [la,lo]=lambert72ToWgs84(v.x,v.y);
+      return describePlace(v)+(v.kind==="municipality"?" (NIS "+v.nis+", "+v.pop.toLocaleString("en-US")+" inhabitants)":"")+" at latitude "+round(la,4)+", longitude "+round(lo,4)}).join("; ")+". Ask which one is meant, or pass its coordinates."};
+    const centre=town?.place&&!itself.length?town:null;
     const positions=new Set(exact.map(h=>JSON.stringify([h.Location.X_Lambert72,h.Location.Y_Lambert72])));
-    if(positions.size>1)return{error:"The address resolver returned multiple distinct matching locations; supply coordinates to disambiguate."};
+    if(!centre&&positions.size>1)return{error:"The address resolver returned multiple distinct matching locations; supply coordinates to disambiguate."};
     const hit=exact[0]||candidates[0];
     const mismatch=hit?.Location?geocodeMatchError(lookup,hit):null;
     const suggestions=[...new Set(candidates.filter(h=>h?.Location&&h.FormattedAddress&&(!parts||(()=>{const p=splitAddress(h.FormattedAddress);return p&&matchesName(parts.street,[p.street])&&matchesName(parts.municipality,[p.municipality],cityKey)&&(!parts.postcode||p.postcode===parts.postcode)})())).map(h=>h.FormattedAddress))].slice(0,5);
     const matchError=mismatch?(mismatch+(suggestions.length?" No exact match among the returned candidates. Registered candidates to check: "+suggestions.join("; ")+".":"")):null;
-    if(hit?.Location&&!matchError){
+    if(centre){
+      const v=centre.place,[la,lo]=lambert72ToWgs84(v.x,v.y);
+      loc={x:v.x,y:v.y,latitude:round(la,6),longitude:round(lo,6),input:"address",matched_address:describePlace(v),match_type:"Inhabited centre (Statbel statistical sectors)",
+        municipality:v.municipality,nis_code:v.nis,geocoded:"statbel",precision:"municipality",
+        note:"A place name, not an address: the point is the centre of where people live there."+(centre.others.length?" Smaller places with the same name: "+centre.others.slice(0,3).map(describePlace).join(", ")+".":"")+
+          (centre.postcode?" The postcode was only used to tell namesakes apart.":"")};
+    }else if(hit?.Location&&!matchError){
       loc={x:round(num(hit.Location.X_Lambert72)),y:round(num(hit.Location.Y_Lambert72)),latitude:round(num(hit.Location.Lat_WGS84),6),longitude:round(num(hit.Location.Lon_WGS84),6),
         input:"address",matched_address:hit.FormattedAddress||null,match_type:hit.LocationType||null,municipality:hit.Municipality||null,geocoded:true};
       loc.precision=houseFold(hit.Housenumber)?"building":hit.Thoroughfarename?"street":"municipality";
@@ -476,7 +490,7 @@ export async function subsurfaceAtLocation(client,args){
       :Array.isArray(at.groundwater_bodies)&&!at.groundwater_bodies.length?"No Flemish groundwater body here: the point is probably in the Brussels-Capital Region, where the Flemish groundwater-body and protection-zone maps do not apply; DOV still holds some boreholes and older map units there.":null,
     next_step:"Call get_subsurface_record with an id from nearby: 'boring/…' for a borehole's layers, 'filter/…' for groundwater levels and quality, 'sondering/…' for a CPT, 'bodemlocatie/…' for a soil profile. search_subsurface finds records by municipality, depth, purpose, aquifer or date.",
     note:"Map units are from published maps at the stated scale and can be wrong at a single parcel; modelled_column is DOV's 3D model at this point, not an observation; boreholes and wells are point observations. 'count' is everything DOV holds within the radius; ranking uses straight-line distance. The DOV page of any id is https://www.dov.vlaanderen.be/data/<id>. Groundwater permits and soil profiles are searched within at least "+WIDE_RADIUS+" m.",
-    provenance:provenance([...used].sort(),{geocoded:!!loc.geocoded})
+    provenance:provenance([...used].sort(),{geocoded:loc.geocoded===true})
   };
   return clean({key_facts:keyFacts(out),...out});
 }

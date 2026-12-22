@@ -115,7 +115,18 @@ const tool=defineTool({
     const additivityVerified=level==="municipality"&&!!place&&sector==="ALL"&&m.aggregate_sha256==="f4471e41fe917f802c314f6d3fd16a64b77980cf2a31ea6e4aef9771d89100f7";
     const implied=additivityVerified?missing_within_snapshot:[];
     const latest=rows.at(-1);
-    return{key_facts:[...(latest?[latest.month+": "+latest.bankruptcies+" bankruptcies and "+latest.workers_total+" associated job losses (latest observed month in this selection; includes estimated salaried-employer losses)."]:[]),
+    // comparisons use every published month of this selection's area and sector, also outside the requested period, and never fill a gap
+    const every=new Map(records.filter(r=>r[1]===SECTORS.indexOf(sector)).map(r=>[r[0],r[2]])),li=latest?index(latest.month):null;
+    const sum=(a,b)=>{let t=0;for(let i=a;i<=b;i++){if(!every.has(i))return null;t+=every.get(i)}return t};
+    const n=v=>v.toLocaleString("en-US"),change=(now,then)=>then>=20?" ("+(now>=then?"+":"")+((now/then-1)*100).toFixed(1)+" %)":"";
+    const context=[];
+    if(li!==null){
+      const before=sum(li-12,li-12),start=index(latest.month.slice(0,4)+"-01"),year=Number(latest.month.slice(0,4)),ytd=sum(start,li),ytdBefore=sum(start-12,li-12),twelve=sum(li-11,li),twelveBefore=sum(li-23,li-12);
+      if(before!==null)context.push("A year earlier ("+month(li-12)+"): "+n(before)+" bankruptcies"+(change(latest.bankruptcies,before)?"; the latest month is"+change(latest.bankruptcies,before).replace(/[()]/g,"")+" against that":"")+".");
+      if(ytd!==null&&ytdBefore!==null&&li>start)context.push("January to "+latest.month+": "+n(ytd)+" bankruptcies, against "+n(ytdBefore)+" in the same months of "+(year-1)+change(ytd,ytdBefore)+".");
+      if(twelve!==null)context.push("Twelve months to "+latest.month+": "+n(twelve)+(twelveBefore!==null?", against "+n(twelveBefore)+" in the twelve months before"+change(twelve,twelveBefore):"")+".");
+    }
+    return{key_facts:[...(latest?[latest.month+": "+latest.bankruptcies+" bankruptcies and "+latest.workers_total+" associated job losses (latest observed month in this selection; includes estimated salaried-employer losses)."]:[]),...context,
       rows.length+" monthly observation(s) in the reviewed snapshot for "+level+" "+area+", NACE "+sector+".",
       ...(!meta?["This is a valid current municipality identifier, but no fact for it is represented in the reviewed snapshot."]:[]),
       ...(outside_snapshot_months.length?[outside_snapshot_months.length+" requested month(s) fall outside the reviewed snapshot ("+m.first_month+" to "+m.last_month+"); no observation or zero inferred."]:[]),

@@ -20,6 +20,7 @@ import { reviewedSearchPlace, reviewedPopulationObservation, reviewedStatistical
 import {localCivicIntent,localCivicGeography,civicEditionYear,civicTitleSupportsIntent,groupCivicRecords} from "./public/local-civic-discovery-v1.mjs";
 import {publisherDescriptionEvidence,descriptionUpdateCycle} from "./public/publisher-description-evidence-v1.mjs";
 import { LIVE_TOOLS, ROUTING, liveTool } from "./tools/index.mjs";
+import { brusselsAnswer } from "./brussels.mjs";
 import { DETAIL_ENABLED, supportsDetail, detailDeclaration, projectDetail, DETAIL_INSTRUCTIONS } from "./lib/response-detail.mjs";
 import { reviewedPropertyObservation } from "./realestate.mjs";
 import { structuredEvidence, reviewedDistrictArea, reviewedDistrictObservation, DATASET_IDS as STRUCTURED_IDS } from "./tools/query-structured-dataset.mjs";
@@ -1609,10 +1610,13 @@ function writeMcpUsage(env,{method,tool="",args={},status="ok",durationMs=0,resu
 /** Tools this server offers: report_data_issue only where sending is configured (feedback.mjs), so no client sees a tool that cannot work. */
 /** An address without a house number is geocoded to a point on the street (or in the municipality): say so in the first key fact,
  *  not only in the location note, so the answer is not quoted as being about one building. */
-export function withPrecision(out){
+/** Weather, air and rivers describe an area, so for a town name one closing line is enough. */
+const AREA_WIDE=new Set(["weather","air_quality","river_levels"]);
+export function withPrecision(out,name=""){
   const loc=out?.location,p=loc?.precision;
   if(!Array.isArray(out?.key_facts)||(p!=="street"&&p!=="municipality"))return out;
   const what=loc.matched_address?"'"+loc.matched_address+"'":"The address";
+  if(p==="municipality"&&AREA_WIDE.has(name))return{...out,key_facts:[...out.key_facts,"This is for the centre of "+(loc.matched_address||"the municipality")+"; give a street address for another spot."]};
   return{...out,key_facts:[(p==="street"?"Street-level, approximate: ":"Municipality-level, approximate: ")+what+" matched a "+p+", not a building (no house number), so this answer is for one point "+(p==="street"?"on that street":"in that municipality")+". Give the house number for a building-level answer.",...out.key_facts]};
 }
 
@@ -1620,6 +1624,21 @@ export function withPrecision(out){
 export const recordUsage=(env,row)=>writeMcpUsage(env,row);
 
 export const toolsFor=env=>TOOLS.filter(t=>t.name!=="report_data_issue"||feedbackConfig(env).on).map(t=>DETAIL_ENABLED(env)?detailDeclaration(t):t);
+
+/** Flood maps, heritage registers and land-use plans are regional. The three tools read the Flemish ones; a place in Brussels is answered from the
+ *  Brussels registers (brussels.mjs), and a place in Wallonia gets the official map to consult, because its data may not be reused here yet. */
+const REGIONAL_TOPICS=Object.freeze({flood_risk:"flood",heritage_at_location:"heritage",zoning_at_location:"zoning"});
+const WALLONIA={flood:"the flood hazard map (aléa d'inondation)",heritage:"the protected heritage layers (biens classés)",zoning:"the regional land-use plan (plan de secteur)"};
+async function otherRegion(topic,args,dov,assets,flemish){
+  if(!/outside the Flemish Region|not found|did not (?:confirm|match)|could not (?:confirm|verify)/i.test(String(flemish.error)))return flemish;
+  let b;try{b=await brusselsAnswer(topic,args,{fetchImpl:dov.fetchImpl,sourceCache:dov.sourceCache,assets})}catch{return flemish}
+  if(!b.error)return b;
+  if(b.outside_brussels)return{error:"This place is in neither Flanders nor Brussels, the two regions this answer covers. For Wallonia, "+WALLONIA[topic]+" can be consulted on the official map viewer WalOnMap: https://geoportail.wallonie.be/walonmap.",
+    location:b.location};
+  // the place was located in Brussels but its register failed, or was not found anywhere in Belgium
+  return b.located?b:{...flemish,error:/ambig|is the name of/.test(b.error)?b.error:/outside the Flemish Region/.test(flemish.error)?flemish.error:
+    "Address not found in the Belgian address registers. Write it as 'street number, postcode municipality' (e.g. 'Grote Markt 1, 3000 Leuven') or pass latitude and longitude."};
+}
 
 export async function callTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch=null,reader=null}={}){
   const assets=reader||makeReader(env,origin);
@@ -1633,7 +1652,9 @@ export async function callTool(env,origin,name,args,{previewFile=null,dov=null,m
     if(!dov?.fetchImpl)return asText({error:"Live data access is not available on this server."});
     if(dov.rateLimit&&!(await dov.rateLimit()))return asText({error:"Too many live-data requests right now; try again in a minute."});
     const client=makeDovClient({fetchImpl:dov.fetchImpl,sourceCache:dov.sourceCache,hosts:tool.hosts,maxRequests:tool.maxRequests});
-    return answer(withPrecision(await tool.run(client,args||{},{assets})));
+    let out=await tool.run(client,args||{},{assets});
+    if(out?.error&&REGIONAL_TOPICS[name])out=await otherRegion(REGIONAL_TOPICS[name],args||{},dov,assets,out);
+    return answer(withPrecision(out,name));
   }
   reader=assets;
   if(name==="search_datasets")return answer(await searchDatasets(reader,args));

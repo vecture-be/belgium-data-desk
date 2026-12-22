@@ -112,6 +112,7 @@ export async function realEstatePrices(client,args={},{assets}={}){
     const r=await rank(P,assets,{within:args.within||"Belgium",type:types[0],order:args.order,limit:args.limit??10,year:referenceYear,min_sales:args.min_sales??MIN_SALES});if(r.error)return r;
     const first=r.ranking[0];
     return {...clean({key_facts:[first?(r.order==="lowest first"?"Lowest":"Highest")+" median price for "+r.type+" in "+r.within+" in "+r.year+": "+first.municipality+", "+eur(first.median_eur)+" ("+salesWord(first.sales)+")"+(r.first_rank_ties>1?"; "+r.first_rank_ties+" municipalities share this rank":"") +".":"No municipality in "+r.within+" had an eligible published median for "+r.year+".",
+      ...(r.ranking.length>1?["Next: "+r.ranking.slice(1,10).map(x=>(x.rank??"")+(x.rank?". ":"")+x.municipality+" "+eur(x.median_eur)+" ("+salesWord(x.sales)+")").join("; ")+"."]:[]),
       ...(r.left_out?["Left out: "+r.left_out+"."]:[]),...(r.cutoff_ties_not_shown?[r.cutoff_ties_not_shown+" additional municipalities share the last displayed rank; the result limit cuts the tie."]:[])],...r,...(!args.type||args.type==="all"?{type_selection_note:"Ranking uses all houses (excluding apartments); request apartment for a separate apartment ranking."}:{}),definitions:DEF,provenance:prov}),ranking:r.ranking};
   }
   const names=(Array.isArray(args.places)?args.places:args.places?[args.places]:["Belgium"]).slice(0,6);

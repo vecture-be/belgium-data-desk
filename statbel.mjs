@@ -415,7 +415,7 @@ export async function belgianStatistics(client,args,{assets}={}){
     if((rankingMode?incomeRank:topic==="income")&&a.year!=null)return{error:"year selects population data; use income_year for income."};
     if((rankingMode?!incomeRank:topic==="population")&&a.income_year!=null)return{error:"income_year selects income data; use year for population."};
   }
-  if(topic==="prices"){const p=await prices(client);return p.error?p:clean({key_facts:["Inflation "+p.inflation_pct+" % in "+p.latest_month+" (CPI "+p.cpi.value+", base "+p.cpi.base+"); health index "+(p.health_index??"not available")+", smoothed health index "+(p.smoothed_health_index??"not available")+".",...(priceErrors.length?["CPI was not returned for: "+priceErrors.map(e=>e.requested).join(", ")+". The national figure is not a local estimate."]:[])],topic,...p,...(priceErrors.length?{partial_success:true,place_errors:priceErrors}:{}),provenance:provenance(["prices"],{file:SOURCES.prices.file})})}
+  if(topic==="prices"){const p=await prices(client);return p.error?p:clean({key_facts:["Inflation "+p.inflation_pct+" % in "+p.latest_month+" (CPI "+p.cpi.value+", base "+p.cpi.base+"); health index "+(p.health_index??"not available")+", smoothed health index "+(p.smoothed_health_index??"not available")+".",...priceTrend(p),...(priceErrors.length?["CPI was not returned for: "+priceErrors.map(e=>e.requested).join(", ")+". The national figure is not a local estimate."]:[])],topic,...p,...(priceErrors.length?{partial_success:true,place_errors:priceErrors}:{}),provenance:provenance(["prices"],{file:SOURCES.prices.file})})}
   if(topic==="labour"){
     // Statbel's Labour Force Survey has no municipality/province observations. Never silently substitute a
     // Flemish or Belgian rate when the user explicitly requested one municipality.
@@ -457,7 +457,7 @@ export async function belgianStatistics(client,args,{assets}={}){
   if(a.rank_by||defaulted){
     const rk=await ranking(P,assets,{...a,...defaulted,year,income_year:incomeYear});if(rk.error)return rk;
     const rankBy=defaulted?.rank_by||a.rank_by;
-    return clean({key_facts:[rk.results.slice(0,3).map(x=>x.rank+". "+x.municipality+" ("+x.value+")").join("; ")+" — "+rk.indicator+", "+rk.within+", "+rk.reference+".",...(rk.cutoff_ties_not_shown?[rk.cutoff_ties_not_shown+" additional municipalities share the last displayed rank."]:[]),...(rk.excluded_unavailable?[rk.excluded_unavailable+" municipalities have no usable observation for this indicator and reference period."]:[])],topic:"ranking",
+    return clean({key_facts:[rk.results.slice(0,10).map(x=>x.rank+". "+x.municipality+" ("+shownValue(rankBy,x.value)+")").join("; ")+" — "+rk.indicator+", "+rk.within+", "+rk.reference+".",...(rk.cutoff_ties_not_shown?[rk.cutoff_ties_not_shown+" additional municipalities share the last displayed rank."]:[]),...(rk.excluded_unavailable?[rk.excluded_unavailable+" municipalities have no usable observation for this indicator and reference period."]:[])],topic:"ranking",
       ...(defaulted?{defaulted_to:"No places were given, so this ranks municipalities in "+defaulted.within+" by "+defaulted.rank_by.replace(/_/g," ")+". Pass places for specific municipalities, provinces or regions, or rank_by for another indicator."}:{}),...rk,
       definitions:/income/.test(rankBy)?DEF.income:DEF.population,provenance:snapshotProvenance(/income/.test(rankBy)?["income"]:["population"],P.data.meta,year??P.data.meta.population.years[1],incomeYear??P.data.meta.income.years[1])});
   }
@@ -521,5 +521,18 @@ export async function belgianStatistics(client,args,{assets}={}){
 async function incomePerResident(P,assets,r){
   const rows=(await series(P,assets,r))?.income;
   return new Map(uniqueValid(rows,INC,validIncome).map(v=>[v.year,v.net_taxable/v.residents]));
+}
+const shownValue=(by,v)=>typeof v!=="number"?v:/income/.test(by)?"€"+v.toLocaleString("en-US"):/_pct$/.test(by)?v+" %":v.toLocaleString("en-US");
+/** Inflation and the wage index beside last month and a year ago, from the months Statbel published in the same answer. */
+function priceTrend(p){
+  const m=(p.last_13_months||[]).filter(x=>typeof x.inflation_pct==="number"),now=m.find(x=>x.month===p.latest_month);if(!now)return[];
+  const back=n=>{const [y,mo]=now.month.split("-").map(Number),d=new Date(Date.UTC(y,mo-1-n,1)).toISOString().slice(0,7);return p.last_13_months.find(x=>x.month===d)},prev=back(1),year=back(12),facts=[];
+  if(prev&&year&&typeof prev.inflation_pct==="number"&&typeof year.inflation_pct==="number"){
+    const top=m.reduce((a,b)=>b.inflation_pct>a.inflation_pct?b:a),low=m.reduce((a,b)=>b.inflation_pct<a.inflation_pct?b:a);
+    facts.push("Inflation was "+prev.inflation_pct+" % the month before ("+prev.month+") and "+year.inflation_pct+" % a year earlier ("+year.month+")"+(m.length===13?"; over these 13 months it ranged from "+low.inflation_pct+" % ("+low.month+") to "+top.inflation_pct+" % ("+top.month+")":"")+".");
+  }
+  if(year?.smoothed_health_index&&now.smoothed_health_index)facts.push("The smoothed health index, which drives the indexation of wages and benefits, went from "+year.smoothed_health_index+" to "+now.smoothed_health_index+" in a year ("+((now.smoothed_health_index/year.smoothed_health_index-1)*100).toFixed(2)+" %).");
+  if(year?.health_index&&now.health_index)facts.push("The health index, used for rent indexation subject to the regional rules, went from "+year.health_index+" to "+now.health_index+" in a year ("+((now.health_index/year.health_index-1)*100).toFixed(2)+" %).");
+  return facts;
 }
 export const _statbelPlaces={places,resolvePlace,label,incomePerResident};

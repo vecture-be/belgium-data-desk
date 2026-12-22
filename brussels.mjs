@@ -1,5 +1,5 @@
 // Flood, zoning and heritage at a point in the Brussels-Capital Region, for the address page (address-check.mjs). The answer tools with
-// the same subjects cover Flanders, which keeps its own registers; these are the Brussels ones.
+// the same subjects read the Flemish registers first and use these for a place in Brussels (mcp-server.mjs, otherRegion).
 //
 // Sources, no key:
 //   ows.environnement.brussels/water (Bruxelles Environnement, QGIS server, "No Conditions Apply"): flood hazard map 2025
@@ -12,6 +12,7 @@
 // - An address point sits inside the building, while mapped flood water mostly stands in the street: 25 m around it is checked too.
 // - The land-use plan leaves streets blank, so a point that falls between zones gets the zones within 20 m, labelled as nearby.
 import { _dov, makeDovClient } from "./dov.mjs";
+import { placeContext } from "./place.mjs";
 import { GEOCODER_HOSTS } from "./lib/tool-contract.mjs";
 const {getJson,resolveLocation,DAY}=_dov;
 
@@ -102,11 +103,13 @@ async function heritage(client,l){
 export const BRUSSELS_TOPICS=Object.freeze({flood,zoning,heritage});
 
 /** One card for a place in Brussels, in the shape of an answer tool. */
-export async function brusselsAnswer(topic,args,{fetchImpl,sourceCache}){
+export async function brusselsAnswer(topic,args,{fetchImpl,sourceCache,assets=null}){
   const client=makeDovClient({fetchImpl,sourceCache,hosts:BRUSSELS_HOSTS,maxRequests:12});
   const where=await resolveLocation(client,args,{area:"belgium"});if(where.error)return{error:where.error};
   const inside=await urban(client,"URBAN_DUP:Public_space_Regional_boundary",where.loc,"ID");
-  if(inside.error)return{error:"The Brussels regional boundary could not be checked ("+inside.error+"). Try again in a minute."};
-  if(!inside.rows.length)return{error:"This point is outside the Brussels-Capital Region."};
-  return BRUSSELS_TOPICS[topic](client,where.loc);
+  const l=where.loc,{x,y,geocoded,...rest}=l,location={...rest,x_lambert72:x,y_lambert72:y};
+  if(inside.error)return{located:true,location,error:"The Brussels regional boundary could not be checked ("+inside.error+"). Try again in a minute."};
+  if(!inside.rows.length)return{outside_brussels:true,location,error:"This point is outside the Brussels-Capital Region."};
+  const [out,place]=await Promise.all([BRUSSELS_TOPICS[topic](client,l),assets?placeContext(client,assets,l).catch(()=>null):null]);
+  return out.error?{...out,located:true,location}:{key_facts:out.key_facts,region:"Brussels-Capital Region",complete:out.complete,location,...(place?{place}:{}),provenance:out.provenance};
 }

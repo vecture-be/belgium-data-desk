@@ -389,7 +389,7 @@ async function journeyAnswer(client,from,to){
     facts.push(nA+" → "+nB+" "+when+": "+go.length+" direct train"+(go.length>1?"s":"")+" stopped at both; "+(S.measured?S.on_time+" of "+S.measured+" ("+S.on_time_pct+" %) arrived at "+nB+" less than 6 minutes late, average arrival delay "+S.average_arrival_delay_min+" min"+(S.late_15_plus?", "+S.late_15_plus+" at least 15 minutes late":""):"no arrival times recorded")+".");
     facts.push("Journey time "+nA+" → "+nB+": "+S.scheduled_minutes_median+" min scheduled (median; fastest "+S.scheduled_minutes_fastest+" min)"+(S.actual_minutes_median!=null?", "+S.actual_minutes_median+" min as actually run (median)":"")+"; first scheduled departure "+S.first_departure+", last "+S.last_departure+".");
     const worst=go.filter(x=>x.arr_delay_s>=ON_TIME_S).sort((x,y)=>y.arr_delay_s-x.arr_delay_s).slice(0,3);
-    if(worst.length)facts.push("Most delayed on arrival at "+nB+": "+worst.map(x=>"train "+x.train_no+" ("+fmtRel(x.direction)+", "+x.dep+" from "+nA+") "+mins(x.arr_delay_s)+" min late").join("; ")+".");
+    if(worst.length)facts.push("Most delayed on arrival at "+nB+": "+worst.map(x=>"train "+x.train_no+" ("+(x.direction?fmtRel(x.direction)+", ":"")+x.dep+" from "+nA+") "+mins(x.arr_delay_s)+" min late").join("; ")+".");
     if(S.by_period)facts.push("By time of day: "+S.by_period.map(p=>p.period+" "+p.on_time_pct+" % of "+p.trains).join(", ")+".");
   }else facts.push("No direct train stopped at "+nA+" and then "+nB+" "+when+" in Infrabel's data.");
   if(back.length)facts.push("Return direction "+nB+" → "+nA+": "+back.length+" direct train"+(back.length>1?"s":"")+(R.measured?", "+R.on_time_pct+" % arrived less than 6 minutes late, average delay "+R.average_arrival_delay_min+" min":"")+".");
