@@ -328,7 +328,7 @@ export async function weather(client,args,{assets}={}){
   if(after)facts.push("FORECAST the 24 hours after (to "+local(Date.parse(after.to_utc),{day:true})+"): "+temperatureFact(after)+", "+rainFact(after)+(after.max_gust_kmh?", gusts up to "+after.max_gust_kmh+" km/h":"")+(after.complete===false?" (incomplete forecast samples or precipitation coverage)":"")+".");
   // "no rain expected" only when the forecast really covers the next 24 hours; a forecast with gaps must not read as dry weather
   const covered=fsteps.length>=2&&fsteps[0].t===h0&&fsteps.at(-1).t>=h0+24*HOUR_MS&&ok.length===fc.length&&fsteps.slice(1).every(x=>Number.isFinite(x.precip_mm));
-  if(!fsteps.length||fsteps.length<2)facts.push("The KMI forecast could not be read just now"+(fcErr?" ("+fcErr+")":"")+"; only observations are given.");
+  if(!fsteps.length||fsteps.length<2)facts.push(next24||after?"The KMI forecast was only partly readable just now"+(fcErr?" ("+fcErr+")":"")+": the hours not given above are unknown.":"The KMI forecast could not be read just now"+(fcErr?" ("+fcErr+")":"")+"; only observations are given.");
   else if(firstRain){
     const earlierCovered=accumulationCoverage(fsteps,h0,firstRain.t,"precip_mm").complete;
     facts.push((earlierCovered?"First rain of 0.5 mm or more expected in the ":"Rain of 0.5 mm or more indicated in the ")+(firstRain.t-Date.parse(firstRain.precip_since_utc))/HOUR_MS+"-hour period ending "+firstRain.time_local+" (Brussels time) ("+firstRain.precip_mm+" mm)"+(earlierCovered?".":"; earlier missing intervals are unknown."));

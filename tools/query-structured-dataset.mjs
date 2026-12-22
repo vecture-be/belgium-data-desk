@@ -74,9 +74,11 @@ const tool=defineTool({
     if(!d)return{error:"The reviewed structured snapshot is not available."};
     const first=args.year_from??m.first_year,last=args.year_to??m.last_year,period=args.period??"Y";
     if(!Number.isInteger(first)||!Number.isInteger(last)||first<m.first_year||last>m.last_year||first>last)return{error:"Choose a valid inclusive year range."};
-    if(!m.periods.includes(period)||!Object.hasOwn(m.scopes,args.scope)||!["xlsx","zip","compare"].includes(args.edition))return{error:"Invalid edition, category or period."};
-    const area=args.area??(d.name==="national"?"01000":null);
-    if(typeof area!=="string"||!/^\d{5}$/.test(area)||!Object.hasOwn(d.areas,area))return{error:d.name==="district"?"Choose a valid five-digit arrondissement REFNIS code: "+Object.keys(d.areas).join(", ")+".":"The national dataset only covers Belgium (01000)."};
+    if(!m.periods.includes(period)||!Object.hasOwn(m.scopes,args.scope))return{error:"scope must be "+Object.keys(m.scopes).join(", ")+"; period must be "+m.periods.join(", ")+"."};
+    if(!["xlsx","zip","compare"].includes(args.edition))return{error:"Give edition: 'xlsx' or 'zip' for one of Statbel's two published files, or 'compare' for both side by side. They differ for some areas and years, so none is chosen for you."};
+    let area=args.area??(d.name==="national"?"01000":null);
+    if(typeof area==="string"&&!/^\d{5}$/.test(area)&&d.name==="district")area=(await reviewedDistrictArea(assets,area))?.area??null;
+    if(typeof area!=="string"||!/^\d{5}$/.test(area)||!Object.hasOwn(d.areas,area))return{error:d.name==="district"?"Choose an arrondissement by name or REFNIS code: "+Object.entries(d.areas).map(([c,a])=>a.name_nl.replace(/^ARRONDISSEMENT\s+/i,"")+" "+c).join(", ")+".":"This national dataset only covers Belgium (01000). For an arrondissement use dataset_id national:NodeID674."};
     const meta=d.areas[area];
     // The path is derived only after membership in the fixed manifest is established.
     const shard=await assets.json(ROOT+area+".json"),series=shard?.counts?.[args.scope];
@@ -116,7 +118,10 @@ const tool=defineTool({
       }
       if(Object.values(available).some(p=>p.length))periodContext.push({year,available_periods:available});
     }
-    return {key_facts:[rows.length+" observation(s) returned from the reviewed "+args.edition+" edition selection for "+meta.name_nl+".",
+    // the figures themselves: every year for a short selection, otherwise the ends and the extremes
+    const say=r=>r.year+": "+(args.edition==="compare"?"xlsx "+(r.xlsx?.toLocaleString("en-US")??"none")+", zip "+(r.zip?.toLocaleString("en-US")??"none"):r.transactions.toLocaleString("en-US")),val=r=>r.transactions,figures=[];
+    if(rows.length>1)figures.push("Transactions, "+args.scope.replace("_"," ")+", "+(period==="Y"?"whole year":period)+": "+(rows.length<=6?rows.map(say).join("; "):say(rows[0])+"; "+say(rows.at(-1))+(args.edition==="compare"?"":"; highest "+say(rows.reduce((a,b)=>val(b)>val(a)?b:a))+", lowest "+say(rows.reduce((a,b)=>val(b)<val(a)?b:a))))+".");
+    return {key_facts:[rows.length+" observation(s) returned from the reviewed "+args.edition+" edition selection for "+meta.name_nl+".",...figures,
       ...(rows.length===1&&args.edition!=="compare"?[rows[0].year+" "+period+": "+rows[0].transactions+" transactions."]:[]),
       ...(args.edition==="compare"?[differences+" matched-period count(s) differ; unavailable observations are null, not zero."]:[]),
       ...(missing.length?[missing.length+" requested year(s) have no observation for the selected period and edition selection."]:[]),

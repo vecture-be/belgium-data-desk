@@ -1,5 +1,6 @@
 // Reviewed official monthly aggregates; no arbitrary URL, file path or SQL.
 import {defineTool} from "../lib/tool-contract.mjs";
+import {areaName,statisticalArea} from "./statistical-area.mjs";
 const ROOT="/structured-data/bankruptcy/";
 export const BANKRUPTCY_ID="national:NodeID4027";
 const MAX_RAW=512*1024,MAX_B64=128*1024,MAX_REQUEST_MONTHS=600;
@@ -12,6 +13,7 @@ const METHOD={note:MEASURE_NOTE,source:METHOD_URL,job_loss_table:JOB_LOSS_VIEW,
   legacy_alias:{self_employed_workers:"estimated_salaried_employer_losses (historical output alias, no longer emitted; do not add twice)"},
   canonical_job_loss_components:["full_time_workers","part_time_workers","estimated_salaried_employer_losses"],
   total_field:"workers_total",alias_fields:{self_employed_workers:"estimated_salaried_employer_losses"}};
+const SECTOR_NAMES={"?":"activity unknown",A:"agriculture, forestry and fishing",B:"mining and quarrying",C:"manufacturing",D:"electricity, gas and steam",E:"water supply, sewerage and waste",F:"construction",G:"wholesale and retail trade, vehicle repair",H:"transport and storage",I:"accommodation and food service",J:"information and communication",K:"finance and insurance",L:"real estate",M:"professional, scientific and technical activities",N:"administrative and support services",O:"public administration and defence",P:"education",Q:"health and social work",R:"arts, entertainment and recreation",S:"other services",T:"households as employers",U:"extraterritorial organisations"};
 const SECTORS=["ALL","?",..."ABCDEFGHIJKLMNOPQRSTU"];
 const index=m=>{
   if(typeof m!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(m))return null;
@@ -79,8 +81,19 @@ const tool=defineTool({
   async run(client,args,{assets}){
     const m=await assets.json(ROOT+"manifest.json");
     if(m?.dataset_id!==BANKRUPTCY_ID||m.codec!=="gzip-json-v1")return{error:"Reviewed bankruptcy snapshot unavailable."};
-    const level=args.geography_level??"country",requestedArea=args.area??(level==="country"?"01000":null),sector=args.nace_section??"ALL";let area=requestedArea;
-    if(!LEVELS.includes(level)||typeof area!=="string"||!/^\d{5}$/.test(area))return{error:"Choose a five-digit REFNIS code at the specified geography level."};
+    const sector=args.nace_section??"ALL";let level=args.geography_level??null,requestedArea=args.area??null,resolved=null;
+    if(level&&!LEVELS.includes(level))return{error:"geography_level must be country, region, province, district or municipality."};
+    if(typeof requestedArea==="string"&&requestedArea.trim()&&!/^\d{5}$/.test(requestedArea)){
+      resolved=await statisticalArea(assets,requestedArea,level);if(resolved.error)return{error:resolved.error};
+      level=resolved.level;requestedArea=resolved.code;
+    }else if(requestedArea&&!level){
+      // one code can name only one level in this table; a municipality without any published fact is still a municipality
+      const levels=LEVELS.filter(l=>Object.hasOwn(m.areas,l+":"+requestedArea));level=levels.length===1?levels[0]:levels.length?null:"municipality";
+      if(!level)return{error:"The code "+requestedArea+" exists at several levels ("+levels.join(", ")+"): give geography_level."};
+    }
+    level??="country";if(level==="country")requestedArea??="01000";
+    let area=requestedArea;
+    if(!LEVELS.includes(level)||typeof area!=="string"||!/^\d{5}$/.test(area))return{error:"Give area for geography_level '"+level+"': a name such as 'Gent' or a five-digit REFNIS code."};
     if(!SECTORS.includes(sector))return{error:"Choose ALL or one valid NACE section."};
     const first=index(args.month_from??m.first_month),last=index(args.month_to??m.last_month),min=index(m.first_month),max=index(m.last_month);
     if(min===null||max===null||min<0||max<min)return{error:"Reviewed bankruptcy snapshot has invalid reference-month bounds."};
@@ -119,21 +132,21 @@ const tool=defineTool({
     const every=new Map(records.filter(r=>r[1]===SECTORS.indexOf(sector)).map(r=>[r[0],r[2]])),li=latest?index(latest.month):null;
     const sum=(a,b)=>{let t=0;for(let i=a;i<=b;i++){if(!every.has(i))return null;t+=every.get(i)}return t};
     const n=v=>v.toLocaleString("en-US"),change=(now,then)=>then>=20?" ("+(now>=then?"+":"")+((now/then-1)*100).toFixed(1)+" %)":"";
-    const context=[];
+    const context=[],name=areaName(level,area,placeIndex?.places)||level+" "+area,what=(level==="country"?"":" in "+name)+(sector==="ALL"?"":", "+SECTOR_NAMES[sector]);
     if(li!==null){
       const before=sum(li-12,li-12),start=index(latest.month.slice(0,4)+"-01"),year=Number(latest.month.slice(0,4)),ytd=sum(start,li),ytdBefore=sum(start-12,li-12),twelve=sum(li-11,li),twelveBefore=sum(li-23,li-12);
       if(before!==null)context.push("A year earlier ("+month(li-12)+"): "+n(before)+" bankruptcies"+(change(latest.bankruptcies,before)?"; the latest month is"+change(latest.bankruptcies,before).replace(/[()]/g,"")+" against that":"")+".");
       if(ytd!==null&&ytdBefore!==null&&li>start)context.push("January to "+latest.month+": "+n(ytd)+" bankruptcies, against "+n(ytdBefore)+" in the same months of "+(year-1)+change(ytd,ytdBefore)+".");
       if(twelve!==null)context.push("Twelve months to "+latest.month+": "+n(twelve)+(twelveBefore!==null?", against "+n(twelveBefore)+" in the twelve months before"+change(twelve,twelveBefore):"")+".");
     }
-    return{key_facts:[...(latest?[latest.month+": "+latest.bankruptcies+" bankruptcies and "+latest.workers_total+" associated job losses (latest observed month in this selection; includes estimated salaried-employer losses)."]:[]),...context,
-      rows.length+" monthly observation(s) in the reviewed snapshot for "+level+" "+area+", NACE "+sector+".",
+    return{key_facts:[...(latest?[latest.month+what+": "+latest.bankruptcies+" bankruptcies and "+latest.workers_total+" associated job losses (latest observed month in this selection; includes estimated salaried-employer losses)."]:[]),...context,
+      rows.length+" monthly observation(s) in the reviewed snapshot for "+(level==="country"?"":name+", ")+level+" "+area+", NACE "+sector+".",
       ...(!meta?["This is a valid current municipality identifier, but no fact for it is represented in the reviewed snapshot."]:[]),
       ...(outside_snapshot_months.length?[outside_snapshot_months.length+" requested month(s) fall outside the reviewed snapshot ("+m.first_month+" to "+m.last_month+"); no observation or zero inferred."]:[]),
       ...(missing_within_snapshot.length?[missing_within_snapshot.length+" requested month(s) within the snapshot have no matching published fact; "+(additivityVerified?"zero bankruptcies implied by verified district additivity for this edition (not published zero rows).":"no zero inferred.")]:[]),
       ...(rows.length?["Job-loss components: full-time, part-time and estimated salaried-employer losses."]:[]),
       "Statbel revises the previous three months with each monthly publication. Reviewed snapshot inspected "+m.inspected_on+"; retrieved "+retrievedOn+". This is not a live publisher-file query."],
-      geography_level:level,area,...(requestedArea!==area?{requested_area:requestedArea,area_resolution:{status:"current_successor",note:"Counts describe the successor municipality, not the former municipality alone."}}:{}),...(place?{current_municipality:{name_nl:place.nl,name_fr:place.fr,boundaries:"Municipality codes and boundaries as supplied in this Statbel bankruptcy snapshot; no independent historical boundary transformation."}}:{}),
+      geography_level:level,area,area_name:name,...(resolved?{area_requested:String(args.area).slice(0,80),...(resolved.note?{area_note:resolved.note}:{}),...(resolved.merged_from?{merged_from:resolved.merged_from}:{})}:{}),...(requestedArea!==area?{requested_area:requestedArea,area_resolution:{status:"current_successor",note:"Counts describe the successor municipality, not the former municipality alone."}}:{}),...(place?{current_municipality:{name_nl:place.nl,name_fr:place.fr,boundaries:"Municipality codes and boundaries as supplied in this Statbel bankruptcy snapshot; no independent historical boundary transformation."}}:{}),
       coverage_status:!meta?"valid_current_municipality_without_source_facts":rows.length?"observations_available":"no_matching_observations",
       nace_section:sector,month_from:month(first),month_to:month(last),rows,missing_months,outside_snapshot_months,missing_within_snapshot,...(additivityVerified?{implied_zero_months:implied,implied_zero_evidence:{method:"district additivity verified for ALL sectors combined in this pinned edition",measure:"bankruptcies",aggregate_sha256:m.aggregate_sha256}}:{}),partial_success:rows.length>0&&missing_months.length>0,
       observation_coverage:{requested_months:last-first+1,observed_months:rows.length,missing_within_snapshot:missing_within_snapshot.length,outside_snapshot:outside_snapshot_months.length,complete:missing_months.length===0,snapshot_from:m.first_month,snapshot_to:m.last_month},measure_definitions:DEFINITIONS,methodology:METHOD,
