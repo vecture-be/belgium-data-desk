@@ -211,7 +211,10 @@ export async function runProbes(work,{outStream=null,fetchImpl=fetch,timeoutMs=2
       if(at>Date.now())await sleepMs(at-Date.now());
     };
     let asked=0;
-    const ask=async w=>{await turn();const order=++asked;const r=await slot(()=>probe(w,{fetchImpl,timeoutMs}));orderOf.set(r,order);return r};
+    const oneAtATime=limiter(1);
+    const send=async w=>{await turn();const order=++asked,r=await slot(()=>probe(w,{fetchImpl,timeoutMs}));orderOf.set(r,order);return r};
+    // once a host has objected, retries from the lanes that were already running queue up too
+    const ask=w=>pace.slow?oneAtATime(()=>send(w)):send(w);
     const throttle=r=>{
       stats.throttled++;stats.throttledHosts[h]=(stats.throttledHosts[h]||0)+1;pace.slow=true;pace.answered=0;
       // requests already under way when the host first objected are one objection, not several
