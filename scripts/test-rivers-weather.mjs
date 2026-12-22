@@ -578,3 +578,23 @@ console.log("Validated source-cache and river fallback tests passed");
    assert.equal((await request(b,"new-map",async()=>{throw Error("shared write lost")})).code,2);
  }
  console.log("Shared source cache: all three map results survive cross-colo edge cold starts.");
+
+{ // A slow publisher: a recent validated copy answers at once and the refresh finishes for the next question.
+  const store=new Map(),later=[];let clock=1e12,loads=0,delay=0;
+  const cache={waitUntil:p=>later.push(p),async match(u){const v=store.get(u);return v?new Response(v):undefined},async put(u,res){store.set(u,await res.text())}};
+  const read=(extra={})=>cachedSource(cache,{key:"slow",freshSeconds:300,maxAgeSeconds:10800,patienceMs:20,patienceMaxAgeSeconds:1800,now:()=>clock,valid:v=>Number.isInteger(v.n),
+    load:async()=>{const n=++loads;await new Promise(z=>setTimeout(z,delay));return{n}},...extra});
+  assert.equal((await read()).n,1);
+  clock+=600e3;delay=80;
+  const quick=await read();
+  assert.equal(quick.n,1);assert.equal(quick.source_cache.status,"cached_while_refresh_is_slow");assert.equal(quick.source_cache.cache_age_seconds,600);
+  await Promise.all(later);
+  assert.equal((await read()).n,2,"the background refresh was stored");
+  clock+=3600e3;
+  assert.equal((await read()).n,3,"a copy older than the limit is not served in place of a slow answer");
+  clock+=600e3;delay=0;
+  assert.equal((await read()).n,4,"a prompt refresh is used directly");
+  clock+=600e3;
+  assert.equal((await read({load:async()=>({error:"down"})})).source_cache.status,"last_known_good_after_refresh_failure");
+}
+console.log("slow source tests passed");

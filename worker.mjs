@@ -220,13 +220,13 @@ export function stampDeployment(response,revision){
 }
 
 export default{
-  async fetch(request,env){
+  async fetch(request,env,ctx){
     const url=new URL(request.url);
     if(url.pathname==="/.well-known/openai-apps-challenge")return openaiAppsChallenge(env);
     if(url.pathname.startsWith("/api/dataset-file/"))return proxyDatasetFile(request,env);
     if(url.pathname==="/mcp"){
       const mcpEnv=url.searchParams.get("profile")==="compact"?{...env,MCP_RESPONSE_DETAIL_PREVIEW:"1"}:env;
-      const response=await handleMcp(request,mcpEnv,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:layeredSourceCache(globalThis.caches?.default,env.SOURCE_CACHE),rateLimit:()=>dovRateLimit(env)}});
+      const response=await handleMcp(request,mcpEnv,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:layeredSourceCache(globalThis.caches?.default,env.SOURCE_CACHE,{waitUntil:ctx?.waitUntil?p=>ctx.waitUntil(p):null}),rateLimit:()=>dovRateLimit(env)}});
       return stampDeployment(response,DEPLOYMENT_REVISION);
     }
     if(url.pathname==="/api/publisher-file")return errorResponse("This URL-based proxy has been removed. Use a catalogue-backed dataset relay ID.",410);

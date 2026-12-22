@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import { annotateItems, loadProbes, loadFormatEvidence } from "./apply-link-health.mjs";
-import { createHostGate, runProbes } from "./probe-links.mjs";
+import { carryForward, createHostGate, limiter, retryAfterMs, runProbes } from "./probe-links.mjs";
 
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"lh-")),file=path.join(dir,"p.jsonl");
 const rows=[
@@ -246,3 +246,60 @@ console.log("probe-links resilience tests passed");
     assert.equal(loadFormatEvidence([file]).has(bad),false);
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
 }
+
+// probe-links: throttling slows a host down, silence gets a second pass, load is bounded, good results outlive a bad week
+{
+  assert.equal(retryAfterMs("3"),3000);assert.equal(retryAfterMs(null),null);assert.equal(retryAfterMs("soon"),null);
+  assert.equal(retryAfterMs("Tue, 22 Dec 2026 10:00:05 GMT",Date.parse("2026-12-22T10:00:00Z")),5000);
+  const csv=()=>new Response("a,b\n1,2\n",{status:200,headers:{"content-type":"text/csv"}});
+  const links=(host,n)=>Array.from({length:n},(_,i)=>({url:"https://"+host+"/"+i+".csv",fmt:"CSV",ds:"d"+i,prov:"P"}));
+
+  // a host that throttles more first requests than the refusal threshold is still read completely
+  let hits=0,active=0,peakAfterThrottle=0;
+  const throttled=await runProbes(links("busy.example",30),{retryDelayMs:1,refuseAfter:3,fetchImpl:async()=>{
+    hits++;active++;if(hits>12)peakAfterThrottle=Math.max(peakAfterThrottle,active);
+    await new Promise(r=>setTimeout(r,1));active--;
+    return hits<=10?new Response("slow down",{status:429,headers:{"retry-after":"0"}}):csv();
+  }});
+  assert.equal(throttled.stats.ok,30);assert.equal(throttled.stats.hostRefused,0);
+  assert.ok(throttled.stats.throttledHosts["busy.example"]>=5);
+  assert.equal(peakAfterThrottle,1,"a throttled host continues one request at a time");
+
+  // Retry-After is respected
+  const times=[];
+  await runProbes(links("wait.example",1),{retryDelayMs:0,fetchImpl:async()=>{times.push(Date.now());return times.length===1?new Response("",{status:429,headers:{"retry-after":"1"}}):csv()}});
+  assert.ok(times[1]-times[0]>=950,"waited "+(times[1]-times[0])+" ms");
+
+  // a host that throttles for ever is given up on, not hammered
+  let never=0;
+  const closed=await runProbes(links("closed.example",200),{retryDelayMs:0,refuseAfter:3,fetchImpl:async()=>{never++;return new Response("",{status:429})}});
+  assert.equal(closed.results.length,200);assert.equal(closed.stats.ok,0);assert.equal(closed.stats.refusedWith["closed.example"],"HTTP 429");
+  assert.ok(never<=60,"requests to a closed host: "+never);
+
+  // silence at the start of the run does not write off a host that answers later
+  let tries=0;const timeout=()=>{throw Object.assign(new Error("x"),{cause:{code:"UND_ERR_CONNECT_TIMEOUT"}})};
+  const late=await runProbes(links("late.example",20),{retryDelayMs:0,refuseAfter:3,fetchImpl:async()=>{tries++;return tries<=10?timeout():csv()}});
+  assert.equal(late.stats.ok,20);assert.equal(late.results.length,20,"every link is recorded exactly once");
+  assert.equal(new Set(late.results.map(r=>r.url)).size,20);assert.equal(late.stats.secondPassHosts,1);
+  const dead=await runProbes(links("dead.example",20),{retryDelayMs:0,refuseAfter:3,fetchImpl:async()=>timeout()});
+  assert.equal(dead.results.length,20);assert.equal(dead.stats.inconclusive,20);assert.equal(dead.stats.refusedWith["dead.example"],"UND_ERR_CONNECT_TIMEOUT");
+
+  // total load is bounded over all hosts
+  let now=0,peak=0;
+  await runProbes(Array.from({length:40},(_,i)=>links("h"+i+".example",2)).flat(),{retryDelayMs:0,maxConcurrent:5,fetchImpl:async()=>{now++;peak=Math.max(peak,now);await new Promise(r=>setTimeout(r,2));now--;return csv()}});
+  assert.ok(peak<=5,"peak "+peak);
+  const one=limiter(1);await assert.rejects(one(async()=>{throw Error("x")}));assert.equal(await one(async()=>7),7,"a failure frees its place");
+
+  // out of time: recorded as not checked, never as broken
+  const none=await runProbes(links("z.example",3),{deadlineMs:0,fetchImpl:async()=>csv()});
+  assert.equal(none.stats.notChecked,3);assert.equal(none.stats.broken,0);assert.equal(loadProbesFromMemory(none.results).size,0);
+
+  // the last conclusive result survives with its own date; a fresh verdict always wins; old evidence expires
+  const at=Date.parse("2026-12-20T03:00:00Z"),good=(url,checkedAt)=>({url,fmt:"CSV",status:200,sniff:"delimited",ok:true,formatMatch:true,checkedAt});
+  const kept=carryForward(
+    [{url:"u:1",error:"host_refused"},{url:"u:2",status:404,checkedAt:"2026-12-20T02:00:00Z"},{url:"u:3",error:"host_refused"},{url:"u:4",status:429}],
+    [good("u:1","2026-12-06T02:00:00Z"),good("u:1","2026-12-13T02:00:00Z"),good("u:2","2026-12-13T02:00:00Z"),good("u:3","2026-11-01T02:00:00Z"),{url:"u:4",status:503,checkedAt:"2026-12-13T02:00:00Z"},good("u:gone","2026-12-13T02:00:00Z")],{now:at});
+  assert.deepEqual(kept.map(r=>[r.url,r.checkedAt,r.carried]),[["u:1","2026-12-13T02:00:00Z",true]]);
+  assert.equal(loadProbesFromMemory([{url:"u:1",error:"host_refused",checkedAt:"2026-12-20T02:00:00Z"},...kept]).get("u:1").at,"2026-12-13");
+}
+console.log("probe-links pacing and carry-forward tests passed");
