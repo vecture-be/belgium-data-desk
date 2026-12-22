@@ -42,6 +42,41 @@ async function readPart(b,m,cap,enough=null){
   if(!whole)await reader.cancel().catch(()=>{});
   return{text:plain(text),whole};
 }
+const LENGTHS=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258],LENGTH_BITS=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+const DISTANCES=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577],DISTANCE_BITS=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+const CODE_ORDER=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+/** Raw DEFLATE from its start, up to `cap` bytes of output. The input may stop anywhere: what was unpacked before that is returned.
+ *  DecompressionStream is not used here: with it, every archive cut off by the read limit failed in production, while complete ones worked. */
+export function inflateStart(input,cap){
+  const out=new Uint8Array(cap),END={};let n=0,at=0,hold=0,held=0,whole=false;
+  const bits=k=>{while(held<k){if(at>=input.length)throw END;hold|=input[at++]<<held;held+=8}const v=hold&((1<<k)-1);hold>>>=k;held-=k;return v};
+  const put=b=>{if(n>=cap)throw END;out[n++]=b};
+  const bad=()=>{throw new Error("the ZIP archive is damaged.")};
+  const codes=lengths=>{const count=new Uint16Array(16),start=new Uint16Array(16),symbol=new Uint16Array(lengths.length);for(const l of lengths)count[l]++;count[0]=0;for(let i=1;i<16;i++)start[i]=start[i-1]+count[i-1];lengths.forEach((l,i)=>{if(l)symbol[start[l]++]=i});return{count,symbol}};
+  const read=({count,symbol})=>{let code=0,first=0,index=0;for(let l=1;l<16;l++){code|=bits(1);const c=count[l];if(code-c<first)return symbol[index+code-first];index+=c;first=first+c<<1;code<<=1}return bad()};
+  try{
+    for(let last=0;!last;){
+      last=bits(1);const type=bits(2);
+      if(type===0){hold=held=0;const len=bits(16),check=bits(16);if((len^0xffff)!==check)bad();for(let i=0;i<len;i++)put(bits(8));continue}
+      if(type===3)bad();
+      let literal,distance;
+      if(type===1){literal=codes(Array.from({length:288},(_,i)=>i<144?8:i<256?9:i<280?7:8));distance=codes(new Array(30).fill(5))}
+      else{
+        const nl=bits(5)+257,nd=bits(5)+1,nc=bits(4)+4,lengths=new Array(19).fill(0);for(let i=0;i<nc;i++)lengths[CODE_ORDER[i]]=bits(3);
+        const meta=codes(lengths),all=[];
+        while(all.length<nl+nd){const s=read(meta);if(s<16)all.push(s);else{if(s===16&&!all.length)bad();const v=s===16?all.at(-1):0;for(let k=s===16?3+bits(2):s===17?3+bits(3):11+bits(7);k>0;k--)all.push(v)}}
+        literal=codes(all.slice(0,nl));distance=codes(all.slice(nl,nl+nd));
+      }
+      for(;;){
+        const s=read(literal);if(s<256){put(s);continue}if(s===256)break;if(s>285)bad();
+        const len=LENGTHS[s-257]+bits(LENGTH_BITS[s-257]),d=read(distance);if(d>29)bad();const back=DISTANCES[d]+bits(DISTANCE_BITS[d]);if(back>n)bad();
+        for(let i=0;i<len;i++)put(out[n-back]);
+      }
+    }
+    whole=true;
+  }catch(e){if(e!==END)throw e}
+  return{bytes:out.subarray(0,n),whole};
+}
 const extension=n=>/\.([a-z0-9]{1,8})$/i.exec(n)?.[1].toLowerCase()||"";
 /** The start of the text table a ZIP opens with, from the first bytes of the ZIP alone: {name, bytes, whole}. */
 export async function firstTextMember(b,cap=64*1024){
@@ -51,14 +86,10 @@ export async function firstTextMember(b,cap=64*1024){
   if(!["txt","csv","tsv"].includes(extension(name)))throw new Error("the ZIP archive does not open with a text table"+(extension(name)?" (its first file is ."+extension(name)+")":"")+".");
   if(flags&1||![0,8].includes(method))throw new Error("the ZIP archive is encrypted or uses an unsupported compression.");
   const sized=!(flags&8),raw=b.subarray(from,sized?from+known:b.length),cut=!sized||from+known>b.length;
-  let at=0;const source=new ReadableStream({pull(c){if(at>=raw.length)return c.close();c.enqueue(raw.slice(at,at+=8192))}},{highWaterMark:0});
-  const reader=(method?source.pipeThrough(new DecompressionStream("deflate-raw")):source).getReader(),parts=[];let size=0,whole=false;
-  // the archive is cut off on purpose, so the stream may end in an error after the rows that were read
-  try{for(;;){const {done,value}=await reader.read();if(done){whole=!cut||!!method;break}parts.push(value);size+=value.length;if(size>cap)break}}catch{whole=false}
-  if(!whole)await reader.cancel().catch(()=>{});
-  if(!size)throw new Error("the start of the text table could not be read.");
-  const bytes=new Uint8Array(Math.min(size,cap));let o=0;for(const p of parts){if(o>=bytes.length)break;const q=p.subarray(0,bytes.length-o);bytes.set(q,o);o+=q.length}
-  return{name,bytes,whole:whole&&size<=cap};
+  // stored members need no unpacking; a cut-off archive gives the rows before the cut
+  const {bytes,whole}=method?inflateStart(raw,cap):{bytes:raw.subarray(0,cap),whole:!cut&&raw.length<=cap};
+  if(!bytes.length)throw new Error("the start of the text table could not be read.");
+  return{name,bytes,whole};
 }
 const BUILTIN_DATES=new Set([14,15,16,17,22]);
 function dateStyles(xml){

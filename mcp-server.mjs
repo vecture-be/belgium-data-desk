@@ -1287,6 +1287,8 @@ export async function previewDataset(reader,args,previewFile,zip=false){
   if(!files.length&&!structuredHint(d.id)&&archives(x).length&&previewFile){
     const out=await previewDataset(reader,args,zipText(previewFile),true);
     if(!out.error||!workbooks(x).length)return out;
+    const book=await previewWorkbook(d,x,base,rows,previewFile,reader);
+    return book.error?{...book,archive_error:out.error}:book;
   }
   if(!files.length&&!structuredHint(d.id)&&workbooks(x).length)return previewWorkbook(d,x,base,rows,previewFile,reader);
   if(!files.length&&(x.files||[]).some(f=>f.fm||f.fu))return{...base,error:"No verified CSV/TSV preview is available: a file check detected a format mismatch"+((x.files||[]).some(f=>f.fu)?"; alternate language exports have not independently been verified":"")+". Open the publisher landing page for the actual format."};

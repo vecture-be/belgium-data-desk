@@ -1,7 +1,7 @@
 // Excel previews: which sheet and header row are read, dates, limits, and that only listed files of Excel-only records are reachable.
 import assert from "node:assert/strict";
-import { deflateRawSync } from "node:zlib";
-import { firstTextMember, readWorkbook, isWorkbookFile, WORKBOOK_BYTES } from "../workbook-preview.mjs";
+import { constants, deflateRawSync } from "node:zlib";
+import { firstTextMember, inflateStart, readWorkbook, isWorkbookFile, WORKBOOK_BYTES } from "../workbook-preview.mjs";
 import { previewDataset, getDataset, readArguments } from "../mcp-server.mjs";
 import { buildRelayIndex, relayId } from "./relay-index-lib.mjs";
 import { toDocs } from "./build-mcp-index.mjs";
@@ -48,6 +48,12 @@ const flat=await table(["Region","Name","Note"],["1","Gent","x"],["2","Brugge","
 const text="CD|TX|MS\n"+Array.from({length:40000},(_,i)=>`${i}|name ${i*7919%997}|${i*31%1009}`).join("\n")+"\n",packed=zip({"TF_A.txt":text,"readme.pdf":"x"});
 const m=await firstTextMember(packed.subarray(0,60000),20000);assert.equal(m.name,"TF_A.txt");assert.equal(m.whole,false);assert.equal(new TextDecoder().decode(m.bytes),text.slice(0,20000));
 const small=await firstTextMember(zip({"a.csv":"a;b\n1;2\n"}));assert.equal(small.whole,true);assert.equal(new TextDecoder().decode(small.bytes),"a;b\n1;2\n");
+// the unpacker gives the same bytes as zlib for every block type, wherever the input stops
+{const src=Buffer.from(text+"é€".repeat(500)+Array.from({length:3000},(_,i)=>String.fromCharCode(33+i*i%90)).join(""));
+for(const o of [{level:9},{level:1},{level:0},{strategy:constants.Z_FIXED},{strategy:constants.Z_HUFFMAN_ONLY}]){const d=deflateRawSync(src,o),full=inflateStart(d,src.length+10);assert.equal(full.whole,true);assert.ok(Buffer.from(full.bytes).equals(src));
+for(const at of [1,50,999,Math.floor(d.length/2),d.length-1]){const p=inflateStart(d.subarray(0,at),src.length+10);assert.equal(p.whole,false);assert.ok(Buffer.from(p.bytes).equals(src.subarray(0,p.bytes.length)));if(at>=d.length/2)assert.ok(p.bytes.length>src.length/4)}
+const capped=inflateStart(d,1000);assert.equal(capped.whole,false);assert.ok(Buffer.from(capped.bytes).equals(src.subarray(0,1000)))}
+assert.throws(()=>inflateStart(new Uint8Array([7,255,255]),100),/damaged/)}
 await assert.rejects(firstTextMember(zip({"a.mdb":"x"})),/first file is \.mdb/);
 // a long sheet is read only as far as needed, and says so
 const long=book([{name:"L",ref:"A1:B60001",rows:`<row r="1">${t("A1","a")}${t("B1","b")}</row>`+Array.from({length:60000},(_,i)=>`<row r="${i+2}">${n("A"+(i+2),i)}${t("B"+(i+2),"x"+i)}</row>`).join("")}]),l=await readWorkbook(long,5);
@@ -81,6 +87,7 @@ const from=zipped=>async id=>id===relayId(Z.url)?{bytes:zipped,truncated:true,to
 const zp=await previewDataset(reader2,{id:"one",rows:3},from(packed.subarray(0,60000)));
 assert.equal(zp.error,undefined);assert.equal(zp.file.file_in_archive,"TF_A.txt");assert.equal(zp.file.size_bytes,900000);assert.deepEqual(zp.columns.map(c=>c.name),["CD","TX","MS"]);assert.equal(zp.rows.length,3);assert.equal(zp.whole_file_read,false);assert.match(zp.analysis.note,/unpack/);
 assert.equal((await previewDataset(reader2,{id:"one"},from(zip({"a.mdb":"x"})))).sheet,"L");
+const neither=await previewDataset(reader2,{id:"one"},async id=>id===relayId(Z.url)?{bytes:zip({"a.mdb":"x"}),truncated:true}:{bytes:long,truncated:true,totalBytes:9e6});assert.match(neither.error,/larger than/);assert.match(neither.archive_error,/\.mdb/);
 // other common argument names reach the argument the tool has, never over a value that was given
 const P={train_number:{},ic_line:{},station:{}};
 assert.deepEqual(readArguments(P,{train:"IC 1515"}).args,{train_number:"IC 1515"});assert.deepEqual(readArguments(P,{train:1,train_number:2}),{args:{train_number:2},read_as:null,unused:["train"]});
