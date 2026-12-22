@@ -43,6 +43,15 @@ export function expandSearchTerms(query){
   }
   return [...out];
 }
+// The synonym groups that can add a search word to a record: usually none or one, so only their words are looked for, not all sixty in every record.
+const TERM_GROUPS=new Map();
+/** Same answer as expandSearchHay(base).includes(term), for normalised text and a word without spaces. */
+export function hayHasTerm(base,term){
+  if(base.includes(term))return true;
+  let groups=TERM_GROUPS.get(term);
+  if(!groups){groups=NORM_SYNONYMS.filter(g=>g.some(x=>x.includes(term)));if(TERM_GROUPS.size>500)TERM_GROUPS.clear();TERM_GROUPS.set(term,groups)}
+  return groups.some(g=>g.some(x=>base.includes(x)));
+}
 export function expandSearchHay(value){
   const base=norm(value),extra=[];
   for(const ng of NORM_SYNONYMS){if(ng.some(x=>base.includes(x)))extra.push(...ng)}
