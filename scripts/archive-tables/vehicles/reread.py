@@ -1,9 +1,10 @@
 """Second OCR pass for the municipality tables only: last pages of each stock volume, ruled lines removed, two resolutions.
 
 Output per PDF and variant, same word format as archive-ocr.py. Nothing is published by this script.
-usage: python reread.py OUT_DIR SHARD SHARDS [early|digits|registrations]
+usage: python reread.py OUT_DIR SHARD SHARDS [early|digits|registrations|makes]
   early = the volumes 1953-1976; digits = their column strips, digits only, positions from grids.json
   registrations = the volumes S740.A6, pages and column positions from grids-registrations.json, whole pages and column strips in one run
+  makes = the same volumes, table 1 (new vehicles by country of origin and make), whole pages only
 """
 import csv, gzip, importlib.util, io, json, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -98,8 +99,18 @@ def digit_pass(out, i, k):
     print("failed pages", failed)
 
 
-def registrations(out, i, k):
-    grids = json.load(open(Path(__file__).with_name("grids-registrations.json"))); failed = 0; by = {}
+def make_pages():
+    """generous page range of table 1 per volume (in 1955 it is table 2)"""
+    r = {1955: (10, 13), 1956: (8, 20), 1957: (5, 20), 1973: (4, 16), 1999: (8, 23), 2000: (12, 27), 2001: (12, 27), 2002: (10, 27), 2003: (10, 31), 2004: (10, 32)}
+    out = {}
+    for y in range(1955, 2005):
+        a, b = r.get(y) or ((8, 23) if y < 1967 else (7, 20) if y < 1985 else (8, 26) if y < 1988 else (8, 28) if y < 1991 else (8, 25))
+        for n in [f"S740.A6FN_Vehicules_Voertuig_{y}.pdf"] if y < 1971 else [f"S740.A6F_Vehicules_{y}.pdf", f"S740.A6N_Voertuig_{y}.pdf"]: out[n] = {str(p): None for p in range(a, b + 1)}
+    return out
+
+
+def registrations(out, i, k, grids=None):
+    grids = grids or json.load(open(Path(__file__).with_name("grids-registrations.json"))); failed = 0; by = {}
     jobs = sorted((name, int(p)) for name in grids for p in grids[name])
     for name, p in jobs[i * len(jobs) // k:(i + 1) * len(jobs) // k]: by.setdefault(name, []).append(p)
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(os.cpu_count() or 2) as pool:
@@ -110,6 +121,7 @@ def registrations(out, i, k):
             for v, dpi, soft in (("n400", 400, False), ("n300", 300, True)):
                 runs.append((v, [(p, pool.submit(columns, pdf, p, dpi, grids[name][str(p)], dotted, soft)) for p in ps if grids[name][str(p)]]))
             for v, fs in runs:
+                if not fs: continue
                 pages = []
                 for p, f in fs:
                     try: pages.append(f.result())
@@ -121,8 +133,8 @@ def registrations(out, i, k):
 
 
 def main():
-    if sys.argv[4:] == ["registrations"]:
-        out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); return registrations(out, int(sys.argv[2]), int(sys.argv[3]))
+    if sys.argv[4:] in (["registrations"], ["makes"]):
+        out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); return registrations(out, int(sys.argv[2]), int(sys.argv[3]), make_pages() if sys.argv[4] == "makes" else None)
     if sys.argv[4:] == ["digits"]:
         out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); return digit_pass(out, int(sys.argv[2]), int(sys.argv[3]))
     out, i, k = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]); out.mkdir(parents=True, exist_ok=True)
