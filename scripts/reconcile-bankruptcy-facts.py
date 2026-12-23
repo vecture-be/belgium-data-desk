@@ -22,14 +22,14 @@ MEASURES=("MS_COUNTOF_BANKRUPTCIES","MS_COUNTOF_FULL_TIME_WORKERS","MS_COUNTOF_P
 KEY=("CD_YEAR","CD_MONTH","CD_MUNTY_REFNIS","CD_NACE_REV2_CLASS","CD_EMPLOYMENT_CLASS","CD_LEGAL_FORM","CD_COMPANY_DURATION")
 PARENTS=("CD_DSTR_REFNIS","CD_PROV_REFNIS","CD_RGN_REFNIS")
 NACE=("TX_NACE_REV2_GROUP","TX_NACE_REV2_DIVISION","TX_NACE_REV2_SECTION")
-# Contemporary official be.STAT table, observed 2026-12-05, October release.
+# Contemporary official be.STAT table, observed 2026-12-23, November release.
 # Historical press releases are separate publication vintages, not current anchors.
 ANCHOR_URL="https://bestat.statbel.fgov.be/bestat/crosstable.xhtml?view=36413eae-d40f-428d-9e7b-dac64f38a39e"
 REVISION_POLICY="https://statbel.fgov.be/en/themes/enterprises/bankruptcy-statistic/bankruptcies-monthly-basis"
-ANCHOR_OBSERVED_ON="2026-12-05"
+ANCHOR_OBSERVED_ON="2026-12-23"
 ANCHORS=dict(zip(
-    ("2025-10","2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10"),
-    (1103,958,1127,982,965,1213,1054,859,1188,692,490,1088,1130)
+    ("2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10","2026-11"),
+    (958,1127,982,965,1213,1054,859,1188,692,490,1100,1131,1045)
 ))
 INITIAL_RELEASES={
     "2026-07":{"value":689,"url":"https://statbel.fgov.be/en/news/july-2026-689-bankruptcies"},
@@ -229,7 +229,7 @@ def main():
                 rows=[[*key,*values] for key,values in sorted(t.items())]
                 output=args.out/(kind+"-monthly-aggregates.json")
                 output.write_text(json.dumps({"grain":["month","geography_level","area","nace_section"],
-                                              "measures":MEASURES,"rows":rows},separators=(",",":"))+"\n")
+                                              "measures":MEASURES,"rows":rows},separators=(",",":"))+"\n",encoding="utf-8",newline="\n")
                 report["sources"][kind]["aggregate_sha256"]=hashlib.sha256(output.read_bytes()).hexdigest()
             except (OSError,ValueError,zipfile.BadZipFile) as exc:
                 report["sources"][kind]={"url":url,"error":str(exc)[:500]}

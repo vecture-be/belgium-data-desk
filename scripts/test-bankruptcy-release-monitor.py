@@ -75,8 +75,8 @@ class MonitorTests(unittest.TestCase):
     def test_reviewed_snapshot_and_no_implicit_publication(self):
         lock=json.loads(m.LOCK.read_bytes())
         old=m.old_totals(m.SNAPSHOT,lock)
-        self.assertEqual(len(old),331696)
-        self.assertEqual(old["2026-10","country","01000","ALL"],[1130,1345,634,868,2847])
+        self.assertEqual(len(old),lock["aggregate_keys"])
+        self.assertEqual(old["2026-10","country","01000","ALL"],[1131,1339,630,867,2836])
         # Synthetic network responses: the production snapshot must never be
         # written by this test or by any branch of the monitor.
         payloads={"xlsx":b"new xlsx","zip":b"new zip"}
@@ -84,7 +84,7 @@ class MonitorTests(unittest.TestCase):
             fmt=next(k for k,u in m.audit.SOURCES.items() if u==url)
             path.write_bytes(payloads[fmt])
             return len(payloads[fmt])
-        fake={k:v for k,v in old.items() if k[1] in ("country","region") and k[3]=="ALL" and k[0]>="2025-10"}
+        fake={k:v for k,v in old.items() if k[1] in ("country","region") and k[3]=="ALL" and k[0]>="2025-11"}
         anchors={k:v[0] for k,v in fake.items()}
         jobs={k[0]:v[1:] for k,v in fake.items() if k[1]=="country"}
         with patch.object(m.audit.pilot,"download",side_effect=download),patch.object(m,"fetch_view",return_value=(anchors,lock["last_month"],"fake")),patch.object(m,"fetch_jobs_view",return_value=(jobs,lock["last_month"],"fake")),patch.object(m,"old_totals",return_value=old),patch.object(m,"read_source",return_value=({("f",):(1,2,3,4,9)},old,{"worker_component_differences":0})):

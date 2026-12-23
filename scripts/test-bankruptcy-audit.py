@@ -63,7 +63,7 @@ class AuditTests(unittest.TestCase):
         months={ym:[v] for ym,v in reconcile.ANCHORS.items()}
         anchors=reconcile.anchor_evidence(months)
         self.assertEqual(len(anchors),13)
-        self.assertEqual(next(a for a in anchors if a["month"]=="2026-09")["revision_from_initial"],25)
+        self.assertEqual(next(a for a in anchors if a["month"]=="2026-09")["revision_from_initial"],37)
         source={"anchors":anchors,"worker_component_differences":0}
         report={"sources":{"xlsx":source,"zip":source},"edition_comparison":{"shared_keys":100,"xlsx_only":0,"zip_only":0,"different_measure_rows":0}}
         self.assertTrue(reconcile.publication_gate(report))
