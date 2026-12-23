@@ -233,7 +233,9 @@ def solve(rows, total, names, seen=None):
 
 
 def forms(t):
-    t = re.sub(r"(?:[\s�]+(?:[^\s(]{1,2}|[^A-Za-z(\s]+))+$", "", t.strip(" �|_-~.,")) or t  # specks read as short words after the name
+    whole = t = t.strip(" �|_-~.,")
+    while m := re.search(r"[\s�]+(?:[^\s(�]{1,2}|[^A-Za-z(\s�]+)[\s�]*$", t): t = t[:m.start()]  # specks read as short words after the name, one at a time: a single pattern for all of them can take forever
+    t = t or whole
     t = re.sub(r"\bS[t1]e?\b\.?[ -]*", lambda m: "SINT ", t) if re.search(r"\bS[t1]e?\b", t) else t
     m = re.match(r"(.*?)[ ,(]+(De|Het|La|Le|Les|L')\)?$", t)  # "Panne (De)"
     if m: t = f"{m[2]} {m[1]}"
@@ -241,19 +243,20 @@ def forms(t):
 
 
 NAMES = collections.defaultdict(set); INFO = {}
-CACHE = {}; PAIRS = collections.defaultdict(list)
+CACHE = {}; PAIRS = collections.defaultdict(list); TAIL = collections.defaultdict(set)  # TAIL: names without their first letter, which is often smudged in 1972 and 1973
 pairs = lambda f: {f[i:i + 2] for i in range(len(f) - 1)}
 
 
 def use(towns):
     """the list of municipalities to look names up in: (code, Dutch name, French name, last year)"""
-    for t in (NAMES, INFO, CACHE, PAIRS): t.clear()
+    for t in (NAMES, INFO, CACHE, PAIRS, TAIL): t.clear()
     for nis, nl, fr, until in towns:
         INFO[nis] = (nl, fr, int(until))
         for nm in {nl, fr}:
             base = re.sub(r"\s*\((?!De\)|La\)|Le\)|Les\)|Het\)).*?\)", "", nm); m = re.match(r"(.*?) \((De|Het|La|Le|Les)\)$", base); base = f"{m[2]} {m[1]}" if m else base
             for f in {fold(base), fold(re.sub(r"(?i)\b(saint|sint)e?\b", "SINT", base))}: NAMES[f].add(nis)
     for k in NAMES:
+        if len(k) > 5: TAIL[k[1:]] |= NAMES[k]
         for q in pairs(k): PAIRS[q].append(k)
 
 
@@ -273,6 +276,8 @@ def guess(label):
         for f in forms(label):
             for k, q in ([(f, 1.0)] if f in NAMES else (similar(f) if len(f) > 3 else [])):
                 for c in NAMES[k]: out[c] = max(q, out.get(c, 0))
+            for t in (f, f[1:]) if f not in NAMES else ():
+                for c in TAIL.get(t, ()): out[c] = max(.95, out.get(c, 0))
         CACHE[label] = out
     return CACHE[label]
 
@@ -294,7 +299,7 @@ def wordy(r):
 
 def align(printed, year):
     """codes for the printed rows of one volume: the longest chain in which both the rows and the official list run forward"""
-    votes = []
+    votes = []; clear = []  # clear: the one town at least one reading names without doubt
     for _, _, labels, _ in printed:
         v = collections.Counter()
         labels = [l for l in labels if not re.match(r"(?i)\W*arr([^a-z]|ond)", l)]  # the heading right above the first name
@@ -302,10 +307,10 @@ def align(printed, year):
             for l in labels:
                 for c, q in guess(l).items():
                     if INFO[c][2] >= year: v[c] += q ** 3 / len(labels)
-        votes.append(v)
+            sharp = [c for c in {c for l in labels for c, q in guess(l).items() if q >= .9 and INFO[c][2] >= year} if v[c] >= .5 * max(v.values())]
+        votes.append(v); clear.append(sharp if v else [])
     where = collections.defaultdict(list)
-    for i, v in enumerate(votes):
-        top = [c for c, q in v.items() if q >= .9]
+    for i, top in enumerate(clear):
         if len(top) == 1: where[group(top[0], year)].append(i)
     order = sorted((a for a in where if len(where[a]) >= 2), key=lambda a: statistics.median(where[a]))
     ref = [c for a in order for c in sorted((c for c in INFO if group(c, year) == a and INFO[c][2] >= year), key=lambda c: fold(INFO[c][0]) if a == "2B" else c)]; pos = {c: j for j, c in enumerate(ref)}

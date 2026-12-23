@@ -8,17 +8,17 @@ A figure is published on one of these grounds, stated per row in `basis`:
 In 1953, 1954, 1964 and 1966 no row totals were printed, so single columns can be missing: an empty cell is unknown, not zero.
 usage: python release_early.py EARLY.json OUT_DIR
 """
-import collections, csv, json, statistics, sys
+import collections, csv, difflib, json, re, statistics, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from early import INFO, LAYOUT, T, by_row
+from early import INFO, LAYOUT, T, by_row, fold, group
 from read_stock import ARR
 
 OUT = ["cars", "buses", "goods", "road_tractors", "farm_tractors", "special", "motorcycles", "moto_250_up", "moto_under_250", "total"]
 HEAD = ["year", "area_type", "area_nis", "area_nl", "area_fr", "arrondissement", "passenger_cars", "buses_coaches", "goods_vehicles", "road_tractors", "agricultural_tractors", "special_vehicles",
         "motorcycles", "motorcycles_250cc_and_over", "motorcycles_under_250cc", "total", "basis", "source_pdf", "source_page"]
 INFERRED = {r["nis"] for r in csv.DictReader(open(Path(__file__).with_name("municipalities-early.csv"), encoding="utf-8")) if r["code"]}
-VERSION = "2026-12-22.2"
+VERSION = "2026-12-23.1"
 SURE = .7  # share of the readings that support a figure resting on its row total alone
 
 
@@ -36,7 +36,7 @@ def judge(s, r, L, two):
         if how == "part" or None in v or sum(v[:-1]) != v[-1]: return None, None
         if how == "both": return v, "closed"
         open_ = [k for k in range(n) if L[k] not in s["closed"]]
-        if len(open_) <= 1 or (len(open_) == 2 and min(each[k] for k in open_) >= .6): return v, "closed"  # the row sum settles what the columns leave open
+        if len(open_) <= 2 and min([each[k] for k in open_], default=1) >= .6 and min(each) >= .34: return v, "closed"  # the row sum settles what the columns leave open; readings that contradict it do not count as proof
         if len(per) > 1 and all(by_row(q, n) == v for *_, q in per): return v, "two_pdfs"
         return (v, "row_sum") if sure >= SURE and v[1] <= v[0] else (None, None)
     ok = [x if L[k] in s["closed"] else None for k, x in enumerate(v)]
@@ -45,6 +45,21 @@ def judge(s, r, L, two):
         for k in range(n):
             if ok[k] is None and t[0][k][0] is not None and t[0][k][0] == t[1][k][0] and min(t[0][k][1], t[1][k][1]) >= .6: ok[k] = t[0][k][0]; basis = "two_pdfs"
     return (ok, basis) if any(x is not None for x in ok) else (None, None)
+
+
+def misplaced(D):
+    """rows (year, arrondissement, code) that rest on a doubtful name. A town printed under another arrondissement than its code
+    says is real only before the language border of 1963, with a clear name and in several volumes; else a village of the same or
+    a similar name was meant. The same for a name of 1977 that turns up in only one or two older volumes."""
+    base = lambda t: fold(re.sub(r"\s*\(.*", "", t)); out = set(); seen = collections.defaultdict(list)
+    for s in D:
+        for r in s["rows"]: seen[r[0], s["arr"]].append((s["year"], max((difflib.SequenceMatcher(None, base(n), base(l)).ratio() for n in INFO[r[0]][:2] for l in r[3]), default=0)))
+    years = collections.Counter(c for (c, _), v in seen.items() for _ in v)
+    for (c, a), v in seen.items():
+        for y, q in v:
+            home = group(c, y); moved = home != a and {home, a} != {"2R", "23"}
+            if (moved and not (y < 1963 and q >= .8 and len(v) > 1)) or (INFO[c][2] == 9999 and years[c] <= 2): out.add((y, a, c))
+    return out
 
 
 def weak_columns(s):
@@ -99,7 +114,7 @@ def spikes(rows):
 
 
 def main():
-    D = json.load(open(sys.argv[1], encoding="utf-8")); rows = []; stats = {}
+    D = json.load(open(sys.argv[1], encoding="utf-8")); rows = []; stats = {}; wrong = misplaced(D); print("doubtful names withheld", len(wrong))
     for s in D:
         true_totals(s); weak_columns(s); y, L, a = s["year"], s["layout"], s["arr"]; two = y >= 1966; nis, nl, fr = arr_name(a); st = stats.setdefault(y, collections.Counter())
         put = lambda v: [("" if (x := dict(zip(L, v)).get(k)) is None else x) for k in OUT]
@@ -110,7 +125,7 @@ def main():
         for r in s["rows"]:
             v, basis = judge(s, r, L, two); st["towns"] += 1; st["cells"] += len(L)
             if v and s["total"] and v[0] and v[0] == s["total"][0]: v = None  # the arrondissement's own line, in a town of the same name
-            if not v: continue
+            if not v or (y, a, r[0]) in wrong: continue
             st[basis] += 1; st["published"] += sum(x is not None for x in v); i = INFO[r[0]]
             rows.append([y, "municipality", "" if r[0] in INFERRED else r[0], i[0], i[1], nl, *put(v), basis, r[9][0][0], r[9][0][1]])
     seen = collections.Counter((r[0], r[2] or r[3] + r[5]) for r in rows if r[1] == "municipality")

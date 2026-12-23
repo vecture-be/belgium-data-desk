@@ -46,3 +46,25 @@ for y, name, v in [("1956", "Bouillon", [208, 3, 58, None, None, None, 115, 384]
                    ("1972", "Asper", [606, 0, 63, 3, 14, 3, None, 689]), ("1975", "Brasschaat", [8871, 32, 430, 21, 22, 44, 154, 9574]), ("1964", "Liers", [212, 0, 24, None, None, None, 43, None])]:
     assert any(r["year"] == y and r["area_nl"] == name and [n(r, c) for c in C] == v for r in towns), name
 print("vehicle stock 1953-1976 ok", len(E))
+
+# new registrations 1955-2006
+reg = [r for n in ("1955-1976", "1977-2006") for r in csv.DictReader(open(ROOT / f"public/historical-data/vehicles/registrations/registrations-{n}-v1.csv", encoding="utf-8"))]
+key = [(r["year"], r["area_type"], r["area_nis"] or r["area_nl"] + r["arrondissement"]) for r in reg]
+assert len(set(key)) == len(key) and {int(r["year"]) for r in reg} == set(range(1955, 2007))
+assert all(r["passenger_cars"] and sum(n(r, c) or 0 for c in C[:7]) == n(r, "total") > 0 for r in reg)
+assert not any(r["motorcycles"] for r in reg if r["year"] < "2005")
+arr = {(r["year"], r["area_nl"]): r for r in reg if r["area_type"] == "arrondissement"}; per = collections.Counter()
+for r in reg:
+    if r["area_type"] == "municipality":
+        for c in C: per[r["year"], r["arrondissement"], c] += n(r, c) or 0
+assert not [(k, c) for k, a in arr.items() for c in C if a[c] and per[(*k, c)] > n(a, c)]
+# cars, as printed in other tables of the volumes
+nat = {r["year"]: r for r in reg if r["area_type"] == "country"}
+for y, cars in {"1983": 356537, "1984": 369977, "1985": 378239, "1989": 461196, "1990": 498698, "1991": 489359, "1992": 485697, "1993": 392530, "1995": 370165, "1996": 408285, "1999": 504203, "2001": 499779, "2002": 472830, "2005": 484317, "2006": 530296}.items():
+    assert n(nat[y], "passenger_cars") == cars, y
+# read on the scans
+for y, name, v in [("1964", "Gent", [4042, 16, 387, 17, 2, None, None, 4464]), ("1970", "Deerlijk", [264, 3, 40, 3, 4, 0, None, 314]), ("1972", "Grivegnée", [959, 2, 30, 7, 0, 1, None, 999]), ("1988", "Dendermonde", [1443, 1, 95, 9, 9, 1, None, 1558]), ("2001", "Brussel", [20850, 10, 7111, 643, 31, 163, None, 28808])]:
+    assert any(r["year"] == y and r["area_nl"] == name and [n(r, c) for c in C] == v for r in reg), name
+# "Forest" near Ath is not Forest in Brussels
+assert not any(r["year"] == "1972" and r["area_nis"] == "21007" and r["arrondissement"] == "Aat" for r in reg)
+print("new registrations ok", len(reg))
