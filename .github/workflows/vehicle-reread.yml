@@ -1,5 +1,5 @@
 name: Vehicle tables second OCR
-# (now set to the digits-only pass over 1953-1976; `early` = first pass over those volumes, no last argument = 1977-2005)
+# (now set to the registration volumes S740.A6; `digits` = digits-only pass over the stock volumes 1953-1976, `early` = first pass over those volumes, no last argument = 1977-2005)
 # Second, higher-resolution OCR of the municipality tables in the vehicle stock volumes. Produces word artifacts only.
 on:
   push:
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,7 +27,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install pdfplumber==0.11.9 opencv-python-headless==4.10.0.84
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra
-      - run: python scripts/archive-tables/vehicles/reread.py words ${{ matrix.shard }} 25 digits
+      - run: python scripts/archive-tables/vehicles/reread.py words ${{ matrix.shard }} 40 registrations
       - uses: actions/upload-artifact@v4
         if: always()
         with:

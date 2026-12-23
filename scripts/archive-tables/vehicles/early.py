@@ -63,7 +63,7 @@ def digits(p, n):
 
 
 def doc(f):
-    d = json.load(gzip.open(f, "rt", encoding="utf-8")); y = int(re.search(r"_(19\d\d)\.pdf", d["pdf"]).group(1)); n = len(LAYOUT[y]); out = {}
+    d = json.load(gzip.open(f, "rt", encoding="utf-8")); y = int(re.search(r"_((?:19|20)\d\d)\.pdf", d["pdf"]).group(1)); n = len(LAYOUT[y]); out = {}
     if d["variant"][0] == "n" if "variant" in d else False: return {"pdf": d["pdf"], "year": y, "variant": d["variant"], "pages": {p["page"]: digits(p, n) for p in d["pages"]}, "grids": {}}
     grids = {}
     pages = [(p, lines(p, n)) for p in d["pages"] if p["page"] >= FIRST[y]]
@@ -241,15 +241,23 @@ def forms(t):
 
 
 NAMES = collections.defaultdict(set); INFO = {}
-for r in csv.DictReader(open(Path(__file__).with_name("municipalities-early.csv"), encoding="utf-8")):
-    INFO[r["nis"]] = (r["nl"], r["fr"], int(r["until"]))
-    for nm in {r["nl"], r["fr"]}:
-        base = re.sub(r"\s*\((?!De\)|La\)|Le\)|Les\)|Het\)).*?\)", "", nm); m = re.match(r"(.*?) \((De|Het|La|Le|Les)\)$", base); base = f"{m[2]} {m[1]}" if m else base
-        for f in {fold(base), fold(re.sub(r"(?i)\b(saint|sint)e?\b", "SINT", base))}: NAMES[f].add(r["nis"])
 CACHE = {}; PAIRS = collections.defaultdict(list)
 pairs = lambda f: {f[i:i + 2] for i in range(len(f) - 1)}
-for k in NAMES:
-    for q in pairs(k): PAIRS[q].append(k)
+
+
+def use(towns):
+    """the list of municipalities to look names up in: (code, Dutch name, French name, last year)"""
+    for t in (NAMES, INFO, CACHE, PAIRS): t.clear()
+    for nis, nl, fr, until in towns:
+        INFO[nis] = (nl, fr, int(until))
+        for nm in {nl, fr}:
+            base = re.sub(r"\s*\((?!De\)|La\)|Le\)|Les\)|Het\)).*?\)", "", nm); m = re.match(r"(.*?) \((De|Het|La|Le|Les)\)$", base); base = f"{m[2]} {m[1]}" if m else base
+            for f in {fold(base), fold(re.sub(r"(?i)\b(saint|sint)e?\b", "SINT", base))}: NAMES[f].add(nis)
+    for k in NAMES:
+        for q in pairs(k): PAIRS[q].append(k)
+
+
+use((r["nis"], r["nl"], r["fr"], r["until"]) for r in csv.DictReader(open(Path(__file__).with_name("municipalities-early.csv"), encoding="utf-8")))
 
 
 def similar(f):
