@@ -24,3 +24,25 @@ for y, name, v in [("1988", "Wezembeek-Oppem", [5032, 4, 150, 8, 23, 5, 189, 541
 # 1977: the summary's Gent and Eeklo are arrondissements, not the towns
 assert int(next((r["passenger_cars"] for r in rows if r["year"] == "1977" and r["area_nl"] == "Gent" and r["area_type"] == "municipality"), 0)) < 100000
 print("vehicle stock ok", len(rows))
+
+# 1953-1976: figures that could not be confirmed are empty
+E = list(csv.DictReader(open(ROOT / "public/historical-data/vehicles/vehicle-stock-1953-1976-v1.csv", encoding="utf-8")))
+K = C[:7] + ["motorcycles_250cc_and_over", "motorcycles_under_250cc", "total"]
+n = lambda r, c: int(r[c]) if r[c] else None
+key = [(r["year"], r["area_type"], r["area_nis"] or r["area_nl"] + r["arrondissement"]) for r in E]
+assert len(set(key)) == len(key) > 34000 and {r["year"] for r in E} == {str(y) for y in (*range(1954, 1970, 2), 1953, *range(1970, 1977))}
+assert all(any(r[c] for c in K) for r in E)
+towns = [r for r in E if r["area_type"] == "municipality"]
+assert all(sum(n(r, c) or 0 for c in C[:7]) == n(r, "total") for r in towns if r["total"])
+assert not any(r["total"] for r in E if r["year"] in ("1953", "1954", "1964", "1966")) and not any(r["motorcycles"] for r in E if r["year"] in ("1970", "1971", "1972", "1973"))
+arr = {(r["year"], r["area_nl"]): r for r in E if r["area_type"] == "arrondissement"}
+assert not any((a := arr.get((r["year"], r["arrondissement"]))) and r["passenger_cars"] and n(r, "passenger_cars") == n(a, "passenger_cars") for r in towns)
+per = {}
+for r in towns:
+    for c in K: per[r["year"], r["arrondissement"], c] = per.get((r["year"], r["arrondissement"], c), 0) + (n(r, c) or 0)
+assert not [(k, c) for k, a in arr.items() for c in K if a[c] and per.get((*k, c), 0) > n(a, c)]  # towns never exceed their arrondissement
+# read on the scans
+for y, name, v in [("1956", "Bouillon", [208, 3, 58, None, None, None, 115, 384]), ("1958", "Egem", [110, 0, 31, None, None, None, 15, 156]), ("1968", "Breendonk", [594, 17, 140, 8, 25, 8, 54, 846]),
+                   ("1972", "Asper", [606, 0, 63, 3, 14, 3, None, 689]), ("1975", "Brasschaat", [8871, 32, 430, 21, 22, 44, 154, 9574]), ("1964", "Liers", [212, 0, 24, None, None, None, 43, None])]:
+    assert any(r["year"] == y and r["area_nl"] == name and [n(r, c) for c in C] == v for r in towns), name
+print("vehicle stock 1953-1976 ok", len(E))
