@@ -63,5 +63,23 @@
       205,
       186
     ]
+  },
+  "national_job_losses": {
+    "source": "https://bestat.statbel.fgov.be/bestat/api/views/43e0ab32-28b0-4aa0-8a9a-b34ea766f509/result/JSON",
+    "values": [
+      2108,
+      2752,
+      2325,
+      2346,
+      2955,
+      2379,
+      1664,
+      3130,
+      2027,
+      1420,
+      2950,
+      2836,
+      2786
+    ]
   }
 }
