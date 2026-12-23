@@ -1,7 +1,9 @@
 """Second OCR pass for the municipality tables only: last pages of each stock volume, ruled lines removed, two resolutions.
 
 Output per PDF and variant, same word format as archive-ocr.py. Nothing is published by this script.
-usage: python reread.py OUT_DIR SHARD SHARDS [early|digits]   (early = the volumes 1953-1976; digits = their column strips, digits only, positions from grids.json)
+usage: python reread.py OUT_DIR SHARD SHARDS [early|digits|registrations]
+  early = the volumes 1953-1976; digits = their column strips, digits only, positions from grids.json
+  registrations = the volumes S740.A6, pages and column positions from grids-registrations.json, whole pages and column strips in one run
 """
 import csv, gzip, importlib.util, io, json, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -96,7 +98,31 @@ def digit_pass(out, i, k):
     print("failed pages", failed)
 
 
+def registrations(out, i, k):
+    grids = json.load(open(Path(__file__).with_name("grids-registrations.json"))); failed = 0; by = {}
+    jobs = sorted((name, int(p)) for name in grids for p in grids[name])
+    for name, p in jobs[i * len(jobs) // k:(i + 1) * len(jobs) // k]: by.setdefault(name, []).append(p)
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(os.cpu_count() or 2) as pool:
+        for name, ps in by.items():
+            pdf = Path(tmp) / "doc.pdf"; pdf.unlink(missing_ok=True); batch.fetch(BASE.replace("A5", "A6") + name, pdf); dotted = int(name[-8:-4]) in DOTTED
+            lang = {"N": "nld", "F": "fra", "FN": "nld+fra"}[name[7:].split("_")[0]]; runs = []
+            for v, (dpi, l) in {**VARIANTS, **EXTRA}.items(): runs.append((v, [(p, pool.submit(ocr, pdf, p, dpi, l or lang, dotted, v == "b300")) for p in ps]))
+            for v, dpi, soft in (("n400", 400, False), ("n300", 300, True)):
+                runs.append((v, [(p, pool.submit(columns, pdf, p, dpi, grids[name][str(p)], dotted, soft)) for p in ps if grids[name][str(p)]]))
+            for v, fs in runs:
+                pages = []
+                for p, f in fs:
+                    try: pages.append(f.result())
+                    except Exception as e: failed += 1; print("page failed", name, p, v, repr(e)[:200])
+                with gzip.open(out / f"{name}.{v}.{i}.json.gz", "wt", encoding="utf-8") as g:
+                    json.dump({"pdf": name, "variant": v, "lang": "fn" if "+" in lang else lang[:2], "collection": "S740.A6", "pages": pages}, g, ensure_ascii=False)
+            print(name, len(ps), flush=True)
+    print("failed pages", failed)
+
+
 def main():
+    if sys.argv[4:] == ["registrations"]:
+        out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); return registrations(out, int(sys.argv[2]), int(sys.argv[3]))
     if sys.argv[4:] == ["digits"]:
         out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); return digit_pass(out, int(sys.argv[2]), int(sys.argv[3]))
     out, i, k = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]); out.mkdir(parents=True, exist_ok=True)
