@@ -49,3 +49,13 @@ export function odsAttachments(payload,host){
   }
   return out;
 }
+
+/** The contact an OpenDataSoft portal states for a dataset: in the "dcat" block on most portals, where some give a contact page instead of an address.
+ *  The portal's supplier and free mailboxes are not the publisher, and the names of individual staff are left at the source. */
+export function odsContact(metas={},m={}){
+  const d=metas.dcat||{},text=v=>String(Array.isArray(v)?v[0]??"":v??"").trim();
+  const given=[m.contact_email,m.email,metas.contact_email,d.contact_email].map(text).filter(Boolean);
+  const email=given.find(v=>/^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(v)&&!/@(?:.+\.)?(?:huwise|opendatasoft|gmail|hotmail|outlook|yahoo)\.[a-z.]+$/i.test(v))||"";
+  const url=[m.contact_url,...given].map(text).find(v=>/^https?:\/\/[^\s]+$/i.test(v))||text(m.publisher_url||m.website);
+  return{contactName:text(m.contact_name||m.contact||m.publisher),contactEmail:email.toLowerCase(),contactUrl:url};
+}

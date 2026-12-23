@@ -46,7 +46,7 @@ const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
 export const DOC_CHUNK=100,DETAIL_CHUNK=50;
 const MAX_LIMIT=20,MAX_QUERY_TOKENS=5,MAX_ASSET_READS=30,MAX_GROUP_WORDS=12,MAX_DOC_CHUNKS=8,CANDIDATE_POOL=60;
 // Ranking weights, tuned against eval-relevance/queries.json (scripts/eval-mcp-relevance.mjs).
-const RELATED_WEIGHT=0.6,CURATED_BONUS=30,LOCAL_PENALTY=20,COVERAGE_WEIGHT=60,MAX_IDF=5,TITLE_FACTOR=30,BODY_FACTOR=10;
+const RELATED_WEIGHT=0.6,CURATED_BONUS=30,LOCAL_PENALTY=20,TYPED_BONUS=25,COVERAGE_WEIGHT=60,MAX_IDF=5,TITLE_FACTOR=30,BODY_FACTOR=10;
 const MAX_PREVIEW_ROWS=20,PREVIEW_BYTES=64*1024,MAX_PREVIEW_COLUMNS=40,MAX_CELL_CHARS=160,MAX_PREVIEW_TEXT=14000;
 // Turn a narrow, unambiguous English question into a topic lookup before indexing words.
 // In "How many people live in Gent?", "live" otherwise retrieves traffic live feeds.
@@ -67,7 +67,7 @@ export function normalizeSearchIntent(q){
   // solar thermal energy and generic advertising panels remain distinct.
   const pv=folded.replace(/\bsolar[ -]+panels?\b|\bpanneaux?\s+photovoltaiques?\b|\bfotovoltaische?\s+panelen?\b/g,"photovoltaic");
   // Dutch writes these rates as one word, which no catalogue title uses.
-  const rate=s.replace(/\b(?:werkzaamheids|tewerkstellings|werkgelegenheids)gra(?:ad|den)\b/gi,"employment rate").replace(/\bwerkloosheids(?:gra(?:ad|den)|percentages?)\b/gi,"unemployment rate");
+  const rate=s.replace(/\bgemeentegren(?:s|zen)\b/gi,"municipality boundaries").replace(/\b(?:werkzaamheids|tewerkstellings|werkgelegenheids)gra(?:ad|den)\b/gi,"employment rate").replace(/\bwerkloosheids(?:gra(?:ad|den)|percentages?)\b/gi,"unemployment rate");
   return normalizeEnvironmentalGeography(reviewedSearchQuery(pv!==folded?pv:rate),s);
 }
 // A search whose words ask for figures or conditions, not files, is pointed at the live tool that answers it. The words come from
@@ -753,6 +753,7 @@ async function searchCatalogue(reader,args){
   const photovoltaicConcepts=tokens.map((t,i)=>isPhotovoltaicTerm(t)?i:-1).filter(i=>i>=0);
   const pvQualifierConcepts=photovoltaicConcepts.length?tokens.map((t,i)=>/^(?:recycling|recyclage|waste|afval|dechets|subsidy|subsidies|subsidie|subsides|premie|premies|prime|primes|financing|financement|financiering|cost|costs|kosten|price|prices|prix|tariff|tariffs|tarif|tarifs|tarieven)$/.test(t)?i:-1).filter(i=>i>=0):[];
   const incomeQualifierConcepts=unsupportedIncomeMeasure?tokens.map((t,i)=>/^(?:median|mediane|mediaan|disposable|beschikbaar|beschikbare|disponible|gross|bruto|brut|salary|salaries|salaire|salaires|wage|wages|loon|lonen)$/.test(t)?i:-1).filter(i=>i>=0):[];
+  const typedStems=reviewedSearchQuery(q)!==q?tokenize(q,{cap:8}).filter(w=>w.length>=10).map(w=>w.slice(0,10)):[];   // long words as typed, before they became a concept; short ones ("museums") say nothing about language
   const reviewedSubjects=tokens.map((t,i)=>reviewedConceptKey(t)?i:-1).filter(i=>i>=0);
   const editionQualifiers=regionalIntent&&tokens.some(t=>["floodhazardconcept","floodriskconcept","roadnoiseexposure"].includes(t))?tokens.map((t,i)=>/^(?:19|20)\d{2}$/.test(t)?i:-1).filter(i=>i>=0):[];
   const requiredSubjectConcepts=[...photovoltaicConcepts,...pvQualifierConcepts,...incomeQualifierConcepts,...reviewedSubjects,...editionQualifiers];
@@ -834,10 +835,12 @@ async function searchCatalogue(reader,args){
     // Unless the user names the place, a city or province publication is a worse answer than national or regional coverage of the same subject.
     const local=!pubHits&&LOCAL_PUBLISHER.test(d.p)?LOCAL_PENALTY:0;
     const coveredWords=tokens.filter((t,i)=>own[i].has(idx)||related[i].has(idx));
+    // Among titles about the same concept, those that use the words as typed come first: usually the same language as the question. It outweighs LOCAL_PENALTY.
+    const typed=typedStems.some(s=>[...title].some(w=>w.startsWith(s)))?TYPED_BONUS:0;
     if(vmmReport&&!tokens.every(t=>coveredWords.includes(t)))continue;
     const exactTitle=titleIdentity(d.t)===titleIdentity(q);
     const concepts=reviewedSubjects.map(i=>({concept:tokens[i],evidence:publisherConcepts.includes(reviewedConceptKey(tokens[i]))?"publisher_identity_or_domain":groups[i].some(k=>titleConcepts.includes(k))?"title_phrase":"indexed_metadata_phrase"}));
-    scored.push({d,idx,exactTitle,concepts,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5-local-idx/1e6});
+    scored.push({d,idx,exactTitle,concepts,...(coveredWords.length<tokens.length&&!exactTitle?{partial:coveredWords}:{}),score:(covered.get(idx)||0)*COVERAGE_WEIGHT+match+(d.c?CURATED_BONUS:0)+pubHits*5+typed-local-idx/1e6});
   }
   // Coverage is a primary ranking criterion, not merely a score bonus.
   // A strong title hit or rare word cannot outrank a complete lexical match
