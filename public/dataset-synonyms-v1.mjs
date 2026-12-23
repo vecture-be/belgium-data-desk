@@ -133,6 +133,24 @@ const FASFC_NAMES=["fasfc","favv","afsca","favv fasfc","favv afsca","afsca favv"
  "foderalagentur fur die sicherheit der nahrungsmittelkette","fasnk"];
 const AWV_NAMES=["awv","agentschap wegen en verkeer","flemish roads and traffic agency","flemish roads agency","agence flamande des routes et de la circulation"];
 const REVIEWED_CONCEPTS=[
+ // Everyday subjects that portals title in one language only, or whose words resemble another subject (stations/stationnement, lucht/luchtfoto).
+ {term:"windturbineconcept",key:"~windturbineconcept",aliases:["windturbine","windturbines","windmolen","windmolens","windmolenpark","windmolenparken","wind turbine","wind turbines","eolienne","eoliennes"],queryOnlyAliases:["windpark","windparken","wind farm","wind farms","parc eolien","parcs eoliens"]},
+ {term:"livestockconcept",key:"~livestockconcept",aliases:["livestock","veestapel","veestapels","cheptel","cheptels"],queryOnlyAliases:["pig population","cattle population","number of pigs","number of cows","aantal varkens","aantal koeien","aantal runderen","varkensstapel","rundveestapel","nombre de vaches","nombre de porcs"]},
+ {term:"lifeexpectancyconcept",key:"~lifeexpectancyconcept",aliases:["life expectancy","life tables","levensverwachting","sterftetafels","esperance de vie","tables de mortalite"]},
+ {term:"museumconcept",key:"~museumconcept",aliases:["museum","museums","musea","musee","musees"]},
+ {term:"publiclibraryconcept",key:"~publiclibraryconcept",aliases:["public library","public libraries","bibliotheek","bibliotheken","bibliotheque","bibliotheques"],queryOnlyAliases:["library","libraries"]},
+ {term:"playgroundconcept",key:"~playgroundconcept",aliases:["playground","playgrounds","speelplein","speelpleinen","speelpleinlocaties","speeltuin","speeltuinen","speelterrein","speelterreinen","aire de jeux","aires de jeux","aires jeux","plaine de jeux","plaines de jeux"]},
+ {term:"publicparkconcept",key:"~publicparkconcept",aliases:["public parks","city parks","parks and gardens","stadsparken","parken","parcs et jardins","parcs publics"]},
+ {term:"streetnameconcept",key:"~streetnameconcept",aliases:["street name","street names","straatnaam","straatnamen","nom de rue","noms de rue","noms de rues","noms des rues"]},
+ {term:"aerialphotoconcept",key:"~aerialphotoconcept",aliases:["aerial photo","aerial photos","aerial photograph","aerial photographs","aerial photography","aerial imagery","aerial images","luchtfoto","luchtfotos","luchtfoto s","orthofoto","orthofotos","orthofoto s","orthofotomozaiek","orthophoto","orthophotos","photo aerienne","photos aeriennes","photographies aeriennes"]},
+ {term:"firestationconcept",key:"~firestationconcept",aliases:["fire station","fire stations","brandweerkazerne","brandweerkazernes","brandweerpost","brandweerposten","caserne de pompiers","casernes de pompiers","caserne des pompiers"]},
+ {term:"foreigntradeconcept",key:"~foreigntradeconcept",aliases:["foreign trade","external trade","international trade in goods","buitenlandse handel","commerce exterieur"],queryOnlyAliases:["import export","export import","imports and exports","exports and imports","invoer en uitvoer","uitvoer en invoer","import en export","importations et exportations","exportations et importations"]},
+ {term:"jobvacancyconcept",key:"~jobvacancyconcept",aliases:["job vacancy","job vacancies","vacature","vacatures","offre d emploi","offres d emploi","emplois vacants"],queryOnlyAliases:["vacancy","vacancies"]},
+ {term:"transmitterantennaconcept",key:"~transmitterantennaconcept",aliases:["zendantenne","zendantennes","zendmast","zendmasten","gsm mast","gsm masten","antennes emettrices","antennes gsm","antenne gsm","transmitter antennas","mobile phone masts","cell towers"],queryOnlyAliases:["5g antenna","5g antennas","5g antennes","5g masten"]},
+ {term:"earthquakeconcept",key:"~earthquakeconcept",aliases:["earthquake","earthquakes","aardbeving","aardbevingen","seisme","seismes","tremblement de terre","tremblements de terre","seismicity","seismic zoning"]},
+ {term:"mayorconcept",key:"~mayorconcept",aliases:["mayor","mayors","burgemeester","burgemeesters","bourgmestre","bourgmestres"]},
+ {term:"pharmacyconcept",key:"~pharmacyconcept",aliases:["pharmacy","pharmacies","apotheek","apotheken","pharmacie"]},
+ {term:"hospitalsconcept",key:"~hospitalsconcept",aliases:["hospitals","ziekenhuizen","hopitaux"],queryOnlyAliases:["list of hospitals","hospitals list","lijst ziekenhuizen","liste des hopitaux"]},
  // Keep hazard, risk, station inventories and measured observations distinct.
  {"term":"floodriskconcept","key":"~floodriskconcept","aliases":["flood risk","risque d inondation","risques d inondation","overstromingsrisico","overstromingsrisicokaart","flood risk map","flood risk maps"]},
  {"term":"treeinventoryconcept","key":"~treeinventoryconcept","aliases":["tree inventory","inventory of trees","bomeninventaris","inventaris van bomen","bomenbestand","inventaire des arbres","inventaire arboricole","inventaire des arbres publics","public tree inventory"],"evidence":["arbres geres par","bomen beheerd door","trees managed by","inventaire des arbres d alignement","inventaris straatbomen"]},
@@ -191,7 +209,9 @@ export function reviewedSearchQuery(query){
   const q=phraseText(query);
   // Whole-query translations of unambiguous German concepts retain the existing
   // authoritative-source logic, without translating arbitrary qualifiers.
-  const translations={"bevolkerung nach gemeinde":"population by municipality","bevolkerung pro gemeinde":"population by municipality","zugpunktlichkeit":"train punctuality","luftqualitat":"luchtkwaliteit"};
+  const translations={"bevolkerung nach gemeinde":"population by municipality","bevolkerung pro gemeinde":"population by municipality","zugpunktlichkeit":"train punctuality","luftqualitat":"luchtkwaliteit",
+    // only as the whole question: "national parks" and "parcs d'activité" are other subjects
+    "parks":"publicparkconcept","parcs":"publicparkconcept"};
   if(Object.hasOwn(translations,q))return translations[q];
   // Longest phrase wins across the entire registry, not merely within a rule.
   // In particular, food safety inspections is not a broad food safety query.

@@ -18,6 +18,6 @@ export default defineTool({
     {args:{address:"Place Saint-Lambert 1, 4000 Liège"},note:"Air quality forecast for Liège"},
     {args:{latitude:51.2194,longitude:4.4025},note:"Annual NO2 at street level near Antwerp central station"}
   ],
-  routing:{words:/^(luchtkwaliteit|lucht|air|fijnstof|pm10|pm25|no2|ozon|ozone|belaqi|smog|pollution|vervuiling)/,
+  routing:{words:/^(luchtkwaliteit|lucht(?!haven|vaart|ruim|foto|ballon|macht)|air$|fijnstof|pm10|pm25|no2|ozon|ozone|belaqi|smog|pollution|vervuiling)/,
     hint:"For air quality at a place now, forecast or as an annual mean, air_quality reads IRCEL-CELINE live for the address."}
 });
