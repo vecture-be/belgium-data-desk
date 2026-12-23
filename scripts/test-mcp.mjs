@@ -1586,7 +1586,7 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   assert.equal(sparseBankruptcy.bankruptcy_observation.status,"partial_monthly_coverage");
   assert.deepEqual(sparseBankruptcy.bankruptcy_observation.missing_months,["2026-08"]);
   assert.equal(sparseBankruptcy.related_tool.name,"bankruptcy_statistics");
-  for(const [query,status] of [["bankruptcies Zottegem October 2026 NACE A","no_matching_observations"],["bankruptcies Mars October 2026","place_not_established"],["bankruptcies Gent November 2026","observation_not_established"]]){
+  for(const [query,status] of [["bankruptcies Zottegem October 2026 NACE A","no_matching_observations"],["bankruptcies Mars October 2026","place_not_established"],["bankruptcies Gent December 2026","observation_not_established"]]){
     const res=(await call("search_datasets",{query})).structuredContent;
     assert.equal(res.bankruptcy_observation?.status,status,query+" "+JSON.stringify(res));
     assert.equal(res.related_tool,undefined,query);

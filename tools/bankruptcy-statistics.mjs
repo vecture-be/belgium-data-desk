@@ -125,7 +125,7 @@ const tool=defineTool({
     const retrievedOn=new Date().toISOString().slice(0,10),snapshotAgeDays=Math.round((Date.parse(retrievedOn)-Date.parse(m.inspected_on))/86400000);
     // Only the pinned reviewed edition has the ALL-sector district additivity proof.
     // Keep source omissions visible and never infer zero for months outside the snapshot.
-    const additivityVerified=level==="municipality"&&!!place&&sector==="ALL"&&m.aggregate_sha256==="f4471e41fe917f802c314f6d3fd16a64b77980cf2a31ea6e4aef9771d89100f7";
+    const additivityVerified=level==="municipality"&&!!place&&sector==="ALL"&&m.aggregate_sha256==="2f33f8649209e48ec7078587e7cc59cb485510bb0b86e5e85e49c00219429d20";
     const implied=additivityVerified?missing_within_snapshot:[];
     const latest=rows.at(-1);
     // comparisons use every published month of this selection's area and sector, also outside the requested period, and never fill a gap

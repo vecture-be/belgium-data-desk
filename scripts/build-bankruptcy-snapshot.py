@@ -72,7 +72,9 @@ def build(source,out):
         raw=encode(rows)
         if len(raw)>MAX_RAW:
             raise ValueError("area exceeds raw bound")
-        b64=base64.b64encode(gzip.compress(raw,compresslevel=9,mtime=0)).decode("ascii")
+        packed=bytearray(gzip.compress(raw,compresslevel=9,mtime=0))
+        packed[9]=3  # the header names the operating system; fix it so every system builds the same bytes
+        b64=base64.b64encode(packed).decode("ascii")
         if json.loads(gzip.decompress(base64.b64decode(b64)))!=rows:
             raise ValueError("lossless roundtrip failed")
         # Group only by level and first 2 code digits; each area decompresses independently.
