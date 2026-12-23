@@ -51,7 +51,10 @@ for(const [key,count] of districtTotals)assert.equal(municipalityTotals.get(key)
 for(const [key,count] of municipalityTotals)assert.equal(districtTotals.get(key),count,"district coverage "+key);
 for(const a of m.anchors)assert.equal(months.get(a.month),a.expected);
 const official=JSON.parse(fs.readFileSync(new URL("../research/bankruptcy/official-regional-anchors-v1.json",import.meta.url),"utf8"));
-assert.equal(official.months.length,13);
+assert.equal(official.months.length,13);assert.equal(official.months.at(-1),lock.last_month);
+// the live smoke test reads its expected job losses from here
+const nationalJobs=new Map(allRows.filter(r=>r[1]==="country"&&r[3]==="ALL").map(r=>[r[0],r[8]]));assert.equal(official.national_job_losses.values.length,13);
+official.months.forEach((x,i)=>assert.equal(nationalJobs.get(x),official.national_job_losses.values[i],"job losses "+x));
 const regionTotals=new Map(allRows.filter(r=>r[1]==="region"&&r[3]==="ALL").map(r=>[r[0]+":"+r[2],r[4]]));
 for(const [area,series] of Object.entries(official.regions)){
   assert.equal(series.length,13);
