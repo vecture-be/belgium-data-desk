@@ -1,7 +1,9 @@
 // Value-level cleaning shared by the harvest (national DCAT, ISO, portals) and the index build.
 import { createHash } from "node:crypto";
 // Each rule fixes a defect measured on the live catalogue (2026-11-17 quality round); the counts are in the comments.
-const clean=s=>String(s??"").replace(/\s+/g," ").trim();
+/** Zero-width spaces, soft hyphens and byte-order marks: unseen on screen, but "Aan\u00ADdeel" is then not found by "aandeel" (10 records). */
+export const visibleText=s=>String(s??"").replace(/[\u00AD\u200B\u2060\uFEFF]/g,"");
+const clean=s=>visibleText(s).replace(/\s+/g," ").trim();
 const thisYear=()=>new Date().getUTCFullYear();
 
 /* ---------- dates ---------- */
@@ -140,10 +142,18 @@ export function cutText(s,n){
 }
 /** HTML to text, including a tag cut off by an earlier truncation ("… du <a href=\"https://www.gall"). */
 export function htmlToText(s){
+  // GBIF descriptions arrive with escaped markup ("&lt;em&gt;"): after decoding, formatting tags are stripped once more (19 records);
+  // only known tag names, so "depth <a few metres" or "<50 m" stay text
+  return clean(decodedText(s).replace(/<\/?(?:a|b|br|div|em|h[1-6]|i|li|ol|p|span|strong|sub|sup|u|ul)(?:\s+[a-z-]+=(?:"[^"]*"|'[^']*'))*\s*\/?>/gi," "));
+}
+function decodedText(s){
   return clean(String(s??"").replace(/<(script|style)[\s\S]*?<\/\1>/gi," ").replace(/<[^>]*>/g," ").replace(/<[a-z\/][^>]*$/i," ")
     .replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;|&apos;|&rsquo;|&lsquo;/g,"'")
     .replace(/&eacute;/g,"é").replace(/&egrave;/g,"è").replace(/&agrave;/g,"à").replace(/&ccedil;/g,"ç").replace(/&#(\d+);/g,(_,d)=>String.fromCodePoint(Number(d))));
 }
+
+/** A record its own title marks as a publisher's trial ("oswb test synchro", "[TEST MobilityDCAT-AP] …"); never a dataset about tests. */
+export const isTestRecord=x=>/^\s*\[test\b[^\]]*\]|^\S+ test synchro$/i.test(String(x?.title||""));
 
 /* ---------- links ---------- */
 // Hosts that answer the same page over https (checked 2026-11-17); their http landing pages are upgraded.

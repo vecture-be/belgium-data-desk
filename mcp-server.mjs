@@ -67,6 +67,8 @@ export function normalizeSearchIntent(q){
   // solar thermal energy and generic advertising panels remain distinct.
   const pv=folded.replace(/\bsolar[ -]+panels?\b|\bpanneaux?\s+photovoltaiques?\b|\bfotovoltaische?\s+panelen?\b/g,"photovoltaic");
   // Dutch writes these rates as one word, which no catalogue title uses.
+  // The French phrase shares "consommation" with energy use; only the whole question, so HICP titles stay exact.
+  if(/^(?:(?:l\W?\s*)?indice\s+(?:des\s+)?)?prix\s+a\s+la\s+consommation$|^consumer\s+prices?(?:\s+index)?$/.test(folded.trim()))return "cpi";
   const rate=s.replace(/\bgemeentegren(?:s|zen)\b/gi,"municipality boundaries")
     .replace(/\b(?:gaz\s+)?[aà]\s+effet\s+de\s+serre\b/gi,"greenhouse gas").replace(/\btreinvertraging(en)?\b/gi,"trein vertraging$1").replace(/\bjeugdwerkloosheid\b/gi,"youth unemployment").replace(/\bbushok(?:je)?s?\b/gi,"bushaltes")
     .replace(/\bswimming\s+water\b/gi,"bathing water").replace(/\bmerged\s+municipalities\b|\bmunicipal(?:ity)?\s+mergers?\b|\b(?:gemeente|gemeentelijke)\s*fusies\b|\bfusiegemeenten\b|\bfusions?\s+de\s+communes\b/gi,"municipality boundaries")

@@ -17,6 +17,10 @@ export const LICENSE_RULES=[
   [/open ?data ?commons attribution/i,"odc-by","ODC-BY","open"],
   [/ConditionsApplyingToAccessAndUse\/noConditionsApply|^no conditions apply/i,"no-conditions","No conditions apply (INSPIRE)","open"],
   [/conditions d.acc[eè]s et d.utilisation.*(service public de wallonie|\bspw\b)/i,"spw-conditions","SPW Wallonia conditions of use","custom"],
+  // NGI's written terms (geo.be, Metawal: 94 records) allow internal use only
+  [/commercial use of the data under any form is strictly forbidden|usage des donn[ée]es \u00e0 des fins commerciales[^.•]{0,60}formellement interdit|commercieel gebruik van de gegevens[^.•]{0,40}strikt verboden/i,"own-non-commercial","Publisher's own terms: no commercial use","non-commercial"],
+  // a word taken from the end of a terms link, or a file name, is not a licence name
+  [/^(?:https?:\/\/\S*\/)?(?:full|webservice|ondersteuning|data|data-policy|mentionsLegales|algemene-voorwaarden)\/?$|\.pdf$/i,"unnamed","Licence stated without a name (see source)","custom"],
   [/\.well-known\/genid\//i,"unnamed","Licence stated without a name (see source)","custom"],
   [/(^|[/_ -])CC[ _-]0\b|CC[_ -]?PDM|public ?domain ?mark/i,"cc0","CC0 (public domain)","open"],
   [/attribution\W+partage dans les m[êe]mes conditions/i,"cc-by-sa","CC BY-SA","open-sharealike"],

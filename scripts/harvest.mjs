@@ -7,7 +7,7 @@ import { kindOf, normalizeLicense, topicOf } from "./curate.mjs";
 import { RELAY_INDEX_PATH, writeRelayIndex } from "./relay-index-lib.mjs";
 import { getJsonOnce, getJsonRetry, odsAttachments, odsContact } from "./harvest-fetch.mjs";
 import { asList, isoRecords, odsTemporal, parseIsoRecord } from "./harvest-iso.mjs";
-import { canonicalPublisher, cutText, htmlToText, unifyPublisherNames } from "./metadata-clean.mjs";
+import { canonicalPublisher, cutText, htmlToText, isTestRecord, unifyPublisherNames, visibleText } from "./metadata-clean.mjs";
 import { DOV_CAPABILITIES, DOV_LICENSE, DOV_PROVIDER, collectionsFromCapabilities, groupDov } from "./harvest-dov.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
@@ -28,7 +28,7 @@ async function getText(url,ms=timeoutMs){
     return await r.text();
   }finally{clearTimeout(t)}
 }
-const clean=s=>String(s??"").replace(/\s+/g," ").trim();
+const clean=s=>visibleText(s).replace(/\s+/g," ").trim();
 const metaText=v=>Array.isArray(v)?metaText(v[0]):typeof v==="string"?clean(v):"";
 const uniq=a=>[...new Set((a||[]).filter(Boolean).map(clean))];
 const formats=r=>uniq((r||[]).flatMap(x=>[x.format,x.mimetype])).slice(0,12);
@@ -367,7 +367,7 @@ for(const [name,fn] of jobs){
   try{const rows=await fn();if(!rows.length)throw new Error("source returned 0 rows");items.push(...rows);sources[name]={ok:true,count:rows.length,structured:rows.filter(x=>x.enrichment?.level==="structured").length,previews:rows.filter(x=>x.previewRows?.length).length,harvestedAt:now,attemptedAt:now};console.log(`[harvest] ${name}: ${rows.length} (${sources[name].structured} structured, ${sources[name].previews} previews)`)}
   catch(e){const fallback=(previous.items||[]).filter(x=>FALLBACK_PREFIX[name]?String(x.id).startsWith(FALLBACK_PREFIX[name]):name==="digitaal-vlaanderen"?/Digitaal Vlaanderen|DOV|SPW Wallonia|Brussels Mobility/.test(x.provider||""):String(x.id).includes(name)||x.provider?.toLowerCase().includes(name));items.push(...fallback);sources[name]={ok:false,count:fallback.length,structured:fallback.filter(x=>x.enrichment?.level==="structured").length,previews:fallback.filter(x=>x.previewRows?.length).length,harvestedAt:previous.sources?.[name]?.harvestedAt||previous.generatedAt||null,attemptedAt:now,error:e.message,fallback:true};console.warn(`[harvest] ${name}: failed (${e.message}); fallback ${fallback.length}`)}
 }
-const dedup=[...new Map(items.filter(x=>x?.id&&x?.title).map(x=>[x.id,x])).values()];
+const dedup=[...new Map(items.filter(x=>x?.id&&x?.title&&!isTestRecord(x)).map(x=>[x.id,x])).values()];
 // one name per publisher, as the index and the national catalogue name it (the site reads this file directly)
 for(const x of dedup){x.provider=canonicalPublisher(x.provider)||x.provider;x.dataKind=kindOf(x);x.topic=topicOf(x);x.licenseFamily=normalizeLicense(x.license).family}
 unifyPublisherNames(dedup);

@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { mergeDiscoveredAssets } from "../public/dataset-discovery-v1.mjs";
 import { SCOPES, catalogueTopicOf, scopeCounts, scopeOf, TOPIC_LABELS, topicOf } from "../public/dataset-taxonomy-v1.mjs";
+import { LICENCE_TWINS } from "./licence-twins.mjs";
 import { canonicalPublisher, cityGeography, cleanFrequency, cleanPeriod, cutText, groupPortalCopies, htmlToText, httpsLink, unifyPublisherNames, validUpdated } from "./metadata-clean.mjs";
 import { normalizeLicense } from "../public/dataset-licence-v1.mjs";
 import { annotateItems, loadProbes, loadFormatEvidence } from "./apply-link-health.mjs";
@@ -128,8 +129,8 @@ export function toDocs(it,relay){
   const tc=cleanPeriod(it.temporal),period=periodYears(tc);
   const yearBasis=tc?.ongoing?"ongoing_description":tc?.start&&!tc.end?"start_only":tc?.end&&!tc.start?"end_only":null;
   // a licence written out as a paragraph (geo.be, Metawal: ~220 records) is named as the publisher's own terms; the text stays in the detail
-  const termsText=lic.id==="other"&&lic.raw&&!/^https?:\/\//i.test(lic.raw)&&lic.raw.length>60;
-  const licLabel=termsText?"Publisher's own terms (see source)":lic.label||"";
+  const termsText=["other","own-non-commercial"].includes(lic.id)&&lic.raw&&!/^https?:\/\//i.test(lic.raw)&&lic.raw.length>60;
+  const licLabel=termsText&&lic.id==="other"?"Publisher's own terms (see source)":lic.label||"";
   // Portal processing timestamps are not catalogue modification or observation dates.
   const dp=validUpdated(it.dataProcessedAt),mp=validUpdated(it.metadataProcessedAt),cm=validUpdated(it.catalogueModifiedAt),up=validUpdated(it.updatedAt);
   const updatedBasis=dp?"data_processing":up&&mp===up?"metadata_processing":up&&cm===up?"catalogue_modification":null;
@@ -180,15 +181,20 @@ export function catalogueNameFor(name,names){
   for(const n of names){const nk=pubKey(n);if(nk.length>=4&&(k===nk||k.startsWith(nk+" "))&&nk.length>pubKey(best).length)best=n}
   return best;
 }
+// geo.be and Metawal name the record after the "#": without it every record there would be one page, and a search page is no dataset.
+const geonetworkRecord=p=>!/\/catalog\.search$/i.test(p.pathname)?null:/^#\/metadata\/./i.test(p.hash)?p.host.toLowerCase()+decodeURIComponent(p.hash).toLowerCase():"";
+// One dataset page has several addresses: a portal's tabs (/explore/dataset/ods001/api/) and transportdata.be's language prefix.
+const datasetPath=p=>p.pathname.replace(/^(\/explore\/dataset\/[^/]+)\/(?:api|export|information|table|map|analyze)\/?$/i,"$1")
+  .replace(/^\/(?:en|nl|fr|de)(?=\/dataset\/.)/i,m=>p.host==="transportdata.be"?"":m).replace(/\/+$/,"");
 /**
  * Hand-reviewed assets carry no licence of their own. Take it from a catalogue record of the SAME publisher that links the same page or file,
  * else retain what the publisher states on nearly all records (>= 90 % of >= 20 records) as a suggestion, not a licence. A record of another catalogue that happens to
  * link the page (a geo.be record of a Statbel table said "open-data") is not evidence of the publisher's licence.
  */
-export function inheritCuratedLicences(items){
-  const key=u=>{try{const p=new URL(u),path=p.pathname.replace(/\/+$/,"");if(!path||/^\/(?:[a-z]{2}\/)?open-data$/i.test(path))return"";for(const k of [...p.searchParams.keys()])if(k==="flg"||k.startsWith("utm_"))p.searchParams.delete(k);p.searchParams.sort();if(/\/(?:wfs|wms|ows|wmts)\/?$/i.test(path)&&![...p.searchParams.keys()].some(k=>/^(?:typename|typenames|layers|layer)$/i.test(k)))return"";return p.host.toLowerCase()+path+p.search}catch{return""}};
+export function inheritCuratedLicences(items,twins=LICENCE_TWINS){
+  const key=u=>{try{const p=new URL(u),path=datasetPath(p);if(!path||/^\/(?:[a-z]{2}\/)?open-data$/i.test(path))return"";for(const k of [...p.searchParams.keys()])if(k==="flg"||k.startsWith("utm_"))p.searchParams.delete(k);p.searchParams.sort();if(/\/(?:wfs|wms|ows|wmts)\/?$/i.test(path)&&![...p.searchParams.keys()].some(k=>/^(?:typename|typenames|layers|layer)$/i.test(k)))return"";const page=geonetworkRecord(p);if(page!==null)return page;return p.host.toLowerCase()+path+p.search}catch{return""}};
   const known=x=>{const f=x.licenseFamily||normalizeLicense(x.licenseUri||x.license).family;return f&&f!=="unknown"};
-  const byUrl=new Map(),byPublisher=new Map(),names=new Set();
+  const byUrl=new Map(),byPublisher=new Map(),names=new Set(),byId=new Map(items.map(x=>[x.id,x]));
   for(const x of items){
     if(x.curated)continue;
     names.add(x.provider);
@@ -205,7 +211,9 @@ export function inheritCuratedLicences(items){
     const matches=sameUrl.filter(r=>pub&&r.provider===pub);
     const labels=new Set(matches.map(r=>normalizeLicense(r.licenseUri||r.license).label));
     if(labels.size>1||matches.some(r=>r.licenceConflict))return{...x,licenceConflict:[...new Set(matches.flatMap(r=>r.licenceConflict||[(normalizeLicense(r.licenseUri||r.license).label||r.license)+" ("+r.id+")"]))]};
-    const m=matches[0];
+    // else the publisher's own record of the same dataset, matched by hand (its address differs)
+    const twin=twins[x.id]&&byId.get(twins[x.id]);
+    const m=matches[0]||(twin&&(twin.provider===pub||canonicalPublisher(twin.provider)===canonicalPublisher(x.provider))&&!twin.licenceConflict&&known(twin)?twin:null);
     if(m)return{...x,license:m.license||"",licenseUri:m.licenseUri||"",licenseFamily:m.licenseFamily||"",licenseFrom:m.id};
     if(pub&&byPublisher.has(pub)){
       const [lab,recs]=[...byPublisher.get(pub)].sort((a,b)=>b[1].length-a[1].length)[0];

@@ -16,6 +16,8 @@ assert.notEqual(need("luchthaven Zaventem"),"air quality measurements");assert.e
 assert.equal(need("gemeentegrenzen"),"municipality codes and boundaries");assert.equal(need("gemeentefusies"),"municipality codes and boundaries");
 assert.notEqual(need("prison population"),"population counts");assert.equal(need("population Gent"),"population counts");assert.equal(need("treinvertragingen"),"train punctuality");
 assert.equal(need("émissions de gaz à effet de serre"),"greenhouse gas emissions");assert.equal(need("number of companies"),"annual VAT enterprise statistics");assert.match(need("company register"),/enterprise register/);
+for(const q of ["consumentenprijzen","prix à la consommation","indice des prix à la consommation","consumer prices","consumer price index","inflatie"])assert.equal(need(q),"consumer prices and inflation",q);
+for(const q of ["consommation d'électricité","Harmonised Index of Consumer Prices (HICP)","energy consumption"])assert.notEqual(normalizeSearchIntent(q),"cpi",q);
 const air=(airTool.routing||airTool.tool?.routing).words;for(const w of ["lucht","luchtkwaliteit","luchtverontreiniging","air","pm25"])assert.ok(air.test(w),w);for(const w of ["luchthaven","luchtfoto","airport","aires","airbnb"])assert.ok(!air.test(w),w);
 // contacts: the dcat block, a contact page, never the supplier or a private mailbox
 assert.deepEqual(odsContact({dcat:{contact_email:"walstat@iweps.be",contact_name:"X"}},{publisher:"IWEPS WalStat"}),{contactName:"IWEPS WalStat",contactEmail:"walstat@iweps.be",contactUrl:""});

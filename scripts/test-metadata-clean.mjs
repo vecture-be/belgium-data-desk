@@ -178,3 +178,30 @@ console.log("trust tests passed");
  assert.equal(inferDatasetBrief({title:"X",description:"Wallonie, Flandre et Bruxelles"}).geography,"not clearly stated")}
 {const {trustChecks}=await import("../public/dataset-trust-v1.mjs");assert.match(trustChecks({license:"CC0 1.0"}).find(c=>c.id==="licence").detail,/no attribution required/)}
 console.log("trust polish tests passed");
+
+// invisible characters, twice-escaped markup, trial records, and licence evidence of hand-reviewed records (2026-12-24)
+{
+ const {visibleText,isTestRecord}=await import("./metadata-clean.mjs"),{normalizeLicense}=await import("../public/dataset-licence-v1.mjs"),{LICENCE_TWINS}=await import("./licence-twins.mjs"),{loadCuratedItems}=await import("./build-mcp-index.mjs");
+ assert.equal(visibleText("Aan\u00ADdeel recht\u00ADstreek\u00ADse\u200B steun"),"Aandeel rechtstreekse steun");
+ assert.equal(htmlToText("&lt;em&gt;LBBG_ADULT - Lesser black-backed gulls (&lt;/em&gt;Larus) from &lt;a href=\"https://x.example\"&gt;Agouti&lt;/a&gt;"),"LBBG_ADULT - Lesser black-backed gulls ( Larus) from Agouti");
+ assert.equal(htmlToText("diameter &lt; 50 mm, depth &lt;a few metres"),"diameter < 50 mm, depth <a few metres");
+ assert.ok(isTestRecord({title:"oswb test synchro"})&&isTestRecord({title:"[TEST MobilityDCAT-AP] Plan hiver routes"}));
+ for(const title of ["Stemtest 2024 / Test Electoral 2024","COVID-19: Reminder PCR test","Proficiency test for laboratories"])assert.ok(!isTestRecord({title}),title);
+ for(const raw of ["full","https://x.example/terms/webservice","https://x.example/Licence_plan_opendata_FR.PDF","mentionsLegales"])assert.equal(normalizeLicense(raw).id,"unnamed",raw);
+ assert.equal(normalizeLicense("https://creativecommons.org/licenses/by/4.0/").id,"cc-by");assert.equal(normalizeLicense("open-data").id,"other-open");
+ const cur=(id,url)=>({id,curated:true,provider:"Elia",license:"",officialUrl:url}),rec=(id,url,x={})=>({id,provider:"Elia",license:"CC BY",licenseFamily:"open",officialUrl:url,...x});
+ const lic=(items,twins)=>inheritCuratedLicences(items,twins)[0];
+ assert.equal(lic([cur("curated:a","https://portal.example/explore/dataset/ods001/api/"),rec("harvest:a","https://portal.example/explore/dataset/ods001/")]).licenseFrom,"harvest:a","tabs of one portal page");
+ assert.equal(lic([cur("curated:a","https://portal.example/explore/dataset/ods001/api/"),rec("harvest:b","https://portal.example/explore/dataset/ods002/")]).license,"");
+ const g="https://publish.geo.be/geonetwork/srv/eng/catalog.search#/";
+ assert.equal(lic([cur("curated:g",g+"metadata/one"),rec("harvest:g","https://publish.geo.be/geonetwork/srv/fre/catalog.search#/metadata/one"),rec("harvest:h",g+"metadata/two",{license:"CC0"})]).licenseFrom,"harvest:g","the record is named after the #");
+ assert.equal(lic([cur("curated:g",g+"search?any=photo"),rec("harvest:g",g+"metadata/one")]).license,"","a search page is no dataset");
+ const ngi="•The custodian grants the user the right to use the data for his internal use. •Commercial use of the data under any form is strictly forbidden •Custodian’s name must be mentioned";
+ assert.deepEqual([normalizeLicense(ngi).family,normalizeLicense(normalizeLicense(ngi).label).family],["non-commercial","non-commercial"]);
+ const far=rec("national:t","https://other.example/t"),me=cur("curated:t","https://portal.example/t"),tw={"curated:t":"national:t"};
+ assert.equal(lic([me,far],tw).licenseFrom,"national:t");
+ assert.equal(lic([me,far],{}).license,"");
+ assert.equal(lic([me,{...far,provider:"Somebody Else"}],tw).license,"","another publisher's record is not evidence");
+ assert.equal(lic([me,{...far,license:"",licenseFamily:"unknown"}],tw).license,"","a counterpart without a licence gives none");
+ const curatedIds=new Set((await loadCuratedItems()).map(x=>x.id));for(const id of Object.keys(LICENCE_TWINS))assert.ok(curatedIds.has(id),id);
+}
