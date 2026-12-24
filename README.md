@@ -52,7 +52,7 @@ npm run build:index      # build the MCP search shards and the static SEO pages
 npm run dev              # http://localhost:8787 and http://localhost:8787/mcp
 ```
 
-`npm run harvest` rebuilds the catalogue from the source portals instead of the snapshot. It takes a few minutes. Catalogue listings get three tries; a portal that still does not answer keeps its previous records, and such a harvest is not cached for the week, so the next deploy tries again.
+`npm run harvest` rebuilds the catalogue from the source portals instead of the snapshot. It takes a few minutes. Catalogue listings get three tries; a portal that still does not answer keeps its previous records (on a deploy: those of the live site, the national catalogue included), and such a harvest is not cached for the week, so the next deploy tries again.
 
 Check a running server (yours or the hosted one):
 

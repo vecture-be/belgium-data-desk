@@ -2,10 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { fetchNationalCatalogue, thinNationalCatalogue, validateNationalCatalogue } from "./national-dcat.mjs";
+import { fetchNationalCatalogue, thinNationalCatalogue } from "./national-dcat.mjs";
 import { kindOf, normalizeLicense, topicOf } from "./curate.mjs";
 import { RELAY_INDEX_PATH, writeRelayIndex } from "./relay-index-lib.mjs";
-import { getJsonOnce, getJsonRetry, odsAttachments, odsContact } from "./harvest-fetch.mjs";
+import { getJsonOnce, getJsonRetry, odsAttachments, odsContact, restoreNational, retryTransient } from "./harvest-fetch.mjs";
 import { asList, isoRecords, odsTemporal, parseIsoRecord } from "./harvest-iso.mjs";
 import { canonicalPublisher, cutText, htmlToText, isTestRecord, transportLicence, unifyPublisherNames, visibleText } from "./metadata-clean.mjs";
 import { FLEMISH_SERVICE_METADATA } from "./licence-reviewed.mjs";
@@ -60,12 +60,6 @@ const quality=x=>{
   return{score:Math.min(100,score),level:schemaBacked?"structured":"harvested",reasons,schemaOrigin:x.schemaOrigin||"none",sampled:!!x.previewRows?.length};
 }
 
-function readNationalItems(index){
-  try{
-    const dir=path.dirname(nationalPath);
-    return (index?.chunks||[]).flatMap(x=>JSON.parse(fs.readFileSync(path.join(dir,x.file),"utf8")).items||[]);
-  }catch{return[]}
-}
 async function mapLimit(xs,n,fn){
   const out=new Array(xs.length);let next=0;
   async function worker(){while(true){const i=next++;if(i>=xs.length)return;try{out[i]=await fn(xs[i],i)}catch(e){out[i]={error:e.message}}}}
@@ -298,20 +292,11 @@ function writeNationalSnapshot(payload){
   return{index,items:out.items};
 }
 async function harvestNationalDcat(){
-  const payload=await fetchNationalCatalogue({generatedAt:now,userAgent:ua}),snapshot=writeNationalSnapshot(payload),out=snapshot.index;
+  const payload=await retryTransient(()=>fetchNationalCatalogue({generatedAt:now,userAgent:ua}),{label:"national DCAT feed"}),snapshot=writeNationalSnapshot(payload),out=snapshot.index;
   const total=out.chunks.reduce((n,x)=>n+x.bytes,0);
   console.log("[harvest-national] data.gov.be: "+out.itemCount+" datasets, "+out.health.publisherCount+" publishers, "+out.health.distributionCount+" distributions; "+out.chunks.length+" browser-loaded chunks, "+(total/1048576).toFixed(1)+" MiB total");
   return snapshot;
 }
-function readHealthyNationalSnapshot(){
-  try{
-    const payload=JSON.parse(fs.readFileSync(nationalPath,"utf8"));
-    if(payload?.health?.ok&&Array.isArray(payload.chunks)&&payload.chunks.length)return payload;
-    const health=validateNationalCatalogue(payload);
-    return health.ok?{...payload,health}:null;
-  }catch{return null}
-}
-
 // Publisher-documented DataService not necessarily present in the national DCAT Dataset dump.
 // A small, explicit source-backed record is better than inventing a downloadable file.
 // The date is the official *catalogue metadata* date, not latest stream data.
@@ -380,11 +365,11 @@ try{
   const snapshot=await harvestNationalDcat();
   nationalRelayItems=snapshot.items;
 }catch(e){
-  const fallback=readHealthyNationalSnapshot();
-  if(fallback){
-    nationalRelayItems=readNationalItems(fallback);nationalFellBack=true;
-    console.warn("[harvest-national] refresh failed: "+e.message+"; using healthy snapshot with "+fallback.health.datasetCount+" datasets");
-  }else throw new Error("[harvest-national] refresh failed and no healthy snapshot exists: "+e.message);
+  try{
+    const kept=await restoreNational(path.dirname(nationalPath),{liveUrl:process.env.PREVIOUS_CATALOGUE_URL,ua});
+    nationalRelayItems=kept.items;nationalFellBack=true;
+    console.warn("[harvest-national] refresh failed: "+e.message+"; kept "+kept.items.length+" records of "+(kept.index.generatedAt||"unknown date")+" from "+kept.from);
+  }catch(x){throw new Error("[harvest-national] refresh failed: "+e.message+"; "+x.message)}
 }
 writeRelayIndex([...dedup,...nationalRelayItems]);
 const manifest={generatedAt:now,files:{}};
