@@ -1,6 +1,6 @@
 """Step 2 of the population movement per municipality: OCR of the table pages, whole and column by column. Nothing is published by this script.
 
-usage: python reread.py OUT_DIR SHARD SHARDS      (pages and column edges from grids.json)
+usage: python reread.py OUT_DIR SHARD SHARDS [GRIDS.json]      (pages and column edges, grids.json unless another file is given)
 """
 import csv, gzip, io, json, os, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
@@ -13,15 +13,15 @@ BASE = "https://doc.statbel.fgov.be/publications/S220.A7/"
 
 
 def strips(pdf, n, dpi, grid, soft):
-    """13 column strips of the straightened page, digits and dashes only; coordinates are those of the straightened page"""
-    edge, tilt = grid
+    """the column strips of the straightened page, digits and dashes only; coordinates are those of the straightened page"""
+    edge, tilt = grid[:2]
     with tempfile.TemporaryDirectory() as tmp:
         b = Path(tmp) / "p"
         subprocess.run(["pdftoppm", "-f", str(n), "-l", str(n), "-r", str(dpi), "-gray", "-png", "-singlefile", str(pdf), str(b)], check=True, timeout=120, capture_output=True)
         img = cv2.imread(str(b) + ".png", cv2.IMREAD_GRAYSCALE); H, W = img.shape
         img = V.unrule(cv2.warpAffine(img, np.float32([[1, tilt, -tilt * H / 2], [0, 1, 0]]), (W, H), borderValue=255)); ws = []
         if soft: img = cv2.GaussianBlur(img, (5, 5), 0)
-        for c in range(13):
+        for c in range(len(edge) - 1):
             x0, x1 = max(0, int((edge[c] + .002) * W)), min(W, int((edge[c + 1] - .001) * W)); f = f"{tmp}/{c}.png"
             if x1 - x0 < 20: continue
             cv2.imwrite(f, cv2.copyMakeBorder(img[:, x0:x1], 0, 0, 40, 40, cv2.BORDER_CONSTANT, value=255))
@@ -51,11 +51,11 @@ def get(url, pdf):
 
 def main():
     out, i, k = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]); out.mkdir(parents=True, exist_ok=True); by = {}; failed = 0
-    grids = json.load(open(Path(__file__).with_name("grids.json"))); jobs = sorted((n, int(p)) for n in grids for p in grids[n])
+    grids = json.load(open(Path(__file__).with_name(sys.argv[4] if len(sys.argv) > 4 else "grids.json"))); jobs = sorted((n, int(p)) for n in grids for p in grids[n])
     for n, p in jobs[i * len(jobs) // k:(i + 1) * len(jobs) // k]: by.setdefault(n, []).append(p)
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(os.cpu_count() or 2) as pool:
         for name, ps in by.items():
-            pdf = Path(tmp) / "doc.pdf"; pdf.unlink(missing_ok=True); get(BASE + name, pdf); lang = "nld" if name[7] == "N" else "fra"
+            pdf = Path(tmp) / "doc.pdf"; pdf.unlink(missing_ok=True); get(BASE + name, pdf); lang = "nld+fra" if name[7:9] == "FN" or "1971_02" in name else "nld" if name[7] == "N" else "fra"
             runs = [(v, [(p, pool.submit(V.ocr, pdf, p, dpi, l or lang, False, v == "b300")) for p in ps]) for v, (dpi, l) in {**V.VARIANTS, **V.EXTRA}.items()]
             runs += [(v, [(p, pool.submit(strips, pdf, p, dpi, grids[name][str(p)], soft)) for p in ps]) for v, dpi, soft in (("n400", 400, False), ("n300", 300, True))]
             for v, fs in runs:

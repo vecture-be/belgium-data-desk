@@ -6224,7 +6224,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,population,population_mal
 1973,municipality,57092,Willemeau,Willemeau,Doornik,637,324,313,8,4,4,8,2,6,46,27,19,43,23,20,5,0,column,,S220.A7F_Mouvement_pop_1974_02.pdf,28
 1973,municipality,61001,Abée,Abée,Hoei,475,222,253,3,1,2,8,5,3,27,14,13,48,23,25,6,0,column,,S220.A7F_Mouvement_pop_1974_02.pdf,29
 1973,municipality,61002,Aineffe,Aineffe,Hoei,174,94,80,1,1,0,4,3,1,5,2,3,13,6,7,2,0,column,,S220.A7F_Mouvement_pop_1974_02.pdf,29
-1973,municipality,61003,Amay,Amay,Hoei,7698,3682,4016,103,54,49,120,59,61,373,180,193,393,192,201,46,18,column,,S220.A7F_Mouvement_pop_1974_02.pdf,29
+1973,municipality,61003,Amay,Amay,Hoei,7698,3682,4016,93,44,49,120,59,61,373,180,193,393,192,201,46,18,column,,S220.A7F_Mouvement_pop_1974_02.pdf,29
 1973,municipality,61004,Ampsin,Ampsin,Hoei,3177,1553,1624,32,13,19,50,26,24,205,99,106,169,83,86,26,5,column,,S220.A7F_Mouvement_pop_1974_02.pdf,29
 1973,municipality,61005,Antheit,Antheit,Hoei,3337,1564,1773,43,25,18,54,33,21,187,86,101,220,105,115,27,7,column,,S220.A7F_Mouvement_pop_1974_02.pdf,29
 1973,municipality,61006,Bas-Oha,Bas-Oha,Hoei,1269,612,657,15,5,10,22,6,16,111,51,60,72,39,33,11,2,column,,S220.A7F_Mouvement_pop_1974_02.pdf,29
@@ -6280,7 +6280,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,population,population_mal
 1973,municipality,61058,Strée (Hoei),Strée (Huy),Hoei,971,483,488,18,10,8,10,4,6,67,33,34,32,17,15,3,3,column,,S220.A7F_Mouvement_pop_1974_02.pdf,30
 1973,municipality,61059,Tavier,Tavier,Hoei,937,455,482,13,5,8,10,6,4,78,39,39,96,44,52,8,0,column,,S220.A7F_Mouvement_pop_1974_02.pdf,30
 1973,municipality,61060,Terwagne,Terwagne,Hoei,325,165,160,2,0,2,9,5,4,15,7,8,14,8,6,3,0,column,,S220.A7F_Mouvement_pop_1974_02.pdf,30
-1973,municipality,61061,Tihange,Tihange,Hoei,2825,1421,1404,10,1,9,59,27,32,541,272,269,233,114,119,13,2,column,,S220.A7F_Mouvement_pop_1974_02.pdf,30
+1973,municipality,61061,Tihange,Tihange,Hoei,2825,1421,1404,20,11,9,59,27,32,541,272,269,233,114,119,13,2,column,,S220.A7F_Mouvement_pop_1974_02.pdf,30
 1973,municipality,61062,Vaux-et-Borset,Vaux-et-Borset,Hoei,592,287,305,5,2,3,15,8,7,37,21,16,27,12,15,4,1,column,,S220.A7F_Mouvement_pop_1974_02.pdf,30
 1973,municipality,61063,Verlaine,Verlaine,Hoei,1527,753,774,26,17,9,22,13,9,79,35,44,63,24,39,13,3,column,,S220.A7F_Mouvement_pop_1974_02.pdf,30
 1973,municipality,61064,Vierset-Barse,Vierset-Barse,Hoei,1511,750,761,21,7,14,19,11,8,90,40,50,91,41,50,20,1,column,,S220.A7F_Mouvement_pop_1974_02.pdf,30
@@ -13369,7 +13369,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,population,population_mal
 1976,municipality,56084,Waudrez,Waudrez,Thuin,2597,1280,1317,25,11,14,32,13,19,190,101,89,210,104,106,21,3,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
 1976,municipality,57001,Amougies,Amougies,Doornik,985,490,495,10,4,6,14,4,10,29,12,17,46,22,24,8,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
 1976,municipality,57002,Anseroeul,Anseroeul,Doornik,893,448,445,5,2,3,15,9,6,45,23,22,44,23,21,9,0,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
-1976,municipality,57003,Antoing,Antoing,Doornik,3308,1590,1718,36,15,21,59,31,28,167,86,81,158,89,69,12,2,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
+1976,municipality,57003,Antoing,Antoing,Doornik,3308,1590,1718,36,15,21,59,31,28,167,86,81,149,80,69,12,2,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
 1976,municipality,57004,Bailleul,Bailleul,Doornik,408,204,204,4,4,0,5,1,4,10,5,5,34,20,14,3,0,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
 1976,municipality,57005,Barry,Barry,Doornik,928,457,471,16,6,10,9,6,3,40,17,23,50,24,26,7,0,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
 1976,municipality,57006,Baugnies,Baugnies,Doornik,401,200,201,0,0,0,11,3,8,23,12,11,25,16,9,3,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
@@ -13378,7 +13378,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,population,population_mal
 1976,municipality,57009,Blaton,Blaton,Doornik,4066,1951,2115,37,20,17,50,22,28,218,101,117,194,97,97,33,10,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
 1976,municipality,57010,Bleharies,Bleharies,Doornik,1221,583,638,15,11,4,16,5,11,61,26,35,53,26,27,8,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
 1976,municipality,57011,Bon-Secours,Bon-Secours,Doornik,1962,911,1051,24,13,11,32,11,21,179,77,102,149,64,85,15,2,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
-1976,municipality,57012,Braffe,Braffe,Doornik,359,182,177,2,0,2,2,2,0,15,9,6,8,1,7,2,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
+1976,municipality,57012,Braffe,Braffe,Doornik,359,182,177,2,0,2,2,2,0,15,9,6,17,10,7,2,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
 1976,municipality,57013,Brasmenil,Brasmenil,Doornik,746,369,377,3,1,2,9,5,4,26,13,13,36,15,21,4,0,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
 1976,municipality,57014,Bruyelle,Bruyelle,Doornik,960,476,484,17,10,7,10,2,8,66,32,34,39,21,18,6,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
 1976,municipality,57015,Bury,Bury,Doornik,856,328,528,6,1,5,12,6,6,75,11,64,80,15,65,3,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,26
@@ -14122,9 +14122,9 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,population,population_mal
 1976,municipality,85025,Muno,Muno,Virton,851,433,418,12,3,9,18,13,5,28,12,16,41,23,18,5,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,44
 1976,municipality,85026,Musson,Musson,Virton,2548,1278,1270,41,21,20,24,11,13,141,76,65,143,76,67,14,2,column,,S220.A7F_Mouvement_pop_1977_02.pdf,44
 1976,municipality,85027,Mussy-la-Ville,Mussy-la-Ville,Virton,841,420,421,10,6,4,12,7,5,44,28,16,24,11,13,10,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,44
-1976,municipality,85028,Robelmont,Robelmont,Virton,323,160,163,4,1,3,2,1,1,13,5,8,10,5,5,1,0,column,,S220.A7F_Mouvement_pop_1977_02.pdf,44
+1976,municipality,85028,Robelmont,Robelmont,Virton,323,160,163,4,1,3,2,1,1,13,5,8,11,6,5,1,0,column,,S220.A7F_Mouvement_pop_1977_02.pdf,44
 1976,municipality,85029,Rossignol,Rossignol,Virton,631,310,321,6,2,4,10,4,6,34,16,18,20,11,9,7,0,column,,S220.A7F_Mouvement_pop_1977_02.pdf,44
-1976,municipality,85030,Ruette,Ruette,Virton,573,274,299,9,6,3,14,7,7,23,9,14,25,12,13,2,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,44
+1976,municipality,85030,Ruette,Ruette,Virton,573,274,299,9,6,3,14,7,7,23,9,14,24,11,13,2,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,44
 1976,municipality,85031,Rulles,Rulles,Virton,1344,666,678,24,16,8,24,12,12,76,38,38,40,25,15,3,1,column,,S220.A7F_Mouvement_pop_1977_02.pdf,44
 1976,municipality,85032,Sainte-Cécile,Sainte-Cécile,Virton,429,220,209,4,1,3,5,1,4,23,9,14,26,11,15,8,0,column,,S220.A7F_Mouvement_pop_1977_02.pdf,44
 1976,municipality,85033,Sainte-Marie,Sainte-Marie,Virton,975,473,502,9,3,6,14,9,5,74,37,37,50,23,27,10,0,column,,S220.A7F_Mouvement_pop_1977_02.pdf,44

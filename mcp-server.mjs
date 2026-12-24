@@ -45,7 +45,7 @@ import { favvMunicipalIntent, favvMunicipalMetadata, favvMunicipalObservation } 
 import { TABLE_OF_RECORD } from "./lib/historical-tables-config.mjs";
 import { digitizedAnswer, tableFor } from "./lib/historical-tables.mjs";
 
-export const MCP_VERSION="0.13.0";
+export const MCP_VERSION="0.14.0";
 const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
 export const DOC_CHUNK=100,DETAIL_CHUNK=50;
 const MAX_LIMIT=20,MAX_QUERY_TOKENS=5,MAX_ASSET_READS=30,MAX_GROUP_WORDS=12,MAX_DOC_CHUNKS=8,CANDIDATE_POOL=60;

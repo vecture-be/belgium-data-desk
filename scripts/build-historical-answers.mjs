@@ -112,7 +112,7 @@ for(const r of csv(V+"second-hand/second-hand-by-province-1994-2006-v1.csv"))for
 
 // ---- population. A misprinted national or provincial total stays empty, with a note on what is printed.
 const COUNTS={births:"births",deaths:"deaths",marriages:"marriages",divorces:"divorces"};
-for(const r of csv("population/population-movement-1971-1987-v1.csv")){const a=place("population_movement",r),notes=Object.fromEntries(r.note.split("; ").filter(Boolean).map(n=>n.split(/: (.*)/s)));
+for(const r of csv("population/population-movement-1966-1991-v1.csv")){const a=place("population_movement",r),notes=Object.fromEntries(r.note.split("; ").filter(Boolean).map(n=>n.split(/: (.*)/s)));
   for(const [c] of T.population_movement.dims[1].options)add("population_movement",[a,c],r.year,r[c],r,{unit:COUNTS[c.replace(/_(fe)?male$/,"")]||"persons",note:notes[c]||""})}
 
 // ---- agriculture, fishing, industry

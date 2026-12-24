@@ -15,7 +15,7 @@ function render(){
 const csv=()=>[["year","area_nis","area",...d.columns,"source_url"].join(","),...area[5].map(r=>[r[0],area[1],'"'+label(area)+'"',...r.slice(1,d.columns.length+1).map(v=>v??""),link(r)].join(","))].join("\n");
 el("filters").addEventListener("submit",e=>{e.preventDefault();render()});el("area").addEventListener("change",render);
 el("download").addEventListener("click",()=>{const u=URL.createObjectURL(new Blob([csv()],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download="population-"+(area[1]||fold(area[2]))+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});
-try{const r=await fetch("./population-movement-1971-1987-v1.json");if(!r.ok)throw Error();d=await r.json();
+try{const r=await fetch("./population-movement-1966-1991-v1.json");if(!r.ok)throw Error();d=await r.json();
   const twice=new Map();for(const a of d.areas)twice.set(base(a),(twice.get(base(a))||0)+1);
   for(const a of d.areas){if(twice.get(base(a))>1)a[6]=base(a)+" ("+(a[4]?"arr. "+a[4]+", ":"")+a[5][0][0]+"–"+a[5].at(-1)[0]+")";el("areas").append(new Option(label(a)))}
   el("area").value=label(d.areas[0]);render()}catch{el("status").textContent="Data could not be loaded."}

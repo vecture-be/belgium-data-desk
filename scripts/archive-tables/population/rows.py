@@ -31,8 +31,9 @@ def straight(p, tilt):
 
 
 def page(job):
-    name, n, (edge, tilt), passes = job; B = 4000; runs = {v: straight(p, tilt) for v, p in passes.items()}
-    figures = [w for ws in runs.values() for w in ws if w[0] > edge[0] - .004 and number(w[3]) not in (None, "-")]
+    name, n, (edge, tilt, *kind), passes = job; B = 4000; N = len(edge) - 1; named = (lambda m: m > edge[-1]) if kind == ["right"] else (lambda m: m < edge[0])  # names beside the figures
+    runs = {v: straight(p, tilt) for v, p in passes.items()}
+    figures = [w for ws in runs.values() for w in ws if w[0] > edge[0] - .004 and not named((w[0] + w[1]) / 2) and number(w[3]) not in (None, "-")]
     if len(figures) < 30: return name, n, [], (0, 0)
     def lay(sl):
         h = np.zeros(B)
@@ -57,27 +58,27 @@ def page(job):
                 q = float(np.clip(1 - d / .4, 0, 1).sum()) - .02 * len(ys) * (abs(a) + abs(b))
                 if best is None or q > best[0]: best = (q, a, b)
                 if abs(a) + abs(b) / 2 < .55 and (near is None or q > near[0]): near = (q, a, b)
-        slip = (best if best[0] > near[0] + (.04 if re.search(r'197[2-7]_02', name) else 9) * len(ys) else near)[1:]  # from 1978 on there are no blank lines, and a whole line up or down would look as good
+        slip = (best if best[0] > near[0] + (.04 if re.search(r'197[2-7]_02|196[78]_01', name) else 9) * len(ys) else near)[1:]  # from 1978 on there are no blank lines, and a whole line up or down would look as good
         SHIFT = lambda y: y + pitch * (slip[0] + slip[1] * (y - mid) / (last - first))
     else: SHIFT = lambda y: y
     for v, ws in runs.items():
         cell = collections.defaultdict(list); label = collections.defaultdict(list)
         for x0, x1, y, t, c in ws:
-            yy = (y - slope * ((x0 + x1) / 2 - .5)) * B; yy = SHIFT(yy) if c is None and (x0 + x1) / 2 < edge[0] else yy; i = keep[np.argmin(abs(keep - yy))]
+            yy = (y - slope * ((x0 + x1) / 2 - .5)) * B; yy = SHIFT(yy) if c is None and named((x0 + x1) / 2) else yy; i = keep[np.argmin(abs(keep - yy))]
             if abs(i - yy) > .45 * pitch: continue
             if c is None:
-                if (x0 + x1) / 2 < edge[0]: label[i].append((x0, t)); continue
-                c = max(j for j in range(13) if j == 0 or (x0 + x1) / 2 >= edge[j])
+                if named((x0 + x1) / 2): label[i].append((x0, t)); continue
+                c = max(j for j in range(N) if j == 0 or (x0 + x1) / 2 >= edge[j])
                 q = number(t)
                 if q is None: cell[i, c].append((x0, "?")) if re.search(r"\w", t) else None; continue
                 if x0 < edge[c] - .006 or x1 > edge[c + 1] + .006:  # a word over a column line belongs to neither
-                    for j in range(13):
+                    for j in range(N):
                         if x0 < edge[j + 1] - .004 and x1 > edge[j] + .004: cell[i, j].append((x0, "?"))
                     continue
             else:
                 q = number(t) or "?"; m = (x0 + x1) / 2
-                if m < edge[0]: continue
-                c = max(j for j in range(13) if j == 0 or m >= edge[j])
+                if m < edge[0] or m > edge[-1] + .01: continue
+                c = max(j for j in range(N) if j == 0 or m >= edge[j])
                 if "-" in t and re.search(r"\d", t): q = re.sub(r"\D", "", t)
             cell[i, c].append((x0, q))
         for i, t in label.items(): rows[i][0].append(" ".join(x for _, x in sorted(t)))
