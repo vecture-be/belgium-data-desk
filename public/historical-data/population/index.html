@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Population, births, deaths and moves per Belgian municipality 1971–1987 | Belgium Data Desk</title><link rel="canonical" href="https://data.vecture.be/historical-data/population/"><meta name="description" content="Population, births, deaths, arrivals, departures, marriages and divorces in every Belgian municipality, every year from 1971 to 1987, digitized from Statbel's yearly volumes and checked against the printed totals."><link rel="stylesheet" href="../historical-v1.css"></head>
+<body><main><nav><a href="/">Belgium Data Desk</a> / <a href="../">Historical data</a> / Population</nav>
+<h1>Population, births, deaths and moves per Belgian municipality, 1971–1987</h1>
+<p class="lead">In 1975 Belgium had exactly as many births as deaths: 119,273 of each. Between 1971 and 1987 the number of divorces rose from 7,154 to 19,830 a year. These are the yearly figures for every municipality, arrondissement and province, from Statbel's volumes on the movement of the population (Loop van de bevolking der gemeenten / Mouvement de la population des communes).</p>
+<h2>Belgium</h2>
+<div class="table-wrap"><table><thead><tr><th></th><th>1971</th><th>1975</th><th>1979</th><th>1983</th><th>1987</th></tr></thead><tbody>
+<tr><td>Population, 31 December</td><td>9,695,379</td><td>9,813,152</td><td>9,855,110</td><td>9,853,023</td><td>9,875,716</td></tr>
+<tr><td>Births</td><td>139,104</td><td>119,273</td><td>123,658</td><td>117,395</td><td>117,448</td></tr>
+<tr><td>Deaths</td><td>118,853</td><td>119,273</td><td>112,156</td><td>114,814</td><td>105,840</td></tr>
+<tr><td>Marriages</td><td>73,299</td><td>72,869</td><td>65,476</td><td>59,467</td><td>56,588</td></tr>
+<tr><td>Divorces</td><td>7,154</td><td>11,245</td><td>13,499</td><td>17,232</td><td>19,830</td></tr>
+</tbody></table></div>
+<aside><strong>Digitized from scanned volumes, not an official Statbel distribution.</strong> A figure is published only when the print itself confirms it: the municipalities add up to the printed total of their arrondissement, or last year's population plus births and arrivals minus deaths and departures gives this year's, or men and women add up to the total. The arrondissements in turn add up to the printed figures for the provinces and Belgium. 99.6% of the municipal figures pass; the rest is left empty. A dash means not confirmed, never zero.</aside>
+<h2>Choose a place</h2>
+<form id="filters"><label>Municipality, arrondissement or province<input id="area" list="areas" autocomplete="off" required></label><datalist id="areas"></datalist><button>Show</button></form>
+<p id="status" role="status">Loading…</p><p><button id="download" disabled>Download this place as CSV</button> Complete CSV, with men and women apart: <a href="./population-movement-1971-1987-v1.csv">1971–1987</a></p>
+<div class="table-wrap"><table><thead><tr><th>Year</th><th>Population, 31 Dec.</th><th>Men</th><th>Women</th><th>Births</th><th>Deaths</th><th>Arrivals</th><th>Departures</th><th>Marriages</th><th>Divorces</th><th>Source page</th></tr></thead><tbody id="results"></tbody></table></div>
+<h2>Read this before comparing places or years</h2><ul>
+<li>On 1 January 1977 some 2,360 municipalities became 596. A town that kept its name is often much larger from 1977 on; the jump is the merger. In 1983 seven neighbours became part of Antwerp, which left 589.</li>
+<li>Population is on 31 December. The volumes from 1978 on call the same figure the population on 1 January of the next year.</li>
+<li>The population at the end of 1982 starts from the census of 1 March 1981, the earlier ones from the census of 1970. In that year births, deaths and moves do not explain the whole change.</li>
+<li>Births count where the mother lives and deaths where the deceased lived. Stillbirths are not included.</li>
+<li>Arrivals and departures are moves between Belgian municipalities as well as from and to other countries. The figures for Belgium are therefore not international migration.</li>
+<li>Statbel printed marriages and divorces as provisional. For 1973, 1974, 1976 and 1981 its national number of marriages, and in 1974 and 1976 also of divorces, differs from the sum of the provinces. Those totals are left empty here, with both numbers in the note.</li>
+<li>Only the population was printed as a total. Births, deaths, arrivals and departures are the printed figures for men and women, added up.</li></ul>
+<p>Source: <a href="https://statbel.fgov.be/en/open-data/dcat-catalogue-statbels-archive-publications">Statbel archive publications</a>, series S220.A7; digitized by Vecture BV. From 1992: <a href="https://statbel.fgov.be/en/themes/population/population-movement">Statbel population movement</a>. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://statbel.fgov.be/en/cc-40">Statbel reuse conditions</a>.</p>
+</main><script type="module" src="./population-v1.mjs"></script></body></html>

@@ -1,7 +1,7 @@
-# Digitized archive tables in historical_statistics · 0.12.0
+# Digitized archive tables in historical_statistics · 0.13.0
 
 The tool answers from every digitized Statbel table on `/historical-data/`: the four original series (`scope`, `metric`) and
-17 tables that are queried in plain words (`select`, `area`, `frequency`).
+18 tables that are queried in plain words (`select`, `area`, `frequency`).
 
 - `lib/historical-tables-config.mjs`: one definition per table (dimensions, words in Dutch, French and English, what is assumed
   when a question leaves something out, notes that travel with every answer, catalogue records).
@@ -24,6 +24,13 @@ The tool answers from every digitized Statbel table on `/historical-data/`: the 
 
 **A new digitized table:** add its definition, a few lines in the build script, and a figure to the test. The test fails when a
 digitized catalogue record has no queryable table. A new `dataset` value changes the public contract: see `AGENTS.md`.
+
+## Marketplace impact of 0.13.0 (2026-12-24)
+
+One more `dataset` value, `population_movement`, with a clause about it in the description of the tool and of `dataset`. The owner asked on
+2026-12-24 that the tool always also answers from newly digitized tables, and for this table. Nothing was removed or renamed: 24 tools,
+same arguments, permissions, hosts, endpoint and registry identity. Existing calls give the same answers. Claude reads the new value from the
+endpoint; the ChatGPT listing keeps its reviewed declaration until it is refreshed, and gets the figures through `digitized_answer`.
 
 ## Marketplace impact of 0.12.0 (2026-12-24)
 

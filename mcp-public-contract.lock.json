@@ -3,9 +3,9 @@
   "locked_on": "2026-12-24",
   "server_name": "io.github.vecture-be/belgium-data-desk",
   "endpoint": "https://data.vecture.be/mcp",
-  "baseline_version": "0.12.0",
+  "baseline_version": "0.13.0",
   "count": 24,
-  "sha256": "9b6eeda220a1a9375d8e58bf7cdc43a86ea705dcfac1774b06d6a85081051b7e",
+  "sha256": "cf8760c3ad443ab3b8d980dd269c6eeea00d27b9725a7a329aa775b553255e8d",
   "names": [
     "air_quality",
     "bankruptcy_statistics",

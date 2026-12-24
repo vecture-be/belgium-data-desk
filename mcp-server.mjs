@@ -43,9 +43,9 @@ import { consumptionReconciliation } from "./lib/fluvius-consumption-evidence.mj
 import { favvMunicipalIntent, favvMunicipalMetadata, favvMunicipalObservation } from "./lib/favv-municipal-evidence.mjs";
 
 import { TABLE_OF_RECORD } from "./lib/historical-tables-config.mjs";
-import { digitizedAnswer } from "./lib/historical-tables.mjs";
+import { digitizedAnswer, tableFor } from "./lib/historical-tables.mjs";
 
-export const MCP_VERSION="0.12.0";
+export const MCP_VERSION="0.13.0";
 const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
 export const DOC_CHUNK=100,DETAIL_CHUNK=50;
 const MAX_LIMIT=20,MAX_QUERY_TOKENS=5,MAX_ASSET_READS=30,MAX_GROUP_WORDS=12,MAX_DOC_CHUNKS=8,CANDIDATE_POOL=60;
@@ -400,14 +400,17 @@ export function stripDownstreamContext(q){
 export async function searchDatasets(reader,args={}){
   const out=await searchWithFigures(reader,args);
   // The digitized archive tables answer where nothing else settled the question; a reviewed observation or another tool goes first.
-  if(!out||out.error||!Array.isArray(out.results)||out.related_tool||args?.language||args?.open_licence_only||!["datasets","all"].includes(args?.scope||"datasets")||
+  // The one exception: belgian_statistics is offered for any question about population, but its figures start in 1992.
+  const query0=String(args?.query||"").slice(0,200),current=out?.related_tool?.name==="belgian_statistics"&&tableFor(query0)==="population_movement";
+  if(!out||out.error||!Array.isArray(out.results)||out.related_tool&&!current||args?.language||args?.open_licence_only||!["datasets","all"].includes(args?.scope||"datasets")||
     Object.keys(out).some(k=>k.endsWith("_observation")||k==="analytical_capability_limit"))return out;
-  if(args?.topic&&!["transport","agriculture","economy","other"].includes(args.topic))return out;
+  if(args?.topic&&!["transport","agriculture","economy","population","other"].includes(args.topic))return out;
   const year=Number.isInteger(args?.covers_year)?args.covers_year:null;
-  const digitized=await digitizedAnswer(reader,String(args?.query||"").slice(0,200),out.results,{year}).catch(()=>null);
-  if(!digitized)return out;
-  const {query,scope,...rest}=out;
-  return{query,scope,...digitized,...rest};
+  const digitized=await digitizedAnswer(reader,query0,out.results,{year}).catch(()=>null);
+  if(!digitized||current&&!digitized.digitized_answer)return out;
+  const {query,scope,related_tool,...rest}=out,own=r=>digitized.digitized_answer&&TABLE_OF_RECORD[r.id]===digitized.related_tool.dataset;
+  // The record the figure comes from goes first, when the search found it.
+  return{query,scope,...digitized,...rest,results:[...out.results.filter(own),...out.results.filter(r=>!own(r))]};
 }
 async function searchWithFigures(reader,args={}){
   const out=await searchCatalogue(reader,args);
