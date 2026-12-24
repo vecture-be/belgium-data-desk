@@ -25,6 +25,19 @@ The tool answers from every digitized Statbel table on `/historical-data/`: the 
 **A new digitized table:** add its definition, a few lines in the build script, and a figure to the test. The test fails when a
 digitized catalogue record has no queryable table. A new `dataset` value changes the public contract: see `AGENTS.md`.
 
+## Correction of vehicle figures (2026-12-24, no contract change)
+
+46 figures of the stock 1953–1976 and 20 of the new registrations 1955–1976 were corrected after a recheck against the scans; the version of
+the tool stays 0.14.0. What had gone wrong, for the next table:
+
+- Figures handed to the neighbouring line cancel out in a column. Years without printed row totals rest on columns alone.
+- A name over two lines left its figures in a line without a name, and zeros with the town.
+- A column can add up while a town is missing from the list, when misreadings of others absorb its figure.
+- A table with unread towns has no column proof. A row there can add up with a wrong split: 15 rows, all where under a third of
+  the readings supported a figure. Of 1,320 rows with more support, read again as a check, none was wrong.
+
+Lines read by a person are in `scripts/archive-tables/vehicles/read-by-eye.csv` and are put in before the totals are checked.
+
 ## Marketplace impact of 0.14.0 (2026-12-24)
 
 `population_movement` now covers 1966–1991 instead of 1971–1987; the years in the description of the tool and of `dataset` changed with it.

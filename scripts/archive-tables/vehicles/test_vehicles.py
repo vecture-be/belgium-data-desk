@@ -47,6 +47,21 @@ for y, name, v in [("1956", "Bouillon", [208, 3, 58, None, None, None, 115, 384]
     assert any(r["year"] == y and r["area_nl"] == name and [n(r, c) for c in C] == v for r in towns), name
 for y, a, v in [("1975", "64000", [15908, 91, 1294, 454, 1884, 526, 1053, 21210]), ("1976", "85000", [11593, 126, 1114, 353, 1072, 244, 881, 15383])]:  # read on the scans; the province was here once
     assert [int(r[c]) for r in E if (r["year"], r["area_nis"]) == (y, a) for c in C] == v, a
+# lines read by a person: published as read, or withheld when their column does not add up; never something else
+LINES = {1953: [0, 1, 6, 2], 1954: [0, 1, 2, 6], 1964: [0, 1, 2, 7, 8], 1966: [0, 1, 2, 3, 4, 6, 5], 1971: [0, 1, 2, 3, 4, 5, 9]}
+def as_read(rows, layouts, series, columns):
+    shown = 0
+    for e in csv.DictReader(open(Path(__file__).with_name("read-by-eye.csv"), encoding="utf-8")):
+        if e["series"] != series: continue
+        r = [r for r in rows if r["year"] == e["year"] and r["area_type"] == "municipality" and r["area_nl"].split(" (")[0] == e["name"] and r["area_nis"] in ("", e["nis"])]
+        if e["action"] != "set": assert not r, e; continue
+        assert len(r) == 1, e; v = e["values"].split(); assert len(v) == len(layouts[int(e["year"])])
+        for x, k in zip(v, layouts[int(e["year"])]):
+            if x.isdigit() and r[0][columns[k]]: assert r[0][columns[k]] == x, (e, columns[k]); shown += 1
+    return shown
+assert as_read(E, LINES, "stock", K) > 100
+# Dinant 1964, every line read by a person, adds up to the printed totals
+assert per["1964", "Dinant", "goods_vehicles"] == 1981 and per["1964", "Dinant", "motorcycles_under_250cc"] == 2106 and per["1964", "Dinant", "passenger_cars"] == 11002
 print("vehicle stock 1953-1976 ok", len(E))
 
 # new registrations 1955-2006
@@ -69,6 +84,7 @@ for y, name, v in [("1964", "Gent", [4042, 16, 387, 17, 2, None, None, 4464]), (
     assert any(r["year"] == y and r["area_nl"] == name and [n(r, c) for c in C] == v for r in reg), name
 # "Forest" near Ath is not Forest in Brussels
 assert not any(r["year"] == "1972" and r["area_nis"] == "21007" and r["arrondissement"] == "Aat" for r in reg)
+assert as_read(reg, {1965: [0, 1, 2, 3, 4, 9], 1971: [0, 1, 2, 3, 4, 5, 9]}, "registrations", K) == 61
 print("new registrations ok", len(reg))
 
 # new registrations by make

@@ -5,6 +5,7 @@ A figure is published on one of these grounds, stated per row in `basis`:
               (in the years with a printed row total the row adds up as well, and settles a column that does not close)
   two_pdfs    the Dutch and the French volume, read separately, give the same row and the row adds up to its printed total
   row_sum     the row adds up to its printed total and at least 70% of the independent readings support every figure
+               (the same ground for the lines of read-by-eye.csv, read on the scan by a person)
 In 1953, 1954, 1964 and 1966 no row totals were printed, so single columns can be missing: an empty cell is unknown, not zero.
 usage: python release_early.py EARLY.json OUT_DIR
 """
@@ -18,7 +19,7 @@ OUT = ["cars", "buses", "goods", "road_tractors", "farm_tractors", "special", "m
 HEAD = ["year", "area_type", "area_nis", "area_nl", "area_fr", "arrondissement", "passenger_cars", "buses_coaches", "goods_vehicles", "road_tractors", "agricultural_tractors", "special_vehicles",
         "motorcycles", "motorcycles_250cc_and_over", "motorcycles_under_250cc", "total", "basis", "source_pdf", "source_page"]
 INFERRED = {r["nis"] for r in csv.DictReader(open(Path(__file__).with_name("municipalities-early.csv"), encoding="utf-8")) if r["code"]}
-VERSION = "2026-12-24.1"
+VERSION = "2026-12-24.2"
 SURE = .7  # share of the readings that support a figure resting on its row total alone
 
 
@@ -34,6 +35,7 @@ def judge(s, r, L, two):
     if r[3] and r[3][0].startswith("(line not") and min((x for x in each if x is not None), default=0) < .5: return None, None  # a remainder is not a reading
     if L[-1] == T:
         if how == "part" or None in v or sum(v[:-1]) != v[-1]: return None, None
+        if how == "eye": return v, "row_sum"
         if how == "both": return v, "closed"
         open_ = [k for k in range(n) if L[k] not in s["closed"]]
         if len(open_) <= 2 and min([each[k] for k in open_], default=1) >= .6 and min(each) >= .34: return v, "closed"  # the row sum settles what the columns leave open; readings that contradict it do not count as proof
@@ -45,6 +47,30 @@ def judge(s, r, L, two):
         for k in range(n):
             if ok[k] is None and t[0][k][0] is not None and t[0][k][0] == t[1][k][0] and min(t[0][k][1], t[1][k][1]) >= .6: ok[k] = t[0][k][0]; basis = "two_pdfs"
     return (ok, basis) if any(x is not None for x in ok) else (None, None)
+
+
+def by_eye(D, series):
+    """figures read on the scan by a person, from read-by-eye.csv, put in before any total is checked. In `values`, in the order of
+    the table: "." keeps what was read, "-" is unknown. A line that had been left over is used up when its town gets the same figures."""
+    todo = {}
+    for e in csv.DictReader(open(Path(__file__).with_name("read-by-eye.csv"), encoding="utf-8")):
+        if e["series"] == series: todo.setdefault((int(e["year"]), e["arrondissement"]), []).append(e)
+    for s in D:
+        n = len(s["layout"]); full = s["layout"][-1] == T
+        for e in todo.pop((s["year"], s["arr"]), []):
+            c = e["nis"]; assert re.sub(r" \(.*", "", INFO[c][0]) == e["name"], e; r = next((r for r in s["rows"] if r[0] == c), None)
+            if e["action"] == "remove": s["rows"].remove(r); continue
+            if e["action"] == "unread": r[4], r[5] = [None] * n, "part"; continue
+            if r is None: near = s["rows"][0]; r = [c, near[1], 0, [e["name"]], [None] * n, "part", [], 0, [None] * n, [[near[9][0][0], e["page"] and int(e["page"]) or near[1], []]]]; s["rows"].append(r)
+            v = e["values"].split(); assert len(v) == n, e
+            r[4] = [o if x == "." else None if x == "-" else int(x) for x, o in zip(v, r[4])]; r[8] = [o if x == "." else 1 for x, o in zip(v, r[8])]; r[3] = [e["name"]]
+            r[9] = r[9][:1]
+            for t in s["tops"].get(c, []):  # what the two volumes agreed on stays, except for the figures corrected here
+                for k, x in enumerate(v): t[k] = t[k] if x == "." else [None, 0]
+            if full: r[5], r[7] = "eye", 1; assert sum(r[4][:-1]) == r[4][-1], e
+            left = [x for x in s["extra_values"] if any(x[2]) and x[2] == r[4]]
+            if left: s["extra_values"].remove(left[0])
+    assert not todo, todo
 
 
 def misplaced(D):
@@ -117,7 +143,7 @@ LAST_LINE = {(1975, "Borgworm"): [15908, 91, 1294, 454, 1884, 526, 1053, 21210],
 
 
 def main():
-    D = json.load(open(sys.argv[1], encoding="utf-8")); rows = []; stats = {}; wrong = misplaced(D); print("doubtful names withheld", len(wrong))
+    D = json.load(open(sys.argv[1], encoding="utf-8")); by_eye(D, "stock"); rows = []; stats = {}; wrong = misplaced(D); print("doubtful names withheld", len(wrong))
     for s in D:
         true_totals(s); weak_columns(s); y, L, a = s["year"], s["layout"], s["arr"]; two = y >= 1966; nis, nl, fr = arr_name(a); st = stats.setdefault(y, collections.Counter())
         put = lambda v: [("" if (x := dict(zip(L, v)).get(k)) is None else x) for k in OUT]
