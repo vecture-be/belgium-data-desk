@@ -29,14 +29,14 @@ def profile(job):
     h = np.convolve(best[2], np.ones(3), "same") / H; return float(best[1]), h
 
 
-def fit(tpl, h, reach, low):
+def fit(tpl, h, reach, low, first):
     q = np.minimum(np.maximum.reduce([np.roll(h, d) for d in (-2, -1, 0, 1, 2)]), .3); best = (-1,)
     for s in np.arange(low, 1.071, .005):
         t = (np.array(tpl) - tpl[0]) * s + tpl[0]
         for o in range(-reach, reach + 1):
             e = np.round(t + o).astype(int)
             if e[0] < 0 or e[-1] > 999: continue
-            v = float(q[e].sum())
+            v = float(q[e].sum()) - (float(q[max(0, e[0] - 80):max(1, e[0] - 15)].max()) if first else 0)  # a strong line left of the first column: one column too far
             if v > best[0]: best = (v, t + o, int((q[e] > .05).sum()))
     e = []
     for x in best[1]:  # onto the line itself
@@ -52,7 +52,7 @@ def main():
     with ProcessPoolExecutor(12) as pool: found = list(pool.map(profile, [(str(D / n), p - 1) for n, p, *_ in jobs], chunksize=8))
     out = {}; weak = []
     for (n, p, k, t), (tilt, h) in zip(jobs, found):
-        b, e = fit(t, h, 75, .87 if k == 'old' else .95)
+        b, e = fit(t, h, 75, .87 if k == 'old' else .95, k == 'old' and len(t) + ('1967' in n) >= 13)
         if b[2] < len(t) - 1: weak.append((n[7], n[-11:-4], p, k, b[2], len(t)))
         if k in ("left", "sex"): e = e[1:]
         if k == "right": e = e[:-1]
