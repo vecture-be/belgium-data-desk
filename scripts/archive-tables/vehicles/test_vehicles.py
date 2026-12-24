@@ -110,6 +110,25 @@ with open(ROOT / "public/historical-data/vehicles/registrations/registrations-19
 assert [[p - q for p, q in zip(land[y], e[y, "01000", "all"])] for y in ("2005", "2006")] == [[0, 0, 0, 0, 0, 129, 1, 130], [0] * 8]
 print("new registrations by fuel ok", len(E))
 
+# vehicles on the road by fuel, age and engine size
+D = ROOT / "public/historical-data/vehicles/fuel-and-age"; table = lambda f: list(csv.DictReader(open(D / f, encoding="utf-8")))
+Q, H, J = table("vehicles-by-fuel-1974-2005-v1.csv"), table("vehicles-by-age-1970-2005-v1.csv"), table("cars-by-fuel-and-engine-size-1975-2002-v1.csv"); empty = 0
+for rows, years in ((Q, range(1974, 2006)), (J, [y for y in range(1975, 2003) if y != 1980])):
+    cols = list(rows[0])[2:10]
+    for y in map(str, years):
+        g = {r["fuel"]: [int(r[c]) if r[c] else None for c in cols] for r in rows if r["year"] == y}; assert len(g) >= 6
+        for f, v in g.items():
+            hole = [j for j in range(8) if v[j] is None]; empty += len(hole)
+            if not hole: assert sum(v[:7]) == v[7], (y, f); continue
+            j, = hole; x = v[7] - sum(q for k, q in enumerate(v[:7]) if k != j); note = next(r["note"] for r in rows if (r["year"], r["fuel"]) == (y, f)); assert note.endswith(f"give {x}"); v[j] = x  # line and column give the same
+        assert [sum(v[j] for f, v in g.items() if f != "all") for j in range(8)] == g["all"], y
+assert empty == 4 and len(Q) == len({(r["year"], r["fuel"]) for r in Q}) and len(J) == 27 * 6
+cars = {(r["year"], c): int(r[c]) for r in Q if r["fuel"] == "all" for c in C}
+assert all(sum(int(v) for k, v in r.items() if k.startswith("age_")) == int(r["total"]) == cars.get((r["year"], r["vehicle_type"]), int(r["total"])) for r in H) and len(H) == 22 * 7
+with open(ROOT / "public/historical-data/vehicles/vehicle-stock-v1.csv", encoding="utf-8") as f: stock = {r["year"]: [int(r[c]) for c in C] for r in csv.DictReader(f) if r["area_type"] == "country"}
+assert len(stock) == 25 and all(stock[y] == [cars[y, c] for c in C] for y in stock if y != "2005") and [a - cars["2005", c] for a, c in zip(stock["2005"], C)] == [75, 2, 12, 1, 33, 0, 3, 126]
+print("vehicles by fuel and age ok", len(Q), len(H), len(J))
+
 # second-hand registrations
 S, P, K, F = (list(csv.DictReader(open(ROOT / f"public/historical-data/vehicles/second-hand/second-hand-{n}-v1.csv", encoding="utf-8"))) for n in ("by-municipality-2005-2006", "by-province-1994-2006", "cars-by-make-2005-2006", "by-fuel-2005-2006"))
 add = lambda rows, cols: [sum(int(r[c]) for r in rows) for c in cols]

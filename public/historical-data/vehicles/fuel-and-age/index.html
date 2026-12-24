@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cars in Belgium by fuel and age 1970–2005: petrol, diesel, LPG | Belgium Data Desk</title><link rel="canonical" href="https://data.vecture.be/historical-data/vehicles/fuel-and-age/"><meta name="description" content="Cars, buses, goods vehicles, tractors and motorcycles on the road in Belgium by fuel (1974–2005), by age (1970–2005) and cars by engine size (1975–2002), digitized from Statbel's yearly volumes and checked against every printed total."><link rel="stylesheet" href="../../historical-v1.css"></head>
+<body data-file="vehicles-on-the-road" data-tables='[["vehicles-by-fuel-1974-2005-v1", "Diesel", "Fuel"], ["vehicles-by-age-1970-2005-v1", "Cars", "Vehicle type"], ["cars-by-fuel-and-engine-size-1975-2002-v1", "All fuels", "Fuel"]]'><main><nav><a href="/">Belgium Data Desk</a> / <a href="../../">Historical data</a> / <a href="../">Vehicles</a> / Fuel and age</nav>
+<h1>Vehicles on the road in Belgium by fuel and age, 1970–2005</h1>
+<p class="lead">In 1975 three in a hundred cars in Belgium ran on diesel, in 2005 almost half. In the same years the share of cars ten years or older rose from 7% to 29%. The figures come from Statbel's yearly volumes (Motorvoertuigenpark / Parc des véhicules à moteur) and cover the whole country. For places, see <a href="../">vehicles per municipality</a>; for new cars, see <a href="../registrations/#fuel">new cars by fuel</a>.</p>
+<div class="table-wrap"><table><thead><tr><th>1 August</th><th>Cars</th><th>Petrol</th><th>Diesel</th><th>LPG</th><th>Electric cars</th><th>10 years or older</th></tr></thead><tbody>
+<tr><td>1975</td><td>2,613,835</td><td>94.2%</td><td>3.2%</td><td>0.0%</td><td>26</td><td>7.3%</td></tr>
+<tr><td>1980</td><td>3,158,737</td><td>89.4%</td><td>7.2%</td><td>1.4%</td><td>42</td><td>8.6%</td></tr>
+<tr><td>1985</td><td>3,342,704</td><td>79.5%</td><td>16.3%</td><td>2.3%</td><td>33</td><td>11.7%</td></tr>
+<tr><td>1990</td><td>3,864,159</td><td>71.0%</td><td>26.3%</td><td>1.0%</td><td>23</td><td>16.6%</td></tr>
+<tr><td>1995</td><td>4,273,451</td><td>66.2%</td><td>32.6%</td><td>0.7%</td><td>16</td><td>20.6%</td></tr>
+<tr><td>2000</td><td>4,678,376</td><td>58.4%</td><td>39.9%</td><td>1.3%</td><td>71</td><td>27.9%</td></tr>
+<tr><td>2005</td><td>4,918,544</td><td>49.2%</td><td>49.1%</td><td>1.2%</td><td>22</td><td>29.1%</td></tr>
+</tbody></table></div>
+<p>The rest of the cars had no fuel stated or, until 1993, dealer or test plates. The last column counts only cars whose age is known.</p>
+<aside><strong>Digitized from scanned volumes, not an official Statbel distribution.</strong> Every figure adds up: fuels and vehicle types to the printed totals, ages to the total of the vehicle type. In all 24 years between 1978 and 2004 that can be compared, the totals equal those of our table per municipality, which was read from other pages. Most years are printed in several volumes and in two languages, and all of them were read together. Four figures are left empty because Statbel printed them wrong in every volume; the CSV gives the printed figure and the one the sums point to.</aside>
+<h2>All years</h2>
+<form id="filters"><label>Table<select id="table"><option value="0">By fuel, 1974–2005</option><option value="1">By age in years, 1970–2005</option><option value="2">Cars by fuel and engine size, 1975–2002</option></select></label><label><span id="series-label">Fuel</span><input id="series" list="names" autocomplete="off" required></label><datalist id="names"></datalist><button>Show</button></form>
+<p id="status" role="status">Loading…</p><p><button id="download" disabled>Download this selection as CSV</button> Complete CSV: <a href="./vehicles-by-fuel-1974-2005-v1.csv">by fuel</a> · <a href="./vehicles-by-age-1970-2005-v1.csv">by age</a> · <a href="./cars-by-fuel-and-engine-size-1975-2002-v1.csv">by engine size</a></p>
+<div class="table-wrap"><table><thead><tr id="head"></tr></thead><tbody id="results"></tbody></table></div>
+<h2>Read this before comparing years</h2><ul>
+<li>All figures are the situation on 1 August. Age is counted in calendar years: “Same year” means first registered in the year of the count, “1” the year before.</li>
+<li>Ages are printed for 1970, 1975, 1980 and 1985, and for every year from 1988. Engine sizes for 1980 were never printed.</li>
+<li>Until 1993 vehicles with dealer or test plates are counted. They have their own lines in the fuel table. In the age table and the engine size table they are under “Not stated”. From 1994 they are no longer counted.</li>
+<li>LPG is printed as “gas”. Hybrid cars have no line of their own.</li>
+<li>For 2005 the total here is 126 vehicles lower than in the table per municipality (75 cars). Both are printed that way.</li></ul>
+<p>Source: <a href="https://statbel.fgov.be/en/open-data/dcat-catalogue-statbels-archive-publications">Statbel archive publications</a>, series S740.A5, tables 1B (bis), (ter) and (quater); digitized by Vecture BV. Recent years: <a href="https://statbel.fgov.be/en/themes/mobility/traffic/vehicle-stock">Statbel vehicle stock</a>. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://statbel.fgov.be/en/cc-40">Statbel reuse conditions</a>.</p>
+</main><script type="module" src="../second-hand/second-hand-v1.mjs"></script></body></html>
