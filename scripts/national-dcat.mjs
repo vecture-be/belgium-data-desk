@@ -1,4 +1,4 @@
-import { canonicalPublisher, cleanFrequency, cleanPeriod, isOpaqueId, landingPage, unifyPublisherNames, validUpdated } from "./metadata-clean.mjs";
+import { canonicalPublisher, cleanFrequency, cleanPeriod, isOpaqueId, landingPage, unifyPublisherNames, validUpdated, visibleText } from "./metadata-clean.mjs";
 import { createGunzip } from "node:zlib";
 import { Readable } from "node:stream";
 import { createHash } from "node:crypto";
@@ -36,7 +36,7 @@ const P={
   hvdCategory:"http://data.europa.eu/r5r/hvdCategory",creator:NS.dct+"creator",rightsHolder:NS.dct+"rightsHolder",created:NS.dct+"created"
 };
 const KEEP=new Set(Object.values(P).filter(x=>x!==P.dataset));
-const clean=s=>String(s??"").replace(/\s+/g," ").trim();
+const clean=s=>visibleText(s).replace(/\s+/g," ").trim();
 const uniq=a=>[...new Set((a||[]).filter(Boolean).map(clean))];
 
 function unescapeLiteral(s){
