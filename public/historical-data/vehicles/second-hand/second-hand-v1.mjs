@@ -1,20 +1,20 @@
 const el=id=>document.getElementById(id);
-const TABLES=[["second-hand-by-municipality-2005-2006-v1","België / Belgique","Municipality or arrondissement"],["second-hand-by-province-1994-2006-v1","België / Belgique","Country, region or province"],["second-hand-cars-by-make-2005-2006-v1","VOLKSWAGEN","Make"],["second-hand-by-fuel-2005-2006-v1","België / Belgique, diesel","Area and fuel"]];
-const TITLE={passenger_cars:"Cars",buses_coaches:"Buses, coaches",goods_vehicles:"Goods vehicles",goods_and_special_vehicles:"Goods and special vehicles",road_tractors:"Road tractors",agricultural_tractors:"Farm tractors",special_vehicles:"Special vehicles",motorcycles:"Motorcycles",total:"Total",whole_year:"Year total"};
+const TABLES=[["second-hand-by-municipality-2005-2006-v1","België / Belgique","Municipality or arrondissement"],["second-hand-by-province-1994-2006-v1","België / Belgique","Country, region or province"],["second-hand-cars-by-make-2005-2006-v1","VOLKSWAGEN","Make"],["second-hand-by-fuel-2005-2006-v1","België / Belgique, diesel","Area and fuel"],["second-hand-by-make-and-province-2000-2004-v1","Volkswagen, cars","Make and vehicle type"],["second-hand-car-models-by-province-2000-2002-v1","Volkswagen GOLF","Make and model"]];
+const TITLE={passenger_cars:"Cars",buses_coaches:"Buses, coaches",goods_vehicles:"Goods vehicles",goods_and_special_vehicles:"Goods and special vehicles",road_tractors:"Road tractors",agricultural_tractors:"Farm tractors",special_vehicles:"Special vehicles",motorcycles:"Motorcycles",total:"Total",whole_year:"Year total",brussels:"Brussels",antwerp:"Antwerp",flemish_brabant:"Flemish Brabant",limburg:"Limburg",east_flanders:"East Flanders",west_flanders:"West Flanders",flanders:"Flanders",walloon_brabant:"Walloon Brabant",hainaut:"Hainaut",liege:"Liège",luxembourg:"Luxembourg",namur:"Namur",wallonia:"Wallonia",belgium:"Belgium"};
 const title=c=>TITLE[c]??c.slice(0,3).replace(/^./,x=>x.toUpperCase());
 const loaded=[];let d,at=0,now;
 const fold=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 function render(){
   const q=fold(el("series").value),find=t=>d.series.find(t);
-  const s=find(s=>fold(s[0])===q)||find(s=>s[0].split(" / ").some(n=>fold(n)===q));
+  const s=find(s=>fold(s[0])===q)||find(s=>s[0].split(" / ").some(n=>fold(n)===q))||(q&&find(s=>fold(s[0]).startsWith(q)));
   if(!s){el("status").textContent="Choose a name from the list.";return}
   now=s;el("results").replaceChildren();
   for(const r of s[1]){const tr=document.createElement("tr");
-    for(const v of [String(r[0]),...r.slice(1,-2).map(v=>v.toLocaleString("en-BE"))]){const td=document.createElement("td");td.textContent=v;tr.append(td)}
+    for(const v of [String(r[0]),...r.slice(1,-2).map(v=>v===null?"not available":v.toLocaleString("en-BE"))]){const td=document.createElement("td");td.textContent=v;tr.append(td)}
     const td=document.createElement("td");
     if(r.at(-2)<0)td.textContent="sum of its municipalities";else{const a=document.createElement("a");a.href=d.source_base+d.sources[r.at(-2)]+"#page="+r.at(-1);a.target="_blank";a.rel="noopener noreferrer";a.textContent="p. "+r.at(-1);td.append(a)}
     tr.append(td);el("results").append(tr)}
-  el("status").textContent=s[0]+": "+s[1].length+" years";el("download").disabled=false}
+  el("status").textContent=s[0]+": "+s[1].length+(s[1].length===1?" year":" years");el("download").disabled=false}
 async function open(i){
   at=i;el("status").textContent="Loading…";el("download").disabled=true;
   try{if(!loaded[i]){const r=await fetch("./"+TABLES[i][0]+".json");if(!r.ok)throw Error();loaded[i]=await r.json()}
