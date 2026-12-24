@@ -1,10 +1,11 @@
 """Second OCR pass for the municipality tables only: last pages of each stock volume, ruled lines removed, two resolutions.
 
 Output per PDF and variant, same word format as archive-ocr.py. Nothing is published by this script.
-usage: python reread.py OUT_DIR SHARD SHARDS [early|digits|registrations|makes]
+usage: python reread.py OUT_DIR SHARD SHARDS [early|digits|registrations|makes|second-hand]
   early = the volumes 1953-1976; digits = their column strips, digits only, positions from grids.json
   registrations = the volumes S740.A6, pages and column positions from grids-registrations.json, whole pages and column strips in one run
   makes = the same volumes, table 1 (new vehicles by country of origin and make), whole pages only
+  second-hand = the same volumes 2000-2004, second-hand vehicles by make and province, positions from grids-second-hand.json
 """
 import csv, gzip, importlib.util, io, json, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -133,8 +134,8 @@ def registrations(out, i, k, grids=None):
 
 
 def main():
-    if sys.argv[4:] in (["registrations"], ["makes"]):
-        out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); return registrations(out, int(sys.argv[2]), int(sys.argv[3]), make_pages() if sys.argv[4] == "makes" else None)
+    if sys.argv[4:] in (["registrations"], ["makes"], ["second-hand"]):
+        out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); return registrations(out, int(sys.argv[2]), int(sys.argv[3]), make_pages() if sys.argv[4] == "makes" else json.load(open(Path(__file__).with_name("grids-second-hand.json"))) if sys.argv[4] == "second-hand" else None)
     if sys.argv[4:] == ["digits"]:
         out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); return digit_pass(out, int(sys.argv[2]), int(sys.argv[3]))
     out, i, k = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]); out.mkdir(parents=True, exist_ok=True)
