@@ -66,13 +66,15 @@ r=await ask("industrial_production",{select:"1596, value"});assert.deepEqual(r.s
 r=await ask("industry_activity",{select:"15.2 persons employed"});assert.equal(value(r,2004),1409);
 
 // population: every measure of a sample of places, misprinted totals, provinces, men and women
-const pop=rows("population/population-movement-1971-1987-v1.csv"),POP={population:/^Population on 31 December$/,births:/^Births$/,births_female:/^Births, women$/,deaths_male:/^Deaths, men$/,arrivals:/^Arrivals \(.*\)$/,departures:/^Departures \(.*\)$/,marriages:/^Marriages$/,divorces:/^Divorces$/};
+const pop=rows("population/population-movement-1966-1991-v1.csv"),POP={population:/^Population on 31 December$/,births:/^Births$/,births_female:/^Births, women$/,deaths_male:/^Deaths, men$/,arrivals:/^Arrivals \(.*\)$/,departures:/^Departures \(.*\)$/,marriages:/^Marriages$/,divorces:/^Divorces$/};
 for(let i=5;i<pop.length;i+=1031){const x=pop[i],a=await ask("population_movement",{area:x.area_nis,year_from:Number(x.year),year_to:Number(x.year)});
   for(const [c,re] of Object.entries(POP))if(x[c]!==""){const s=a.series.filter(s=>re.test(s.measure));assert.equal(s.length,1);assert.equal(s[0].values[0][1],Number(x[c]),x.area_nl+" "+x.year+" "+c)}}
 r=await ask("population_movement",{select:"births, deaths",area:"Belgium",year_from:1975,year_to:1975});assert.deepEqual(r.series.map(s=>s.values[0][1]),[119273,119273]);
 r=await ask("population_movement",{select:"marriages 1974"});assert.equal(r.series[0].values[0][1],null);assert.match(JSON.stringify(r.key_facts),/printed 73363 here/);
 for(const [q,nis,c,y] of [["geboorten Gent 1980","44021","births","1980"],["naissances provincie Limburg 1985","70000","births","1985"],["births Limburg 1985","70000","births","1985"],["geboorten stad Limburg 1985","63046","births","1985"],["inwoners arrondissement Leuven 1978","24000","population","1978"],["female births Hainaut 1972","50000","births_female","1972"],["divorces Liège province 1987","60000","divorces","1987"]]){
   r=await ask("population_movement",{select:q});assert.equal(r.series.length,1,q);assert.equal(r.series[0].values[0][1],Number(pop.find(x=>x.area_nis===nis&&x.year===y)[c]),q)}
+for(const [q,v] of [["population Belgium 1966",9556380],["population Belgium 1991",10021997],["births Belgium 1990",123554],["divorces Belgium 1968",6158]]){r=await ask("population_movement",{select:q});assert.equal(r.series[0].values[0][1],v,q)}
+r=await ask("population_movement",{select:"marriages",area:"Gent",year_from:1987,year_to:1990});assert.deepEqual(r.series.flatMap(s=>s.values.filter(v=>v[1]!==null).map(v=>String(v[0]))),["1987"],"not printed from 1988: missing, not zero");
 r=await ask("population_movement",{select:"population",area:"Gent"});assert.match(JSON.stringify(r.key_facts),/merger, not more people/);
 
 // refusals: nothing is dropped silently, nothing outside the tables is estimated

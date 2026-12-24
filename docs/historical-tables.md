@@ -1,4 +1,4 @@
-# Digitized archive tables in historical_statistics · 0.13.0
+# Digitized archive tables in historical_statistics · 0.14.0
 
 The tool answers from every digitized Statbel table on `/historical-data/`: the four original series (`scope`, `metric`) and
 18 tables that are queried in plain words (`select`, `area`, `frequency`).
@@ -24,6 +24,13 @@ The tool answers from every digitized Statbel table on `/historical-data/`: the 
 
 **A new digitized table:** add its definition, a few lines in the build script, and a figure to the test. The test fails when a
 digitized catalogue record has no queryable table. A new `dataset` value changes the public contract: see `AGENTS.md`.
+
+## Marketplace impact of 0.14.0 (2026-12-24)
+
+`population_movement` now covers 1966–1991 instead of 1971–1987; the years in the description of the tool and of `dataset` changed with it.
+The owner asked on 2026-12-24 to do all remaining years of this series. Nothing was removed or renamed: 24 tools, same arguments, values,
+permissions, hosts, endpoint and registry identity. Existing calls give the same answers, except for six corrected figures of 1973 and 1976
+(births in Amay and Tihange, departures in Antoing, Braffe, Robelmont and Ruette).
 
 ## Marketplace impact of 0.13.0 (2026-12-24)
 
