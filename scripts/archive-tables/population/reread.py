@@ -33,7 +33,15 @@ def strips(pdf, n, dpi, grid, soft):
     return {"page": n, "w": W, "h": H, "words": ws}
 
 
+LARGE = {"S220.A7F_Mouvement_pop_1989_01.pdf": 189_532_445}  # over the 100 MB limit of the shared download; allowed by name and exact size
+
+
 def get(url, pdf):
+    name = url.rsplit("/", 1)[1]
+    if name in LARGE:
+        subprocess.run(["curl", "--disable", "--fail", "--silent", "--show-error", "--proto", "=https", "--max-time", "600", "--retry", "2", "--max-filesize", str(LARGE[name]), "--output", str(pdf), url], check=True)
+        if pdf.stat().st_size != LARGE[name] or pdf.open("rb").read(5) != b"%PDF-": raise ValueError("unexpected file " + name)
+        return
     for wait in (5, 20, 60, None):
         try: return V.batch.fetch(url, pdf)
         except subprocess.CalledProcessError:
