@@ -296,7 +296,7 @@ export function thinNationalCatalogue(payload,maxDescription=320){
 }
 export async function fetchNationalCatalogue({fetchImpl=fetch,url=NATIONAL_DCAT_URL,generatedAt=new Date().toISOString(),userAgent="Belgium-Data-Desk/3.0"}={}){
   const r=await fetchImpl(url,{headers:{"user-agent":userAgent,accept:"application/gzip"}});
-  if(!r.ok)throw new Error("data.gov.be DCAT "+r.status+" "+(r.statusText||""));
+  if(!r.ok)throw Object.assign(new Error("data.gov.be DCAT "+r.status+" "+(r.statusText||"")),{status:r.status});
   if(!r.body)throw new Error("data.gov.be DCAT response has no body");
   const nodes=new Map(),input=Readable.fromWeb(r.body).pipe(createGunzip()),rl=createInterface({input,crlfDelay:Infinity});
   for await(const line of rl)ingestNtLine(nodes,line);

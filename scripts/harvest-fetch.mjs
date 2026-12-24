@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
 // Fetching for the catalogue harvest. A source is all or nothing: if its listing cannot be read, the harvest keeps last
 // week's records for it. So a catalogue-level request gets three tries with growing timeouts; per-dataset requests do not.
 
@@ -58,4 +62,52 @@ export function odsContact(metas={},m={}){
   const email=given.find(v=>/^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(v)&&!/@(?:.+\.)?(?:huwise|opendatasoft|gmail|hotmail|outlook|yahoo)\.[a-z.]+$/i.test(v))||"";
   const url=[m.contact_url,...given].map(text).find(v=>/^https?:\/\/[^\s]+$/i.test(v))||text(m.publisher_url||m.website);
   return{contactName:text(m.contact_name||m.contact||m.publisher),contactEmail:email.toLowerCase(),contactUrl:url};
+}
+
+/** Up to `tries` runs of a whole download (one that is read as a stream, so getJsonRetry does not fit); only passing problems are tried again. */
+export async function retryTransient(run,{tries=3,backoff=[5000,20000],label="download",sleep=ms=>new Promise(r=>setTimeout(r,ms)),log=console.warn}={}){
+  for(let i=0;;i++){
+    try{return await run()}
+    catch(e){
+      if(i>=tries-1||!transient(e))throw e;
+      log(`[harvest] retry ${i+1}/${tries-1} ${label}: ${e.message}`);
+      await sleep(backoff[Math.min(i,backoff.length-1)]);
+    }
+  }
+}
+
+// The national catalogue is an index plus chunk files. Only the index is committed, so on a fresh checkout it names files that
+// are not there: a fallback is usable only when every chunk is present and holds what the index says.
+const CHUNK=/^national-catalog-\d{3}\.json$/;
+const sha256=body=>createHash("sha256").update(body).digest("hex");
+async function readNational(readIndex,readChunk){
+  const index=JSON.parse(await readIndex()),chunks=index?.chunks;
+  if(!index?.health?.ok||!Array.isArray(chunks)||!chunks.length)throw new Error("no healthy index");
+  const files=[],items=[];
+  for(const c of chunks){
+    if(!CHUNK.test(c.file))throw new Error("unexpected chunk name "+c.file);
+    const body=await readChunk(c.file),rows=JSON.parse(body).items;
+    if(!Array.isArray(rows)||rows.length!==c.count||!c.sha256||!sha256(body).startsWith(c.sha256))throw new Error(c.file+" does not match its index");
+    files.push([c.file,body]);items.push(...rows);
+  }
+  return{index,files,items};
+}
+/** What the harvest uses when the national feed does not answer: the live site's copy, else a complete copy in `dir`. Leaves a complete set
+ *  of files in `dir`, or changes nothing and throws. `liveUrl` is the live harvested-catalog.json; the national files are next to it. */
+export async function restoreNational(dir,{liveUrl="",ua,getText=url=>getJsonRetry(url,{ua,as:"text",timeouts:[30000,60000],tries:2}),log=console.warn}={}){
+  const failed=[];
+  if(liveUrl){
+    try{
+      const live=await readNational(()=>getText(new URL("national-catalog.json",liveUrl).href),file=>getText(new URL(file,liveUrl).href));
+      for(const name of fs.readdirSync(dir))if(CHUNK.test(name))fs.unlinkSync(path.join(dir,name));
+      for(const [file,body] of live.files)fs.writeFileSync(path.join(dir,file),body);
+      fs.writeFileSync(path.join(dir,"national-catalog.json"),JSON.stringify(live.index)+"\n");
+      return{index:live.index,items:live.items,from:"the live site"};
+    }catch(e){failed.push("live site: "+e.message);log("[harvest-national] live copy not usable ("+e.message+"); trying the local one")}
+  }
+  try{
+    const read=file=>fs.readFileSync(path.join(dir,file),"utf8"),local=await readNational(()=>read("national-catalog.json"),read);
+    return{index:local.index,items:local.items,from:"the local snapshot"};
+  }catch(e){failed.push("local snapshot: "+e.message)}
+  throw new Error("no complete earlier copy ("+failed.join("; ")+")");
 }
