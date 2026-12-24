@@ -93,12 +93,12 @@ def summary(words, D):
     return out
 
 
-def fuel(path):
-    """[(area, fuel, eight figures)] of the page on second-hand vehicles by region and fuel"""
+def fuel(path, new=False):
+    """[(area, fuel, eight figures)] of the page on second-hand (or new) vehicles by region and fuel"""
     import fitz
     d = fitz.open(path)
     for i in range(d.page_count - 1, 0, -1):
-        if re.search(r"(?i)occass|tweedehands", d[i].get_text()) and re.search(r"Diesel", d[i].get_text()): break
+        if re.search(r"(?i)neufs|nieuwe" if new else r"(?i)occass|tweedehands", d[i].get_text()) and re.search(r"Diesel", d[i].get_text()): break
     W = d[i].get_text("words"); L = collections.defaultdict(list); out = []
     for w in W: L[next((q for q in L if abs(q - (w[1] + w[3]) / 2) < 3), (w[1] + w[3]) / 2)].append(w)
     rows = []
@@ -109,7 +109,7 @@ def fuel(path):
             if not re.fullmatch(r"\d+|\d{1,3}(\.\d{3})+", w[4]): continue
             if v and w[0] - v[-1][0] < 5: v[-1] = (w[2], v[-1][1] + w[4])  # the French volume of 2005 parts the thousands with a space
             else: v.append((w[2], w[4]))
-        if v and k: rows.append((k, [(x, int(n.replace(".", ""))) for x, n in v]))
+        if k and (v or k != "all"): rows.append((k, [(x, int(n.replace(".", ""))) for x, n in v]))  # a fuel without figures is a row of zeros
     full = [v for k, v in rows if len(v) == 8]; edge = [statistics.median(v[k][0] for v in full) for k in range(8)]; area = iter(["02000", "03000", "04000", "01000"]); a = next(area)
     if rows[0][0] == "all": rows.append(rows.pop(0))  # the French volume of 2005 prints the total of the country on top
     for k, v in rows:

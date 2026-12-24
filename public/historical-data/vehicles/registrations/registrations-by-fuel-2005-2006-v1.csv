@@ -1,0 +1,49 @@
+year,area_type,area_nis,area_nl,area_fr,fuel,passenger_cars,buses_coaches,goods_vehicles,road_tractors,agricultural_tractors,special_vehicles,motorcycles,total,source_pdf,source_page
+2005,region,02000,Vlaams Gewest,Région flamande,petrol,74388,0,836,0,433,29,13849,89535,S740.A6F_Vehicules_2005.pdf,52
+2005,region,02000,Vlaams Gewest,Région flamande,diesel,189027,511,38373,4701,1640,1441,1,235694,S740.A6F_Vehicules_2005.pdf,52
+2005,region,02000,Vlaams Gewest,Région flamande,lpg,183,0,1,0,0,14,1,199,S740.A6F_Vehicules_2005.pdf,52
+2005,region,02000,Vlaams Gewest,Région flamande,electric,0,0,1,0,0,88,0,89,S740.A6F_Vehicules_2005.pdf,52
+2005,region,02000,Vlaams Gewest,Région flamande,unknown,1,0,0,0,0,0,0,1,S740.A6F_Vehicules_2005.pdf,52
+2005,region,02000,Vlaams Gewest,Région flamande,all,263599,511,39211,4701,2073,1572,13851,325518,S740.A6F_Vehicules_2005.pdf,52
+2005,region,03000,Waals Gewest,Région wallonne,petrol,38881,0,318,0,596,1,9370,49166,S740.A6F_Vehicules_2005.pdf,52
+2005,region,03000,Waals Gewest,Région wallonne,diesel,95436,289,16037,985,902,676,1,114326,S740.A6F_Vehicules_2005.pdf,52
+2005,region,03000,Waals Gewest,Région wallonne,lpg,135,0,2,0,0,14,1,152,S740.A6F_Vehicules_2005.pdf,52
+2005,region,03000,Waals Gewest,Région wallonne,electric,0,0,0,0,0,3,0,3,S740.A6F_Vehicules_2005.pdf,52
+2005,region,03000,Waals Gewest,Région wallonne,unknown,0,0,0,0,0,0,0,0,S740.A6F_Vehicules_2005.pdf,52
+2005,region,03000,Waals Gewest,Région wallonne,all,134452,289,16357,985,1498,694,9372,163647,S740.A6F_Vehicules_2005.pdf,52
+2005,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,petrol,18693,0,134,0,31,20,1753,20631,S740.A6F_Vehicules_2005.pdf,52
+2005,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,diesel,67565,56,9825,259,15,95,0,77815,S740.A6F_Vehicules_2005.pdf,52
+2005,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,lpg,8,0,4,0,0,1,0,13,S740.A6F_Vehicules_2005.pdf,52
+2005,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,electric,0,0,5,0,0,5,0,10,S740.A6F_Vehicules_2005.pdf,52
+2005,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,unknown,0,0,0,0,0,0,0,0,S740.A6F_Vehicules_2005.pdf,52
+2005,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,all,86266,56,9968,259,46,121,1753,98469,S740.A6F_Vehicules_2005.pdf,52
+2005,country,01000,België,Belgique,petrol,131962,0,1288,0,1060,50,24972,159332,S740.A6F_Vehicules_2005.pdf,52
+2005,country,01000,België,Belgique,diesel,352028,856,64235,5945,2557,2212,2,427835,S740.A6F_Vehicules_2005.pdf,52
+2005,country,01000,België,Belgique,lpg,326,0,7,0,0,29,2,364,S740.A6F_Vehicules_2005.pdf,52
+2005,country,01000,België,Belgique,electric,0,0,6,0,0,96,0,102,S740.A6F_Vehicules_2005.pdf,52
+2005,country,01000,België,Belgique,unknown,1,0,0,0,0,0,0,1,S740.A6F_Vehicules_2005.pdf,52
+2005,country,01000,België,Belgique,all,484317,856,65536,5945,3617,2387,24976,587634,S740.A6F_Vehicules_2005.pdf,52
+2006,region,02000,Vlaams Gewest,Région flamande,petrol,75058,0,483,0,299,8,15064,90912,S740.A6F_Vehicules_2006.pdf,41
+2006,region,02000,Vlaams Gewest,Région flamande,diesel,212533,593,37861,3689,2018,1664,0,258358,S740.A6F_Vehicules_2006.pdf,41
+2006,region,02000,Vlaams Gewest,Région flamande,lpg,282,1,7,0,0,16,0,306,S740.A6F_Vehicules_2006.pdf,41
+2006,region,02000,Vlaams Gewest,Région flamande,electric,0,0,1,0,0,66,0,67,S740.A6F_Vehicules_2006.pdf,41
+2006,region,02000,Vlaams Gewest,Région flamande,unknown,1,0,1,0,0,177,0,179,S740.A6F_Vehicules_2006.pdf,41
+2006,region,02000,Vlaams Gewest,Région flamande,all,287874,594,38353,3689,2317,1931,15064,349822,S740.A6F_Vehicules_2006.pdf,41
+2006,region,03000,Waals Gewest,Région wallonne,petrol,40495,0,209,0,374,5,10082,51165,S740.A6F_Vehicules_2006.pdf,41
+2006,region,03000,Waals Gewest,Région wallonne,diesel,112377,223,15441,772,1009,806,2,130630,S740.A6F_Vehicules_2006.pdf,41
+2006,region,03000,Waals Gewest,Région wallonne,lpg,168,0,3,0,0,6,0,177,S740.A6F_Vehicules_2006.pdf,41
+2006,region,03000,Waals Gewest,Région wallonne,electric,0,0,0,0,0,5,0,5,S740.A6F_Vehicules_2006.pdf,41
+2006,region,03000,Waals Gewest,Région wallonne,unknown,0,0,27,0,0,43,0,70,S740.A6F_Vehicules_2006.pdf,41
+2006,region,03000,Waals Gewest,Région wallonne,all,153040,223,15680,772,1383,865,10084,182047,S740.A6F_Vehicules_2006.pdf,41
+2006,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,petrol,18435,0,90,0,17,12,2142,20696,S740.A6F_Vehicules_2006.pdf,41
+2006,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,diesel,70921,97,9527,269,31,109,0,80954,S740.A6F_Vehicules_2006.pdf,41
+2006,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,lpg,26,0,1,0,0,3,0,30,S740.A6F_Vehicules_2006.pdf,41
+2006,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,electric,0,0,0,0,0,16,0,16,S740.A6F_Vehicules_2006.pdf,41
+2006,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,unknown,0,0,0,0,0,5,0,5,S740.A6F_Vehicules_2006.pdf,41
+2006,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,all,89382,97,9618,269,48,145,2142,101701,S740.A6F_Vehicules_2006.pdf,41
+2006,country,01000,België,Belgique,petrol,133988,0,782,0,690,25,27288,162773,S740.A6F_Vehicules_2006.pdf,41
+2006,country,01000,België,Belgique,diesel,395831,913,62829,4730,3058,2579,2,469942,S740.A6F_Vehicules_2006.pdf,41
+2006,country,01000,België,Belgique,lpg,476,1,11,0,0,25,0,513,S740.A6F_Vehicules_2006.pdf,41
+2006,country,01000,België,Belgique,electric,0,0,1,0,0,87,0,88,S740.A6F_Vehicules_2006.pdf,41
+2006,country,01000,België,Belgique,unknown,1,0,28,0,0,225,0,254,S740.A6F_Vehicules_2006.pdf,41
+2006,country,01000,België,Belgique,all,530296,914,63651,4730,3748,2941,27290,633570,S740.A6F_Vehicules_2006.pdf,41
