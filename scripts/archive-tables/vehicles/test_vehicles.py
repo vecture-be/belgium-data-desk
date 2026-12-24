@@ -45,6 +45,8 @@ assert not [(k, c) for k, a in arr.items() for c in K if a[c] and per.get((*k, c
 for y, name, v in [("1956", "Bouillon", [208, 3, 58, None, None, None, 115, 384]), ("1958", "Egem", [110, 0, 31, None, None, None, 15, 156]), ("1968", "Breendonk", [594, 17, 140, 8, 25, 8, 54, 846]),
                    ("1972", "Asper", [606, 0, 63, 3, 14, 3, None, 689]), ("1975", "Brasschaat", [8871, 32, 430, 21, 22, 44, 154, 9574]), ("1964", "Liers", [212, 0, 24, None, None, None, 43, None])]:
     assert any(r["year"] == y and r["area_nl"] == name and [n(r, c) for c in C] == v for r in towns), name
+for y, a, v in [("1975", "64000", [15908, 91, 1294, 454, 1884, 526, 1053, 21210]), ("1976", "85000", [11593, 126, 1114, 353, 1072, 244, 881, 15383])]:  # read on the scans; the province was here once
+    assert [int(r[c]) for r in E if (r["year"], r["area_nis"]) == (y, a) for c in C] == v, a
 print("vehicle stock 1953-1976 ok", len(E))
 
 # new registrations 1955-2006
@@ -169,3 +171,21 @@ one = {(r["year"], r["make"], r["model"]): [int(r[c]) for c in A] for r in Z}  #
 assert one["2000", "Ford", "ESCORT"][:7] == [1771, 3345, 1875, 2673, 2521, 2388, 12802] and one["2000", "BMW", "Z 3"][:7] == [46, 92, 53, 50, 86, 69, 350]
 assert [int(next(r for r in B if (r["year"], r["vehicle_type"], r["make"]) == ("2003", "cars", "Opel"))[c]) for c in A[7:]] == [2106, 10660, 7156, 2011, 3317, 25250, 71217]
 print("second-hand registrations ok", len(S), len(P), len(K), len(F), len(B), len(Z))
+# cars by year of first registration, fuel and province
+Q = list(csv.DictReader(open(ROOT / "public/historical-data/vehicles/first-registration/cars-by-first-registration-1974-2005-v1.csv", encoding="utf-8")))
+X = {(r["year"], r["age"], r["fuel"], r["car_type"]): r for r in Q}; assert len(X) == len(Q) == 32 * 20 * 6 * 2
+OLD = "antwerp brabant limburg east_flanders west_flanders hainaut liege luxembourg namur belgium".split()
+ages = [*map(str, range(17)), "17_plus", "unknown"]; fuels = "petrol diesel lpg electric unknown".split(); noted = 0
+for (y, a, f, k), r in X.items():
+    cols = OLD if int(y) < 1995 else A; v = [int(r[c]) for c in cols]; assert min(v) >= 0 and all(r[c] == "" for c in {*OLD, *A} - {*cols})
+    if f == "all": assert add([X[y, a, g, k] for g in fuels], cols) == v, (y, a, k)
+    if a == "total": assert add([X[y, b, f, k] for b in ages], cols) == v, (y, f, k)
+    if k != "all": assert all(x <= int(X[y, a, f, "all"][c]) for x, c in zip(v, cols))
+    if int(y) > 1994: assert v[6] == sum(v[1:6]) and v[12] == sum(v[7:12])
+    over = (sum(v[:-1]) if int(y) < 1995 else v[0] + v[6] + v[12]) - v[-1]; noted += over > 0
+    assert over == (0 if not r["note"] else {"1995": 2, "1996": 1}[y]), (y, a, f)
+assert noted == 16
+nat = {(r["year"], r["fuel"]): r for r in csv.DictReader(open(ROOT / "public/historical-data/vehicles/fuel-and-age/vehicles-by-fuel-1974-2005-v1.csv", encoding="utf-8"))}
+for y in range(1975, 2005):  # the national table by fuel, read from other pages
+    for f in ("petrol", "diesel", "lpg", "electric", "all"): assert int(X[str(y), "total", f, "all"]["belgium"]) == int(nat[str(y), f]["passenger_cars"]), (y, f)
+print("cars by first registration ok", len(Q))

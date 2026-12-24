@@ -30167,7 +30167,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1975,arrondissement,57000,Doornik,Tournai,Doornik,,115,3127,795,3226,711,,,,,closed,S740.A5F_Parc_vehicules_1975.pdf,133
 1975,arrondissement,61000,Hoei,Huy,Hoei,26982,115,2121,604,1960,513,2460,,,34755,closed,S740.A5F_Parc_vehicules_1975.pdf,136
 1975,arrondissement,62000,Luik,Liege,Luik,171984,892,14214,1614,2278,1357,9334,,,201673,closed,S740.A5F_Parc_vehicules_1975.pdf,139
-1975,arrondissement,64000,Borgworm,Waremme,Borgworm,279381,1523,24383,4896,12232,2977,17335,,,342727,closed,S740.A5F_Parc_vehicules_1975.pdf,142
+1975,arrondissement,64000,Borgworm,Waremme,Borgworm,15908,91,1294,454,1884,526,1053,,,21210,closed,S740.A5F_Parc_vehicules_1975.pdf,142
 1975,arrondissement,71000,Hasselt,Hasselt,Hasselt,90411,854,7774,,2988,,2111,,,106177,closed,S740.A5F_Parc_vehicules_1975.pdf,145
 1975,arrondissement,73000,Tongeren,Tongres,Tongeren,43347,397,3781,794,,514,1407,,,53735,closed,S740.A5F_Parc_vehicules_1975.pdf,147
 1975,arrondissement,81000,Aarlen,Arlon,Aarlen,12939,24,887,328,727,226,957,,,16088,closed,S740.A5F_Parc_vehicules_1975.pdf,148
@@ -32217,7 +32217,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1976,arrondissement,82000,Bastenaken,Bastogne,Bastenaken,9065,58,976,592,2451,438,707,,,14287,closed,S740.A5F_Parc_vehicules_1976.pdf,149
 1976,arrondissement,83000,Marche-en-Famenne,Marche-en-Famenne,Marche-en-Famenne,11414,81,1180,483,1769,265,1092,,,16284,closed,S740.A5F_Parc_vehicules_1976.pdf,150
 1976,arrondissement,84000,Neufchateau,Neufchateau,Neufchateau,13978,114,1505,682,2271,543,1430,,,20523,closed,S740.A5F_Parc_vehicules_1976.pdf,152
-1976,arrondissement,85000,Virton,Virton,Virton,59640,404,5676,2424,8332,1734,5087,,,,closed,S740.A5F_Parc_vehicules_1976.pdf,153
+1976,arrondissement,85000,Virton,Virton,Virton,11593,126,1114,353,1072,244,881,,,15383,closed,S740.A5F_Parc_vehicules_1976.pdf,153
 1976,arrondissement,91000,Dinant,Dinant,Dinant,23664,141,2134,874,2895,640,2096,,,32444,closed,S740.A5F_Parc_vehicules_1976.pdf,157
 1976,arrondissement,92000,Namen,Namur,Namen,67110,273,5208,1133,3449,1090,5434,,,83697,closed,S740.A5F_Parc_vehicules_1976.pdf,160
 1976,arrondissement,93000,Philippeville,Philippeville,Philippeville,16104,65,1285,543,1971,341,1314,,,21623,closed,S740.A5F_Parc_vehicules_1976.pdf,162
@@ -34225,6 +34225,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1976,municipality,85042,Villers-devant-Orval,Villers-devant-Orval,Virton,166,0,8,6,23,3,14,,,220,closed,S740.A5F_Parc_vehicules_1976.pdf,153
 1976,municipality,85043,Villers-la-Loue,Villers-la-Loue,Virton,118,0,13,4,14,5,12,,,166,closed,S740.A5F_Parc_vehicules_1976.pdf,153
 1976,municipality,85044,Villers-sur-Semois,Villers-sur-Semois,Virton,118,0,13,6,48,6,11,,,202,closed,S740.A5F_Parc_vehicules_1976.pdf,153
+1976,municipality,85045,Virton,Virton,Virton,1047,5,109,27,14,38,59,,,1299,closed,S740.A5F_Parc_vehicules_1976.pdf,153
 1976,municipality,91001,Achêne,Achêne,Dinant,190,13,32,5,43,9,21,,,313,closed,S740.A5F_Parc_vehicules_1976.pdf,154
 1976,municipality,91002,Achet,Achet,Dinant,157,0,10,6,27,4,15,,,219,closed,S740.A5F_Parc_vehicules_1976.pdf,154
 1976,municipality,91003,Alle,Alle,Dinant,226,0,45,3,14,2,15,,,305,closed,S740.A5F_Parc_vehicules_1976.pdf,154

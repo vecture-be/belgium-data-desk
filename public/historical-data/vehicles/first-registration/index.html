@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cars by year of first registration, fuel and province 1974–2005 | Belgium Data Desk</title><link rel="canonical" href="https://data.vecture.be/historical-data/vehicles/first-registration/"><meta name="description" content="Cars on the road in Belgium by year of first registration, fuel (petrol, diesel, LPG, electric) and province, every year from 1974 to 2005, digitized from Statbel's yearly volumes and checked against the printed totals."><link rel="stylesheet" href="../../historical-v1.css"></head>
+<body data-file="cars-by-first-registration" data-row="First registered" data-tables='[["cars-by-first-registration-1995-2005-v1", "2005, all fuels", "Year and fuel"], ["cars-by-first-registration-1974-1994-v1", "1994, all fuels", "Year and fuel"]]'><main><nav><a href="/">Belgium Data Desk</a> / <a href="../../">Historical data</a> / <a href="../">Vehicles</a> / First registration</nav>
+<h1>Cars by year of first registration, fuel and province, 1974–2005</h1>
+<p class="lead">How old were the cars in each province, and what did they run on? Limburg took to diesel first: 20% of its cars in 1985 and 57% in 2005, against 13% and 47% in Hainaut. The figures come from Statbel's yearly volumes (Motorvoertuigenpark / Parc des véhicules à moteur). For the whole country and other vehicles, see <a href="../fuel-and-age/">vehicles by fuel and age</a>.</p>
+<h2>Share of diesel cars</h2>
+<div class="table-wrap"><table><thead><tr><th>1 August</th><th>1975</th><th>1985</th><th>1995</th><th>2005</th></tr></thead><tbody>
+<tr><td>Belgium</td><td>3.2%</td><td>16.3%</td><td>32.6%</td><td>49.1%</td></tr>
+<tr><td>Brussels</td><td>–</td><td>–</td><td>24.8%</td><td>46.9%</td></tr>
+<tr><td>Antwerp</td><td>3.4%</td><td>18.2%</td><td>33.9%</td><td>48.9%</td></tr>
+<tr><td>Brabant (until 1994)</td><td>2.7%</td><td>16.1%</td><td>–</td><td>–</td></tr>
+<tr><td>Flemish Brabant</td><td>–</td><td>–</td><td>34.1%</td><td>53.4%</td></tr>
+<tr><td>Limburg</td><td>4.7%</td><td>19.9%</td><td>41.6%</td><td>56.8%</td></tr>
+<tr><td>East Flanders</td><td>3.4%</td><td>17.3%</td><td>33.2%</td><td>47.0%</td></tr>
+<tr><td>West Flanders</td><td>4.5%</td><td>18.4%</td><td>35.5%</td><td>50.5%</td></tr>
+<tr><td>Walloon Brabant</td><td>–</td><td>–</td><td>26.8%</td><td>43.0%</td></tr>
+<tr><td>Hainaut</td><td>2.6%</td><td>12.7%</td><td>30.9%</td><td>47.2%</td></tr>
+<tr><td>Liège</td><td>2.5%</td><td>13.0%</td><td>29.4%</td><td>45.6%</td></tr>
+<tr><td>Luxembourg</td><td>3.3%</td><td>15.3%</td><td>31.0%</td><td>45.2%</td></tr>
+<tr><td>Namur</td><td>2.7%</td><td>15.4%</td><td>34.3%</td><td>52.0%</td></tr>
+</tbody></table></div>
+<aside><strong>Digitized from scanned volumes, not an official Statbel distribution.</strong> Statbel prints this three times: all cars, cars without station wagons, and station wagons. All three were read and add up to each other, by year of registration, fuel and province. One place does not add up in print: petrol station wagons in Brussels in 1995 and 1996, see below.</aside>
+<h2>All years</h2>
+<form id="filters"><label>Period<select id="table"><option value="0">1995–2005</option><option value="1">1974–1994</option></select></label><label><span id="series-label">Year and fuel</span><input id="series" list="names" autocomplete="off" required></label><datalist id="names"></datalist><button>Show</button></form>
+<p id="status" role="status">Loading…</p><p><button id="download" disabled>Download this selection as CSV</button> Complete CSV, also with station wagons apart: <a href="./cars-by-first-registration-1974-2005-v1.csv">1974–2005</a></p>
+<div class="table-wrap"><table><thead><tr id="head"></tr></thead><tbody id="results"></tbody></table></div>
+<h2>Read this before comparing years</h2><ul>
+<li>All figures are the situation on 1 August, so the latest year of registration covers about seven months.</li>
+<li>Cars include station wagons (“voitures mixtes”). In the 1977 volume the station wagons without a year of registration are not printed; they are 0 here, as the printed totals require.</li>
+<li>Until 1994 Brabant is one province, with Brussels in it. From 1995 it is Brussels, Flemish Brabant and Walloon Brabant.</li>
+<li>For 1995 and 1996 Flanders and Wallonia are the sum of their provinces. The regions printed in those two years also contain the cars of Brussels, divided over both.</li>
+<li>In Statbel's own tables Brussels has 2 petrol station wagons too many in 1995 (first registered in 1994) and 1 too many in 1996 (first registered in 1994). They are kept as printed, so there the provinces add up to 2 and 1 more than Belgium.</li>
+<li>Until 1993 “Not stated” also contains dealer and test plates. From 1994 they are no longer counted.</li>
+<li>In 1974 there are 198 more cars here than in the table by fuel, in 2005 75 more. Statbel printed both.</li></ul>
+<p>Source: <a href="https://statbel.fgov.be/en/open-data/dcat-catalogue-statbels-archive-publications">Statbel archive publications</a>, series S740.A5, tables II A, II C and II D; digitized by Vecture BV. Recent years: <a href="https://statbel.fgov.be/en/themes/mobility/traffic/vehicle-stock">Statbel vehicle stock</a>. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://statbel.fgov.be/en/cc-40">Statbel reuse conditions</a>.</p>
+</main><script type="module" src="../second-hand/second-hand-v1.mjs"></script></body></html>

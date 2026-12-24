@@ -3,9 +3,9 @@
 Table II A (all cars), II C (cars by fuel) and II D (station wagons by fuel). Until 1994 ten columns; from 1995 two pages side by side of seven columns.
 usage: python grids_first_registration.py WORDS_DIR OUT.json
 """
-import glob, gzip, json, re, statistics, sys
+import collections, glob, gzip, json, re, statistics, sys
 from multiprocessing import Pool
-from makes import density, figures, slope, words
+from makes import density, figures, words
 
 FUEL = re.compile(r"(?i)^(ess?ence|benzine|diesel|ga[zs]$|.?lectri|elektri)")
 
@@ -18,6 +18,12 @@ def pages(P, y):
     return {**{k: ("A", i) for i, k in enumerate(sides)}, **{a + i: ("CD"[i // long], i % long) for i in range(2 * long)}}
 
 
+def slope(ws):
+    """tilt of the page, at most one half per cent: the slope at which the heights of the words gather in the fewest rows"""
+    W = [w for w in ws if re.search(r"\w", w[4])]
+    return max((sum(v * v for v in collections.Counter(round((w[2] - s / 1500 * w[0]) * 900) for w in W).values()), -abs(s), s) for s in range(-8, 9))[2] / 1500
+
+
 def grid(p, k, ref=None):
     ws = words([p]); s = slope(ws); ws = [(a, b, h - s * a, *r) for a, b, h, *r in ws]
     f = [w for w in figures([w for w in ws if .16 < w[2] < .95 and w[0] > .3]) if w[3]]; L = [w for w in f if len(w[3]) in (2, 3)]
@@ -25,7 +31,7 @@ def grid(p, k, ref=None):
     if ref is None:
         e = sorted(sorted(((x, h) for x, h in density([w[0] for w in f], .004, .001, 1.5)), key=lambda q: -q[1])[:k]); x = [q[0] for q in e]
         return [*x, dw, s] if len(x) == k and all(.045 < b - a < .1 for a, b in zip(x, x[1:])) else None
-    best = max((sum(max(0, 1 - min(abs(w[0] - o - r) for r in ref) / .01) for w in f) - abs(o) * 5, o) for o in (i / 1000 for i in range(-60, 61)))
+    best = max((sum(max(0, 1 - min(abs(w[0] - o - r) for r in ref) / .01) for w in f) - abs(o) * 5, o) for o in (i / 1000 for i in range(-30, 31)))
     return [*(best[1] + r for r in ref), dw, s]
 
 
@@ -36,7 +42,7 @@ def volume(f):
         for side in range(1 if y < 1995 else 2):
             ns = [n for n, (t, i) in where.items() if i % 2 == side or y < 1995]; good = [g[n] for n in ns if g[n]]
             if not good: print(d["pdf"], "no complete page", side); continue
-            m = [statistics.median(v[c] - v[0] for v in good) for c in range(k)]; good = [v for v in good if max(abs(v[c] - v[0] - m[c]) for c in range(k)) < .01]; r0 = statistics.median(v[0] for v in good); n_own = 0
+            m = [statistics.median(v[c] - v[0] for v in good) for c in range(k)]; r0 = statistics.median(v[0] for v in good); good = [v for v in good if max(abs(v[c] - v[0] - m[c]) for c in range(k)) < .01 and abs(v[0] - r0) < .03]; n_own = 0
             for n in ns:
                 if g[n] in good: n_own += 1
                 else: g[n] = grid(P[n], k, [r0 + x for x in m])
