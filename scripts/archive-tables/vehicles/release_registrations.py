@@ -8,9 +8,9 @@ import collections, csv, json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import early, registrations
-from release_early import DROPPED, FIXED, INFERRED, OUT, T, arr_name, judge, misplaced, spikes, true_totals
+from release_early import DROPPED, FIXED, INFERRED, OUT, T, arr_name, by_eye, judge, misplaced, spikes, true_totals
 
-VERSION = "2026-12-23.1"
+VERSION = "2026-12-24.1"
 HEAD = ["year", "area_type", "area_nis", "area_nl", "area_fr", "arrondissement", "passenger_cars", "buses_coaches", "goods_vehicles", "road_tractors", "agricultural_tractors", "special_vehicles",
         "motorcycles", "total", "basis", "source_pdf", "source_page"]
 BASIS = {"closed": 0, "two_pdfs": 1, "sum": 2, "row_sum": 3, "digital": 4}
@@ -70,7 +70,7 @@ def write(rows, name, out):
 
 def main():
     out = Path(sys.argv[4]); out.mkdir(parents=True, exist_ok=True); stats = collections.defaultdict(collections.Counter); load = lambda f: json.load(open(f, encoding="utf-8"))
-    a = scans(load(sys.argv[1]), stats); early.use(registrations.after_mergers()); b = scans(load(sys.argv[2]), stats) + digital(load(sys.argv[3]))
+    A = load(sys.argv[1]); by_eye(A, "registrations"); a = scans(A, stats); early.use(registrations.after_mergers()); b = scans(load(sys.argv[2]), stats) + digital(load(sys.argv[3]))
     a += country(a, range(1955, 1977)); b += country(b, range(1977, 2007)); n = collections.Counter(r[0] for r in a + b if r[1] == "municipality")
     print("columns no longer closed", len(DROPPED), "totals corrected", FIXED)
     print(" ".join(f"{y}:{n[y] / st['towns']:.0%}({st['arr']})" for y, st in sorted(stats.items())))

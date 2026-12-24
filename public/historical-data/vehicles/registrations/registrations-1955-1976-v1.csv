@@ -26548,12 +26548,12 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1965,municipality,73009,Borgloon,Looz,Tongeren,78,0,11,1,8,,,98,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
 1965,municipality,73010,Broekom,Broekom,Tongeren,7,0,0,0,0,,,7,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
 1965,municipality,73011,Diets-Heur,Heur-le-Tiexhe,Tongeren,10,0,0,0,4,,,14,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
-1965,municipality,73012,Eigenbilzen,Eigenbilzen,Tongeren,40,0,3,0,0,,,43,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
+1965,municipality,73012,Eigenbilzen,Eigenbilzen,Tongeren,40,0,3,0,3,,,46,row_sum,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
 1965,municipality,73015,Genoelselderen,Genoelselderen,Tongeren,7,0,0,0,2,,,9,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
 1965,municipality,73016,Gors-Opleeuw,Gors-Opleeuw,Tongeren,14,0,1,0,2,,,17,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
-1965,municipality,73017,Gotem,Gotem,Tongeren,8,0,0,0,1,,,9,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
+1965,municipality,73017,Gotem,Gotem,Tongeren,6,0,0,0,1,,,7,row_sum,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
 1965,municipality,73018,Groot-Loon,Groot-Loon,Tongeren,1,0,0,0,1,,,2,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
-1965,municipality,73019,Grote-Spouwen,Grote-Spouwen,Tongeren,25,0,4,0,6,,,35,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
+1965,municipality,73019,Grote-Spouwen,Grote-Spouwen,Tongeren,26,0,4,0,5,,,35,row_sum,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
 1965,municipality,73021,Gutschoven,Gutschoven,Tongeren,6,0,0,0,2,,,8,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
 1965,municipality,73024,Heks,Heks,Tongeren,5,0,0,0,5,,,10,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
 1965,municipality,73025,Hendrieken,Hendrieken,Tongeren,3,0,0,0,1,,,4,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,227
@@ -26562,22 +26562,22 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1965,municipality,73029,Herten,Herten,Tongeren,2,0,0,0,2,,,4,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73030,Hoelbeek,Hoelbeek,Tongeren,3,0,0,0,1,,,4,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73032,Hoeselt,Hoeselt,Tongeren,106,1,10,2,4,,,123,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
-1965,municipality,73034,Jesseren,Jesseren,Tongeren,20,0,0,0,8,,,28,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
+1965,municipality,73034,Jesseren,Jesseren,Tongeren,20,0,2,0,6,,,28,row_sum,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73036,Kerniel,Kerniel,Tongeren,13,0,2,0,6,,,21,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73037,Kleine-Spouwen,Kleine-Spouwen,Tongeren,16,1,0,0,2,,,19,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73038,Klein-Gelmen,Klein-Gelmen,Tongeren,12,0,1,0,1,,,14,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73039,Koninksem,Koninksem,Tongeren,15,0,2,0,2,,,19,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73040,Kortessem,Kortessem,Tongeren,38,1,4,0,1,,,44,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73041,Kuttekoven,Kuttekoven,Tongeren,1,0,1,0,1,,,3,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
-1965,municipality,73042,Lanaken,Lanaken,Tongeren,210,8,16,4,2,,,240,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
-1965,municipality,73044,Lauw,Lowaige,Tongeren,0,0,3,0,0,,,3,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
+1965,municipality,73042,Lanaken,Lanaken,Tongeren,210,6,16,4,4,,,240,row_sum,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
+1965,municipality,73044,Lauw,Lowaige,Tongeren,26,0,3,0,3,,,32,row_sum,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73047,Martenslinde,Martenslinde,Tongeren,7,0,1,0,1,,,9,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73048,Mechelen-aan-de-Maas,Mechelen-aan-de-Maas,Tongeren,217,8,14,2,1,,,242,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
-1965,municipality,73049,Mechelen-Bovelingen,Marlinne,Tongeren,16,0,0,1,8,,,25,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
+1965,municipality,73049,Mechelen-Bovelingen,Marlinne,Tongeren,16,0,3,1,5,,,25,row_sum,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73050,Meeswijk,Meeswijk,Tongeren,12,0,0,0,0,,,12,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73052,Mettekoven,Mettekoven,Tongeren,2,0,0,0,1,,,3,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73053,Millen,Millen,Tongeren,29,0,0,0,8,,,37,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
-1965,municipality,73054,Moelingen,Mouland,Tongeren,15,0,0,0,8,,,23,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
+1965,municipality,73054,Moelingen,Mouland,Tongeren,19,0,2,0,2,,,23,row_sum,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73055,Mopertingen,Mopertingen,Tongeren,21,0,3,0,4,,,28,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73056,Munsterbilzen,Munsterbilzen,Tongeren,50,0,7,0,0,,,57,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
 1965,municipality,73057,Neerharen,Neerharen,Tongeren,45,0,2,0,2,,,49,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,228
@@ -26612,7 +26612,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1965,municipality,73092,Vlijtingen,Vlijtingen,Tongeren,33,0,5,0,5,,,43,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,229
 1965,municipality,73093,Voort,Voort,Tongeren,3,0,0,0,1,,,4,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,229
 1965,municipality,73094,Vreren,Vreren,Tongeren,29,0,0,0,4,,,33,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,229
-1965,municipality,73095,Vroenhoven,Vroenhoven,Tongeren,42,4,0,0,6,,,52,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,229
+1965,municipality,73095,Vroenhoven,Vroenhoven,Tongeren,42,5,0,0,6,,,53,row_sum,S740.A6FN_Vehicules_Voertuig_1965.pdf,229
 1965,municipality,73096,Vucht,Vucht,Tongeren,51,0,2,0,0,,,53,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,230
 1965,municipality,73097,Waltwilder,Waltwilder,Tongeren,24,0,4,0,0,,,28,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,230
 1965,municipality,73098,Wellen,Wellen,Tongeren,109,0,7,0,7,,,123,closed,S740.A6FN_Vehicules_Voertuig_1965.pdf,230
@@ -40322,6 +40322,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1971,municipality,55021,Hove (Zinnik),Hoves (Soignies),Zinnik,19,0,0,0,3,0,,22,closed,S740.A6F_Vehicules_1971.pdf,128
 1971,municipality,55022,La Louvière,La Louvière,Zinnik,696,1,46,3,1,1,,748,closed,S740.A6F_Vehicules_1971.pdf,128
 1971,municipality,55023,Lessen,Lessines,Zinnik,223,2,25,0,2,6,,258,closed,S740.A6F_Vehicules_1971.pdf,128
+1971,municipality,55024,Marche-lez-Ecaussinnes,Marche-lez-Ecaussinnes,Zinnik,46,0,1,0,2,0,,49,row_sum,S740.A6F_Vehicules_1971.pdf,128
 1971,municipality,55025,Mark,Marcq,Zinnik,38,0,4,1,6,0,,49,closed,S740.A6F_Vehicules_1971.pdf,128
 1971,municipality,55026,Maurage,Maurage,Zinnik,107,0,4,1,0,0,,112,closed,S740.A6F_Vehicules_1971.pdf,128
 1971,municipality,55027,Mignault,Mignault,Zinnik,32,0,0,1,1,0,,34,closed,S740.A6F_Vehicules_1971.pdf,128
@@ -40346,7 +40347,6 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1971,municipality,55047,Vellereille-le-Sec,Vellereille-le-Sec,Zinnik,2,0,0,0,1,0,,3,closed,S740.A6F_Vehicules_1971.pdf,129
 1971,municipality,55048,Villers-Saint-Ghislain,Villers-Saint-Ghislain,Zinnik,21,0,1,0,5,0,,27,closed,S740.A6F_Vehicules_1971.pdf,129
 1971,municipality,55049,Ville-sur-Haine,Ville-sur-Haine,Zinnik,52,0,3,0,2,0,,57,closed,S740.A6F_Vehicules_1971.pdf,129
-1971,municipality,55050,Ecaussinnes,Ecaussinnes,Zinnik,46,0,1,0,2,0,,49,closed,S740.A6F_Vehicules_1971.pdf,128
 1971,municipality,56001,Anderlues,Anderlues,Thuin,276,0,17,0,4,1,,298,closed,S740.A6F_Vehicules_1971.pdf,129
 1971,municipality,56002,Baileux,Baileux,Thuin,26,0,1,0,0,0,,27,closed,S740.A6F_Vehicules_1971.pdf,129
 1971,municipality,56003,Bailièvre,Bailièvre,Thuin,11,0,0,0,0,0,,11,closed,S740.A6F_Vehicules_1971.pdf,129
