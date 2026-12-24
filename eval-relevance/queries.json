@@ -1308,5 +1308,30 @@
     "q": "revenu moyen par commune",
     "expect": ".",
     "required_top1": "Fiscal statistics on income by municipality"
+  },
+  {
+    "q": "aantal personenwagens per gemeente 1985",
+    "expect": "Vehicle stock by municipality",
+    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-1977-2005"
+  },
+  {
+    "q": "nombre de voitures par commune 1985",
+    "expect": "Vehicle stock by municipality",
+    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-1977-2005"
+  },
+  {
+    "q": "aantal dieselwagens 1995",
+    "expect": "Vehicle stock by fuel",
+    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-by-fuel-1974-2005"
+  },
+  {
+    "q": "diesel cars Belgium 1990",
+    "expect": "Vehicle stock by fuel",
+    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-by-fuel-1974-2005"
+  },
+  {
+    "q": "ouderdom personenwagens 1990",
+    "expect": "Vehicle stock by age",
+    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-by-age-1970-2005"
   }
 ]
