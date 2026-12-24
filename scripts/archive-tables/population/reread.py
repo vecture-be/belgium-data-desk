@@ -2,7 +2,7 @@
 
 usage: python reread.py OUT_DIR SHARD SHARDS      (pages and column edges from grids.json)
 """
-import csv, gzip, io, json, os, subprocess, sys, tempfile
+import csv, gzip, io, json, os, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import cv2, numpy as np
@@ -33,13 +33,21 @@ def strips(pdf, n, dpi, grid, soft):
     return {"page": n, "w": W, "h": H, "words": ws}
 
 
+def get(url, pdf):
+    for wait in (5, 20, 60, None):
+        try: return V.batch.fetch(url, pdf)
+        except subprocess.CalledProcessError:
+            if wait is None: raise
+            pdf.unlink(missing_ok=True); time.sleep(wait)
+
+
 def main():
     out, i, k = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]); out.mkdir(parents=True, exist_ok=True); by = {}; failed = 0
     grids = json.load(open(Path(__file__).with_name("grids.json"))); jobs = sorted((n, int(p)) for n in grids for p in grids[n])
     for n, p in jobs[i * len(jobs) // k:(i + 1) * len(jobs) // k]: by.setdefault(n, []).append(p)
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(os.cpu_count() or 2) as pool:
         for name, ps in by.items():
-            pdf = Path(tmp) / "doc.pdf"; pdf.unlink(missing_ok=True); V.batch.fetch(BASE + name, pdf); lang = "nld" if name[7] == "N" else "fra"
+            pdf = Path(tmp) / "doc.pdf"; pdf.unlink(missing_ok=True); get(BASE + name, pdf); lang = "nld" if name[7] == "N" else "fra"
             runs = [(v, [(p, pool.submit(V.ocr, pdf, p, dpi, l or lang, False, v == "b300")) for p in ps]) for v, (dpi, l) in {**V.VARIANTS, **V.EXTRA}.items()]
             runs += [(v, [(p, pool.submit(strips, pdf, p, dpi, grids[name][str(p)], soft)) for p in ps]) for v, dpi, soft in (("n400", 400, False), ("n300", 300, True))]
             for v, fs in runs:

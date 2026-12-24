@@ -13,7 +13,8 @@ NAMES = [f"S220.A7F_Mouvement_pop_{v}.pdf" for v in FR] + [f"S220.A7N_Loop_bevol
 
 def rules(job):
     """tilt (sideways shift per unit of height) and the x positions of the long vertical lines, on a page 1000 wide"""
-    f, i = job; p = fitz.open(f)[i]; s = 1000 / p.rect.width; x = p.get_pixmap(matrix=fitz.Matrix(s, s), colorspace=fitz.csGRAY)
+    f, i = job; p = fitz.open(f)[i]; p.set_cropbox(p.mediabox)  # the OCR job renders the whole sheet, not the crop box
+    s = 1000 / p.rect.width; x = p.get_pixmap(matrix=fitz.Matrix(s, s), colorspace=fitz.csGRAY)
     ink = np.frombuffer(x.samples, np.uint8).reshape(x.height, x.stride)[:, :x.width] < 150; H, W = ink.shape
     c = np.vstack([np.zeros((1, W), int), np.cumsum(ink, 0)]); ys, xs = np.nonzero((c[22:] - c[:-22]) >= 21); best = None
     if len(ys) < 800: return None
