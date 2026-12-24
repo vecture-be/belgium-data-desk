@@ -1,5 +1,5 @@
 name: Vehicle tables second OCR
-# (now set to table 1 by make in the registration volumes S740.A6; `registrations` = their municipality tables, `digits` = digits-only pass over the stock volumes 1953-1976, `early` = first pass over those volumes, no last argument = 1977-2005)
+# (now set to second-hand vehicles by make and province in the registration volumes S740.A6; `makes` = their table 1, new vehicles by make, `registrations` = their municipality tables, `digits` = digits-only pass over the stock volumes 1953-1976, `early` = first pass over those volumes, no last argument = 1977-2005)
 # Second, higher-resolution OCR of the municipality tables in the vehicle stock volumes. Produces word artifacts only.
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install pdfplumber==0.11.9 opencv-python-headless==4.10.0.84
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra
-      - run: python scripts/archive-tables/vehicles/reread.py words ${{ matrix.shard }} 40 makes
+      - run: python scripts/archive-tables/vehicles/reread.py words ${{ matrix.shard }} 40 second-hand
       - uses: actions/upload-artifact@v4
         if: always()
         with:

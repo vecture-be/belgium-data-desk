@@ -119,4 +119,24 @@ for y in ("2005", "2006"):
     for g in {r["fuel"] for r in f}: assert add([r for r in regions if r["fuel"] == g], C) == add([r for r in land if r["fuel"] == g], C)
     for a in {r["area_nis"] for r in f}: assert add([r for r in f if r["area_nis"] == a and r["fuel"] == "all"], C) == add([r for r in f if r["area_nis"] == a and r["fuel"] != "all"], C)
 assert all(sum(int(r[c]) for c in C[:7]) == int(r["total"]) for r in S + F)
-print("second-hand registrations ok", len(S), len(P), len(K), len(F))
+A = "brussels antwerp flemish_brabant limburg east_flanders west_flanders flanders walloon_brabant hainaut liege luxembourg namur wallonia belgium".split()
+N = "04000 10000 20001 70000 40000 30000 02000 20002 50000 60000 80000 90000 03000 01000".split()
+B, Z = (list(csv.DictReader(open(ROOT / f"public/historical-data/vehicles/second-hand/second-hand-{n}-v1.csv", encoding="utf-8"))) for n in ("by-make-and-province-2000-2004", "car-models-by-province-2000-2002"))
+REST = "Other or unknown make"; holes = [r for r in B if "" in [r[c] for c in A]]
+assert len(holes) == 5 and all(r["year"] == "2003" and r["make"] == REST and [r[c] == "" for c in A] == [True] * 7 + [False] * 7 for r in holes)
+for r in B + Z:
+    v = [int(r[c] or 0) for c in A]
+    if r not in holes: assert sum(v[1:6]) == v[6] and sum(v[7:12]) == v[12] and v[0] + v[6] + v[12] == v[13] > 0, r
+for y in map(str, range(2000, 2005)):
+    for t, g in (("cars", G[0]), ("buses and coaches", G[1]), ("goods vehicles", G[2]), ("road tractors", G[3]), ("farm tractors", G[4])):
+        b = [r for r in B if (r["year"], r["vehicle_type"]) == (y, t)]; q = A[7:] if y == "2003" else A; assert len({r["make"] for r in b}) == len(b)
+        assert add([r for r in b if r["make"] == "All makes"], q) == add([r for r in b if r["make"] != "All makes"], q), (y, t)
+        assert add([r for r in b if r["make"] == "All makes"], A) == [int(p[y, a][g]) for a in N], (y, t)
+for y in ("2000", "2001", "2002"):
+    z = [r for r in Z if r["year"] == y]; assert len({(r["make"], r["model"]) for r in z}) == len(z)
+    for r in B:
+        if (r["year"], r["vehicle_type"]) == (y, "cars") and r["make"] not in ("All makes", REST): assert add([x for x in z if x["make"] == r["make"]], A) == add([r], A), (y, r["make"])
+one = {(r["year"], r["make"], r["model"]): [int(r[c]) for c in A] for r in Z}  # read on the scans
+assert one["2000", "Ford", "ESCORT"][:7] == [1771, 3345, 1875, 2673, 2521, 2388, 12802] and one["2000", "BMW", "Z 3"][:7] == [46, 92, 53, 50, 86, 69, 350]
+assert [int(next(r for r in B if (r["year"], r["vehicle_type"], r["make"]) == ("2003", "cars", "Opel"))[c]) for c in A[7:]] == [2106, 10660, 7156, 2011, 3317, 25250, 71217]
+print("second-hand registrations ok", len(S), len(P), len(K), len(F), len(B), len(Z))
