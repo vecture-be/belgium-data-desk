@@ -44,6 +44,19 @@ def fit(tpl, h, reach, low, first):
     return best, [float(x) for x in e]
 
 
+def ruled(tpl, h):
+    """the lines themselves, where a run of them has the proportions of the template"""
+    L = []
+    for k in np.argsort(-h):
+        if h[k] < .1: break
+        if all(abs(k - l) > 7 for l in L): L.append(int(k))
+    L.sort(); w = np.diff(tpl); found = []
+    for i in range(len(L) - len(tpl) + 1):
+        d = np.diff(L[i:i + len(tpl)]); f = d.sum() / w.sum(); r = d / (w * f)
+        if .65 < f < 1.1 and r.min() > .8 and r.max() < 1.25: found.append((float(np.abs(r - 1).sum()), L[i:i + len(tpl)]))
+    return min(found)[1] if found else None
+
+
 def main():
     D = Path(sys.argv[1]); jobs = []; kind = {}
     for n, v in VOLUMES.items():
@@ -54,6 +67,7 @@ def main():
     for (n, p, k, t), (tilt, h) in zip(jobs, found):
         b, e = fit(t, h, 75, .87 if k == 'old' else .95, k == 'old' and len(t) + ('1967' in n) >= 13)
         if b[2] < len(t) - 1: weak.append((n[7], n[-11:-4], p, k, b[2], len(t)))
+        if k == "old": e = [float(x) for x in ruled(t, h) or e]
         if k in ("left", "sex"): e = e[1:]
         if k == "right": e = e[:-1]
         if k == "old": e.append(min(985, e[-1] + (55 if len(t) == 13 else 75)))
