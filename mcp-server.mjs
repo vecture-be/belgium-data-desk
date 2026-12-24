@@ -67,7 +67,13 @@ export function normalizeSearchIntent(q){
   // solar thermal energy and generic advertising panels remain distinct.
   const pv=folded.replace(/\bsolar[ -]+panels?\b|\bpanneaux?\s+photovoltaiques?\b|\bfotovoltaische?\s+panelen?\b/g,"photovoltaic");
   // Dutch writes these rates as one word, which no catalogue title uses.
-  const rate=s.replace(/\bgemeentegren(?:s|zen)\b/gi,"municipality boundaries").replace(/\b(?:werkzaamheids|tewerkstellings|werkgelegenheids)gra(?:ad|den)\b/gi,"employment rate").replace(/\bwerkloosheids(?:gra(?:ad|den)|percentages?)\b/gi,"unemployment rate");
+  const rate=s.replace(/\bgemeentegren(?:s|zen)\b/gi,"municipality boundaries")
+    .replace(/\b(?:gaz\s+)?[aà]\s+effet\s+de\s+serre\b/gi,"greenhouse gas").replace(/\btreinvertraging(en)?\b/gi,"trein vertraging$1").replace(/\bjeugdwerkloosheid\b/gi,"youth unemployment").replace(/\bbushok(?:je)?s?\b/gi,"bushaltes")
+    .replace(/\bswimming\s+water\b/gi,"bathing water").replace(/\bmerged\s+municipalities\b|\bmunicipal(?:ity)?\s+mergers?\b|\b(?:gemeente|gemeentelijke)\s*fusies\b|\bfusiegemeenten\b|\bfusions?\s+de\s+communes\b/gi,"municipality boundaries")
+    // a count of companies is a statistic; the enterprise register itself is a list to look companies up in
+    .replace(/\b(?:number of|how many)\s+(?:companies|enterprises|businesses)\b|\b(?:aantal|hoeveel)\s+(?:bedrijven|ondernemingen)\b|\bnombre\s+d['’]entreprises\b|\b(?:bedrijven|ondernemingen|companies|enterprises|entreprises)(?=\s+(?:per\s+gemeente|by\s+municipality|par\s+commune)\b)/gi,"number of vat registered enterprises").replace(/\bvacant\s+buildings?\b/gi,"leegstand")
+    // "rich" and "poor" municipalities are a question about the income statistics
+    .replace(/\b(?:richest|poorest|wealthiest)\s+(?:municipalit(?:y|ies)|communes)\b|\b(?:rijkste|armste)\s+gemeenten?\b|\bcommunes?\s+les\s+plus\s+(?:riches?|pauvres?)\b/gi,"income by municipality").replace(/\b(?:werkzaamheids|tewerkstellings|werkgelegenheids)gra(?:ad|den)\b/gi,"employment rate").replace(/\bwerkloosheids(?:gra(?:ad|den)|percentages?)\b/gi,"unemployment rate");
   return normalizeEnvironmentalGeography(reviewedSearchQuery(pv!==folded?pv:rate),s);
 }
 // A search whose words ask for figures or conditions, not files, is pointed at the live tool that answers it. The words come from
