@@ -1,0 +1,36 @@
+name: Population tables second OCR
+# Higher-resolution OCR of the municipality tables in the population movement volumes (S220.A7). Produces word artifacts only.
+on:
+  push:
+    branches: ['ocr/population**']
+    paths: ['.github/workflows/population-reread.yml', 'scripts/archive-tables/population/reread.py']
+  workflow_dispatch:
+concurrency:
+  group: population-reread-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  reread:
+    if: github.repository == 'vecture-be/belgium-data-desk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pdfplumber==0.11.9 opencv-python-headless==4.10.0.84
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra
+      - run: python scripts/archive-tables/population/reread.py words ${{ matrix.shard }} 40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: population-words-${{ matrix.shard }}
+          path: words/
+          retention-days: 30
+          compression-level: 0
