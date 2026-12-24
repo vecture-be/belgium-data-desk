@@ -3,7 +3,7 @@ name: Population tables second OCR
 on:
   push:
     branches: ['ocr/population**']
-    paths: ['.github/workflows/population-reread.yml', 'scripts/archive-tables/population/reread.py']
+    paths: ['.github/workflows/population-reread.yml', 'scripts/archive-tables/population/reread.py', 'scripts/archive-tables/population/grids-more.json']
   workflow_dispatch:
 concurrency:
   group: population-reread-${{ github.ref }}
