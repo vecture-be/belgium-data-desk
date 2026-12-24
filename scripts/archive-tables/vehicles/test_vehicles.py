@@ -99,3 +99,24 @@ for y, k, m, c, v in [("1963", "United States", "Ford", 2, 691), ("1970", "Unite
     assert any((r["year"], r["country"], r["make"]) == (y, k, m) and n(r, V[c]) == v for r in M), (y, k, m)
 assert any(r["year"] == "2004" and r["make"] == "AUDI" and r["passenger_cars"] == "21448" for r in L)
 print("new registrations by make ok", len(M), len(L), "national checks", checked, len(same))
+
+# second-hand registrations
+S, P, K, F = (list(csv.DictReader(open(ROOT / f"public/historical-data/vehicles/second-hand/second-hand-{n}-v1.csv", encoding="utf-8"))) for n in ("by-municipality-2005-2006", "by-province-1994-2006", "cars-by-make-2005-2006", "by-fuel-2005-2006"))
+add = lambda rows, cols: [sum(int(r[c]) for r in rows) for c in cols]
+G = [*V[:2], "goods_and_special_vehicles", *V[3:5], "total"]; p = {(r["year"], r["area_nis"]): r for r in P}; assert len(p) == len(P) == 6 + 7 * 14
+assert all(sum(int(r[c]) for c in G[:5]) == int(r["total"]) for r in P) and {r["year"] for r in P} == {str(y) for y in range(1994, 2007)}
+for y in map(str, range(2000, 2007)):
+    for whole, parts in (("02000", ("10000", "20001", "30000", "40000", "70000")), ("03000", ("20002", "50000", "60000", "80000", "90000")), ("01000", ("02000", "03000", "04000"))):
+        assert add([p[y, a] for a in parts], G) == add([p[y, whole]], G), (y, whole)
+assert [int(p[y, "01000"]["passenger_cars"]) for y in ("1994", "1999", "2004")] == [650117, 699374, 678731] and add([p["2004", "30000"]], G) == [66350, 128, 10075, 752, 1004, 78309]  # read on the scans
+for y in ("2005", "2006"):
+    t = {k: [r for r in S if r["year"] == y and r["area_type"] == k] for k in ("country", "arrondissement", "municipality")}; assert [len(x) for x in t.values()] == [1, 43, 589]
+    assert add(t["country"], C) == add(t["arrondissement"], C) == add(t["municipality"], C); b = t["country"][0]
+    assert int(b["goods_vehicles"]) + int(b["special_vehicles"]) == int(p[y, "01000"]["goods_and_special_vehicles"]) and int(b["total"]) - int(b["motorcycles"]) == int(p[y, "01000"]["total"])
+    m = [r for r in K if r["year"] == y]; Q = list(K[0])[2:15]; assert len({r["make"] for r in m}) == len(m) and all(sum(int(r[c]) for c in Q[:12]) == int(r["whole_year"]) for r in m)
+    assert add([r for r in m if r["make"] == "All makes"], Q) == add([r for r in m if r["make"] != "All makes"], Q)
+    f = [r for r in F if r["year"] == y]; regions = [r for r in f if r["area_type"] == "region"]; land = [r for r in f if r["area_type"] == "country"]
+    for g in {r["fuel"] for r in f}: assert add([r for r in regions if r["fuel"] == g], C) == add([r for r in land if r["fuel"] == g], C)
+    for a in {r["area_nis"] for r in f}: assert add([r for r in f if r["area_nis"] == a and r["fuel"] == "all"], C) == add([r for r in f if r["area_nis"] == a and r["fuel"] != "all"], C)
+assert all(sum(int(r[c]) for c in C[:7]) == int(r["total"]) for r in S + F)
+print("second-hand registrations ok", len(S), len(P), len(K), len(F))

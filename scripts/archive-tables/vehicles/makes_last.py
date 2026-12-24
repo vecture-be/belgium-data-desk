@@ -79,14 +79,14 @@ def close(t, years):
     return res
 
 
-def digital(path):
-    """{make: (year total, months)} of new cars; the name stands left on the page with January-June, right on the one with the year"""
+def digital(path, used=False):
+    """{make: (year total, months)} of new cars, or of second-hand cars; the name stands left on the page with January-June, right on the one with the year"""
     import fitz
     half = {1: {}, 2: {}}; pages = []
     for i, p in enumerate(fitz.open(path), 1):
         txt = p.get_text()
         if not re.search(r"Marques|Merken", txt) or not re.search(r"Janvier|Januari|Juillet|Juli\b", txt): continue
-        if re.search(r"occass|tweedehands", txt): break
+        if bool(re.search(r"occass|tweedehands", txt)) != used: continue
         k = 1 if re.search(r"Janvier|Januari", txt) else 2; W = p.get_text("words"); pages.append(i)
         hd = [w for w in W if re.fullmatch(r"(Janvier|F.vrier|Mars|Avril|Mai|Juin|Juillet|Ao.t|Septembre|Octobre|Novembre|D.cembre|Januari|Februari|Maart|April|Mei|Juni|Juli|Augustus|September|Oktober|November|December|ann.e|jaar)", w[4])]
         nc = 6 if k == 1 else 7; num = lambda s: re.fullmatch(r"\d{1,3}(\.\d{3})*", s); hy = min(w[1] for w in hd)
@@ -105,6 +105,28 @@ def digital(path):
     return half, pages
 
 
+def cars_by_month(folder, y, used=False):
+    """(makes, {half year: {make: figures}}, printed totals of both halves, files, pages) of one digital volume"""
+    halves = {}; files = []; first = []
+    for l in "FN":
+        f = glob.glob(f"{folder}/S740.A6{l}_*{y}.pdf")[0]; halves[l], pages = digital(f, used); files.append(re.split(r"[\\/]", f)[-1]); first = first or pages
+    # a make missing from one half in one language is taken from the other language; what is left must be the same row under a cut name
+    F, N = halves["F"], halves["N"]; h = {k: {**N[k], **F[k]} for k in (1, 2)}; tot = h[2].pop(TOTAL); mon = h[1].pop(TOTAL)
+    lone = [n for n in h[2] if n not in h[1] and h[2][n][6] != sum(h[2][n][:6])]
+    for n in lone:
+        c = [m for m in h[1] if m not in h[2] and m.endswith(n) and sum(h[1][m]) + sum(h[2][n][:6]) == h[2][n][6]]
+        if len(c) == 1: h[2][c[0]] = h[2].pop(n)
+    twin = [n for n in h[2] if n not in h[1] and any(m != n and m.endswith(n) and h[2][m] == h[2][n] for m in h[2])]
+    for n in twin: h[2].pop(n)
+    return sorted({*h[1], *h[2]}), h, mon, tot, files, first
+
+
+def check_months(names, h, mon, tot):
+    """makes whose months do not make the year, and the column sums minus the printed totals"""
+    bad = [(n, h[1].get(n), h[2].get(n)) for n in names if sum(h[1].get(n, [0])) + sum(h[2].get(n, [0] * 7)[:6]) != h[2].get(n, [0] * 7)[6]]
+    return bad, [sum(h[1].get(n, [0] * 6)[k] for n in names) - mon[k] for k in range(6)] + [sum(h[2].get(n, [0] * 7)[k] for n in names) - tot[k] for k in range(7)]
+
+
 if __name__ == "__main__":
     out, notes = scans(pickle.load(open(sys.argv[1], "rb"))); doc = {"scans": [], "digital": []}; good = {}
     for (y, c), t in out.items():
@@ -118,20 +140,8 @@ if __name__ == "__main__":
         print("2003 and 2004 volumes", c, "years compared", len([w for w in a if w in b]), "cells", sum(len(a[w]) for w in a if w in b), "different", len(d), sorted(d, key=str)[:14])
     print("notes", notes)
     for y in (2005, 2006):
-        halves = {}; files = []; first = []
-        for l in "FN":
-            f = glob.glob(f"{sys.argv[2]}/S740.A6{l}_*{y}.pdf")[0]; halves[l], pages = digital(f); files.append(re.split(r"[\\/]", f)[-1]); first = first or pages
-        # a make missing from one half in one language is taken from the other language; what is left must be the same row under a cut name
-        F, N = halves["F"], halves["N"]; h = {k: {**N[k], **F[k]} for k in (1, 2)}; tot = h[2].pop(TOTAL); mon = h[1].pop(TOTAL)
-        lone = [n for n in h[2] if n not in h[1] and h[2][n][6] != sum(h[2][n][:6])]
-        for n in lone:
-            c = [m for m in h[1] if m not in h[2] and m.endswith(n) and sum(h[1][m]) + sum(h[2][n][:6]) == h[2][n][6]]
-            if len(c) == 1: h[2][c[0]] = h[2].pop(n)
-        twin = [n for n in h[2] if n not in h[1] and any(m != n and m.endswith(n) and h[2][m] == h[2][n] for m in h[2])]
-        for n in twin: h[2].pop(n)
-        names = sorted({*h[1], *h[2]}); year = {n: h[2].get(n, [0] * 7)[6] for n in names}
-        bad = [(n, h[1].get(n), h[2].get(n)) for n in names if sum(h[1].get(n, [0])) + sum(h[2].get(n, [0] * 7)[:6]) != year[n]]
-        cols = [sum(h[1].get(n, [0] * 6)[k] for n in names) - mon[k] for k in range(6)] + [sum(h[2].get(n, [0] * 7)[k] for n in names) - tot[k] for k in range(7)]
+        names, h, mon, tot, files, first = cars_by_month(sys.argv[2], y); year = {n: h[2].get(n, [0] * 7)[6] for n in names}
+        bad, cols = check_months(names, h, mon, tot)
         print(y, len(names), "makes; column sums minus printed totals", cols, "months not adding up", bad)
         doc["digital"].append({"year": y, "pdfs": files, "pages": first, "total": tot[6], "makes": year, "bad": [n for n, *_ in bad], "closed": not any(cols)})
     json.dump(doc, open(sys.argv[3], "w", encoding="utf-8"), ensure_ascii=False)
