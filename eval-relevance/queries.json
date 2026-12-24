@@ -1338,5 +1338,23 @@
     "expect": "Vehicle stock by age",
     "required_id": "curated:vecture-digitized-statbel-vehicle-stock-by-age-1970-2005",
     "required_related_tool": "historical_statistics"
+  },
+  {
+    "q": "aantal dieselwagens per provincie 1995",
+    "expect": "Car stock by province",
+    "required_id": "curated:vecture-digitized-statbel-car-stock-by-first-registration-1974-2005",
+    "required_related_tool": "historical_statistics"
+  },
+  {
+    "q": "voitures diesel par province 1985",
+    "expect": "Car stock by province",
+    "required_id": "curated:vecture-digitized-statbel-car-stock-by-first-registration-1974-2005",
+    "required_related_tool": "historical_statistics"
+  },
+  {
+    "q": "diesel cars Limburg 1990",
+    "expect": "Car stock by province",
+    "required_id": "curated:vecture-digitized-statbel-car-stock-by-first-registration-1974-2005",
+    "required_related_tool": "historical_statistics"
   }
 ]

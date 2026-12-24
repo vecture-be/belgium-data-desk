@@ -18,7 +18,7 @@ OUT = ["cars", "buses", "goods", "road_tractors", "farm_tractors", "special", "m
 HEAD = ["year", "area_type", "area_nis", "area_nl", "area_fr", "arrondissement", "passenger_cars", "buses_coaches", "goods_vehicles", "road_tractors", "agricultural_tractors", "special_vehicles",
         "motorcycles", "motorcycles_250cc_and_over", "motorcycles_under_250cc", "total", "basis", "source_pdf", "source_page"]
 INFERRED = {r["nis"] for r in csv.DictReader(open(Path(__file__).with_name("municipalities-early.csv"), encoding="utf-8")) if r["code"]}
-VERSION = "2026-12-23.1"
+VERSION = "2026-12-24.1"
 SURE = .7  # share of the readings that support a figure resting on its row total alone
 
 
@@ -112,6 +112,9 @@ def spikes(rows):
                 if l and r and l == -r or (l is None and r and j + 1 < len(d) and d[j + 1] == 0) or (r is None and l and j > 1 and d[j - 2] == 0): bad.add((t[y[j]][1], k))
     return bad
 
+# the total of the province stood where the reader expected that of its last arrondissement; the right line, read from the scan
+LAST_LINE = {(1975, "Borgworm"): [15908, 91, 1294, 454, 1884, 526, 1053, 21210], (1976, "Virton"): [11593, 126, 1114, 353, 1072, 244, 881, 15383]}
+
 
 def main():
     D = json.load(open(sys.argv[1], encoding="utf-8")); rows = []; stats = {}; wrong = misplaced(D); print("doubtful names withheld", len(wrong))
@@ -119,6 +122,7 @@ def main():
         true_totals(s); weak_columns(s); y, L, a = s["year"], s["layout"], s["arr"]; two = y >= 1966; nis, nl, fr = arr_name(a); st = stats.setdefault(y, collections.Counter())
         put = lambda v: [("" if (x := dict(zip(L, v)).get(k)) is None else x) for k in OUT]
         t = s["total"]
+        if t and (y, nl) in LAST_LINE: t = LAST_LINE[y, nl]; assert sum(t[:-1]) == t[-1] and L[-1] == T; s["closed"] = L
         if t:
             t = [x if L[k] in s["closed"] else None for k, x in enumerate(t)]
             if any(x is not None for x in t): rows.append([y, "arrondissement", nis, nl, fr, nl, *put(t), "closed", s["pdfs"][0], max(r[1] for r in s["rows"])]); st["arr"] += 1

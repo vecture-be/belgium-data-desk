@@ -99,6 +99,10 @@ for(const r of csv(V+"second-hand/second-hand-cars-by-make-2005-2006-v1.csv")){c
   add("second_hand_by_make",d,r.year,r.whole_year,r);MONTHS.forEach((m,i)=>add("second_hand_by_make",d,r.year+"-"+String(i+1).padStart(2,"0"),r[m],r))}
 for(const r of csv(V+"second-hand/second-hand-car-models-by-province-2000-2002-v1.csv")){const id="second_hand_car_models",k=makeKey(r.make);option(id,"make",k,r.make,[r.make],"make");
   for(const [c,nis] of Object.entries(PROV))add(id,[k,nis,r.model.replaceAll("|","/")],r.year,r[c],r)}
+// ---- cars by year of first registration
+const PROV_OLD={...PROV,brabant:"20000"};
+for(const r of csv(V+"first-registration/cars-by-first-registration-1974-2005-v1.csv"))for(const [c,nis] of Object.entries(PROV_OLD))
+  add("cars_by_first_registration",[r.fuel,nis,r.car_type==="all"?"all_cars":r.car_type,r.age],r.year,r[c],r,{note:c==="brussels"?r.note.replace(/^brussels: /,""):""});
 // ---- second-hand by place. The two tables equal each other for Belgium, except that the province table's total has no motorcycles.
 for(const r of csv(V+"second-hand/second-hand-by-municipality-2005-2006-v1.csv")){const a=place("second_hand_vehicles",r);for(const c of CATS)if(r[c]!==undefined)add("second_hand_vehicles",[a,c],r.year,r[c],r)}
 for(const r of csv(V+"second-hand/second-hand-by-province-1994-2006-v1.csv"))for(const c of CATS)if(r[c]!==undefined)add("second_hand_vehicles",[r.area_nis,c==="total"?"total_without_motorcycles":c],r.year,r[c],r);

@@ -48,6 +48,13 @@ r=await ask("vehicles_by_fuel",{select:"diesel farm tractors 1976"});assert.equa
 // national years that come from the fuel table; 2005, where Statbel's own tables differ, keeps the municipality table
 r=await ask("vehicle_stock",{select:"cars",area:"Belgium"});assert.equal(value(r,1975),2613835);assert.equal(value(r,2005),4918619);
 r=await ask("vehicle_registrations",{select:"goods vehicles",area:"Belgium",year_from:1970,year_to:2006});assert.ok(value(r,1970)===undefined&&value(r,2006)===63651,"goods vehicles are not joined to the other table");
+const first=rows(V+"first-registration/cars-by-first-registration-1974-2005-v1.csv");
+r=await ask("cars_by_first_registration",{select:"diesel cars, total, Limburg"});
+for(const x of first.filter(x=>x.age==="total"&&x.fuel==="diesel"&&x.car_type==="all"))assert.equal(value(r,x.year),Number(x.limburg));
+r=await ask("cars_by_first_registration",{select:"station wagons, benzine, provincies, 5 jaar",year_from:1990,year_to:1990});assert.equal(r.series.length,9,"Brabant is a province until 1994");
+assert.equal(value(r,1990,{area:"Brabant"}),Number(first.find(x=>x.year==="1990"&&x.age==="5"&&x.fuel==="petrol"&&x.car_type==="station_wagons").brabant));
+r=await ask("cars_by_first_registration",{select:"total",area:"Brussels",year_from:1995,year_to:1995});assert.match(JSON.stringify(r.key_facts),/printed 2 too high/);
+r=await ask("vehicle_stock",{select:"cars",area:"64000",year_from:1975,year_to:1975});assert.equal(value(r,1975),15908);
 r=await ask("second_hand_car_models",{select:"Volkswagen Golf 2002, Hainaut"});assert.equal(value(r,2002),6243);
 r=await ask("second_hand_by_make",{year_from:2004,year_to:2004});assert.equal(r.ranking[0].rows[0][0],"Volkswagen");assert.equal(r.ranking[0].printed_total,Number(rows(V+"second-hand/second-hand-by-make-and-province-2000-2004-v1.csv").find(x=>x.year==="2004"&&x.make==="All makes"&&x.vehicle_type==="cars").belgium));
 r=await ask("second_hand_by_make",{select:"BMW",frequency:"month"});assert.equal(r.series[0].values.length,24);
@@ -70,7 +77,7 @@ r=await ask("vehicle_registrations_by_make",{select:"Volkswagen cars"});assert.o
 r=await ask("vehicle_registrations_by_make",{select:"opel, cars",year_from:2004,year_to:2006});assert.deepEqual(r.series.flatMap(s=>s.values.map(v=>v[0])).sort(),["2004","2005","2006"],"names as printed belong to their make");
 
 // from a search to the right table
-for(const [q,t] of [["aantal personenwagens per gemeente 1985","vehicle_stock"],["new cars registered 1990","vehicle_registrations"],["tweedehandswagens per merk 2001","second_hand_by_make"],["voitures diesel 1990","vehicles_by_fuel"],["age of cars 1980","vehicles_by_age"],["slachtingen varkens 1990","slaughter"],["zeevisserij 1975","sea_fishing"],["population 1980",null],["milk price 1990",null]])assert.equal(tableFor(q),t,q);
+for(const [q,t] of [["aantal dieselwagens per provincie 1995","cars_by_first_registration"],["age of cars in Limburg 1990","cars_by_first_registration"],["diesel trucks Limburg 1990","vehicles_by_fuel"],["cars by year of first registration 1980","cars_by_first_registration"],["aantal personenwagens per gemeente 1985","vehicle_stock"],["new cars registered 1990","vehicle_registrations"],["tweedehandswagens per merk 2001","second_hand_by_make"],["voitures diesel 1990","vehicles_by_fuel"],["age of cars 1980","vehicles_by_age"],["slachtingen varkens 1990","slaughter"],["zeevisserij 1975","sea_fishing"],["population 1980",null],["milk price 1990",null]])assert.equal(tableFor(q),t,q);
 const hit=[{id:"curated:vecture-digitized-statbel-vehicle-stock-1977-2005"}];
 r=await digitizedAnswer(assets,"How many cars were there in Gent in 1985?",hit);assert.match(r.digitized_answer.key_facts[0],/76,921/);assert.equal(r.related_tool.dataset,"vehicle_stock");
 r=await digitizedAnswer(assets,"purple cars 1985",hit);assert.ok(!r.digitized_answer&&r.related_tool,"an unknown word gives the tool, not a figure");
