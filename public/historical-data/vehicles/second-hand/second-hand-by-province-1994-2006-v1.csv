@@ -1,0 +1,105 @@
+year,area_type,area_nis,area_nl,area_fr,passenger_cars,buses_coaches,goods_and_special_vehicles,road_tractors,agricultural_tractors,total,source_pdf,source_page
+1994,country,01000,België,Belgique,650117,1287,58722,4107,5955,720188,S740.A6N_Voertuig_2000.pdf,124
+1995,country,01000,België,Belgique,645060,1186,59525,3728,5879,715378,S740.A6N_Voertuig_2000.pdf,124
+1996,country,01000,België,Belgique,659080,1125,61378,4013,5801,731397,S740.A6N_Voertuig_2000.pdf,124
+1997,country,01000,België,Belgique,664127,995,64337,3986,5868,739313,S740.A6N_Voertuig_2000.pdf,124
+1998,country,01000,België,Belgique,677272,1137,66048,4698,6044,755199,S740.A6N_Voertuig_2000.pdf,124
+1999,country,01000,België,Belgique,699374,982,68633,4298,5583,778870,S740.A6N_Voertuig_2000.pdf,124
+2000,country,01000,België,Belgique,697755,965,73181,5232,5877,783010,S740.A6F_Vehicules_2000.pdf,124
+2000,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,81893,184,8012,759,38,90886,S740.A6F_Vehicules_2000.pdf,124
+2000,region,02000,Vlaams Gewest,Région flamande,371709,535,41621,3581,3444,420890,S740.A6F_Vehicules_2000.pdf,124
+2000,region,03000,Waals Gewest,Région wallonne,244153,246,23548,892,2395,271234,S740.A6F_Vehicules_2000.pdf,124
+2000,province,10000,Antwerpen,Anvers,105427,135,11363,896,643,118464,S740.A6F_Vehicules_2000.pdf,124
+2000,province,70000,Limburg,Limbourg,57728,135,6580,454,569,65466,S740.A6F_Vehicules_2000.pdf,124
+2000,province,40000,Oost-Vlaanderen,Flandre orientale,79739,73,9098,661,825,90396,S740.A6F_Vehicules_2000.pdf,124
+2000,province,20001,Vlaams-Brabant,Brabant flamand,61710,97,6104,459,578,68948,S740.A6F_Vehicules_2000.pdf,124
+2000,province,30000,West-Vlaanderen,Flandre occidentale,67105,95,8476,1111,829,77616,S740.A6F_Vehicules_2000.pdf,124
+2000,province,20002,Waals-Brabant,Brabant wallon,23972,25,2187,73,152,26409,S740.A6F_Vehicules_2000.pdf,124
+2000,province,50000,Henegouwen,Hainaut,98674,100,8911,330,667,108682,S740.A6F_Vehicules_2000.pdf,124
+2000,province,60000,Luik,Liège,71831,65,7030,324,652,79902,S740.A6F_Vehicules_2000.pdf,124
+2000,province,80000,Luxemburg,Luxembourg,18314,18,2061,80,484,20957,S740.A6F_Vehicules_2000.pdf,124
+2000,province,90000,Namen,Namur,31362,38,3359,85,440,35284,S740.A6F_Vehicules_2000.pdf,124
+2001,country,01000,België,Belgique,687102,1096,75229,4883,6261,774571,S740.A6N_Voertuig_2001.pdf,133
+2001,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,78461,206,8216,662,29,87574,S740.A6F_Vehicules_2001.pdf,133
+2001,region,02000,Vlaams Gewest,Région flamande,367506,587,43184,3386,3769,418432,S740.A6F_Vehicules_2001.pdf,133
+2001,region,03000,Waals Gewest,Région wallonne,241135,303,23829,835,2463,268565,S740.A6F_Vehicules_2001.pdf,133
+2001,province,10000,Antwerpen,Anvers,102571,139,11754,875,674,116013,S740.A6F_Vehicules_2001.pdf,133
+2001,province,70000,Limburg,Limbourg,58034,114,6980,392,631,66151,S740.A6F_Vehicules_2001.pdf,133
+2001,province,40000,Oost-Vlaanderen,Flandre orientale,79547,96,9282,605,919,90449,S740.A6F_Vehicules_2001.pdf,133
+2001,province,20001,Vlaams-Brabant,Brabant flamand,60925,138,6429,537,620,68649,S740.A6F_Vehicules_2001.pdf,133
+2001,province,30000,West-Vlaanderen,Flandre occidentale,66429,100,8739,977,925,77170,S740.A6F_Vehicules_2001.pdf,133
+2001,province,20002,Waals-Brabant,Brabant wallon,23763,37,2174,66,158,26198,S740.A6F_Vehicules_2001.pdf,133
+2001,province,50000,Henegouwen,Hainaut,97320,146,8958,327,648,107399,S740.A6F_Vehicules_2001.pdf,133
+2001,province,60000,Luik,Liège,70894,53,7051,257,653,78908,S740.A6F_Vehicules_2001.pdf,133
+2001,province,80000,Luxemburg,Luxembourg,18281,8,2173,64,503,21029,S740.A6F_Vehicules_2001.pdf,133
+2001,province,90000,Namen,Namur,30877,59,3473,121,501,35031,S740.A6F_Vehicules_2001.pdf,133
+2002,country,01000,België,Belgique,688134,864,76953,4359,6067,776377,S740.A6F_Vehicules_2002.pdf,140
+2002,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,73529,74,7420,195,28,81246,S740.A6F_Vehicules_2002.pdf,140
+2002,region,02000,Vlaams Gewest,Région flamande,366484,499,43979,3273,3563,417798,S740.A6F_Vehicules_2002.pdf,140
+2002,region,03000,Waals Gewest,Région wallonne,248121,291,25554,891,2476,277333,S740.A6F_Vehicules_2002.pdf,140
+2002,province,10000,Antwerpen,Anvers,103588,111,12375,909,679,117662,S740.A6F_Vehicules_2002.pdf,140
+2002,province,70000,Limburg,Limbourg,56867,149,7246,536,601,65399,S740.A6F_Vehicules_2002.pdf,140
+2002,province,40000,Oost-Vlaanderen,Flandre orientale,79327,59,9478,660,793,90317,S740.A6F_Vehicules_2002.pdf,140
+2002,province,20001,Vlaams-Brabant,Brabant flamand,60665,114,6246,463,607,68095,S740.A6F_Vehicules_2002.pdf,140
+2002,province,30000,West-Vlaanderen,Flandre occidentale,66037,66,8634,705,883,76325,S740.A6F_Vehicules_2002.pdf,140
+2002,province,20002,Waals-Brabant,Brabant wallon,23984,25,2241,42,151,26443,S740.A6F_Vehicules_2002.pdf,140
+2002,province,50000,Henegouwen,Hainaut,100307,146,9616,308,676,111053,S740.A6F_Vehicules_2002.pdf,140
+2002,province,60000,Luik,Liège,73142,50,7721,349,655,81917,S740.A6F_Vehicules_2002.pdf,140
+2002,province,80000,Luxemburg,Luxembourg,18904,22,2322,94,478,21820,S740.A6F_Vehicules_2002.pdf,140
+2002,province,90000,Namen,Namur,31784,48,3654,98,516,36100,S740.A6F_Vehicules_2002.pdf,140
+2003,country,01000,België,Belgique,667567,1089,80213,4326,6271,759466,S740.A6N_Voertuig_2003.pdf,210
+2003,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,70041,88,7486,163,30,77808,S740.A6N_Voertuig_2003.pdf,210
+2003,region,02000,Vlaams Gewest,Région flamande,357676,631,46378,3222,3639,411546,S740.A6N_Voertuig_2003.pdf,210
+2003,region,03000,Waals Gewest,Région wallonne,239850,370,26349,941,2602,270112,S740.A6N_Voertuig_2003.pdf,210
+2003,province,10000,Antwerpen,Anvers,100687,154,12722,898,697,115158,S740.A6N_Voertuig_2003.pdf,210
+2003,province,70000,Limburg,Limbourg,55984,118,7596,498,655,64851,S740.A6N_Voertuig_2003.pdf,210
+2003,province,40000,Oost-Vlaanderen,Flandre orientale,77650,97,9990,667,854,89258,S740.A6N_Voertuig_2003.pdf,210
+2003,province,20001,Vlaams-Brabant,Brabant flamand,58662,138,6814,416,564,66594,S740.A6N_Voertuig_2003.pdf,210
+2003,province,30000,West-Vlaanderen,Flandre occidentale,64693,124,9256,743,869,75685,S740.A6N_Voertuig_2003.pdf,210
+2003,province,20002,Waals-Brabant,Brabant wallon,23471,48,2410,53,155,26137,S740.A6N_Voertuig_2003.pdf,210
+2003,province,50000,Henegouwen,Hainaut,95844,175,9728,299,672,106718,S740.A6N_Voertuig_2003.pdf,210
+2003,province,60000,Luik,Liège,71193,88,7822,352,753,80208,S740.A6N_Voertuig_2003.pdf,210
+2003,province,80000,Luxemburg,Luxembourg,18306,46,2478,126,536,21492,S740.A6N_Voertuig_2003.pdf,210
+2003,province,90000,Namen,Namur,31036,13,3911,111,486,35557,S740.A6N_Voertuig_2003.pdf,210
+2004,country,01000,België,Belgique,678731,910,84497,4412,6968,775518,S740.A6N_Voertuig_2004.pdf,244
+2004,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,70682,79,7523,196,24,78504,S740.A6N_Voertuig_2004.pdf,244
+2004,region,02000,Vlaams Gewest,Région flamande,363649,539,49068,3186,4044,420486,S740.A6N_Voertuig_2004.pdf,244
+2004,region,03000,Waals Gewest,Région wallonne,244400,292,27906,1030,2900,276528,S740.A6N_Voertuig_2004.pdf,244
+2004,province,10000,Antwerpen,Anvers,101453,104,13445,962,715,116679,S740.A6N_Voertuig_2004.pdf,244
+2004,province,70000,Limburg,Limbourg,56509,95,8155,379,668,65806,S740.A6N_Voertuig_2004.pdf,244
+2004,province,40000,Oost-Vlaanderen,Flandre orientale,79499,103,10357,657,972,91588,S740.A6N_Voertuig_2004.pdf,244
+2004,province,20001,Vlaams-Brabant,Brabant flamand,59838,109,7036,436,685,68104,S740.A6N_Voertuig_2004.pdf,244
+2004,province,30000,West-Vlaanderen,Flandre occidentale,66350,128,10075,752,1004,78309,S740.A6N_Voertuig_2004.pdf,244
+2004,province,20002,Waals-Brabant,Brabant wallon,23904,33,2575,58,180,26750,S740.A6N_Voertuig_2004.pdf,244
+2004,province,50000,Henegouwen,Hainaut,96839,150,10572,421,789,108771,S740.A6N_Voertuig_2004.pdf,244
+2004,province,60000,Luik,Liège,72661,61,8019,358,712,81811,S740.A6N_Voertuig_2004.pdf,244
+2004,province,80000,Luxemburg,Luxembourg,18833,22,2603,109,573,22140,S740.A6N_Voertuig_2004.pdf,244
+2004,province,90000,Namen,Namur,32163,26,4137,84,646,37056,S740.A6N_Voertuig_2004.pdf,244
+2005,country,01000,België,Belgique,658161,743,86314,4085,7244,756547,S740.A6F_Vehicules_2005.pdf,2
+2005,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,69578,59,8115,230,34,78016,S740.A6F_Vehicules_2005.pdf,2
+2005,region,02000,Vlaams Gewest,Région flamande,355116,393,49825,2947,4173,412454,S740.A6F_Vehicules_2005.pdf,2
+2005,region,03000,Waals Gewest,Région wallonne,233467,291,28374,908,3037,266077,S740.A6F_Vehicules_2005.pdf,2
+2005,province,10000,Antwerpen,Anvers,99687,72,13660,913,780,115112,S740.A6F_Vehicules_2005.pdf,2
+2005,province,70000,Limburg,Limbourg,54293,82,8295,358,670,63698,S740.A6F_Vehicules_2005.pdf,2
+2005,province,40000,Oost-Vlaanderen,Flandre orientale,77731,71,10842,571,1086,90301,S740.A6F_Vehicules_2005.pdf,2
+2005,province,20001,Vlaams-Brabant,Brabant flamand,57858,92,7067,383,721,66121,S740.A6F_Vehicules_2005.pdf,2
+2005,province,30000,West-Vlaanderen,Flandre occidentale,65547,76,9961,722,916,77222,S740.A6F_Vehicules_2005.pdf,2
+2005,province,20002,Waals-Brabant,Brabant wallon,23281,42,2550,67,190,26130,S740.A6F_Vehicules_2005.pdf,2
+2005,province,50000,Henegouwen,Hainaut,92212,113,10597,301,715,103938,S740.A6F_Vehicules_2005.pdf,2
+2005,province,60000,Luik,Liège,69537,87,8329,310,777,79040,S740.A6F_Vehicules_2005.pdf,2
+2005,province,80000,Luxemburg,Luxembourg,17797,19,2722,104,686,21328,S740.A6F_Vehicules_2005.pdf,2
+2005,province,90000,Namen,Namur,30640,30,4176,126,669,35641,S740.A6F_Vehicules_2005.pdf,2
+2006,country,01000,België,Belgique,696606,821,86618,4573,8077,796695,S740.A6F_Vehicules_2006.pdf,2
+2006,region,04000,Brussels Hoofdstedelijk Gewest,Région de Bruxelles-Capitale,72929,72,8053,287,29,81370,S740.A6F_Vehicules_2006.pdf,2
+2006,region,02000,Vlaams Gewest,Région flamande,373162,487,49688,3242,4572,431151,S740.A6F_Vehicules_2006.pdf,2
+2006,region,03000,Waals Gewest,Région wallonne,250515,262,28877,1044,3476,284174,S740.A6F_Vehicules_2006.pdf,2
+2006,province,10000,Antwerpen,Anvers,103910,94,13656,962,805,119427,S740.A6F_Vehicules_2006.pdf,2
+2006,province,70000,Limburg,Limbourg,58059,84,8230,438,764,67575,S740.A6F_Vehicules_2006.pdf,2
+2006,province,40000,Oost-Vlaanderen,Flandre orientale,81825,84,10683,658,1148,94398,S740.A6F_Vehicules_2006.pdf,2
+2006,province,20001,Vlaams-Brabant,Brabant flamand,60563,124,7008,364,789,68848,S740.A6F_Vehicules_2006.pdf,2
+2006,province,30000,West-Vlaanderen,Flandre occidentale,68805,101,10111,820,1066,80903,S740.A6F_Vehicules_2006.pdf,2
+2006,province,20002,Waals-Brabant,Brabant wallon,24354,30,2514,62,236,27196,S740.A6F_Vehicules_2006.pdf,2
+2006,province,50000,Henegouwen,Hainaut,99436,129,10817,348,900,111630,S740.A6F_Vehicules_2006.pdf,2
+2006,province,60000,Luik,Liège,74864,50,8409,352,893,84568,S740.A6F_Vehicules_2006.pdf,2
+2006,province,80000,Luxemburg,Luxembourg,19116,12,2767,144,730,22769,S740.A6F_Vehicules_2006.pdf,2
+2006,province,90000,Namen,Namur,32745,41,4370,138,717,38011,S740.A6F_Vehicules_2006.pdf,2
