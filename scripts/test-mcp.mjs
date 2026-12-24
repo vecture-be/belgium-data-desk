@@ -1773,8 +1773,9 @@ for(const a of AUTHORITIES){assert.ok(a.ids.length&&a.why&&a.need&&a.when.length
   const fl=(await call("search_datasets",{query:"lijst scholen Vlaanderen",limit:2})).structuredContent;
   assert.ok(fl.results.every(x=>schoolAssets.some(a=>a.id===x.id)));
   const filtered=(await call("search_datasets",{query:"school directory Belgium",limit:3,open_licence_only:true})).structuredContent;
-  assert.equal(filtered.results[0].id,FASE_ID);
-  assert.equal(filtered.guidance.excluded_sources.length,2);
+  // the Flemish data catalogue states the model licence for both directories (scripts/licence-reviewed.mjs), so the filter keeps all three
+  assert.deepEqual(new Set(filtered.results.map(x=>x.id)),new Set([FASE_ID,...schoolAssets.map(x=>x.id)]));
+  assert.equal(filtered.guidance.excluded_sources,undefined);
   for(const [query,id] of [
     ["geologisch 3D model Vlaanderen","g3dv3_1"],["geological 3D model Flanders","g3dv3_1"],["modèle géologique 3D Flandre","g3dv3_1"],
     ["hydrogeologisch 3D model Vlaanderen","h3dv2_1"],["hydrogeological 3D model Flanders","h3dv2_1"],["modèle hydrogéologique 3D Flandre","h3dv2_1"]]){

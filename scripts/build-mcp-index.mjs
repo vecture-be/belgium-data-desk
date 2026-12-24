@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import { mergeDiscoveredAssets } from "../public/dataset-discovery-v1.mjs";
 import { SCOPES, catalogueTopicOf, scopeCounts, scopeOf, TOPIC_LABELS, topicOf } from "../public/dataset-taxonomy-v1.mjs";
 import { LICENCE_TWINS } from "./licence-twins.mjs";
-import { canonicalPublisher, cityGeography, cleanFrequency, cleanPeriod, cutText, groupPortalCopies, htmlToText, httpsLink, unifyPublisherNames, validUpdated } from "./metadata-clean.mjs";
+import { LICENCE_REVIEWED } from "./licence-reviewed.mjs";
+import { canonicalPublisher, cityGeography, cleanFrequency, cleanPeriod, cutText, groupPortalCopies, htmlToText, httpsLink, isTestRecord, unifyPublisherNames, validUpdated } from "./metadata-clean.mjs";
 import { normalizeLicense } from "../public/dataset-licence-v1.mjs";
 import { annotateItems, loadProbes, loadFormatEvidence } from "./apply-link-health.mjs";
 import { inferPublishers } from "./national-dcat.mjs";
@@ -45,7 +46,9 @@ export function formatLabel(f){
 }
 
 // The same de-duplication the browser applies, so the MCP index and the UI agree on what a "dataset" is.
-export function mergeItems(national,harvested){
+export function mergeItems(nationalAll,harvestedAll){
+  // trial records of a publisher, also when a source fell back to an older harvest
+  const national=nationalAll.filter(x=>!isTestRecord(x)),harvested=harvestedAll.filter(x=>!isTestRecord(x));
   const toAsset=(h,discovery)=>({id:h.id,depth:h.enrichment?.schemaOrigin==="publisher-schema"&&(h.fields||[]).length?"structured":"harvested",provider:h.provider,product:h.provider,title:h.title,
     datasetId:h.datasetId||h.id,sourceRecord:h.sourceRecord||null,evidence:[h.officialUrl].filter(Boolean),discovery,discoverySources:[discovery],license:h.license||"",themes:h.themes||[],
     distributions:(h.distributions||[]).map(x=>[x.name,x.format,"","",x.url||h.officialUrl])});
@@ -148,7 +151,7 @@ export function toDocs(it,relay){
   const descriptionEvidence=publisherDescriptionEvidence(desc);
   const detail={fq:cleanFrequency(it.frequency),...(descriptionEvidence?{de:descriptionEvidence}:{}),g:cityGeography(it.provider,it.geoCoverage),url:httpsLink(it.officialUrl||""),ce:it.contactEmail||"",cu:it.contactUrl||"",d:cutText(desc,600),...(desc.length>600||/…$/.test(desc)?{dt:1}:{}),...(dp||mp||cm?{pd:{...(dp?{data_processed_at:dp}:{}),...(mp?{metadata_processed_at:mp}:{}),...(cm?{catalogue_modified_at:cm}:{})}}:{}),
     ...(termsText?{lt:cutText(lic.raw,400)}:{}),
-    cols:(it.fields||[]).slice(0,30).map(f=>f.name||f.label).filter(Boolean),...(it.schemaOrigin==="observed-file-header"&&(it.fields||[]).length?{cm:1,...(it.fieldsFrom?{cf:it.fieldsFrom}:{})}:it.curated&&(it.fields||[]).length?{cm:2}:{}),...(it.licenseFrom?{lsrc:it.licenseFrom}:{}),...(it.licenceConflict?{lcf:it.licenceConflict}:{}),...(it.licenseShare?{lshare:it.licenseShare}:{}),
+    cols:(it.fields||[]).slice(0,30).map(f=>f.name||f.label).filter(Boolean),...(it.schemaOrigin==="observed-file-header"&&(it.fields||[]).length?{cm:1,...(it.fieldsFrom?{cf:it.fieldsFrom}:{})}:it.curated&&(it.fields||[]).length?{cm:2}:{}),...(it.licenseFrom?{lsrc:it.licenseFrom}:{}),...(it.licenseReviewed?{lrev:it.licenseReviewed}:{}),...(it.licenceConflict?{lcf:it.licenceConflict}:{}),...(it.licenseShare?{lshare:it.licenseShare}:{}),
     ...(tc?{tc:{s:tc.start||null,e:tc.end||null,...(tc.plannedEnd?{pe:tc.plannedEnd}:{}),...(tc.ongoing?{o:true}:{})}}:{}),...(it.languages?.length?{lang:it.languages}:{}),
     ...(it.accessRights?{ar:it.accessRights}:{}),...(it.provenance?{prov:cutText(htmlToText(it.provenance),400)}:{}),...(it.crs?.length?{crs:it.crs}:{}),
     ...(it.spatialResolutionM?{res:it.spatialResolutionM}:{}),...(it.hvdCategories?.length?{hvd:it.hvdCategories}:{}),...(it.standards?.length?{std:it.standards.slice(0,4)}:{}),
@@ -191,7 +194,7 @@ const datasetPath=p=>p.pathname.replace(/^(\/explore\/dataset\/[^/]+)\/(?:api|ex
  * else retain what the publisher states on nearly all records (>= 90 % of >= 20 records) as a suggestion, not a licence. A record of another catalogue that happens to
  * link the page (a geo.be record of a Statbel table said "open-data") is not evidence of the publisher's licence.
  */
-export function inheritCuratedLicences(items,twins=LICENCE_TWINS){
+export function inheritCuratedLicences(items,twins=LICENCE_TWINS,reviewed=LICENCE_REVIEWED){
   const key=u=>{try{const p=new URL(u),path=datasetPath(p);if(!path||/^\/(?:[a-z]{2}\/)?open-data$/i.test(path))return"";for(const k of [...p.searchParams.keys()])if(k==="flg"||k.startsWith("utm_"))p.searchParams.delete(k);p.searchParams.sort();if(/\/(?:wfs|wms|ows|wmts)\/?$/i.test(path)&&![...p.searchParams.keys()].some(k=>/^(?:typename|typenames|layers|layer)$/i.test(k)))return"";const page=geonetworkRecord(p);if(page!==null)return page;return p.host.toLowerCase()+path+p.search}catch{return""}};
   const known=x=>{const f=x.licenseFamily||normalizeLicense(x.licenseUri||x.license).family;return f&&f!=="unknown"};
   const byUrl=new Map(),byPublisher=new Map(),names=new Set(),byId=new Map(items.map(x=>[x.id,x]));
@@ -215,6 +218,9 @@ export function inheritCuratedLicences(items,twins=LICENCE_TWINS){
     const twin=twins[x.id]&&byId.get(twins[x.id]);
     const m=matches[0]||(twin&&(twin.provider===pub||canonicalPublisher(twin.provider)===canonicalPublisher(x.provider))&&!twin.licenceConflict&&known(twin)?twin:null);
     if(m)return{...x,license:m.license||"",licenseUri:m.licenseUri||"",licenseFamily:m.licenseFamily||"",licenseFrom:m.id};
+    // else the terms on the publisher's own page, read by hand
+    const page=reviewed[x.id];
+    if(page)return{...x,license:page.license,licenseUri:"",licenseFamily:normalizeLicense(page.license).family,licenseReviewed:{url:page.url,says:page.says,checked:page.checked}};
     if(pub&&byPublisher.has(pub)){
       const [lab,recs]=[...byPublisher.get(pub)].sort((a,b)=>b[1].length-a[1].length)[0];
       const n=total.get(pub)||0;
@@ -408,7 +414,7 @@ async function main(){
   // The website renders hand-reviewed assets from the atlas modules; give it the facts the index adds (licence, period, publisher name).
   const facts={};
   for(const it of built.ranked)if(it.curated)facts[it.id.replace(/^curated:/,"")]={publisher:it.provider,
-    ...(it.license?{license:normalizeLicense(it.licenseUri||it.license).label||it.license,licenseFamily:normalizeLicense(it.licenseUri||it.license).family,licenseFrom:it.licenseFrom||"",...(it.licenseShare?{licenseShare:it.licenseShare}:{})}:{}),
+    ...(it.license?{license:normalizeLicense(it.licenseUri||it.license).label||it.license,licenseFamily:normalizeLicense(it.licenseUri||it.license).family,licenseFrom:it.licenseFrom||"",...(it.licenseReviewed?{licenseUrl:it.licenseReviewed.url,licenseSays:it.licenseReviewed.says,licenseChecked:it.licenseReviewed.checked}:{}),...(it.licenseShare?{licenseShare:it.licenseShare}:{})}:{}),
     ...(it.temporal?{period:it.temporal}:{}),...(it.probe?{probe:it.probe}:{})};
   fs.writeFileSync(path.join(pub,"curated-facts.json"),JSON.stringify(facts));
   const bytes=fs.readdirSync(path.join(pub,"mcp"),{recursive:true}).reduce((n,f)=>{const p=path.join(pub,"mcp",f);return n+(fs.statSync(p).isFile()?fs.statSync(p).size:0)},0);

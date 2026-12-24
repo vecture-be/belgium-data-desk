@@ -12,7 +12,7 @@ assert.equal(normalizeLicense("http://publications.europa.eu/resource/authority/
 assert.equal(normalizeLicense("http://publications.europa.eu/resource/authority/licence/CC_BYNCSA_4_0").family,"non-commercial");
 assert.equal(normalizeLicense("http://publications.europa.eu/resource/authority/licence/CC_BYSA_4_0").family,"open-sharealike");
 assert.equal(normalizeLicense("http://publications.europa.eu/resource/authority/licence/CC_BYND_4_0").family,"no-derivatives");
-assert.equal(normalizeLicense("https://www.elia.be/en/grid-data/elia-open-data-license").family,"custom");
+assert.equal(normalizeLicense("https://www.elia.be/en/grid-data/elia-open-data-license").family,"open");
 for(const raw of ["Open data license - FLUVIUS","Fluvius open data licence","https://opendata.fluvius.be/p/licentieopendatafluvius/"]){
   const licence=normalizeLicense(raw);
   assert.equal(licence.id,"fluvius-open-data");

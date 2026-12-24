@@ -1,4 +1,4 @@
-import { canonicalPublisher, cleanFrequency, cleanPeriod, isOpaqueId, landingPage, unifyPublisherNames, validUpdated, visibleText } from "./metadata-clean.mjs";
+import { canonicalPublisher, cleanFrequency, cleanPeriod, isOpaqueId, isTestRecord, landingPage, unifyPublisherNames, validUpdated, visibleText } from "./metadata-clean.mjs";
 import { createGunzip } from "node:zlib";
 import { Readable } from "node:stream";
 import { createHash } from "node:crypto";
@@ -108,7 +108,7 @@ export function catalogueFromNodes(nodes,{generatedAt=new Date().toISOString(),s
     const isDataset=vals(n,P.type).some(x=>x.v===P.dataset);
     const isService=vals(n,P.type).some(x=>x.v===P.dataService);
     if(!isDataset&&!isService)continue;
-    const title=pick(n,P.title);if(!title)continue;
+    const title=pick(n,P.title);if(!title||isTestRecord({title}))continue;
     const publisherRef=firstResource(n,P.publisher);
     const publisherNode=publisherRef?nodes.get(publisherRef):null;
     const rawPublisher=publisherRef?(publisherName(publisherNode)||uriTail(publisherRef)):pick(n,P.publisher);

@@ -37,11 +37,20 @@ export const LICENSE_RULES=[
   [/(^|[/_ -])CC0/i,"cc0","CC0 (public domain)","open"],
   [/ODC[_ -]?PDDL/i,"odc-pddl","ODC PDDL (public domain)","open"],
   [/ODC[_ -]?BY/i,"odc-by","ODC-BY","open"],
-  [/ODC[_ -]?ODBL|odbl/i,"odbl","ODbL","open-sharealike"],
+  // the EU licence list codes the Open Database License as ODC_BL
+  [/ODC[_ -]?ODBL|odbl|\bODC_BL\b/i,"odbl","ODbL","open-sharealike"],
   [/OGL[_ -]?3|open-government-licen[cs]e/i,"ogl-3","Open Government Licence 3.0","open"],
   [/(^|[/_-])(MIT|APACHE_?2|BSD)/i,"permissive-software","Permissive software licence","open"],
   [/(^|[/_-])(A?GPL|LGPL)/i,"gpl","GPL-family software licence","open-sharealike"],
-  [/elia-open-data-license/i,"elia-open-data","Elia open data licence","custom"],
+  // opendata.elia.be/pages/licence (read 2026-12-24): "the data provided are governed by CC BY 4.0"
+  [/elia[- ]open[- ]data[- ]licen[cs]e/i,"elia-open-data","Elia open data licence (CC BY 4.0)","open"],
+  // a publisher's written terms, read by hand (scripts/licence-reviewed.mjs) or stated per file (transportdata.be)
+  [/^publisher's own terms: free reuse with source$/i,"own-free-reuse","Publisher's own terms: free reuse with source","open"],
+  [/^publisher's own terms: use with source credit$/i,"own-source-credit","Publisher's own terms: use with source credit","custom"],
+  [/^publisher's own terms: personal use only$/i,"own-personal","Publisher's own terms: personal use only","non-commercial"],
+  [/^publisher's own terms: prior permission required$/i,"own-permission","Publisher's own terms: prior permission required","custom"],
+  [/^publisher's own terms: agreement required$/i,"own-agreement","Publisher's own terms: agreement required","custom"],
+  [/^publisher's own terms \(see source\)$/i,"own-terms","Publisher's own terms (see source)","custom"],
   // Reviewed official terms permit reproduction, redistribution, derivatives and commercial reuse,
   // with Fluvius attribution, last update date, lawful use and no implied endorsement.
   // Match the exact publisher-declared label or official licence URL, never the publisher alone.
@@ -72,6 +81,7 @@ export const LICENSE_FAMILY_NOTE={
 
 /** Canonical licence texts, for structured data (schema.org wants a URL). Versions follow the EU vocabulary used by data.gov.be (CC 4.0). */
 export const LICENSE_URLS={
+  "elia-open-data":"https://opendata.elia.be/pages/licence/",
   "fluvius-open-data":"https://opendata.fluvius.be/p/licentieopendatafluvius/",
   "flemish-free-reuse":"https://data.vlaanderen.be/id/licentie/modellicentie-gratis-hergebruik/v1.0",
   "cc-by":"https://creativecommons.org/licenses/by/4.0/","cc0":"https://creativecommons.org/publicdomain/zero/1.0/","cc-by-sa":"https://creativecommons.org/licenses/by-sa/4.0/",
