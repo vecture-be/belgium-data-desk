@@ -100,6 +100,16 @@ for y, k, m, c, v in [("1963", "United States", "Ford", 2, 691), ("1970", "Unite
 assert any(r["year"] == "2004" and r["make"] == "AUDI" and r["passenger_cars"] == "21448" for r in L)
 print("new registrations by make ok", len(M), len(L), "national checks", checked, len(same))
 
+# new registrations by fuel and region
+E = list(csv.DictReader(open(ROOT / "public/historical-data/vehicles/registrations/registrations-by-fuel-2005-2006-v1.csv", encoding="utf-8"))); e = {(r["year"], r["area_nis"], r["fuel"]): [int(r[c]) for c in C] for r in E}
+assert len(e) == len(E) == 48 and all(sum(v[:7]) == v[7] for v in e.values())
+for y in ("2005", "2006"):
+    for k in ("petrol", "diesel", "lpg", "electric", "unknown", "all"): assert [sum(x) for x in zip(*(e[y, a, k] for a in ("02000", "03000", "04000")))] == e[y, "01000", k]
+    for a in ("01000", "02000", "03000", "04000"): assert [sum(x) for x in zip(*(e[y, a, k] for k in ("petrol", "diesel", "lpg", "electric", "unknown")))] == e[y, a, "all"]
+with open(ROOT / "public/historical-data/vehicles/registrations/registrations-1977-2006-v1.csv", encoding="utf-8") as f: land = {r["year"]: [int(r[c]) for c in C] for r in csv.DictReader(f) if r["area_type"] == "country" and r["year"] in ("2005", "2006")}
+assert [[p - q for p, q in zip(land[y], e[y, "01000", "all"])] for y in ("2005", "2006")] == [[0, 0, 0, 0, 0, 129, 1, 130], [0] * 8]
+print("new registrations by fuel ok", len(E))
+
 # second-hand registrations
 S, P, K, F = (list(csv.DictReader(open(ROOT / f"public/historical-data/vehicles/second-hand/second-hand-{n}-v1.csv", encoding="utf-8"))) for n in ("by-municipality-2005-2006", "by-province-1994-2006", "cars-by-make-2005-2006", "by-fuel-2005-2006"))
 add = lambda rows, cols: [sum(int(r[c]) for r in rows) for c in cols]
