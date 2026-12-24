@@ -152,6 +152,21 @@ function decodedText(s){
     .replace(/&eacute;/g,"é").replace(/&egrave;/g,"è").replace(/&agrave;/g,"à").replace(/&ccedil;/g,"ç").replace(/&#(\d+);/g,(_,d)=>String.fromCodePoint(Number(d))));
 }
 
+/**
+ * The licence of a transportdata.be dataset. Most publishers state it per file (mobilityDCAT-AP), not on the dataset: 82 of 202 records
+ * looked unlicensed. Taken only when every file says the same; a dataset-level licence always wins, "Not specified" is none.
+ */
+export function transportLicence(p){
+  const own=clean(p?.license_title||p?.license_id);if(own&&!/^not ?specified$/i.test(own))return own;
+  const last=v=>[].concat(v||[]).map(x=>String(x).split("/").pop()).filter(Boolean),files=p?.resources||[];
+  if(!files.length)return own;
+  const types=new Set(files.map(r=>last(r.license_type).join("+"))),use=new Set(files.map(r=>last(r.conditions_usage).join("+")));
+  if(types.size!==1)return own;
+  const [type]=types;
+  if(type&&type!=="Other"&&!type.includes("+"))return "http://publications.europa.eu/resource/authority/licence/"+type;
+  if(type==="Other")return "Publisher's own terms (see source)";
+  return !type&&use.size===1&&use.has("contractual-arrangement")?"Publisher's own terms: agreement required":own;
+}
 /** A record its own title marks as a publisher's trial ("oswb test synchro", "[TEST MobilityDCAT-AP] …"); never a dataset about tests. */
 export const isTestRecord=x=>/^\s*\[test\b[^\]]*\]|^\S+ test synchro$/i.test(String(x?.title||""));
 

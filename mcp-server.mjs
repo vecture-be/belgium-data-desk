@@ -17,6 +17,7 @@ import { awvReviewedReferenceAudit, awvReviewedMonthAudit, awvReviewedHistorical
 import { awvSchema, createAwvObservationAudit, inspectAwvReference } from "./public/awv-observation-v1.mjs";
 import { archiveEvidence, archivePartition, archivePartitionId, archiveReferenceId, archiveMonthIntent, isPartitionArchive, AWV_ARCHIVE_ID } from "./public/dataset-archive-v1.mjs";
 import { contentMismatch } from "./public/content-mismatch-v1.mjs";
+import { LICENSE_FAMILY_NOTE, LICENSE_URLS, normalizeLicense } from "./public/dataset-licence-v1.mjs";
 import { limitedDistribution, suspectDataHeader } from "./public/tabular-records-v1.mjs";
 import { PROFILE_VERSION, currentProfile, historicalCard, LEGACY_NOTE } from "./public/profile-evidence-v1.mjs";
 import { detectDelimiter, encodingFor, parseDelimitedText, binaryPayloadKind, binaryHeader, isValidityDateColumn, isReportingYearColumn, temporalColumnRole } from "./scripts/tabular-profile.mjs";
@@ -276,6 +277,23 @@ const TRUST_NOTE="Evidence, not correctness: tier 'ready' means a file link answ
 const SCOPE_OF_KIND={"map-service":"maps",publication:"publications",research:"research","metadata-only":"metadata"};
 const isOpen=doc=>!doc.lc&&(doc.lf==="open"||doc.lf==="open-sharealike");
 const NOT_DECLARED="not declared by the publisher";
+/** What a licence allows in one sentence, and the page that states it, so an assistant can answer "may I use this?" from the record. */
+const licenceFacts=(d,x={})=>{
+  const id=normalizeLicense(d.l).id,url=x.lrev?.url||LICENSE_URLS[id]||null;
+  const allows=!d.l?"No licence is stated in the catalogue record. That is not permission to republish: check the publisher's page or ask the publisher."
+    :d.lc||x.lcf?"Copies of this dataset state different licences; check the publisher's page before reuse."
+    :LICENCE_ALLOWS[id]||LICENSE_FAMILY_NOTE[d.lf]||LICENSE_FAMILY_NOTE.custom;
+  return{allows,...(url?{terms_url:url}:{})};
+};
+const LICENCE_ALLOWS={
+  cc0:"Any reuse, commercial too; no attribution required.","odc-pddl":"Any reuse, commercial too; no attribution required.","no-conditions":"Any reuse, commercial too; no conditions apply.",
+  "cc-by":"Any reuse, commercial too, if you name the publisher.","odc-by":"Any reuse, commercial too, if you name the publisher.","elia-open-data":"Any reuse, commercial too, if you name the publisher.",
+  "flemish-free-reuse":"Any reuse, commercial too, free of charge, if you name the source.","fluvius-open-data":"Any reuse, commercial too, if you name Fluvius and the date of the last update.",
+  "cc-by-sa":"Any reuse, commercial too, if you name the publisher and share adapted versions under the same licence.",odbl:"Any reuse, commercial too, if you name the source and share adapted databases under the same licence.",
+  "own-free-reuse":"Any reuse, commercial too, if you name the source and the date of the information.","own-source-credit":"Use with the source named; the terms do not clearly cover every kind of reuse, so read them before commercial use.",
+  "own-personal":"Personal use only, with the source named; ask the publisher for anything else.","own-permission":"Only with the publisher's prior written permission.","own-agreement":"Only under an agreement with the publisher.",
+  "own-non-commercial":"Internal, non-commercial use only, with the publisher named."
+};
 /** Digitized archive tables: the catalogue record is hand-written, the values are not individually reviewed. */
 const digitizedScope=id=>/^curated:vecture-digitized-/.test(String(id))?{hand_reviewed_scope:"catalogue description only: the values were digitized automatically from scanned Statbel PDFs and published only where the printed tables' own arithmetic or several PDFs confirm them; they were not reviewed one by one. Each row names its source page."}:{};
 const structuredHint=id=>id===VAT_ID?{name:"vat_enterprise_statistics",why:"Reviewed annual 2025 VAT counts and movements by head-office region and NACE-BEL 2025 section only. Not municipal, employer-class, legal-form, historical or NACE 2008 statistics."}:id===BANKRUPTCY_ID?{name:"bankruptcy_statistics",why:"Reviewed monthly bankruptcy and worker-loss counts (not rates) are directly queryable by REFNIS geography and NACE section; use get_dataset for source coverage and revision evidence."}:STRUCTURED_IDS.includes(id)?{name:"query_structured_dataset",why:"Reviewed historical transaction counts are directly queryable by explicit XLSX/ZIP edition. Use get_dataset for observed coverage and source comparison."}:null;
@@ -1199,7 +1217,7 @@ export async function getDataset(reader,args){
     ...(datasetLifecycle(d.id,source)?{dataset_lifecycle:datasetLifecycle(d.id,source)}:{}),
     ...(datasetTemporalSemantics(d.id,source)?{series_time_semantics:datasetTemporalSemantics(d.id,source)}:{}),
     ...(reviewedObservationCoverage(d.id,source)?{reviewed_observation_coverage:reviewedObservationCoverage(d.id,source)}:{}),
-    licence:{label:d.l||NOT_DECLARED,family:d.lf||"unknown",...(x.lcf?{conflict:"Copies of this dataset in other catalogues state different licences: "+x.lcf.join("; ")+"."}:{}),...(x.lt?{terms_text:x.lt}:{}),...(d.ls?{suggestion:{...d.ls,note:"Publisher-wide pattern only; verify this dataset’s actual terms before reuse."}}:{}),...(x.lsrc?{source:/^publisher:/.test(x.lsrc)?"The licence "+x.lsrc.slice(10)+" states on "+(x.lshare||90)+" % of its catalogue records; this hand-reviewed record has none of its own.":"The publisher's licence, from the harvested record "+x.lsrc+" of the same dataset."}:{}),...(!d.l&&source?{check:source}:{})},
+    licence:{label:d.l||NOT_DECLARED,family:d.lf||"unknown",...licenceFacts(d,x),...(x.lcf?{conflict:"Copies of this dataset in other catalogues state different licences: "+x.lcf.join("; ")+"."}:{}),...(x.lt?{terms_text:x.lt}:{}),...(d.ls?{suggestion:{...d.ls,note:"Publisher-wide pattern only; verify this dataset’s actual terms before reuse."}}:{}),...(x.lrev?{source:"The publisher's own page, read on "+x.lrev.checked+": "+x.lrev.says}:x.lsrc?{source:/^publisher:/.test(x.lsrc)?"The licence "+x.lsrc.slice(10)+" states on "+(x.lshare||90)+" % of its catalogue records; this hand-reviewed record has none of its own.":"The publisher's licence, from the harvested record "+x.lsrc+" of the same dataset."}:{}),...(!d.l&&source?{check:source}:{})},
     updated:d.u||null,...(d.ub?{updated_basis:d.ub}:{}),...(x.pd?{publisher_dates:{...x.pd,note:"Publisher-declared processing and modification dates; none establishes the date of the latest observation or a content change."}}:{}),...(x.dt?{description_note:"Indexed description may be truncated; consult the publisher source for all caveats and coverage limitations."}:{}),...cycle,...(descriptionEvidence?{publisher_description_evidence:descriptionEvidence}:{}),
     ...(gaps.length?{not_declared_by_publisher:{fields:gaps,source_page:source,note:"These are gaps in the publisher's own catalogue record, not faults in this tool. The source page may give them."}}:{}),
     ...(profile?{data_profile:profile}:{}),
@@ -1540,7 +1558,7 @@ export function trustSummary(d,x,card,measuredPeriod){
   }
   if(x.cm===1)checked.push("Column list from an earlier file inspection"+(x.cf?" of "+x.cf:"")+"; current schema not established.");
   if(x.cm===2)stated.push("Hand-reviewed conceptual column descriptions; exact file header not verified.");
-  if(d.l)stated.push("Licence: "+d.l+(x.lsrc?" (from another record of the same dataset)":"")+".");
+  if(d.l)stated.push("Licence: "+d.l+(x.lrev?" (read on the publisher's page on "+x.lrev.checked+")":x.lsrc?" (from another record of the same dataset)":"")+".");
   if(d.u)stated.push((d.ub?"Publisher "+d.ub.replace(/_/g," ")+" date: ":"Catalogue last updated: ")+d.u+".");
   if(x.pd)stated.push("Publisher timestamp roles are distinct; a processing date does not establish a content change.");
   if(x.fq)stated.push("Update frequency: "+x.fq.toLowerCase().replace(/_/g," ")+".");
@@ -1627,6 +1645,7 @@ export function researchDocument(g){
     "Licence: "+(lic.label||"none stated")+" ("+(lic.family||"unknown")+")",
     lic.conflict?"Licence conflict: "+lic.conflict:"",
     lic.terms_text?"Licence terms: "+lic.terms_text:"",
+    lic.allows?"What the licence allows: "+lic.allows+(lic.terms_url?" Terms: "+lic.terms_url:""):"",
     lic.source?"Licence evidence: "+lic.source:"",
     lic.suggestion?"Licence suggestion only (not verified reuse permission): "+lic.suggestion.label:"",
     g.first_published?"First published: "+g.first_published:"",

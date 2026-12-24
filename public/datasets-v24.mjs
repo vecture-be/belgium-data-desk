@@ -31,7 +31,7 @@ const CURATED_FACTS=await (async()=>{try{const c=new AbortController(),t=setTime
 const MODELED=[...ASSETS,...EXTRA_ATLAS_ASSETS,...COMPLETENESS_ASSETS,...COMPLETENESS_ASSETS_V2,...COMPLETENESS_ASSETS_V3,...COMPLETENESS_ASSETS_V4].map(a=>{
   const f=CURATED_FACTS[a.id]||{};
   return{...a,depth:"modelled",...(f.publisher?{publisherName:f.publisher}:{}),...(f.period?{period:f.period}:{}),...(f.probe?{probe:f.probe}:{}),
-    ...(!a.license&&f.license?{license:f.license,licenseFamily:f.licenseFamily||"",licenseFrom:f.licenseFrom||"",licenseShare:f.licenseShare||null}:{})};
+    ...(!a.license&&f.license?{license:f.license,licenseFamily:f.licenseFamily||"",licenseFrom:f.licenseFrom||"",licenseShare:f.licenseShare||null,licenseUrl:f.licenseUrl||"",licenseSays:f.licenseSays||"",licenseChecked:f.licenseChecked||""}:{})};
 });
 const SOURCES=[...BASE,...EXTRA_SOURCES].map(s=>({...s,...(SOURCE_OVERRIDES[s.id]||{})}));
 const sourceBy=id=>SOURCES.find(s=>s.id===id);

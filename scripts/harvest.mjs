@@ -7,7 +7,8 @@ import { kindOf, normalizeLicense, topicOf } from "./curate.mjs";
 import { RELAY_INDEX_PATH, writeRelayIndex } from "./relay-index-lib.mjs";
 import { getJsonOnce, getJsonRetry, odsAttachments, odsContact } from "./harvest-fetch.mjs";
 import { asList, isoRecords, odsTemporal, parseIsoRecord } from "./harvest-iso.mjs";
-import { canonicalPublisher, cutText, htmlToText, isTestRecord, unifyPublisherNames, visibleText } from "./metadata-clean.mjs";
+import { canonicalPublisher, cutText, htmlToText, isTestRecord, transportLicence, unifyPublisherNames, visibleText } from "./metadata-clean.mjs";
+import { FLEMISH_SERVICE_METADATA } from "./licence-reviewed.mjs";
 import { DOV_CAPABILITIES, DOV_LICENSE, DOV_PROVIDER, collectionsFromCapabilities, groupDov } from "./harvest-dov.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
@@ -78,7 +79,7 @@ async function harvestCkan(){
     let fields=[],previewRows=[];
     for(const r of dsResources){try{const d=await getJson(base+"/api/3/action/datastore_search?limit=2&resource_id="+encodeURIComponent(r.id));for(const f of d?.result?.fields||[])fields.push({name:f.id,type:f.type,label:f.info?.label||f.id,resource:r.name||r.id});if(!previewRows.length)previewRows=compactPreview(d?.result?.records||[])}catch{}}
     const spatial=ex.spatial||ex["spatial_uri"]||ex["geographic_coverage"]||null,temporal=ex.temporal||ex["temporal_coverage"]||null;
-    const x={id:"harvest:transport:"+p.id,provider:"transportdata.be",platform:"CKAN",datasetId:p.name||p.id,title:clean(p.title||p.name),description:cutText(htmlToText(p.notes),700),kind:"catalogue dataset/service",formats:formats(p.resources),updatedAt:p.metadata_modified||p.metadata_created||null,recordCount:null,fields:fields.slice(0,40),extent:{spatial,temporal},themes:uniq([...(p.tags||[]).map(t=>t.display_name||t.name),...(p.groups||[]).map(g=>g.display_name||g.name)]).slice(0,15),license:clean(p.license_title||p.license_id),organization:clean(p.organization?.title||p.organization?.name),contactName:clean(p.maintainer||p.author||""),contactEmail:clean(p.maintainer_email||p.author_email||""),contactUrl:metaText(ex.contact_url||ex["contact website"]||ex.website||""),previewRows,schemaOrigin:fields.length?"publisher-schema":"none",sampleOrigin:previewRows.length?"live-api-records":"none",officialUrl:base+"/dataset/"+(p.name||p.id),distributions:(p.resources||[]).slice(0,15).map(r=>({name:clean(r.name||r.description||r.format||"resource"),format:clean(r.format||r.mimetype),url:r.url||null,updatedAt:r.last_modified||r.created||null,byteSize:Number(r.size)>0?Number(r.size):null,datastore:!!r.datastore_active}))};
+    const x={id:"harvest:transport:"+p.id,provider:"transportdata.be",platform:"CKAN",datasetId:p.name||p.id,title:clean(p.title||p.name),description:cutText(htmlToText(p.notes),700),kind:"catalogue dataset/service",formats:formats(p.resources),updatedAt:p.metadata_modified||p.metadata_created||null,recordCount:null,fields:fields.slice(0,40),extent:{spatial,temporal},themes:uniq([...(p.tags||[]).map(t=>t.display_name||t.name),...(p.groups||[]).map(g=>g.display_name||g.name)]).slice(0,15),license:transportLicence(p),organization:clean(p.organization?.title||p.organization?.name),contactName:clean(p.maintainer||p.author||""),contactEmail:clean(p.maintainer_email||p.author_email||""),contactUrl:metaText(ex.contact_url||ex["contact website"]||ex.website||""),previewRows,schemaOrigin:fields.length?"publisher-schema":"none",sampleOrigin:previewRows.length?"live-api-records":"none",officialUrl:base+"/dataset/"+(p.name||p.id),distributions:(p.resources||[]).slice(0,15).map(r=>({name:clean(r.name||r.description||r.format||"resource"),format:clean(r.format||r.mimetype),url:r.url||null,updatedAt:r.last_modified||r.created||null,byteSize:Number(r.size)>0?Number(r.size):null,datastore:!!r.datastore_active}))};
     return Object.assign(x,{enrichment:quality(x)});
   });
   return packages.filter(x=>!x.error);
@@ -168,7 +169,7 @@ async function harvestOgcService([slug,provider,base,sampleLimit=999,{list=null,
     }
     const previewRows=sample.features?.length?compactPreview(sample.features.map(f=>({...f.properties,_geometry:f.geometry?.type}))):[];
     const e=c.extent||{},x={id:"harvest:"+slug+":"+c.id,provider,platform:"OGC API Features",datasetId:c.id,title:clean(c.title||c.id),description:cutText(htmlToText(c.description),700),kind:"OGC feature collection",formats:["OGC API Features","GeoJSON"],updatedAt:j.timeStamp||null,recordCount,fields,previewRows,schemaOrigin:publisherSchema?"publisher-schema":fields.length?"sample-observed":"none",sampleOrigin:previewRows.length?"live-api-records":"none",extent:{spatial:e.spatial?.bbox?.[0]||null,spatialCrs:e.spatial?.crs||c.storageCrs||null,temporal:e.temporal?.interval?.[0]||null},themes:[],license:"",crs:(c.crs||[]).slice(0,8),officialUrl:base+"/collections/"+encodeURIComponent(c.id)+"?f=text%2Fhtml",distributions:[{name:"Features",format:"OGC API Features",url:base+"/collections/"+encodeURIComponent(c.id)+"/items?limit=20"},{name:"Queryables",format:"JSON Schema",url:base+"/collections/"+encodeURIComponent(c.id)+"/queryables?f=json"}]};
-    if(license)x.license=license;
+    const stated=license||(FLEMISH_SERVICE_METADATA[slug]?"modellicentie-gratis-hergebruik/v1.0":"");if(stated)x.license=stated;
     return Object.assign(x,{enrichment:quality(x)});
   });return[...extra,...enriched.filter(x=>!x.error)];
 }
