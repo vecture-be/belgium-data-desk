@@ -68,3 +68,34 @@ for y, name, v in [("1964", "Gent", [4042, 16, 387, 17, 2, None, None, 4464]), (
 # "Forest" near Ath is not Forest in Brussels
 assert not any(r["year"] == "1972" and r["area_nis"] == "21007" and r["arrondissement"] == "Aat" for r in reg)
 print("new registrations ok", len(reg))
+
+# new registrations by make
+M, L = (list(csv.DictReader(open(ROOT / f"public/historical-data/vehicles/makes/registrations-by-make-{n}-v1.csv", encoding="utf-8"))) for n in ("1955-2002", "1996-2006"))
+V = ["passenger_cars", "buses_coaches", "goods_vehicles", "road_tractors", "agricultural_tractors", "total"]
+key = [(r["year"], r["country"], r["row_type"], r["make"]) for r in M]
+assert len(set(key)) == len(key) and {int(r["year"]) for r in M} == set(range(1955, 2003)) and not any("?" in r["make"] or "#" in r["make"] for r in M)
+assert all(int(r["figures_withheld"] or 0) == sum(r[c] == "" for c in V) for r in M)
+whole = [r for r in M if all(r[c] for c in V)]; off = [(r, d) for r in whole if (d := abs(sum(n(r, c) for c in V[:5]) - n(r, "total")))]
+assert len(off) < 60 and all(d <= (4 if r["country"].startswith("Other") else 3) and r["year"] > "1987" for r, d in off), off  # small slips in the print
+made = collections.defaultdict(list); land = collections.defaultdict(list)
+for r in M:
+    for c in V:
+        if r["row_type"] == "make": made[r["year"], r["country"], c].append(n(r, c))
+        elif r["row_type"] == "country": land[r["year"], c].append(n(r, c))
+T = {(r["year"], r["country"]): r for r in M if r["row_type"] == "country"}
+for (y, k, c), v in made.items():  # makes never exceed their country, and equal it when none is withheld
+    if (y, k) in T and T[y, k][c]: assert (sum(v) == n(T[y, k], c)) if None not in v else sum(x or 0 for x in v) <= n(T[y, k], c), (y, k, c)
+N = {r["year"]: r for r in M if r["row_type"] == "national"}; checked = 0
+for (y, c), v in land.items():
+    if y in N and N[y][c] and None not in v: checked += 1; assert sum(v) == n(N[y], c), (y, c)
+assert checked > 190, checked
+same = [(y, c) for y in N if y in nat for c in V if c not in ("goods_vehicles", "total") and N[y][c]]  # the municipal tables are other pages of the volumes; they list cranes apart
+assert len(same) > 50 and all(n(N[y], c) == n(nat[y], c) for y, c in same)
+W = [*V[:5], "special_vehicles", "motorcycles"]; key = [(r["year"], r["row_type"], r["make"]) for r in L]; assert len(set(key)) == len(key)
+for y in range(1996, 2007):
+    for c in W if y < 2005 else W[:1]: assert sum(n(r, c) for r in L if r["year"] == str(y) and r["row_type"] == "make") == n(next(r for r in L if r["year"] == str(y) and r["row_type"] == "national"), c) > 0, (y, c)
+# read on the scans
+for y, k, m, c, v in [("1963", "United States", "Ford", 2, 691), ("1970", "United States", "Chrysler", 0, 401), ("1980", "Germany", "Audi", 0, 10324), ("1984", "Germany", "Opel", 0, 43676), ("1996", "United States", "Jeep", 0, 597), ("1973", "United States", "Chevrolet", 0, 884), ("1984", "Germany", "Volkswagen", 2, 1959)]:
+    assert any((r["year"], r["country"], r["make"]) == (y, k, m) and n(r, V[c]) == v for r in M), (y, k, m)
+assert any(r["year"] == "2004" and r["make"] == "AUDI" and r["passenger_cars"] == "21448" for r in L)
+print("new registrations by make ok", len(M), len(L), "national checks", checked, len(same))
