@@ -1356,5 +1356,34 @@
     "expect": "Car stock by province",
     "required_id": "curated:vecture-digitized-statbel-car-stock-by-first-registration-1974-2005",
     "required_related_tool": "historical_statistics"
+  },
+  {
+    "q": "bevolking per gemeente 1975",
+    "expect": "Historical population movement",
+    "required_id": "curated:vecture-digitized-statbel-population-movement-1971-1987",
+    "required_related_tool": "historical_statistics"
+  },
+  {
+    "q": "births by municipality 1980",
+    "expect": "Historical population movement",
+    "required_id": "curated:vecture-digitized-statbel-population-movement-1971-1987",
+    "required_related_tool": "historical_statistics"
+  },
+  {
+    "q": "naissances par commune 1983",
+    "expect": "Historical population movement",
+    "required_id": "curated:vecture-digitized-statbel-population-movement-1971-1987",
+    "required_related_tool": "historical_statistics"
+  },
+  {
+    "q": "historical population by municipality 1971",
+    "expect": "Historical population movement",
+    "required_id": "curated:vecture-digitized-statbel-population-movement-1971-1987",
+    "required_related_tool": "historical_statistics"
+  },
+  {
+    "q": "aantal inwoners Gent 1975",
+    "expect": "population|bevolking",
+    "required_related_tool": "historical_statistics"
   }
 ]

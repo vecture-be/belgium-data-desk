@@ -33,7 +33,7 @@ def straight(p, tilt):
 def page(job):
     name, n, (edge, tilt), passes = job; B = 4000; runs = {v: straight(p, tilt) for v, p in passes.items()}
     figures = [w for ws in runs.values() for w in ws if w[0] > edge[0] - .004 and number(w[3]) not in (None, "-")]
-    if len(figures) < 30: return name, n, []
+    if len(figures) < 30: return name, n, [], (0, 0)
     def lay(sl):
         h = np.zeros(B)
         for x0, x1, y, t, c in figures: h[min(B - 1, max(0, int((y - sl * ((x0 + x1) / 2 - .5)) * B)))] += 1
@@ -46,10 +46,24 @@ def page(job):
     for i in sorted(top, key=lambda i: -k[i]):
         if all(abs(i - j) > .6 * pitch for j in keep): keep.append(i)
     keep = np.array(sorted(keep)); rows = {i: ([], []) for i in keep}
+    # the names may have slipped against the figures on a tilted or curved page; the blank line after every five rows shows by how much
+    text = {v: sorted(((y - slope * ((x0 + x1) / 2 - .5)) * B for x0, x1, y, t, c in ws if c is None and (x0 + x1) / 2 < edge[0] - .01 and x1 - x0 > .03 and re.search(r"[A-Za-z]{3}", t))) for v, ws in runs.items()}
+    first, last = keep[0] - pitch, keep[-1] + pitch; ys = np.array([y for t in text.values() for y in t if first < y < last]); slip = (0, 0)
+    if len(ys) > 20 and len(keep) > 12:
+        mid = (first + last) / 2; best = near = None
+        for a in np.arange(-1.4, 1.41, .1):
+            for b in np.arange(-1.2, 1.21, .2):
+                z = ys + pitch * (a + b * (ys - mid) / (last - first)); d = np.abs(z[:, None] - keep[None, :]).min(1) / pitch
+                q = float(np.clip(1 - d / .4, 0, 1).sum()) - .02 * len(ys) * (abs(a) + abs(b))
+                if best is None or q > best[0]: best = (q, a, b)
+                if abs(a) + abs(b) / 2 < .55 and (near is None or q > near[0]): near = (q, a, b)
+        slip = (best if best[0] > near[0] + (.04 if re.search(r'197[2-7]_02', name) else 9) * len(ys) else near)[1:]  # from 1978 on there are no blank lines, and a whole line up or down would look as good
+        SHIFT = lambda y: y + pitch * (slip[0] + slip[1] * (y - mid) / (last - first))
+    else: SHIFT = lambda y: y
     for v, ws in runs.items():
         cell = collections.defaultdict(list); label = collections.defaultdict(list)
         for x0, x1, y, t, c in ws:
-            yy = (y - slope * ((x0 + x1) / 2 - .5)) * B; i = keep[np.argmin(abs(keep - yy))]
+            yy = (y - slope * ((x0 + x1) / 2 - .5)) * B; yy = SHIFT(yy) if c is None and (x0 + x1) / 2 < edge[0] else yy; i = keep[np.argmin(abs(keep - yy))]
             if abs(i - yy) > .45 * pitch: continue
             if c is None:
                 if (x0 + x1) / 2 < edge[0]: label[i].append((x0, t)); continue
@@ -61,7 +75,9 @@ def page(job):
                         if x0 < edge[j + 1] - .004 and x1 > edge[j] + .004: cell[i, j].append((x0, "?"))
                     continue
             else:
-                q = number(t) or "?"
+                q = number(t) or "?"; m = (x0 + x1) / 2
+                if m < edge[0]: continue
+                c = max(j for j in range(13) if j == 0 or m >= edge[j])
                 if "-" in t and re.search(r"\d", t): q = re.sub(r"\D", "", t)
             cell[i, c].append((x0, q))
         for i, t in label.items(): rows[i][0].append(" ".join(x for _, x in sorted(t)))
@@ -69,7 +85,7 @@ def page(job):
             q = [x for _, x in sorted(t)]; d = "".join(x for x in q if x not in "-")
             if "?" in q or len(d) > 8: continue
             rows[i][1].append([c, int(d) if d else 0, v])
-    return name, n, [[n, round(int(i) / B, 4), a, b] for i, (a, b) in rows.items()]
+    return name, n, [[n, round(int(i) / B, 4), a, b] for i, (a, b) in rows.items()], slip
 
 
 def main():
@@ -77,9 +93,11 @@ def main():
     for f in sorted(glob.glob(sys.argv[2] + "/**/*.json.gz", recursive=True)):
         d = json.load(gzip.open(f, "rt", encoding="utf-8"))
         for p in d["pages"]: P[d["pdf"], p["page"]][d["variant"]] = p
-    jobs = [(n, p, grids[n][str(p)], v) for (n, p), v in sorted(P.items())]; out = collections.defaultdict(list)
+    jobs = [(n, p, grids[n][str(p)], v) for (n, p), v in sorted(P.items()) if str(p) in grids[n]]; out = collections.defaultdict(list)
     with Pool(6) as pool:
-        for name, n, r in pool.imap(page, jobs, chunksize=6): out[name] += r
+        for name, n, r, slip in pool.imap(page, jobs, chunksize=6):
+            out[name] += r
+            if abs(slip[0]) + abs(slip[1]) / 2 > .5: print('names moved', name[7:-4], n, [round(float(x), 1) for x in slip])
     json.dump(out, open(sys.argv[3], "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     for n, r in out.items(): print(n[8:-4], len(r), "lines", sum(len({q[0] for q in x[3]}) >= 11 for x in r), "with 11+ figures")
 

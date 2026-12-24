@@ -65,6 +65,16 @@ r=await ask("milk_collection",{select:"milk",year_from:1984,year_to:1984});asser
 r=await ask("industrial_production",{select:"1596, value"});assert.deepEqual(r.series.map(s=>s.unit).sort(),["1000 BEF","EUR"],"currencies are never one series");assert.equal(value(r,2004,{unit:"EUR"}),1456803426);
 r=await ask("industry_activity",{select:"15.2 persons employed"});assert.equal(value(r,2004),1409);
 
+// population: every measure of a sample of places, misprinted totals, provinces, men and women
+const pop=rows("population/population-movement-1971-1987-v1.csv"),POP={population:/^Population on 31 December$/,births:/^Births$/,births_female:/^Births, women$/,deaths_male:/^Deaths, men$/,arrivals:/^Arrivals \(.*\)$/,departures:/^Departures \(.*\)$/,marriages:/^Marriages$/,divorces:/^Divorces$/};
+for(let i=5;i<pop.length;i+=1031){const x=pop[i],a=await ask("population_movement",{area:x.area_nis,year_from:Number(x.year),year_to:Number(x.year)});
+  for(const [c,re] of Object.entries(POP))if(x[c]!==""){const s=a.series.filter(s=>re.test(s.measure));assert.equal(s.length,1);assert.equal(s[0].values[0][1],Number(x[c]),x.area_nl+" "+x.year+" "+c)}}
+r=await ask("population_movement",{select:"births, deaths",area:"Belgium",year_from:1975,year_to:1975});assert.deepEqual(r.series.map(s=>s.values[0][1]),[119273,119273]);
+r=await ask("population_movement",{select:"marriages 1974"});assert.equal(r.series[0].values[0][1],null);assert.match(JSON.stringify(r.key_facts),/printed 73363 here/);
+for(const [q,nis,c,y] of [["geboorten Gent 1980","44021","births","1980"],["naissances provincie Limburg 1985","70000","births","1985"],["births Limburg 1985","70000","births","1985"],["geboorten stad Limburg 1985","63046","births","1985"],["inwoners arrondissement Leuven 1978","24000","population","1978"],["female births Hainaut 1972","50000","births_female","1972"],["divorces Liège province 1987","60000","divorces","1987"]]){
+  r=await ask("population_movement",{select:q});assert.equal(r.series.length,1,q);assert.equal(r.series[0].values[0][1],Number(pop.find(x=>x.area_nis===nis&&x.year===y)[c]),q)}
+r=await ask("population_movement",{select:"population",area:"Gent"});assert.match(JSON.stringify(r.key_facts),/merger, not more people/);
+
 // refusals: nothing is dropped silently, nothing outside the tables is estimated
 for(const [id,args,re] of [["vehicles_by_fuel",{select:"hybrid cars"},/Not understood.*hybrid.*Diesel/],["vehicle_stock",{area:"Atlantis"},/No area/],["vehicle_stock",{area:"Gent",year_from:2010},/1953 to 2005/],
   ["vehicles_by_fuel",{area:"Gent"},/no areas/],["industrial_production",{select:"bier"},/1596 Bier van mout/],["industrial_production",{},/Say which/],["vehicle_stock",{scope:"total"},/select/],["vehicles_by_age",{frequency:"month"},/yearly/],
@@ -77,7 +87,7 @@ r=await ask("vehicle_registrations_by_make",{select:"Volkswagen cars"});assert.o
 r=await ask("vehicle_registrations_by_make",{select:"opel, cars",year_from:2004,year_to:2006});assert.deepEqual(r.series.flatMap(s=>s.values.map(v=>v[0])).sort(),["2004","2005","2006"],"names as printed belong to their make");
 
 // from a search to the right table
-for(const [q,t] of [["aantal dieselwagens per provincie 1995","cars_by_first_registration"],["age of cars in Limburg 1990","cars_by_first_registration"],["diesel trucks Limburg 1990","vehicles_by_fuel"],["cars by year of first registration 1980","cars_by_first_registration"],["aantal personenwagens per gemeente 1985","vehicle_stock"],["new cars registered 1990","vehicle_registrations"],["tweedehandswagens per merk 2001","second_hand_by_make"],["voitures diesel 1990","vehicles_by_fuel"],["age of cars 1980","vehicles_by_age"],["slachtingen varkens 1990","slaughter"],["zeevisserij 1975","sea_fishing"],["population 1980",null],["milk price 1990",null]])assert.equal(tableFor(q),t,q);
+for(const [q,t] of [["aantal dieselwagens per provincie 1995","cars_by_first_registration"],["age of cars in Limburg 1990","cars_by_first_registration"],["diesel trucks Limburg 1990","vehicles_by_fuel"],["cars by year of first registration 1980","cars_by_first_registration"],["aantal personenwagens per gemeente 1985","vehicle_stock"],["new cars registered 1990","vehicle_registrations"],["tweedehandswagens per merk 2001","second_hand_by_make"],["voitures diesel 1990","vehicles_by_fuel"],["age of cars 1980","vehicles_by_age"],["slachtingen varkens 1990","slaughter"],["zeevisserij 1975","sea_fishing"],["population 1980","population_movement"],["milk price 1990",null]])assert.equal(tableFor(q),t,q);
 const hit=[{id:"curated:vecture-digitized-statbel-vehicle-stock-1977-2005"}];
 r=await digitizedAnswer(assets,"How many cars were there in Gent in 1985?",hit);assert.match(r.digitized_answer.key_facts[0],/76,921/);assert.equal(r.related_tool.dataset,"vehicle_stock");
 r=await digitizedAnswer(assets,"purple cars 1985",hit);assert.ok(!r.digitized_answer&&r.related_tool,"an unknown word gives the tool, not a figure");
@@ -85,5 +95,7 @@ r=await digitizedAnswer(assets,"electric cars Belgium",[{id:"curated:vecture-dig
 r=await digitizedAnswer(assets,"Volkswagen Golf second-hand 2002",[{id:"curated:vecture-digitized-statbel-second-hand-vehicles-car-models-by-province-2000-2002"}]);assert.match(r.digitized_answer.key_facts[0],/50,886/);
 r=await digitizedAnswer(assets,"Volkswagen 2002",[{id:"curated:vecture-digitized-statbel-second-hand-vehicles-car-models-by-province-2000-2002"}]);assert.ok(!r.digitized_answer,"used or new is not decided silently");
 r=await digitizedAnswer(assets,"most popular car brands 1970",hit);assert.match(r.digitized_answer.key_facts[0],/Ford/);
+r=await digitizedAnswer(assets,"How many births were there in Gent in 1980?",[]);assert.match(r.digitized_answer.key_facts[0],/Births/);assert.equal(r.related_tool.dataset,"population_movement");
+for(const q of ["population of Gent 1995","population by municipality","bevolking per gemeente 2024","births 1960"])assert.equal(await digitizedAnswer(assets,q,[]),null,q+": not a question for the archive table");
 assert.equal(await digitizedAnswer(assets,"cars per municipality 2024",hit),null);assert.equal(await digitizedAnswer(assets,"cars per municipality",[{id:"national:x"}]),null);
 console.log("historical tables ok: "+Object.keys(HISTORICAL_TABLES).length+" tables, "+cache.size+" shards read");

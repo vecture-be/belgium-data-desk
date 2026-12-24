@@ -28,12 +28,13 @@ def rules(job):
     return float(best[1]), sorted(out)
 
 
-def fit(tpl, L):
+def fit(tpl, L, usual):
     """offset and scale that put the volume's columns on the lines of this page"""
     best = (0, 0, 0, 1)
     for a in L:
         for j in (0, 1, 2):
             for s in (.985, .99, .995, 1, 1.005, 1.01, 1.015):
+                if abs(a - tpl[j] * s - usual) > 30: continue  # never a whole column to the side
                 e = [a + (t - tpl[j]) * s for t in tpl]; d = [min(abs(x - l) for l in L) for x in e]; n = sum(x <= 4 for x in d)
                 if (n, -sum(min(x, 9) for x in d)) > best[:2]: best = (n, -sum(min(x, 9) for x in d), a - tpl[j] * s, s)
     return best
@@ -47,7 +48,7 @@ def main():
     out = {}
     for n in NAMES:
         full = [r[1][:13] for r in R[n].values() if r and len(r[1]) in (13, 14)]
-        good = [p for p, r in R[n].items() if r and len(r[1]) >= 13]
+        usual = statistics.median(r[1][0] for r in R[n].values() if r and len(r[1]) in (13, 14)); good = [p for p, r in R[n].items() if r and len(r[1]) >= 13]
         tpl = [statistics.median(l[k] - l[0] for l in full) for k in range(13)]; out[n] = {}; weak = []
         for p, r in R[n].items():
             if not r or p < min(q for q in good if q > 4) or p > max(good): continue
@@ -55,7 +56,7 @@ def main():
             e = [w - v for v, w in zip(r[1], r[1][1:13])]; q = [w - v for v, w in zip(tpl, tpl[1:])]; f = sum(e) / sum(q)
             if len(e) == 12 and len(r[1]) < 15 and all(.72 < v / (w * f) < 1.35 for v, w in zip(e, q)): e = r[1][:13]
             else:
-                m, _, o, s = fit(tpl, r[1])
+                m, _, o, s = fit(tpl, r[1], usual)
                 if m < 13: weak.append((p, m, len(r[1])))
                 if m < 6: continue
                 e = [o + t * s for t in tpl]

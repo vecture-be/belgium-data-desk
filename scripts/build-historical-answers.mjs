@@ -48,12 +48,15 @@ function option(id,dim,key,label,words,type=""){
 }
 const CATS=["passenger_cars","buses_coaches","goods_vehicles","road_tractors","agricultural_tractors","special_vehicles","motorcycles","motorcycles_250cc_and_over","motorcycles_under_250cc","goods_and_special_vehicles","total"];
 const noteFor=(r,c)=>{const n=r.note||"";return n.startsWith(c+":")||n.startsWith(c+" ")?n.replace(/^[a-z_0-9]+:? ?/,""):""};
+const PROVINCE_EN={"10000":["Antwerp"],"20000":["Brabant"],"30000":["West Flanders"],"40000":["East Flanders"],"50000":["Hainaut"],"60000":["Liège"],"70000":["Limburg"],"80000":["Luxembourg"],"90000":["Namur"]};
 function place(id,r){
   if(r.area_nis==="01000")return"01000";
   // Municipalities that disappeared before 1970 have no NIS code: their name and arrondissement identify them.
   const key=r.area_nis||"x-"+norm(r.area_nl+" "+r.arrondissement).replace(/ /g,"-");
   const label=r.area_nl+(r.area_fr&&r.area_fr!==r.area_nl?" / "+r.area_fr:"")+(r.area_type==="municipality"?"":" ("+r.area_type+")")+(r.area_nis?"":" (arr. "+r.arrondissement+", no NIS code)");
-  option(id,"area",key,label,[r.area_nl,r.area_fr,...(r.area_type==="municipality"?[]:[r.area_type+" "+r.area_nl,r.area_type+" "+r.area_fr])],r.area_type);
+  // Where the province is in the table too, "Limburg" is the province, not the town of 4,000 people near Verviers.
+  const town=id==="population_movement"&&key==="63046";
+  option(id,"area",key,town?label+" (municipality in Liège)":label,town?["gemeente Limburg","stad Limburg","commune de Limbourg","ville de Limbourg","town of Limbourg"]:[r.area_nl,r.area_fr,...(r.area_type==="municipality"?[]:[r.area_type+" "+r.area_nl,r.area_type+" "+r.area_fr]),...(r.area_type==="province"?["provincie "+r.area_nl,"province de "+r.area_fr,"province d'"+r.area_fr,...PROVINCE_EN[r.area_nis].flatMap(n=>[n,n+" province","province "+n])]:[])],r.area_type);
   return key;
 }
 
@@ -106,6 +109,11 @@ for(const r of csv(V+"first-registration/cars-by-first-registration-1974-2005-v1
 // ---- second-hand by place. The two tables equal each other for Belgium, except that the province table's total has no motorcycles.
 for(const r of csv(V+"second-hand/second-hand-by-municipality-2005-2006-v1.csv")){const a=place("second_hand_vehicles",r);for(const c of CATS)if(r[c]!==undefined)add("second_hand_vehicles",[a,c],r.year,r[c],r)}
 for(const r of csv(V+"second-hand/second-hand-by-province-1994-2006-v1.csv"))for(const c of CATS)if(r[c]!==undefined)add("second_hand_vehicles",[r.area_nis,c==="total"?"total_without_motorcycles":c],r.year,r[c],r);
+
+// ---- population. A misprinted national or provincial total stays empty, with a note on what is printed.
+const COUNTS={births:"births",deaths:"deaths",marriages:"marriages",divorces:"divorces"};
+for(const r of csv("population/population-movement-1971-1987-v1.csv")){const a=place("population_movement",r),notes=Object.fromEntries(r.note.split("; ").filter(Boolean).map(n=>n.split(/: (.*)/s)));
+  for(const [c] of T.population_movement.dims[1].options)add("population_movement",[a,c],r.year,r[c],r,{unit:COUNTS[c.replace(/_(fe)?male$/,"")]||"persons",note:notes[c]||""})}
 
 // ---- agriculture, fishing, industry
 for(const ch of ["total","public-abattoirs","private-abattoirs","private-shops","emergency","condemned"])for(const r of csv("slaughter/slaughter-"+ch+"-v1.csv"))add("slaughter",[r.species,r.channel,r.measure,r.area_nis],r.period,r.value,r,{unit:r.unit});
