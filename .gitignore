@@ -8,6 +8,7 @@ node_modules/
 public/national-catalog-*.json
 public/catalogue-manifest.json
 public/mcp/
+public/mcp-history/
 public/datasets/
 public/topics/
 public/publishers/

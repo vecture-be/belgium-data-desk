@@ -42,7 +42,10 @@ import { fluviusEvidence } from "./lib/fluvius-evidence.mjs";
 import { consumptionReconciliation } from "./lib/fluvius-consumption-evidence.mjs";
 import { favvMunicipalIntent, favvMunicipalMetadata, favvMunicipalObservation } from "./lib/favv-municipal-evidence.mjs";
 
-export const MCP_VERSION="0.10.0";
+import { TABLE_OF_RECORD } from "./lib/historical-tables-config.mjs";
+import { digitizedAnswer } from "./lib/historical-tables.mjs";
+
+export const MCP_VERSION="0.11.0";
 const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
 export const DOC_CHUNK=100,DETAIL_CHUNK=50;
 const MAX_LIMIT=20,MAX_QUERY_TOKENS=5,MAX_ASSET_READS=30,MAX_GROUP_WORDS=12,MAX_DOC_CHUNKS=8,CANDIDATE_POOL=60;
@@ -301,7 +304,7 @@ const COVERAGE_BASIS={start_only:"Publisher start boundary only; end unknown, no
 const summary=(d,year=null)=>({id:d.id,title:d.t,publisher:d.p,...(environmentalSourceEvidence(d.id)?{reviewed_data_role:environmentalSourceEvidence(d.id).role,reviewed_geographic_scope:environmentalSourceEvidence(d.id).geography}:{}),...(datasetLifecycle(d.id,d.w)?{dataset_lifecycle:datasetLifecycle(d.id,d.w)}:{}),...(datasetTemporalSemantics(d.id,d.w)?{time_coverage_role:"observation_or_forecast_valid_time",time_coverage_note:"Indexed date bounds may include forecasts, not just measured observations."}:{}),kind:d.k||"dataset",topic:d.tp,formats:d.f,licence:d.l||NOT_DECLARED,licence_family:d.lf||"unknown",...(d.lc?{licence_conflict:true}:{}),...(d.ls?{licence_suggestion:{...d.ls,note:"Publisher-wide pattern only; not dataset-specific permission."}}:{}),access_tier:d.tier||null,updated:d.u||null,...(d.ub?{updated_basis:d.ub}:{}),...(d.qw?{data_quality_warning:d.qw}:{}),
   ...(d.ld?{latest_data:d.ld}:{}),...(d.dr?{record_refresh:{...d.dr,note:"Refresh label, not observation coverage."}}:{}),...(mapEditionEvidence(d.t,d.y)?{map_edition:mapEditionEvidence(d.t,d.y)}:{}),...(d.et?{event_date_bounds:{...d.et,note:"Commissioning dates in the observed register, not historical stock coverage."}}:{}),...(d.tr?{temporal_role:d.tr,temporal_role_note:"Snapshot reference dates are not continuous reporting periods."}:{}),...(d.dg?{disagreements:d.dg,disagreements_note:"Data checks to review: "+d.dg+(d.dg>1?" points":" point")+"; get_dataset lists them."}:{}),
   ...(d.y?{covers_years:d.y,...(d.ym?{covers_years_from:"read from the file"}:{}),...(d.yb?{coverage_basis:d.yb,coverage_note:COVERAGE_BASIS[d.yb]}:{})}:{}),...(d.fy?{file_observed_years:d.fy,file_coverage_note:"Reporting-year bounds from a whole-file profile; not a guarantee of observations for every intervening year."}:{}),...(d.fyv?{observed_year_labels:d.fyv,observed_year_note:"Labels in the selected whole-file reporting column, not proof of complete observations."}:{}),...(d.ry?{reviewed_observation_years:d.ry,reviewed_observation_note:"Dated measured-value spot checks, not full-year coverage."}:{}),...(year?{requested_year_evidence:yearCoverageEvidence(d,year)}:{}),...(d.oy?{reviewed_distribution_years:d.oy,reviewed_coverage_note:"Observed year bounds per reviewed edition; not a guarantee of every category, area or period. The publisher-declared period is retained separately."}:{}),...(d.lg?{languages:d.lg}:{}),...(d.ar?{access_rights:d.ar}:{}),
-  ...(structuredHint(d.id)?{structured_query:structuredHint(d.id)}:{}),hand_reviewed:!!d.c,...digitizedScope(d.id),landing_page:d.w||null,snippet:d.s||""});
+  ...(structuredHint(d.id)?{structured_query:structuredHint(d.id)}:TABLE_OF_RECORD[d.id]?{structured_query:{name:"historical_statistics",dataset:TABLE_OF_RECORD[d.id]}}:{}),hand_reviewed:!!d.c,...digitizedScope(d.id),landing_page:d.w||null,snippet:d.s||""});
 /** Search filters on the period a record covers and its language. Records that declare neither are left out when the filter is set. */
 const yearInRange=(range,year)=>Array.isArray(range)&&range[0]<=year&&year<=range[1];
 export function yearCoverageEvidence(d,year){
@@ -395,6 +398,18 @@ export function stripDownstreamContext(q){
 }
 /** Dataset search; a question about regional GDP also gets the figures themselves (regional-gdp.mjs), beside the datasets found. */
 export async function searchDatasets(reader,args={}){
+  const out=await searchWithFigures(reader,args);
+  // The digitized archive tables answer where nothing else settled the question; a reviewed observation or another tool goes first.
+  if(!out||out.error||!Array.isArray(out.results)||out.related_tool||args?.language||args?.open_licence_only||!["datasets","all"].includes(args?.scope||"datasets")||
+    Object.keys(out).some(k=>k.endsWith("_observation")||k==="analytical_capability_limit"))return out;
+  if(args?.topic&&!["transport","agriculture","economy","other"].includes(args.topic))return out;
+  const year=Number.isInteger(args?.covers_year)?args.covers_year:null;
+  const digitized=await digitizedAnswer(reader,String(args?.query||"").slice(0,200),out.results,{year}).catch(()=>null);
+  if(!digitized)return out;
+  const {query,scope,...rest}=out;
+  return{query,scope,...digitized,...rest};
+}
+async function searchWithFigures(reader,args={}){
   const out=await searchCatalogue(reader,args);
   if(!out||out.error||!["datasets","all"].includes(args?.scope||"datasets"))return out;
   const year=Number(args?.covers_year),q=String(args?.query||"").slice(0,200),gdp=await gdpAnswer(Number.isInteger(year)&&year>1900&&!q.includes(String(year))?q+" "+year:q,reader).catch(()=>null);
@@ -1212,7 +1227,7 @@ export async function getDataset(reader,args){
   };
   const profile=card?.validation?.status==="historical_unvalidated"?{profiled_at:card.profiled_at,validation:card.validation,historical_reported_rows:card.file.historical_rows,historical_reported_whole_file:card.file.historical_rows_exact}:card?.file?{validation:card.validation,rows:card.file.rows,rows_exact:!!card.file.rows_exact,...(card.file.rows_exact?{}:{rows_note:"Rows in the first "+Math.round((card.file.bytes_read||0)/1024)+" KiB read by the weekly check; the whole file has more."}),
     ...(measuredPeriod?{period:{from:measuredPeriod.from,to:measuredPeriod.to,column:measuredPeriod.column}}:{}),profiled_at:card.profiled_at}:null;
-  return{id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,hand_reviewed:!!d.c,...digitizedScope(d.id),
+  return{id:d.id,title:d.t,publisher:d.p,kind:d.k||"dataset",topic:d.tp,hand_reviewed:!!d.c,...digitizedScope(d.id),...(TABLE_OF_RECORD[d.id]?{structured_query:{name:"historical_statistics",dataset:TABLE_OF_RECORD[d.id],why:"The figures of this table can be queried directly, by place, type and year."}}:{}),
     ...(archive?{archive_evidence:archive}:{}),
     ...(datasetLifecycle(d.id,source)?{dataset_lifecycle:datasetLifecycle(d.id,source)}:{}),
     ...(datasetTemporalSemantics(d.id,source)?{series_time_semantics:datasetTemporalSemantics(d.id,source)}:{}),
@@ -1876,7 +1891,7 @@ export async function handleMcp(request,env,options={}){
       const wanted=msg.params?.protocolVersion,version=SUPPORTED_PROTOCOLS.includes(wanted)?wanted:SUPPORTED_PROTOCOLS[0];
       writeMcpUsage(env,{method:"initialize",trafficClass});
       return jsonResponse({jsonrpc:"2.0",id,result:{protocolVersion:version,capabilities:{tools:{listChanged:false}},serverInfo:{name:"belgium-open-data",title:"Belgian Open Data",version:MCP_VERSION},
-        instructions:"Belgian public data, answered from the official sources. For figures, use the answer tools: belgian_statistics (Statbel: population and income by municipality, province or region, rankings, inflation and health index, unemployment), air_quality (IRCEL-CELINE: now, forecast and annual means at an address), flood_risk (VMM's official flood-prone classes at an address in Flanders), river_levels (live river, canal and tide gauges in Flanders against their watch and alarm levels), weather (KMI/IRM: measured now, last days and a 48-hour forecast at a place), train_punctuality (Infrabel: a station, a train yesterday, an IC line or the network), and for the subsurface in Flanders subsurface_at_location, search_subsurface and get_subsurface_record (DOV). Their answers start with key_facts built from the data in the same answer; quote them with the reference date and cite the provenance block. To find datasets and files instead: search_datasets (Dutch, French or English; the official source first for common needs), get_dataset (licence, contact, link checks), preview_dataset (real columns and sample rows) and catalogue_overview. To tell a publisher about a problem in its data, contact_publisher drafts a message the user sends from their own mailbox. Catalogue results are metadata and link-check evidence, not statements about data correctness."+(DETAIL_ENABLED(env)?DETAIL_INSTRUCTIONS:"")}});
+        instructions:"Belgian public data, answered from the official sources. For figures, use the answer tools: belgian_statistics (Statbel: population and income by municipality, province or region, rankings, inflation and health index, unemployment), air_quality (IRCEL-CELINE: now, forecast and annual means at an address), flood_risk (VMM's official flood-prone classes at an address in Flanders), river_levels (live river, canal and tide gauges in Flanders against their watch and alarm levels), weather (KMI/IRM: measured now, last days and a 48-hour forecast at a place), train_punctuality (Infrabel: a station, a train yesterday, an IC line or the network), historical_statistics (figures from about 1953 to 2007 digitized from Statbel's printed archive: vehicles by municipality, fuel, age and make, slaughter, milk, sea fishing, industrial production, property sales; use it for past years the other tools do not have), and for the subsurface in Flanders subsurface_at_location, search_subsurface and get_subsurface_record (DOV). Their answers start with key_facts built from the data in the same answer; quote them with the reference date and cite the provenance block. To find datasets and files instead: search_datasets (Dutch, French or English; the official source first for common needs), get_dataset (licence, contact, link checks), preview_dataset (real columns and sample rows) and catalogue_overview. To tell a publisher about a problem in its data, contact_publisher drafts a message the user sends from their own mailbox. Catalogue results are metadata and link-check evidence, not statements about data correctness."+(DETAIL_ENABLED(env)?DETAIL_INSTRUCTIONS:"")}});
     }
     case"ping":return jsonResponse({jsonrpc:"2.0",id,result:{}});
     case"tools/list":return jsonResponse({jsonrpc:"2.0",id,result:{tools:toolsFor(env)}});

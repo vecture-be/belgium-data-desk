@@ -2,7 +2,7 @@
 
 ## Distribution-first public MCP contract (owner decision, 2026-12-06)
 
-The public MCP surface is frozen at 24 tools (server version 0.10.0). Preserve the published ChatGPT and Claude listings and their existing integrations. The exact deployed tool declaration fingerprint, canonicalized by scripts/mcp-contract-drift.mjs, is locked in mcp-public-contract.lock.json. CI rejects changes to names, descriptions, schemas, examples as exposed in descriptions, annotations, and any other declaration metadata, even if the tool count stays constant.
+The public MCP surface is frozen at 24 tools (server version 0.11.0). Preserve the published ChatGPT and Claude listings and their existing integrations. The exact deployed tool declaration fingerprint, canonicalized by scripts/mcp-contract-drift.mjs, is locked in mcp-public-contract.lock.json. CI rejects changes to names, descriptions, schemas, examples as exposed in descriptions, annotations, and any other declaration metadata, even if the tool count stays constant.
 
 - Improve existing tools internally: correctness, source evidence, coverage, matching, reliability, latency, and validated data access.
 - Do not add, remove, rename or materially change a public tool, or change the registry identity or endpoint, without explicit prior owner approval. Do not edit the lock merely to make CI green. An approved contract change requires a documented marketplace impact assessment (including both ChatGPT and Claude), explicit version increase, a reviewed lock update, contract/compatibility tests, deployment and connector-level verification.

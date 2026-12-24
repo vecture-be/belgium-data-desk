@@ -21,7 +21,7 @@ The public service combines a searchable catalogue, browser-based analysis and r
 | `search_datasets`, `get_dataset`, `catalogue_overview` | The catalogue: metadata, licence, contact, link checks. For 21 common needs the official source is pinned first with guidance (`public/dataset-authority-v1.mjs`). |
 | `preview_dataset` | Real columns and first rows, read from the publisher: CSV/TSV, Excel (large files by byte ranges), text tables in ZIP files, and map layers (WFS, OGC API Features). Statbel's Access databases come from a dated snapshot |
 | `real_estate_prices`, `bankruptcy_statistics`, `vat_enterprise_statistics` | Statbel and rental sources: house prices and rents, monthly bankruptcies since 2005, VAT-registered enterprises |
-| `historical_statistics`, `query_structured_dataset` | Digitized Statbel archive tables, and reviewed tables that can be filtered directly |
+| `historical_statistics`, `query_structured_dataset` | Digitized Statbel archive tables (vehicles, slaughter, milk, sea fishing, industry, property sales, about 1953 to 2007), and reviewed tables that can be filtered directly |
 | `belgian_statistics` | Statbel: population, income, inflation, unemployment by municipality, province, region |
 | `air_quality` | IRCEL-CELINE: now, forecast, annual means against WHO and EU limits |
 | `flood_risk` | VMM's official flood-prone maps (Flanders) |

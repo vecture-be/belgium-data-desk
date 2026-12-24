@@ -1,22 +1,28 @@
 import {defineTool} from "../lib/tool-contract.mjs";
 import structuredTool from "./query-structured-dataset.mjs";
 import {regionalCountEvidence} from "../lib/regional-count-evidence.mjs";
+import {HISTORICAL_TABLES} from "../lib/historical-tables-config.mjs";
+import {queryTable} from "../lib/historical-tables.mjs";
 import {queryHistorical,mergeData,EXTRA_FILES} from "../public/historical-data/query-v1.mjs";
 export default defineTool({
   name:"historical_statistics",
-  title:"Historical Belgian statistics — source-checked preview",
-  description:"Queries selected aggregate values digitized by Belgium Data Desk from historical Statbel PDFs: inland freight (selected years 1965–2006), national television registrations (1973–1986), and national property sales — number sold, proceeds and average price of houses, villas, apartments, building land, commercial and industrial buildings, industrial land, farmland and pasture (1975–2004; Belgian francs to 1998, euro from 1999; the last five groups extracted automatically and confirmed by at least two independent PDFs), and property_sales_regional: sales and proceeds of houses, villas, apartments and building land by region, province and arrondissement (NIS code in area) for the years whose tables passed administrative sum checks and the national anchor. This is a limited, AI-assisted source-checked preview, not an official Statbel distribution or a complete archive. No estimates or missing-year interpolation. Returns exact source edition, PDF page, units, licence and methodological caveats.",
+  title:"Historical Belgian statistics — digitized archive tables",
+  description:"Figures from Statbel's printed archive, digitized by Belgium Data Desk; most exist nowhere else as data. Vehicles: on the road by municipality 1953–2005, by fuel, age and engine size; new registrations by municipality 1955–2006, make and fuel; second-hand registrations by place, make, model and fuel 1994–2006. Farming and fishing: slaughtered animals by species and province 1963–2007, milk collected 1965–2007, sea-fish landings 1962–2007. Industry: production by PRODCOM product 1994–2004, jobs, wages and orders by activity 1997–2004. Also inland freight (selected years 1965–2006), television registrations 1973–1986 and property sales, national 1975–2004 and by region, province or arrondissement (property_sales_regional). For the newer tables put what you need in select, in plain words; a word that is not understood returns the choices. Returns the figures with source PDF and page, units, missing years and notes on breaks. Only figures confirmed by printed sums or repeated printings are released; missing is not zero and nothing is estimated. Not an official Statbel distribution, and not for recent years.",
   inputSchema:{type:"object",properties:{
-    dataset:{type:"string",enum:["inland_navigation","television_registrations","property_sales","property_sales_regional"],description:"Choose one of the currently available historical series."},
+    dataset:{type:"string",enum:["inland_navigation","television_registrations","property_sales","property_sales_regional",...Object.keys(HISTORICAL_TABLES)],description:"The table. vehicle_stock = vehicles on the road by municipality; vehicles_by_fuel, vehicles_by_age and cars_by_engine_size are national; vehicle_registrations are new vehicles; second_hand_* are used vehicles."},
+    select:{type:"string",maxLength:200,description:"All tables except inland_navigation, television_registrations and property_sales*: what you need, in a few words in Dutch, French or English, e.g. 'diesel, cars', 'Volkswagen Golf, Hainaut', 'pigs, carcass weight, provinces'. Products and industrial activities: Dutch or French words, or the code. Leave a make or model out to get the most registered ones of a year."},
     year_from:{type:"integer",minimum:1800,maximum:2026,description:"Inclusive earliest observation year."},
     year_to:{type:"integer",minimum:1800,maximum:2026,description:"Inclusive latest observation year."},
-    scope:{type:"string",enum:["total","domestic","belgium","houses","villas","apartments","building_land","commercial_buildings","industrial_buildings","industrial_land","farmland","pasture"],description:"Total or domestic freight; belgium for television; for property sales: houses, villas, apartments, building_land, commercial_buildings, industrial_buildings, industrial_land, farmland or pasture."},
-    area:{type:"string",pattern:"^[0-9]{5}$",description:"property_sales_regional only: NIS code of a region (02000 Flanders, 03000 Wallonia, 04000 Brussels), province (e.g. 10000 Antwerpen, 20001 Vlaams-Brabant) or arrondissement (e.g. 11000 Antwerpen, 44000 Gent, 62000 Luik)."},
-    metric:{type:"string",enum:["goods_1000_t","goods_1000_tkm","registered_holders","sales","area_are","proceeds_1000_bef","average_price_1000_bef","average_price_bef_per_m2","proceeds_eur","average_price_eur","average_price_eur_per_m2"],description:"Freight weight or tonne-kilometres; television registrations; for property sales: sales (count), area_are (land area sold, in are: 100 m² each), proceeds and average price in BEF (to 1998) or EUR (from 1999)."}
+    frequency:{type:"string",enum:["year","quarter","month"],description:"Default year. Quarters exist for slaughter; months for milk_collection, sea_fishing, industrial_production and second_hand_by_make (2005–2006)."},
+    area:{type:"string",maxLength:80,description:"A municipality, 'arrondissement Gent', province, region or NIS code, e.g. 'Gent' or 44021. property_sales_regional takes only the NIS code of a region (02000 Flanders, 03000 Wallonia, 04000 Brussels), province (10000 Antwerpen, 20001 Vlaams-Brabant) or arrondissement (11000 Antwerpen, 44000 Gent, 62000 Luik)."},
+    scope:{type:"string",enum:["total","domestic","belgium","houses","villas","apartments","building_land","commercial_buildings","industrial_buildings","industrial_land","farmland","pasture"],description:"Only for the first four datasets. Total or domestic freight; belgium for television; for property sales: houses, villas, apartments, building_land, commercial_buildings, industrial_buildings, industrial_land, farmland or pasture."},
+    metric:{type:"string",enum:["goods_1000_t","goods_1000_tkm","registered_holders","sales","area_are","proceeds_1000_bef","average_price_1000_bef","average_price_bef_per_m2","proceeds_eur","average_price_eur","average_price_eur_per_m2"],description:"Only for the first four datasets. Freight weight or tonne-kilometres; television registrations; for property sales: sales (count), area_are (land area sold, in are: 100 m² each), proceeds and average price in BEF (to 1998) or EUR (from 1999)."}
   },required:["dataset"],additionalProperties:false},
   source:{publisher:"Statbel",licence:"CC BY 4.0",url:"https://statbel.fgov.be/en/open-data/dcat-catalogue-statbels-archive-publications"},
   hosts:[],maxRequests:0,
   async run(client,args,ctx){
+    if(Object.hasOwn(HISTORICAL_TABLES,args.dataset||""))return queryTable(ctx.assets,args);
+    if(args.select!==undefined||args.frequency!==undefined)return {error:"select and frequency are for the other tables; "+args.dataset+" uses scope and metric."};
     let data=await ctx.assets.json("/historical-data/observations-v1.json");
     if(!data)return {error:"The historical preview data are not available."};
     if(Object.hasOwn(EXTRA_FILES,args.dataset||"")){
@@ -66,8 +72,10 @@ export default defineTool({
   },
   examples:[
     {args:{dataset:"inland_navigation",year_from:2006,year_to:2006,scope:"total",metric:"goods_1000_t"},note:"What was total inland freight in 2006?",replay:true},
-    {args:{dataset:"television_registrations",year_from:1977,year_to:1986},note:"Historical television licence totals from 1977 to 1986."},
+    {args:{dataset:"vehicle_stock",select:"cars",area:"Gent",year_from:1985,year_to:1985},note:"How many cars were there in Gent in 1985?"},
+    {args:{dataset:"vehicles_by_fuel",select:"diesel, petrol, cars"},note:"How did diesel overtake petrol, 1974–2005?"},
     {args:{dataset:"property_sales",scope:"apartments",metric:"average_price_1000_bef",year_from:1975,year_to:1998},note:"Average apartment sale price in Belgium, 1975–1998."},
+    {args:{dataset:"second_hand_car_models",select:"Hainaut",year_from:2002,year_to:2002},note:"Most registered second-hand car models in Hainaut, 2002."},
     {args:{dataset:"property_sales_regional",scope:"houses",area:"44000",metric:"sales"},note:"Houses sold in the arrondissement of Gent, by year."}
   ]
 });
