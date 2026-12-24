@@ -134,6 +134,33 @@ const FASFC_NAMES=["fasfc","favv","afsca","favv fasfc","favv afsca","afsca favv"
 const AWV_NAMES=["awv","agentschap wegen en verkeer","flemish roads and traffic agency","flemish roads agency","agence flamande des routes et de la circulation"];
 const REVIEWED_CONCEPTS=[
  // Everyday subjects that portals title in one language only, or whose words resemble another subject (stations/stationnement, lucht/luchtfoto).
+ {term:"nursinghomeconcept",key:"~nursinghomeconcept",aliases:["nursing homes","nursing home","rusthuis","rusthuizen","woonzorgcentrum","woonzorgcentra","maison de repos","maisons de repos","retirement homes"],queryOnlyAliases:["ouderenvoorzieningen","care homes"]},
+ {term:"heatpumpconcept",key:"~heatpumpconcept",aliases:["heat pump","heat pumps","warmtepomp","warmtepompen","pompe a chaleur","pompes a chaleur"]},
+ {term:"streetlightingconcept",key:"~streetlightingconcept",aliases:["street lighting","street lights","public lighting","openbare verlichting","straatverlichting","eclairage public"],evidence:["des luminaires"]},
+ {term:"swimmingpoolconcept",key:"~swimmingpoolconcept",aliases:["swimming pool","swimming pools","zwembad","zwembaden","piscine","piscines"]},
+ {term:"milkproductionconcept",key:"~milkproductionconcept",aliases:["milk production","melkproductie","production laitiere"],queryOnlyAliases:["milk","melk","lait"],evidence:["milk and cream collected","milk and milk product statistics"]},
+ {term:"trainpassengerconcept",key:"~trainpassengerconcept",aliases:["train passengers","treinreizigers","voyageurs en train"],queryOnlyAliases:["passengers per station","reizigers per station","aantal reizigers per station","voyageurs par gare","passagers par gare"],evidence:["voyageurs montes en gare"]},
+ {term:"surnameconcept",key:"~surnameconcept",aliases:["surname","surnames","familienamen","familienaam","achternamen","noms de famille","nom de famille"]},
+ {term:"firstnameconcept",key:"~firstnameconcept",aliases:["first names","voornamen","prenoms"],queryOnlyAliases:["baby names","babynamen"]},
+ {term:"municipalelectionconcept",key:"~municipalelectionconcept",aliases:["municipal elections","local elections","gemeenteraadsverkiezingen","elections communales"],queryOnlyAliases:["gemeenteverkiezingen"],evidence:["elections of municipal councils"]},
+ {term:"publicdebtconcept",key:"~publicdebtconcept",aliases:["public debt","government debt","staatsschuld","overheidsschuld","dette publique"],queryOnlyAliases:["national debt","dette de l etat"]},
+ {term:"marketplaceconcept",key:"~marketplaceconcept",aliases:["street markets","weekmarkt","weekmarkten","openbare markten","marches de plein air","marches alimentaires","marches annuels"],queryOnlyAliases:["markten","weekly markets","food markets","marches hebdomadaires"],evidence:["les marches"]},
+ {term:"theatreconcept",key:"~theatreconcept",aliases:["theatre","theatres","theater","theaters"],queryOnlyAliases:["schouwburgen"]},
+ {term:"cemeteryconcept",key:"~cemeteryconcept",aliases:["cemetery","cemeteries","begraafplaats","begraafplaatsen","kerkhof","kerkhoven","cimetiere","cimetieres"]},
+ {term:"influenzaconcept",key:"~influenzaconcept",aliases:["influenza","griep","grippe"],queryOnlyAliases:["flu"]},
+ {term:"suicideconcept",key:"~suicideconcept",aliases:["suicide","suicides","zelfdoding","zelfdodingen","zelfmoord"]},
+ {term:"disabilityconcept",key:"~disabilityconcept",aliases:["personen met een handicap","personnes handicapees","personnes en situation de handicap","persons with disabilities","gezondheidsproblemen of handicap"],queryOnlyAliases:["people with disabilities"]},
+ {term:"droughtconcept",key:"~droughtconcept",aliases:["drought","droughts","droogte","secheresse","secheresses"],evidence:["droogtestudie"]},
+ {term:"hydrogenconcept",key:"~hydrogenconcept",aliases:["hydrogen refuelling stations","hydrogen refueling stations"],queryOnlyAliases:["hydrogen","waterstof","hydrogene"]},
+ {term:"recyclingparkconcept",key:"~recyclingparkconcept",aliases:["recycling park","recycling parks","recyclagepark","recyclageparken","containerpark","containerparken","recyparc","recyparcs","recypark","parc a conteneurs","parcs a conteneurs"]},
+ {term:"cashmachineconcept",key:"~cashmachineconcept",aliases:["cash machines","geldautomaat","geldautomaten","bankautomaten","guichets automatiques bancaires","distributeurs de billets"],queryOnlyAliases:["atm","atms","bancontact automaten"]},
+ {term:"dogconcept",key:"~dogconcept",aliases:["dog areas","hondenweide","hondenweiden","hondentoilet","hondentoiletten"],queryOnlyAliases:["dog","dogs","hond","honden","chien","chiens"],evidence:["pour chiens","de chiens et de chats","chiens admis"]},
+ {term:"meatconsumptionconcept",key:"~meatconsumptionconcept",aliases:["meat consumption","vleesconsumptie","consommation de viande"],evidence:["supply balance sheets for meat"]},
+ {term:"waveheightconcept",key:"~waveheightconcept",aliases:["wave height","golfhoogte","hauteur des vagues","hauteur de vagues"],queryOnlyAliases:["golven"]},
+ {term:"drinkingfountainconcept",key:"~drinkingfountainconcept",aliases:["drinking fountains","drinking fountain","drinkfonteinen","drinkfontein","drinkwaterplekken","drinkwaterfonteinen","fontaines a eau potable"],queryOnlyAliases:["fontaines a eau","tap water points"]},
+ {term:"bridgeconcept",key:"~bridgeconcept",aliases:["bridges","bruggen"],queryOnlyAliases:["ponts"]},
+ {term:"elevationmodelconcept",key:"~elevationmodelconcept",aliases:["digital elevation model","digital terrain model","digital surface model","digitaal hoogtemodel","digitaal terreinmodel","hoogtemodel","modele numerique de terrain","modele numerique de surface"],queryOnlyAliases:["elevation","hoogtekaart"]},
+ {term:"refugeeconcept",key:"~refugeeconcept",aliases:["refugees","vluchtelingen"],queryOnlyAliases:["refugee","refugies"]},
  {term:"windturbineconcept",key:"~windturbineconcept",aliases:["windturbine","windturbines","windmolen","windmolens","windmolenpark","windmolenparken","wind turbine","wind turbines","eolienne","eoliennes"],queryOnlyAliases:["windpark","windparken","wind farm","wind farms","parc eolien","parcs eoliens"]},
  {term:"livestockconcept",key:"~livestockconcept",aliases:["livestock","veestapel","veestapels","cheptel","cheptels"],queryOnlyAliases:["pig population","cattle population","number of pigs","number of cows","aantal varkens","aantal koeien","aantal runderen","varkensstapel","rundveestapel","nombre de vaches","nombre de porcs"]},
  {term:"lifeexpectancyconcept",key:"~lifeexpectancyconcept",aliases:["life expectancy","life tables","levensverwachting","sterftetafels","esperance de vie","tables de mortalite"]},
@@ -211,7 +238,7 @@ export function reviewedSearchQuery(query){
   // authoritative-source logic, without translating arbitrary qualifiers.
   const translations={"bevolkerung nach gemeinde":"population by municipality","bevolkerung pro gemeinde":"population by municipality","zugpunktlichkeit":"train punctuality","luftqualitat":"luchtkwaliteit",
     // only as the whole question: "national parks" and "parcs d'activité" are other subjects
-    "parks":"publicparkconcept","parcs":"publicparkconcept"};
+    "disability":"disabilityconcept","handicap":"disabilityconcept","marches":"marketplaceconcept","markets":"marketplaceconcept","parks":"publicparkconcept","parcs":"publicparkconcept"};
   if(Object.hasOwn(translations,q))return translations[q];
   // Longest phrase wins across the entire registry, not merely within a rule.
   // In particular, food safety inspections is not a broad food safety query.

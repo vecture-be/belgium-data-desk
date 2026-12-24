@@ -127,7 +127,7 @@ export const AUTHORITIES=[
   {
     need:"population counts",
     when:[["population","bevolking","inwoners","habitants","inhabitants","residents","demografie","demographie","demography"]],
-    unless:["waste","afval","dechets"],
+    unless:["waste","afval","dechets","prison","prisons","gevangenis","gevangenissen","carcerale"],
     unlessExact:["density","densities","densite","densites","dichtheid","bevolkingsdichtheid","bevolkingsdichtheden"],
     ids:["curated:statbel-pop-residence-2026","curated:statbel-pop-sector-2025-new","curated:statbel-refnis-2025"],
     why:"Statbel, the Belgian statistical office, publishes the official population on 1 January from the National Register, by municipality and statistical sector.",
