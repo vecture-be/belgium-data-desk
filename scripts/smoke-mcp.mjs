@@ -39,6 +39,7 @@ const CALLS=[
   ["weather",{address:"Grote Markt 1, 3000 Leuven"}],
   ["train_punctuality",{station:"Leuven"}],
   ["electricity_grid",{}],
+  ["historical_statistics",{dataset:"vehicle_stock",select:"cars",area:"Gent",year_from:1985,year_to:1985}],
   ["historical_statistics",{dataset:"inland_navigation",year_from:2006,year_to:2006,scope:"total",metric:"goods_1000_t"}],
   ["query_structured_dataset",{dataset_id:"national:NodeID674",edition:"compare",scope:"houses",area:"44000",year_from:2018,year_to:2018,period:"Q1"}],
   ["bankruptcy_statistics",{month_from:BANKRUPTCY.month,month_to:BANKRUPTCY.month}],

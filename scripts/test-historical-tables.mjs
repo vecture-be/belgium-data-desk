@@ -1,0 +1,82 @@
+// historical_statistics on the digitized archive tables. Expected figures are read from the released CSV files by an independent
+// reader here, never from the shards; plus the refusals that keep an answer from being about something else.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import tool from "../tools/historical-statistics.mjs";
+import { checkAnswer, checkArgs } from "../lib/tool-contract.mjs";
+import { HISTORICAL_TABLES, TABLE_OF_RECORD } from "../lib/historical-tables-config.mjs";
+import { digitizedAnswer, exampleSelect, tableFor } from "../lib/historical-tables.mjs";
+
+const pub=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../public");
+let reads=0;const cache=new Map();
+const freeze=v=>{if(v&&typeof v==="object"&&!Object.isFrozen(v)){Object.freeze(v);for(const k in v)freeze(v[k])}return v};
+const assets={json:async p=>{reads++;if(!cache.has(p)){let v=null;try{v=freeze(JSON.parse(fs.readFileSync(path.join(pub,p),"utf8")))}catch{}cache.set(p,v)}return cache.get(p)}};
+const ask=async(dataset,args={})=>{const a={dataset,...args};assert.deepEqual(checkArgs(tool.inputSchema,a),[]);reads=0;const r=await tool.run(null,a,{assets});
+  assert.deepEqual(checkAnswer(r),[],dataset+" "+JSON.stringify(args));assert.ok(reads<=16,"asset reads "+reads);return r};
+/** Independent, simple CSV reader. */
+const rows=f=>{const lines=fs.readFileSync(path.join(pub,"historical-data",f),"utf8").replace(/^\ufeff/,"").trim().split(/\r?\n/).map(l=>[...l.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map(m=>m[1].replace(/^"|"$/g,"").replaceAll('""','"')));
+  const h=lines[0].slice(0,-1);return lines.slice(1).map(l=>Object.fromEntries(h.map((k,i)=>[k,l[i]])))};
+const value=(r,period,match={})=>{const s=r.series.filter(s=>Object.entries(match).every(([k,v])=>String(s[k]).includes(v)));assert.equal(s.length,1,"one series for "+JSON.stringify(match)+", got "+s.length);return s[0].values.find(v=>v[0]===String(period))?.[1]};
+const V="vehicles/";
+
+// every table answers, with sources that resolve to a Statbel PDF
+for(const [id,t] of Object.entries(HISTORICAL_TABLES)){
+  assert.ok(tool.inputSchema.properties.dataset.enum.includes(id));
+  const r=await ask(id,{select:exampleSelect(id)});assert.ok(!r.error,id+": "+r.error);
+  assert.ok(Object.values(r.sources).every(u=>/^https:\/\/doc\.statbel\.fgov\.be\/publications\/S\d{3}\.A\d\/[^/]+\.pdf$/.test(u)),id);
+  assert.ok(fs.existsSync(path.join(pub,t.page,"index.html")),id+": page");
+}
+const atlas=fs.readFileSync(path.join(pub,"dataset-atlas-completeness-v4.mjs"),"utf8");
+for(const id of Object.keys(TABLE_OF_RECORD))assert.ok(atlas.includes('"'+id.replace("curated:","")+'"'),id+" is a catalogue record");
+for(const m of atlas.matchAll(/"id": "(vecture-digitized-[^"]+)"/g))assert.ok(TABLE_OF_RECORD["curated:"+m[1]],m[1]+": a digitized record without a queryable table");
+
+// figures against the released files
+const stock=rows(V+"vehicle-stock-v1.csv"),gent=stock.find(r=>r.year==="1985"&&r.area_nis==="44021");
+let r=await ask("vehicle_stock",{select:"cars",area:"Gent",year_from:1985,year_to:1985});
+assert.equal(value(r,1985),Number(gent.passenger_cars));assert.equal(r.series[0].values[0][3],Number(gent.source_page));assert.match(r.sources[r.series[0].values[0][2]],new RegExp(gent.source_pdf));
+assert.ok(r.key_facts.some(f=>f.includes("arrondissement")&&f.includes("44000")),"the other Gent is named");
+r=await ask("vehicle_stock",{select:"personenwagens arrondissement Gent 1980"});assert.equal(value(r,1980),Number(stock.find(x=>x.year==="1980"&&x.area_nis==="44000").passenger_cars));
+// a sample of places and years, every vehicle type
+for(let i=7;i<stock.length;i+=1499){const x=stock[i];if(!x.area_nis)continue;const a=await ask("vehicle_stock",{area:x.area_nis,year_from:Number(x.year),year_to:Number(x.year)});
+  for(const [c,l] of [["passenger_cars","Passenger cars"],["buses_coaches","Buses"],["motorcycles","Motorcycles"],["total","All vehicles"]])if(x[c]!=="")assert.equal(value(a,x.year,{vehicle:l}),Number(x[c]),x.area_nl+" "+x.year+" "+c)}
+const fuel=rows(V+"fuel-and-age/vehicles-by-fuel-1974-2005-v1.csv");
+r=await ask("vehicles_by_fuel",{select:"diesel, petrol, cars"});
+for(const x of fuel.filter(x=>["diesel","petrol"].includes(x.fuel)))assert.equal(value(r,x.year,{fuel:x.fuel==="diesel"?"Diesel":"Petrol"}),Number(x.passenger_cars));
+r=await ask("vehicles_by_fuel",{select:"diesel farm tractors 1976"});assert.equal(r.series[0].values[0][1],null,"a misprint stays empty");assert.match(JSON.stringify(r.key_facts),/printed 59468/);
+// national years that come from the fuel table; 2005, where Statbel's own tables differ, keeps the municipality table
+r=await ask("vehicle_stock",{select:"cars",area:"Belgium"});assert.equal(value(r,1975),2613835);assert.equal(value(r,2005),4918619);
+r=await ask("vehicle_registrations",{select:"goods vehicles",area:"Belgium",year_from:1970,year_to:2006});assert.ok(value(r,1970)===undefined&&value(r,2006)===63651,"goods vehicles are not joined to the other table");
+r=await ask("second_hand_car_models",{select:"Volkswagen Golf 2002, Hainaut"});assert.equal(value(r,2002),6243);
+r=await ask("second_hand_by_make",{year_from:2004,year_to:2004});assert.equal(r.ranking[0].rows[0][0],"Volkswagen");assert.equal(r.ranking[0].printed_total,Number(rows(V+"second-hand/second-hand-by-make-and-province-2000-2004-v1.csv").find(x=>x.year==="2004"&&x.make==="All makes"&&x.vehicle_type==="cars").belgium));
+r=await ask("second_hand_by_make",{select:"BMW",frequency:"month"});assert.equal(r.series[0].values.length,24);
+const pigs=rows("slaughter/slaughter-total-v1.csv").filter(x=>x.species==="pigs"&&x.measure==="head");
+r=await ask("slaughter",{select:"varkens, provincies",year_from:2000,year_to:2000});assert.equal(r.series.length,pigs.filter(x=>x.period==="2000"&&/^([1-9]0000|2000[12])$/.test(x.area_nis)).length);
+assert.equal(value(r,2000,{area:"West"}),Number(pigs.find(x=>x.period==="2000"&&x.area_nis==="30000").value));
+r=await ask("milk_collection",{select:"milk",year_from:1984,year_to:1984});assert.equal(value(r,1984),Number(rows("dairy/milk-collection-v1.csv").find(x=>x.product==="total"&&x.measure==="quantity"&&x.period==="1984").value));
+r=await ask("industrial_production",{select:"1596, value"});assert.deepEqual(r.series.map(s=>s.unit).sort(),["1000 BEF","EUR"],"currencies are never one series");assert.equal(value(r,2004,{unit:"EUR"}),1456803426);
+r=await ask("industry_activity",{select:"15.2 persons employed"});assert.equal(value(r,2004),1409);
+
+// refusals: nothing is dropped silently, nothing outside the tables is estimated
+for(const [id,args,re] of [["vehicles_by_fuel",{select:"hybrid cars"},/Not understood.*hybrid.*Diesel/],["vehicle_stock",{area:"Atlantis"},/No area/],["vehicle_stock",{area:"Gent",year_from:2010},/1953 to 2005/],
+  ["vehicles_by_fuel",{area:"Gent"},/no areas/],["industrial_production",{select:"bier"},/1596 Bier van mout/],["industrial_production",{},/Say which/],["vehicle_stock",{scope:"total"},/select/],["vehicles_by_age",{frequency:"month"},/yearly/],
+  ["second_hand_car_models",{select:"Volkswagen Zeppelin"},/No model/],["property_sales",{select:"houses"},/scope and metric/],["vehicle_stock",{year_from:2000,year_to:1990},/after/]]){
+  const e=await ask(id,args);assert.match(e.error||"no error",re,id+" "+JSON.stringify(args));}
+r=await ask("vehicle_stock",{select:"cars per gemeente 1985"});assert.ok(r.key_facts.some(f=>/figure for Belgium/.test(f)));
+r=await ask("vehicle_stock",{select:"cars",area:"44021"});assert.ok(r.key_facts.some(f=>/1 January 1977/.test(f)));
+r=await ask("vehicle_registrations_by_make",{select:"Volkswagen cars"});assert.ok(r.series.length===2&&r.series[0].table!==r.series[1].table,"two tables, two series");
+
+r=await ask("vehicle_registrations_by_make",{select:"opel, cars",year_from:2004,year_to:2006});assert.deepEqual(r.series.flatMap(s=>s.values.map(v=>v[0])).sort(),["2004","2005","2006"],"names as printed belong to their make");
+
+// from a search to the right table
+for(const [q,t] of [["aantal personenwagens per gemeente 1985","vehicle_stock"],["new cars registered 1990","vehicle_registrations"],["tweedehandswagens per merk 2001","second_hand_by_make"],["voitures diesel 1990","vehicles_by_fuel"],["age of cars 1980","vehicles_by_age"],["slachtingen varkens 1990","slaughter"],["zeevisserij 1975","sea_fishing"],["population 1980",null],["milk price 1990",null]])assert.equal(tableFor(q),t,q);
+const hit=[{id:"curated:vecture-digitized-statbel-vehicle-stock-1977-2005"}];
+r=await digitizedAnswer(assets,"How many cars were there in Gent in 1985?",hit);assert.match(r.digitized_answer.key_facts[0],/76,921/);assert.equal(r.related_tool.dataset,"vehicle_stock");
+r=await digitizedAnswer(assets,"purple cars 1985",hit);assert.ok(!r.digitized_answer&&r.related_tool,"an unknown word gives the tool, not a figure");
+r=await digitizedAnswer(assets,"electric cars Belgium",[{id:"curated:vecture-digitized-statbel-vehicle-stock-by-fuel-1974-2005"}]);assert.ok(!r.digitized_answer&&/recent years/.test(r.related_tool.why),"an undated question gets no old figure");
+r=await digitizedAnswer(assets,"Volkswagen Golf second-hand 2002",[{id:"curated:vecture-digitized-statbel-second-hand-vehicles-car-models-by-province-2000-2002"}]);assert.match(r.digitized_answer.key_facts[0],/50,886/);
+r=await digitizedAnswer(assets,"Volkswagen 2002",[{id:"curated:vecture-digitized-statbel-second-hand-vehicles-car-models-by-province-2000-2002"}]);assert.ok(!r.digitized_answer,"used or new is not decided silently");
+r=await digitizedAnswer(assets,"most popular car brands 1970",hit);assert.match(r.digitized_answer.key_facts[0],/Ford/);
+assert.equal(await digitizedAnswer(assets,"cars per municipality 2024",hit),null);assert.equal(await digitizedAnswer(assets,"cars per municipality",[{id:"national:x"}]),null);
+console.log("historical tables ok: "+Object.keys(HISTORICAL_TABLES).length+" tables, "+cache.size+" shards read");

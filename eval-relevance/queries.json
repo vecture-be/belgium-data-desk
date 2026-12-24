@@ -1312,26 +1312,31 @@
   {
     "q": "aantal personenwagens per gemeente 1985",
     "expect": "Vehicle stock by municipality",
-    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-1977-2005"
+    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-1977-2005",
+    "required_related_tool": "historical_statistics"
   },
   {
     "q": "nombre de voitures par commune 1985",
     "expect": "Vehicle stock by municipality",
-    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-1977-2005"
+    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-1977-2005",
+    "required_related_tool": "historical_statistics"
   },
   {
     "q": "aantal dieselwagens 1995",
     "expect": "Vehicle stock by fuel",
-    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-by-fuel-1974-2005"
+    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-by-fuel-1974-2005",
+    "required_related_tool": "historical_statistics"
   },
   {
     "q": "diesel cars Belgium 1990",
     "expect": "Vehicle stock by fuel",
-    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-by-fuel-1974-2005"
+    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-by-fuel-1974-2005",
+    "required_related_tool": "historical_statistics"
   },
   {
     "q": "ouderdom personenwagens 1990",
     "expect": "Vehicle stock by age",
-    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-by-age-1970-2005"
+    "required_id": "curated:vecture-digitized-statbel-vehicle-stock-by-age-1970-2005",
+    "required_related_tool": "historical_statistics"
   }
 ]
