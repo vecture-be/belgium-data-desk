@@ -1,5 +1,6 @@
 // Pure catalogue-curation helpers shared by the harvest, the index builder and tests.
 // Everything here is deterministic metadata interpretation: nothing fetches, nothing guesses beyond the stated rules.
+import { registerPaperwork } from "../public/register-files-v1.mjs";
 import { createHash } from "node:crypto";
 import { KIND_LABELS, TOPIC_LABELS, topicOf } from "../public/dataset-taxonomy-v1.mjs";
 export { KIND_LABELS, TOPIC_LABELS, topicOf };
@@ -55,7 +56,7 @@ export function kindOf(item){
 // Tier answers: "what can I actually do with this right now?"  Only the probe can earn READY.
 export function accessTier(item,health={}){
   const dists=item.distributions||[];
-  if(!dists.length)return"metadata";
+  if(!dists.length||registerPaperwork(dists.map(d=>d.url)))return"metadata";
   const tab=dists.filter(d=>formatClass(d.format)==="tabular");
   if(tab.some(d=>health[d.url]?.ok&&health[d.url]?.formatMatch===true))return"ready";
   if(tab.length)return health&&tab.every(d=>health[d.url]&&!health[d.url].ok)?"broken":"download";

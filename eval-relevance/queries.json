@@ -1493,5 +1493,30 @@
     "expect": "income",
     "required_top1": "^Fiscal statistics on income",
     "required_related_tool": "belgian_statistics"
+  },
+  {
+    "q": "hernieuwbare energie aandeel",
+    "expect": "renewable|hernieuwbare",
+    "required_top1": "^Renewable energy"
+  },
+  {
+    "q": "export per country",
+    "expect": "trade|handel",
+    "required_top1": "^Buitenlandse handel"
+  },
+  {
+    "q": "deaths by month",
+    "expect": "deaths",
+    "required_top1": "deaths"
+  },
+  {
+    "q": "décès par mois",
+    "expect": "deaths",
+    "required_top1": "deaths"
+  },
+  {
+    "q": "burglaries by municipality",
+    "expect": "criminal|burglary",
+    "required_top1": "^Recorded criminal facts"
   }
 ]

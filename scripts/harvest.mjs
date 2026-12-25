@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { fetchNationalCatalogue, thinNationalCatalogue } from "./national-dcat.mjs";
+import { fetchNationalCatalogue, thinNationalCatalogue, dropDelisted } from "./national-dcat.mjs";
 import { kindOf, normalizeLicense, topicOf } from "./curate.mjs";
 import { RELAY_INDEX_PATH, writeRelayIndex } from "./relay-index-lib.mjs";
 import { getJsonOnce, getJsonRetry, odsAttachments, odsContact, restoreNational, retryTransient } from "./harvest-fetch.mjs";
@@ -84,8 +84,10 @@ async function odsPages(host){
 }
 const normTitle=t=>String(t||"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 // Aggregator portals (ODWB) federate datasets that portals we harvest directly already publish; the dedicated-portal record wins.
+const portalListings=new Map();   // host -> the dataset ids the portal lists now
 async function harvestOds(host,provider,{publisherFromMeta=false,skipPublishers=null,skipTitles=null,fieldCap=80}={}){
   const rows=await odsPages(host);
+  if(rows.length<2000)portalListings.set(host,new Set(rows.map(x=>x.dataset?.dataset_id||x.dataset_id)));
   const basics=rows.map(x=>{
     const d=x.dataset||x,m=d.metas?.default||d.metas?.en||d.metas?.nl||d.metas?.fr||{},id=d.dataset_id||x.dataset_id;
     const fields=(d.fields||x.fields||[]).map(f=>({name:f.name||f.id,label:f.label||f.name||f.id,type:f.type||f.annotations?.type||"",description:clean(f.description||f.annotations?.description)})).slice(0,fieldCap);
@@ -292,7 +294,9 @@ function writeNationalSnapshot(payload){
   return{index,items:out.items};
 }
 async function harvestNationalDcat(){
-  const payload=await retryTransient(()=>fetchNationalCatalogue({generatedAt:now,userAgent:ua}),{label:"national DCAT feed"}),snapshot=writeNationalSnapshot(payload),out=snapshot.index;
+  const payload=await retryTransient(()=>fetchNationalCatalogue({generatedAt:now,userAgent:ua}),{label:"national DCAT feed"}),delisted=dropDelisted(payload.items,portalListings);
+  if(delisted.dropped.length){payload.items=delisted.items;if("itemCount" in payload)payload.itemCount=delisted.items.length;console.log("[harvest-national] left out "+delisted.dropped.length+" records their own portal no longer lists: "+delisted.dropped.slice(0,40).join(", "))}
+  const snapshot=writeNationalSnapshot(payload),out=snapshot.index;
   const total=out.chunks.reduce((n,x)=>n+x.bytes,0);
   console.log("[harvest-national] data.gov.be: "+out.itemCount+" datasets, "+out.health.publisherCount+" publishers, "+out.health.distributionCount+" distributions; "+out.chunks.length+" browser-loaded chunks, "+(total/1048576).toFixed(1)+" MiB total");
   return snapshot;

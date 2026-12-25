@@ -318,7 +318,7 @@ export const AUTHORITIES=[
   },
   {
     need:"crime statistics",
-    when:[["crime","crimes","criminaliteit","criminalite","misdrijf","misdrijven","offence","offences","delits"]],
+    when:[["crime","crimes","criminaliteit","criminalite","misdrijf","misdrijven","offence","offences","delits","burglary","burglaries","theft","thefts","inbraak","inbraken","woninginbraken","diefstal","diefstallen","cambriolage","cambriolages"]],
     ids:["curated:federal-police-recorded-crime"],
     why:"The Federal Police publishes the official police crime statistics: criminal facts recorded by the police.",
     caveat:"Recorded facts measure what was reported and registered, not the true level of crime; changes in reporting or police priorities move the numbers."
@@ -715,6 +715,32 @@ export const AUTHORITIES=[
     ids:["curated:fluvius-consumption-sector-nace","curated:fluvius-consumption-street"],
     why:"Fluvius, the Flemish distribution system operator, publishes measured electricity and gas consumption by statistical sector and street.",
     caveat:"Fluvius covers Flanders; Wallonia (ORES, RESA) and Brussels (Sibelga) are served by other distribution operators."
+  },
+  {
+    need:"share of renewable energy",
+    when:[["hernieuwbare","renewable","renewables","renouvelable","renouvelables"],["energie","energy","energies"],["aandeel","share","part","percentage","proportion"]],
+    ids:["national:99dcacb1e1404c57aeb42c5f375fbe3f67111b4f"],
+    why:"The Federal Planning Bureau publishes the share of renewable energy in Belgium's final energy consumption, year by year.",
+    caveat:"A national yearly indicator. For the electricity produced by source on a given day, use Elia's figures."
+  },
+  {
+    need:"foreign trade",
+    when:[["export","exports","import","imports","uitvoer","invoer","exportations","importations"],["country","countries","land","landen","pays","china","germany","duitsland","allemagne","france","frankrijk","netherlands","nederland","goods","goederen","marchandises"]],
+    completeTerms:true,
+    unless:["electricity","elektriciteit","electricite","gas","gaz","capacity","csv","data","file","species"],
+    ids:["national:nbb-comext","national:nbb-exttradebecom"],
+    fixedOrder:true,
+    why:"The National Bank of Belgium publishes Belgium's imports and exports.",
+    caveat:"The records do not say how far each table is split by partner country or product: check that in the table itself."
+  },
+  {
+    need:"deaths",
+    when:[["deaths","sterfgevallen","overlijdens","deces"]],
+    completeTerms:true,
+    unless:["genealogie","akten","actes","covid","road","traffic","verkeer","route"],
+    ids:["national:3510e8843c54dacbc74dcdb2e1e893266076f839","national:NodeID531","national:NodeID2679"],
+    why:"Statbel publishes deaths from the National Register, per day, per month and per year.",
+    caveat:"The latest figures are provisional and are revised as late registrations come in."
   },
   {
     need:"home batteries and energy storage",

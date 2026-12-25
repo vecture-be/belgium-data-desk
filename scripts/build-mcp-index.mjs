@@ -4,6 +4,7 @@
 // t/<xx>.json token postings, i/<hh>.json id -> document index.
 // Documents are ordered by scope (datasets, maps, publications, research, metadata) and then by evidence rank, so a scope is a
 // contiguous index range and the best-evidenced records come first. Hand-curated assets outrank everything else.
+import { registerPaperwork } from "../public/register-files-v1.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -126,6 +127,7 @@ function quarantineItem(it){
 }
 export function toDocs(it,relay){
   it=quarantineItem(it);
+  const paperwork=!!registerPaperwork((it.distributions||[]).map(d=>d?.url));if(paperwork)it={...it,tier:"metadata"};
   // One label per licence: harvested records keep the publisher's spelling ("Modellicentie Gratis Hergebruik", "CC0 1.0"); show the canonical one.
   const norm=normalizeLicense(it.licenseUri||it.license),lic=norm.raw?norm:{label:"",family:it.licenseFamily||"unknown"};
   const desc=htmlToText(it.description),formats=[...new Set((it.formats||[]).map(formatLabel).filter(Boolean))].slice(0,5);
@@ -138,7 +140,7 @@ export function toDocs(it,relay){
   const dp=validUpdated(it.dataProcessedAt),mp=validUpdated(it.metadataProcessedAt),cm=validUpdated(it.catalogueModifiedAt),up=validUpdated(it.updatedAt);
   const updatedBasis=dp?"data_processing":up&&mp===up?"metadata_processing":up&&cm===up?"catalogue_modification":null;
   const light={id:it.id,t:clean(it.title),p:canonicalPublisher(it.provider),k:it.dataKind||"dataset",tp:catalogueTopicOf(it),f:formats,l:licLabel,lf:lic.family||"unknown",
-    u:dp||up,...(updatedBasis?{ub:updatedBasis}:{}),tier:it.tier||"",...(it.quarantineWarning?{qw:it.quarantineWarning}:{}),sid:it.seriesId||"",s:cutText(desc,160),w:httpsLink(it.officialUrl||""),...(it.curated?{c:1}:{}),...(it.licenceConflict?{lc:1}:{}),...(it.licenseSuggestion?{ls:it.licenseSuggestion}:{}),
+    u:dp||up,...(updatedBasis?{ub:updatedBasis}:{}),tier:it.tier||"",...(it.quarantineWarning?{qw:it.quarantineWarning}:{}),...(paperwork?{rp:1}:{}),sid:it.seriesId||"",s:cutText(desc,160),w:httpsLink(it.officialUrl||""),...(it.curated?{c:1}:{}),...(it.licenceConflict?{lc:1}:{}),...(it.licenseSuggestion?{ls:it.licenseSuggestion}:{}),
     // search filters: years the data covers (declared), languages, and access other than public
     ...(period?{y:period,...(yearBasis?{yb:yearBasis}:{})}:{}),...(it.languages?.length?{lg:it.languages.slice(0,4)}:{}),...(it.accessRights&&it.accessRights!=="PUBLIC"?{ar:it.accessRights}:{})};
   const seen=new Set();

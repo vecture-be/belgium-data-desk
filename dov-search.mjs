@@ -138,7 +138,7 @@ async function filtersFor(client,type,T,a,applied){
 }
 
 export async function searchSubsurface(client,args,{assets}={}){
-  const a=args||{},type=a.record_type,T=TYPES[type];
+  const a=args||{},asked=String(a.record_type||"").trim().toLowerCase().replace(/[\s-]+/g,"_"),type=Object.hasOwn(TYPES,asked)?asked:Object.hasOwn(TYPES,asked+"s")?asked+"s":a.record_type,T=Object.hasOwn(TYPES,type)?TYPES[type]:null;
   if(!T)return{error:"record_type must be one of: "+Object.keys(TYPES).join(", ")+"."};
   const limit=Math.min(SEARCH_LIMIT.max,Math.max(1,Math.round(num(a.limit)??SEARCH_LIMIT.default)));
   // Presence, not completeness, selects point mode. resolveLocation validates the pair.
