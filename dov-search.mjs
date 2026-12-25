@@ -57,6 +57,15 @@ async function municipalityArea(client,name,assets){
   const expected=assets?await municipalitySummary(assets,q):null;
   if(assets&&(!expected||expected.region!=="Vlaams Gewest"))
     return{error:"Municipality '"+q+"' is not a municipality in Flanders."};
+  // A reviewed place has its code, so its boundary is read by that code. The geocoder is fuzzy: it took 'Bruges' to Molenbeek and did not know 'Ghent'.
+  if(expected?.nis_code){
+    const r=await getJson(client,GEO_ORIGIN+"/VRBG2025/wfs?"+new URLSearchParams({service:"WFS",version:"2.0.0",request:"GetFeature",typeNames:"VRBG2025:RefgemG100",outputFormat:"application/json",
+      srsName:"EPSG:31370",count:"1",cql_filter:"NISCODE='"+String(expected.nis_code).replace(/\D/g,"")+"'"}),{maxBytes:512*1024,ttl:30*DAY});
+    const f=r.json?.features?.[0],ok=f&&String(f.properties?.NISCODE)===String(expected.nis_code),wkt=ok?ringsToWkt(f.geometry):null;
+    if(!wkt)return{error:"The boundary of "+expected.municipality+" could not be read"+(r.error?": "+r.error:"")+"."};
+    const current=f.properties.NAAM;
+    return{cql:`INTERSECTS(geom,${wkt})`,area:clean({municipality:current,nis_code:f.properties.NISCODE,asked:q!==current?q:null,boundary:"official 2025 boundary (VRBG2025), generalised to 100 m"})};
+  }
   // The geolocation service resolves Dutch names and old (pre-merger) names to the current municipality
   const g=await getJson(client,GEO_ORIGIN+"/geolocation/v4/Location?"+new URLSearchParams({q,c:"1"}),{maxBytes:64*1024,ttl:7*DAY});
   const hit=g.json?.LocationResult?.[0];

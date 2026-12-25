@@ -223,6 +223,15 @@ export const AUTHORITIES=[
     caveat:"A train counts as on time with less than 6 minutes' delay; cancelled trains are not in the punctuality percentage."
   },
   {
+    need:"river and canal water levels",
+    when:[["river","rivers","rivier","rivieren","riviere","rivieres","meuse","maas","schelde","scheldt","escaut","leie","dender","demer","dijle","ijzer"],["level","levels","waterlevel","waterstand","waterstanden","waterpeil","waterpeilen","niveau","niveaux","peil"]],
+    completeTerms:true,
+    unless:["groundwater","grondwater","souterraines","quality","kwaliteit","qualite","trophic","fish","vis","vissen","poissons","sediment","pollution","temperature"],
+    ids:["curated:waterinfo-discharge-timeseries","curated:waterinfo-monitoring-points"],
+    why:"waterinfo.be is where the Flanders Environment Agency publishes the measured levels and flows of rivers and canals, with the list of its gauges.",
+    caveat:"It covers Flanders. Wallonia publishes its gauges on hydrometrie.wallonie.be, under terms that do not allow reuse without permission."
+  },
+  {
     need:"STIB-MIVB open data (stops, timetables, real time)",
     when:[["stib","mivb"]],
     completeTerms:true,

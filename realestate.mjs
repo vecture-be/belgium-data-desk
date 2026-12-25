@@ -107,7 +107,7 @@ export async function realEstatePrices(client,args={},{assets}={}){
   const types=args.type&&args.type!=="all"?[args.type]:["house","apartment"];
   if(args.type&&!["all",...Object.keys(TYPE_LABEL)].includes(args.type))return{error:"type must be all, house, h23, h4 or apartment."};
   const year=args.year!=null?Number(args.year):undefined;
-  if(year!==undefined&&(!Number.isInteger(year)||year<meta.years[0]||year>meta.years[1]))return{error:"year must be between "+meta.years[0]+" and "+meta.years[1]+"."};
+  if(year!==undefined&&(!Number.isInteger(year)||year<meta.years[0]||year>meta.years[1]))return{error:"year must be between "+meta.years[0]+" and "+meta.years[1]+"."+(String(meta.latest_half_year||"").startsWith(year+"-S1")?" For the first half of "+year+", leave year out: the answer then includes it.":"")};
   const prov=provenance(meta),referenceYear=year??meta.years[1];
   const halfPeriod=year===undefined&&/^\d{4}-S[12]$/.test(meta.latest_half_year||"")&&Number(meta.latest_half_year.slice(0,4))>referenceYear?meta.latest_half_year:null;
   if(args.rank_by==="median_price"){

@@ -22,6 +22,8 @@ export default defineTool({
   hosts:[],maxRequests:0,
   async run(client,args,ctx){
     if(Object.hasOwn(HISTORICAL_TABLES,args.dataset||""))return queryTable(ctx.assets,args);
+    const all=["inland_navigation","television_registrations","property_sales","property_sales_regional",...Object.keys(HISTORICAL_TABLES)];
+    if(!all.includes(args.dataset))return {error:(args.dataset===undefined?"Give dataset":"Unknown dataset '"+String(args.dataset).slice(0,60)+"'")+". Choose one of: "+all.join(", ")+"."};
     if(args.select!==undefined||args.frequency!==undefined)return {error:"select and frequency are for the other tables; "+args.dataset+" uses scope and metric."};
     let data=await ctx.assets.json("/historical-data/observations-v1.json");
     if(!data)return {error:"The historical preview data are not available."};

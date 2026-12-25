@@ -412,6 +412,20 @@ export async function searchDatasets(reader,args={}){
   // The record the figure comes from goes first, when the search found it.
   return{query,scope,...digitized,...rest,results:[...out.results.filter(own),...out.results.filter(r=>!own(r))]};
 }
+// Short questions whose words are also dataset titles, so the search settles on files. Whole-query patterns only: anything more specific stays a dataset search.
+const RIVER_WORD="(?:rivers?|rivier(?:en)?|rivieres?|canals?|kanaal|meuse|maas|schelde?t?|escaut|leie|lys|dender|dendre|demer|dijle|dyle|ijzer|yser|nete|zenne|senne|rupel|zeeschelde)",
+  LEVEL_WORD="(?:water ?levels?|levels?|waterstand(?:en)?|waterpeil(?:en)?|peil|niveaux?(?: d'eau)?|hauteurs?(?: d'eau)?)",LINK="(?: (?:of|in|on|at|van|op|de|du|des|the|la|le|l'|d'|het))*";
+const WHOLE_QUESTION=[
+  ["river_levels",new RegExp("^(?:(?:current|live|huidige?|actuele?) )?(?:"+RIVER_WORD+" "+LEVEL_WORD+"|"+LEVEL_WORD+LINK+" ?"+RIVER_WORD+")(?: (?:now|today|nu|vandaag|flanders|vlaanderen|flandre))?$")],
+  ["flood_risk",/^(?:floods?(?:ing)?(?: (?:risk|risks|maps?|zones?|hazard))?|overstroming(?:en|srisico|sgevaar|skans|skaart|sgebied(?:en)?)?|risques? d'inondations?|inondations?|zones? inondables?)(?: (?:flanders|vlaanderen|flandre))?$/],
+  ["bankruptcy_statistics",/^(?:(?:number of|aantal|nombre de) )?(?:bankruptcies|bankruptcy|faillissementen|faillites)(?: (?:in|by|per|par|en))?(?: (?:belgium|belgie|belgique|month|maand|mois|sector|secteur|municipality|gemeente|commune))?$/]];
+const WHOLE_WHY={river_levels:"river_levels reads the live gauges of Flanders and the Flemish waterways: the level now, its change and the distance to the alarm level.",
+  flood_risk:"flood_risk gives the official flood-prone classes at an address in Flanders or Brussels.",
+  bankruptcy_statistics:"bankruptcy_statistics gives Statbel's monthly bankruptcies and job losses for Belgium, a region, province, district or municipality, also by sector."};
+export function wholeQuestionTool(query){
+  const q=String(query||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/’/g,"'").toLowerCase().replace(/[?.!]+\s*$/,"").replace(/\s+/g," ").trim();
+  const name=WHOLE_QUESTION.find(([,re])=>re.test(q))?.[0];return name?{name,why:WHOLE_WHY[name]}:null;
+}
 async function searchWithFigures(reader,args={}){
   const out=await searchCatalogue(reader,args);
   if(!out||out.error||!["datasets","all"].includes(args?.scope||"datasets"))return out;
@@ -422,6 +436,7 @@ async function searchWithFigures(reader,args={}){
     if(settled||args.topic||args.language||args.open_licence_only||args.covers_year!=null)return out;
     const route=await figureRoute(args.query,reader).catch(()=>null);
     if(!route&&!t&&out.guidance?.need==="rents per municipality"&&!/\b(?:apartments?|appartement(?:en|s)?|flats?|hous(?:e|es)|huis|huizen|maisons?|studios?|kot(?:en)?)\b/i.test(args.query))return{...out,related_tool:{name:"real_estate_prices",market:"rent",why:"real_estate_prices with market 'rent' gives the median rent of registered leases for a municipality, province or region, and ranks municipalities. It has no average rent."}};
+    const whole=!route&&!t&&wholeQuestionTool(args.query);if(whole)return{...out,related_tool:whole};
     return route&&(!t||t.name===route.name)?sourceFirst(reader,{...out,related_tool:route},Number(args.limit)||10):out;
   }
   const {query,scope,...rest}=out;
@@ -1623,6 +1638,8 @@ const asPlain=obj=>({content:[{type:"text",text:JSON.stringify(obj)}]});
 // hits. Return only complete lexical matches or reviewed semantic matches, and
 // abstain when the bounded query dropped qualifiers. The detailed catalogue
 // search remains available for explicitly labelled partial discovery.
+// Every record here is Belgian: "inflation Belgium" does not ask for more than "inflation" does.
+const COUNTRY_WORD=/^(?:belgi(?:um|an|e|en|que|ques|sch|sche|es)|belges?|belg)$/;
 export function researchHits(r,query){
   if(r.error||r.query_truncated)return [];
   // The compatibility response cannot convey selection-specific evidence.
@@ -1648,7 +1665,7 @@ export function researchHits(r,query){
   if(exactHits.length)return exactHits;
   if(r.query_terms_not_ranked?.length||r.match_status==="query_not_fully_ranked")return [];
   return (r.results||[]).filter(x=>!x.matches_only&&x.match_basis!=="authoritative_component"&&
-    !x.authority_qualifiers_not_established?.length&&(!x.authoritative_source||!r.words_not_matched?.length));
+    !x.authority_qualifiers_not_established?.length&&(!x.authoritative_source||!r.words_not_matched?.some(w=>!COUNTRY_WORD.test(w))));
 }
 
 // The fetch document is evidence about the catalogue entry, not the contents

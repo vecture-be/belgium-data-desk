@@ -73,7 +73,7 @@ export default defineTool({
   source:{publisher:"Statbel",licence:"Statbel open data; attribute publisher",url:SOURCE},
   hosts:[],maxRequests:0,
   async run(client,args,{assets}){
-    if(args.year!==2025||args.nace_vintage!==2025)return{error:"Only the reviewed reference year 2025 with NACE-BEL 2025 is available."};
+    if((args.year??2025)!==2025||(args.nace_vintage??2025)!==2025)return{error:"Only the reviewed reference year 2025 with NACE-BEL 2025 is available."};
     const geography=args.geography??"all_localities",col=GEOGRAPHIES.indexOf(geography);
     if(col<0||args.nace_section!==undefined&&!SECTIONS.includes(args.nace_section))return{error:"Select a supported head-office geography and NACE-BEL 2025 section."};
     const s=await assets.json(ROOT);
