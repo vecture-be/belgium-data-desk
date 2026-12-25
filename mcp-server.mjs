@@ -9,6 +9,7 @@ import { previewSource } from "./preview-source.mjs";
 import { REGISTER_NOTE, registerFileRole } from "./public/register-files-v1.mjs";
 import { layerOf, readFeatures } from "./layer-preview.mjs";
 import { firstTextMember, readWorkbook, WORKBOOK_BYTES } from "./workbook-preview.mjs";
+import { describeContents, openZip, opensWithText, rankArchives, readMember, tablesIn, ZIP_FIRST_BYTES, ZIP_MAX_BYTES } from "./zip-preview.mjs";
 import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionalToolBlocked,mapEditionEvidence,normalizeEnvironmentalGeography,environmentalGeographyNote,geospatialAccess,namedMapEditionIntent} from "./public/environment-discovery-v1.mjs";
 import {createSpatialSample} from "./public/spatial-sample-v1.mjs";
 import {environmentalSourceEvidence} from "./public/environment-source-evidence-v1.mjs";
@@ -1116,7 +1117,7 @@ async function loadRecord(reader,rawId){
 const previewable=x=>(x.files||[]).filter(f=>f.r&&!f.fm&&!f.fu&&(!f.a||["download","declared_download"].includes(f.a)||f.a==="service"&&limitedDistribution(f.u)));
 /** Excel files the server may read (workbook-preview.mjs); listed only for records without a CSV/TSV file. */
 const workbooks=x=>(x.files||[]).filter(f=>f.xr&&!f.fm&&!f.fu);
-/** ZIP files that open with a text table; same condition. */
+/** ZIP files (zip-preview.mjs); same condition. */
 const archives=x=>(x.files||[]).filter(f=>f.zr&&!f.fm&&!f.fu);
 /** Access databases read once and published as a dated snapshot (index flag ax). */
 const databases=x=>(x.files||[]).filter(f=>f.ax&&!f.fm&&!f.fu);
@@ -1384,6 +1385,50 @@ async function previewDatabase(d,x,base,rows,reader){
     note:"An Access database inside a ZIP. This preview was read from the publisher's file on "+S.read_on+", not just now: rows_in_table and the first rows are as they were that day. The other tables explain the codes."},
     (n,cap)=>t.rows.slice(0,Math.min(n,rows)).map(r=>Object.fromEntries(t.columns.map(([k],i)=>[k,cell(r[i],cap)]))),t.rows.length);
 }
+const ZIP_TABLES={dbf:"the attribute table of a shapefile (its column names are cut at 10 characters; the shapes are left out)",geojson:"the properties of the first map features (the shapes are left out)",gml:"the simple values of the first map features (the shapes are left out; column names are shortened paths)",sqlite:"a table of a database file (shapes are left out)"};
+/** First rows of the table inside a ZIP, whatever its form, with what else the archive holds. `files` have {u,f,id}. */
+const several=(n,name,what)=>n>1?{table_choice:"The archive holds "+n+" "+what+" with rows and may serve several datasets. These rows are from '"+name+"', chosen by its name, form and size: check that it is the one this record describes."}:{};
+/** Rows read from inside a ZIP file by scripts/read-zip-previews.mjs: unpacking costs more CPU than a live request may use. */
+async function preparedZip(x,base,rows,reader){
+  const p=/^[0-9a-f]{16}$/.test(x.zp||"")?await reader.json("/mcp-preview/"+x.zp+".json"):null;
+  if(!p?.answer?.rows)return{...base,error:"The table inside this ZIP file could not be shown right now. Download the file from the landing page.",web_url:reader.origin+"/?dataset="+encodeURIComponent(base.id)};
+  const {rows:all,note,...rest}=p.answer,day=String(p.checkedAt).slice(0,10);
+  return{...rest,...base,rows:all.slice(0,rows),rows_read:all.length,preview_read_on:day,note:String(note||"").replace("Read just now","Read on "+day)};
+}
+async function previewZip(d,base,rows,previewFile,reader,args,files){
+  if(!previewFile)return{...base,error:"File preview is not available on this server."};
+  const web_url=reader.origin+"/?dataset="+encodeURIComponent(d.id);let failed=null;
+  const plain=e=>/^(the|a|its|no) /.test(e?.message||"")?e.message:"its content could not be read.";
+  for(const f of rankArchives(files).slice(0,3)){
+    const file={format:f.f,url:f.u},first=await previewFile(f.id,ZIP_FIRST_BYTES);
+    if(first.error){failed??={...base,file,error:"The publisher's file could not be read: "+first.error};continue}
+    let zip;try{zip=await openZip(first,{part:previewFile.part&&((a,b,size)=>previewFile.part(f.id,a,b,size)),more:()=>previewFile(f.id,ZIP_MAX_BYTES)})}catch(e){failed??={...base,file,error:"The publisher's file could not be read: "+plain(e),web_url};continue}
+    const archive_contents=describeContents(zip.members,zip.complete);file.size_bytes=zip.size;let why="";
+    const tables=tablesIn(zip.members,d.t);
+    for(const m of tables.slice(0,3)){
+      if(m.own<tables[0].own)break;   // the table named like this dataset could not be read: another one would be another subject
+      let t;try{t=await readMember(zip,m,rows,d.t)}catch(e){why||=plain(e);continue}
+      const shown={...file,file_in_archive:m.name};
+      if(t.kind==="text"){
+        const out=await previewDataset(reader,args,async(id,max)=>({bytes:t.bytes.subarray(0,max),truncated:!t.whole||t.bytes.length>max,totalBytes:null,zipBytes:zip.size,contentType:"",member:m.name}),{...f,r:f.id});
+        if(out.error){why||="the text file inside it could not be read as a table.";continue}
+        return{...out,archive_contents,...several(tables.length,m.name,"files")};
+      }
+      if(t.kind==="xlsx"){let w;try{w=await readWorkbook(t.bytes,rows)}catch(e){why||=plain(e);continue}t={kind:"xlsx",columns:w.columns,rows:w.rows.map(r=>Object.fromEntries(w.columns.map((c,i)=>[c.name,r[i]??""]))),sheet:w.sheet}}
+      const columns=t.columns.slice(0,MAX_PREVIEW_COLUMNS);if(!columns.length||!t.rows.length){why||="the table inside it is empty.";continue}
+      const many=t.other_tables?.length?several(t.other_tables.length+1,t.table,"tables"):several(tables.length,m.name,"files");
+      return fitRows({...base,file:shown,...many,...(t.sheet?{sheet:t.sheet}:{}),...(t.table?{table:t.table}:{}),...(t.other_tables?.length?{other_tables:t.other_tables}:{}),...(t.feature_type?{feature_type:t.feature_type}:{}),...(t.total!=null?{rows_in_table:t.total}:{}),
+        columns:columns.map(c=>reviewedColumn(d.id,semanticColumn(c),f.u)),...(t.columns.length>columns.length?{columns_omitted:t.columns.length-columns.length}:{}),
+        rows:[],rows_read:t.rows.length,whole_file_read:t.total!=null&&t.total===t.rows.length,archive_contents,
+        note:"Read just now from inside the publisher's ZIP file: "+(ZIP_TABLES[t.kind]||"an Excel sheet")+". archive_contents lists the other files; download the archive from file.url for everything. Types are inferred from the sample."},
+        (n,cap)=>t.rows.slice(0,Math.min(n,rows)).map(r=>Object.fromEntries(columns.map(c=>[c.name,cell(r[c.name],cap)]))),t.rows.length);
+    }
+    const kinds=Object.entries(archive_contents.file_types).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([e,n])=>n+" ."+e).join(", ");
+    const none={...base,file,archive_contents,error:(why?"The table inside this ZIP file could not be previewed: "+why:"This ZIP file holds no table a preview can show"+(zip.complete?"":" among the files at its start")+" (it contains "+kinds+").")+" Download it from file.url.",web_url};
+    if(!failed?.archive_contents||why)failed=none;
+  }
+  return failed;
+}
 /** First rows of an Excel-only dataset, in the shape of a CSV preview, plus which sheet and header row were read. */
 async function previewWorkbook(d,x,base,rows,previewFile,reader){
   if(!previewFile)return{...base,error:"File preview is not available on this server."};
@@ -1415,7 +1460,7 @@ export async function previewDataset(reader,args,previewFile,zip=false){
   if(partition)return partition.status==="listed_at_review"?previewArchivePartition(reader,partition,args,previewFile):{error:"Requested partition was not listed in the dated publisher directory.",archive_selection:partition};
   const rec=await loadRecord(reader,args?.id);if(rec.error)return{error:rec.error};
   const {d,x}=rec,rows=Math.min(MAX_PREVIEW_ROWS,Math.max(1,Number(args?.rows)||10));
-  const files=zip?archives(x).map(f=>({...f,r:f.zr})):previewable(x);
+  const files=zip?[zip]:previewable(x);
   const role=rec.quarantine?null:environmentalSourceEvidence(d.id);
   const base={id:d.id,title:d.t,publisher:d.p,...(d.rp?{data_availability:REGISTER_NOTE}:{}),...(role?{reviewed_data_role:role.role,reviewed_geographic_scope:role.geography,data_role_note:role.note}:{}),landing_page:x.url||null,source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Catalogue record maintained by Belgium Data Desk; file.url is the original publisher distribution URL when a file is selected."}};
   if(rec.quarantine)return{...base,error:rec.quarantine};
@@ -1428,15 +1473,18 @@ export async function previewDataset(reader,args,previewFile,zip=false){
     const how=from?"This reviewed record lists no file of its own; the rows come from the publisher's own record of the same dataset, "+from+".":"This reviewed record lists no file of its own; the rows come from the publisher's map service for the same data."+(other.note?" "+other.note:"");
     return{...out,...base,...(from?{previewed_record:from}:{}),preview_source_note:how};
   }
-  if(!files.length&&!structuredHint(d.id)&&archives(x).length&&previewFile){
-    const out=await previewDataset(reader,args,zipText(previewFile),true);
-    if(!out.error||!workbooks(x).length)return out;
-    const book=await previewWorkbook(d,x,base,rows,previewFile,reader);
-    return book.error?{...book,archive_error:out.error}:book;
+  if(!files.length&&!structuredHint(d.id)&&serverReadableFiles(x)){
+    // the quickest reading first; a ZIP that has to be searched comes last
+    const deep=()=>previewFile?.unpack?previewZip(d,base,rows,previewFile,reader,args,archives(x).map(f=>({...f,id:f.zr}))):preparedZip(x,base,rows,reader),quick=archives(x).find(f=>opensWithText(f.u));
+    if(!previewFile&&!databases(x).length)return{...base,error:"File preview is not available on this server."};
+    const ways=[quick&&(()=>previewDataset(reader,args,zipText(previewFile),{...quick,r:quick.zr})),workbooks(x).length&&(()=>previewWorkbook(d,x,base,rows,previewFile,reader)),
+      databases(x).length&&(()=>previewDatabase(d,x,base,rows,reader)),layers(x).length&&(()=>previewLayer(d,x,base,rows,previewFile)),(previewFile?.unpack?archives(x).length:x.zp)&&deep].filter(Boolean);
+    // when nothing opens, the answer about the table file itself comes first, then what the archive holds
+    const failed=[];for(const way of ways){const got=await way();if(!got.error)return got;failed.push(got)}
+    const last=failed.at(-1);if(ways.at(-1)!==deep)return quick&&failed.length>1?{...failed[1],archive_error:failed[0].error}:last;
+    if(failed.length===1+!!quick)return last;
+    return{...failed[quick?1:0],archive_error:last.error,...(last.archive_contents?{archive_contents:last.archive_contents}:{})};
   }
-  if(!files.length&&!structuredHint(d.id)&&workbooks(x).length)return previewWorkbook(d,x,base,rows,previewFile,reader);
-  if(!files.length&&!structuredHint(d.id)&&databases(x).length)return previewDatabase(d,x,base,rows,reader);
-  if(!files.length&&!structuredHint(d.id)&&layers(x).length)return previewLayer(d,x,base,rows,previewFile);
   if(!files.length&&(x.files||[]).some(f=>f.fm||f.fu))return{...base,error:"No verified CSV/TSV preview is available: a file check detected a format mismatch"+((x.files||[]).some(f=>f.fu)?"; alternate language exports have not independently been verified":"")+". Open the publisher landing page for the actual format."};
   if(!files.length&&structuredHint(d.id))return{...base,error:d.id===VAT_ID?"No CSV/TSV preview is available. Use vat_enterprise_statistics for reviewed 2025 regional NACE-BEL 2025 counts; get_dataset describes the snapshot coverage.":d.id===BANKRUPTCY_ID?"No CSV/TSV preview is available. Use bankruptcy_statistics for reviewed monthly counts by geography and NACE section. Use get_dataset for source coverage.":"No CSV/TSV preview is available. Use query_structured_dataset for reviewed historical transaction counts; choose xlsx, zip or compare explicitly. Use get_dataset for the source coverage.",related_tool:structuredHint(d.id)};
   if(!files.length)return{...base,error:"No previewable CSV/TSV file for this dataset (formats listed: "+((d.f||[]).join(", ")||"none")+"). Open the landing page or the web app link to inspect it.",web_url:reader.origin+"/?dataset="+encodeURIComponent(d.id)};
@@ -1446,8 +1494,10 @@ export async function previewDataset(reader,args,previewFile,zip=false){
   const limited=limitedDistribution(file.u);
   // Keep the original file list so a dataset-level browser link is not
   // advertised as a distribution-specific SQL route.
-  const previewAnalysis=dialect=>zip?{note:"The table is the first file inside a ZIP archive: download the archive from file.url and unpack it before querying."}:analysisFor(x,reader.origin,d.id,{...dialect,encoding,totalBytes:got.totalBytes},card,null,file);
+  const previewAnalysis=dialect=>zip?{note:"The table is a file inside a ZIP archive (file.file_in_archive): download the archive from file.url and unpack it before querying."}:analysisFor(x,reader.origin,d.id,{...dialect,encoding,totalBytes:got.totalBytes},card,null,file);
   let got=await previewFile(file.r,PREVIEW_BYTES);
+  // files listed as CSV that are really a ZIP
+  if(!zip&&previewFile.unpack&&!got.error&&/^PK\u0003\u0004/.test(new TextDecoder().decode(got.bytes.subarray(0,4)))){const out=await previewZip(d,base,rows,previewFile,reader,args,[{...file,id:file.r}]);if(!out.error||out.archive_contents&&!out.archive_contents.file_types.xml)return out}
   if(got.error)return{...base,file:{format:file.f,url:file.u},error:"The publisher's file could not be read: "+got.error};
   let bytes=got.bytes;
   const kind=binaryPayloadKind(bytes);if(kind)return{...base,file:{format:file.f,url:file.u},error:"The publisher returned "+kind+" instead of delimited CSV/TSV; no rows were parsed. Open the publisher landing page for the actual format."};

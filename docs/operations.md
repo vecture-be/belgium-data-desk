@@ -14,6 +14,8 @@ node scripts/smoke-mcp.mjs https://data.vecture.be     # every tool once, exit 1
 node scripts/verify-live.mjs https://data.vecture.be   # 56 integrity checks
 ```
 
+Tables inside ZIP files are never unpacked by a live request: that takes far more than the 10 ms allowed, and once enough requests go over the limit Cloudflare also refuses ordinary searches (error 1102). `read-columns.yml` prepares their first rows weekly (`scripts/read-zip-previews.mjs`) and the build writes them to `public/mcp-preview/`. After changing a reader, test a sample of live previews as well as single ones.
+
 CPU per request is in Workers Logs (observability is on). The free plan allows 10 ms per request. MCP searches take about 1-4 ms once an isolate has cached the index shards it uses.
 
 ## Moving data.vecture.be off the Netlify proxy

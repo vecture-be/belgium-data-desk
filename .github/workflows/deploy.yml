@@ -105,6 +105,13 @@ jobs:
           path: .cache/columns.jsonl
           key: columns-none
           restore-keys: columns-
+      # first rows of tables inside ZIP files (read-columns.yml)
+      - name: Restore ZIP previews
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/zip-previews.jsonl
+          key: zip-previews-none
+          restore-keys: zip-previews-
       # whole-file profiles (full-check.yml) replace the probe's partial profile of the same file in the dataset cards
       - name: Restore full-file check
         uses: actions/cache/restore@v5

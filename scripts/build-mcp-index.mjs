@@ -23,6 +23,8 @@ import { PV_CONCEPT_KEY, photovoltaicEvidence, reviewedConceptKeys } from "../pu
 import {regionalCatalogueEvidence,regionPostingKey,mapEditionEvidence} from "../public/environment-discovery-v1.mjs";
 import {civicSubjectKeys} from "../public/local-civic-discovery-v1.mjs";
 import {publisherDescriptionEvidence} from "../public/publisher-description-evidence-v1.mjs";
+import { opensWithText } from "../zip-preview.mjs";
+import { readRows, zipKey } from "./read-zip-previews.mjs";
 import { distributionKind,isPreviewableService } from "./distribution-kind.mjs";
 import { REVIEWED_PUBLICATIONS, REVIEWED_APPLICATIONS } from "./reviewed-publications.mjs";
 import { DETAIL_CHUNK, DOC_CHUNK, idShard, prefixKey, tokenShard, tokenize, titleIdentity, isVmmPublisher, semanticQuarantine } from "../mcp-server.mjs";
@@ -137,6 +139,14 @@ export function shownFiles(all){
     shown[downloadable(shown[at])?MAX_FILES-1:at]=later;
   }
   return shown;
+}
+/** Previews of tables inside ZIP files, read ahead by read-zip-previews.mjs. Without one, an archive promises no preview (unless its table is quick to reach). */
+export const preparedName=key=>createHash("sha256").update(key).digest("hex").slice(0,16);
+export function withPrepared(light,detail,prepared){
+  const zips=detail.files.filter(f=>f.zr);if(!zips.length)return detail;
+  const row=prepared.get(zipKey(light.id,zips.filter(f=>!f.fm&&!f.fu)));
+  if(row)return{...detail,zp:preparedName(row.key)};
+  return{...detail,files:detail.files.map(f=>{if(!f.zr||opensWithText(f.u))return f;const {zr,...rest}=f;return rest})};
 }
 export function toDocs(it,relay){
   it=quarantineItem(it);
@@ -425,6 +435,15 @@ async function main(){
     // positions of the records search pins for common needs (public/dataset-authority-v1.mjs), so pinning costs no id-shard reads
     pins:Object.fromEntries(AUTHORITIES.flatMap(a=>a.ids).filter(id=>built.ids.has(id)).map(id=>[id,built.ids.get(id)])),
     tiers:Object.fromEntries(["ready","download","service","document","metadata","broken"].map(t=>[t,built.docs.filter(d=>d.tier===t).length]))};
+  // ZIP_CANDIDATES=all: the index for read-zip-previews.mjs, which needs every archive that may hold a table
+  if(process.env.ZIP_CANDIDATES!=="all"){
+    const prepared=new Map(readRows(path.resolve(__dirname,"../.cache/zip-previews.jsonl")).filter(r=>r.answer?.rows).map(r=>[r.key,r])),dir=path.join(pub,"mcp-preview");
+    built.details=built.details.map((x,i)=>withPrepared(built.docs[i],x,prepared));
+    fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
+    const byName=new Map([...prepared.values()].map(r=>[preparedName(r.key),r]));let n=0;
+    for(const x of built.details)if(x.zp){const {checkedAt,answer}=byName.get(x.zp);fs.writeFileSync(path.join(dir,x.zp+".json"),JSON.stringify({checkedAt,answer}));n++}
+    console.log("[mcp-index] "+n+" prepared ZIP previews");
+  }
   const stats=writeIndex(path.join(pub,"mcp"),built,meta);
   // The website renders hand-reviewed assets from the atlas modules; give it the facts the index adds (licence, period, publisher name).
   const facts={};

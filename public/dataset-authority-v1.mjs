@@ -743,6 +743,54 @@ export const AUTHORITIES=[
     caveat:"The latest figures are provisional and are revised as late registrations come in."
   },
   {
+    need:"postcode boundaries",
+    when:[["postcode","postcodes","postalcode","postaux","postal"],["map","kaart","carte","borders","boundaries","boundary","grenzen","limites","polygons","shapefile","districts"]],
+    unless:["paarden","horses"],
+    ids:["harvest:transport:a6dd2e9b-6e55-4511-adbb-64c072777cea"],
+    why:"bpost publishes the borders of the Belgian postcodes.",
+    caveat:"The record on geo.be with the same borders is marked outdated by its publisher. For a list of postcodes without borders, search for 'postcodes'."
+  },
+  {
+    need:"castles and other heritage buildings on the map",
+    when:[["castle","castles","kasteel","kastelen","chateau","chateaux"]],
+    completeTerms:true,
+    unless:["merbes","noordkasteel"],
+    ids:["harvest:geo-be:d5bdb246-b40e-4af6-8189-458130ffc98d"],
+    why:"The National Geographic Institute publishes castles, fortified buildings and other heritage elements as points for the whole country.",
+    caveat:"Points on a map, not a list of protected monuments: those are published per region."
+  },
+  {
+    need:"gender pay gap",
+    when:[["loonkloof","loonkloven"]],
+    ids:["national:08a8abc515f1da002ef9400edbc23e39abf4d244","national:b1a9b9eb88721b4460f078759116b58c5c0b66cb"],
+    unless:["pension","pensioen","pensioenen"],
+    why:"Statbel publishes the gender pay gap; the Federal Planning Bureau follows it as an indicator over time.",
+    caveat:"The gap depends on what is compared (hourly or yearly pay, which sectors): check the definition in the file."
+  },
+  {
+    need:"noise maps of Brussels",
+    when:[["noise","geluid","geluidskaart","geluidskaarten","lawaai","nachtlawaai","bruit"],["brussel","brussels","bruxelles"],["map","maps","kaart","kaarten","carte","cartes","cadastre","kadaster"]],
+    ids:["national:999f37c9-44d3-4633-9e00-42463efb9228","national:dbafea61-3fa3-4da2-b4f5-3017936a5ccb","national:e092001b-a235-4461-9383-ab18f21be7e8"],
+    why:"Brussels Environment publishes the strategic noise maps of road, air and rail traffic.",
+    caveat:"Modelled levels for 2021, not measurements. Lden covers the whole day; the maps ending in Ln cover the night."
+  },
+  {
+    need:"sports facilities in Wallonia",
+    when:[["sport","sports","sportinfrastructuur","sportives","sporthallen","sportcentra"],["wallonia","wallonie","walloon","wallonne","waals","waalse"]],
+    unless:["clubs","subsidies","subsides"],
+    ids:["harvest:wallonia:6e98d3fb-974e-4e1a-8e79-d3256fc20dd5"],
+    why:"Cadasport is Wallonia's register of public sports facilities, with their location and disciplines.",
+    caveat:"Public facilities only."
+  },
+  {
+    need:"on-street parking in Brussels",
+    when:[["parking","parkeerplaatsen","parkeerplaats","parkeren","stationnement"],["brussel","brussels","bruxelles"]],
+    unless:["bike","bikes","bicycle","fiets","fietsen","velo","velos","taxi","taxis","pmr","moto","motos","livraison","autocars","subsidies","contracts","kiss","camions","poids","garage","garages","disabled","gehandicapten","handicap"],
+    ids:["national:21b8aeee-0236-11ef-b9ed-00090ffe0001"],
+    why:"parking.brussels measures parking places and how full they are, street by street.",
+    caveat:"On-street places at the survey date, not live availability."
+  },
+  {
     need:"home batteries and energy storage",
     when:[["battery","batteries","batterij","batterijen","thuisbatterij","thuisbatterijen","thuisaccu","accu","batterie","energieopslag","energieopslagsystemen"]],
     unless:["used","collection","collect","collecte","inzameling","inzamelpunt","recycling","recyclage","bebat","afval","waste","piles"],

@@ -19,7 +19,7 @@ jobs:
   read:
     if: github.repository == 'vecture-be/belgium-data-desk'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -45,8 +45,21 @@ jobs:
           path: .cache/columns.jsonl
           key: columns-none
           restore-keys: columns-
+      - name: Restore earlier ZIP previews
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/zip-previews.jsonl
+          key: zip-previews-none
+          restore-keys: zip-previews-
       - run: node scripts/build-mcp-index.mjs
-      - run: node scripts/read-columns.mjs --out .cache/columns.jsonl --minutes 40
+        env: { ZIP_CANDIDATES: all }
+      # tables inside ZIP files: unpacking them takes too much CPU for a live request, so their first rows are prepared here
+      - run: node scripts/read-zip-previews.mjs --out .cache/zip-previews.jsonl --minutes 15
+      - uses: actions/cache/save@v5
+        with:
+          path: .cache/zip-previews.jsonl
+          key: zip-previews-${{ github.run_id }}
+      - run: node scripts/read-columns.mjs --out .cache/columns.jsonl --minutes 35
       - uses: actions/cache/save@v5
         with:
           path: .cache/columns.jsonl
