@@ -409,7 +409,7 @@ export async function riverLevels(client,args,{assets}={}){
   if(args?.radius_km!=null&&!hasPlace)return{error:"radius_km requires an address or coordinates."};
   if(!station&&!hasPlace&&!river)return{error:"Give an address or coordinates (for the nearest gauges), a station (name or number, e.g. 'Korbeek-Dijle', 'L08_097', 'Huy') or a river (e.g. 'Dijle', with an address to pick the stretch)."};
   // location first (the station layers do not depend on it, so they are read in parallel)
-  const [where,...layers]=await Promise.all([hasPlace?resolveLocation(client,args,{area:"belgium"}):Promise.resolve(null),...ENABLED.map(k=>stationLayer(client,k))]);
+  const [where,...layers]=await Promise.all([hasPlace?resolveLocation(client,args,{area:"belgium",approximate:true}):Promise.resolve(null),...ENABLED.map(k=>stationLayer(client,k))]);
   if(where?.error)return{error:where.error,...(where.location?{location:where.location}:{})};
   const loc=where?.loc||null;
   const failed=ENABLED.filter((k,i)=>layers[i].error).map(k=>KIWIS[k].short);

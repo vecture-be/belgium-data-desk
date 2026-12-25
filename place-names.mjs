@@ -35,6 +35,12 @@ export function findPlace(address){
   if(found.length>1&&found[0].pop<10*found[1].pop&&!(b.postcode&&found[0].kind==="municipality"&&found[1].kind==="part"))return{ambiguous:found};
   return{place:found[0],others:found.slice(1),postcode:b.postcode};
 }
+/** 'Berchem' within 'Antwerpen' -> that part-town, in the shape of findPlace; null when the municipality has no such part. */
+export function placeWithin(part,municipality){
+  const {municipal,part:parts}=index(),nis=new Set((municipal.get(foldPlace(municipality))||[]).map(v=>v.nis));
+  const found=(parts.get(foldPlace(part))||[]).filter(v=>nis.has(v.nis));
+  return found.length===1?{place:found[0],others:[],postcode:null}:null;
+}
 export const describePlace=v=>v.kind==="part"?v.name+" (part of "+v.municipality+")":v.name;
 /** Today's municipalities that a former municipality or part-town of this name belongs to, largest part first: 'Berchem' -> Antwerpen, Kluisbergen. */
 export function partOf(name){

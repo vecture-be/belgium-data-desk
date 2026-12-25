@@ -421,13 +421,14 @@ async function searchWithFigures(reader,args={}){
     const t=out.related_tool,settled=t&&(t.places||t.topic||t.dataset_id)||Object.keys(out).some(k=>k.endsWith("_observation"));
     if(settled||args.topic||args.language||args.open_licence_only||args.covers_year!=null)return out;
     const route=await figureRoute(args.query,reader).catch(()=>null);
+    if(!route&&!t&&out.guidance?.need==="rents per municipality"&&!/\b(?:apartments?|appartement(?:en|s)?|flats?|hous(?:e|es)|huis|huizen|maisons?|studios?|kot(?:en)?)\b/i.test(args.query))return{...out,related_tool:{name:"real_estate_prices",market:"rent",why:"real_estate_prices with market 'rent' gives the median rent of registered leases for a municipality, province or region, and ranks municipalities. It has no average rent."}};
     return route&&(!t||t.name===route.name)?sourceFirst(reader,{...out,related_tool:route},Number(args.limit)||10):out;
   }
   const {query,scope,...rest}=out;
   return{query,scope,...gdp,...rest};
 }
 /** The reviewed catalogue record behind a figure. Labour rates have none: the datasets listed cover other ages and periods than the quarterly table they come from. */
-const FIGURE_SOURCE={real_estate_prices:()=>"national:NodeID1675",belgian_statistics:t=>t.topic==="income"?"curated:statbel-fiscal-income-municipality":null};
+const FIGURE_SOURCE={real_estate_prices:t=>t.market==="rent"?"national:1-3-20-GemiddeldeEnMedianeHuurwaardenWoningenGemeenten-LoyersMoyensEtMediansHabitationsCommunes":"national:NodeID1675",belgian_statistics:t=>t.topic==="income"?"curated:statbel-fiscal-income-municipality":null};
 /** The dataset a figure comes from goes first: word matches alone put a soil map of Hasselt above the sales behind "huizenprijzen Hasselt". */
 async function sourceFirst(reader,out,limit){
   const id=FIGURE_SOURCE[out.related_tool.name]?.(out.related_tool);if(!id)return out;
@@ -1776,6 +1777,8 @@ export function withPrecision(out,name=""){
   const loc=out?.location,p=loc?.precision;
   if(!Array.isArray(out?.key_facts)||(p!=="street"&&p!=="municipality"))return out;
   const what=loc.matched_address?"'"+loc.matched_address+"'":"The address";
+  if(loc.house_number_not_found)return{...out,key_facts:[...out.key_facts,"House number "+loc.house_number_not_found+" is not registered there, so this is for the middle of the street ("+(loc.matched_address||"street")+")."]};
+  if(p==="street"&&(name==="weather"||name==="river_levels"))return{...out,key_facts:[...out.key_facts,"This is for the middle of "+(loc.matched_address||"the street")+"."]};
   if(p==="municipality"&&AREA_WIDE.has(name))return{...out,key_facts:[...out.key_facts,"This is for the centre of "+(loc.matched_address||"the municipality")+"; give a street address for another spot."]};
   return{...out,key_facts:[(p==="street"?"Street-level, approximate: ":"Municipality-level, approximate: ")+what+" matched a "+p+", not a building (no house number), so this answer is for one point "+(p==="street"?"on that street":"in that municipality")+". Give the house number for a building-level answer.",...out.key_facts]};
 }
@@ -1790,13 +1793,13 @@ export const toolsFor=env=>TOOLS.filter(t=>t.name!=="report_data_issue"||feedbac
 const REGIONAL_TOPICS=Object.freeze({flood_risk:"flood",heritage_at_location:"heritage",zoning_at_location:"zoning"});
 const WALLONIA={flood:"the flood hazard map (aléa d'inondation)",heritage:"the protected heritage layers (biens classés)",zoning:"the regional land-use plan (plan de secteur)"};
 async function otherRegion(topic,args,dov,assets,flemish){
-  if(!/outside the Flemish Region|not found|did not (?:confirm|match)|could not (?:confirm|verify)/i.test(String(flemish.error)))return flemish;
+  if(!/outside the Flemish Region|not found|did not (?:confirm|match)|could not (?:confirm|verify)|cannot verify/i.test(String(flemish.error)))return flemish;
   let b;try{b=await brusselsAnswer(topic,args,{fetchImpl:dov.fetchImpl,sourceCache:dov.sourceCache,assets})}catch{return flemish}
   if(!b.error)return b;
   if(b.outside_brussels)return{error:"This place is in neither Flanders nor Brussels, the two regions this answer covers. For Wallonia, "+WALLONIA[topic]+" can be consulted on the official map viewer WalOnMap: https://geoportail.wallonie.be/walonmap.",
     location:b.location};
   // the place was located in Brussels but its register failed, or was not found anywhere in Belgium
-  return b.located?b:{...flemish,error:/ambig|is the name of/.test(b.error)?b.error:/outside the Flemish Region/.test(flemish.error)?flemish.error:
+  return b.located?b:{...flemish,error:/ambig|is the name of|is not registered in|several (?:streets|distinct)|did not answer/.test(b.error)?b.error:/outside the Flemish Region/.test(flemish.error)?flemish.error:
     "Address not found in the Belgian address registers. Write it as 'street number, postcode municipality' (e.g. 'Grote Markt 1, 3000 Leuven') or pass latitude and longitude."};
 }
 

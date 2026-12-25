@@ -273,10 +273,11 @@ export async function rents(P, assets, args) {
             " (" +
             order +
             " first): " +
-            rows[0].municipality +
-            " €" +
-            rows[0].median_eur +
-            "/month. Equal medians share a rank."
+            rows
+              .slice(0, 5)
+              .map((r, i) => i + 1 + ". " + r.municipality + " €" + r.median_eur.toLocaleString("en-US"))
+              .join("; ") +
+            " a month (median). Equal medians share a rank in the table."
           : "No eligible municipalities.",
         ...(flagged.length
           ? [

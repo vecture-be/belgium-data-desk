@@ -604,8 +604,10 @@ async function pastAnswer(client,day,today){
   if(Wd){const off=(wind.rows||[]).filter(x=>x.t>=f&&x.t<t&&x.offshore!=null);out.wind.offshore_gwh=gwh(sumOf(off,"offshore"))}
   if(Ld){
     const share=Ld.complete&&Sd?.complete&&Wd?.complete?pctOf(Sd.gwh+Wd.gwh,Ld.gwh):null;
+    // A series with only a few quarter-hours has no day total: '0.2 GWh of wind' read as a calm day when one reading of 96 was published.
+    const enough=s=>s&&(s.complete||(s.quarter_hours||0)>=0.9*(s.expected_quarter_hours||96)),few=(name,s)=>name+" not established ("+(s.quarter_hours||0)+" of "+(s.expected_quarter_hours||96)+" quarter-hours published)";
     facts.push(dayLabel(day)+" (Brussels time, Elia's measurements): consumption (total load) "+Ld.gwh+" GWh, peak "+nf(Ld.peak_mw)+" MW at "+Ld.peak_time+
-      (Sd||Wd?"; "+[Sd&&"solar "+Sd.gwh+" GWh (peak "+nf(Sd.peak_mw)+" MW at "+Sd.peak_time+")",Wd&&"wind "+Wd.gwh+" GWh ("+out.wind.offshore_gwh+" offshore)"].filter(Boolean).join(", ")+(share!=null?", together "+share+" % of consumption":""):"")+
+      (Sd||Wd?"; "+[Sd&&(enough(Sd)?"solar "+Sd.gwh+" GWh (peak "+nf(Sd.peak_mw)+" MW at "+Sd.peak_time+")":few("solar",Sd)),Wd&&(enough(Wd)?"wind "+Wd.gwh+" GWh ("+out.wind.offshore_gwh+" offshore)":few("wind",Wd))].filter(Boolean).join(", ")+(share!=null?", together "+share+" % of consumption":""):"")+
       ".");
   }
   if(day>="2018-01-01"&&day<="2023-12-31")out.wind_source_warning="Elia reports discrepancies between historical offshore upscaled estimates and validated metering, mostly 100–300 MW per quarter-hour in 2018–2023. Treat this as an estimate, not validated metering.";

@@ -5,17 +5,17 @@ import { figureRoute, readFigureQuestion } from "../figure-intent.mjs";
 import { searchDatasets } from "../mcp-server.mjs";
 
 const PUB=new URL("../public",import.meta.url),reader={json:async p=>{const f=new URL(PUB.href+p);return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):null}};
-const route=async q=>{const r=await figureRoute(q,reader);return r?[r.topic||r.type||"all",r.verified_place.nis_code,r.year??r.income_year??null].join(" "):null};
+const route=async q=>{const r=await figureRoute(q,reader);return r?[r.topic||r.type||r.market||"all",r.verified_place.nis_code,r.year??r.income_year??null].join(" "):null};
 const YES={
   "average income Leuven":"income 24062 ","gemiddeld inkomen in Gent":"income 44021 ","Revenu moyen à Liège":"income 62063 ","revenu par habitant Charleroi 2022":"income 52011 2022","income per capita Belgium":"income 01000 ",
   "huizenprijs mediaan Gent":"house 44021 ","huizenprijzen Gent 2023":"house 44021 2023","prijs van een huis in Mechelen":"house 12025 ","Wat kost een appartement in Oostende?":"apartment 35013 ","how much is a house in Ghent":"house 44021 ","what does an apartment cost in Ostend":"apartment 35013 ",
   "prix d'une maison à Namur":"house 92094 ","combien coûte un appartement à Ixelles ?":"apartment 21009 ","prix immobilier Wavre":"all 25112 ","woningprijzen Hasselt":"all 71072 ","Gent huizenprijzen":"house 44021 ",
   "how many people live in Bruges":"population 31005 ","hoeveel inwoners heeft Aalst?":"population 41002 ","combien d'habitants à Mons":"population 53053 ","nombre d'habitants de La Louvière":"population 58001 ","bevolking De Haan":"population 35029 ","inwoners Braine-l'Alleud":"population 25014 ",
-  "chômage Bruxelles":"labour 04000 ","taux d'emploi en Wallonie":"labour 03000 "
+  "rent prices Ghent":"rent 44021 ","huurprijzen Leuven":"rent 24062 ","loyer Liège":"rent 62063 ","chômage Bruxelles":"labour 04000 ","taux d'emploi en Wallonie":"labour 03000 "
 };
 for(const [q,want] of Object.entries(YES)){assert.equal(await route(q),want,q)}
 // another measure, a qualifier, a comparison, a table request, no place, or a place these figures do not cover
-for(const q of ["median income Leuven","mediaan inkomen Gent","average house price Antwerp","gemiddelde huizenprijs Gent","prix moyen appartement Namur","salary Ghent","gross income Leuven","household income Leuven","income tax Ghent","revenu cadastral Namur","house price index Ghent","house prices by municipality","huizenprijzen per gemeente","rent prices Ghent","huurprijs appartement Gent",
+for(const q of ["median income Leuven","mediaan inkomen Gent","average house price Antwerp","gemiddelde huizenprijs Gent","prix moyen appartement Namur","salary Ghent","gross income Leuven","household income Leuven","income tax Ghent","revenu cadastral Namur","house price index Ghent","house prices by municipality","huizenprijzen per gemeente","average rent Ghent","loyer moyen Liège","rent index Ghent","loyer d'un appartement à Liège","huurprijs appartement Gent",
   "house prices","population","bevolking","population density Leuven","population by age Ghent","bevolking Gent 65 plus","population Gent and Antwerp","inwoners Gent en Brugge","population Ghent 2019 2024","projection population Bruxelles","unemployment Ghent","chômage Liège","youth unemployment Flanders","unemployment Belgium 2015","unemployment benefits Flanders",
   "house prices Paris","income Atlantis","housing permits Ghent","prix du pain Namur","prijs elektriciteit huis Gent","school population Ghent","population des oiseaux Wallonie","",null,"population "+"x ".repeat(90)])assert.equal(await route(q),null,String(q));
 assert.deepEqual(readFigureQuestion("population of De Haan").places,["of de haan","de haan","haan"]);

@@ -223,6 +223,77 @@ export const AUTHORITIES=[
     caveat:"A train counts as on time with less than 6 minutes' delay; cancelled trains are not in the punctuality percentage."
   },
   {
+    need:"STIB-MIVB open data (stops, timetables, real time)",
+    when:[["stib","mivb"]],
+    completeTerms:true,
+    unless:["procurement","aankoop","overheidsopdrachten","marches","co2","emissions","emissies","fares","fare","tarief","tarieven","tarifs","ticket","tickets","netex","planner","inspire","network","netwerk","reseau","punctuality","stiptheid","ponctualite"],
+    ids:["harvest:transport:b3e431b5-5b53-48ed-be16-33788573d70e"],
+    why:"STIB-MIVB publishes its open data on the Belgian Mobility data portal; this is its entry in the national transport access point.",
+    caveat:"The record links to the portal, not to a file. Check there which feeds need an account."
+  },
+  {
+    need:"De Lijn stops and timetables",
+    when:[["lijn","delijn"],["bus","bussen","tram","trams","halte","haltes","bushalte","bushaltes","tramhaltes","stop","stops","arret","arrets"]],
+    completeTerms:true,
+    unlessExact:["gent","ghent","gand","co2","stib","mivb"],
+    ids:["curated:delijn-gtfs-static"],
+    why:"De Lijn publishes all its stops, with their coordinates, routes and timetables as one GTFS feed.",
+    caveat:"The stops are in stops.txt inside the feed. TEC, STIB-MIVB and SNCB have feeds of their own."
+  },
+  {
+    need:"students in higher education (French Community)",
+    when:[["student","students","studenten","etudiant","etudiants","inscriptions"],["university","universities","universiteit","universiteiten","universite","universites","higher","hoger","superieur","hogeschool","hogescholen"]],
+    completeTerms:true,
+    unless:["entrepreneurs","replication","dissertations"],
+    ids:["harvest:open-data-wallonie-bruxelles:ares-inscriptions-dans-l-enseignement-superieur-hors-universites"],
+    suppressRelatedTool:true,
+    why:"ARES publishes the yearly enrolments in higher education in the Wallonia-Brussels Federation.",
+    caveat:"Universities are not included, and neither is Flanders: this is not a count of university students or of all students in Belgium."
+  },
+  {
+    need:"pupils in primary and secondary schools (French Community)",
+    when:[["pupils","leerlingen","leerlingenaantallen","eleves"]],
+    completeTerms:true,
+    unlessExact:["gent","ghent","bruxelles","brussel","brussels","retard","specialise","specialisee","maternel","walstat"],
+    ids:["harvest:open-data-wallonie-bruxelles:ord-niveau-degre-annee-v3"],
+    suppressRelatedTool:true,
+    why:"The Wallonia-Brussels Federation publishes its number of pupils in ordinary education by level and year of study.",
+    caveat:"French-language education only. Flanders publishes its own figures."
+  },
+  {
+    need:"social housing in Wallonia",
+    when:[["sociale","social","sociaux","publics"],["woning","woningen","huurwoning","huurwoningen","housing","logement","logements"]],
+    completeTerms:true,
+    unlessExact:["namur","namen","inoccupes","vacant","candidatures","waiting","wachtlijst","flanders","vlaanderen","vlaamse","brussels","brussel","bruxelles"],
+    ids:["harvest:open-data-wallonie-bruxelles:244200","harvest:open-data-wallonie-bruxelles:244202"],
+    fixedOrder:true,
+    suppressRelatedTool:true,
+    why:"WalStat (IWEPS) publishes public housing per household and the applications for it, by Walloon municipality.",
+    caveat:"Wallonia only. The first figure is dwellings of the public housing companies per 100 households, not a count."
+  },
+  {
+    need:"recent vehicle registrations",
+    when:[["registrations","registration","inschrijvingen","inschrijving","immatriculations","immatriculation"],["car","cars","vehicle","vehicles","auto","autos","wagen","wagens","personenwagens","voertuigen","voiture","voitures","vehicules"]],
+    completeTerms:true,
+    unlessExact:["second","hand","used","tweedehands","tweedehandse","occasion","historical","historische","make","merk","marque","model",...Array.from({length:58},(_,i)=>String(1955+i))],
+    ids:["national:52ea177d3f4c8d863597a45384d2f693b5d6cdfe","national:52ea177d3f4c8d863597a45384d2f693b5d6cdff"],
+    fixedOrder:true,
+    suppressRelatedTool:true,
+    why:"FPS Mobility publishes the registrations of new and used vehicles by month (from 2013) and by year, by vehicle type and fuel.",
+    caveat:"The figures are Excel files on the publisher's page. For 1955–2006 use historical_statistics."
+  },
+  {
+    need:"food businesses checked by the FASFC",
+    when:[["inspection","inspections","inspectie","inspecties","controle","controles","hygiene"],["restaurant","restaurants","horeca","food","favv","afsca","fasfc","voedsel","voeding","alimentaire","alimentaires"]],
+    completeTerms:true,
+    unless:["audit","vector","mosquito","ticks","water","drinking"],
+    ids:["national:afsca-smiley","national:favv-afsca-operators"],
+    fixedOrder:true,
+    suppressRelatedTool:true,
+    why:"The food safety agency publishes the businesses that hold a smiley and the list of operators it has registered.",
+    caveat:"A smiley means a certified self-checking system. These lists do not give the result of an inspection."
+  },
+  {
     need:"public transport timetables",
     when:[["gtfs","timetable","timetables","dienstregeling","horaire","horaires","schedule"]],
     ids:["curated:sncb-gtfs-static","curated:delijn-gtfs-static","curated:tec-gtfs-static"],
@@ -590,7 +661,8 @@ export const AUTHORITIES=[
     need:"agricultural parcels",
     when:[["landbouw","agricultural","agriculture","agricole","crop","crops","teelt","landbouwgebruikspercelen","parcellaire"]],
     // "Nitraat in oppervlaktewater in landbouwgebied" asks for water quality, not field boundaries.
-    unless:["nitraat","nitrate","nitrates","nitrat","oppervlaktewater","waterkwaliteit","waterlopen","qualite","concentratie","concentration","pollution"],
+    unlessExact:["oppervlaktewater"],
+    unless:["nitraat","nitrate","nitrates","nitrat","waterkwaliteit","waterlopen","qualite","concentratie","concentration","pollution"],
     ids:["curated:agri-flanders-2026-s1","curated:agri-wallonia-all-years"],
     why:"The regional paying agencies publish the parcels farmers declare each year: the Flemish agriculture department and the Walloon public service.",
     caveat:"Declarations are made per region; Brussels has almost no agricultural parcels."
@@ -865,6 +937,11 @@ export const OFFICIAL_ELSEWHERE=[
   {need:"minimum wages",when:[["minimumloon","minimumlonen"]],publisher:"FPS Employment, Labour and Social Dialogue",url:"https://www.minimumlonen.be/index.html",note:"Minimum wages per joint committee (sector)."},
   {need:"minimum wages",when:[["minimum","minimums","minima"],["wage","wages","loon","lonen","salaire","salaires"]],publisher:"FPS Employment, Labour and Social Dialogue",url:"https://www.salairesminimums.be/index.html",note:"Minimum wages per joint committee (sector), in French; the Dutch version is minimumlonen.be."},
   {need:"vehicles by fuel, electric cars included",when:[["electric","elektrische","electrique","electriques","hybrid","diesel","benzine"],["car","cars","auto","autos","wagen","wagens","voiture","voitures","vehicle","vehicles","voertuigen","vehicules"]],unless:["charging","charge","recharge","laadpalen","laadpunten","laadpaal","stations","bornes"],publisher:"Statbel",url:"https://statbel.fgov.be/en/themes/mobility/traffic/vehicle-stock",note:"Statbel's yearly vehicle stock, with passenger cars by engine type. Check there which geography is published."},
+  {need:"fixed broadband and fibre coverage",when:[["broadband","breedband","glasvezel","glasvezelnetwerk","ftth","fttp"]],unless:["mobile","mobiel","mobiele"],publisher:"Belgian Institute for Postal Services and Telecommunications (BIPT)",url:"https://www.bipt-data.be/en/projects/atlas/landline",note:"Map of the download and upload speeds available at an address, by network operator and technology (cable, fibre, DSL)."},
+  {need:"fixed broadband and fibre coverage",when:[["internet","fibre","fiber"],["speed","speeds","snelheid","vitesse","debit","coverage","dekking","couverture","optique","optic","optical"]],unless:["mobile","mobiel","mobiele"],publisher:"Belgian Institute for Postal Services and Telecommunications (BIPT)",url:"https://www.bipt-data.be/en/projects/atlas/landline",note:"Map of the download and upload speeds available at an address, by network operator and technology (cable, fibre, DSL)."},
+  {need:"farm area, crops and livestock",when:[["landbouwstatistiek","landbouwstatistieken","landbouwoppervlakte","landbouwbedrijven"]],publisher:"Statbel",url:"https://statbel.fgov.be/en/themes/agriculture-fishery/farm-and-horticultural-holdings",note:"Yearly agricultural figures: area by crop, animals and number of holdings, down to the municipality."},
+  {need:"farm area, crops and livestock",when:[["landbouw","landbouwbedrijven","agricultural","agriculture","agricole","agricoles","farm","farms","farming","exploitations"],["oppervlakte","area","superficie","superficies","statistiek","statistieken","statistics","statistiques","bedrijven","holdings","number","aantal","nombre"]],unless:["organic","biologische","bio","wind"],publisher:"Statbel",url:"https://statbel.fgov.be/en/themes/agriculture-fishery/farm-and-horticultural-holdings",note:"Yearly agricultural figures: area by crop, animals and number of holdings, down to the municipality."},
+  {need:"pupils and students in Flanders",when:[["leerlingen","leerlingenaantallen","pupils","studenten","students"]],unless:["wallonie","wallonia","bruxelles","ukrainian"],publisher:"Flemish Department of Education and Training",url:"https://www.vlaanderen.be/onderwijsprofessionals/regelgeving-data-en-onderzoek/data-en-onderzoek/data",note:"Reports, dashboards and Excel or CSV datasets on Flemish education."},
   {need:"bathing water quality in Flanders",when:[["zwemwater","zwemwaterkwaliteit","zwemplaatsen","bathing","baignade"]],unless:["wallonie","wallonia"],publisher:"Flemish Government",url:"https://www.kwaliteitzwemwater.be/nl",note:"Measured quality of Flemish bathing and recreation water."}
 ];
 export function officialElsewhere(queryWords){

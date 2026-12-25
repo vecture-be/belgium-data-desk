@@ -34,8 +34,21 @@ const ALIAS={luik:"liege",bergen:"mons",namen:"namur",doornik:"tournai",hoei:"hu
   edingen:"enghien",aat:"ath",zinnik:"soignies",borgworm:"waremme",geldenaken:"jodoigne",louvain:"leuven",malines:"mechelen",anvers:"antwerpen",antwerp:"antwerpen",
   gand:"gent","gand-saint-pierre":"gent-sint-pieters",ghent:"gent",bruges:"brugge",courtrai:"kortrijk",ostende:"oostende",ostend:"oostende",alost:"aalst",termonde:"dendermonde",hal:"halle",
   vilvorde:"vilvoorde",tirlemont:"tienen","saint-trond":"sint-truiden",tongres:"tongeren",renaix:"ronse",ypres:"ieper",grammont:"geraardsbergen",
-  "brussels-south":"brussel-zuid","brussels-midi":"brussel-zuid","bruxelles-midi":"brussel-zuid","brussels south":"brussel-zuid","brussels central":"brussel-centraal",
+  "brussels-south":"brussel-zuid","brussels-midi":"brussel-zuid","bruxelles-midi":"brussel-zuid","brussels south":"brussel-zuid","brussels central":"brussel-centraal","charleroi-sud":"charleroi-central","charleroi sud":"charleroi-central","charleroi-zuid":"charleroi-central","charleroi south":"charleroi-central",
   "brussels north":"brussel-noord","brussels airport":"brussels airport - zaventem",zaventem:"brussels airport - zaventem"};
+// English and spaced forms: 'Antwerp Central', 'Ghent St Peter's', 'Zaventem airport', 'Brussel Zuid'. Tried last, and only an exact station
+// name counts, so a real name never gets rewritten into another station.
+const CITY_WORD={...ALIAS,brussels:"brussel",bruxelles:"brussel",liege:"liege",luik:"liege"};
+const PLACE_WORD=[[/^(?:central|centraal|centrale|central station)$/,["centraal","central"]],[/^(?:south|midi|zuid)$/,["zuid"]],[/^(?:north|nord|noord)$/,["noord"]],
+  [/^(?:st\.? peters?|saint peters?|saint-pierre|st\.? pieters|sint pieters)$/,["sint-pieters"]],[/^(?:guillemins)$/,["guillemins"]],[/^(?:berchem)$/,["berchem"]]];
+const AIRPORT=/^(?:(?:brussels?|bruxelles|zaventem|national)[ -]+)+(?:airport|luchthaven|aeroport)$|^(?:airport|luchthaven|aeroport)(?:[ -]+(?:de|van|of))?[ -]+(?:brussels?|bruxelles|zaventem)$/;
+export function spokenStation(q){
+  const s=q.replace(/\s+(?:train |railway )?station$/,"").replace(/^(?:station|gare de|gare d)\s+/,"");
+  if(AIRPORT.test(s))return["brussels airport-zaventem"];
+  const m=s.match(/^([a-z]+)[ -]+(.+)$/);if(!m)return s!==q?[s]:[];
+  const city=CITY_WORD[m[1]]||m[1],rest=PLACE_WORD.find(([p])=>p.test(m[2]))?.[1]||[];
+  return[...rest.map(r=>city+"-"+r),city+"-"+m[2].replace(/ /g,"-"),...(s!==q?[s,ALIAS[s]].filter(Boolean):[])];
+}
 // for a bare city name with several stations, the main one (Brussels is left ambiguous on purpose: three main stations)
 const MAIN_SUFFIX=["CENTRAAL","CENTRAL","SINT-PIETERS","GUILLEMINS"];
 
@@ -92,6 +105,7 @@ export function matchStation(stops,input){
   const tries=[q0,ALIAS[q0],q0.includes("-")&&ALIAS[q0.split("-")[0]]?ALIAS[q0.split("-")[0]]+q0.slice(q0.indexOf("-")):null].filter((x,i,a)=>x&&a.indexOf(x)===i);
   // exact names for every spelling before any partial match: "Louvain" must reach Leuven (exonym) before it prefixes Louvain-la-Neuve
   for(const q of tries){const ex=stops.filter(s=>[s.nl,s.fr,s.en].map(fold).includes(q));if(ex.length)return{stop:ex.sort((a,b)=>(b.tel||0)-(a.tel||0))[0]}}
+  for(const q of spokenStation(q0)){const ex=stops.filter(s=>[s.nl,s.fr,s.en].map(fold).includes(q));if(ex.length)return{stop:ex.sort((a,b)=>(b.tel||0)-(a.tel||0))[0]}}
   let ambiguous=null;
   for(const q of tries){const m=matchOne(stops,q,input);if(m.stop)return m;if(m.error&&!ambiguous&&m.ambiguous)ambiguous=m}
   return ambiguous||{error:"No passenger station called '"+input+"' in Infrabel's list. Use the name on the station (Dutch or French), e.g. 'Leuven', 'Bruxelles-Midi', 'Gent-Sint-Pieters', or give an address."};
@@ -523,7 +537,7 @@ export async function trainPunctuality(client,args){
     if(!out.error&&out.ic){const icx=await icAnswer(client,out.ic,null);if(!icx.error){out.facts.push("Its line, "+icx.body.ic_line+", in "+monthName(icx.body.month)+": "+icx.facts[0].split(": ")[1].split(";")[0]+".");out.body.ic_line_context=icx.body}}}
   else if(ic){mode="ic_line";out=await icAnswer(client,ic,month)}
   else if(station||hasPlace){
-    if(!station){const w=await resolveLocation(client,args,{area:"belgium"});if(w.error)return{error:w.error};loc=w.loc}
+    if(!station){const w=await resolveLocation(client,args,{area:"belgium",approximate:true});if(w.error)return{error:w.error};loc=w.loc}
     mode="station";out=await stationAnswer(client,{...args,station,month},loc);
   }else{mode="national";out=await nationalAnswer(client,month)}
   if(out.error)return{error:out.error};

@@ -139,7 +139,7 @@ const tool=defineTool({
       if(ytd!==null&&ytdBefore!==null&&li>start)context.push("January to "+latest.month+": "+n(ytd)+" bankruptcies, against "+n(ytdBefore)+" in the same months of "+(year-1)+change(ytd,ytdBefore)+".");
       if(twelve!==null)context.push("Twelve months to "+latest.month+": "+n(twelve)+(twelveBefore!==null?", against "+n(twelveBefore)+" in the twelve months before"+change(twelve,twelveBefore):"")+".");
     }
-    return{key_facts:[...(latest?[latest.month+what+": "+latest.bankruptcies+" bankruptcies and "+latest.workers_total+" associated job losses (latest observed month in this selection; includes estimated salaried-employer losses)."]:[]),...context,
+    return{key_facts:[...(latest?[latest.month+what+": "+n(latest.bankruptcies)+" bankruptcies and "+n(latest.workers_total)+" associated job losses (latest observed month in this selection; includes estimated salaried-employer losses)."]:[]),...context,
       rows.length+" monthly observation(s) in the reviewed snapshot for "+(level==="country"?"":name+", ")+level+" "+area+", NACE "+sector+".",
       ...(!meta?["This is a valid current municipality identifier, but no fact for it is represented in the reviewed snapshot."]:[]),
       ...(outside_snapshot_months.length?[outside_snapshot_months.length+" requested month(s) fall outside the reviewed snapshot ("+m.first_month+" to "+m.last_month+"); no observation or zero inferred."]:[]),

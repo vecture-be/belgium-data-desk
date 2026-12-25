@@ -82,7 +82,7 @@ assert.ok(!oct.provenance.citation.includes("Vecture"));
 assert.equal(oct.provenance.inspected_on,m.inspected_on);
 assert.match(oct.provenance.retrieved_on,/^\d{4}-\d{2}-\d{2}$/);
 assert.match(oct.key_facts.at(-1),/not a live publisher-file query/);
-assert.match(oct.key_facts[0],/^2026-10: 1131 bankruptcies and 2836 associated job losses/);
+assert.match(oct.key_facts[0],/^2026-10: 1,131 bankruptcies and 2,836 associated job losses/);
 assert.match(oct.methodology.legacy_alias.self_employed_workers,/do not add twice/);
 assert.equal(Object.hasOwn(oct.rows[0],"self_employed_workers"),false);
 assert.equal((await run({})).rows.length,LAST+1);

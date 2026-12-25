@@ -3,7 +3,7 @@
 import { callTool, makeReader, publicOrigin, recordUsage, searchDatasets } from "./mcp-server.mjs";
 import { card } from "./address-check.mjs";
 
-const FIELDS={belgian_statistics:["topic","places","year","income_year"],real_estate_prices:["places","type","year"]};
+const FIELDS={belgian_statistics:["topic","places","year","income_year"],real_estate_prices:["places","type","year","market"]};
 /** Tool and arguments for a search answer whose selection is complete, else null: a bare pointer to a tool is not an answer. */
 export function answerSelection(found){
   const t=found?.related_tool,fields=Object.hasOwn(FIELDS,t?.name||"")?FIELDS[t.name]:null;if(!fields)return null;
