@@ -22,6 +22,7 @@ const typedNote =
 const positive = (n) => Number.isFinite(n) && n > 0;
 const validCount = (n) => Number.isSafeInteger(n) && n > 0;
 const round = (n) => Math.round(n * 100) / 100;
+const money = (n) => n.toLocaleString("en-US");
 function observation(row, index) {
   if (index >= 4) {
     const value = row?.[index];
@@ -354,13 +355,13 @@ export async function rents(P, assets, args) {
         "): " +
         (f.median_eur
           ? "€" +
-            f.median_eur +
+            money(f.median_eur) +
             "/month" +
-            (f.leases ? " from " + f.leases + " leases" : "") +
+            (f.leases ? " from " + money(f.leases) + " leases" : "") +
             (f.small_sample ? " (small sample)" : "") +
             (f.median_including_reported_charges_eur
               ? ", €" +
-                f.median_including_reported_charges_eur +
+                money(f.median_including_reported_charges_eur) +
                 " including reported charges"
               : "")
           : f.status) +
@@ -401,10 +402,10 @@ export async function rents(P, assets, args) {
     if (b)
       facts.push(
         "Twelve months at this rent: €" +
-          b.annualized_rent_eur +
+          money(b.annualized_rent_eur) +
           (b.annualized_including_reported_charges_eur
             ? ", or €" +
-              b.annualized_including_reported_charges_eur +
+              money(b.annualized_including_reported_charges_eur) +
               " with reported charges"
             : "") +
           ". On €4,000 monthly household take-home pay the rent alone would use " +

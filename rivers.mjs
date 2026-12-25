@@ -369,7 +369,7 @@ function fact(v){
   if(t?.below_watch_cm!=null||t?.below_alarm_cm!=null){
     const rel=(d,n,lv)=>d==null?null:d>0?d+" cm below the "+n+" level ("+lv.toFixed(2)+" m)":Math.abs(d)+" cm ABOVE the "+n+" level ("+lv.toFixed(2)+" m)";
     parts.push([rel(t.below_watch_cm,"watch",t.watch_m_taw),rel(t.below_alarm_cm,"alarm",t.alarm_m_taw)].filter(Boolean).join(" and "));
-  }else if(v.provider!=="SPW")parts.push(t?.note||"no watch or alarm level published for this gauge");
+  }else if(v.provider!=="SPW")parts.push(t?.note&&t.note[0].toLowerCase()+t.note.slice(1).replace(/\.$/,"")||"no watch or alarm level published for this gauge");
   const optional=[];   // dropped first when the sentence gets too long
   if(v.usual_range?.position)optional.push(v.usual_range.position);
   if(v.official_status)optional.push(v.official_status.stale?"last official alarm status "+v.official_status.label+" (stale, not current)":"official alarm status "+v.official_status.label);
@@ -398,7 +398,21 @@ function fact(v){
 
 // A river filter is a waterway identity, not a text search over nearby station names.
 // "Dender" must not include Dendermonde on the Zeeschelde or "Oude Dender".
-export function gaugesForRiver(gauges,river){const name=fold(river),canonical=name==="zwalm"?"zwalmbeek":name;return gauges.filter(g=>fold(g.river)===canonical)}
+// The gauge lists use Dutch names, and split the Scheldt: 'Schelde', 'Escaut' and 'Scheldt' are its tidal and its upper part together.
+const SCHELDT=["zeeschelde","boven-schelde"];
+const RIVER_NAMES={zwalm:["zwalmbeek"],schelde:SCHELDT,scheldt:SCHELDT,escaut:SCHELDT,bovenschelde:["boven-schelde"],"upper scheldt":["boven-schelde"],"haut-escaut":["boven-schelde"],
+  "sea scheldt":["zeeschelde"],"escaut maritime":["zeeschelde"],"western scheldt":["westerschelde"],meuse:["maas"],lys:["leie"],dendre:["dender"],yser:["ijzer"],senne:["zenne"],dyle:["dijle"],
+  "albert canal":["albertkanaal"],"canal albert":["albertkanaal"]};
+const riverName=s=>fold(s).trim().replace(/^(?:(?:river|the|de|la|le|rivier|riviere)\s+)+|^l['’]/,"").replace(/\s+river$/,"");
+export function gaugesForRiver(gauges,river){
+  const asked=fold(river).trim(),own=gauges.filter(g=>fold(g.river)===asked);if(own.length)return own;
+  const name=riverName(river),wanted=Object.hasOwn(RIVER_NAMES,name)?RIVER_NAMES[name]:[name];return gauges.filter(g=>wanted.includes(fold(g.river)));
+}
+// Rivers whose gauges are Wallonia's: 'no gauge' alone would read as if they had none.
+const WALLOON_RIVERS=new Set(["ourthe","vesdre","weser","ambleve","sambre","samber","semois","lesse","warche","hoegne","haine","viroin","mehaigne","sure","ourthe orientale","ourthe occidentale","houille","bocq","molignee","our"]);
+const noRiver=river=>"No gauge reporting now has river '"+river+"'. "+(WALLOON_RIVERS.has(riverName(river))?
+  "It flows in Wallonia, whose gauges (SPW) are not included because SPW's terms forbid passing that data on; see https://hydrometrie.wallonie.be for them.":
+  "Use the Dutch river name (e.g. 'Dender', 'Maas'), a station search or an address.");
 
 export async function riverLevels(client,args,{assets}={}){
   const radius=Math.min(RIVER_LIMITS.radiusKm.max,Math.max(1,num(args?.radius_km)??RIVER_LIMITS.radiusKm.default));
@@ -422,7 +436,7 @@ export async function riverLevels(client,args,{assets}={}){
   const notFound=msg=>cacheFallback.length?{error:msg.replace(/\.$/,"")+" in the available gauge lists; the "+cacheFallback.join(" and ")+" list could not be refreshed, so absence is not established.",gauge_list_source_cache:cachedLayers}:failed.length?{error:msg.replace(/\.$/,"")+" among the gauges that answered, but "+downWhy+", so try again in a minute.",services_not_answering:failed}:{error:msg};
   let pool=all.filter(s=>s.value!=null&&currentTime(s.time));
   const retired=all.length-pool.length;
-  if(river&&!station){pool=gaugesForRiver(pool,river);if(!pool.length)return failed.length||cacheFallback.length?notFound("No gauge reporting now has river '"+river+"'."):{error:"No gauge reporting now has river '"+river+"'. Use the published river name (e.g. 'Zeeschelde' rather than 'Schelde') or a station search."}}
+  if(river&&!station){pool=gaugesForRiver(pool,river);if(!pool.length)return failed.length||cacheFallback.length?notFound("No gauge reporting now has river '"+river+"'."):{error:noRiver(river)}}
   let picked,mode;
   if(station){
     const q=fold(station),exact=all.filter(s=>fold(s.station_no)===q);
@@ -486,7 +500,7 @@ export async function riverLevels(client,args,{assets}={}){
   if(views.length>1){
     const comparison=!assessed.length?"Threshold exceedance cannot be evaluated for any of these "+views.length+" gauges":
       watch.length?watch.length+" of "+assessed.length+" assessed gauges are at or above a published threshold":
-      "None of the "+assessed.length+" assessed gauges is at or above a published watch or alarm level";
+      (assessed.length===1?"The one gauge that could be assessed is not":"None of the "+assessed.length+" assessed gauges is")+" at or above a published watch or alarm level";
     facts.push(comparison+(unavailable&&assessed.length?"; "+unavailable+" of "+views.length+" gauges could not be assessed":"")+
       (fcw.length?"; a forecast raises the status at "+fcw.map(v=>v.name).join(", "):"")+".");
   }

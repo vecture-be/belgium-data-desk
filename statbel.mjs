@@ -88,6 +88,7 @@ function resolvePlace(P,raw,{preferArea=false}={}){
   if(parents.length)return{error:"'"+String(raw).trim().slice(0,60)+"' is not a municipality of its own but a part of "+parents.join(" or of ")+". These figures are published per municipality: ask for "+parents.map(p=>"'"+p+"'").join(" or ")+", and say that they cover the whole municipality.",part_of:parents};
   // a near miss: names that start the same way, to suggest rather than guess
   const distance=(a,b)=>{let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=next;}return prev[b.length];};
+  if(/^[1-9]\d{3}$/.test(q))return{error:"Unknown place '"+q+"': that looks like a postcode, and these figures are published per municipality. Give the municipality's name (e.g. 'Gent') or its five-digit NIS code."};
   const sug=[...new Set([...P.idx.keys()].filter(k=>!/^\d/.test(k)&&q.length>=4&&Math.abs(k.length-q.length)<=2).map(k=>({k,d:distance(q,k)})).filter(x=>x.d<=(q.length>=7?2:1)).sort((a,b)=>a.d-b.d||a.k.localeCompare(b.k)).map(x=>label(P,P.idx.get(x.k))))].slice(0,6);
   return{error:"Unknown place '"+String(raw).slice(0,60)+"'."+(sug.length?" Did you mean: "+sug.join(", ")+"?":"")};
 }
@@ -451,7 +452,7 @@ export async function belgianStatistics(client,args,{assets}={}){
   const P=await places(assets);if(!P)return{error:"Statistics tables could not be read; try again shortly."};
   const year=a.year!=null?num(a.year):undefined,incomeYear=a.income_year!=null?num(a.income_year):undefined;
   for(const [v,range,name] of [[year,P.data.meta.population.years,"population"],[incomeYear,P.data.meta.income.years,"income"]]){
-    if(v!==undefined&&(!Number.isInteger(v)||v<range[0]||v>range[1]))return{error:name+" is available for "+range[0]+"–"+range[1]+"; select a whole year."};
+    if(v!==undefined&&(!Number.isInteger(v)||v<range[0]||v>range[1]))return{error:name+" is available for "+range[0]+"–"+range[1]+"; select a whole year."+(name==="population"&&v>=1966&&v<=1991?" For "+v+", historical_statistics has it by municipality (dataset population_movement, select 'population').":"")};
   }
   // No places and no ranking: 'population' or 'income' alone means the national picture, so rank the municipalities of Belgium by it
   // (largest population / highest income per inhabitant) instead of refusing; 'profile' alone means Belgium's profile.

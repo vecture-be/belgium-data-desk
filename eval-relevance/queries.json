@@ -1397,5 +1397,52 @@
     "q": "aantal inwoners Gent 1975",
     "expect": "population|bevolking",
     "required_related_tool": "historical_statistics"
+  },
+  {
+    "q": "favv inspecties",
+    "expect": "Smiley",
+    "required_top1": "^Smiley List"
+  },
+  {
+    "q": "restaurant inspections",
+    "expect": "Smiley",
+    "required_top1": "^Smiley List"
+  },
+  {
+    "q": "waterstand Schelde",
+    "expect": "water-level",
+    "required_top1": "^Surface-water discharge",
+    "required_related_tool": "river_levels"
+  },
+  {
+    "q": "niveau de la Meuse",
+    "expect": "water-level",
+    "required_top1": "^Surface-water discharge",
+    "required_related_tool": "river_levels"
+  },
+  {
+    "q": "flood risk",
+    "expect": "flood|overstrom",
+    "required_related_tool": "flood_risk"
+  },
+  {
+    "q": "faillissementen",
+    "expect": "bankruptc",
+    "required_related_tool": "bankruptcy_statistics"
+  },
+  {
+    "q": "huurprijzen",
+    "expect": "huurwaarden",
+    "required_top1": "huurwaarden",
+    "required_related_tool": "real_estate_prices"
+  },
+  {
+    "q": "STIB real time",
+    "expect": "STIB",
+    "required_top1": "STIB"
+  },
+  {
+    "q": "leerlingen",
+    "expect": "leerling|élève|eleve|pupil"
   }
 ]
