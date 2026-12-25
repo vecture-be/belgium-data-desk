@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { distributionKind,isPreviewableService } from "./distribution-kind.mjs";
 import { fileURLToPath } from "node:url";
 import { isWorkbookFile } from "../workbook-preview.mjs";
-import { NO_TABLE } from "../archive-contents.mjs";
+import { NOT_TEXT } from "../archive-contents.mjs";
 import { ASSETS } from "../public/dataset-atlas-v1.mjs";
 import { EXTRA_ATLAS_ASSETS } from "../public/dataset-atlas-extra-v1.mjs";
 import { COMPLETENESS_ASSETS } from "../public/dataset-atlas-completeness-v1.mjs";
@@ -44,13 +44,13 @@ const REFUSING_HOSTS=new Set(["www.sodha.be","datasets.omgeving.vlaanderen.be"])
 const workbookDistribution=d=>{
   const x=relayDistributionParts(d),u=safeRelayUrl(x.url);return !!u&&!REFUSING_HOSTS.has(u.hostname)&&["download","declared_download"].includes(distributionKind(x,Array.isArray(d)))&&isWorkbookFile(x);
 };
-// Forms without a table a preview can show, when the file name says so (Esri databases, images, CAD drawings, Access).
-const NO_TABLE_NAME=/file_?gdb|fgdb|[._]gdb|geo_?tiff?|[._-]tiff?(?![a-z])|\becw|coverage|accdb|\.mdb|netex|[._]dwg|[._]dxf/i;
-// ZIP files: the table inside is read on the server (zip-preview.mjs). Archives checked to hold no table (images, Esri databases) are left out.
+// ZIP files that open with a text table (Statbel publishes each table as .xlsx and as a zipped .txt); only its first rows are read, on the server.
 const ACCESS=new Set(Object.keys(JSON.parse(fs.readFileSync(path.resolve(__dirname,"../public/previews/access-v1.json"),"utf8")).files));
+const TEXT_ARCHIVE_HOSTS=new Set(["statbel.fgov.be","opendata.fin.belgium.be"]);
 const archiveDistribution=(d,item)=>{
-  const x=relayDistributionParts(d),u=safeRelayUrl(x.url);if(!u||REFUSING_HOSTS.has(u.hostname)||!["download","declared_download"].includes(distributionKind(x,Array.isArray(d)))||!(/^(?:zip|application\/zip)$/i.test(clean(x.format))&&!/\.(?!zip$)[a-z0-9]{2,5}$/i.test(u.pathname)||/\.zip$/i.test(u.pathname)))return false;
-  return !NO_TABLE_NAME.test(u.pathname)&&!NO_TABLE.has(u.href)&&!NO_TABLE.has(x.url)&&!ACCESS.has(x.url);
+  const x=relayDistributionParts(d),u=safeRelayUrl(x.url);if(!u||!TEXT_ARCHIVE_HOSTS.has(u.hostname)||!["download","declared_download"].includes(distributionKind(x,Array.isArray(d)))||!(/^zip$/i.test(clean(x.format))||/\.zip$/i.test(u.pathname)))return false;
+  if(NOT_TEXT.has(u.href)||NOT_TEXT.has(x.url)||ACCESS.has(x.url))return false;
+  const first=item?.distributionChecks?.[x.url]?.spatial_prefix?.member_extensions_seen?.[0];return !first||["txt","csv","tsv"].includes(first);
 };
 function relayHosts(host){
   const h=String(host||"").toLowerCase().replace(/\.$/,"");
