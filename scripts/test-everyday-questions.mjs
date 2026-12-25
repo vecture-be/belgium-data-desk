@@ -17,7 +17,9 @@ for(const q of ["bankruptcies","faillissementen per maand","faillites en Belgiqu
 for(const q of ["flood risk Wallonia","flood damage claims","groundwater level","river water quality","fish in the river Scheldt","trophic levels","bankruptcies 1995","bankruptcy law","river",""])assert.equal(tool(q),undefined,q);
 
 // the country name is not an unmet condition; any other unmatched word is
-const cpi={id:"x",title:"Consumer price index",authoritative_source:true};
+const cpi={id:"x",title:"Consumer price index",publisher:"Statbel",authoritative_source:true};
+const flagged=(publisher,...words)=>researchHits({results:[{...cpi,publisher,authority_qualifiers_not_established:words}]},"q").length;
+assert.equal(flagged("Statbel","belgium"),1);assert.equal(flagged("Statbel","belgium","batteries"),0);assert.equal(flagged("City of Ghent","belgium"),0);
 assert.equal(researchHits({results:[cpi],words_not_matched:["belgium"]},"inflation Belgium").length,1);
 assert.equal(researchHits({results:[cpi],words_not_matched:["belgium","batteries"]},"inflation batteries Belgium").length,0);
 
