@@ -3,12 +3,12 @@
 import { callTool, makeReader, publicOrigin, recordUsage, searchDatasets } from "./mcp-server.mjs";
 import { card } from "./address-check.mjs";
 
-const FIELDS={belgian_statistics:["topic","places","year","income_year"],real_estate_prices:["places","type","year","market"]};
+const FIELDS={belgian_statistics:["topic","places","year","income_year","rank_by","within","order"],real_estate_prices:["places","type","year","market"]};
 /** Tool and arguments for a search answer whose selection is complete, else null: a bare pointer to a tool is not an answer. */
 export function answerSelection(found){
   const t=found?.related_tool,fields=Object.hasOwn(FIELDS,t?.name||"")?FIELDS[t.name]:null;if(!fields)return null;
   const args=Object.fromEntries(fields.filter(k=>t[k]!=null).map(k=>[k,t[k]])),places=Array.isArray(args.places)&&args.places.length>0;
-  return(t.name==="real_estate_prices"?places:args.topic==="prices"||!!args.topic&&places)?{name:t.name,args}:null;
+  return(t.name==="real_estate_prices"?places:args.topic==="prices"||!!args.rank_by||!!args.topic&&places)?{name:t.name,args}:null;
 }
 const reply=(body,status=200,cache="no-store")=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":cache,"x-content-type-options":"nosniff"}});
 export async function handleDirectAnswer(request,env,{dov}){

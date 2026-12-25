@@ -4,6 +4,8 @@
 
 import { gdpAnswer } from "./regional-gdp.mjs";
 import { figureRoute } from "./figure-intent.mjs";
+import { placeRoute } from "./place-question.mjs";
+import { previewSource } from "./preview-source.mjs";
 import { layerOf, readFeatures } from "./layer-preview.mjs";
 import { firstTextMember, readWorkbook, WORKBOOK_BYTES } from "./workbook-preview.mjs";
 import {environmentalRegionIntent,requestedRegion,regionPostingKey,regionalToolBlocked,mapEditionEvidence,normalizeEnvironmentalGeography,environmentalGeographyNote,geospatialAccess,namedMapEditionIntent} from "./public/environment-discovery-v1.mjs";
@@ -416,10 +418,12 @@ export async function searchDatasets(reader,args={}){
 const RIVER_WORD="(?:rivers?|rivier(?:en)?|rivieres?|canals?|kanaal|meuse|maas|schelde?t?|escaut|leie|lys|dender|dendre|demer|dijle|dyle|ijzer|yser|nete|zenne|senne|rupel|zeeschelde)",
   LEVEL_WORD="(?:water ?levels?|levels?|waterstand(?:en)?|waterpeil(?:en)?|peil|niveaux?(?: d'eau)?|hauteurs?(?: d'eau)?)",LINK="(?: (?:of|in|on|at|van|op|de|du|des|the|la|le|l'|d'|het))*";
 const WHOLE_QUESTION=[
+  ["electricity_grid",/^(?:nuclear (?:power |energy |electricity )?(?:production|generation|output)|(?:kernenergie|nucleaire) (?:productie|stroomproductie)|production (?:d'electricite )?nucleaire)(?: (?:in|en|of))?(?: (?:belgium|belgie|belgique))?(?: (?:now|today|nu|vandaag|aujourd'hui))?$|^(?:hoeveel )?(?:zonnestroom|zonne-?energie)(?: (?:nu|vandaag))$|^solar (?:power|energy|production) (?:now|today)$/],
   ["river_levels",new RegExp("^(?:(?:current|live|huidige?|actuele?) )?(?:"+RIVER_WORD+" "+LEVEL_WORD+"|"+LEVEL_WORD+LINK+" ?"+RIVER_WORD+")(?: (?:now|today|nu|vandaag|flanders|vlaanderen|flandre))?$")],
   ["flood_risk",/^(?:floods?(?:ing)?(?: (?:risk|risks|maps?|zones?|hazard))?|overstroming(?:en|srisico|sgevaar|skans|skaart|sgebied(?:en)?)?|risques? d'inondations?|inondations?|zones? inondables?)(?: (?:flanders|vlaanderen|flandre))?$/],
   ["bankruptcy_statistics",/^(?:(?:number of|aantal|nombre de) )?(?:bankruptcies|bankruptcy|faillissementen|faillites)(?: (?:in|by|per|par|en))?(?: (?:belgium|belgie|belgique|month|maand|mois|sector|secteur|municipality|gemeente|commune))?$/]];
-const WHOLE_WHY={river_levels:"river_levels reads the live gauges of Flanders and the Flemish waterways: the level now, its change and the distance to the alarm level.",
+const WHOLE_WHY={electricity_grid:"electricity_grid gives Elia's figures for Belgium: production by source, load, solar and wind, now or on a past day.",
+  river_levels:"river_levels reads the live gauges of Flanders and the Flemish waterways: the level now, its change and the distance to the alarm level.",
   flood_risk:"flood_risk gives the official flood-prone classes at an address in Flanders or Brussels.",
   bankruptcy_statistics:"bankruptcy_statistics gives Statbel's monthly bankruptcies and job losses for Belgium, a region, province, district or municipality, also by sector."};
 export function wholeQuestionTool(query){
@@ -436,6 +440,8 @@ async function searchWithFigures(reader,args={}){
     if(settled||args.topic||args.language||args.open_licence_only||args.covers_year!=null)return out;
     const route=await figureRoute(args.query,reader).catch(()=>null);
     if(!route&&!t&&out.guidance?.need==="rents per municipality"&&!/\b(?:apartments?|appartement(?:en|s)?|flats?|hous(?:e|es)|huis|huizen|maisons?|studios?|kot(?:en)?)\b/i.test(args.query))return{...out,related_tool:{name:"real_estate_prices",market:"rent",why:"real_estate_prices with market 'rent' gives the median rent of registered leases for a municipality, province or region, and ranks municipalities. It has no average rent."}};
+    // A place named beside a live subject used to cost the pointer: "weather" named the tool, "weather Bruges" did not.
+    const asked=!route&&await placeRoute(args.query,reader).catch(()=>null);if(asked&&(!t||t.name===asked.name))return{...out,related_tool:asked};
     const whole=!route&&!t&&wholeQuestionTool(args.query);if(whole)return{...out,related_tool:whole};
     return route&&(!t||t.name===route.name)?sourceFirst(reader,{...out,related_tool:route},Number(args.limit)||10):out;
   }
@@ -955,7 +961,7 @@ async function searchCatalogue(reader,args){
   const latestPrices=!year&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="economy")&&/^(?:(?:latest|current|actuele|huidige|dernier|actuel) )?(?:inflation(?: rate)?|inflatie|cpi|gezondheidsindex|consumptieprijsindex|health index|smoothed health index|consumer price index|indice des prix a la consommation)(?:(?: (?:in|of|van|en|de))? (?:belgium|belgie|belgique))?$/.test(liveQuery);
   const genericProperty=!year&&!args?.language&&!args?.open_licence_only&&(!args?.topic||args.topic==="economy")&&/^(?:median (?:house|apartment|property) (?:sale )?prices?|(?:house|apartment) sale prices?|mediane (?:woningprijzen|verkoopprijzen)|prix de vente medians?)$/.test(liveQuery);
   const electricityLimit=electricityCapabilityLimit(q);
-  const capabilityBlocked=name=>regionalToolBlocked(q,name)|| (name==="real_estate_prices"?!genericProperty:name==="belgian_statistics"?(unsupportedIncomeMeasure||labourSubject&&!latestLabour||priceSubject&&!latestPrices):name==="electricity_grid"?!!electricityLimit:false);
+  const capabilityBlocked=name=>regionalToolBlocked(q,name)||name==="belgian_statistics"&&/\b(?:prisons?|prisoners?|gevangenis\w*|gedetineerden?|carcerale?|detenus?|students?|studenten)\b/.test(foldedIntent)|| (name==="real_estate_prices"?!genericProperty:name==="belgian_statistics"?(unsupportedIncomeMeasure||labourSubject&&!latestLabour||priceSubject&&!latestPrices):name==="electricity_grid"?!!electricityLimit:false);
   const live=authority?.need==="localised municipal unemployment rates"||suppressRelated?null:ROUTING.find(([re,name])=>!capabilityBlocked(name)&&tokens.some(t=>re.test(t)));
   // A district-level sales lookup is not a request for modern municipal
   // median prices. Offer the reviewed transaction-count tool when the exact
@@ -1115,7 +1121,8 @@ const archives=x=>(x.files||[]).filter(f=>f.zr&&!f.fm&&!f.fu);
 const databases=x=>(x.files||[]).filter(f=>f.ax&&!f.fm&&!f.fu);
 /** Map layers a WFS or OGC API Features service returns as a table (layer-preview.mjs). */
 const layers=x=>(x.files||[]).map(f=>({f,layer:layerOf(f)})).filter(l=>l.layer);
-const serverReadable=(d,x)=>!structuredHint(d.id)&&(archives(x).length>0||workbooks(x).length>0||databases(x).length>0||layers(x).length>0);
+const serverReadableFiles=x=>archives(x).length>0||workbooks(x).length>0||databases(x).length>0||layers(x).length>0;
+const serverReadable=(d,x)=>!structuredHint(d.id)&&(!!previewSource(d.id)||archives(x).length>0||workbooks(x).length>0||databases(x).length>0||layers(x).length>0);
 const zipText=previewFile=>async(id,max)=>{
   const got=await previewFile(id,PREVIEW_BYTES*2);if(got.error)return got;
   try{const m=await firstTextMember(got.bytes,max);return{bytes:m.bytes,truncated:!m.whole,totalBytes:null,zipBytes:got.totalBytes,contentType:"",member:m.name}}catch(e){return{error:e.message}}
@@ -1410,6 +1417,14 @@ export async function previewDataset(reader,args,previewFile,zip=false){
   const base={id:d.id,title:d.t,publisher:d.p,...(role?{reviewed_data_role:role.role,reviewed_geographic_scope:role.geography,data_role_note:role.note}:{}),landing_page:x.url||null,source_links:{publisher_landing_page:x.url||null,catalogue_record:rec.quarantine?null:reader.origin+"/?dataset="+encodeURIComponent(d.id),note:"Catalogue record maintained by Belgium Data Desk; file.url is the original publisher distribution URL when a file is selected."}};
   if(rec.quarantine)return{...base,error:rec.quarantine};
   if(isPartitionArchive(d.id))return{...base,error:"This record is a partitioned archive; a reference-table preview would not be an observation preview. Choose an exact monthly file from archive_evidence in get_dataset.",archive_evidence:archiveEvidence(d.id)};
+  const lifecycle=datasetLifecycle(d.id,x.url);
+  if(lifecycle?.status==="discontinued")return{...base,error:"The publisher discontinued this dataset on "+lifecycle.effective_date+", so it returns no rows. Its successor is "+lifecycle.successor+". "+(lifecycle.note||""),successor:lifecycle.successor};
+  const other=!files.length&&!serverReadableFiles(x)?previewSource(d.id):null;
+  if(other){
+    const from=other.record||null,out=from?await previewDataset(reader,{...args,id:from},previewFile):await previewLayer(d,{...x,files:[other.file]},base,rows,previewFile);
+    const how=from?"This reviewed record lists no file of its own; the rows come from the publisher's own record of the same dataset, "+from+".":"This reviewed record lists no file of its own; the rows come from the publisher's map service for the same data."+(other.note?" "+other.note:"");
+    return{...out,...base,...(from?{previewed_record:from}:{}),preview_source_note:how};
+  }
   if(!files.length&&!structuredHint(d.id)&&archives(x).length&&previewFile){
     const out=await previewDataset(reader,args,zipText(previewFile),true);
     if(!out.error||!workbooks(x).length)return out;
