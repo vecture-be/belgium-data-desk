@@ -9,6 +9,7 @@ public/national-catalog-*.json
 public/catalogue-manifest.json
 public/mcp/
 public/mcp-history/
+public/mcp-preview/
 public/datasets/
 public/topics/
 public/publishers/

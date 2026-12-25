@@ -38,6 +38,8 @@ const M=new URL("../public/mcp/manifest.json",import.meta.url);
 if(fs.existsSync(M)&&JSON.parse(fs.readFileSync(M,"utf8")).records>1000){
   const id="national:1680c9b8-a01c-45ac-9253-828224eefb18",r=(await searchDatasets(reader,{query:"Shared Arthritis File for Electronic use",limit:5})).results.find(x=>x.id===id);
   assert.equal(r.access_tier,"metadata");assert.match(r.data_availability,/health data itself is not/);
+  for(const q of ["castles in Belgium","organ donation Belgium"])assert.equal((await searchDatasets(reader,{query:q,limit:3})).related_tool,undefined,q);
+  assert.equal((await searchDatasets(reader,{query:"second-hand cars Belgium",limit:3})).related_tool.name,"historical_statistics");
   const file=async()=>({bytes:new TextEncoder().encode("a,b\n1,2\n"),totalBytes:8,truncated:false});
   assert.match((await previewDataset(reader,{id},file)).data_availability,/list of variables/);
 }

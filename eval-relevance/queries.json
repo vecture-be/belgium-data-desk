@@ -1518,5 +1518,35 @@
     "q": "burglaries by municipality",
     "expect": "criminal|burglary",
     "required_top1": "^Recorded criminal facts"
+  },
+  {
+    "q": "postcodes grenzen kaart",
+    "expect": "postal",
+    "required_top1": "^Belgian Postal Districts"
+  },
+  {
+    "q": "castles in Belgium",
+    "expect": "POI|patrimon",
+    "required_top1": "^POI"
+  },
+  {
+    "q": "loonkloof",
+    "expect": "pay gap",
+    "required_top1": "^Gender pay gap"
+  },
+  {
+    "q": "nachtlawaai kaart Brussel",
+    "expect": "noise",
+    "required_top1": "noise map"
+  },
+  {
+    "q": "sports facilities Wallonia",
+    "expect": "sport",
+    "required_top1": "^Cadasport"
+  },
+  {
+    "q": "parkeerplaatsen Brussel",
+    "expect": "parking",
+    "required_top1": "^On-street parking"
   }
 ]
