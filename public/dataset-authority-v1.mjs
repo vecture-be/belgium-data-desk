@@ -545,6 +545,23 @@ export const AUTHORITIES=[
     caveat:"National figures. Waste collected per municipality is only here for parts of Wallonia (IDELUX)."
   },
   {
+    need:"tourist nights",
+    when:[["tourism","tourist","tourists","hotel","hotels","toerisme"],["nights","stays","arrivals","nachten"]],
+    completeTerms:true,
+    ids:["national:e1ca4fef6e01ddaa8281bbba07d1d9cb1284a33d"],
+    why:"Statbel measures arrivals and overnight stays in tourist accommodation, by origin and purpose.",
+    caveat:"Holiday homes rented through platforms are in a separate Statbel dataset, Platform data in residential tourism."
+  },
+  {
+    need:"sea fishing landings",
+    when:[["fish","fishing","vis","visserij","poisson","peche"],["catch","catches","landings","landed","vangst","vangsten","aanvoer","captures","debarquements"]],
+    unless:["river","rivers","rivier","electrofishing","species","soorten"],
+    completeTerms:true,
+    ids:["national:17a601dcbd513c5175cdee3b8c8f887468e36b1d"],
+    why:"Statbel publishes the landings of Belgian fishing vessels, by species and port.",
+    caveat:"These are landings, not everything that was caught."
+  },
+  {
     need:"tourist arrivals and overnight stays",
     when:[["overnachtingen","overnachting","nuitees","overnight"]],
     completeTerms:true,
@@ -671,7 +688,7 @@ export const AUTHORITIES=[
     when:[["landbouw","agricultural","agriculture","agricole","crop","crops","teelt","landbouwgebruikspercelen","parcellaire"]],
     // "Nitraat in oppervlaktewater in landbouwgebied" asks for water quality, not field boundaries.
     unlessExact:["oppervlaktewater"],
-    unless:["nitraat","nitrate","nitrates","nitrat","waterkwaliteit","waterlopen","qualite","concentratie","concentration","pollution"],
+    unless:["price","prices","prijs","prijzen","prix","nitraat","nitrate","nitrates","nitrat","waterkwaliteit","waterlopen","qualite","concentratie","concentration","pollution"],
     ids:["curated:agri-flanders-2026-s1","curated:agri-wallonia-all-years"],
     why:"The regional paying agencies publish the parcels farmers declare each year: the Flemish agriculture department and the Walloon public service.",
     caveat:"Declarations are made per region; Brussels has almost no agricultural parcels."
@@ -838,6 +855,8 @@ function authorityWords(queryWords){
     if(/^(?:faillissementsgraad|faillissementsgraden|faillissementspercentages?)$/.test(w))return [w,"faillissementen","graad"];
     if(/^bevolkingsdichthe(?:id|den)$/.test(w))return [w,"bevolking","dichtheid"];
     if(/^(?:elektriciteitsverbruik|stroomverbruik)$/.test(w))return [w,"elektriciteit","verbruik"];
+    if(/^(?:gasverbruik|aardgasverbruik)$/.test(w))return [w,"gas","verbruik"];
+    if(/^voedselinspecties?$/.test(w))return [w,"voedsel","inspectie"];
     if(w==="densities")return [w,"density"];
     if(w==="densites")return [w,"densite"];
     return [w];
@@ -932,6 +951,8 @@ export function labourRateIntent(queryWords){
 /** Authorities whose every "when" group is matched by a different query word (and no "unless" word appears). Best first. */
 /** Common needs this catalogue does not hold: where the official figures are. Shown beside the partial matches, never instead of an official source we do have. */
 export const OFFICIAL_ELSEWHERE=[
+  {need:"members of the Chamber of Representatives",when:[["kamerleden","kamerlid","volksvertegenwoordigers"]],unless:["vlaamse","vlaams","waalse"],publisher:"Belgian Chamber of Representatives",url:"https://www.dekamer.be/kvvcr/showpage.cfm?section=/depute&language=nl&cfm=/site/wwwcfm/depute/cvlist54.cfm",note:"The current members of the federal Chamber, by name, party and committee."},
+  {need:"COVID-19 cases, hospital admissions and deaths",when:[["covid","corona","coronavirus","covid19"],["cases","case","besmettingen","gevallen","cas","infections","hospitalisations","hospitalisaties","deaths","overlijdens","deces"]],unless:["wastewater","afvalwater","mental","vaccine","vaccin","brussels","brussel","bruxelles"],publisher:"Sciensano (Epistat)",url:"https://epistat.sciensano.be/covid/",note:"The national COVID-19 surveillance dashboard."},
   {need:"hospital beds",when:[["hospital","hospitals","ziekenhuis","ziekenhuizen","hopital","hopitaux","hospitaliers"],["bed","beds","bedden","lit","lits"]],publisher:"FPS Public Health (For a Healthy Belgium)",url:"https://www.healthybelgium.be/en/key-data-in-healthcare/general-hospitals/organisation-en",note:"Accredited hospital beds in Belgium, by type and over time. An accredited bed is not always an available one."},
   {need:"hospital beds",when:[["ziekenhuisbedden","ziekenhuisbed"]],publisher:"FPS Public Health (For a Healthy Belgium)",url:"https://www.healthybelgium.be/en/key-data-in-healthcare/general-hospitals/organisation-en",note:"Accredited hospital beds in Belgium, by type and over time. An accredited bed is not always an available one."},
   {need:"GPs per inhabitant",when:[["huisartsen","huisarts","generalistes","generaliste","gps"]],unless:["gent","ghent","covid"],publisher:"KCE and NIHDI (For a Healthy Belgium)",url:"https://www.healthybelgium.be/en/health-system-performance-assessment/accessibility-of-care/health-workforce-distribution",note:"Practising GPs per 10,000 inhabitants by district, for all of Belgium. Not by municipality."},

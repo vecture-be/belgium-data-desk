@@ -1444,5 +1444,54 @@
   {
     "q": "leerlingen",
     "expect": "leerling|élève|eleve|pupil"
+  },
+  {
+    "q": "gasverbruik per gemeente",
+    "expect": "consumption",
+    "required_top1": "^Energy consumption"
+  },
+  {
+    "q": "voedselinspecties",
+    "expect": "Smiley",
+    "required_top1": "^Smiley List"
+  },
+  {
+    "q": "tourism nights",
+    "expect": "tourist|touris",
+    "required_top1": "^Tourist accommodations"
+  },
+  {
+    "q": "fish catch",
+    "expect": "fish",
+    "required_top1": "^Sea fishing \\|"
+  },
+  {
+    "q": "weer morgen Brugge",
+    "expect": "weather|weer|observations",
+    "required_top1": "^Automatic weather station",
+    "required_related_tool": "weather"
+  },
+  {
+    "q": "luchtkwaliteit Antwerpen",
+    "expect": "PM10|lucht|air|RIO|ATMO",
+    "required_related_tool": "air_quality"
+  },
+  {
+    "q": "vertraging trein Gent",
+    "expect": "punctuality|stiptheid",
+    "required_top1": "punctuality",
+    "required_related_tool": "train_punctuality"
+  },
+  {
+    "q": "appartement prijs Oostende",
+    "expect": "appartement|real estate",
+    "required_top1": "^Real estate sales",
+    "required_related_tool": "real_estate_prices"
+  },
+  {
+    "q": "richest municipality in Belgium",
+    "expect": "income",
+    "required_top1": "^Fiscal statistics on income",
+    "required_related_tool": "belgian_statistics"
   }
 ]

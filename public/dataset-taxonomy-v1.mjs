@@ -83,7 +83,7 @@ export function labourRateTopic(item){
 // REFNIS is a geographic administrative reference, not a mobility dataset.
 const refnisTopic=item=>/^(?:refnis(?:\s+(?:code|codes|code table|table|codetabel))?|(?:code|codes|table des codes|codetabel)\s+refnis)(?:\s*[-–—:]?\s*\d{4})?$/.test(norm(item.title).trim())?"places":null;
 // A specific civic-service title is stronger than an inherited broad portal tag.
-const civicTitleTopic=item=>/\b(?:criminaliteitscijfers|crime statistics|statistiques de criminalite)\b/.test(norm(item.title))?"government":/\b(?:publiek sanitair|openbaar sanitair|openbare toiletten|public toilets|toilettes publiques|toegankelijke plaatsen|accessible places)\b/.test(norm(item.title))?"places":null;
+const civicTitleTopic=item=>/\b(?:criminaliteitscijfers|crime statistics|statistiques de criminalite)\b/.test(norm(item.title))?"government":/^(?:consumer price index|consumptieprijsindex|indice des prix a la consommation|health index|gezondheidsindex)\b/.test(norm(item.title))?"economy":/\b(?:publiek sanitair|openbaar sanitair|openbare toiletten|public toilets|toilettes publiques|toegankelijke plaatsen|accessible places)\b/.test(norm(item.title))?"places":null;
 export function catalogueTopicOf(item){
   return refnisTopic(item)||labourRateTopic(item)||civicTitleTopic(item)||(!item.curated&&item.topic==="environment"&&enviOverride(item))||item.topic||topicOf(item);
 }

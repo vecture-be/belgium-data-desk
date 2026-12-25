@@ -7,7 +7,7 @@ const fold=s=>String(s??"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u0
 const HOUSE="houses?|huis|huizen|maisons?",FLAT="apartments?|flats?|appartement(?:en|s)?",ANY="homes?|property|properties|real estate|woning(?:en)?|vastgoed|immo|immobilier|logements?";
 const PRICE=[
   `(${HOUSE}|${FLAT}|${ANY})(?: sales?| selling)? prices?`,`prices? (?:of |for )?(?:an? |the )?(${HOUSE}|${FLAT}|${ANY})`,
-  `(huis|huizen|appartements?|woning|vastgoed|immo)(?:verkoop)?(?:prijs|prijzen)`,`(?:prijs|prijzen|verkoopprijs|verkoopprijzen)(?: van| voor)?(?: een| het| de)? (${HOUSE}|${FLAT}|${ANY})`,
+  `(huis|huizen|appartement(?:en|s)?|woning(?:en)?) (?:verkoop)?(?:prijs|prijzen)`,`(huis|huizen|appartements?|woning|vastgoed|immo)(?:verkoop)?(?:prijs|prijzen)`,`(?:prijs|prijzen|verkoopprijs|verkoopprijzen)(?: van| voor)?(?: een| het| de)? (${HOUSE}|${FLAT}|${ANY})`,
   `prix(?: de vente)?(?: des| de| du| d'une| d'un| d'| de l'| de la| une| un)? ?(${HOUSE}|${FLAT}|${ANY})`,
   `how much (?:is|are|does|do) (?:an? |the )?(${HOUSE}|${FLAT}|${ANY})(?: cost)?`,`what does an? (${HOUSE}|${FLAT}|${ANY}) cost`,
   `(?:hoeveel|wat) kost(?:en)?(?: een| de)? (${HOUSE}|${FLAT}|${ANY})`,`combien (?:coute|coutent|vaut)(?: une| un| les)? (${HOUSE}|${FLAT}|${ANY})`
