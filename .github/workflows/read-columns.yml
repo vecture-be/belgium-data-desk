@@ -51,6 +51,9 @@ jobs:
           path: .cache/zip-previews.jsonl
           key: zip-previews-none
           restore-keys: zip-previews-
+      - run: node scripts/zip-previews-state.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: node scripts/build-mcp-index.mjs
         env: { ZIP_CANDIDATES: all }
       # tables inside ZIP files: unpacking them takes too much CPU for a live request, so their first rows are prepared here

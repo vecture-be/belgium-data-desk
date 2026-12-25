@@ -1118,7 +1118,7 @@ const previewable=x=>(x.files||[]).filter(f=>f.r&&!f.fm&&!f.fu&&(!f.a||["downloa
 /** Excel files the server may read (workbook-preview.mjs); listed only for records without a CSV/TSV file. */
 const workbooks=x=>(x.files||[]).filter(f=>f.xr&&!f.fm&&!f.fu);
 /** ZIP files (zip-preview.mjs); same condition. */
-const archives=x=>(x.files||[]).filter(f=>f.zr&&!f.fm&&!f.fu);
+const archives=x=>(x.files||[]).filter(f=>f.zr);
 /** Access databases read once and published as a dated snapshot (index flag ax). */
 const databases=x=>(x.files||[]).filter(f=>f.ax&&!f.fm&&!f.fu);
 /** Map layers a WFS or OGC API Features service returns as a table (layer-preview.mjs). */
