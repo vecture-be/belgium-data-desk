@@ -1,7 +1,7 @@
 // ZIP previews: the file list, the choice of table, each form of table, publishers with and without byte ranges, and archives without a table.
 import assert from "node:assert/strict";
 import { preparedName,withPrepared } from "./build-mcp-index.mjs";
-import { within,zipKey } from "./read-zip-previews.mjs";
+import { mergeRows,within,zipKey } from "./read-zip-previews.mjs";
 import fs from "node:fs";
 import { randomBytes } from "node:crypto";
 import { deflateRawSync, inflateSync } from "node:zlib";
@@ -88,13 +88,18 @@ const U="https://geo.example.be/MAP_SHAPE_31370.zip",deep=zip({"map.shp":noise(3
 {const a=open({"https://geo.example.be/a.zip":zip({"one.dbf":T,"x.pdf":"p"})}),answer=await a.run(20);assert.equal(answer.error,undefined);let asked=0;
  const live=makePreviewFile({},{index:a.index,fetchImpl:async()=>{asked++;return new Response("")}}),key=zipKey("one",a.detail.files),checkedAt="2026-12-20T03:00:00Z";
  const none=withPrepared({id:"one"},a.detail,new Map());assert.ok(none.files.every(f=>!f.zr));assert.equal(none.zp,undefined);
- const x=withPrepared({id:"one"},a.detail,new Map([[key,{key,checkedAt,answer}]]));assert.equal(x.zp,preparedName(key));
+ const x=withPrepared({id:"one"},a.detail,new Map([["one",{key,checkedAt,answer}]]));assert.equal(x.zp,preparedName(key));
  const read=(d,json)=>({...a.reader,json:async p=>p.startsWith("/mcp-preview/")?json:p.includes("/x/")?[d]:a.reader.json(p)});
  const p=await previewDataset(read(x,{checkedAt,answer}),{id:"one",rows:1},live);assert.equal(p.error,undefined);assert.equal(p.rows.length,1);assert.equal(p.preview_read_on,"2026-12-20");assert.match(p.note,/^Read on 2026-12-20/);assert.equal(p.archive_contents.files,2);
  assert.match((await previewDataset(read(x,null),{id:"one"},live)).error,/could not be shown right now/);
  assert.match((await previewDataset(read(none,null),{id:"one"},live)).error,/No previewable/);assert.equal(asked,0);
- assert.equal(withPrepared({id:"one"},a.detail,new Map([[key+"x",{key:key+"x",checkedAt,answer}]])).zp,undefined)}
+ assert.equal(withPrepared({id:"one"},a.detail,new Map([["one",{key,checkedAt,answer:{...answer,file:{url:"https://geo.example.be/old.zip"}}}]])).zp,undefined)}
 {const t=Date.now(),r=readGmlStart("<c><member><Zone id=\"z\"><name>A</name>"+"<part>x</part>".repeat(100000)+"</Zone></member></c>",5);assert.equal(r.rows.length,1);assert.ok(Object.keys(r.rows[0]).length<15);assert.ok(Date.now()-t<4000,"repeated fields must not take long")}
+{const now=Date.parse("2026-12-25"),row=(d,answer)=>({id:"a",key:"a u",checkedAt:d,...(answer?{answer:{rows:[answer]}}:{tried:"x"})}),one=(...r)=>mergeRows(r,now)[0];
+ assert.equal(one(row("2026-12-01",1),row("2026-12-20")).answer.rows[0],1);assert.equal(one(row("2026-12-20",2),row("2026-12-01",1)).answer.rows[0],2);assert.equal(one(row("2026-03-01",1)).answer,undefined);
+ // declared as GeoJSON, found to be a ZIP by the link check: still an archive; found to be a web page: not
+ const u="https://geo.example.be/a.geojson.zip",it=sig=>({id:"one",title:"One",provider:"P",dataKind:"dataset",distributions:[{format:"GeoJSON",url:u}],formatMismatchUrls:[u],distributionChecks:{[u]:{link:{observed_signature:sig}}}}),{index}=buildRelayIndex([{...it("zip"),formatMismatchUrls:[]}]);
+ assert.ok(toDocs(it("zip"),index).detail.files[0].zr);assert.equal(toDocs(it("html"),index).detail.files[0].zr,undefined)}
 await assert.rejects(within(20,new Promise(()=>{})),/timed out/);assert.equal(await within(1000,Promise.resolve(3)),3);
 assert.ok(NO_TABLE.size>30);
 console.log("zip preview tests passed");

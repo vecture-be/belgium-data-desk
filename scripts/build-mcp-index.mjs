@@ -24,7 +24,7 @@ import {regionalCatalogueEvidence,regionPostingKey,mapEditionEvidence} from "../
 import {civicSubjectKeys} from "../public/local-civic-discovery-v1.mjs";
 import {publisherDescriptionEvidence} from "../public/publisher-description-evidence-v1.mjs";
 import { opensWithText } from "../zip-preview.mjs";
-import { readRows, zipKey } from "./read-zip-previews.mjs";
+import { loadPrepared } from "./read-zip-previews.mjs";
 import { distributionKind,isPreviewableService } from "./distribution-kind.mjs";
 import { REVIEWED_PUBLICATIONS, REVIEWED_APPLICATIONS } from "./reviewed-publications.mjs";
 import { DETAIL_CHUNK, DOC_CHUNK, idShard, prefixKey, tokenShard, tokenize, titleIdentity, isVmmPublisher, semanticQuarantine } from "../mcp-server.mjs";
@@ -129,7 +129,7 @@ function quarantineItem(it){
 }
 // Four links per record keep the index small. The publisher's first four are kept, but a record whose table or download comes later
 // (behind web pages and services) must not look as if it had none: the first such file then takes the last place that holds neither.
-const MAX_FILES=4,readable=f=>!f.fm&&!f.fu&&!!(f.r||f.xr||f.zr||f.ax),downloadable=f=>!f.fm&&!f.fu&&(f.a==="download"||readable(f));
+const MAX_FILES=4,readable=f=>!!f.zr||!f.fm&&!f.fu&&!!(f.r||f.xr||f.ax),downloadable=f=>!f.fm&&!f.fu&&(f.a==="download"||readable(f));
 export function shownFiles(all){
   const shown=all.slice(0,MAX_FILES);
   for(const wanted of [readable,downloadable]){
@@ -144,8 +144,9 @@ export function shownFiles(all){
 export const preparedName=key=>createHash("sha256").update(key).digest("hex").slice(0,16);
 export function withPrepared(light,detail,prepared){
   const zips=detail.files.filter(f=>f.zr);if(!zips.length)return detail;
-  const row=prepared.get(zipKey(light.id,zips.filter(f=>!f.fm&&!f.fu)));
-  if(row)return{...detail,zp:preparedName(row.key)};
+  // the rows count as long as the record still links the file they came from
+  const row=prepared.get(light.id);
+  if(row&&zips.some(f=>f.u===row.answer.file?.url))return{...detail,zp:preparedName(row.key)};
   return{...detail,files:detail.files.map(f=>{if(!f.zr||opensWithText(f.u))return f;const {zr,...rest}=f;return rest})};
 }
 export function toDocs(it,relay){
@@ -171,7 +172,9 @@ export function toDocs(it,relay){
     const r=relayIdFor(d.url);
     const kind=distributionKind({...d,format:formatLabel(d.format||"")},!!it.curated);
     const mismatch=(it.formatMismatchUrls||[]).includes(d.url),unverified=!mismatch&&(it.formatUnverifiedUrls||[]).includes(d.url);
-    return{f:formatLabel(d.format||""),u:d.url,a:kind,...(it.distributionChecks?.[d.url]?{check:it.distributionChecks[d.url]}:{}),...(mismatch?{fm:1}:{}),...(unverified?{fu:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&!unverified&&accessPreviews.has(d.url)?{ax:1}:{}),...(!mismatch&&!unverified&&relay&&relay[r]&&(["download","declared_download"].includes(kind)||isPreviewableService({...d,format:formatLabel(d.format||"")}))?(relay[r].workbook?{xr:r}:relay[r].archive?{zr:r}:{r}):{})};
+    // declared as GeoJSON or a shapefile, but the check found a ZIP: that is what the archive reader is for
+    const zipSeen=mismatch&&!!relay?.[r]?.archive&&/zip/i.test(it.distributionChecks?.[d.url]?.link?.observed_signature||"");
+    return{f:formatLabel(d.format||""),u:d.url,a:kind,...(it.distributionChecks?.[d.url]?{check:it.distributionChecks[d.url]}:{}),...(mismatch?{fm:1}:{}),...(unverified?{fu:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&!unverified&&accessPreviews.has(d.url)?{ax:1}:{}),...((!mismatch||zipSeen)&&!unverified&&relay&&relay[r]&&(["download","declared_download"].includes(kind)||isPreviewableService({...d,format:formatLabel(d.format||"")}))?(relay[r].workbook?{xr:r}:relay[r].archive?{zr:r}:{r}):{})};
   }),files=shownFiles(allFiles);
   const descriptionEvidence=publisherDescriptionEvidence(desc);
   const detail={fq:cleanFrequency(it.frequency),...(descriptionEvidence?{de:descriptionEvidence}:{}),g:cityGeography(it.provider,it.geoCoverage),url:httpsLink(it.officialUrl||""),ce:it.contactEmail||"",cu:it.contactUrl||"",d:cutText(desc,600),...(desc.length>600||/…$/.test(desc)?{dt:1}:{}),...(dp||mp||cm?{pd:{...(dp?{data_processed_at:dp}:{}),...(mp?{metadata_processed_at:mp}:{}),...(cm?{catalogue_modified_at:cm}:{})}}:{}),
@@ -437,7 +440,7 @@ async function main(){
     tiers:Object.fromEntries(["ready","download","service","document","metadata","broken"].map(t=>[t,built.docs.filter(d=>d.tier===t).length]))};
   // ZIP_CANDIDATES=all: the index for read-zip-previews.mjs, which needs every archive that may hold a table
   if(process.env.ZIP_CANDIDATES!=="all"){
-    const prepared=new Map(readRows(path.resolve(__dirname,"../.cache/zip-previews.jsonl")).filter(r=>r.answer?.rows).map(r=>[r.key,r])),dir=path.join(pub,"mcp-preview");
+    const prepared=new Map(loadPrepared(path.resolve(__dirname,"../.cache/zip-previews.jsonl")).filter(r=>r.answer?.rows).sort((a,b)=>Date.parse(a.checkedAt)-Date.parse(b.checkedAt)).map(r=>[r.id,r])),dir=path.join(pub,"mcp-preview");
     built.details=built.details.map((x,i)=>withPrepared(built.docs[i],x,prepared));
     fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
     const byName=new Map([...prepared.values()].map(r=>[preparedName(r.key),r]));let n=0;

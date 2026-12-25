@@ -112,6 +112,10 @@ jobs:
           path: .cache/zip-previews.jsonl
           key: zip-previews-none
           restore-keys: zip-previews-
+      - name: Published ZIP previews (publishers that do not answer GitHub's machines)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/zip-previews-state.mjs
       # whole-file profiles (full-check.yml) replace the probe's partial profile of the same file in the dataset cards
       - name: Restore full-file check
         uses: actions/cache/restore@v5
