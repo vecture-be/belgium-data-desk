@@ -155,22 +155,27 @@ export async function proxyDatasetFile(request,env={},options={}){
 
 /** For the MCP preview_dataset tool: the first maxBytes of a catalogue-indexed file, with the same host, redirect, timeout and rate limits as
  *  the browser relay. Only an opaque relay id from the generated index is accepted, never a URL. */
-async function readAll(response,limit){
-  const reader=response.body?.getReader(),parts=[];let size=0;
-  for(;reader;){const {done,value}=await reader.read();if(done)break;parts.push(value);size+=value.length;if(size>limit){await reader.cancel().catch(()=>{});break}}
+/** A reader that gives up when the publisher stops sending: the fetch timeout only covers the wait for its answer to begin. */
+function patientReader(body,ms=UPSTREAM_TIMEOUT_MS){
+  const reader=body?.getReader();if(!reader)return null;const until=Date.now()+ms;
+  return{cancel:()=>reader.cancel(),read(){let t;const late=new Promise((_,no)=>{t=setTimeout(()=>no(new Error("the publisher stopped sending the file (timed out).")),Math.max(1,until-Date.now()))});return Promise.race([reader.read(),late]).finally(()=>clearTimeout(t))}};
+}
+async function readAll(response,limit,ms){
+  const reader=patientReader(response.body,ms),parts=[];let size=0;
+  for(;reader;){const {done,value}=await reader.read().catch(e=>{reader.cancel().catch(()=>{});throw e});if(done)break;parts.push(value);size+=value.length;if(size>limit){await reader.cancel().catch(()=>{});break}}
   const bytes=new Uint8Array(size);let o=0;for(const p of parts){bytes.set(p,o);o+=p.length}
   return bytes;
 }
 export function makePreviewFile(env={},options={}){
   const get=ownAssetFetch(env,options.fetchImpl||fetch);
-  /** A byte range of an indexed Excel file that is too large to read whole (workbook-preview.mjs). */
+  /** A byte range of an indexed Excel or ZIP file that is too large to read whole (workbook-preview.mjs, zip-preview.mjs). */
   const part=async(relayId,from,to,total)=>{
     const entry=(options.index||RELAY_INDEX)[relayId];
-    if(!entry?.workbook||!(from>=0&&to>from&&to<=total&&to-from<=MAX_PART_BYTES))return{error:"the requested part is not available."};
+    if(!entry||!(from>=0&&to>from&&to<=total&&to-from<=MAX_PART_BYTES))return{error:"the requested part is not available."};
     try{
       const r=(await fetchPublisher(entry,"GET",to-from,get,from)).response;
       if(r.status!==206||r.headers.get("content-range")!=="bytes "+from+"-"+(to-1)+"/"+total){await r.body?.cancel().catch(()=>{});return{error:"the publisher does not serve parts of files."}}
-      const bytes=await readAll(r,to-from);return bytes.length===to-from?{bytes}:{error:"the publisher's answer was incomplete."};
+      const bytes=await readAll(r,to-from,options.bodyTimeoutMs);return bytes.length===to-from?{bytes}:{error:"the publisher's answer was incomplete."};
     }catch(e){return{error:String(e?.message||"Publisher fetch failed.")}}
   };
   /** A few features of a map layer named in the published index (layer-preview.mjs checks the host). */
@@ -179,7 +184,7 @@ export function makePreviewFile(env={},options={}){
     try{
       const r=(await fetchPublisher({url:l.request(count),hosts:[l.host]},"GET",LAYER_BYTES,get)).response;
       if(![200,206].includes(r.status)){await r.body?.cancel().catch(()=>{});return{error:"it answered HTTP "+r.status+"."}}
-      const bytes=await readAll(r,LAYER_BYTES),cutOff=/^bytes \d+-(\d+)\/(\d+)$/.exec(r.headers.get("content-range")||"");
+      const bytes=await readAll(r,LAYER_BYTES,options.bodyTimeoutMs),cutOff=/^bytes \d+-(\d+)\/(\d+)$/.exec(r.headers.get("content-range")||"");
       return{text:new TextDecoder().decode(bytes),truncated:bytes.length>LAYER_BYTES||!!cutOff&&Number(cutOff[1])+1<Number(cutOff[2])};
     }catch(e){return{error:String(e?.message||"Publisher fetch failed.")}}
   };
@@ -196,8 +201,8 @@ export function makePreviewFile(env={},options={}){
     try{upstream=(await fetchPublisher(entry,"GET",budget,ownAssetFetch(env,options.fetchImpl||fetch))).response}
     catch(e){return{error:String(e?.message||"Publisher fetch failed.")}}
     if(![200,206].includes(upstream.status)){await upstream.body?.cancel().catch(()=>{});return{error:"the publisher answered HTTP "+upstream.status+"."}}
-    const reader=upstream.body?.getReader(),parts=[];let size=0,truncated=false;
-    const reject=async error=>{await reader?.cancel().catch(()=>{});return{error}};
+    const reader=patientReader(upstream.body,options.bodyTimeoutMs),parts=[];let size=0,truncated=false;
+    const reject=async error=>{reader?.cancel().catch(()=>{});return{error}};
     const identity=!upstream.headers.get("content-encoding")||upstream.headers.get("content-encoding")==="identity";
     const rawLength=upstream.headers.get("content-length"),declared=rawLength!==null&&/^\d+$/.test(rawLength)&&Number.isSafeInteger(Number(rawLength))?Number(rawLength):null;
     let total=identity?declared:null,rangeLength=null;
@@ -217,7 +222,7 @@ export function makePreviewFile(env={},options={}){
         // When size equals budget, read once more to distinguish actual EOF
         // from a longer file; do not retain any extra bytes.
       }
-    }catch{return reject("publisher response body could not be read completely.")}
+    }catch(e){return reject(/timed out/.test(e?.message||"")?e.message:"publisher response body could not be read completely.")}
     const expected=rangeLength??(identity?declared:null);
     if(expected!==null&&(size>expected||!truncated&&size!==expected))return reject("publisher response body length disagrees with its HTTP metadata.");
     if(upstream.status===206&&(total===null||rangeLength<total))truncated=true;

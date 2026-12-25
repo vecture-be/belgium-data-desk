@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { layerOf } from "../public/layer-source-v1.mjs";
+import { opensWithText,rankArchives } from "../zip-preview.mjs";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const DAY=86400000,KEEP_DAYS=28,RETRY_DAYS=7,PER_HOST=2;
@@ -18,7 +19,7 @@ export function usableColumns(columns){
 /** The file preview_dataset would open for this index record, or null when it has columns already or nothing to open. */
 export function columnTarget(d,x){
   if(d.k!=="dataset"||x.cols?.length||(x.files||[]).some(f=>f.r))return null;
-  const f=(x.files||[]).find(f=>f.zr)||(x.files||[]).find(f=>f.xr)||(x.files||[]).find(f=>!f.ax&&layerOf(f));
+  const all=x.files||[],zips=all.filter(f=>f.zr),f=zips.find(f=>opensWithText(f.u))||all.find(f=>f.xr)||all.find(f=>!f.ax&&layerOf(f))||rankArchives(zips)[0];
   return f?{id:d.id,url:f.u,fmt:f.f,host:new URL(f.u).hostname}:null;
 }
 /** A layer was asked for as GeoJSON: that proves the service, not a CSV or KML the record declares under the same address. */
