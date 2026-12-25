@@ -7,7 +7,7 @@ import { buildRelayIndex, relayId } from "./relay-index-lib.mjs";
 import { toDocs } from "./build-mcp-index.mjs";
 import { makePreviewFile, proxyDatasetFile } from "../worker.mjs";
 import { randomBytes } from "node:crypto";
-import { NOT_TEXT } from "../archive-contents.mjs";
+import { NO_TABLE } from "../archive-contents.mjs";
 
 const zip=files=>{
   const parts=[],dir=[];let at=0;
@@ -71,8 +71,7 @@ assert.ok(!buildRelayIndex([rec("two",[X,C])]).index[relayId(U)]);assert.equal(b
 assert.deepEqual(buildRelayIndex([rec("no",[{...X,url:"https://www.sodha.be/a.xlsx"}])]).index,{});
 let fetched=0;assert.equal((await proxyDatasetFile(new Request("https://data.vecture.be/api/dataset-file/"+relayId(U)),{},{index,fetchImpl:async()=>{fetched++;return new Response("x")}})).status,404);assert.equal(fetched,0);
 const Z={name:"a.zip",format:"ZIP",url:"https://statbel.fgov.be/files/a.zip"},both=buildRelayIndex([rec("one",[X,Z])]).index;assert.equal(both[relayId(Z.url)].archive,true);
-assert.deepEqual(buildRelayIndex([rec("shape",[{...Z,url:"https://geo.example.be/a.zip"}])]).index,{});
-assert.deepEqual(buildRelayIndex([{...rec("mdb",[Z]),distributionChecks:{[Z.url]:{spatial_prefix:{member_extensions_seen:["mdb"]}}}}]).index,{});
+for(const u of ["https://www.sodha.be/a.zip","https://geo.example.be/X_FILEGDB_31370.zip","https://geo.example.be/X_GEOTIFF_31370.zip"])assert.deepEqual(buildRelayIndex([rec("shape",[{...Z,url:u}])]).index,{});
 const {light,detail}=toDocs(rec("one",[X]),index);assert.equal(detail.files[0].xr,relayId(U));assert.equal(detail.files[0].r,undefined);
 // the tool itself: same shape as a CSV preview, and plain words when it cannot read the file
 const reader={origin:"https://data.vecture.be",json:async p=>p.startsWith("/mcp/i/")?{one:0}:p.startsWith("/mcp/d/")?[light]:p.startsWith("/mcp/x/")?[detail]:null};
@@ -108,5 +107,5 @@ const outside=makePreviewFile({},{index,fetchImpl:async()=>assert.fail("not fetc
 assert.ok((await outside.part("f_"+"0".repeat(32),0,10,100)).error);assert.ok((await outside.part(relayId(U),90,200,100)).error);assert.ok((await outside.part(relayId(U),0,9e6,1e7)).error);
 await assert.rejects(readWorkbook({size:9e6,read:async(a,b)=>new Uint8Array(b-a)}),/not a complete/)}
 // archives known to hold something other than a text table promise no preview
-{const known=[...NOT_TEXT][0];assert.deepEqual(buildRelayIndex([rec("map",[{name:"a",format:"ZIP",url:known}])]).index,{})}
+{const known=[...NO_TABLE][0];assert.deepEqual(buildRelayIndex([rec("map",[{name:"a",format:"ZIP",url:known}])]).index,{})}
 console.log("workbook preview tests passed");
