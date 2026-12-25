@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { registerFileRole, registerPaperwork } from "../public/register-files-v1.mjs";
 import { accessTier } from "./curate.mjs";
-import { toDocs } from "./build-mcp-index.mjs";
+import { shownFiles, toDocs } from "./build-mcp-index.mjs";
 import { dropDelisted } from "./national-dcat.mjs";
 import { reviewedSearchPlace } from "../statbel.mjs";
 import { searchSubsurface } from "../dov-search.mjs";
@@ -21,6 +21,14 @@ assert.deepEqual(dropDelisted(items,live).dropped,["national:gone"]);assert.equa
 assert.equal(dropDelisted(items,new Map()).dropped.length,0);
 // a portal that answers with almost nothing is not evidence that the rest is gone
 assert.equal(dropDelisted(["a","b","c","d","e","f","g","h"].map(nat),new Map([["https://www.odwb.be",new Set(["a"])]])).dropped.length,0);
+
+// a data file listed after four web pages stays visible, and earlier files are not pushed out by it
+const page=n=>({u:"p"+n,a:"landing_page"}),names=a=>shownFiles(a).map(f=>f.u).join();
+assert.equal(names([page(1),page(2),page(3),page(4),{u:"csv",a:"download",r:"f"}]),"p1,p2,p3,csv");
+assert.equal(names([page(1),page(2),page(3),{u:"zip",a:"download"},{u:"csv",a:"download",r:"f"}]),"p1,p2,csv,zip");
+assert.equal(names([page(1),page(2),page(3),page(4),{u:"zip",a:"download"},{u:"csv",a:"download",r:"f"}]),"p1,p2,p3,csv");
+assert.equal(names([{u:"csv",a:"download",r:"f"},page(2),page(3),page(4),{u:"zip",a:"download"}]),"csv,p2,p3,p4");
+assert.equal(names([page(1),page(2),page(3),page(4),{u:"bad",a:"download",r:"f",fm:1}]),"p1,p2,p3,p4");
 
 const PUB=new URL("../public",import.meta.url),reader={origin:"https://x.example",json:async p=>{const f=new URL(PUB.href+p);return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):null}};
 for(const [n,nis,from] of [["Beveren","46030","Beveren"],["Moerbeke","46029","Moerbeke"],["Zwijndrecht","46030","Zwijndrecht"],["Melle","44088","Melle"],["Tielt","37022",undefined],["Halle","23027",undefined]]){const p=await reviewedSearchPlace(reader,n);assert.equal(p?.nis_code,nis,n);assert.equal(p.merged_from,from,n)}

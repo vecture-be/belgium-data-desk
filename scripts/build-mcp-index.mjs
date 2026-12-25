@@ -125,6 +125,19 @@ function quarantineItem(it){
   const warning=[it.id,...(it.aliases||[])].map(id=>semanticQuarantine(id,urls,it.fields)).find(Boolean);
   return warning?{...it,quarantineWarning:warning,distributions:[],fields:[],formats:[],probe:null,streamCheck:null,schemaOrigin:null,tier:"metadata"}:it;
 }
+// Four links per record keep the index small. The publisher's first four are kept, but a record whose table or download comes later
+// (behind web pages and services) must not look as if it had none: the first such file then takes the last place that holds neither.
+const MAX_FILES=4,readable=f=>!f.fm&&!f.fu&&!!(f.r||f.xr||f.zr||f.ax),downloadable=f=>!f.fm&&!f.fu&&(f.a==="download"||readable(f));
+export function shownFiles(all){
+  const shown=all.slice(0,MAX_FILES);
+  for(const wanted of [readable,downloadable]){
+    if(shown.some(wanted))continue;
+    const later=all.slice(MAX_FILES).find(wanted);if(!later)continue;
+    let at=MAX_FILES-1;while(at>0&&downloadable(shown[at]))at--;
+    shown[downloadable(shown[at])?MAX_FILES-1:at]=later;
+  }
+  return shown;
+}
 export function toDocs(it,relay){
   it=quarantineItem(it);
   const paperwork=!!registerPaperwork((it.distributions||[]).map(d=>d?.url));if(paperwork)it={...it,tier:"metadata"};
@@ -144,12 +157,12 @@ export function toDocs(it,relay){
     // search filters: years the data covers (declared), languages, and access other than public
     ...(period?{y:period,...(yearBasis?{yb:yearBasis}:{})}:{}),...(it.languages?.length?{lg:it.languages.slice(0,4)}:{}),...(it.accessRights&&it.accessRights!=="PUBLIC"?{ar:it.accessRights}:{})};
   const seen=new Set();
-  const files=(it.distributions||[]).filter(d=>d?.url&&/^https:/i.test(d.url)&&!seen.has(d.url)&&seen.add(d.url)).slice(0,4).map(d=>{
+  const allFiles=(it.distributions||[]).filter(d=>d?.url&&/^https:/i.test(d.url)&&!seen.has(d.url)&&seen.add(d.url)).map(d=>{
     const r=relayIdFor(d.url);
     const kind=distributionKind({...d,format:formatLabel(d.format||"")},!!it.curated);
     const mismatch=(it.formatMismatchUrls||[]).includes(d.url),unverified=!mismatch&&(it.formatUnverifiedUrls||[]).includes(d.url);
     return{f:formatLabel(d.format||""),u:d.url,a:kind,...(it.distributionChecks?.[d.url]?{check:it.distributionChecks[d.url]}:{}),...(mismatch?{fm:1}:{}),...(unverified?{fu:1}:{}),...(d.access?{ac:d.access}:{}),...(d.byteSize?{s:d.byteSize}:{}),...(!mismatch&&!unverified&&accessPreviews.has(d.url)?{ax:1}:{}),...(!mismatch&&!unverified&&relay&&relay[r]&&(["download","declared_download"].includes(kind)||isPreviewableService({...d,format:formatLabel(d.format||"")}))?(relay[r].workbook?{xr:r}:relay[r].archive?{zr:r}:{r}):{})};
-  });
+  }),files=shownFiles(allFiles);
   const descriptionEvidence=publisherDescriptionEvidence(desc);
   const detail={fq:cleanFrequency(it.frequency),...(descriptionEvidence?{de:descriptionEvidence}:{}),g:cityGeography(it.provider,it.geoCoverage),url:httpsLink(it.officialUrl||""),ce:it.contactEmail||"",cu:it.contactUrl||"",d:cutText(desc,600),...(desc.length>600||/…$/.test(desc)?{dt:1}:{}),...(dp||mp||cm?{pd:{...(dp?{data_processed_at:dp}:{}),...(mp?{metadata_processed_at:mp}:{}),...(cm?{catalogue_modified_at:cm}:{})}}:{}),
     ...(termsText?{lt:cutText(lic.raw,400)}:{}),
