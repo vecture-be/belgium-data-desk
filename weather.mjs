@@ -215,7 +215,7 @@ const rainFact=s=>s.precip_complete?s.precip_mm+" mm of precipitation":
   s.precip_coverage_hours?s.precip_available_mm+" mm of precipitation over "+s.precip_coverage_hours+" of 24 h (full-window total unavailable)":"precipitation unavailable";
 
 export async function weather(client,args,{assets}={}){
-  const w=await resolveLocation(client,args,{area:"belgium"});if(w.error)return{error:w.error,...(w.location?{location:w.location}:{})};
+  const w=await resolveLocation(client,args,{area:"belgium",approximate:true});if(w.error)return{error:w.error,...(w.location?{location:w.location}:{})};
   const loc=w.loc,now=Date.now(),h0=Math.floor(now/HOUR_MS)*HOUR_MS;
   // warnings and the place first: the forecast samples come last, so a tight request budget can only shorten the forecast
   const [syn,aws,run,warn,place]=await Promise.all([stations(client,"synop"),stations(client,"aws"),alaroRun(client),kmiWarnings(client,[],now),

@@ -18,11 +18,13 @@ const POPULATION=[
   "combien d'habitants(?: y a t il| compte)?","combien de (?:personnes|gens)(?: vivent| habitent)?","nombre d'habitants","habitants"
 ];
 const INCOME=["(?:net )?(?:taxable )?incomes?(?: per (?:inhabitant|capita|person|head))?","(?:netto )?(?:belastbaar )?inkomens?(?: per (?:inwoner|persoon|hoofd))?","revenus?(?: net)?(?: imposable)?(?: par (?:habitant|personne|tete))?"];
+// Rents are held for all dwellings together, so a question about an apartment or a house is left to the tool itself.
+const RENT=["(?:median |monthly )?rents?(?: prices?)?","(?:mediane )?huurprij(?:s|zen)","loyers?(?: medians?)?"];
 const LABOUR=["(?:un)?employment(?: rate)?","werkloosheid(?:sgraad|scijfers?|spercentage)?","tewerkstellingsgraad","(?:taux de )?chomage","taux d'emploi"];
-const one=l=>new RegExp("(?:^| )(?:"+l.join("|")+")(?= |$)"),POP=one(POPULATION),INC=one(INCOME),LAB=one(LABOUR);
+const one=l=>new RegExp("(?:^| )(?:"+l.join("|")+")(?= |$)"),POP=one(POPULATION),REN=one(RENT),INC=one(INCOME),LAB=one(LABOUR);
 const FILLER=new Set("the of in for at a an is are what was does do have has there live current latest now today average mean median typical wat is hoe hoog het de van voor in te bij op een heeft telt er huidige huidig actuele nu gemiddeld gemiddelde mediaan mediane doorsnee quel quelle quels est sont la le les l du des de d a au aux en dans pour compte y t il actuel actuelle moyen moyenne moyens median mediane".split(" "));
 // Income is held as an average and sale prices as a median: a question for the other one is not answered with it.
-const OTHER={income:/\b(?:median|mediane|mediaan)\b/,price:/\b(?:average|mean|gemiddelde?|moyen|moyenne|moyens)\b/};
+const OTHER={income:/\b(?:median|mediane|mediaan)\b/,price:/\b(?:average|mean|gemiddelde?|moyen|moyenne|moyens)\b/,rent:/\b(?:average|mean|gemiddelde?|moyen|moyenne|moyens)\b/};
 const years=q=>[...new Set((q.match(/\b(?:19|20)\d{2}\b/g)||[]).map(Number))];
 
 /** {subject, year, type, places: spellings to try} or null. */
@@ -32,6 +34,7 @@ export function readFigureQuestion(query){
   q=q.replace(/\b(?:19|20)\d{2}\b/g," ").replace(/\s+/g," ").trim();
   let subject,m,type;
   for(const r of PRICE)if(m=r.exec(q)){subject="price";const w=m[1];type=/^(?:hous|hui|maison)/.test(w)?"house":/^(?:apart|appart|flat)/.test(w)?"apartment":null;break}
+  if(!m&&(m=REN.exec(q)))subject="rent";
   if(!m&&(m=INC.exec(q)))subject="income";
   if(!m&&(m=LAB.exec(q)))subject="labour";
   if(!m&&(m=POP.exec(q)))subject="population";
@@ -50,6 +53,7 @@ export async function figureRoute(query,reader){
   if(!place||f.subject==="labour"&&!["region","country"].includes(place.type))return null;
   const places=[place.requested],base={places,verified_place:place};
   if(f.subject==="price")return{name:"real_estate_prices",why:"For what homes sell for in a place, real_estate_prices answers with Statbel's median sale prices.",...base,...(f.type?{type:f.type}:{}),...(f.year?{year:f.year}:{})};
+  if(f.subject==="rent")return{name:"real_estate_prices",why:"For rents, real_estate_prices with market 'rent' answers with FPS Finance's median rent of registered leases.",...base,market:"rent",...(f.year?{year:f.year}:{})};
   const why={population:"belgian_statistics gives Statbel's population for this place.",income:"belgian_statistics gives Statbel's average net taxable income per inhabitant for this place.",labour:"belgian_statistics gives the latest quarterly Labour Force Survey rates for Belgium and its regions."}[f.subject];
   return{name:"belgian_statistics",why,topic:f.subject,...base,...(f.year?{[f.subject==="income"?"income_year":"year"]:f.year}:{})};
 }

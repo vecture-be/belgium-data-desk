@@ -1,7 +1,7 @@
 // Everyday subjects in three languages, look-alike words kept apart, and the contact an OpenDataSoft portal states.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { authoritiesFor } from "../public/dataset-authority-v1.mjs";
+import { authoritiesFor, officialElsewhere } from "../public/dataset-authority-v1.mjs";
 import { reviewedConceptKeys, reviewedSearchQuery } from "../public/dataset-synonyms-v1.mjs";
 import { makeReader, normalizeSearchIntent, searchDatasets, tokenize } from "../mcp-server.mjs";
 import { odsContact } from "./harvest-fetch.mjs";
@@ -31,4 +31,12 @@ if(fs.existsSync(M)&&JSON.parse(fs.readFileSync(M,"utf8")).records>1000){
     const r=await searchDatasets(makeReader(env,"https://x.example"),{query:q}),t=(r.results[0]?.title||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();assert.match(t,re,q+" -> "+t);assert.notEqual(r.related_tool?.name,"air_quality",q);
   }
 }
+// words that led to look-alikes: "real time" to balancing prices, "oppervlakte" to surface water, a university's name to its insect collection
+for(const [q,want] of [["STIB real time",/^STIB-MIVB/],["bus stops de lijn",/^De Lijn stops/],["bushaltes De Lijn",/^De Lijn stops/],["university students",/^students in higher/],["leerlingen",/^pupils/],["sociale woningen",/^social housing in Wallonia/],
+  ["car registrations 2026",/^recent vehicle registrations/],["landbouw oppervlakte",/^agricultural parcels/],["favv inspecties",/^food businesses/],["restaurant inspections",/^food businesses/]])assert.match(need(q)||"",want,q);
+for(const [q,no] of [["nitraat oppervlaktewater landbouw",/^agricultural parcels/],["car registrations 1977",/^recent vehicle/],["second hand car registrations",/^recent vehicle/],["bushaltes de lijn Gent",/^De Lijn stops/],["STIB punctuality",/^STIB-MIVB/],["Ukrainian students",/^students in higher/],["social security",/^social housing/]])assert.doesNotMatch(need(q)||"",no,q);
+const elsewhere=q=>officialElsewhere(tokenize(q,{cap:200}))?.need;
+for(const q of ["glasvezel","internet speed","broadband coverage","fibre optique"])assert.equal(elsewhere(q),"fixed broadband and fibre coverage",q);
+for(const q of ["mobile internet coverage","wind speed","coverage"])assert.equal(elsewhere(q),undefined,q);
+assert.equal(elsewhere("landbouw oppervlakte"),"farm area, crops and livestock");assert.equal(elsewhere("organic farm area"),undefined);
 console.log("everyday subject tests passed");

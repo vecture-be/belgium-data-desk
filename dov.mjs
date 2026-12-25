@@ -9,7 +9,7 @@
 // so repeat questions do not reach DOV again. Data: (c) Flemish Government, Databank Ondergrond Vlaanderen, Modellicentie Gratis
 // Hergebruik; the provenance block of every answer carries the citation DOV asks for.
 
-import { describePlace, findPlace, foldPlace } from "./place-names.mjs";
+import { describePlace, findPlace, foldPlace, partOf, placeWithin } from "./place-names.mjs";
 import { G3D_UNITS } from "./dov-model-units.mjs";
 
 export const DOV_ORIGIN="https://www.dov.vlaanderen.be",GEO_ORIGIN="https://geo.api.vlaanderen.be";
@@ -172,7 +172,23 @@ export function splitAddress(s){
   let box=null;
   const normalized=String(s).replace(/(\d+[A-Za-z]?)(?:\s+(?:bus|bo[iî]te|box|b)\.?\s*|\s*\/\s*)([A-Za-z0-9-]+)(?=\s*(?:,|\d{4}\s))/iu,(_,house,unit)=>{box=unit;return house});
   const m=normalized.match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s*,\s*(?:(\d{4})\s+)?([^,]+?)\s*$/)||normalized.match(/^\s*(.+?)\s+(\d+[A-Za-z]?(?:[\/-]\w+)?)\s+(\d{4})\s+([^,]+?)\s*$/);
-  return m?{street:m[1],number:m[2],postcode:m[3]||null,municipality:m[4],...(box?{box}:{})}:null;
+  if(m)return{street:m[1],number:m[2],postcode:m[3]||null,municipality:m[4],...(box?{box}:{})};
+  const bare=normalized.match(/^\s*([^,]+?)\s+(\d+[A-Za-z]?)\s+([^\d,]+?)\s*$/); // 'Bondgenotenlaan 10 Leuven'
+  return bare?{street:bare[1],number:bare[2],postcode:null,municipality:bare[3],...(box?{box}:{})}:null;
+}
+const MONTH_WORD=/^(?:jan|feb|f[eé]v|maart|mars|apr|avr|mei|mai|jun|juin|jul|juil|aug|ao[uû]t|sep|okt|oct|nov|dec|d[eé]c)/iu;
+/** The same address in the order the registers use. Only the order changes and a closing ', Belgium' goes; no name is touched. */
+export function orderAddress(address){
+  const a=String(address??"").trim().replace(/\s*,\s*(?:belgium|belgi[eë]|belgique|belgien)$/iu,"");
+  const first=a.match(/^(\d{1,3}[A-Za-z]?)\s*,?\s+([^\d,][^,]*?)\s*,\s*((?:\d{4}\s+)?[^\d,]+)$/u); // '16 Rue de la Loi, 1000 Bruxelles'
+  if(first&&!MONTH_WORD.test(first[2]))return first[2]+" "+first[1]+", "+first[3];                  // but not '11 Novemberlaan, Gent'
+  const last=a.match(/^(\d{4}\s+[^\d,]+?)\s*,\s*([^,]+?\s+\d+[A-Za-z]?)$/u);                         // '1000 Bruxelles, Rue de la Loi 16'
+  return last?last[2]+", "+last[1]:a;
+}
+/** 'Veldstraat, Gent' and 'Veldstraat, 9000 Gent' -> {street,postcode,municipality}; null for a numbered address or a bare name. */
+export function splitStreet(address){
+  const m=String(address).match(/^\s*([^,]+?)\s*,\s*(?:(\d{4})\s+)?([^,\d]+?)\s*$/);
+  return m&&!/\d\s*$/.test(m[1])&&!/^\d{4}\s/.test(m[1])?{street:m[1],postcode:m[2]||null,municipality:m[3]}:null;
 }
 // An upstream top-ranked fuzzy result is NOT evidence that it is the requested place.
 // Validate the house number and postcode for an address, and reject unrelated street/municipality
@@ -186,6 +202,16 @@ const CITY_GROUPS=[["Brussel","Bruxelles","Brussels"],["Gent","Gand","Ghent"],["
 const cityKey=s=>{const q=geoFold(s);return CITY_GROUPS.find(g=>g.some(v=>geoFold(v)===q))?.map(geoFold)[0]||q};
 const matchesName=(expected,names,key=geoFold)=>!!key(expected)&&names.some(n=>!!key(n)&&key(n)===key(expected));
 const namesOf=v=>typeof v==="string"?[v]:Object.values(v||{}).filter(x=>typeof x==="string");
+const inBrussels=n=>!!findPlace(n)?.place?.nis?.startsWith("21");
+/** Whether the register's municipality is the one asked for. People write the part-town ('2600 Berchem' is in Antwerpen) and, in Brussels, the
+ *  municipality their postcode is named after ('Avenue Louise 100, 1050 Ixelles' is in the City of Brussels). Both are only accepted with a
+ *  postcode, which the callers check against the register, so a street of the same name elsewhere is never taken. */
+function localityMatches(expected,official,postcode){
+  if(matchesName(expected,official,cityKey))return true;
+  if(!postcode)return false;
+  const names=official.filter(Boolean);
+  return partOf(expected).some(m=>matchesName(m,names,cityKey))||/^1[012]\d\d$/.test(postcode)&&inBrussels(expected)&&names.some(inBrussels);
+}
 export function geocodeMatchError(address,hit){
   const p=splitAddress(address);
   if(p){
@@ -195,16 +221,18 @@ export function geocodeMatchError(address,hit){
     if(p.postcode&&String(formatted?.postcode||hit.Postcode||hit.Zipcode||"")!==p.postcode)
       return "The address resolver did not confirm postcode "+p.postcode+". No location-based answer was produced; verify the address or pass coordinates.";
     if(!matchesName(p.street,[hit.Thoroughfarename,formatted?.street]))return "The address resolver did not confirm street '"+p.street+"'. Verify the address or pass coordinates.";
-    if(!matchesName(p.municipality,[hit.Municipality,formatted?.municipality],cityKey))return "The address resolver did not confirm locality '"+p.municipality+"'. Verify the address or pass coordinates.";
-  }else if(/^([^,]+),\s*(\d{4})\s+([^,]+)$/.test(address)){
-    const [,street,postcode,municipality]=address.match(/^([^,]+),\s*(\d{4})\s+([^,]+)$/);
+    if(!localityMatches(p.municipality,[hit.Municipality,formatted?.municipality],p.postcode))return "The address resolver did not confirm locality '"+p.municipality+"'. Verify the address or pass coordinates.";
+  }else if(splitStreet(address)){
+    const {street,postcode,municipality}=splitStreet(address);
+    // Brussels streets have two names and the service puts the French one only in the written-out address ('Avenue Louise, Bruxelles' = Louizalaan)
+    const formatted=inBrussels(hit.Municipality)?splitStreet(hit.FormattedAddress||""):null;
     // An approximate street is only accepted when the official result identifies
     // the same street and municipality; never silently degrade a numbered address.
-    if(/\d\s*$/.test(street)||houseFold(hit.Housenumber)||!matchesName(street,[hit.Thoroughfarename])||
-       !matchesName(municipality,[hit.Municipality],cityKey))
+    if(houseFold(hit.Housenumber)||!hit.Thoroughfarename||!matchesName(street,[hit.Thoroughfarename,formatted?.street])||
+       !localityMatches(municipality,[hit.Municipality,formatted?.municipality],postcode))
       return "The address resolver did not confirm the requested street and locality. Verify the address or pass coordinates.";
     const returnedPostcode=String(hit.Zipcode||hit.Postcode||"");
-    if(returnedPostcode&&returnedPostcode!==postcode)
+    if(postcode&&returnedPostcode&&returnedPostcode!==postcode)
       return "The address resolver did not confirm postcode "+postcode+". Verify the address or pass coordinates.";
   }else if(/^(\d{4})\s+([^,]+)$/.test(address)){
     const [,postcode,municipality]=address.match(/^(\d{4})\s+([^,]+)$/);
@@ -217,26 +245,54 @@ export function geocodeMatchError(address,hit){
   }else return "The address resolver cannot verify this address format. Use street and house number, followed by postcode and municipality, or pass coordinates.";
   return null;
 }
-async function bestGeocode(client,address){
-  const p=splitAddress(address);if(!p)return null;
-  const q=new URLSearchParams({streetName:p.street,houseNumber:p.number});if(p.postcode)q.set("postCode",p.postcode);else q.set("municipalityName",p.municipality);
-  const r=await getJson(client,BEST+"?"+q,{maxBytes:256*1024,ttl:7*DAY});
-  const exact=r.json?.items?.filter(i=>houseFold(i.houseNumber)===houseFold(p.number)&&(!p.postcode||String(i.hasPostalInfo?.postCode||"")===p.postcode)
-    &&matchesName(p.street,namesOf(i.hasStreetName?.name))
-    &&matchesName(p.municipality,[...namesOf(i.hasMunicipality?.name),...namesOf(i.hasPostalInfo?.name),...namesOf(i.hasPostalInfo?.postalName)],cityKey))||[];
-  const current=exact.filter(i=>i.status==="current"||!i.status);
-  const positions=new Set(current.map(i=>JSON.stringify(i.addressPosition?.lambert72)));
-  if(positions.size!==1)return null; // no verified location, or several distinct addresses
-  const it=current[0];
-  const pos=it?.addressPosition;if(!pos?.lambert72)return null;
+/** Current register entries on exactly this street in this place (of one house number, when given), or {error} when the register did not answer. */
+async function bestEntries(client,p){
+  const q=new URLSearchParams({streetName:p.street});if(p.number)q.set("houseNumber",p.number);
+  if(p.postcode)q.set("postCode",p.postcode);else q.set("municipalityName",CITY_ALIASES[geoFold(p.municipality)]||p.municipality);
+  const r=await getJson(client,BEST+"?"+q,{maxBytes:1<<20,ttl:7*DAY});if(r.error)return{error:r.error};
+  return{items:(r.json?.items||[]).filter(i=>(i.status==="current"||!i.status)&&i.addressPosition?.lambert72&&(!p.number||houseFold(i.houseNumber)===houseFold(p.number))
+    &&(!p.postcode||String(i.hasPostalInfo?.postCode||"")===p.postcode)&&matchesName(p.street,namesOf(i.hasStreetName?.name))
+    &&localityMatches(p.municipality,[...namesOf(i.hasMunicipality?.name),...namesOf(i.hasPostalInfo?.name),...namesOf(i.hasPostalInfo?.postalName)],p.postcode))};
+}
+/** One street without a house number: the registered address nearest the middle of the street, and the numbers that exist there.
+ *  {ambiguous:[postcodes]} when the municipality has several streets of that name. */
+async function bestStreet(client,p){
+  const {error,items}=await bestEntries(client,{...p,number:null});if(error)return{error};if(!items.length)return null;
+  const streets=new Map(items.map(i=>[String(i.hasStreetName?.id||"").replace(/\/[^/]*$/,""),i.hasPostalInfo?.postCode]));
+  if(streets.size>1)return{ambiguous:[...new Set(streets.values())].filter(Boolean).sort()};
+  const at=i=>i.addressPosition.lambert72,mean=k=>items.reduce((s,i)=>s+at(i)[k],0)/items.length,mx=mean("x"),my=mean("y"),far=i=>Math.hypot(at(i).x-mx,at(i).y-my);
+  const it=items.reduce((a,b)=>far(b)<far(a)?b:a),pos=it.addressPosition,m=it.hasMunicipality||{},name=it.hasStreetName?.name||{};
+  const written=namesOf(name).find(n=>geoFold(n)===geoFold(p.street))||p.street,town=namesOf(m.name).find(n=>geoFold(n)===geoFold(p.municipality))||m.name?.fr||m.name?.nl||p.municipality;
+  return{numbers:[...new Set(items.map(i=>String(i.houseNumber||"")))].filter(Boolean),
+    loc:{x:round(pos.lambert72.x),y:round(pos.lambert72.y),latitude:round(pos.wgs84?.lat,6),longitude:round(pos.wgs84?.long,6),input:"address",matched_address:written+", "+town,
+      match_type:"BeSt Address (federal address register)",municipality:m.name?.nl||m.name?.fr||null,nis_code:m.nisCode||null,geocoded:"best",precision:"street",
+      note:"The address matched a street, not a building: the point is a registered address near the middle of it."}};
+}
+/** The registered house numbers closest to one that does not exist. */
+export function numbersNear(numbers,wanted,max=6){
+  const n=s=>parseInt(s,10),w=n(wanted);
+  const plain=[...numbers].filter(s=>/^\d+$/.test(s)); // 3, 4, 5 says more than 3, 3A, 3B
+  return(plain.length?plain:[...numbers]).filter(s=>Number.isFinite(n(s))).sort((a,b)=>Math.abs(n(a)-w)-Math.abs(n(b)-w)||n(a)-n(b)||a.localeCompare(b)).slice(0,max).sort((a,b)=>n(a)-n(b)||a.localeCompare(b));
+}
+async function bestGeocode(client,p){
+  const {error,items:current}=await bestEntries(client,p);if(error)return{error};
+  const positions=new Set(current.map(i=>JSON.stringify(i.addressPosition.lambert72)));
+  if(!current.length)return null;
+  // flats of one building can have slightly different points; two buildings with one number stay ambiguous
+  const at=i=>i.addressPosition.lambert72,flats=current.filter(i=>!i.boxNumber).length<=1&&current.every(i=>Math.hypot(at(i).x-at(current[0]).x,at(i).y-at(current[0]).y)<=30);
+  if(positions.size!==1&&!flats)return{several:true};
+  const it=current.find(i=>!i.boxNumber)||current[0];
+  const pos=it.addressPosition;
   const m=it.hasMunicipality||{};
   return{x:round(pos.lambert72.x),y:round(pos.lambert72.y),latitude:round(pos.wgs84?.lat,6),longitude:round(pos.wgs84?.long,6),input:"address",
     matched_address:[it.hasStreetName?.name?.fr||it.hasStreetName?.name?.nl||it.hasStreetName?.name?.de||p.street,it.houseNumber].join(" ")+", "+(it.hasPostalInfo?.postCode||"")+" "+(m.name?.fr||m.name?.nl||m.name?.de||""),
     match_type:"BeSt Address (federal address register)",municipality:m.name?.nl||m.name?.fr||null,nis_code:m.nisCode||null,geocoded:"best"};
 }
 const BE_L72={minX:15000,maxX:300000,minY:15000,maxY:250000};
-async function resolveLocation(client,args,{area="flanders"}={}){
-  const address=typeof args?.address==="string"?args.address.trim().slice(0,200):"";
+/** approximate: for answers about an area (weather, river gauges, the nearest station) a house number that does not exist is no reason to refuse:
+ *  the street is used and the answer says so. Answers about one spot (flood, zoning, heritage, soil, street-level air) keep refusing. */
+async function resolveLocation(client,args,{area="flanders",approximate=false}={}){
+  const address=typeof args?.address==="string"?orderAddress(args.address.trim().slice(0,200)):"";
   const lat=num(args?.latitude),lon=num(args?.longitude),x=num(args?.x_lambert72),y=num(args?.y_lambert72);
   const hasWgs=args?.latitude!=null||args?.longitude!=null,hasLambert=args?.x_lambert72!=null||args?.y_lambert72!=null;
   if(hasWgs&&(lat===null||lon===null))return{error:"Give both latitude and longitude as valid coordinates."};
@@ -250,12 +306,13 @@ async function resolveLocation(client,args,{area="flanders"}={}){
   }else if(x!==null&&y!==null){
     const [la2,lo2]=lambert72ToWgs84(x,y);loc={x:round(x),y:round(y),latitude:round(la2,6),longitude:round(lo2,6),input:"coordinates (Lambert 72)"};
   }else if(address){
-    const parts=splitAddress(address);
-    const lookup=parts?.box?[parts.street+" "+parts.number,[parts.postcode,parts.municipality].filter(Boolean).join(" ")].join(", "):CITY_ALIASES[geoFold(address)]||address;
+    const parts=splitAddress(address),road=parts?null:splitStreet(address);
+    const lookup=parts?[parts.street+" "+parts.number,[parts.postcode,parts.municipality].filter(Boolean).join(" ")].join(", "):CITY_ALIASES[geoFold(address)]||address;
     const r=await getJson(client,GEO_ORIGIN+"/geolocation/v4/Location?"+new URLSearchParams({q:lookup,c:"5"}),{maxBytes:64*1024,ttl:7*DAY});
     const candidates=r.json?.LocationResult||[];
     const exact=candidates.filter(h=>h?.Location&&!geocodeMatchError(lookup,h));
-    const town=parts?null:findPlace(address);
+    // 'Berchem, Antwerpen' is a part-town, unless Antwerpen has a street of that name
+    const town=parts?null:road?(!exact.length&&!road.postcode?placeWithin(road.street,road.municipality):null):findPlace(address);
     // a bare town name: the municipality itself wins from streets that carry its name; otherwise its centre comes from Statbel's sectors
     const itself=town?exact.filter(h=>!h.Thoroughfarename&&!houseFold(h.Housenumber)&&foldPlace(h.Municipality)===foldPlace(town.place?.municipality)&&town.place?.kind==="municipality"):[];
     if(itself.length)exact.splice(0,exact.length,itself[0]);
@@ -283,13 +340,22 @@ async function resolveLocation(client,args,{area="flanders"}={}){
         if(/,\s*\d{4}\s+/.test(address)&&!hit.Zipcode&&!hit.Postcode)
           loc.note+=" The street and locality were confirmed; the geocoder did not independently return a postcode.";
       }
-    }else if(area==="belgium"&&splitAddress(address)){
+    }else if(area==="belgium"&&(parts||road)){
       // Exact structured BeST address lookup may recover a valid address that fuzzy geocoding missed.
-      loc=await bestGeocode(client,address);
-      if(!loc)return{error:matchError||"Address not found. Verify the street, house number and postcode or pass coordinates."};
+      const found=parts?await bestGeocode(client,parts):null;
+      if(found?.several)return{error:"The federal address register has several distinct locations for this address; pass coordinates to choose one."};
+      if(found&&!found.error)loc=found;
+      else{
+        const street=found?.error?found:await bestStreet(client,parts||road),where=(parts||road).street+", "+[(parts||road).postcode,(parts||road).municipality].filter(Boolean).join(" ");
+        if(street?.error)return{error:matchError||"The federal address register did not answer ("+street.error+"). Try again in a minute, or pass latitude and longitude."};
+        if(street?.ambiguous)return{error:"There are several streets called '"+(parts||road).street+"' in "+(parts||road).municipality+" (postcodes "+street.ambiguous.join(", ")+"). Give the postcode."};
+        if(!street)return{error:matchError||"Address not found. Verify the street, house number and postcode or pass coordinates."};
+        const near=parts?numbersNear(street.numbers,parts.number):[],missing=parts?"House number "+parts.number+" is not registered in "+where+"."+(near.length?" Registered numbers include "+near.join(", ")+".":""):null;
+        if(parts&&!approximate)return{error:missing+" No location-based answer was produced; give an existing number, the street alone, or coordinates."};
+        loc=street.loc;if(parts){loc.house_number_not_found=parts.number;loc.note=missing+" The point is near the middle of the street."}
+      }
     }else if(matchError)return{error:matchError};
     else if(area==="belgium"){
-      loc=await bestGeocode(client,address);
       if(!loc)return{error:"Address not found. Write it as 'street number, postcode municipality' (e.g. 'Place Saint-Lambert 1, 4000 Liège') or pass latitude and longitude."};
     }else return{error:r.error?"The address could not be looked up: "+r.error+". Pass latitude and longitude instead."
       :"Address not found in the Flemish address register. Write it as 'street number, postcode municipality' (e.g. 'Grote Markt 1, 3000 Leuven') or pass latitude and longitude. Only addresses in Flanders can be looked up."};

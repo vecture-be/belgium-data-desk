@@ -81,8 +81,9 @@ export default defineTool({
     const audit=await jsonAudit(assets,s);
     const selected=args.nace_section?[args.nace_section]:SECTIONS.slice(0,-1),rows=selected.map(k=>toRow(s,k,col));
     const total=toRow(s,"ALL",col);
-    const focus=args.nace_section?rows[0]:total,display=v=>v===null?"not reported":String(v);
-    return {key_facts:[focus.sector+" — "+geography+", 2025: active VAT units at year end "+display(focus.active)+"; registrations "+display(focus.registrations)+"; deregistrations "+display(focus.deregistrations)+".",
+    const focus=args.nace_section?rows[0]:total,display=v=>v===null?"not reported":v.toLocaleString("en-US"),
+      where={flanders:"head office in Flanders",brussels:"head office in the Brussels-Capital Region",wallonia:"head office in Wallonia",foreign:"head office abroad",unknown:"head office unknown",all_localities:"all of Belgium's VAT register, foreign and unknown head offices included"}[geography];
+    return {key_facts:[focus.sector+", "+where+", 2025: active VAT units at year end "+display(focus.active)+"; registrations "+display(focus.registrations)+"; deregistrations "+display(focus.deregistrations)+".",
       "Source uses NACE-BEL 2025 and head-office geography. The all-localities total includes foreign and unknown locations.",
       "Reviewed immutable crosstable snapshot; not a current publisher-file query."],
       dataset_id:VAT_ID,year:s.reference_year,nace_vintage:s.nace_vintage,geography,rows,
