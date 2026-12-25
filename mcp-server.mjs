@@ -1640,7 +1640,9 @@ const asPlain=obj=>({content:[{type:"text",text:JSON.stringify(obj)}]});
 // hits. Return only complete lexical matches or reviewed semantic matches, and
 // abstain when the bounded query dropped qualifiers. The detailed catalogue
 // search remains available for explicitly labelled partial discovery.
-// Every record here is Belgian: "inflation Belgium" does not ask for more than "inflation" does.
+// A federal publisher's record is about Belgium, so "inflation Belgium" asks it for no more than "inflation" does. A regional source gets no such credit.
+const FEDERAL_PUBLISHER=/^(?:Statbel|FPS |SPF |FOD |Federal |National Bank|RVA|Elia|Infrabel|SNCB|Royal Meteorological|Sciensano)/;
+const unmet=(words,x)=>!!words?.some(w=>!(COUNTRY_WORD.test(w)&&FEDERAL_PUBLISHER.test(x.publisher||"")));
 const COUNTRY_WORD=/^(?:belgi(?:um|an|e|en|que|ques|sch|sche|es)|belges?|belg)$/;
 export function researchHits(r,query){
   if(r.error||r.query_truncated)return [];
@@ -1667,7 +1669,7 @@ export function researchHits(r,query){
   if(exactHits.length)return exactHits;
   if(r.query_terms_not_ranked?.length||r.match_status==="query_not_fully_ranked")return [];
   return (r.results||[]).filter(x=>!x.matches_only&&x.match_basis!=="authoritative_component"&&
-    !x.authority_qualifiers_not_established?.length&&(!x.authoritative_source||!r.words_not_matched?.some(w=>!COUNTRY_WORD.test(w))));
+    !unmet(x.authority_qualifiers_not_established,x)&&(!x.authoritative_source||!unmet(r.words_not_matched,x)));
 }
 
 // The fetch document is evidence about the catalogue entry, not the contents
