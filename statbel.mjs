@@ -52,6 +52,8 @@ async function places(assets){
     if(data.places[nis]){const v={type:"municipality",key:nis};add(n,v);addMunicipal(n,v)}
   }
   for(const [old,m] of Object.entries(data.meta.mergers_2025||{})){const v={type:"municipality",key:m.to,merged_from:m.nl};for(const n of [old,m.nl,m.fr]){add(n,v);addMunicipal(n,v)}}
+  // Statbel tells namesakes apart with a suffix ("Beveren (Sint-Niklaas)"); people ask for the plain name, and the municipality comes before a village.
+  for(const m of Object.values(data.meta.mergers_2025||{})){const bare=n=>String(n).replace(/\s*\([^)]*\)$/,"");if(bare(m.nl)===m.nl)continue;const v={type:"municipality",key:m.to,merged_from:bare(m.nl)};for(const n of [bare(m.nl),bare(m.fr)]){add(n,v);addMunicipal(n,v)}}
   for(const n of ["Brussels","Brussel","Bruxelles",...CITY_OF_BRUSSELS])addMunicipal(n,{type:"municipality",key:"21004"});
   for(const p of Object.values(data.places)){
     if(p.prov&&p.prov!==p.region){

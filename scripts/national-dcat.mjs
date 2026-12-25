@@ -305,3 +305,15 @@ export async function fetchNationalCatalogue({fetchImpl=fetch,url=NATIONAL_DCAT_
   if(!payload.health.ok)throw new Error("unhealthy national catalogue: "+payload.health.errors.join("; "));
   return payload;
 }
+
+/**
+ * data.gov.be keeps listing datasets a city removed from its own portal; their files answer 404. A record is left out only when the portal's
+ * complete current list was read in this harvest and lacks it. A portal that seems to have lost over a quarter of them is not believed.
+ */
+export function dropDelisted(items,listings){
+  const byHost=new Map(),slugOf=x=>{const m=/^(https:\/\/[^/]+)\/explore\/dataset\/([^/?#]+)/.exec(String(x.officialUrl||"")),l=m&&listings.get(m[1]);return l?.size?{host:m[1],gone:!l.has(decodeURIComponent(m[2]))}:null};
+  for(const x of items){const s=slugOf(x);if(!s)continue;const n=byHost.get(s.host)||{all:0,gone:0};n.all++;if(s.gone)n.gone++;byHost.set(s.host,n)}
+  const believed=h=>{const n=byHost.get(h);return n.gone<=Math.max(2,n.all/4)},dropped=[];
+  const kept=items.filter(x=>{const s=slugOf(x);if(s?.gone&&believed(s.host)){dropped.push(x.id);return false}return true});
+  return{items:kept,dropped};
+}
