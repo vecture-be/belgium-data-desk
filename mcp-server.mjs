@@ -857,7 +857,9 @@ async function searchCatalogue(reader,args){
     return docChunks.get(chunk)[idx%DOC_CHUNK];
   };
   // For a common need (population, enterprise register, air quality...) the hand-reviewed authoritative source goes first, with the reason.
-  const candidateAuthority=!reviewedSubjects.length&&!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200})),propertyPriceIntent:municipalPropertyPriceIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
+  // Naming the food agency beside its inspections asks for the same lists as 'restaurant inspections'; the agency's name alone stays a publisher search.
+  const agencyInspections=/^(?=.*\b(?:favv|afsca|fasfc)\b)(?=.*\b(?:inspect\w+|controles?)\b)(?:(?:favv|afsca|fasfc|inspecti\w+|controles?|restaurants?|horeca|van|de|du|des|la|l|the|by)\s*)+$/.test(norm(intentQuery).replace(/[^a-z]+/g," ").trim());
+  const candidateAuthority=(!reviewedSubjects.length||agencyInspections)&&!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200})),propertyPriceIntent:municipalPropertyPriceIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
   const authority=year&&candidateAuthority?.need==="solar power"?null:candidateAuthority;
   const localPvAuthority=authority?.need.startsWith("municipal photovoltaic");
   const walloonPvAuthority=localPvAuthority&&authority.need.includes("Wallonia");
