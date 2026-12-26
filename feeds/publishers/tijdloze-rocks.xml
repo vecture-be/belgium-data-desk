@@ -4,7 +4,8 @@
 <link rel="self" href="https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/tijdloze-rocks.xml"/>
 <link href="https://github.com/vecture-be/belgium-data-desk/tree/data-changes"/>
 <id>https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/tijdloze-rocks.xml</id>
-<updated>2026-12-19T00:00:00Z</updated>
+<updated>2026-12-26T00:00:00Z</updated>
 <author><name>Belgium Data Desk</name></author>
+<entry><title>Changed: Hitlijsten De Tijdloze</title><link href="https://tijdloze.rocks/data/tijdloze.tsv"/><id>urn:bdd:2026-12-26:change::national:tijdloze-rocks-stats</id><updated>2026-12-26T00:00:00Z</updated><summary>Tijdloze.Rocks: +1,068 / −997 distinct rows; position2026 now 981–2,208 (was 2,049–2,208)</summary></entry>
 <entry><title>Changed: Hitlijsten De Tijdloze</title><link href="https://tijdloze.rocks/data/tijdloze.tsv"/><id>urn:bdd:2026-12-19:change::national:tijdloze-rocks-stats</id><updated>2026-12-19T00:00:00Z</updated><summary>Tijdloze.Rocks: +3,108 / −3,080 distinct rows; columns added: position2026</summary></entry>
 </feed>

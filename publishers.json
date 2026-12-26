@@ -1,28 +1,28 @@
 {
- "generated": "2026-12-19",
+ "generated": "2026-12-26",
  "totals": {
-  "files": 3349,
-  "ok": 2727,
-  "gone": 46,
-  "not_a_table": 163,
-  "empty": 20,
+  "files": 3337,
+  "ok": 2763,
+  "gone": 17,
+  "not_a_table": 139,
+  "empty": 18,
   "cloud_refused": 271,
   "access_denied": 5,
-  "unreachable": 31,
-  "too_large": 40,
-  "historical_unvalidated": 35,
+  "unreachable": 34,
+  "too_large": 47,
+  "historical_unvalidated": 32,
   "parse_rejected": 11,
-  "cadence_not_met": 6
+  "cadence_not_met": 8
  },
  "publishers": [
   {
    "publisher": "City of Namur",
-   "files": 489,
+   "files": 482,
    "ok": 468,
    "problems": {
-    "gone": 9,
+    "gone": 1,
     "not_a_table": 0,
-    "empty": 0
+    "empty": 1
    },
    "not_checked": {
     "cloud_refused": 0,
@@ -36,6 +36,12 @@
    "with_duplicate_rows": 0,
    "last_modified_sent": 0,
    "examples": [
+    {
+     "id": "harvest:city-of-namur:communes-gemeente-belgium",
+     "title": "Communes de la Province de Namur",
+     "url": "https://data.namur.be/explore/dataset/communes-gemeente-belgium/download/?format=csv",
+     "problem": "empty"
+    },
     {
      "id": "national:https://www.odwb.be/explore/dataset/namur-ilots-de-parcelles-habitees/",
      "title": "Namur - Ilôts de parcelles habitées",
@@ -54,41 +60,29 @@
     },
     {
      "id": "national:https://www.odwb.be/explore/dataset/namur-travaux-de-voiries/",
-     "title": "Namur - Travaux de voiries terminés ou en cours",
+     "title": null,
      "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/namur-travaux-de-voiries/exports/csv?use_labels=true#",
-     "problem": "gone"
-    },
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/nationalite_nis_ue/",
-     "title": "Codes nationalité des pays de l'UE",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/nationalite_nis_ue/exports/csv?use_labels=true#",
-     "problem": "gone"
-    },
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/namur-annuaire-aires-de-jeux/",
-     "title": "Namur - Aires de jeux",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/namur-annuaire-aires-de-jeux/exports/csv?use_labels=true#",
      "problem": "gone"
     }
    ],
    "refused_hosts": [],
-   "readable_pct": 98.1,
-   "judged": 477,
+   "readable_pct": 99.6,
+   "judged": 470,
    "last_modified_sent_pct": 0
   },
   {
    "publisher": "City of Ghent",
    "files": 323,
-   "ok": 311,
+   "ok": 312,
    "problems": {
     "gone": 3,
     "not_a_table": 0,
-    "empty": 5
+    "empty": 3
    },
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 0,
+    "unreachable": 1,
     "too_large": 2,
     "historical_unvalidated": 2,
     "parse_rejected": 0
@@ -97,18 +91,6 @@
    "with_duplicate_rows": 1,
    "last_modified_sent": 0,
    "examples": [
-    {
-     "id": "harvest:city-of-ghent:recent-gepubliceerde-infopagina-s-stad-gent",
-     "title": "Recent gepubliceerde infopagina's stad.gent",
-     "url": "https://data.stad.gent/explore/dataset/recent-gepubliceerde-infopagina-s-stad-gent/download/?format=csv",
-     "problem": "empty"
-    },
-    {
-     "id": "harvest:city-of-ghent:recent-gewijzigde-infopagina-s-stad-gent",
-     "title": "Recent gewijzigde infopagina's stad.gent",
-     "url": "https://data.stad.gent/explore/dataset/recent-gewijzigde-infopagina-s-stad-gent/download/?format=csv",
-     "problem": "empty"
-    },
     {
      "id": "harvest:city-of-ghent:taxistandplaatsen-gent",
      "title": "Standplaatsen Taxi's Gent",
@@ -126,11 +108,23 @@
      "title": "Organisaties gepubliceerd op www.stad.gent",
      "url": "https://data.stad.gent/explore/dataset/organisaties/download/?format=csv",
      "problem": "empty"
+    },
+    {
+     "id": "national:geluidsbelastingskaart-industrie-gent-kopie",
+     "title": "Geluidsbelastingskaart Industrie (Lden) Gent (2021)",
+     "url": "https://data.stad.gent/api/v2/catalog/datasets/geluidsbelastingskaart-industrie-gent-kopie/exports/csv",
+     "problem": "gone"
+    },
+    {
+     "id": "national:geluidsbelastingskaart-industrie-lden-gent-2021-kopie",
+     "title": "Geluidsbelastingskaart Industrie (nacht) Gent (2021)",
+     "url": "https://data.stad.gent/api/v2/catalog/datasets/geluidsbelastingskaart-industrie-lden-gent-2021-kopie/exports/csv",
+     "problem": "gone"
     }
    ],
    "refused_hosts": [],
-   "readable_pct": 97.5,
-   "judged": 319,
+   "readable_pct": 98.1,
+   "judged": 318,
    "last_modified_sent_pct": 0
   },
   {
@@ -186,10 +180,10 @@
   },
   {
    "publisher": "City of Liège",
-   "files": 197,
+   "files": 195,
    "ok": 192,
    "problems": {
-    "gone": 3,
+    "gone": 1,
     "not_a_table": 0,
     "empty": 1
    },
@@ -221,26 +215,14 @@
     },
     {
      "id": "national:https://www.odwb.be/explore/dataset/shop-and-drive-real-time/",
-     "title": "Shop&Drive + Kiss&Ride Real Time",
+     "title": null,
      "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/shop-and-drive-real-time/exports/csv?use_labels=true#",
-     "problem": "gone"
-    },
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/dechets-speciaux-des-menages/",
-     "title": "Collecte déchets ménagers spéciaux ou dangereux",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/dechets-speciaux-des-menages/exports/csv?use_labels=true#",
-     "problem": "gone"
-    },
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/pcdn/",
-     "title": "Plan Communal de Développement de la Nature (PCDN)",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/pcdn/exports/csv?use_labels=true#",
      "problem": "gone"
     }
    ],
    "refused_hosts": [],
-   "readable_pct": 98,
-   "judged": 196,
+   "readable_pct": 99,
+   "judged": 194,
    "last_modified_sent_pct": 0
   },
   {
@@ -326,7 +308,7 @@
   {
    "publisher": "Flanders Environment Agency",
    "files": 123,
-   "ok": 112,
+   "ok": 111,
    "problems": {
     "gone": 6,
     "not_a_table": 2,
@@ -335,14 +317,14 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 3,
-    "unreachable": 0,
+    "unreachable": 1,
     "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
    },
    "cadence_not_met": 0,
    "with_duplicate_rows": 5,
-   "last_modified_sent": 1,
+   "last_modified_sent": 0,
    "examples": [
     {
      "id": "national:3998407b-c694-4ce3-badd-cc5b3c944017",
@@ -377,13 +359,13 @@
    ],
    "refused_hosts": [],
    "readable_pct": 93.3,
-   "judged": 120,
-   "last_modified_sent_pct": 0.9
+   "judged": 119,
+   "last_modified_sent_pct": 0
   },
   {
    "publisher": "Elia",
    "files": 110,
-   "ok": 84,
+   "ok": 82,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -392,8 +374,8 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 12,
-    "too_large": 12,
+    "unreachable": 6,
+    "too_large": 20,
     "historical_unvalidated": 0,
     "parse_rejected": 0
    },
@@ -415,8 +397,8 @@
     }
    ],
    "refused_hosts": [],
-   "readable_pct": 97.7,
-   "judged": 86,
+   "readable_pct": 97.6,
+   "judged": 84,
    "last_modified_sent_pct": 0
   },
   {
@@ -442,7 +424,7 @@
    "examples": [
     {
      "id": "harvest:open-data-wallonie-bruxelles:nombre-de-fans-sur-les-reseaux-sociaux-du-bep",
-     "title": "Nombre de fans sur les réseaux sociaux du BEP",
+     "title": null,
      "url": "https://www.odwb.be/explore/dataset/nombre-de-fans-sur-les-reseaux-sociaux-du-bep/download/?format=csv",
      "problem": "gone"
     }
@@ -454,10 +436,10 @@
   },
   {
    "publisher": "SPW ARNE",
-   "files": 85,
-   "ok": 80,
+   "files": 90,
+   "ok": 87,
    "problems": {
-    "gone": 2,
+    "gone": 0,
     "not_a_table": 0,
     "empty": 1
    },
@@ -469,9 +451,9 @@
     "historical_unvalidated": 1,
     "parse_rejected": 0
    },
-   "cadence_not_met": 0,
+   "cadence_not_met": 1,
    "with_duplicate_rows": 0,
-   "last_modified_sent": 0,
+   "last_modified_sent": 1,
    "examples": [
     {
      "id": "harvest:open-data-wallonie-bruxelles:circulation-sur-les-cours-deau-en-wallonie",
@@ -480,22 +462,18 @@
      "problem": "empty"
     },
     {
-     "id": "national:https://www.odwb.be/explore/dataset/fiches-de-caracterisation-des-masses-d-eau-souterraines/",
-     "title": "Fiches de caractérisation des masses d’eau souterraines",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/fiches-de-caracterisation-des-masses-d-eau-souterraines/exports/csv?use_labels=true#",
-     "problem": "gone"
-    },
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/masses-d-eau-souterraines-vue-par-intersections/",
-     "title": "Masses d'eau souterraines (MESo)",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/masses-d-eau-souterraines-vue-par-intersections/exports/csv?use_labels=true#",
-     "problem": "gone"
+     "id": "harvest:wallonia:c00628f2-b297-483e-8c5a-ce5a5cdfe1cb",
+     "title": "Zones impactées par des incendies de grande ampleur en Wallonie",
+     "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/c00628f2-b297-483e-8c5a-ce5a5cdfe1cb/INCENDIE_EMPRISE_3812.csv",
+     "problem": "cadence_not_met",
+     "latest_data_point": "2026-08-19",
+     "declared": "CONT"
     }
    ],
    "refused_hosts": [],
-   "readable_pct": 96.4,
-   "judged": 83,
-   "last_modified_sent_pct": 0
+   "readable_pct": 98.9,
+   "judged": 88,
+   "last_modified_sent_pct": 1.1
   },
   {
    "publisher": "Federal Planning Bureau",
@@ -537,15 +515,15 @@
      "problem": "not_a_table"
     },
     {
-     "id": "national:975b81ea3bbbe77d9eb05c8c2e2f4b62c418e99b",
-     "title": "Alcohol consumption (i22)",
-     "url": "https://indicators.be/en/x/G03_ALC/download+csv",
+     "id": "national:7a3fee21059ab1eb31797da6ea97e52c553f9c78",
+     "title": "Built-up and related land (i75)",
+     "url": "https://indicators.be/en/x/G15_BLT/download+csv",
      "problem": "not_a_table"
     },
     {
-     "id": "national:91bdefcbe50ce0f8fc0a1885d41291538d8e556d",
-     "title": "Capital stock (i49)",
-     "url": "https://indicators.be/en/x/G09_CST/download+csv",
+     "id": "national:975b81ea3bbbe77d9eb05c8c2e2f4b62c418e99b",
+     "title": "Alcohol consumption (i22)",
+     "url": "https://indicators.be/en/x/G03_ALC/download+csv",
      "problem": "not_a_table"
     }
    ],
@@ -653,8 +631,8 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 1,
+    "unreachable": 1,
+    "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
    },
@@ -715,6 +693,39 @@
    "readable_pct": 100,
    "judged": 44,
    "last_modified_sent_pct": 0
+  },
+  {
+   "publisher": "Statbel",
+   "files": 37,
+   "ok": 35,
+   "problems": {
+    "gone": 0,
+    "not_a_table": 1,
+    "empty": 0
+   },
+   "not_checked": {
+    "cloud_refused": 0,
+    "access_denied": 0,
+    "unreachable": 0,
+    "too_large": 1,
+    "historical_unvalidated": 0,
+    "parse_rejected": 0
+   },
+   "cadence_not_met": 0,
+   "with_duplicate_rows": 1,
+   "last_modified_sent": 12,
+   "examples": [
+    {
+     "id": "national:NodeID593",
+     "title": "Census 2011 - Population by sex according to the km² grid",
+     "url": "https://statbel.fgov.be/sites/default/files/files/opendata/cenus%20bevolking%20km2%20raster/SH_CENSUS_2011_POP_BY_GRID.csv.zip",
+     "problem": "not_a_table"
+    }
+   ],
+   "refused_hosts": [],
+   "readable_pct": 97.2,
+   "judged": 36,
+   "last_modified_sent_pct": 34.3
   },
   {
    "publisher": "transportdata.be",
@@ -839,45 +850,6 @@
    "last_modified_sent_pct": 0
   },
   {
-   "publisher": "Fluvius",
-   "files": 27,
-   "ok": 25,
-   "problems": {
-    "gone": 1,
-    "not_a_table": 0,
-    "empty": 1
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 0,
-    "historical_unvalidated": 0,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 0,
-   "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:premies-per-gemeente",
-     "title": "Premies per gemeente",
-     "url": "https://fluvius.opendatasoft.com/api/v2/catalog/datasets/premies-per-gemeente/exports/csv",
-     "problem": "empty"
-    },
-    {
-     "id": "national:https://opendata.fluvius.be/explore/dataset/verbruiksgegevens-per-straat-lopend-jaar/",
-     "title": "Verbruiksgegevens per straat lopend jaar",
-     "url": "https://opendata.fluvius.be/api/explore/v2.1/catalog/datasets/verbruiksgegevens-per-straat-lopend-jaar/exports/csv?use_labels=true#",
-     "problem": "gone"
-    }
-   ],
-   "refused_hosts": [],
-   "readable_pct": 92.6,
-   "judged": 27,
-   "last_modified_sent_pct": 0
-  },
-  {
    "publisher": "Open Data Wallonie-Bruxelles",
    "files": 27,
    "ok": 27,
@@ -930,7 +902,7 @@
    "last_modified_sent_pct": null
   },
   {
-   "publisher": "IDELUX",
+   "publisher": "Fluvius",
    "files": 26,
    "ok": 25,
    "problems": {
@@ -951,9 +923,9 @@
    "last_modified_sent": 0,
    "examples": [
     {
-     "id": "harvest:open-data-wallonie-bruxelles:entreprises-sur-les-parcs-d-activites-economiques",
-     "title": "Entreprises sur les Parcs d'Activités économiques",
-     "url": "https://www.odwb.be/explore/dataset/entreprises-sur-les-parcs-d-activites-economiques/download/?format=csv",
+     "id": "national:premies-per-gemeente",
+     "title": "Premies per gemeente",
+     "url": "https://fluvius.opendatasoft.com/api/v2/catalog/datasets/premies-per-gemeente/exports/csv",
      "problem": "empty"
     }
    ],
@@ -963,11 +935,11 @@
    "last_modified_sent_pct": 0
   },
   {
-   "publisher": "City of Mons",
-   "files": 25,
-   "ok": 24,
+   "publisher": "IDELUX",
+   "files": 26,
+   "ok": 26,
    "problems": {
-    "gone": 1,
+    "gone": 0,
     "not_a_table": 0,
     "empty": 0
    },
@@ -982,17 +954,10 @@
    "cadence_not_met": 0,
    "with_duplicate_rows": 0,
    "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/stationnements-specifiques-a-mons/",
-     "title": "Stationnements spécifiques",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/stationnements-specifiques-a-mons/exports/csv?use_labels=true#",
-     "problem": "gone"
-    }
-   ],
+   "examples": [],
    "refused_hosts": [],
-   "readable_pct": 96,
-   "judged": 25,
+   "readable_pct": 100,
+   "judged": 26,
    "last_modified_sent_pct": 0
   },
   {
@@ -1029,11 +994,11 @@
    "last_modified_sent_pct": 0
   },
   {
-   "publisher": "Agence du Numérique",
+   "publisher": "City of Mons",
    "files": 24,
-   "ok": 19,
+   "ok": 24,
    "problems": {
-    "gone": 4,
+    "gone": 0,
     "not_a_table": 0,
     "empty": 0
    },
@@ -1043,40 +1008,15 @@
     "unreachable": 0,
     "too_large": 0,
     "historical_unvalidated": 0,
-    "parse_rejected": 1
+    "parse_rejected": 0
    },
    "cadence_not_met": 0,
    "with_duplicate_rows": 0,
    "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/communes-et-localites/",
-     "title": "Communes et localités belges",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/communes-et-localites/exports/csv?use_labels=true#",
-     "problem": "gone"
-    },
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/etat-des-masses-d-eau-souterraines/",
-     "title": "Etat des masses d'eau souterraines - cartographie",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/etat-des-masses-d-eau-souterraines/exports/csv?use_labels=true#",
-     "problem": "gone"
-    },
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/masses-d-eau-souterraines-wallonnes/",
-     "title": "Masses d'eau souterraines wallonnes",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/masses-d-eau-souterraines-wallonnes/exports/csv?use_labels=true#",
-     "problem": "gone"
-    },
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/masses-d-eau-souterraines-liste/",
-     "title": "Masses d'eau souterraines - Liste",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/masses-d-eau-souterraines-liste/exports/csv?use_labels=true#",
-     "problem": "gone"
-    }
-   ],
+   "examples": [],
    "refused_hosts": [],
-   "readable_pct": 82.6,
-   "judged": 23,
+   "readable_pct": 100,
+   "judged": 24,
    "last_modified_sent_pct": 0
   },
   {
@@ -1171,6 +1111,32 @@
    "last_modified_sent_pct": 0
   },
   {
+   "publisher": "Agence du Numérique",
+   "files": 20,
+   "ok": 19,
+   "problems": {
+    "gone": 0,
+    "not_a_table": 0,
+    "empty": 0
+   },
+   "not_checked": {
+    "cloud_refused": 0,
+    "access_denied": 0,
+    "unreachable": 0,
+    "too_large": 0,
+    "historical_unvalidated": 0,
+    "parse_rejected": 1
+   },
+   "cadence_not_met": 0,
+   "with_duplicate_rows": 0,
+   "last_modified_sent": 0,
+   "examples": [],
+   "refused_hosts": [],
+   "readable_pct": 100,
+   "judged": 19,
+   "last_modified_sent_pct": 0
+  },
+  {
    "publisher": "Ville d'Andenne",
    "files": 19,
    "ok": 19,
@@ -1195,96 +1161,6 @@
    "readable_pct": 100,
    "judged": 19,
    "last_modified_sent_pct": 0
-  },
-  {
-   "publisher": "Agentschap Wegen en Verkeer",
-   "files": 18,
-   "ok": 0,
-   "problems": {
-    "gone": 0,
-    "not_a_table": 18,
-    "empty": 0
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 0,
-    "historical_unvalidated": 0,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 0,
-   "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:191f9b7a-b2b6-41d4-a5b1-09c5e1ecac09",
-     "title": "LZV - Langere Zwaardere Voertuigen",
-     "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=LZV_trajecten&service=WFS&version=2.0.0&request=GetFeature&outputFormat=CSV&Count=10",
-     "problem": "not_a_table"
-    },
-    {
-     "id": "national:71f19094-1cea-4ee9-b528-bc8746c1f089",
-     "title": "Middenbermen langs de genummerde wegen in beheer van AWV",
-     "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Middenbermen&service=WFS&version=1.1.0&request=getFeature&outputFormat=CSV&Count=10",
-     "problem": "not_a_table"
-    },
-    {
-     "id": "national:af788881-ce64-4639-a772-da16c47821fe",
-     "title": "Parkeerplaatsen",
-     "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Parkeerplaats&service=WFS&version=2.0.0&request=GetFeature&outputFormat=CSV&Count=10",
-     "problem": "not_a_table"
-    },
-    {
-     "id": "national:1c9417fd-8bbc-41a2-bb42-8feab7f01f97",
-     "title": "Parkeerterreinen",
-     "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Parkeerterrein&service=WFS&version=2.0.0&request=GetFeature&outputFormat=CSV&Count=10",
-     "problem": "not_a_table"
-    },
-    {
-     "id": "national:a9e6a282-47be-4487-838b-8f642d8750ce",
-     "title": "Referentiepunten langs de genummerde wegen",
-     "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Referentiepunten&service=WFS&version=2.0.0&request=getFeature&outputFormat=csv&Count=10",
-     "problem": "not_a_table"
-    }
-   ],
-   "refused_hosts": [],
-   "readable_pct": 0,
-   "judged": 18,
-   "last_modified_sent_pct": null
-  },
-  {
-   "publisher": "Statbel",
-   "files": 18,
-   "ok": 16,
-   "problems": {
-    "gone": 0,
-    "not_a_table": 1,
-    "empty": 0
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 1,
-    "historical_unvalidated": 0,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 1,
-   "last_modified_sent": 12,
-   "examples": [
-    {
-     "id": "national:NodeID593",
-     "title": "Census 2011 - Population by sex according to the km² grid",
-     "url": "https://statbel.fgov.be/sites/default/files/files/opendata/cenus%20bevolking%20km2%20raster/SH_CENSUS_2011_POP_BY_GRID.csv.zip",
-     "problem": "not_a_table"
-    }
-   ],
-   "refused_hosts": [],
-   "readable_pct": 94.1,
-   "judged": 17,
-   "last_modified_sent_pct": 75
   },
   {
    "publisher": "CGT - Commissariat Général au Tourisme",
@@ -1322,7 +1198,7 @@
   {
    "publisher": "Service public de Wallonie (SPW)",
    "files": 16,
-   "ok": 15,
+   "ok": 14,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -1331,7 +1207,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 0,
+    "unreachable": 1,
     "too_large": 1,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -1342,7 +1218,7 @@
    "examples": [],
    "refused_hosts": [],
    "readable_pct": 100,
-   "judged": 15,
+   "judged": 14,
    "last_modified_sent_pct": 0
   },
   {
@@ -1396,7 +1272,7 @@
    "examples": [
     {
      "id": "harvest:open-data-wallonie-bruxelles:population-scolaire-2020-2021",
-     "title": "Population scolaire 2020-2021 - La Louvière",
+     "title": null,
      "url": "https://www.odwb.be/explore/dataset/population-scolaire-2020-2021/download/?format=csv",
      "problem": "gone"
     }
@@ -1435,7 +1311,7 @@
   {
    "publisher": "in BW",
    "files": 14,
-   "ok": 13,
+   "ok": 14,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -1444,7 +1320,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 1,
+    "unreachable": 0,
     "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -1455,7 +1331,7 @@
    "examples": [],
    "refused_hosts": [],
    "readable_pct": 100,
-   "judged": 13,
+   "judged": 14,
    "last_modified_sent_pct": 0
   },
   {
@@ -1633,78 +1509,6 @@
    "last_modified_sent_pct": 100
   },
   {
-   "publisher": "Royal Belgian Institute of Natural Sciences",
-   "files": 10,
-   "ok": 3,
-   "problems": {
-    "gone": 0,
-    "not_a_table": 2,
-    "empty": 0
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 1,
-    "too_large": 3,
-    "historical_unvalidated": 1,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 1,
-   "last_modified_sent": 3,
-   "examples": [
-    {
-     "id": "national:doi:10.24417/bmdc.be:dataset:2929",
-     "title": "Adverse effects on the biotic and abiotic structure and function of benthic habitat types dataset supporting the 2024 Belgian MSFD assessment of D6C5",
-     "url": "https://www.bmdc.be/NODC/ditsAttach/datasource/7716/20250711_021606236070b0-e8d2-41aa-aecc-848f457c3e1e.zip",
-     "problem": "not_a_table"
-    },
-    {
-     "id": "national:doi:10.24417/bmdc.be:dataset:2923",
-     "title": "Raja clavata and Scyliorhinus canicula abundance dataset supporting the 2024 Belgian MSFD assessment of D1C2",
-     "url": "https://www.bmdc.be/NODC/ditsAttach/datasource/7730/DATA_ANS-BE-FISH-COM-2024_DATRAS_SYC&RJC.zip",
-     "problem": "not_a_table"
-    }
-   ],
-   "refused_hosts": [],
-   "readable_pct": 60,
-   "judged": 5,
-   "last_modified_sent_pct": 100
-  },
-  {
-   "publisher": "SPW-SG Secrétariat général",
-   "files": 10,
-   "ok": 6,
-   "problems": {
-    "gone": 1,
-    "not_a_table": 0,
-    "empty": 0
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 0,
-    "historical_unvalidated": 3,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 0,
-   "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/points-et-lignes-de-vue-remarquables-en-wallonie/",
-     "title": "SPW - Points et Lignes de Vue Remarquables en Wallonie",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/points-et-lignes-de-vue-remarquables-en-wallonie/exports/csv?use_labels=true#",
-     "problem": "gone"
-    }
-   ],
-   "refused_hosts": [],
-   "readable_pct": 85.7,
-   "judged": 7,
-   "last_modified_sent_pct": 0
-  },
-  {
    "publisher": "Université de Liège",
    "files": 10,
    "ok": 7,
@@ -1784,12 +1588,6 @@
      "problem": "not_a_table"
     },
     {
-     "id": "national:24b84e0d-8928-4232-9df6-aee9c8b615ea",
-     "title": "Camperterreinen via POI-service, v.2",
-     "url": "https://download.vlaanderen.be/Producten/Detail?id=3961&title=Camperterreinen_via_POI_service_v_2",
-     "problem": "not_a_table"
-    },
-    {
      "id": "national:4d0e5794-a99e-4426-8a99-d3ff07775b15",
      "title": "Campings via POI-service, v.2",
      "url": "https://download.vlaanderen.be/Producten/Detail?id=3963&title=Campings_via_POI_service_v_2",
@@ -1805,6 +1603,12 @@
      "id": "national:46c4ebad-3c27-4cc7-a2ce-c485b06f99cc",
      "title": "Hotels via POI-service, v.2",
      "url": "https://download.vlaanderen.be/Producten/Detail?id=3964&title=Hotels_via_POI_service_v_2",
+     "problem": "not_a_table"
+    },
+    {
+     "id": "national:94e52cf6-047b-498d-bdd5-7d2afb6f81e2",
+     "title": "Jeugdverblijven via POI-service, v.2",
+     "url": "https://download.vlaanderen.be/Producten/Detail?id=3962&title=Jeugdverblijven_via_POI_service_v_2",
      "problem": "not_a_table"
     }
    ],
@@ -1866,11 +1670,44 @@
    "last_modified_sent_pct": 100
   },
   {
-   "publisher": "Bureau Economique Namur",
-   "files": 8,
-   "ok": 6,
+   "publisher": "Royal Belgian Institute of Natural Sciences",
+   "files": 9,
+   "ok": 3,
    "problems": {
-    "gone": 2,
+    "gone": 0,
+    "not_a_table": 1,
+    "empty": 0
+   },
+   "not_checked": {
+    "cloud_refused": 0,
+    "access_denied": 0,
+    "unreachable": 1,
+    "too_large": 3,
+    "historical_unvalidated": 1,
+    "parse_rejected": 0
+   },
+   "cadence_not_met": 0,
+   "with_duplicate_rows": 1,
+   "last_modified_sent": 3,
+   "examples": [
+    {
+     "id": "national:doi:10.24417/bmdc.be:dataset:2929",
+     "title": "Adverse effects on the biotic and abiotic structure and function of benthic habitat types dataset supporting the 2024 Belgian MSFD assessment of D6C5",
+     "url": "https://www.bmdc.be/NODC/ditsAttach/datasource/7716/20250711_021606236070b0-e8d2-41aa-aecc-848f457c3e1e.zip",
+     "problem": "not_a_table"
+    }
+   ],
+   "refused_hosts": [],
+   "readable_pct": 75,
+   "judged": 4,
+   "last_modified_sent_pct": 100
+  },
+  {
+   "publisher": "SPW-SG Secrétariat général",
+   "files": 8,
+   "ok": 8,
+   "problems": {
+    "gone": 0,
     "not_a_table": 0,
     "empty": 0
    },
@@ -1885,22 +1722,9 @@
    "cadence_not_met": 0,
    "with_duplicate_rows": 0,
    "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/essaimage-facteur-conversion-energetique/",
-     "title": "Essaimage - facteur conversion énergétique",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/essaimage-facteur-conversion-energetique/exports/csv?use_labels=true#",
-     "problem": "gone"
-    },
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/visites-sur-les-recyparcs-du-bep-en-2019/",
-     "title": "Visites sur les recyparcs du BEP en 2019",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/visites-sur-les-recyparcs-du-bep-en-2019/exports/csv?use_labels=true#",
-     "problem": "gone"
-    }
-   ],
+   "examples": [],
    "refused_hosts": [],
-   "readable_pct": 75,
+   "readable_pct": 100,
    "judged": 8,
    "last_modified_sent_pct": 0
   },
@@ -1959,6 +1783,32 @@
    "last_modified_sent_pct": null
   },
   {
+   "publisher": "Bureau Economique Namur",
+   "files": 6,
+   "ok": 5,
+   "problems": {
+    "gone": 0,
+    "not_a_table": 0,
+    "empty": 0
+   },
+   "not_checked": {
+    "cloud_refused": 0,
+    "access_denied": 0,
+    "unreachable": 1,
+    "too_large": 0,
+    "historical_unvalidated": 0,
+    "parse_rejected": 0
+   },
+   "cadence_not_met": 0,
+   "with_duplicate_rows": 0,
+   "last_modified_sent": 0,
+   "examples": [],
+   "refused_hosts": [],
+   "readable_pct": 100,
+   "judged": 5,
+   "last_modified_sent_pct": 0
+  },
+  {
    "publisher": "Huwise",
    "files": 6,
    "ok": 5,
@@ -2007,7 +1857,7 @@
    "examples": [
     {
      "id": "harvest:open-data-wallonie-bruxelles:liste-des-parcs-d-activite-economique-idea",
-     "title": "IDEA - Routes d'accès et équipements des Parcs d'Activité Economique",
+     "title": null,
      "url": "https://www.odwb.be/explore/dataset/liste-des-parcs-d-activite-economique-idea/download/?format=csv",
      "problem": "gone"
     }
@@ -2044,18 +1894,61 @@
    "last_modified_sent_pct": 0
   },
   {
-   "publisher": "Agentschap Landbouw en Visserij",
-   "files": 5,
-   "ok": 0,
+   "publisher": "SPW-MI Mobilité et Infrastructures",
+   "files": 6,
+   "ok": 3,
    "problems": {
     "gone": 0,
-    "not_a_table": 5,
+    "not_a_table": 0,
     "empty": 0
    },
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
     "unreachable": 0,
+    "too_large": 3,
+    "historical_unvalidated": 0,
+    "parse_rejected": 0
+   },
+   "cadence_not_met": 2,
+   "with_duplicate_rows": 0,
+   "last_modified_sent": 0,
+   "examples": [
+    {
+     "id": "harvest:wallonia:6826b759-7491-4307-97f6-463068275f6a",
+     "title": "Consommation totale journalière des luminaires",
+     "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/6826b759-7491-4307-97f6-463068275f6a/ECLAIR_PUB_CONSO_TOT_QUOT.csv",
+     "problem": "cadence_not_met",
+     "latest_data_point": "2026-08-20",
+     "declared": "WEEKLY"
+    },
+    {
+     "id": "harvest:wallonia:c56cb0d3-26cc-4ec4-96e0-890e5ace40b8",
+     "title": "Inventaire patrimonial des luminaires",
+     "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/c56cb0d3-26cc-4ec4-96e0-890e5ace40b8/ECLAIR_PUB_PATRIM.csv",
+     "problem": "cadence_not_met",
+     "latest_data_point": "2026-06-15",
+     "declared": "WEEKLY"
+    }
+   ],
+   "refused_hosts": [],
+   "readable_pct": 100,
+   "judged": 3,
+   "last_modified_sent_pct": 0
+  },
+  {
+   "publisher": "Agentschap Landbouw en Visserij",
+   "files": 5,
+   "ok": 0,
+   "problems": {
+    "gone": 0,
+    "not_a_table": 0,
+    "empty": 0
+   },
+   "not_checked": {
+    "cloud_refused": 0,
+    "access_denied": 0,
+    "unreachable": 5,
     "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -2063,41 +1956,10 @@
    "cadence_not_met": 0,
    "with_duplicate_rows": 0,
    "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:c21c0168-7810-4c42-81f6-a8695673da7c",
-     "title": "Aan­deel recht­streek­se steun in de op­brengst en het inkomen",
-     "url": "https://landbouwcijfers.vlaanderen.be/bedrijfseconomische-resultaten-bedrijfstakken",
-     "problem": "not_a_table"
-    },
-    {
-     "id": "national:755c76a0-ec9b-47b0-a487-89a68386247f",
-     "title": "Bedrijfseconomische resultaten van de Vlaamse landbouwbedrijven: resultatenrekening volledig bedrijf",
-     "url": "https://landbouwcijfers.vlaanderen.be/resultatenrekening-volledig-bedrijf",
-     "problem": "not_a_table"
-    },
-    {
-     "id": "national:71ee65bc-6f34-44a5-8f30-e391b63692d6",
-     "title": "Deelname van landbouwbedrijven aan ecoregelingen en agromilieu- en klimaatmaatregelen",
-     "url": "https://landbouwcijfers.vlaanderen.be/landbouw/totale-landbouw/deelname-aan-ecoregelingen-en-agromilieu-en-klimaatmaatregelen",
-     "problem": "not_a_table"
-    },
-    {
-     "id": "national:139daf3e-fece-4450-a6ae-495b75127096",
-     "title": "Gebruik van gewasbeschermingsmiddelen in de Vlaamse landbouw: risico (HRI1)",
-     "url": "https://landbouwcijfers.vlaanderen.be/landbouw/totale-landbouw/gewasbescherming-risico-hri1",
-     "problem": "not_a_table"
-    },
-    {
-     "id": "national:b357acee-b70b-4f21-9b80-4a4bcec43c8e",
-     "title": "Gebruik van kunstmest in de Vlaamse landbouw",
-     "url": "https://landbouwcijfers.vlaanderen.be/landbouw/totale-landbouw/kunstmestgebruik-kalium",
-     "problem": "not_a_table"
-    }
-   ],
+   "examples": [],
    "refused_hosts": [],
-   "readable_pct": 0,
-   "judged": 5,
+   "readable_pct": null,
+   "judged": 0,
    "last_modified_sent_pct": null
   },
   {
@@ -2402,9 +2264,9 @@
    "last_modified_sent_pct": 0
   },
   {
-   "publisher": "SPW-MI Mobilité et Infrastructures",
+   "publisher": "LeTec",
    "files": 4,
-   "ok": 1,
+   "ok": 4,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -2414,26 +2276,43 @@
     "cloud_refused": 0,
     "access_denied": 0,
     "unreachable": 0,
-    "too_large": 3,
+    "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
    },
-   "cadence_not_met": 1,
+   "cadence_not_met": 0,
    "with_duplicate_rows": 0,
    "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "harvest:wallonia:6826b759-7491-4307-97f6-463068275f6a",
-     "title": "Consommation totale journalière des luminaires",
-     "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/6826b759-7491-4307-97f6-463068275f6a/ECLAIR_PUB_CONSO_TOT_QUOT.csv",
-     "problem": "cadence_not_met",
-     "latest_data_point": "2026-08-20",
-     "declared": "WEEKLY"
-    }
-   ],
+   "examples": [],
    "refused_hosts": [],
-   "readable_pct": null,
-   "judged": 1,
+   "readable_pct": 100,
+   "judged": 4,
+   "last_modified_sent_pct": 0
+  },
+  {
+   "publisher": "SPW TLPE Territoire, Logement, Patrimoine, Énergie",
+   "files": 4,
+   "ok": 4,
+   "problems": {
+    "gone": 0,
+    "not_a_table": 0,
+    "empty": 0
+   },
+   "not_checked": {
+    "cloud_refused": 0,
+    "access_denied": 0,
+    "unreachable": 0,
+    "too_large": 0,
+    "historical_unvalidated": 0,
+    "parse_rejected": 0
+   },
+   "cadence_not_met": 0,
+   "with_duplicate_rows": 0,
+   "last_modified_sent": 0,
+   "examples": [],
+   "refused_hosts": [],
+   "readable_pct": 100,
+   "judged": 4,
    "last_modified_sent_pct": 0
   },
   {
@@ -2591,51 +2470,6 @@
    "readable_pct": 100,
    "judged": 3,
    "last_modified_sent_pct": 0
-  },
-  {
-   "publisher": "City of La Louvière",
-   "files": 3,
-   "ok": 0,
-   "problems": {
-    "gone": 3,
-    "not_a_table": 0,
-    "empty": 0
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 0,
-    "historical_unvalidated": 0,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 0,
-   "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/occupationdomainepublique/",
-     "title": "Occupations du domaine public - La Louvière",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/occupationdomainepublique/exports/csv?use_labels=true#",
-     "problem": "gone"
-    },
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/perturbations-sur-le-reseau-routier-la-louviere/",
-     "title": "Perturbations sur le réseau routier La Louvière",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/perturbations-sur-le-reseau-routier-la-louviere/exports/csv?use_labels=true#",
-     "problem": "gone"
-    },
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/velo-topo-reseau-statique/",
-     "title": "​Topographie du réseau cycliste​ La Louvière",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/velo-topo-reseau-statique/exports/csv?use_labels=true#",
-     "problem": "gone"
-    }
-   ],
-   "refused_hosts": [],
-   "readable_pct": 0,
-   "judged": 3,
-   "last_modified_sent_pct": null
   },
   {
    "publisher": "Commune d'Ecaussinnes",
@@ -3161,32 +2995,6 @@
   },
   {
    "publisher": "TBC",
-   "files": 2,
-   "ok": 2,
-   "problems": {
-    "gone": 0,
-    "not_a_table": 0,
-    "empty": 0
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 0,
-    "historical_unvalidated": 0,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 0,
-   "last_modified_sent": 0,
-   "examples": [],
-   "refused_hosts": [],
-   "readable_pct": null,
-   "judged": 2,
-   "last_modified_sent_pct": 0
-  },
-  {
-   "publisher": "TEC",
    "files": 2,
    "ok": 2,
    "problems": {
@@ -3824,72 +3632,6 @@
    "last_modified_sent_pct": 100
   },
   {
-   "publisher": "City of Marche-en-Famenne",
-   "files": 1,
-   "ok": 0,
-   "problems": {
-    "gone": 1,
-    "not_a_table": 0,
-    "empty": 0
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 0,
-    "historical_unvalidated": 0,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 0,
-   "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/marche-ne-famenne-camping/",
-     "title": "Marche-en-Famenne / Camping",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/marche-ne-famenne-camping/exports/csv?use_labels=true#",
-     "problem": "gone"
-    }
-   ],
-   "refused_hosts": [],
-   "readable_pct": null,
-   "judged": 1,
-   "last_modified_sent_pct": null
-  },
-  {
-   "publisher": "City of Nivelles",
-   "files": 1,
-   "ok": 0,
-   "problems": {
-    "gone": 1,
-    "not_a_table": 0,
-    "empty": 0
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 0,
-    "historical_unvalidated": 0,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 0,
-   "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/nivelles-emplacements-de-stationnement-pour-personnes-handicapees/",
-     "title": "Nivelles - Emplacements de stationnement pour personnes handicapées",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/nivelles-emplacements-de-stationnement-pour-personnes-handicapees/exports/csv?use_labels=true#",
-     "problem": "gone"
-    }
-   ],
-   "refused_hosts": [],
-   "readable_pct": null,
-   "judged": 1,
-   "last_modified_sent_pct": null
-  },
-  {
    "publisher": "Code Postal.be",
    "files": 1,
    "ok": 1,
@@ -4124,39 +3866,6 @@
    "last_modified_sent_pct": 100
   },
   {
-   "publisher": "French community",
-   "files": 1,
-   "ok": 0,
-   "problems": {
-    "gone": 1,
-    "not_a_table": 0,
-    "empty": 0
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 0,
-    "historical_unvalidated": 0,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 0,
-   "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/liste-des-operateurs-labellises-evras-et-reconnus-comme-operateurs-de-formation-evras/",
-     "title": "Liste des opérateurs labellisés EVRAS et reconnus comme opérateurs de formation EVRAS",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/liste-des-operateurs-labellises-evras-et-reconnus-comme-operateurs-de-formation-evras/exports/csv?use_labels=true#",
-     "problem": "gone"
-    }
-   ],
-   "refused_hosts": [],
-   "readable_pct": null,
-   "judged": 1,
-   "last_modified_sent_pct": null
-  },
-  {
    "publisher": "GAL Meuse@Campagne",
    "files": 1,
    "ok": 1,
@@ -4315,39 +4024,6 @@
    "last_modified_sent_pct": 0
   },
   {
-   "publisher": "JC Decaux",
-   "files": 1,
-   "ok": 0,
-   "problems": {
-    "gone": 1,
-    "not_a_table": 0,
-    "empty": 0
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 0,
-    "historical_unvalidated": 0,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 0,
-   "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/li-bia-velo-namur-jc-decaux/",
-     "title": "Li bia velo - Namur - JC Decaux",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/li-bia-velo-namur-jc-decaux/exports/csv?use_labels=true#",
-     "problem": "gone"
-    }
-   ],
-   "refused_hosts": [],
-   "readable_pct": null,
-   "judged": 1,
-   "last_modified_sent_pct": null
-  },
-  {
    "publisher": "KBR",
    "files": 1,
    "ok": 0,
@@ -4482,39 +4158,6 @@
    "last_modified_sent_pct": 100
   },
   {
-   "publisher": "Municipality of Chaudfontaine",
-   "files": 1,
-   "ok": 0,
-   "problems": {
-    "gone": 1,
-    "not_a_table": 0,
-    "empty": 0
-   },
-   "not_checked": {
-    "cloud_refused": 0,
-    "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 0,
-    "historical_unvalidated": 0,
-    "parse_rejected": 0
-   },
-   "cadence_not_met": 0,
-   "with_duplicate_rows": 0,
-   "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "national:https://www.odwb.be/explore/dataset/autostop-elabore-et-securise-a-chaudfontaine/",
-     "title": "Autostop élaboré et sécurisé à Chaudfontaine",
-     "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/autostop-elabore-et-securise-a-chaudfontaine/exports/csv?use_labels=true#",
-     "problem": "gone"
-    }
-   ],
-   "refused_hosts": [],
-   "readable_pct": null,
-   "judged": 1,
-   "last_modified_sent_pct": null
-  },
-  {
    "publisher": "Musées Royaux des Beaux Arts",
    "files": 1,
    "ok": 0,
@@ -4570,6 +4213,32 @@
   },
   {
    "publisher": "Novartis",
+   "files": 1,
+   "ok": 1,
+   "problems": {
+    "gone": 0,
+    "not_a_table": 0,
+    "empty": 0
+   },
+   "not_checked": {
+    "cloud_refused": 0,
+    "access_denied": 0,
+    "unreachable": 0,
+    "too_large": 0,
+    "historical_unvalidated": 0,
+    "parse_rejected": 0
+   },
+   "cadence_not_met": 0,
+   "with_duplicate_rows": 0,
+   "last_modified_sent": 1,
+   "examples": [],
+   "refused_hosts": [],
+   "readable_pct": null,
+   "judged": 1,
+   "last_modified_sent_pct": 100
+  },
+  {
+   "publisher": "Observatoire Transfrontalier France-Wallonie-Vlaanderen",
    "files": 1,
    "ok": 1,
    "problems": {
@@ -4888,7 +4557,7 @@
    "last_modified_sent_pct": 100
   },
   {
-   "publisher": "SPW TLPE Territoire, Logement, Patrimoine, Énergie",
+   "publisher": "TEC",
    "files": 1,
    "ok": 1,
    "problems": {
@@ -4964,6 +4633,32 @@
    "readable_pct": null,
    "judged": 1,
    "last_modified_sent_pct": 100
+  },
+  {
+   "publisher": "Tourisme Wallonie (TW)",
+   "files": 1,
+   "ok": 1,
+   "problems": {
+    "gone": 0,
+    "not_a_table": 0,
+    "empty": 0
+   },
+   "not_checked": {
+    "cloud_refused": 0,
+    "access_denied": 0,
+    "unreachable": 0,
+    "too_large": 0,
+    "historical_unvalidated": 0,
+    "parse_rejected": 0
+   },
+   "cadence_not_met": 0,
+   "with_duplicate_rows": 0,
+   "last_modified_sent": 0,
+   "examples": [],
+   "refused_hosts": [],
+   "readable_pct": null,
+   "judged": 1,
+   "last_modified_sent_pct": 0
   },
   {
    "publisher": "University of Luxembourg",
@@ -5213,7 +4908,7 @@
    "declared": "CONT",
    "latest_data_point": "2026-10-22",
    "column": "Heure de la mesure AQI",
-   "latest_data_age_days": 58
+   "latest_data_age_days": 65
   },
   {
    "id": "national:https://www.odwb.be/explore/dataset/namur-ilots-de-parcelles-habitees/",
@@ -5223,7 +4918,7 @@
    "declared": "DAILY",
    "latest_data_point": "2026-11-28",
    "column": "Date données Population",
-   "latest_data_age_days": 21
+   "latest_data_age_days": 28
   },
   {
    "id": "national:https://www.odwb.be/explore/dataset/namur-limites-des-localites/",
@@ -5233,7 +4928,7 @@
    "declared": "DAILY",
    "latest_data_point": "2026-11-28",
    "column": "Date données Population",
-   "latest_data_age_days": 21
+   "latest_data_age_days": 28
   },
   {
    "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi02_dossier_v1",
@@ -5243,7 +4938,7 @@
    "declared": "DAILY",
    "latest_data_point": "2024",
    "column": "JAAR",
-   "latest_data_age_days": 718
+   "latest_data_age_days": 725
   },
   {
    "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/az01_product_bedrag_v1",
@@ -5253,7 +4948,7 @@
    "declared": "MONTHLY",
    "latest_data_point": "2021",
    "column": "JAAR",
-   "latest_data_age_days": 1814
+   "latest_data_age_days": 1821
   },
   {
    "id": "harvest:wallonia:6826b759-7491-4307-97f6-463068275f6a",
@@ -5263,7 +4958,27 @@
    "declared": "WEEKLY",
    "latest_data_point": "2026-08-20",
    "column": "DATETRANS",
-   "latest_data_age_days": 121
+   "latest_data_age_days": 128
+  },
+  {
+   "id": "harvest:wallonia:c56cb0d3-26cc-4ec4-96e0-890e5ace40b8",
+   "title": "Inventaire patrimonial des luminaires",
+   "publisher": "SPW-MI Mobilité et Infrastructures",
+   "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/c56cb0d3-26cc-4ec4-96e0-890e5ace40b8/ECLAIR_PUB_PATRIM.csv",
+   "declared": "WEEKLY",
+   "latest_data_point": "2026-06-15",
+   "column": "DATETRANS",
+   "latest_data_age_days": 194
+  },
+  {
+   "id": "harvest:wallonia:c00628f2-b297-483e-8c5a-ce5a5cdfe1cb",
+   "title": "Zones impactées par des incendies de grande ampleur en Wallonie",
+   "publisher": "SPW ARNE",
+   "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/c00628f2-b297-483e-8c5a-ce5a5cdfe1cb/INCENDIE_EMPRISE_3812.csv",
+   "declared": "CONT",
+   "latest_data_point": "2026-08-19",
+   "column": "DATE_RELEVE",
+   "latest_data_age_days": 129
   }
  ],
  "broken": [
@@ -5338,10 +5053,10 @@
    "problem": "empty"
   },
   {
-   "id": "harvest:open-data-wallonie-bruxelles:entreprises-sur-les-parcs-d-activites-economiques",
-   "title": "Entreprises sur les Parcs d'Activités économiques",
-   "publisher": "IDELUX",
-   "url": "https://www.odwb.be/explore/dataset/entreprises-sur-les-parcs-d-activites-economiques/download/?format=csv",
+   "id": "harvest:city-of-namur:communes-gemeente-belgium",
+   "title": "Communes de la Province de Namur",
+   "publisher": "City of Namur",
+   "url": "https://data.namur.be/explore/dataset/communes-gemeente-belgium/download/?format=csv",
    "problem": "empty"
   },
   {
@@ -5355,7 +5070,7 @@
   },
   {
    "id": "harvest:open-data-wallonie-bruxelles:nombre-de-fans-sur-les-reseaux-sociaux-du-bep",
-   "title": "Nombre de fans sur les réseaux sociaux du BEP",
+   "title": null,
    "publisher": "BEP",
    "url": "https://www.odwb.be/explore/dataset/nombre-de-fans-sur-les-reseaux-sociaux-du-bep/download/?format=csv",
    "problem": "gone",
@@ -5364,7 +5079,7 @@
   },
   {
    "id": "harvest:open-data-wallonie-bruxelles:population-scolaire-2020-2021",
-   "title": "Population scolaire 2020-2021 - La Louvière",
+   "title": null,
    "publisher": "Ville de La Louvière",
    "url": "https://www.odwb.be/explore/dataset/population-scolaire-2020-2021/download/?format=csv",
    "problem": "gone",
@@ -5394,7 +5109,7 @@
   },
   {
    "id": "national:https://www.odwb.be/explore/dataset/namur-travaux-de-voiries/",
-   "title": "Namur - Travaux de voiries terminés ou en cours",
+   "title": null,
    "publisher": "City of Namur",
    "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/namur-travaux-de-voiries/exports/csv?use_labels=true#",
    "problem": "gone",
@@ -5403,7 +5118,7 @@
   },
   {
    "id": "national:https://www.odwb.be/explore/dataset/shop-and-drive-real-time/",
-   "title": "Shop&Drive + Kiss&Ride Real Time",
+   "title": null,
    "publisher": "City of Liège",
    "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/shop-and-drive-real-time/exports/csv?use_labels=true#",
    "problem": "gone",
@@ -5419,26 +5134,12 @@
   },
   {
    "id": "harvest:open-data-wallonie-bruxelles:liste-des-parcs-d-activite-economique-idea",
-   "title": "IDEA - Routes d'accès et équipements des Parcs d'Activité Economique",
+   "title": null,
    "publisher": "IDEA",
    "url": "https://www.odwb.be/explore/dataset/liste-des-parcs-d-activite-economique-idea/download/?format=csv",
    "problem": "gone",
    "was_readable_until": "2026-12-12T16:05:42.707Z",
    "last_attempt": "2026-12-19T06:50:01.751Z"
-  },
-  {
-   "id": "harvest:city-of-ghent:recent-gepubliceerde-infopagina-s-stad-gent",
-   "title": "Recent gepubliceerde infopagina's stad.gent",
-   "publisher": "City of Ghent",
-   "url": "https://data.stad.gent/explore/dataset/recent-gepubliceerde-infopagina-s-stad-gent/download/?format=csv",
-   "problem": "empty"
-  },
-  {
-   "id": "harvest:city-of-ghent:recent-gewijzigde-infopagina-s-stad-gent",
-   "title": "Recent gewijzigde infopagina's stad.gent",
-   "publisher": "City of Ghent",
-   "url": "https://data.stad.gent/explore/dataset/recent-gewijzigde-infopagina-s-stad-gent/download/?format=csv",
-   "problem": "empty"
   },
   {
    "id": "harvest:city-of-ghent:taxistandplaatsen-gent",
@@ -5469,17 +5170,17 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:2c3bff6a-face-3e1a-865e-ac48884f8fe4",
-   "title": "Vlaamse Immaterieel Cultureel erfgoed elementen opgenomen in lijsten",
-   "publisher": "Departement Cultuur, Jeugd en Media",
-   "url": "https://metadata.vlaanderen.be/srv/dut/catalog.search#/metadata/9f721882-48f9-59fb-b8dd-b994d7edb1e6",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:817de870-fbfd-4217-b52c-e1944e88c5bc",
    "title": "Interbestuurlijke Producten en Diensten Catalogus",
    "publisher": "Agentschap Digitaal Vlaanderen",
    "url": "https://productencatalogus.vlaanderen.be/start",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:2c3bff6a-face-3e1a-865e-ac48884f8fe4",
+   "title": "Vlaamse Immaterieel Cultureel erfgoed elementen opgenomen in lijsten",
+   "publisher": "Departement Cultuur, Jeugd en Media",
+   "url": "https://metadata.vlaanderen.be/srv/dut/catalog.search#/metadata/9f721882-48f9-59fb-b8dd-b994d7edb1e6",
    "problem": "not_a_table"
   },
   {
@@ -5494,13 +5195,6 @@
    "title": "Businesscenters in Vlaanderen via POI-service",
    "publisher": "Agentschap Innoveren en Ondernemen",
    "url": "https://download.vlaanderen.be/Producten/Detail?id=4020&title=Businesscenters_in_Vlaanderen_via_POI_service",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:24b84e0d-8928-4232-9df6-aee9c8b615ea",
-   "title": "Camperterreinen via POI-service, v.2",
-   "publisher": "VisitFlanders",
-   "url": "https://download.vlaanderen.be/Producten/Detail?id=3961&title=Camperterreinen_via_POI_service_v_2",
    "problem": "not_a_table"
   },
   {
@@ -5536,6 +5230,13 @@
    "title": "Kamergebonden logies via POI-service, v.2",
    "publisher": "VisitFlanders",
    "url": "https://download.vlaanderen.be/Producten/Detail?id=4033&title=Kamergebonden_logies_via_POI_service_v_2",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:24b84e0d-8928-4232-9df6-aee9c8b615ea",
+   "title": "Camperterreinen via POI-service, v.2",
+   "publisher": "VisitFlanders",
+   "url": "https://download.vlaanderen.be/Producten/Detail?id=3961&title=Camperterreinen_via_POI_service_v_2",
    "problem": "not_a_table"
   },
   {
@@ -5630,136 +5331,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:https://opendata.fluvius.be/explore/dataset/verbruiksgegevens-per-straat-lopend-jaar/",
-   "title": "Verbruiksgegevens per straat lopend jaar",
-   "publisher": "Fluvius",
-   "url": "https://opendata.fluvius.be/api/explore/v2.1/catalog/datasets/verbruiksgegevens-per-straat-lopend-jaar/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:191f9b7a-b2b6-41d4-a5b1-09c5e1ecac09",
-   "title": "LZV - Langere Zwaardere Voertuigen",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=LZV_trajecten&service=WFS&version=2.0.0&request=GetFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:71f19094-1cea-4ee9-b528-bc8746c1f089",
-   "title": "Middenbermen langs de genummerde wegen in beheer van AWV",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Middenbermen&service=WFS&version=1.1.0&request=getFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:af788881-ce64-4639-a772-da16c47821fe",
-   "title": "Parkeerplaatsen",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Parkeerplaats&service=WFS&version=2.0.0&request=GetFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:1c9417fd-8bbc-41a2-bb42-8feab7f01f97",
-   "title": "Parkeerterreinen",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Parkeerterrein&service=WFS&version=2.0.0&request=GetFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:a9e6a282-47be-4487-838b-8f642d8750ce",
-   "title": "Referentiepunten langs de genummerde wegen",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Referentiepunten&service=WFS&version=2.0.0&request=getFeature&outputFormat=csv&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:7a744336-c0e9-4f81-ac61-e2a66a5a5739",
-   "title": "Snelheidsregimes langs de genummerde wegen in beheer van AWV",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Snelheidsregimes&service=WFS&version=2.0.0&request=getFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:60d7dc9a-531d-4960-9e4a-f9716e0e0c74",
-   "title": "Standaardomleidingen",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Standaardomleidingen&service=WFS&version=2.0.0&request=getFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:e051ccfe-b1f2-42f6-aa49-2c61ba0a4be4",
-   "title": "Straatkolken langs de genummerde wegen in beheer van AWV",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Straatkolken&SERVICE=WFS&VERSION=2.0.0&REQUEST=getFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:c0221e81-f7c2-4574-bba6-1ab27d75aec2",
-   "title": "Toplagen van de genummerde wegen in beheer van AWV",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Toplagen&service=WFS&version=2.0.0&request=getFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:ae4c8fae-73ab-476e-89b0-7ae62764f72b",
-   "title": "Uitzonderlijk vervoer klasse 120t",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Uitzonderlijk_vervoer_klasse_120t&service=WFS&version=2.0.0&request=GetFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:81a74e6d-5a42-4489-b599-83e0542108ae",
-   "title": "Uitzonderlijk vervoer klasse 90t",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Uitzonderlijk_vervoer_klasse_90t&service=WFS&version=2.0.0&request=GetFeature&outputFormat=CSV&COUNT=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:486f998f-dd36-4367-948c-3af6d9baf0b3",
-   "title": "Uitzonderlijk vervoer klasse autosnelwegen",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Uitzonderlijk_vervoer_klasse_autosnelwegen&service=WFS&version=2.0.0&request=getFeature&outputFormat=csv&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:74376e19-c48a-4d09-b31a-b498ccd5d7a8",
-   "title": "Verkeersborden.Vlaanderen_Borden",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Verkeersborden.Vlaanderen_Borden&SERVICE=WFS&VERSION=2.0.0&REQUEST=getFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:1cc647c7-42da-43ab-867b-437032eb8af5",
-   "title": "Verkeersborden.Vlaanderen_OpstellingenAanzichten",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Verkeersborden.Vlaanderen_OpstellingenAanzichten&SERVICE=WFS&VERSION=2.0.0&REQUEST=getFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:a607d5c0-bab3-4a41-b10e-135005419bcd",
-   "title": "Vluchtdeuren en sassen van geluidswerende constructies langs genummerde wegen",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Vluchtdeuren_en_sassen&service=WFS&version=2.0.0&request=getFeature&outputFormat=csv&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:e161b4b9-b951-4694-8561-3ea2d5539f74",
-   "title": "Werf - Innames",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Werf_Innames&service=WFS&version=2.0.0&request=getFeature&outputFormat=CSV&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:78270506-50de-44fa-a31f-e12bd2b797bc",
-   "title": "Werf - Lokale omleidingen",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Werf_Lokale_omleidingen&service=WFS&version=2.0.0&request=getFeature&outputFormat=csv&Count=10",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:941070a5-ee4e-45fc-85ff-7e68dcabcf23",
-   "title": "Werf - Werven",
-   "publisher": "Agentschap Wegen en Verkeer",
-   "url": "https://opendata.apps.mow.vlaanderen.be/opendata-geoserver/awv/wfs?typeName=Werf_Werven&service=WFS&version=2.0.0&request=getFeature&outputFormat=CSV&Count=10",
+   "id": "national:e1413037-9b9b-47de-ab89-282fe8003a8d",
+   "title": "Bevolkingsvooruitzichten",
+   "publisher": "Departement Kanselarij en Buitenlandse Zaken",
+   "url": "https://www.statistiekvlaanderen.be/sites/default/files/docs/vooruitzichten_personen_ABB.csv",
    "problem": "not_a_table"
   },
   {
@@ -5768,13 +5343,6 @@
    "publisher": "transportdata.be",
    "url": "https://www.febiac.be/public/statistics.aspx?FID=18&lang=FR",
    "problem": "gone"
-  },
-  {
-   "id": "national:e1413037-9b9b-47de-ab89-282fe8003a8d",
-   "title": "Bevolkingsvooruitzichten",
-   "publisher": "Departement Kanselarij en Buitenlandse Zaken",
-   "url": "https://www.statistiekvlaanderen.be/sites/default/files/docs/vooruitzichten_personen_ABB.csv",
-   "problem": "not_a_table"
   },
   {
    "id": "harvest:transport:8596687f-4c92-482f-9603-453b6a4f70f8",
@@ -5847,202 +5415,6 @@
    "problem": "gone"
   },
   {
-   "id": "national:https://www.odwb.be/explore/dataset/autostop-elabore-et-securise-a-chaudfontaine/",
-   "title": "Autostop élaboré et sécurisé à Chaudfontaine",
-   "publisher": "Municipality of Chaudfontaine",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/autostop-elabore-et-securise-a-chaudfontaine/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/nationalite_nis_ue/",
-   "title": "Codes nationalité des pays de l'UE",
-   "publisher": "City of Namur",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/nationalite_nis_ue/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/dechets-speciaux-des-menages/",
-   "title": "Collecte déchets ménagers spéciaux ou dangereux",
-   "publisher": "City of Liège",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/dechets-speciaux-des-menages/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/communes-et-localites/",
-   "title": "Communes et localités belges",
-   "publisher": "Agence du Numérique",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/communes-et-localites/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/essaimage-facteur-conversion-energetique/",
-   "title": "Essaimage - facteur conversion énergétique",
-   "publisher": "Bureau Economique Namur",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/essaimage-facteur-conversion-energetique/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/fiches-de-caracterisation-des-masses-d-eau-souterraines/",
-   "title": "Fiches de caractérisation des masses d’eau souterraines",
-   "publisher": "SPW ARNE",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/fiches-de-caracterisation-des-masses-d-eau-souterraines/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/liste-des-operateurs-labellises-evras-et-reconnus-comme-operateurs-de-formation-evras/",
-   "title": "Liste des opérateurs labellisés EVRAS et reconnus comme opérateurs de formation EVRAS",
-   "publisher": "French community",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/liste-des-operateurs-labellises-evras-et-reconnus-comme-operateurs-de-formation-evras/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/masses-d-eau-souterraines-vue-par-intersections/",
-   "title": "Masses d'eau souterraines (MESo)",
-   "publisher": "SPW ARNE",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/masses-d-eau-souterraines-vue-par-intersections/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/marche-ne-famenne-camping/",
-   "title": "Marche-en-Famenne / Camping",
-   "publisher": "City of Marche-en-Famenne",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/marche-ne-famenne-camping/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/namur-annuaire-aires-de-jeux/",
-   "title": "Namur - Aires de jeux",
-   "publisher": "City of Namur",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/namur-annuaire-aires-de-jeux/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/namur-contrat-riviere-points-noirs-resolus/",
-   "title": "Namur - Contrat Rivière - Points Noirs résolus sur cours d'eau",
-   "publisher": "City of Namur",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/namur-contrat-riviere-points-noirs-resolus/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/namur-mobilite-zones-reglementees-de-cyclopartage/",
-   "title": "Namur - Mobilité - Zones réglementées de Cyclopartage",
-   "publisher": "City of Namur",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/namur-mobilite-zones-reglementees-de-cyclopartage/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/population_mouv_indic_tbiientrees/",
-   "title": "Namur - Mouvement de population - Taux brut des Entrées en provenance d'un autre pays",
-   "publisher": "City of Namur",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/population_mouv_indic_tbiientrees/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/population_mouv_indic_tbminentrees/",
-   "title": "Namur - Mouvement de population - Taux brut des Entrées en provenance d'un autre quartier de la commune",
-   "publisher": "City of Namur",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/population_mouv_indic_tbminentrees/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/population_age_indic_groupes20ans/",
-   "title": "Namur - Population - Groupes d'âges de 20 en 20 ans",
-   "publisher": "City of Namur",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/population_age_indic_groupes20ans/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/namur-les-prenoms/",
-   "title": "Namur - Prénoms",
-   "publisher": "City of Namur",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/namur-les-prenoms/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/nivelles-emplacements-de-stationnement-pour-personnes-handicapees/",
-   "title": "Nivelles - Emplacements de stationnement pour personnes handicapées",
-   "publisher": "City of Nivelles",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/nivelles-emplacements-de-stationnement-pour-personnes-handicapees/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/pcdn/",
-   "title": "Plan Communal de Développement de la Nature (PCDN)",
-   "publisher": "City of Liège",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/pcdn/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/stationnements-specifiques-a-mons/",
-   "title": "Stationnements spécifiques",
-   "publisher": "City of Mons",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/stationnements-specifiques-a-mons/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/visites-sur-les-recyparcs-du-bep-en-2019/",
-   "title": "Visites sur les recyparcs du BEP en 2019",
-   "publisher": "Bureau Economique Namur",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/visites-sur-les-recyparcs-du-bep-en-2019/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/etat-des-masses-d-eau-souterraines/",
-   "title": "Etat des masses d'eau souterraines - cartographie",
-   "publisher": "Agence du Numérique",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/etat-des-masses-d-eau-souterraines/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/li-bia-velo-namur-jc-decaux/",
-   "title": "Li bia velo - Namur - JC Decaux",
-   "publisher": "JC Decaux",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/li-bia-velo-namur-jc-decaux/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/masses-d-eau-souterraines-wallonnes/",
-   "title": "Masses d'eau souterraines wallonnes",
-   "publisher": "Agence du Numérique",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/masses-d-eau-souterraines-wallonnes/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/masses-d-eau-souterraines-liste/",
-   "title": "Masses d'eau souterraines - Liste",
-   "publisher": "Agence du Numérique",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/masses-d-eau-souterraines-liste/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/occupationdomainepublique/",
-   "title": "Occupations du domaine public - La Louvière",
-   "publisher": "City of La Louvière",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/occupationdomainepublique/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/perturbations-sur-le-reseau-routier-la-louviere/",
-   "title": "Perturbations sur le réseau routier La Louvière",
-   "publisher": "City of La Louvière",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/perturbations-sur-le-reseau-routier-la-louviere/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/points-et-lignes-de-vue-remarquables-en-wallonie/",
-   "title": "SPW - Points et Lignes de Vue Remarquables en Wallonie",
-   "publisher": "SPW-SG Secrétariat général",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/points-et-lignes-de-vue-remarquables-en-wallonie/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
-   "id": "national:https://www.odwb.be/explore/dataset/velo-topo-reseau-statique/",
-   "title": "​Topographie du réseau cycliste​ La Louvière",
-   "publisher": "City of La Louvière",
-   "url": "https://www.odwb.be/api/explore/v2.1/catalog/datasets/velo-topo-reseau-statique/exports/csv?use_labels=true#",
-   "problem": "gone"
-  },
-  {
    "id": "harvest:transport:79a27eab-2ce9-4feb-a720-17cbfd6a908e",
    "title": "Gader",
    "publisher": "transportdata.be",
@@ -6054,13 +5426,6 @@
    "title": "Adverse effects on the biotic and abiotic structure and function of benthic habitat types dataset supporting the 2024 Belgian MSFD assessment of D6C5",
    "publisher": "Royal Belgian Institute of Natural Sciences",
    "url": "https://www.bmdc.be/NODC/ditsAttach/datasource/7716/20250711_021606236070b0-e8d2-41aa-aecc-848f457c3e1e.zip",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:doi:10.24417/bmdc.be:dataset:2923",
-   "title": "Raja clavata and Scyliorhinus canicula abundance dataset supporting the 2024 Belgian MSFD assessment of D1C2",
-   "publisher": "Royal Belgian Institute of Natural Sciences",
-   "url": "https://www.bmdc.be/NODC/ditsAttach/datasource/7730/DATA_ANS-BE-FISH-COM-2024_DATRAS_SYC&RJC.zip",
    "problem": "not_a_table"
   },
   {
@@ -6106,20 +5471,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:c21c0168-7810-4c42-81f6-a8695673da7c",
-   "title": "Aan­deel recht­streek­se steun in de op­brengst en het inkomen",
-   "publisher": "Agentschap Landbouw en Visserij",
-   "url": "https://landbouwcijfers.vlaanderen.be/bedrijfseconomische-resultaten-bedrijfstakken",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:755c76a0-ec9b-47b0-a487-89a68386247f",
-   "title": "Bedrijfseconomische resultaten van de Vlaamse landbouwbedrijven: resultatenrekening volledig bedrijf",
-   "publisher": "Agentschap Landbouw en Visserij",
-   "url": "https://landbouwcijfers.vlaanderen.be/resultatenrekening-volledig-bedrijf",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:ba51780dea4e9e6bcc4c4da87720196947e6bc9f",
    "title": "Agricultural pesticides (i13)",
    "publisher": "Federal Planning Bureau",
@@ -6127,17 +5478,17 @@
    "problem": "not_a_table"
   },
   {
+   "id": "national:7a3fee21059ab1eb31797da6ea97e52c553f9c78",
+   "title": "Built-up and related land (i75)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G15_BLT/download+csv",
+   "problem": "not_a_table"
+  },
+  {
    "id": "national:975b81ea3bbbe77d9eb05c8c2e2f4b62c418e99b",
    "title": "Alcohol consumption (i22)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G03_ALC/download+csv",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:71ee65bc-6f34-44a5-8f30-e391b63692d6",
-   "title": "Deelname van landbouwbedrijven aan ecoregelingen en agromilieu- en klimaatmaatregelen",
-   "publisher": "Agentschap Landbouw en Visserij",
-   "url": "https://landbouwcijfers.vlaanderen.be/landbouw/totale-landbouw/deelname-aan-ecoregelingen-en-agromilieu-en-klimaatmaatregelen",
    "problem": "not_a_table"
   },
   {
@@ -6155,31 +5506,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:139daf3e-fece-4450-a6ae-495b75127096",
-   "title": "Gebruik van gewasbeschermingsmiddelen in de Vlaamse landbouw: risico (HRI1)",
-   "publisher": "Agentschap Landbouw en Visserij",
-   "url": "https://landbouwcijfers.vlaanderen.be/landbouw/totale-landbouw/gewasbescherming-risico-hri1",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:b357acee-b70b-4f21-9b80-4a4bcec43c8e",
-   "title": "Gebruik van kunstmest in de Vlaamse landbouw",
-   "publisher": "Agentschap Landbouw en Visserij",
-   "url": "https://landbouwcijfers.vlaanderen.be/landbouw/totale-landbouw/kunstmestgebruik-kalium",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:8044ba8ee0860584e4d833aaa1aa22388e520377",
    "title": "Child poverty (i02)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G01_CPO/download+csv",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:7a3fee21059ab1eb31797da6ea97e52c553f9c78",
-   "title": "Built-up and related land (i75)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G15_BLT/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6211,24 +5541,17 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:b11b032e669872d1c599f1bb0099c732b5f61617",
-   "title": "Digital skills (i28)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G04_DSK/download+csv",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:279a11b152b87ca9ec17dcd97ad08cf530109c63",
-   "title": "Early school leavers (i25)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G04_ESL/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:591d8a05c5fc4b831a4c34b5b81773b40ebc8bdd",
    "title": "Dwellings without adequate heating (i37)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G07_DWH/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:b11b032e669872d1c599f1bb0099c732b5f61617",
+   "title": "Digital skills (i28)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G04_DSK/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6239,17 +5562,24 @@
    "problem": "not_a_table"
   },
   {
+   "id": "national:279a11b152b87ca9ec17dcd97ad08cf530109c63",
+   "title": "Early school leavers (i25)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G04_ESL/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:9e4f9aada6acadcab219f0472c8754f17af45c6e",
+   "title": "Energy productivity (i40)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G07_ENP/download+csv",
+   "problem": "not_a_table"
+  },
+  {
    "id": "national:b4c82a61eae165ffc5cdf55366ef43133828a9b1",
    "title": "Excessive housing costs (i56)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G11_EHC/download+csv",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:9311a00c9e3ca418df376bc39acf16516b40b202",
-   "title": "Exposure to particulate matter (i57)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G11_EPM/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6260,10 +5590,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:9e4f9aada6acadcab219f0472c8754f17af45c6e",
-   "title": "Energy productivity (i40)",
+   "id": "national:9311a00c9e3ca418df376bc39acf16516b40b202",
+   "title": "Exposure to particulate matter (i57)",
    "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G07_ENP/download+csv",
+   "url": "https://indicators.be/en/x/G11_EPM/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6281,17 +5611,17 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:c51eddc24f42edcfca2ae67545a778676c01b722",
-   "title": "Fruit and vegetable consumption (i10)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G02_FNV/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:b1a9b9eb88721b4460f078759116b58c5c0b66cb",
    "title": "Gender pay gap (i30)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G05_GPG/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:c51eddc24f42edcfca2ae67545a778676c01b722",
+   "title": "Fruit and vegetable consumption (i10)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G02_FNV/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6306,6 +5636,13 @@
    "title": "Greenhouse gas emissions (i65)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G13_GHG/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:93eab6eeb768c4619d42a661de5bf3135278907e",
+   "title": "Greenhouse gas emissions non-ETS (i66)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G13_GHN/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6330,10 +5667,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:93eab6eeb768c4619d42a661de5bf3135278907e",
-   "title": "Greenhouse gas emissions non-ETS (i66)",
+   "id": "national:4fc4dcae347d657f58ac226fb8eb1bc7bcc52211",
+   "title": "Higher education graduates (i27)",
    "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G13_GHN/download+csv",
+   "url": "https://indicators.be/en/x/G04_HEG/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6358,13 +5695,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:4fc4dcae347d657f58ac226fb8eb1bc7bcc52211",
-   "title": "Higher education graduates (i27)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G04_HEG/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:d35fcdafff35b6aac0e6e0f5f5fa87423be45235",
    "title": "Income inequality: Gini index (i54)",
    "publisher": "Federal Planning Bureau",
@@ -6386,13 +5716,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:6fe82b427aa3049c97a54e72aaf2486ced66d79d",
-   "title": "Lifelong learning (i26)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G04_LLL/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:188e4bc4a9c4e3828469d66d60832973363f136e",
    "title": "Limitations in usual activities (i16)",
    "publisher": "Federal Planning Bureau",
@@ -6407,6 +5730,13 @@
    "problem": "not_a_table"
   },
   {
+   "id": "national:5275b873fe7d945f48987b22804067e835620489",
+   "title": "Long-term work incapacity (i41)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G08_WIN/download+csv",
+   "problem": "not_a_table"
+  },
+  {
    "id": "national:a99217e6a56972c0b4af4197f78f37455bf98acd",
    "title": "Meat consumption (i11)",
    "publisher": "Federal Planning Bureau",
@@ -6414,10 +5744,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:2e1503f398da80aba8e25375fadca0c318e63218",
-   "title": "Meeting with friends and family (i76)",
+   "id": "national:6fe82b427aa3049c97a54e72aaf2486ced66d79d",
+   "title": "Lifelong learning (i26)",
    "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G16_FAM/download+csv",
+   "url": "https://indicators.be/en/x/G04_LLL/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6449,17 +5779,17 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:5275b873fe7d945f48987b22804067e835620489",
-   "title": "Long-term work incapacity (i41)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G08_WIN/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:31b96cf5562c6a4762f948d9eb8afd9bdfe214ad",
    "title": "Nitrates in groundwater (i35)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G06_NGW/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:2e1503f398da80aba8e25375fadca0c318e63218",
+   "title": "Meeting with friends and family (i76)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G16_FAM/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6512,13 +5842,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:80d23ad9432619c7fde80874e8fe75bd96ecda4e",
-   "title": "Phosphate in river water (i34)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G06_PRW/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:3f2948ec39c5f860310bd9f860e4787add6333fd",
    "title": "Passenger transport by car (i47)",
    "publisher": "Federal Planning Bureau",
@@ -6526,10 +5849,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:af700576d8fced5b7a01b26a8c0d0ed15a151b95",
-   "title": "Postponement or cancellation of health care for financial reasons (i07)",
+   "id": "national:80d23ad9432619c7fde80874e8fe75bd96ecda4e",
+   "title": "Phosphate in river water (i34)",
    "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G01_PHC/download+csv",
+   "url": "https://indicators.be/en/x/G06_PRW/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6537,6 +5860,13 @@
    "title": "Premature deaths due to chronic diseases (i17)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G03_DCP/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:af700576d8fced5b7a01b26a8c0d0ed15a151b95",
+   "title": "Postponement or cancellation of health care for financial reasons (i07)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G01_PHC/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6603,13 +5933,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:282c68af122f8a9644750df5219230ea8d00eb06",
-   "title": "Severe material and social deprivation (i04)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G01_SMD/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:4fef2deb202846235a2a94facfd047719d5a76d4",
    "title": "Self-perceived health (i15)",
    "publisher": "Federal Planning Bureau",
@@ -6638,10 +5961,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:8903a521339627cc1905ab7ccd6b8e020041345a",
-   "title": "Traffic fatalities (i23)",
+   "id": "national:282c68af122f8a9644750df5219230ea8d00eb06",
+   "title": "Severe material and social deprivation (i04)",
    "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G03_FAT/download+csv",
+   "url": "https://indicators.be/en/x/G01_SMD/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6649,6 +5972,13 @@
    "title": "Trust in institutions (i81)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G16_INS/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:8903a521339627cc1905ab7ccd6b8e020041345a",
+   "title": "Traffic fatalities (i23)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G03_FAT/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6771,10 +6101,24 @@
    "problem": "not_a_table"
   },
   {
+   "id": "harvest:transport:cbc40b65-537c-4bdf-815b-e426026be1c5",
+   "title": "Ponctualité à l'arrivée à Bruxelles par moment et grande ligne - Stiptheid bij aankomst in Brussels per moment en grote lijnen - Monthly punctuality upon arrival in Brussels per moment and main line",
+   "publisher": "transportdata.be",
+   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-bij-aankomst-in-brussels-per-moment-en-grote-lijnen/information/",
+   "problem": "not_a_table"
+  },
+  {
    "id": "harvest:transport:3c4e7f56-cbd7-4c2b-b60f-64f9441f040a",
    "title": "Ponctualité à l'arrivée à Bruxelles par moment - Stiptheid bij aankomst in Brussels per moment - Monthly punctuality upon arrival in Brussels per moment",
    "publisher": "transportdata.be",
    "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-bij-aankomst-in-brussels-per-moment/information/",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "harvest:transport:09429e20-bfb3-4f39-a0ef-26dad93f8540",
+   "title": "Ponctualité des relations IC par moment - Stiptheid van IC-relatie per moment - Monthly punctuality of IC relations per moment",
+   "publisher": "transportdata.be",
+   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-van-ic-relatie-per-moment/information/",
    "problem": "not_a_table"
   },
   {
@@ -6785,13 +6129,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "harvest:transport:cbc40b65-537c-4bdf-815b-e426026be1c5",
-   "title": "Ponctualité à l'arrivée à Bruxelles par moment et grande ligne - Stiptheid bij aankomst in Brussels per moment en grote lijnen - Monthly punctuality upon arrival in Brussels per moment and main line",
-   "publisher": "transportdata.be",
-   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-bij-aankomst-in-brussels-per-moment-en-grote-lijnen/information/",
-   "problem": "not_a_table"
-  },
-  {
    "id": "harvest:transport:b5719e93-b974-482d-a5d3-eefbe3f77298",
    "title": "Ponctualité des TGV - Stiptheid TGV - Monthly TGV trains punctuality",
    "publisher": "transportdata.be",
@@ -6799,10 +6136,24 @@
    "problem": "not_a_table"
   },
   {
+   "id": "harvest:transport:22ebb5de-bfc2-499a-bbc3-56de9ef8d367",
+   "title": "Ponctualité des trains de marchandises - Stiptheid van de goederentreinen - Monthly freight trains punctuality",
+   "publisher": "transportdata.be",
+   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-van-de-goederentreinen/information/",
+   "problem": "not_a_table"
+  },
+  {
    "id": "harvest:transport:9325d8ce-c000-4d60-8ff4-90019bd4baba",
    "title": "Ponctualité des trains Eurostar - Continental Route - Stiptheid van Eurostar - Continental Route treinen - Monthly Eurostar - Continental Route trains punctuality",
    "publisher": "transportdata.be",
    "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-van-thalys-treinen/information/",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "harvest:transport:bb3303e2-3808-43c7-a6f4-59a8de045395",
+   "title": "Ponctualité des trains Eurostar - London Route - Stiptheid van Eurostar - London Route treinen - Monthly Eurostar - London Route trains punctuality",
+   "publisher": "transportdata.be",
+   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-van-eurostar-treinen/information/",
    "problem": "not_a_table"
   },
   {
@@ -6827,17 +6178,24 @@
    "problem": "not_a_table"
   },
   {
-   "id": "harvest:transport:13274c63-8f40-4e28-9c01-e74f91b4650f",
-   "title": "Ponctualité par type de train - Stiptheid per type trein per maand",
-   "publisher": "transportdata.be",
-   "url": "https://opendata.infrabel.be/explore/dataset/data_punctualite_typedetrain/information/",
-   "problem": "not_a_table"
-  },
-  {
    "id": "harvest:transport:25b48296-97da-45f0-adb7-26a05d332989",
    "title": "Ponctualité nationale pondérée par mois - Nationale gepondereerde stiptheid per maand - Monthly national punctuality weighted",
    "publisher": "transportdata.be",
    "url": "https://opendata.infrabel.be/explore/dataset/nationale-gepondereerde-stiptheid-per-maand/information/",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "harvest:transport:4527f4f8-7776-47f7-8b9a-be64473843cf",
+   "title": "Ponctualité nationale tenant compte des trains supprimés - Nationale stiptheid gemeten met afgeschafte treinen - Monthly national punctuality accounting for cancelled trains",
+   "publisher": "transportdata.be",
+   "url": "https://opendata.infrabel.be/explore/dataset/nationale-stiptheid-met-afgeschafte-treinen/information/",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "harvest:transport:13274c63-8f40-4e28-9c01-e74f91b4650f",
+   "title": "Ponctualité par type de train - Stiptheid per type trein per maand",
+   "publisher": "transportdata.be",
+   "url": "https://opendata.infrabel.be/explore/dataset/data_punctualite_typedetrain/information/",
    "problem": "not_a_table"
   },
   {
@@ -6852,34 +6210,6 @@
    "title": "Trains supprimés par mois - Afgeschafte treinen per maand - Monthly accounts of cancelled trains",
    "publisher": "transportdata.be",
    "url": "https://opendata.infrabel.be/explore/dataset/afgeschafte-treinen-per-maand-vanaf-2020/information/",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "harvest:transport:09429e20-bfb3-4f39-a0ef-26dad93f8540",
-   "title": "Ponctualité des relations IC par moment - Stiptheid van IC-relatie per moment - Monthly punctuality of IC relations per moment",
-   "publisher": "transportdata.be",
-   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-van-ic-relatie-per-moment/information/",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "harvest:transport:22ebb5de-bfc2-499a-bbc3-56de9ef8d367",
-   "title": "Ponctualité des trains de marchandises - Stiptheid van de goederentreinen - Monthly freight trains punctuality",
-   "publisher": "transportdata.be",
-   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-van-de-goederentreinen/information/",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "harvest:transport:bb3303e2-3808-43c7-a6f4-59a8de045395",
-   "title": "Ponctualité des trains Eurostar - London Route - Stiptheid van Eurostar - London Route treinen - Monthly Eurostar - London Route trains punctuality",
-   "publisher": "transportdata.be",
-   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-van-eurostar-treinen/information/",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "harvest:transport:4527f4f8-7776-47f7-8b9a-be64473843cf",
-   "title": "Ponctualité nationale tenant compte des trains supprimés - Nationale stiptheid gemeten met afgeschafte treinen - Monthly national punctuality accounting for cancelled trains",
-   "publisher": "transportdata.be",
-   "url": "https://opendata.infrabel.be/explore/dataset/nationale-stiptheid-met-afgeschafte-treinen/information/",
    "problem": "not_a_table"
   }
  ],

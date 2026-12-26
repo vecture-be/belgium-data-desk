@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<title>Belgian open data: LeTec</title>
+<link rel="self" href="https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/letec.xml"/>
+<link href="https://github.com/vecture-be/belgium-data-desk/tree/data-changes"/>
+<id>https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/letec.xml</id>
+<updated>2026-12-26T00:00:00Z</updated>
+<author><name>Belgium Data Desk</name></author>
+<entry><title>⚠ columns were removed: LeTec — Arrêts</title><link href="https://www.odwb.be/explore/dataset/le-tec-arrets-bus/download/?format=csv"/><id>urn:bdd:2026-12-26:alert:columns_removed:harvest:open-data-wallonie-bruxelles:le-tec-arrets-bus</id><updated>2026-12-26T00:00:00Z</updated><summary>LeTec: +46,531 / −47,095 distinct rows; columns added: latitude, longitude, geo_point; columns removed: stop_coordinates, stop_url, stop_timezone</summary></entry>
+<entry><title>Changed: LeTec — Arrêts</title><link href="https://www.odwb.be/explore/dataset/le-tec-arrets-bus/download/?format=csv"/><id>urn:bdd:2026-12-26:change::harvest:open-data-wallonie-bruxelles:le-tec-arrets-bus</id><updated>2026-12-26T00:00:00Z</updated><summary>LeTec: +46,531 / −47,095 distinct rows; columns added: latitude, longitude, geo_point; columns removed: stop_coordinates, stop_url, stop_timezone</summary></entry>
+</feed>

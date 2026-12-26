@@ -4,7 +4,8 @@
 <link rel="self" href="https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/spw-mi-mobilite-et-infrastructures.xml"/>
 <link href="https://github.com/vecture-be/belgium-data-desk/tree/data-changes"/>
 <id>https://raw.githubusercontent.com/vecture-be/belgium-data-desk/data-changes/feeds/publishers/spw-mi-mobilite-et-infrastructures.xml</id>
-<updated>2026-12-12T00:00:00Z</updated>
+<updated>2026-12-26T00:00:00Z</updated>
 <author><name>Belgium Data Desk</name></author>
+<entry><title>⚠ declared cadence not met: Inventaire patrimonial des luminaires</title><link href="https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/c56cb0d3-26cc-4ec4-96e0-890e5ace40b8/ECLAIR_PUB_PATRIM.csv"/><id>urn:bdd:2026-12-26:alert:cadence_not_met:harvest:wallonia:c56cb0d3-26cc-4ec4-96e0-890e5ace40b8</id><updated>2026-12-26T00:00:00Z</updated><summary>SPW-MI Mobilité et Infrastructures: declared weekly; latest reporting date 2026-06-15 (194 days before the check). Consider the reporting lag</summary></entry>
 <entry><title>⚠ declared cadence not met: Consommation totale journalière des luminaires</title><link href="https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/6826b759-7491-4307-97f6-463068275f6a/ECLAIR_PUB_CONSO_TOT_QUOT.csv"/><id>urn:bdd:2026-12-12:alert:cadence_not_met:harvest:wallonia:6826b759-7491-4307-97f6-463068275f6a</id><updated>2026-12-12T00:00:00Z</updated><summary>SPW-MI Mobilité et Infrastructures: declared weekly; latest reporting date 2026-08-20 (114 days before the check). Consider the reporting lag</summary></entry>
 </feed>
