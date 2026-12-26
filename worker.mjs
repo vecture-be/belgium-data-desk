@@ -10,6 +10,7 @@ import { handleDirectAnswer } from "./direct-answer.mjs";
 export { FeedbackDesk } from "./feedback.mjs";
 export { SourceCacheDesk } from "./lib/durable-source-cache.mjs";
 import {layeredSourceCache} from "./lib/durable-source-cache.mjs";
+import { answerAtDesk, ranIn } from "./lib/answer-desk.mjs";
 
 const MAX_RELAY_BYTES=8*1024*1024,MAX_PART_BYTES=2*1024*1024;
 const PREVIEW_RELAY_BYTES=512*1024;
@@ -254,21 +255,33 @@ export function stampDeployment(response,revision){
   return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
 
+/** Everything that is computed: the MCP tools and the website's own API. Runs in an answer desk, or in the Worker itself (lib/answer-desk.mjs). */
+async function computeAnswer(request,env,ctx){
+  const url=new URL(request.url);
+  const sourceCache=()=>layeredSourceCache(globalThis.caches?.default,env.SOURCE_CACHE,{waitUntil:ctx?.waitUntil?p=>ctx.waitUntil(p):null});
+  if(url.pathname==="/api/answer")return handleDirectAnswer(request,env,{dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache()}});
+  if(url.pathname==="/api/address")return handleAddressCheck(request,env,{dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache()}});
+  if(url.pathname==="/mcp"){
+    const mcpEnv=url.searchParams.get("profile")==="compact"?{...env,MCP_RESPONSE_DETAIL_PREVIEW:"1"}:env;
+    const response=await handleMcp(request,mcpEnv,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache(),rateLimit:()=>dovRateLimit(env)}});
+    return stampDeployment(response,DEPLOYMENT_REVISION);
+  }
+  return handleSiteApi(request,env,{previewFile:makePreviewFile(env)});
+}
+const COMPUTED=new Set(["/mcp","/api/answer","/api/address","/api/search","/api/dataset","/api/overview","/api/preview"]);
+/** One of a few interchangeable objects that compute answers (lib/answer-desk.mjs). Only this Worker can reach them. */
+export class AnswerDesk{
+  constructor(ctx,env){this.ctx=ctx;this.env=env}
+  async fetch(request){return ranIn(await computeAnswer(request,this.env,this.ctx),"desk")}
+}
+
 export default{
   async fetch(request,env,ctx){
     const url=new URL(request.url);
     if(url.pathname==="/.well-known/openai-apps-challenge")return openaiAppsChallenge(env);
     if(url.pathname.startsWith("/api/dataset-file/"))return proxyDatasetFile(request,env);
-    const sourceCache=()=>layeredSourceCache(globalThis.caches?.default,env.SOURCE_CACHE,{waitUntil:ctx?.waitUntil?p=>ctx.waitUntil(p):null});
-    if(url.pathname==="/api/answer")return handleDirectAnswer(request,env,{dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache()}});
-    if(url.pathname==="/api/address")return handleAddressCheck(request,env,{dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache()}});
-    if(url.pathname==="/mcp"){
-      const mcpEnv=url.searchParams.get("profile")==="compact"?{...env,MCP_RESPONSE_DETAIL_PREVIEW:"1"}:env;
-      const response=await handleMcp(request,mcpEnv,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache(),rateLimit:()=>dovRateLimit(env)}});
-      return stampDeployment(response,DEPLOYMENT_REVISION);
-    }
+    if(COMPUTED.has(url.pathname))return answerAtDesk(request,env,r=>computeAnswer(r,env,ctx));
     if(url.pathname==="/api/publisher-file")return errorResponse("This URL-based proxy has been removed. Use a catalogue-backed dataset relay ID.",410);
-    if(url.pathname==="/api/search"||url.pathname==="/api/dataset"||url.pathname==="/api/overview"||url.pathname==="/api/preview")return handleSiteApi(request,env,{previewFile:makePreviewFile(env)});
     if(url.pathname.startsWith("/feedback/"))return handleFeedbackHttp(request,env);
     return env.ASSETS.fetch(request);
   },

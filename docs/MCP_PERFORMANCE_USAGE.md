@@ -122,3 +122,14 @@ size regression. Hosts differ in their handling of text/structuredContent;
 actual model token use and plan limits are not observable from these metrics.
 See [response efficiency](response-efficiency.md) for measured before/after
 examples and the compatibility policy.
+
+## Where answers are computed
+
+Tool calls and the website's `/api/` answers run in `AnswerDesk`, a pool of four Durable Objects near the
+publishers (`lib/answer-desk.mjs`), because a Durable Object request may use far more CPU time than a Worker
+request. The Worker keeps pages, files, handshakes and `tools/list`. The response header `x-bdd-ran-in: desk`
+shows that an object answered; without it, the Worker answered itself. That happens when the binding is absent,
+the object fails, or the daily allowance is used up, and is logged as `bdd.answer_desk`.
+
+The per-minute limits count per Cloudflare location, so callers from different continents now share them.
+Prepared data stays the first choice: parse in the weekly build, not in a request.
