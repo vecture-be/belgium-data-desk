@@ -1,0 +1,7 @@
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.32.0/ https://cdn.jsdelivr.net/npm/apache-arrow@17.0.0/ https://cdn.jsdelivr.net/npm/flatbuffers@24.3.25/ https://cdn.jsdelivr.net/npm/tslib@2.6.3/ https://esm.sh/@duckdb/duckdb-wasm@1.32.0 https://esm.sh/@duckdb/duckdb-wasm@1.32.0/ https://cdn.jsdelivr.net/npm/@perspective-dev/viewer@5.5.1/ https://cdn.jsdelivr.net/npm/@perspective-dev/viewer-datagrid@5.5.1/ https://cdn.jsdelivr.net/npm/@perspective-dev/viewer-charts@5.5.1/ https://cdn.jsdelivr.net/npm/@perspective-dev/client@5.5.1/; worker-src 'self' blob:; connect-src 'self' https:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/@perspective-dev/viewer@5.5.1/; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests

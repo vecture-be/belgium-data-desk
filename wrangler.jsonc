@@ -61,10 +61,16 @@
       "name": "DOV_RATE_LIMITER",
       "namespace_id": "91340723",
       "simple": {
-        "limit": 60,
+        "limit": 120,
         "period": 60
       }
     },
+    // MCP tool calls per caller (lib/caller-limit.mjs): all tools, then the live tools, which also count towards DOV_RATE_LIMITER.
+    { "name": "MCP_CALLER_LIMITER", "namespace_id": "91340727", "simple": { "limit": 60, "period": 60 } },
+    { "name": "MCP_LIVE_CALLER_LIMITER", "namespace_id": "91340728", "simple": { "limit": 20, "period": 60 } },
+    // The same for Claude and ChatGPT, each as one caller for all its users.
+    { "name": "MCP_ASSISTANT_LIMITER", "namespace_id": "91340729", "simple": { "limit": 1200, "period": 60 } },
+    { "name": "MCP_LIVE_ASSISTANT_LIMITER", "namespace_id": "91340730", "simple": { "limit": 60, "period": 60 } },
     // send_feedback: notes per minute per connection (the address is only a counter key). A daily limit applies as well (user-feedback.mjs).
     {
       "name": "FEEDBACK_RATE_LIMITER",

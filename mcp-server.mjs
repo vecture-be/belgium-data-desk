@@ -1935,7 +1935,7 @@ export function compactMonths(out){
   for(const [k,v] of Object.entries(out)){if(k==="rows")next.row_columns=row_columns;next[k]=k==="rows"?v.map(r=>row_columns.map(c=>r[c])):v}
   return next;
 }
-async function runTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch=null,feedbackLimit=null,reader=null}={}){
+async function runTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch=null,feedbackLimit=null,callerLimit=null,reader=null}={}){
   if(name==="send_feedback")return asText(await sendFeedback(env,args||{},{toolNames:toolsFor(env).map(t=>t.name),rateLimit:feedbackLimit}));
   const assets=reader||makeReader(env,origin);
   const useDetail=DETAIL_ENABLED(env)&&supportsDetail(name);
@@ -1946,6 +1946,8 @@ async function runTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch
   const tool=liveTool(name);
   if(tool){
     if(!dov?.fetchImpl)return asText({error:"Live data access is not available on this server."});
+    // the caller's own limit first: a refused call must not use up what everyone shares
+    if(callerLimit&&!(await callerLimit("live")))return asText({error:"Too many live-data requests from this connection; try again in a minute."});
     if(dov.rateLimit&&!(await dov.rateLimit()))return asText({error:"Too many live-data requests right now; try again in a minute."});
     const client=makeDovClient({fetchImpl:dov.fetchImpl,sourceCache:dov.sourceCache,hosts:tool.hosts,maxRequests:tool.maxRequests});
     let out=await tool.run(client,args||{},{assets});
@@ -2004,8 +2006,11 @@ export async function handleMcp(request,env,options={}){
     case"tools/call":{
       const name=msg.params?.name,args=msg.params?.arguments||{},started=Date.now(),tools=toolsFor(env),reader=makeReader(env,origin);
       if(!tools.some(t=>t.name===name))return rpcError(id,-32602,"Unknown tool '"+String(name).slice(0,64)+"'. Available: "+tools.map(t=>t.name).join(", ")+".");
+      // our own signed checks after a deploy call every tool in a row
+      const callerLimit=trafficClass==="self_test"?null:options.callerLimit;
+      if(callerLimit&&!(await callerLimit("all")))return jsonResponse({jsonrpc:"2.0",id,result:asText({error:"Too many requests from this connection; try again in a minute."})});
       try{
-        const result=await callTool(env,origin,name,args,{...options,reader});
+        const result=await callTool(env,origin,name,args,{...options,callerLimit,reader});
         const elapsedMs=Date.now()-started,status=result?.isError?"error":"ok";
         writeMcpUsage(env,{method:"tools/call",tool:name,args,status,durationMs:elapsedMs,resultCount:usageResultCount(result),trafficClass,result});
         logMcpDiagnostics(env,{tool:name,status,elapsedMs,reader,trafficClass});

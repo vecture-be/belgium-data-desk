@@ -12,6 +12,7 @@ export { FeedbackDesk } from "./feedback.mjs";
 export { SourceCacheDesk } from "./lib/durable-source-cache.mjs";
 import {layeredSourceCache} from "./lib/durable-source-cache.mjs";
 import { answerAtDesk, ranIn } from "./lib/answer-desk.mjs";
+import { callerAllowed } from "./lib/caller-limit.mjs";
 
 const MAX_RELAY_BYTES=8*1024*1024,MAX_PART_BYTES=2*1024*1024;
 const PREVIEW_RELAY_BYTES=512*1024;
@@ -122,6 +123,13 @@ async function rateLimit(env,id){
 }
 const errorResponse=(message,status,extra={})=>new Response(message,{status,headers:{"cache-control":"no-store","x-content-type-options":"nosniff",...extra}});
 
+// A publisher's file is data for the page that asked for it, never a page of this website: a type a browser could run or draw becomes plain
+// bytes, and opening the address itself only downloads the file.
+const DATA_TYPE=/^(?:text\/(?:csv|tab-separated-values|plain)|application\/(?:csv|json|geo\+json|zip|gzip|x-gzip|octet-stream|vnd\.[\w.-]+))\s*(?:;|$)/i;
+export function relayFileHeaders(upstream){
+  const type=upstream.get("content-type")||"",given=upstream.get("content-disposition")||"",name=given.includes(";")?given.slice(given.indexOf(";")):"";
+  return{"content-type":DATA_TYPE.test(type)?type:"application/octet-stream","content-disposition":"attachment"+name,"content-security-policy":"default-src 'none'; sandbox; frame-ancestors 'none'"};
+}
 export async function proxyDatasetFile(request,env={},options={}){
   if(!["GET","HEAD"].includes(request.method))return errorResponse("Method not allowed.",405,{Allow:"GET, HEAD"});
   const url=new URL(request.url);
@@ -142,7 +150,8 @@ export async function proxyDatasetFile(request,env={},options={}){
   const contentRange=upstream.headers.get("content-range")||"",rangeTotal=Number(contentRange.match(/\/(\d+)$/)?.[1])||0;
   const reported=rangeTotal||Number(upstream.headers.get("content-length"))||0;
   const headers=new Headers;
-  for(const h of ["content-type","last-modified","etag","content-disposition","content-range","accept-ranges"])if(upstream.headers.has(h))headers.set(h,upstream.headers.get(h));
+  for(const h of ["last-modified","etag","content-range","accept-ranges"])if(upstream.headers.has(h))headers.set(h,upstream.headers.get(h));
+  for(const [h,v] of Object.entries(relayFileHeaders(upstream.headers)))headers.set(h,v);
   if(reported)headers.set("x-bdd-upstream-size",String(reported));
   headers.set("x-bdd-range-bytes",String(requestedBytes));
   headers.set("cache-control","public, max-age="+EDGE_TTL_SECONDS);
@@ -270,7 +279,7 @@ async function computeAnswer(request,env,ctx){
   if(url.pathname==="/api/address")return handleAddressCheck(request,env,{dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache()}});
   if(url.pathname==="/mcp"){
     const mcpEnv=url.searchParams.get("profile")==="compact"?{...env,MCP_RESPONSE_DETAIL_PREVIEW:"1"}:env;
-    const response=await handleMcp(request,mcpEnv,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache(),rateLimit:()=>dovRateLimit(env)},feedbackLimit:()=>feedbackRateLimit(request,env)});
+    const response=await handleMcp(request,mcpEnv,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache(),rateLimit:()=>dovRateLimit(env)},feedbackLimit:()=>feedbackRateLimit(request,env),callerLimit:kind=>callerAllowed(env,request.headers.get("cf-connecting-ip"),kind)});
     return stampDeployment(response,DEPLOYMENT_REVISION);
   }
   return handleSiteApi(request,env,{previewFile:makePreviewFile(env)});
