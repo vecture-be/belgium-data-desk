@@ -30,6 +30,6 @@ const call=()=>rpc("tools/call",{name:"catalogue_overview",arguments:{}});
 { // the pool is bounded, a report is never tried twice, an oversized body is refused by the Worker
   const seen=new Set();for(const x of [0,.3,.6,.9999])await answerAtDesk(call(),{ANSWER_DESK:{idFromName:n=>{seen.add(n);return n},get:()=>({fetch:async()=>new Response("")})}},()=>assert.fail("not here"),{pick:()=>x});
   assert.equal(seen.size,ANSWER_DESKS);
-  assert.equal(heavyCall('{"method":"tools/call","params":{"name":"report_data_issue"}}'),false);assert.equal(heavyCall('"tools/call"'+"x".repeat(17000)),false);
+  assert.equal(heavyCall('{"method":"tools/call","params":{"name":"report_data_issue"}}'),false);assert.equal(heavyCall('{"method":"tools/call","params":{"name":"send_feedback"}}'),false);assert.equal(heavyCall('"tools/call"'+"x".repeat(17000)),false);
 }
 console.log("Answer desk: tests passed.");

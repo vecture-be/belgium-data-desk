@@ -10,6 +10,8 @@ const TYPE_WORDS={houses:"house",huis:"house",huizen:"house",maison:"house",mais
 export const TYPE_LABEL={house:"houses (all)",h23:"terraced and semi-detached houses (2-3 facades)",h4:"detached houses (4+ facades)",apartment:"apartments"};
 const AREA_NIS={country:()=>"01000",region:r=>r.key,province:r=>r.key};
 export const MIN_SALES=20;
+/** Up to this many places are answered in full detail; a longer list becomes one table row per place, so the answer stays readable. */
+export const DETAIL_PLACES=6,MAX_PLACES=100,DETAIL_RANKS=25;
 const eur=n=>n==null?"not published":"€"+Math.round(n).toLocaleString("en-GB");
 const salesWord=n=>n==null?"number of sales not published":Number(n).toLocaleString("en-GB")+" sale"+(n===1?"":"s");
 
@@ -83,14 +85,47 @@ async function rank(P,assets,{within="Belgium",type="house",order="highest",limi
   const excludedMunicipalities=candidates.filter(x=>x.f.observation_status!=="published"||x.f.sales<min_sales).map(x=>({municipality:label(P,{type:"municipality",key:x.k}),nis_code:x.k,reason:x.f.observation_status==="published"?"below_min_reported_sales":"no_usable_published_price",observation_status:x.f.observation_status,sales:x.f.sales??null})).sort((a,b)=>a.nis_code.localeCompare(b.nis_code));
   rows.sort((a,b)=>(order==="lowest"?a.f.median_eur-b.f.median_eur:b.f.median_eur-a.f.median_eur)||a.k.localeCompare(b.k));
   const skipped=nis.length-rows.length,y=year;
-  const cap=Math.min(25,Math.max(1,limit)),ranks=[];
+  const cap=Math.min(MAX_PLACES,Math.max(1,limit)),ranks=[];
   for(let i=0;i<rows.length;i++)ranks.push(i>0&&rows[i].f.median_eur===rows[i-1].f.median_eur?ranks[i-1]:i+1);
-  const top=rows.slice(0,cap).map((x,i)=>clean({rank:ranks[i],municipality:label(P,{type:"municipality",key:x.k}),nis_code:x.k,median_eur:x.f.median_eur,sales:x.f.sales,median_change_5y_pct:x.f.median_change_5y_pct,comparison_5y_base:x.f.comparison_5y_base,change_small_sample:x.f.change_small_sample}));
+  const top=rows.slice(0,cap).map((x,i)=>clean({rank:ranks[i],municipality:label(P,{type:"municipality",key:x.k}),nis_code:x.k,median_eur:x.f.median_eur,sales:x.f.sales,median_change_5y_pct:x.f.median_change_5y_pct,comparison_5y_base:cap>DETAIL_RANKS?null:x.f.comparison_5y_base,change_small_sample:cap>DETAIL_RANKS&&x.f.change_small_sample?true:x.f.change_small_sample}));
   const cutoffTies=rows.length>cap?rows.slice(cap).filter(x=>x.f.median_eur===rows[cap-1].f.median_eur).length:0;
   const firstTies=rows.length?rows.filter(x=>x.f.median_eur===rows[0].f.median_eur).length:0;
   return{within:label(P,area),type:TYPE_LABEL[type],year:y,order:order==="lowest"?"lowest first":"highest first",municipalities_compared:rows.length,
     ranking_method:"Equal medians share a competition rank; ties are ordered by NIS code for display only.",min_reported_sales:min_sales,first_rank_ties:firstTies,cutoff_ties_not_shown:cutoffTies,
     ...(skipped?{left_out:skipped+" municipalities in "+y+": "+low+" with published prices but below "+min_sales+" reported sales; "+unavailable+" without usable published price evidence",excluded_low_sales:low,excluded_unavailable:unavailable,...(excludedMunicipalities.length<=50?{excluded_municipalities:excludedMunicipalities}:{excluded_municipalities_table:{columns:["municipality","nis_code","reason","observation_status","sales"],rows:excludedMunicipalities.map(x=>[x.municipality,x.nis_code,x.reason,x.observation_status,x.sales]),row_count:excludedMunicipalities.length,note:"Complete excluded municipality list in compact table format; null sales are not zero."}})}:{}),ranking:top};
+}
+
+// A long list: one row per place and property type column, in the order asked. Nothing is dropped without saying so.
+async function bulk(P,assets,names,{types,year,prov,meta}){
+  const columns=["place","nis_code",...types.flatMap(t=>[t+"_median_eur",t+"_sales",t+"_change_5y_pct"])],rows=[],place_errors=[],notes=[],seen=new Map(),published=[];
+  let unpublished=0,small=0;const duplicates=[];
+  for(const n of names){
+    const r=resolvePlace(P,n);if(r.error){place_errors.push({requested:String(n),error:r.error});continue}
+    const id=r.type+":"+r.key,name=label(P,r);
+    if(r.merged_from)notes.push(String(n)+" is now part of "+name+"; the figures are for the merged municipality.");
+    else if(r.note)notes.push(name+": "+r.note);
+    if(seen.has(id)){duplicates.push(String(n));continue}
+    seen.set(id,name);
+    const a=await areaFor(P,assets,r),row=[name,r.type==="country"?"01000":r.key];
+    for(const t of types){
+      const f=figures(a,t,year);row.push(f.median_eur??null,f.sales??null,f.median_change_5y_pct??null);
+      if(f.median_eur==null)unpublished++;else{if(f.sales<MIN_SALES)small++;if(r.type==="municipality")published.push({t,name,f})}
+    }
+    rows.push(row);
+  }
+  if(!rows.length)return{error:"None of the "+names.length+" places was recognised. "+(place_errors[0]?.error||""),place_errors};
+  const facts=[rows.length+" places, median sale prices in "+year+", one row each in 'table'."+(place_errors.length?" "+place_errors.length+" requested name"+(place_errors.length>1?"s were":" was")+" not recognised: see place_errors.":"")];
+  for(const t of types){
+    const all=published.filter(x=>x.t===t&&x.f.sales>=MIN_SALES).sort((a,b)=>b.f.median_eur-a.f.median_eur);if(all.length<2)continue;
+    const line=x=>x.name+" "+eur(x.f.median_eur)+" ("+salesWord(x.f.sales)+")",hi=all[0],lo=all.at(-1);
+    facts.push("Among the municipalities in this list with at least "+MIN_SALES+" sales, "+TYPE_LABEL[t]+": highest "+line(hi)+", lowest "+line(lo)+".");
+  }
+  if(unpublished)facts.push(unpublished+" median"+(unpublished>1?"s are":" is")+" empty in the table: Statbel published no usable price there. Empty does not mean zero.");
+  if(small)facts.push(small+" median"+(small>1?"s rest":" rests")+" on fewer than "+MIN_SALES+" reported sales; treat "+(small>1?"those":"it")+" as indicative.");
+  if(duplicates.length)facts.push(duplicates.length+" requested name"+(duplicates.length>1?"s point":" points")+" to a place already in the list and "+(duplicates.length>1?"are":"is")+" shown once.");
+  facts.push("Resale prices of the homes that happened to be sold, not valuations. Ask for up to "+DETAIL_PLACES+" places to get quartiles and the latest half-year.");
+  return clean({key_facts:facts,reference_year:year,table:{columns,rows,row_count:rows.length},...(place_errors.length?{partial_success:true,place_errors}:{}),...(duplicates.length?{shown_once:duplicates}:{}),...(notes.length?{notes}:{}),
+    types:Object.fromEntries(types.map(t=>[t,TYPE_LABEL[t]])),definitions:DEF,boundaries:meta.boundaries,provenance:prov});
 }
 
 export async function realEstatePrices(client,args={},{assets}={}){
@@ -117,7 +152,11 @@ export async function realEstatePrices(client,args={},{assets}={}){
       ...(r.ranking.length>1?["Next: "+r.ranking.slice(1,10).map(x=>(x.rank??"")+(x.rank?". ":"")+x.municipality+" "+eur(x.median_eur)+" ("+salesWord(x.sales)+")").join("; ")+"."]:[]),
       ...(r.left_out?["Left out: "+r.left_out+"."]:[]),...(r.cutoff_ties_not_shown?[r.cutoff_ties_not_shown+" additional municipalities share the last displayed rank; the result limit cuts the tie."]:[])],...r,...(!args.type||args.type==="all"?{type_selection_note:"Ranking uses all houses (excluding apartments); request apartment for a separate apartment ranking."}:{}),definitions:DEF,provenance:prov}),ranking:r.ranking};
   }
-  const names=(Array.isArray(args.places)?args.places:args.places?[args.places]:["Belgium"]).slice(0,6);
+  const names=Array.isArray(args.places)?args.places:args.places?[args.places]:["Belgium"];
+  if(names.length>MAX_PLACES)return{error:"At most "+MAX_PLACES+" places in one call; "+names.length+" were given. Split the list, or use rank_by with within for every municipality of a province."};
+  if(names.length>DETAIL_PLACES){
+    return bulk(P,assets,names,{types,year:referenceYear,prov,meta});
+  }
   const out=[],facts=[],annualFacts=[],placeErrors=[],requestedPlaces=[],observationErrors=[],seen=new Map();let annualPublished=0,halfPublished=0,annualExpected=0,halfExpected=0;
   for(const n of names){
     const r=resolvePlace(P,n);if(r.error){const e={requested:String(n),error:r.error,status:"unknown_place"};out.push({place:String(n),error:r.error});placeErrors.push(e);requestedPlaces.push({...e,result_index:out.length-1});continue}

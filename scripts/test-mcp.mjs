@@ -177,9 +177,9 @@ assert.equal(note.status,202);
   }finally{console.info=oldInfo}
 }
 const list=await rpc("tools/list");
-assert.deepEqual(list.body.result.tools.map(t=>t.name).sort(),["air_quality","bankruptcy_statistics","belgian_statistics","catalogue_overview","contact_publisher","electricity_grid","fetch","flood_risk","get_dataset","get_subsurface_record","heritage_at_location","historical_statistics","preview_dataset","query_structured_dataset","real_estate_prices","river_levels","search","search_datasets","search_subsurface","subsurface_at_location","train_punctuality","vat_enterprise_statistics","weather","zoning_at_location"]);
+assert.deepEqual(list.body.result.tools.map(t=>t.name).sort(),["air_quality","bankruptcy_statistics","belgian_statistics","catalogue_overview","contact_publisher","electricity_grid","fetch","flood_risk","get_dataset","get_subsurface_record","heritage_at_location","historical_statistics","preview_dataset","query_structured_dataset","real_estate_prices","river_levels","search","search_datasets","search_subsurface","send_feedback","subsurface_at_location","train_punctuality","vat_enterprise_statistics","weather","zoning_at_location"]);
 // Anthropic directory requirements: every tool has a title, readOnlyHint/destructiveHint annotations and a name of at most 64 characters.
-assert.ok(list.body.result.tools.every(t=>t.title&&t.annotations.title&&t.annotations.readOnlyHint===true&&t.annotations.destructiveHint===false&&t.name.length<=64));
+assert.ok(list.body.result.tools.every(t=>t.title&&t.annotations.title&&t.annotations.readOnlyHint===(t.name!=="send_feedback")&&t.annotations.destructiveHint===false&&t.name.length<=64));
 // only preview_dataset (a publisher's server) and the two DOV tools (DOV's services) reach outside (openWorldHint); the rest answer from the static index
 assert.deepEqual(list.body.result.tools.filter(t=>t.annotations.openWorldHint).map(t=>t.name),["preview_dataset","subsurface_at_location","get_subsurface_record","search_subsurface","belgian_statistics","air_quality","flood_risk","heritage_at_location","zoning_at_location","river_levels","weather","train_punctuality","electricity_grid"]);
 // a subsurface question in search points to the live DOV tool; other searches do not
@@ -2530,7 +2530,7 @@ const c=reviewedColumn(id,col,url);assert.equal(c.unit,"V");assert.equal(c.type,
 { // Explicit compact endpoint; legacy clients receive identical tool metadata and full answers.
   const call=async(profile,method,params)=>(await (await worker.fetch(new Request("https://desk.example/mcp"+(profile?"?profile="+profile:""),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})}),env)).json()).result;
   const legacy=await call(null,"tools/list",{}),compact=await call("compact","tools/list",{});
-  assert.equal(legacy.tools.length,24);assert.equal(compact.tools.length,24);
+  assert.equal(legacy.tools.length,25);assert.equal(compact.tools.length,25);
   assert.equal(legacy.tools.find(t=>t.name==="electricity_grid").inputSchema.properties.detail,undefined);
   assert.equal(compact.tools.find(t=>t.name==="electricity_grid").inputSchema.properties.detail.default,"summary");
   const args={name:"get_dataset",arguments:{id:"national:1"}};

@@ -62,7 +62,13 @@ let datasetId=null,fetchId=null;
 // Stable, small CSV fixtures (302 Walloon business rows, 130 Infrabel
 // punctuality rows as of 3 December 2026), from independent publishers.
 const previewIds=["harvest:open-data-wallonie-bruxelles:entreprises-adn","harvest:infrabel:nationale-stiptheid-met-afgeschafte-treinen"];
-const tested=new Set(CALLS.map(([n])=>n));
+// send_feedback is only checked to refuse: a deploy must never store a note.
+if(names.includes("send_feedback")){
+  const r=await rpc("tools/call",{name:"send_feedback",arguments:{message:"Automated release check; must be refused.",user_confirmed:false}});
+  const refused=r.status===200&&r.body?.result?.isError===true&&/^Not sent/.test(r.body.result.structuredContent?.error||JSON.parse(r.body.result.content[0].text).error);
+  console.log((refused?"PASS":"FAIL")+" send_feedback refuses without the user's agreement");if(!refused)failed++;
+}
+const tested=new Set([...CALLS.map(([n])=>n),"send_feedback"]);
 for(const n of names)if(!tested.has(n)){console.log("FAIL missing smoke case for "+n);failed++}
 for(let [name,args] of CALLS){
   if(!names.includes(name)){console.log("FAIL "+name+" (not offered by this server)");failed++;continue}

@@ -9,6 +9,10 @@ import {
 } from "./rent-context.mjs";
 import { _statbelPlaces } from "./statbel.mjs";
 const { resolvePlace, label } = _statbelPlaces;
+// Up to this many places in full detail; a longer list becomes one table row per place (as for sales, realestate.mjs).
+const DETAIL_PLACES = 6,
+  MAX_PLACES = 100,
+  DETAIL_RANKS = 25;
 const first = 2016,
   last = 2025;
 const mix =
@@ -132,6 +136,10 @@ export async function rents(P, assets, args) {
       error:
         "Available rent years: " + (typed ? 2017 : first) + "–" + last + ".",
     };
+  if (args.places?.length > MAX_PLACES)
+    return { error: "At most " + MAX_PLACES + " places in one call; " + args.places.length + " were given." };
+  const long = !rank_by && args.places?.length > DETAIL_PLACES,
+    longRank = !!rank_by && limit > DETAIL_RANKS;
   const index = typed
     ? type === "house"
       ? 4
@@ -177,7 +185,7 @@ export async function rents(P, assets, args) {
       processed_by: "Vecture BV",
     },
   };
-  const reader = typed
+  const reader = typed || long || longRank
     ? null
     : await quarterReader(assets, years, tables, index, rank_by);
   if (reader) common.quarterly_source = reader.source;
@@ -248,6 +256,11 @@ export async function rents(P, assets, args) {
             ? ranking[i - 1].rank
             : i + 1),
     );
+    if (longRank)
+      for (const row of ranking) {
+        delete row.base_5y;
+        delete row.median_including_reported_charges_eur;
+      }
     if (reader)
       for (const row of ranking) row.seasonality = reader.read(row.nis_code);
     const flagged = ranking.filter(
@@ -293,6 +306,48 @@ export async function rents(P, assets, args) {
         summary,
         mix,
       ],
+    };
+  }
+  if (long) {
+    const columns = ["place", "nis_code", "median_eur", ...(typed ? [] : ["leases"]), "median_change_5y_pct", "status"],
+      rows = [],
+      place_errors = [],
+      seen = new Set(),
+      shown_once = [];
+    let small = 0;
+    for (const raw of args.places) {
+      const area = resolve(P, meta.districts, raw);
+      const error = area.error || (typed && area.level !== "municipality" ? "Specify a municipality for house or apartment rents." : null);
+      if (error) {
+        place_errors.push({ requested: raw, error });
+        continue;
+      }
+      if (seen.has(area.nis_code)) {
+        shown_once.push(raw);
+        continue;
+      }
+      seen.add(area.nis_code);
+      const f = figure(area.nis_code, false);
+      if (f.median_eur && f.small_sample) small++;
+      rows.push([area.place, area.nis_code, f.median_eur ?? null, ...(typed ? [] : [f.leases ?? null]), f.median_change_5y_pct ?? null, f.median_eur ? "published" : f.status]);
+    }
+    if (!rows.length) return { error: place_errors[0].error, place_errors };
+    const empty = rows.filter((r) => r[2] == null).length;
+    return {
+      ...common,
+      key_facts: [
+        rows.length + " places, median monthly rents in " + year + " (" + (typed ? type : landlord + " landlords") + "), one row each in 'table'." +
+          (place_errors.length ? " " + place_errors.length + " requested names could not be answered: see place_errors." : ""),
+        ...(empty ? [empty + " of these places have no published median; the status column says why. Empty does not mean zero."] : []),
+        ...(small ? [small + " of these medians rest on fewer than 20 leases; treat them as indicative."] : []),
+        ...(shown_once.length ? [shown_once.length + " requested names point to a place already in the list and are shown once."] : []),
+        summary,
+        mix,
+      ],
+      table: { columns, rows, row_count: rows.length },
+      ...(place_errors.length ? { partial_success: true, place_errors } : {}),
+      ...(shown_once.length ? { shown_once } : {}),
+      detail_note: "Ask for up to " + DETAIL_PLACES + " places to get quartiles, the yearly trend, seasonality and the comparison of landlords.",
     };
   }
   const places = [],
