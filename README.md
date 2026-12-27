@@ -4,7 +4,7 @@ Belgian public data, answered from the official sources.
 
 Belgium Data Desk is a catalogue of about 23,000 Belgian open-data records (data.gov.be plus directly harvested federal, regional and city portals), a website to search it, and an [MCP](https://modelcontextprotocol.io) server that lets AI assistants search it and answer common questions from the authoritative publisher: Statbel figures, IRCEL-CELINE air quality, VMM flood maps and the Flemish subsurface database (DOV).
 
-Hosted instance: **https://data.vecture.be** · MCP endpoint: `https://data.vecture.be/mcp` (no account, read-only)
+Hosted instance: **https://data.vecture.be** · MCP endpoint: `https://data.vecture.be/mcp` (no account; the only tool that stores anything is `send_feedback`, after the user agrees)
 
 Listed in the official [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.vecture-be%2Fbelgium-data-desk/versions/latest) as `io.github.vecture-be/belgium-data-desk`, so registry-aware clients and directories can find it by name.
 
@@ -12,7 +12,7 @@ Listed in the official [MCP Registry](https://registry.modelcontextprotocol.io/v
 claude mcp add --transport http belgium-open-data https://data.vecture.be/mcp
 ```
 
-The public service combines a searchable catalogue, browser-based analysis and read-only MCP tools. No account is required, and the website does not use tracking scripts.
+The public service combines a searchable catalogue, browser-based analysis and MCP tools that only read public data. One tool, `send_feedback`, sends us a note, and only when the user agrees to the exact text. No account is required, and the website does not use tracking scripts.
 
 ## What the MCP server offers
 
@@ -32,6 +32,7 @@ The public service combines a searchable catalogue, browser-based analysis and r
 | `train_punctuality` | Infrabel: punctuality between two stations, of a station, a train yesterday, an IC line or the network, with causes, major incidents, cancellations and today so far |
 | `electricity_grid` | Elia: Belgium's electricity now (consumption, solar, wind, border flows, imbalance price), today and tomorrow, a past day since 2015 (with generation mix and CO2) or forecasts up to 10 days |
 | `subsurface_at_location`, `search_subsurface`, `get_subsurface_record` | Databank Ondergrond Vlaanderen: soil, geology, boreholes, groundwater |
+| `send_feedback` | Nothing: it stores a short note to the makers, after the user has seen and approved the text ([details](docs/user-feedback.md)) |
 | `search`, `fetch` | Same catalogue, in the shape ChatGPT deep research expects |
 
 Answers start with `key_facts` built only from data in the same answer, and carry a `provenance` block. Catalogue results are metadata and link-check evidence, not claims that the data is correct.

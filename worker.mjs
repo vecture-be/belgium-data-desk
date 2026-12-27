@@ -4,6 +4,7 @@ import { RELAY_INDEX } from "./relay-index.mjs";
 import { DEPLOYMENT_REVISION } from "./deployment-revision.mjs";
 import { handleMcp, handleSiteApi, publicOrigin } from "./mcp-server.mjs";
 import { handleFeedbackHttp, runDigest } from "./feedback.mjs";
+import { cleanFeedback } from "./user-feedback.mjs";
 import { handleAddressCheck } from "./address-check.mjs";
 import { handleDirectAnswer } from "./direct-answer.mjs";
 // The report queue (feedback.mjs): a Durable Object class must be exported from the Worker's main module.
@@ -238,6 +239,12 @@ export async function dovRateLimit(env){
   try{return (await binding.limit({key:"dov"}))?.success!==false}catch{return false}
 }
 
+/** For send_feedback: a few notes a minute per connection. The address is only the key of a counter; it is not stored with the note. */
+export async function feedbackRateLimit(request,env){
+  const binding=env?.FEEDBACK_RATE_LIMITER;if(!binding?.limit)return true;
+  try{return (await binding.limit({key:request.headers.get("cf-connecting-ip")||"unknown"}))?.success!==false}catch{return false}
+}
+
 /** Domain verification for the OpenAI Apps directory: plain-text token from the OPENAI_APPS_CHALLENGE var, 404 when unset. */
 export function openaiAppsChallenge(env){
   const token=String(env?.OPENAI_APPS_CHALLENGE||"").trim();
@@ -263,7 +270,7 @@ async function computeAnswer(request,env,ctx){
   if(url.pathname==="/api/address")return handleAddressCheck(request,env,{dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache()}});
   if(url.pathname==="/mcp"){
     const mcpEnv=url.searchParams.get("profile")==="compact"?{...env,MCP_RESPONSE_DETAIL_PREVIEW:"1"}:env;
-    const response=await handleMcp(request,mcpEnv,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache(),rateLimit:()=>dovRateLimit(env)}});
+    const response=await handleMcp(request,mcpEnv,{previewFile:makePreviewFile(env),dov:{fetchImpl:(u,init)=>fetch(u,init),sourceCache:sourceCache(),rateLimit:()=>dovRateLimit(env)},feedbackLimit:()=>feedbackRateLimit(request,env)});
     return stampDeployment(response,DEPLOYMENT_REVISION);
   }
   return handleSiteApi(request,env,{previewFile:makePreviewFile(env)});
@@ -285,8 +292,9 @@ export default{
     if(url.pathname.startsWith("/feedback/"))return handleFeedbackHttp(request,env);
     return env.ASSETS.fetch(request);
   },
-  // Weekly (wrangler.jsonc triggers): clean up the report queue and send the publisher digests when FEEDBACK_DIGEST=send.
+  // Weekly (wrangler.jsonc triggers): delete old user notes (user-feedback.mjs), clean up the report queue and send the publisher digests when FEEDBACK_DIGEST=send.
   async scheduled(event,env,ctx){
+    ctx.waitUntil(cleanFeedback(env).catch(e=>console.error("bdd.feedback_cleanup",String(e?.message||e).slice(0,160))));
     ctx.waitUntil(runDigest(env,{origin:publicOrigin(env,new Request("https://data.vecture.be/"))}).catch(()=>null));
   }
 };

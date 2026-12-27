@@ -1,11 +1,11 @@
 {
   "policy": "Owner-approved public MCP freeze; update only after explicit owner approval and marketplace impact review.",
-  "locked_on": "2026-12-24",
+  "locked_on": "2026-12-27",
   "server_name": "io.github.vecture-be/belgium-data-desk",
   "endpoint": "https://data.vecture.be/mcp",
-  "baseline_version": "0.14.0",
-  "count": 24,
-  "sha256": "2f894ba20aa7504ff43a30c0ee19f93c2e9851025caca45926a0a98e632c100d",
+  "baseline_version": "0.15.0",
+  "count": 25,
+  "sha256": "2ea7775b964b842b4285383ce37057d623ce67b366d619f5847aa43c4fc9143e",
   "names": [
     "air_quality",
     "bankruptcy_statistics",
@@ -26,11 +26,12 @@
     "search",
     "search_datasets",
     "search_subsurface",
+    "send_feedback",
     "subsurface_at_location",
     "train_punctuality",
     "vat_enterprise_statistics",
     "weather",
     "zoning_at_location"
   ],
-  "evidence": "docs/historical-tables.md"
+  "evidence": "docs/user-feedback.md"
 }

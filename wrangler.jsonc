@@ -29,8 +29,10 @@
     "bindings": [{ "name": "FEEDBACK", "class_name": "FeedbackDesk" }, { "name": "SOURCE_CACHE", "class_name": "SourceCacheDesk" }, { "name": "ANSWER_DESK", "class_name": "AnswerDesk" }]
   },
   "migrations": [{ "tag": "v1-feedback", "new_sqlite_classes": ["FeedbackDesk"] }, { "tag": "v2-source-cache", "new_sqlite_classes": ["SourceCacheDesk"] }, { "tag": "v3-answer-desk", "new_sqlite_classes": ["AnswerDesk"] }],
-  // Mondays 07:00 UTC: queue clean-up and the weekly digest.
+  // Mondays 07:00 UTC: old user notes deleted, queue clean-up and the weekly digest.
   "triggers": { "crons": ["0 7 * * 1"] },
+  // Notes users choose to send with send_feedback (user-feedback.mjs). EU storage. Forks: delete this block (the tool then says feedback is off) or use your own database.
+  "d1_databases": [{ "binding": "USER_FEEDBACK", "database_name": "belgium-data-desk-feedback", "database_id": "d6463bb8-66a4-40cc-97a9-b145bfecd026" }],
   "analytics_engine_datasets": [
     {
       "binding": "MCP_USAGE",
@@ -60,6 +62,15 @@
       "namespace_id": "91340723",
       "simple": {
         "limit": 60,
+        "period": 60
+      }
+    },
+    // send_feedback: notes per minute per connection (the address is only a counter key). A daily limit applies as well (user-feedback.mjs).
+    {
+      "name": "FEEDBACK_RATE_LIMITER",
+      "namespace_id": "91340726",
+      "simple": {
+        "limit": 5,
         "period": 60
       }
     },

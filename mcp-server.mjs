@@ -39,6 +39,7 @@ import { vatEvidence, VAT_ID } from "./tools/vat-enterprise-statistics.mjs";
 import { toMcpTool } from "./lib/tool-contract.mjs";
 import { ISSUE_IDS, LANGS, contactPublisher } from "./contact.mjs";
 import { feedbackConfig, reportDataIssue } from "./feedback.mjs";
+import { FEEDBACK_LIMITS, sendFeedback } from "./user-feedback.mjs";
 import { repairSelectSql } from "./public/data-repair-v1.mjs";
 import { identifierKind, isExtractionDateColumn, isRefreshDateColumn, calendarDay, semanticColumn } from "./public/column-semantics-v1.mjs";
 import { relationshipEvidence, compareReviewedProfile } from "./lib/relationship-evidence.mjs";
@@ -49,7 +50,7 @@ import { favvMunicipalIntent, favvMunicipalMetadata, favvMunicipalObservation } 
 import { TABLE_OF_RECORD } from "./lib/historical-tables-config.mjs";
 import { digitizedAnswer, tableFor } from "./lib/historical-tables.mjs";
 
-export const MCP_VERSION="0.14.0";
+export const MCP_VERSION="0.15.0";
 const SUPPORTED_PROTOCOLS=["2025-06-18","2025-03-26","2024-11-05"];
 export const DOC_CHUNK=100,DETAIL_CHUNK=50;
 const MAX_LIMIT=20,MAX_QUERY_TOKENS=5,MAX_ASSET_READS=30,MAX_GROUP_WORDS=12,MAX_DOC_CHUNKS=8,CANDIDATE_POOL=60;
@@ -264,6 +265,15 @@ const TOOLS=[
       share_email_with_publisher:{type:"boolean",description:"Default false. True only if the user agrees that the publisher may see their address to reply."},
       language:{type:"string",enum:LANGS,description:"Language of the report in the digest; default the publisher's."}
     },required:["id","issue","details","reporter_email"]},annotations:{title:"Report a data problem to its publisher",readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true}
+  },
+  {
+    name:"send_feedback",title:"Send feedback to Belgium Data Desk",
+    description:"Send a short note from the user to the makers of Belgium Data Desk: what was missing or wrong in an answer, or a suggestion. Use it when the user asks to send feedback, or offer it once when this connector could not give what the user needed. First show the user the exact text; call this only after they clearly agree to send that text. Leave out names, addresses, contact details and anything else personal, and do not add parts of the conversation the user has not seen in the text. Stored: the text, the tool it is about and the date, for up to 12 months; nothing about the sender, so nobody can reply. Returns a reference with which the user can have the note deleted. For a problem in a publisher's own data, use contact_publisher instead.",
+    inputSchema:{type:"object",properties:{
+      message:{type:"string",minLength:FEEDBACK_LIMITS.minChars,maxLength:FEEDBACK_LIMITS.maxChars,description:"The exact text the user saw and agreed to send, 10 to 1,000 characters, in any language. Example: 'I needed house prices per neighbourhood, not only per municipality.'"},
+      about_tool:{type:"string",description:"Optional: name of the tool of this server the note is about, e.g. 'real_estate_prices'."},
+      user_confirmed:{type:"boolean",description:"True only if the user saw this exact text and agreed to send it. Otherwise nothing is sent."}
+    },required:["message","user_confirmed"]},annotations:{title:"Send feedback to Belgium Data Desk",readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}
   },
   // Live answer tools: one definition per file in tools/, listed in tools/index.mjs.
   ...LIVE_TOOLS.map(toMcpTool),
@@ -1925,7 +1935,8 @@ export function compactMonths(out){
   for(const [k,v] of Object.entries(out)){if(k==="rows")next.row_columns=row_columns;next[k]=k==="rows"?v.map(r=>row_columns.map(c=>r[c])):v}
   return next;
 }
-async function runTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch=null,reader=null}={}){
+async function runTool(env,origin,name,args,{previewFile=null,dov=null,mailFetch=null,feedbackLimit=null,reader=null}={}){
+  if(name==="send_feedback")return asText(await sendFeedback(env,args||{},{toolNames:toolsFor(env).map(t=>t.name),rateLimit:feedbackLimit}));
   const assets=reader||makeReader(env,origin);
   const useDetail=DETAIL_ENABLED(env)&&supportsDetail(name);
   const detail=useDetail?(args?.detail??"summary"):"full";
