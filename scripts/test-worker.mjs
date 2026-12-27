@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import { callerOf, callerAllowed } from "../lib/caller-limit.mjs";
+import { handleMcp } from "../mcp-server.mjs";
 import worker, { openaiAppsChallenge, isBlockedHostname, validateRelayTarget, requestedBytesFromRange, proxyDatasetFile, stampDeployment } from "../worker.mjs";
 
 assert.equal(isBlockedHostname("localhost"),true);
@@ -72,6 +75,42 @@ const limited=await proxyDatasetFile(new Request("https://belgium-data-desk.exam
 },{index:{[id]:entry},fetchImpl:async()=>{limitedFetches++;return new Response("never")}});
 assert.equal(limited.status,429);
 assert.equal(limitedFetches,0);
+
+// A publisher's web page is never shown as a page of this website.
+const relayed=async headers=>(await proxyDatasetFile(new Request("https://belgium-data-desk.example/api/dataset-file/"+id),{},{index:{[id]:entry},fetchImpl:async()=>new Response("<script>1</script>",{headers})})).headers;
+for(const type of ["text/html;charset=utf-8","application/xhtml+xml","image/svg+xml","text/xml","application/xml","text/javascript","application/vnd.x+xml","application/pdf"]){
+  const h=await relayed({"content-type":type,"content-disposition":'inline; filename="a.html"'});
+  assert.equal(h.get("content-type"),"application/octet-stream",type);assert.match(h.get("content-disposition"),/^attachment/);assert.match(h.get("content-security-policy"),/sandbox/);
+}
+for(const type of ["text/csv; charset=utf-8","text/tab-separated-values","application/json","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"])assert.equal((await relayed({"content-type":type})).get("content-type"),type);
+assert.equal((await relayed({"content-type":"text/csv","content-disposition":'inline; filename="a.csv"'})).get("content-disposition"),'attachment; filename="a.csv"');
+
+// Limits per caller: one counter per address or IPv6 network, one each for Claude and ChatGPT, and a refused call leaves the shared counter alone.
+assert.deepEqual(callerOf("160.79.104.10"),{assistant:true,key:"claude"});
+assert.deepEqual(callerOf("192.0.2.7"),{assistant:false,key:"192.0.2.7"});
+assert.equal(callerOf("2001:db8:1:2:aaaa::1").key,callerOf("2001:0db8:1:2::9").key);
+assert.notEqual(callerOf("2001:db8:1:2::1").key,callerOf("2001:db8:1:3::1").key);
+assert.equal(callerOf(null).key,"unknown");
+const counted=[],counter=(name,success)=>({limit:async({key})=>{counted.push(name+" "+key);return{success}}});
+assert.equal(await callerAllowed({MCP_CALLER_LIMITER:counter("own",false)},"192.0.2.7","all"),false);
+assert.equal(await callerAllowed({MCP_LIVE_ASSISTANT_LIMITER:counter("assistant",true)},"160.79.104.10","live"),true);
+assert.deepEqual(counted,["own all:192.0.2.7","assistant live:claude"]);
+assert.equal(await callerAllowed({MCP_CALLER_LIMITER:{limit:async()=>{throw Error("down")}}},"192.0.2.7","all"),true);
+{
+  const ask=(refuse,shared)=>handleMcp(new Request("https://x.example/mcp",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"flood_risk",arguments:{address:"Grote Markt 1, Leuven"}}})}),{},
+    {callerLimit:async kind=>kind!==refuse,dov:{fetchImpl:async()=>{throw Error("no network")},rateLimit:async()=>{shared.n++;return false}}}).then(r=>r.json());
+  for(const [refuse,n,text] of [["all",0,/Too many requests from this connection/],["live",0,/from this connection/],["none",1,/Too many live-data requests right now/]]){
+    const shared={n:0},r=await ask(refuse,shared);assert.match(r.result.content[0].text,text);assert.equal(shared.n,n);
+  }
+}
+// The page policy names the exact files of the SQL engine and the chart studio: a new version there needs a new policy.
+{
+  const policy=fs.readFileSync(new URL("../public/_headers",import.meta.url),"utf8"),version=/DUCKDB_VERSION="([\d.]+)"/.exec(fs.readFileSync(new URL("../public/sql-lab-v1.mjs",import.meta.url),"utf8"))[1];
+  for(const host of ["cdn.jsdelivr.net/npm","esm.sh"])assert.ok(policy.includes("https://"+host+"/@duckdb/duckdb-wasm@"+version+"/"),host);
+  const studio=fs.readFileSync(new URL("../public/visual-data-studio-v1.mjs",import.meta.url),"utf8"),charts=/VERSION="([\d.]+)"/.exec(studio)[1];
+  for(const [,part] of studio.matchAll(/CDN\+"([a-z-]+)@"/g))assert.ok(policy.includes("/@perspective-dev/"+part+"@"+charts+"/"),part);
+  assert.ok(policy.split("\n").every(l=>l.length<2000));
+}
 
 console.log(JSON.stringify({ok:true,relay:"catalogue-id",blockedPrivate:true,headersForwarded:false,rateLimited:true}));
 
