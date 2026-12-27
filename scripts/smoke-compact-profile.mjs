@@ -1,5 +1,6 @@
 // Production compact profile verification; no extra live upstream requests.
 // Compare the exact same immutable catalogue record over both endpoints.
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
 import {callExpectedDeployment} from "./smoke-retry.mjs";
@@ -15,7 +16,7 @@ async function rpc(profile,method,params){
   assert.equal(x.status,200);const j=JSON.parse(x.body);assert.ok(j.result&&!j.error,JSON.stringify(j.error));return {result:j.result,bytes:Buffer.byteLength(x.body)};
 }
 const legacy=(await rpc(null,"tools/list",{})).result.tools,compact=(await rpc("compact","tools/list",{})).result.tools;
-assert.deepEqual(legacy.map(t=>t.name),compact.map(t=>t.name));assert.equal(legacy.length,24);
+assert.deepEqual(legacy.map(t=>t.name),compact.map(t=>t.name));assert.equal(legacy.length,JSON.parse(readFileSync(new URL("../mcp-public-contract.lock.json",import.meta.url),"utf8")).count);
 const supported=["electricity_grid","get_dataset","train_punctuality","search_datasets","catalogue_overview","preview_dataset"];
 for(const n of supported){assert.equal(legacy.find(t=>t.name===n).inputSchema.properties.detail,undefined);assert.deepEqual(compact.find(t=>t.name===n).inputSchema.properties.detail.enum,["summary","full"])}
 const args={id:"harvest:brussels-open-data:bornes-de-recharge-pour-voitures-electriques-rbc"},call=(profile,arguments_)=>rpc(profile,"tools/call",{name:"get_dataset",arguments:arguments_});
