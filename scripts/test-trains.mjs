@@ -275,6 +275,10 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   assert.match(out.key_facts.at(-1),/cancelled train leaves no trace/);
   assert.equal(out.outbound.trains_list[0].on_time,false);assert.equal(out.outbound.trains_list[1].on_time,true);
 }
+{ // No direct train on a Saturday says nothing about working days.
+  const out=await run({from_station:"Leuven",to_station:"Groot"},{pair:PAIR.filter(r=>r.ptcar_lg_nm_nl==="LEUVEN")});
+  assert.match(out.error,/^No train stopped at both Leuven and Groot yesterday.*Saturday 14 November fell in a weekend: there may be direct trains on working days/);
+}
 { // A busy corridor must not silently lose later trains; compact table has all matched rows.
   const pair=Array.from({length:61},(_,i)=>[
     R(String(1000+i),"S1: LEUVEN -> GROOT","LEUVEN",{dep:"08:00",dd:0}),
