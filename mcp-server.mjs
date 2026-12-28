@@ -6,6 +6,7 @@ import { gdpAnswer } from "./regional-gdp.mjs";
 import { figureRoute } from "./figure-intent.mjs";
 import { placeRoute } from "./place-question.mjs";
 import { taxRoute } from "./tax-question.mjs";
+import { bankruptcyRoute, eatingPlacesRoute, inspectionQuestion, businessRentQuestion } from "./business-question.mjs";
 import { previewSource } from "./preview-source.mjs";
 import { REGISTER_NOTE, registerFileRole } from "./public/register-files-v1.mjs";
 import { layerOf, readFeatures } from "./layer-preview.mjs";
@@ -148,7 +149,7 @@ export const isVmmPublisher=s=>/^(?:flanders environment agency|vlaamse milieuma
 /** "personenbelasting" (income tax) shares its first six letters with "personenwagens" (cars): these compounds are never matched by prefix. */
 const PERSON_COMPOUND=/^personen[a-z]{4,}/;
 /** Words of a spoken question that name no subject. They would use up the few words a search ranks ("which municipality has the lowest ..."). */
-const QUESTION_WORDS=new Set("which what who where when how much many has have had does do did can could should it its or than there we our you your i my me welke welk wat wie waar wanneer hoe hoeveel heeft hebben kan kunnen moet er of dan wij we onze ons ik mijn je jouw quel quelle quels quelles qui quoi ou quand comment combien ont peut doit il elle nous notre nos je mon ma mes lowest highest cheapest best laagste hoogste goedkoopste beste moins cher meilleur meilleure".split(" "));
+const QUESTION_WORDS=new Set("which what who where when how much many has have had does do did can could should it its or than there we our you your i my me welke welk wat wie waar wanneer hoe hoeveel heeft hebben kan kunnen moet er of dan wij we onze ons ik mijn je jouw quel quelle quels quelles qui quoi ou quand comment combien ont fait font peut doit il elle nous notre nos je mon ma mes lowest highest cheapest best laagste hoogste goedkoopste beste moins cher meilleur meilleure".split(" "));
 /** The words that carry the subject, when a question is longer than a search can rank; otherwise the words as they are. */
 export function subjectWords(tokens,places=new Set()){
   if(tokens.length<=MAX_QUERY_TOKENS)return tokens;
@@ -462,6 +463,9 @@ async function searchWithFigures(reader,args={}){
     const t=out.related_tool,settled=t&&(t.places||t.topic||t.dataset_id)||Object.keys(out).some(k=>k.endsWith("_observation"));
     if(settled||args.topic||args.language||args.open_licence_only||args.covers_year!=null)return out;
     const tax=await taxRoute(args.query,reader).catch(()=>null);if(tax)return{...out,related_tool:tax};
+    const business=await bankruptcyRoute(args.query,reader).catch(()=>null)||await eatingPlacesRoute(args.query,reader).catch(()=>null);
+    if(business)return sourceFirst(reader,{...out,related_tool:business},Number(args.limit)||10);
+    if(businessRentQuestion(args.query)){const {related_tool,...rest}=out;return{...rest,reviewed_query_note:"The rent figures here are for homes. No reviewed source in this catalogue gives the rent of shops, offices or restaurants per municipality."}}
     const route=await figureRoute(args.query,reader).catch(()=>null);
     if(!route&&!t&&out.guidance?.need==="rents per municipality"&&!/\b(?:apartments?|appartement(?:en|s)?|flats?|hous(?:e|es)|huis|huizen|maisons?|studios?|kot(?:en)?)\b/i.test(args.query))return{...out,related_tool:{name:"real_estate_prices",market:"rent",why:"real_estate_prices with market 'rent' gives the median rent of registered leases for a municipality, province or region, and ranks municipalities. It has no average rent."}};
     // A place named beside a live subject used to cost the pointer: "weather" named the tool, "weather Bruges" did not.
@@ -473,7 +477,7 @@ async function searchWithFigures(reader,args={}){
   return{query,scope,...gdp,...rest};
 }
 /** The reviewed catalogue record behind a figure. Labour rates have none: the datasets listed cover other ages and periods than the quarterly table they come from. */
-const FIGURE_SOURCE={real_estate_prices:t=>t.market==="rent"?"national:1-3-20-GemiddeldeEnMedianeHuurwaardenWoningenGemeenten-LoyersMoyensEtMediansHabitationsCommunes":"national:NodeID1675",belgian_statistics:t=>t.topic==="income"?"curated:statbel-fiscal-income-municipality":null};
+const FIGURE_SOURCE={real_estate_prices:t=>t.market==="rent"?"national:1-3-20-GemiddeldeEnMedianeHuurwaardenWoningenGemeenten-LoyersMoyensEtMediansHabitationsCommunes":"national:NodeID1675",belgian_statistics:t=>t.topic==="income"?"curated:statbel-fiscal-income-municipality":t.topic==="profile"?"national:favv-afsca-operators":null,bankruptcy_statistics:()=>BANKRUPTCY_ID};
 /** The dataset a figure comes from goes first: word matches alone put a soil map of Hasselt above the sales behind "huizenprijzen Hasselt". */
 async function sourceFirst(reader,out,limit){
   const id=FIGURE_SOURCE[out.related_tool.name]?.(out.related_tool);if(!id)return out;
@@ -888,7 +892,14 @@ async function searchCatalogue(reader,args){
   // Candidates: most concepts covered, then highest weighted match, then catalogue rank (a smaller index is a better-evidenced record).
   // Period and language filters apply to every candidate (one small facet file), not just to the few documents read below.
 
-  const candidates=[...counts].filter(([idx])=>passes(idx)&&(!(explicitConjunction||vmmReport)||covered.get(idx)===tokens.length)&&requiredSubjectConcepts.every(i=>own[i].has(idx)||related[i].has(idx))).sort((x,y)=>covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
+  // A record that only shares the town, the year or a question word with the question is about something else: "faillites horeca Liège" gave used cars by province.
+  let subjectHit=null;
+  if(tokens.length>1&&![...covered.values()].some(n=>n===tokens.length)&&reader.reads<MAX_ASSET_READS-6){
+    const aside=await Promise.all(tokens.map(async t=>QUESTION_WORDS.has(t)||/^(?:19|20)\d{2}$/.test(t)||t.length>=4&&!["country",undefined].includes((await reviewedSearchPlace(reader,t))?.type)));
+    if(aside.includes(true)&&aside.includes(false)){subjectHit=new Set();tokens.forEach((t,i)=>{if(!aside[i])for(const s of [own[i],related[i]])for(const x of s)subjectHit.add(x)})}
+  }
+  const offSubject=idx=>subjectHit&&!subjectHit.has(idx)?1:0;
+  const candidates=[...counts].filter(([idx])=>passes(idx)&&(!(explicitConjunction||vmmReport)||covered.get(idx)===tokens.length)&&requiredSubjectConcepts.every(i=>own[i].has(idx)||related[i].has(idx))).sort((x,y)=>offSubject(x[0])-offSubject(y[0])||covered.get(y[0])-covered.get(x[0])||y[1]-x[1]||x[0]-y[0]).slice(0,CANDIDATE_POOL);
   const docChunks=new Map(),scored=[];let skipped=0;
   const docAt=async idx=>{
     const chunk=Math.floor(idx/DOC_CHUNK);
@@ -897,7 +908,7 @@ async function searchCatalogue(reader,args){
   };
   // For a common need (population, enterprise register, air quality...) the hand-reviewed authoritative source goes first, with the reason.
   // Naming the food agency beside its inspections asks for the same lists as 'restaurant inspections'; the agency's name alone stays a publisher search.
-  const agencyInspections=/^(?=.*\b(?:favv|afsca|fasfc)\b)(?=.*\b(?:inspect\w+|controles?)\b)(?:(?:favv|afsca|fasfc|inspecti\w+|controles?|restaurants?|horeca|van|de|du|des|la|l|the|by)\s*)+$/.test(norm(intentQuery).replace(/[^a-z]+/g," ").trim());
+  const agencyInspections=await inspectionQuestion(rawQuery.slice(0,200),reader).catch(()=>false);
   const candidateAuthority=(!reviewedSubjects.length||agencyInspections)&&!explicitConjunction&&!vmmReport&&(scope==="datasets"||scope==="all")?authoritiesFor(tokenize(intentQuery,{cap:10}),{vatIntent,modelIntent:regionalModelIntent(tokenize(intentQuery,{cap:40})),schoolIntent:schoolDirectoryIntent(tokenize(intentQuery,{cap:200})),propertyPriceIntent:municipalPropertyPriceIntent(tokenize(intentQuery,{cap:200}))})[0]:null;
   const authority=year&&candidateAuthority?.need==="solar power"?null:candidateAuthority;
   const localPvAuthority=authority?.need.startsWith("municipal photovoltaic");
@@ -947,7 +958,7 @@ async function searchCatalogue(reader,args){
   // A strong title hit or rare word cannot outrank a complete lexical match
   // by omitting another requested concept. Reviewed pins remain a separate tier.
   const lifecycleIntent=lifecycleSearchIntent(rawQuery);
-  scored.sort((x,y)=>Number(y.exactTitle)-Number(x.exactTitle)||
+  scored.sort((x,y)=>Number(y.exactTitle)-Number(x.exactTitle)||offSubject(x.idx)-offSubject(y.idx)||
     (y.partial?.length??tokens.length)-(x.partial?.length??tokens.length)||
     (year?Number(!!y.d.ry?.includes(year))-Number(!!x.d.ry?.includes(year)):0)||
     lifecycleRank(x.d.id,x.d.w,{...lifecycleIntent,historical:lifecycleIntent.historical||!!year})-lifecycleRank(y.d.id,y.d.w,{...lifecycleIntent,historical:lifecycleIntent.historical||!!year})||(vmmReport?(y.d.y?.[1]||0)-(x.d.y?.[1]||0):0)||y.score-x.score);

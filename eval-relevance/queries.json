@@ -1558,5 +1558,20 @@
     "q": "opcentiemen onroerende voorheffing",
     "expect": "opcentiemen",
     "required_top1": "^Municipal taxes in Flanders"
+  },
+  {
+    "q": "faillites horeca Liège Namur",
+    "expect": "bankruptc",
+    "required_top1": "^Monthly evolution of bankruptcies"
+  },
+  {
+    "q": "inspections AFSCA restaurants Liège",
+    "expect": "smiley|operators",
+    "required_top1": "^Smiley List"
+  },
+  {
+    "q": "nombre de restaurants par commune",
+    "expect": "operators|restaurant",
+    "required_top1": "^List of operators"
   }
 ]
