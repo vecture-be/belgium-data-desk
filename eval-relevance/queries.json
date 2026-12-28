@@ -1548,5 +1548,15 @@
     "q": "parkeerplaatsen Brussel",
     "expect": "parking",
     "required_top1": "^On-street parking"
+  },
+  {
+    "q": "Which municipality has the lowest municipal tax, Aalst or Geraardsbergen?",
+    "expect": "municipal taxes|gemeentebelasting",
+    "required_top1": "^Municipal taxes in Flanders"
+  },
+  {
+    "q": "opcentiemen onroerende voorheffing",
+    "expect": "opcentiemen",
+    "required_top1": "^Municipal taxes in Flanders"
   }
 ]

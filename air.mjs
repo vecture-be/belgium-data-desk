@@ -225,7 +225,7 @@ export async function airQuality(client,args,{assets}={}){
   if(cacheFallback.length)facts.push("IRCEL refresh failed for "+cacheFallback.map(([k])=>k.replaceAll("_"," ")).join(" and ")+"; previously validated observations are shown with their original timestamps.");
   const summaryHourly=valid.filter(o=>o.p!=="bc"||!bcQuality);
   if(summaryHourly.length)facts.push((isCurrent?"RECENT HOURLY MODEL":"LATEST AVAILABLE HOURLY MODEL (not necessarily current)")+ " (4 km cell"+(commonTime?", "+commonTime:"; timestamps differ or are unknown")+"): "+summaryHourly.map(o=>labels[o.p]+" "+o.v+(!commonTime&&o.time?" at "+o.time:"")).join(", ")+" µg/m³.");
-  if(bcQuality)facts.push("Black carbon: the RIO hourly source layer has an unresolved nationwide unit/scale concern"+(localBc?"; a local same-hour difference of at least 50-fold was observed":"; no qualifying local discrepancy was established")+". The model value is withheld from this summary; the unverified source value is retained in now and bc_model_quality. Do not infer a conversion factor.");
+  if(bcQuality)facts.push("Black carbon: the RIO hourly source layer has an unresolved nationwide unit/scale concern"+(localBc?"; a local same-hour difference of at least 50-fold was observed":"; no qualifying local discrepancy was established")+". The model value is withheld from this summary (see bc_model_quality).");
   if(forecast?.[0]?.belaqi)facts.push("BelAQI forecast: today ("+forecast[0].date+") "+forecast[0].belaqi+" ("+forecast[0].label+")"+forecast.slice(1).filter(f=>f.belaqi).map(f=>", "+f.date+" "+f.belaqi+" ("+f.label+")").join("")+" on IRCEL's 1 (excellent) to 10 (horrible) scale.");
   const an=streetOut||annualOut;
   const annualAvailable=annual.filter(p=>an?.[p]);
@@ -298,7 +298,7 @@ export async function airQuality(client,args,{assets}={}){
   if(missingLocalCurrent.length)missing.push("current local station observations for "+missingLocalCurrent.map(p=>labels[p]).join(", "));
   if(missingLocalRecent.length)missing.push("local observations within the last "+STATION_DELAYED_H+" h for "+missingLocalRecent.map(p=>labels[p]).join(", "));
   if(!Object.keys(nearestLocalByPollutant).length||stations?.error||stations?.lookup_status!=="ok"||stations?.stations?.some(s=>s.error||s.conflicting_latest_pollutants?.length||s.unsupported_unit_pollutants?.length))missing.push("station observations");
-  if(missing.length)facts.push("Incomplete or not current: "+missing.join(", ")+". Missing data are not interpreted as zero or clean air.");
+  if(missing.length)facts.push("Incomplete or not current: "+missing.filter(m=>m!=="station observations"||!missingLocalCurrent.length).join(", ")+". Missing data are not interpreted as zero or clean air.");
   if(!facts.length)return{error:"IRCEL returned no usable observations."};
   // the source-quality note on black carbon comes after the readings people ask for
   const bcNotes=facts.filter(f=>f.startsWith("Black carbon:"));if(bcNotes.length)facts.splice(0,facts.length,...facts.filter(f=>!bcNotes.includes(f)),...bcNotes);

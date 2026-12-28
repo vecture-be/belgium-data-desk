@@ -183,7 +183,17 @@ function incFacts(rows,year,baseline){
     series:history.map(r=>[r.year,per(r)]),series_complete:history.length===cur.year-Math.max(baseline??all[0].year,cur.year-9)+1});
 }
 
+/** The two taxes a municipality sets itself (scripts/build-municipal-tax.mjs). Null when unknown: a missing rate never costs the income answer. */
+async function municipalTax(assets,key){
+  const t=await Promise.resolve(assets.json("/statbel/municipal-tax-v1.json")).catch(()=>null),r=t?.rates?.[key];if(!r)return null;
+  const fl=r.length>2,m=t.meta.flanders;
+  return clean({assessment_year:r[0],income_tax_surcharge_pct:r[1],income_tax_surcharge_pct_year_before:fl?r[2]:null,property_tax_surcharge_opcentiemen:fl?r[3]:null,property_tax_surcharge_opcentiemen_year_before:fl?r[4]:null,remark:r[5],
+    flemish_mean:fl?{income_tax_surcharge_pct:m.mean_income_tax_surcharge_pct,property_tax_surcharge_opcentiemen:m.mean_property_tax_surcharge,note:"Plain mean of the "+m.municipalities+" municipalities."}:null,
+    source:fl?{publisher:"Agentschap Binnenlands Bestuur (Flemish Government)",page:m.page}:{publisher:"FPS Finance",page:t.meta.other.page,file:t.meta.other.file,licence:"CC0 1.0"}});
+}
+const taxFact=(name,t)=>name+": municipal surcharge on income tax "+t.income_tax_surcharge_pct+" %"+(t.property_tax_surcharge_opcentiemen!=null?", municipal surcharge on property tax "+t.property_tax_surcharge_opcentiemen.toLocaleString("en")+" opcentiemen":"")+" (assessment year "+t.assessment_year+(t.flemish_mean?"; Flemish mean "+t.flemish_mean.income_tax_surcharge_pct+" % and "+Math.round(t.flemish_mean.property_tax_surcharge_opcentiemen):"")+").";
 const DEF={
+  municipal_tax:"The income-tax surcharge is a percentage of the federal and regional income tax due, not of income. Opcentiemen are a surcharge on the regional property tax (onroerende voorheffing): 100 opcentiemen add 100 % of the basic levy. They compare within Flanders only, because the basic levy differs per region; the province adds its own. An assessment year taxes the income of the year before.",
   population:"Registered population on 1 January (National Register, incl. the foreigners' register; excludes the waiting register of asylum seekers). Non-Belgian = nationality, not country of birth. Earlier years are summed onto the 2025 municipalities.",
   income:"Net taxable income from personal income tax returns, by place of residence, for the income year (assessed the following year). Per inhabitant = total divided by residents on 1 January of the assessment year (income year + 1); per declaration = divided by declarations with non-zero taxable income (be.STAT's definition). Not disposable income, not inflation-adjusted. This reviewed snapshot does not contain medians; Statbel separately publishes median income per declaration, which is not median income per inhabitant."
 };
@@ -197,7 +207,8 @@ async function placeFigures(P,assets,r,year,incomeYear){
   const s=await series(P,assets,r);if(!s)return{place:label(P,r),type:r.type,error:"no figures for the requested place"};
   const out={place:label(P,r),type:r.type,...(r.type==="municipality"?{nis_code:r.key,province:P.data.places[r.key].prov_nl,region:P.data.places[r.key].region_nl}:r.type==="country"?{}:{nis_code:r.key}),
     ...(r.merged_from?{note:r.merged_from+" merged into this municipality on 1 January 2025; figures are for the merged municipality."}:{}),...(r.note?{note:r.note}:{}),
-    pop:popFacts(s.pop,year,P.data.meta.population.years[0]),income:incFacts(s.income,incomeYear,P.data.meta.income.years[0])};
+    pop:popFacts(s.pop,year,P.data.meta.population.years[0]),income:incFacts(s.income,incomeYear,P.data.meta.income.years[0]),
+    ...(r.type==="municipality"?{municipal_tax:await municipalTax(assets,r.key)}:{})};
   return out;
 }
 async function ranking(P,assets,args){
@@ -503,11 +514,12 @@ export async function belgianStatistics(client,args,{assets}={}){
   // Preserve the existing explicit-period error when no requested measure
   // can be answered. Do not silently substitute another year or context.
   if(!requestedAvailable&&(year!==undefined||incomeYear!==undefined))return{error:"No usable observations for the requested reference year(s). "+requestedErrors.map(e=>e.place+" ("+e.measure+"): "+e.error).join("; "),requested_places:requestedPlaces,observation_errors:observationErrors,observation_coverage:coverage};
-  const show=(f,i)=>clean({...f,role:i<resolved.length?"requested":"context",pop:topic==="income"?undefined:f.pop,income:topic==="population"?undefined:f.income});
+  const show=(f,i)=>clean({...f,role:i<resolved.length?"requested":"context",pop:topic==="income"?undefined:f.pop,income:topic==="population"?undefined:f.income,municipal_tax:topic==="population"?undefined:f.municipal_tax||undefined});
   const facts=figs.slice(0,resolved.length).map(f=>{
     const s=[];
     if(topic!=="income"&&f.pop&&!f.pop.error)s.push(f.place+": "+f.pop.population.toLocaleString("en")+" inhabitants on "+f.pop.reference_date+(f.pop.change_since?" ("+(f.pop.change_since.change_pct>=0?"+":"")+f.pop.change_since.change_pct+" % since "+f.pop.change_since.year+")":"")+"; "+f.pop.share_65_plus_pct+" % aged 65+, "+f.pop.non_belgian_nationality_pct+" % non-Belgian nationality.");
     if(topic!=="population"&&f.income&&!f.income.error)s.push(f.place+": average net taxable income "+f.income.average_net_taxable_income_per_inhabitant_eur.toLocaleString("en")+" € per inhabitant in income year "+f.income.income_year+(f.income.change_5y?" ("+(f.income.change_5y.change_pct>=0?"+":"")+f.income.change_5y.change_pct+" % in 5 years, nominal)":"")+".");
+    if(topic!=="population"&&f.municipal_tax)s.push(taxFact(f.place,f.municipal_tax));
     if(topic!=="income"&&(!f.pop||f.pop.error))s.push((f.place||"Requested place")+": population for "+py+" is unavailable.");
     if(topic!=="population"&&(!f.income||f.income.error))s.push((f.place||"Requested place")+": income for "+iy+" is unavailable.");
     return s.join(" ");
@@ -519,7 +531,7 @@ export async function belgianStatistics(client,args,{assets}={}){
   if(figs.length>resolved.length){const ctx=figs.slice(resolved.length).map(f=>(f.place||"Context area").split(" / ")[0]+" "+(topic==="income"?(f.income?.average_net_taxable_income_per_inhabitant_eur!=null?f.income.average_net_taxable_income_per_inhabitant_eur.toLocaleString("en")+" €":"unavailable"):(f.pop?.share_65_plus_pct!=null?f.pop.share_65_plus_pct+" % 65+":"unavailable")));facts.push("Context: "+ctx.join("; ")+".")}
   const allFacts=facts.filter(Boolean);
   return clean({key_facts:allFacts.slice(0,10),...(allFacts.length>10?{additional_facts:allFacts.slice(10)}:{}),topic,population_reference_year:topic==="income"?null:py,income_reference_year:topic==="population"?null:iy,places:figs.map(show),requested_places:requestedPlaces,observation_coverage:coverage,...(observationErrors.length?{observation_errors:observationErrors}:{}),...(requestedAvailable&&(placeErrors.length||requestedErrors.length)?{partial_success:true}:{}),...(placeErrors.length?{place_errors:placeErrors}:{}),
-    definitions:clean({population:topic==="income"?null:DEF.population,income:topic==="population"?null:DEF.income}),
+    definitions:clean({population:topic==="income"?null:DEF.population,income:topic==="population"?null:DEF.income,municipal_tax:topic!=="population"&&figs.slice(0,resolved.length).some(f=>f.municipal_tax)?DEF.municipal_tax:null}),
     boundaries:P.data.meta.boundaries,
     provenance:snapshotProvenance(topic==="population"?["population"]:topic==="income"?["income"]:["population","income"],P.data.meta,py,iy)});
 }

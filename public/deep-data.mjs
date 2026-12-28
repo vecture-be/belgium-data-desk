@@ -287,6 +287,15 @@ export const EXTRA_SOURCES=[
     "verifiedNote":"The 2024 archive publishes a municipality-results ZIP plus election-specific XLSX tables at several electoral grains."
   },
   {
+    "id":"abb","name":"Flemish Municipal Tax Rates","org":"Agentschap Binnenlands Bestuur","url":"https://www.vlaanderen.be/lokaal-bestuur/financiering/opcentiemen-en-aanvullende-lokale-belastingen/aanslagvoeten-per-gemeente","region":"Flanders",
+    "access":["Download"],"topics":["Taxes","Local government","Economy"],"formats":["CSV","XLSX"],"friction":"Low",
+    "summary":"The two main taxes each Flemish municipality sets: the surcharge on personal income tax and the opcentiemen on property tax, per assessment year since 2008.",
+    "use":["Compare municipal tax rates","Follow a municipality's rates over the years","See what changed after a merger"],
+    "note":"Opcentiemen compare within Flanders only. Merged municipalities have separate rows before and after the merger, with the years in the name.",
+    "evidence":[["Tax rates per municipality","https://www.vlaanderen.be/lokaal-bestuur/financiering/opcentiemen-en-aanvullende-lokale-belastingen/aanslagvoeten-per-gemeente"]],
+    "verifiedNote":"Both CSV files were read whole on 28 December 2026: 285 current municipalities, assessment years 2008-2026."
+  },
+  {
     "id":"opgroeien","name":"Opgroeien Childcare Statistics","org":"Agentschap Opgroeien","url":"https://www.opgroeien.be/kennis/cijfers-en-onderzoek/kinderopvang-babys-en-peuters/cijfers-op-maat","region":"Flanders + Brussels",
     "access":["Download","Lookup"],"topics":["Childcare","Society","Population"],"formats":["XLSX","Interactive dashboards"],"friction":"Low",
     "summary":"Local and regional statistics on licensed childcare supply, use, tariffs and coverage, with downloadable Excel files for key capacity indicators.",

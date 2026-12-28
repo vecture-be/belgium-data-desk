@@ -266,7 +266,7 @@ const run=(args,opts)=>atTime(NOW,()=>trainPunctuality(makeDovClient({fetchImpl:
   assert.equal(out.mode,"journey");
   assert.equal(out.outbound.trains,3);assert.equal(out.outbound.on_time,1);assert.equal(out.outbound.late_15_plus,1);assert.equal(out.outbound.late_6_to_15,1);
   assert.equal(out.outbound.scheduled_minutes_median,30);assert.equal(out.outbound.scheduled_minutes_fastest,25);assert.equal(out.outbound.actual_minutes_median,36);
-  assert.deepEqual(out.outbound.by_period,[{period:"morning peak (departing 06:00-08:59)",trains:2,on_time_pct:50}]);
+  assert.deepEqual(out.outbound.by_period,[{period:"morning hours (departing 06:00-08:59)",trains:2,on_time_pct:50}]);   // 14 November 2026 is a Saturday: no commuter peak
   assert.match(out.key_facts[0],/^Leuven → Groot yesterday \(Saturday 14 November\): 3 direct trains stopped at both; 1 of 3 \(33\.3 %\) arrived at Groot less than 6 minutes late, average arrival delay 8\.6 min, 1 at least 15 minutes late\.$/);
   assert.match(out.key_facts.find(f=>f.startsWith("Most delayed")),/^Most delayed on arrival at Groot: train 500 \(IC 01 X → Y, 23:50 from Leuven\) 16\.7 min late; train 100/);
   assert.match(out.key_facts.find(f=>f.startsWith("Return direction")),/Groot → Leuven: 1 direct train, 100 % arrived less than 6 minutes late/);

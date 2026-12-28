@@ -357,10 +357,18 @@ export function connectionEvidence(rows,A,B){
 }
 export function connections(rows,A,B){return connectionEvidence(rows,A,B).trains}
 const PERIODS=[["morning peak (departing 06:00-08:59)",6,9],["evening peak (departing 16:00-18:59)",16,19]];
-function summariseLeg(list){
+/** Weekends and the ten legal holidays run another timetable and carry no commuters: "weekend", "public holiday" or null for a working day. */
+export function dayOff(day){
+  const d=new Date(day+"T12:00:00Z"),y=d.getUTCFullYear();
+  const a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451);
+  const easter=Date.UTC(y,Math.floor((h+l-7*m+114)/31)-1,(h+l-7*m+114)%31+1,12),after=n=>new Date(easter+n*864e5).toISOString().slice(5,10);
+  if(["01-01","05-01","07-21","08-15","11-01","11-11","12-25",after(1),after(39),after(50)].includes(day.slice(5)))return"public holiday";
+  return[0,6].includes(d.getUTCDay())?"weekend":null;
+}
+function summariseLeg(list,off){
   const m=list.filter(x=>x.arr_delay_s!=null),on=m.filter(x=>x.arr_delay_s<ON_TIME_S).length;
   const periods=PERIODS.map(([name,a,b])=>{const p=m.filter(x=>{const h=Number(x.dep.slice(0,2));return h>=a&&h<b}),o=p.filter(x=>x.arr_delay_s<ON_TIME_S).length;
-    return p.length?{period:name,trains:p.length,on_time_pct:pct(pctOf(o,p.length))}:null}).filter(Boolean);
+    return p.length?{period:off?name.replace(/^(\w+) peak/,"$1 hours"):name,trains:p.length,on_time_pct:pct(pctOf(o,p.length))}:null}).filter(Boolean);
   return clean({trains:list.length,measured:m.length,on_time:on,on_time_pct:m.length?pct(pctOf(on,m.length)):null,
     late_6_to_15:m.filter(x=>x.arr_delay_s>=ON_TIME_S&&x.arr_delay_s<900).length,late_15_plus:m.filter(x=>x.arr_delay_s>=900).length,
     average_arrival_delay_min:m.length?mins(m.reduce((n,x)=>n+x.arr_delay_s,0)/m.length):null,median_arrival_delay_min:m.length?mins(median(m.map(x=>x.arr_delay_s))):null,
@@ -396,7 +404,9 @@ async function journeyAnswer(client,from,to){
   const outward=connectionEvidence(r.rows,A,B),inward=connectionEvidence(r.rows,B,A),go=outward.trains,back=inward.trains;
   const nA=titleCase(A),nB=titleCase(B);
   if(!go.length&&!back.length)return{error:!outward.integrity.complete||!inward.integrity.complete?"No unambiguous direct journey could be established from the returned Infrabel observations; some source records were invalid or ambiguous. This is not evidence that no trains ran.":"No train stopped at both "+nA+" and "+nB+" "+(late?when:"yesterday")+" in Infrabel's data. They may need a change of train (this tool follows one train at a time), or no train ran between them that day."};
-  const S=summariseLeg(go),R=summariseLeg(back);
+  const off=dayOff(day),S=summariseLeg(go,off),R=summariseLeg(back,off);
+  // One day says little about a commute: the IC lines on this route by time of day over the latest month, both directions together.
+  const month=await lineMoments(client,[...new Set([...go,...back].map(x=>x.relation).filter(x=>/^IC \d/.test(x||"")))]);
   const facts=[];
   if(!outward.integrity.complete||!inward.integrity.complete)facts.push("Some source services had ambiguous visits, conflicting service identities or invalid planned times; these services are excluded. The following statistics describe only the matched observations, not all direct trains.");
   if(go.length){
@@ -406,7 +416,10 @@ async function journeyAnswer(client,from,to){
     if(worst.length)facts.push("Most delayed on arrival at "+nB+": "+worst.map(x=>"train "+x.train_no+" ("+(x.direction?fmtRel(x.direction)+", ":"")+x.dep+" from "+nA+") "+mins(x.arr_delay_s)+" min late").join("; ")+".");
     if(S.by_period)facts.push("By time of day: "+S.by_period.map(p=>p.period+" "+p.on_time_pct+" % of "+p.trains).join(", ")+".");
   }else facts.push("No direct train stopped at "+nA+" and then "+nB+" "+when+" in Infrabel's data.");
+  // straight after the headline: a commuter must not read a quiet day as a working day
+  if(off)facts.splice(outward.integrity.complete&&inward.integrity.complete?1:2,0,weekday(day)+(off==="weekend"?" fell in a weekend":" was a public holiday")+": these trains follow the "+(off==="weekend"?"weekend":"holiday")+" timetable. For a commute, "+(month?"use the working-day peak figures below":"working days can differ a lot")+", and ask again the day after a working day for the weekday trains.");
   if(back.length)facts.push("Return direction "+nB+" → "+nA+": "+back.length+" direct train"+(back.length>1?"s":"")+(R.measured?", "+R.on_time_pct+" % arrived less than 6 minutes late, average delay "+R.average_arrival_delay_min+" min":"")+".");
+  if(month)facts.push("On working days in "+monthName(month.month)+", on time by line over its whole route: "+month.lines.map(l=>l.line+" "+[["morning peak",l.morning_peak],["evening peak",l.evening_peak]].filter(x=>x[1]).map(([n,v])=>n+" "+v.on_time_pct+" %").join(", ")+(l.weekends?" (weekends "+l.weekends.on_time_pct+" %)":"")).join("; ")+".");
   const mo=s=>pct(s.pct)+" % at "+titleCase(s.nl);
   facts.push("For comparison, in "+monthName(latest.month)+" Infrabel measured "+mo(a.stop)+" and "+mo(b.stop)+" (all trains stopping there, every stop counted).");
   if(inc.rows?.length)facts.push("Major incidents recorded by Infrabel at these stations in the last 13 months: "+inc.rows.slice(0,3).map(fmtIncident).join("; ")+".");
@@ -421,13 +434,25 @@ async function journeyAnswer(client,from,to){
   // observations in one column-labelled table (no additional upstream call).
   const leg=(x,s)=>x.length?{...s,trains_list:list(x),list_returned:x.length>tableThreshold?previewLimit:x.length,list_truncated:x.length>tableThreshold,
     ...(x.length>tableThreshold?{all_trains:trainTable(x,day)}:{})}:null;
-  return{facts,body:{...(late?{complete:false}:{}),journey:clean({from:titleCase(A),to:titleCase(B),date:day,from_ptcar_no:a.stop.id,to_ptcar_no:b.stop.id,
+  return{facts,body:{...(late?{complete:false}:{}),journey:clean({from:titleCase(A),to:titleCase(B),date:day,day_type:off||"working day",from_ptcar_no:a.stop.id,to_ptcar_no:b.stop.id,
       time_basis:"Europe/Brussels local scheduled times; date is the service day. A train may arrive after midnight on the following calendar day."}),
     outbound:leg(go,S),return:leg(back,R),daily_evidence:dailyEvidence,journey_observation_integrity:{outbound:outward.integrity,return:inward.integrity},
-    stations_month:{month:latest.month,[titleCase(A)]:pct(a.stop.pct),[titleCase(B)]:pct(b.stop.pct)},
+    lines_month:month,stations_month:{month:latest.month,[titleCase(A)]:pct(a.stop.pct),[titleCase(B)]:pct(b.stop.pct)},
     major_incidents:inc.rows?.length?inc.rows.map(incidentView):null}};
 }
 
+/** Monthly punctuality of IC lines by time of day; null when Infrabel gives none, which never costs the daily answer. */
+async function lineMoments(client,lines){
+  if(!lines.length)return null;
+  const r=await ods(client,"stiptheid-van-ic-relatie-per-moment",{select:"maand,relatie,moment_of_day,regelmaat,tel",
+    where:"relatie in ("+lines.slice(0,4).map(l=>'"'+l.replace(/"/g,"")+'"').join(",")+")",order_by:"maand desc",limit:"40"},{ttl:6*HOUR,share:MONTHLY}).catch(()=>null);
+  if(!r||r.error||!r.rows?.length)return null;
+  const month=monthOf(r.rows[0].maand),cur=r.rows.filter(x=>monthOf(x.maand)===month);
+  const of=(line,moment)=>{const x=cur.filter(v=>v.relatie===line&&v.moment_of_day===moment&&num(v.tel)>0&&num(v.regelmaat)!=null),t=x.reduce((n,v)=>n+num(v.tel),0);
+    return t?{on_time_pct:pct(x.reduce((n,v)=>n+num(v.tel)*num(v.regelmaat),0)/t),trains:t}:null};
+  const out=lines.map(line=>clean({line,morning_peak:of(line,"Morning peak hour"),evening_peak:of(line,"Evening peak hour"),weekends:of(line,"Weekends")})).filter(l=>l.morning_peak||l.evening_peak);
+  return month&&out.length?{month,lines:out,note:"Both directions of each line together, measured on its whole route, not only between these two stations. Cancelled trains are not counted."}:null;
+}
 // ---------- Infrabel's list of major incidents (monthly, with delay minutes and cancelled trains) ----------
 const fmtIncident=r=>r.date+" "+(r.incident_desciption||"incident")+(r.plaats&&r.plaats!=="-"?" at "+titleCase(r.plaats):"")+(r.lijn&&r.lijn!=="-"?" (line "+r.lijn+")":"")+": "+nf(num(r.min_delay))+" delay minutes, "+nf(num(r.sup))+" trains cancelled";
 const incidentView=r=>clean({date:r.date,place:r.plaats&&r.plaats!=="-"?titleCase(r.plaats):null,line:r.lijn&&r.lijn!=="-"?r.lijn:null,incident:r.incident_desciption,

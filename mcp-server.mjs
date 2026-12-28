@@ -5,6 +5,7 @@
 import { gdpAnswer } from "./regional-gdp.mjs";
 import { figureRoute } from "./figure-intent.mjs";
 import { placeRoute } from "./place-question.mjs";
+import { taxRoute } from "./tax-question.mjs";
 import { previewSource } from "./preview-source.mjs";
 import { REGISTER_NOTE, registerFileRole } from "./public/register-files-v1.mjs";
 import { layerOf, readFeatures } from "./layer-preview.mjs";
@@ -144,6 +145,16 @@ const norm=s=>String(s??"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase
 // lexical tokenizer below intentionally does not, so never use it for identity.
 export const titleIdentity=s=>norm(s).replace(/[^a-z0-9]+/g," ").trim();
 export const isVmmPublisher=s=>/^(?:flanders environment agency|vlaamse milieumaatschappij|vmm)(?: vmm)?$/.test(titleIdentity(s));
+/** "personenbelasting" (income tax) shares its first six letters with "personenwagens" (cars): these compounds are never matched by prefix. */
+const PERSON_COMPOUND=/^personen[a-z]{4,}/;
+/** Words of a spoken question that name no subject. They would use up the few words a search ranks ("which municipality has the lowest ..."). */
+const QUESTION_WORDS=new Set("which what who where when how much many has have had does do did can could should it its or than there we our you your i my me welke welk wat wie waar wanneer hoe hoeveel heeft hebben kan kunnen moet er of dan wij we onze ons ik mijn je jouw quel quelle quels quelles qui quoi ou quand comment combien ont peut doit il elle nous notre nos je mon ma mes lowest highest cheapest best laagste hoogste goedkoopste beste moins cher meilleur meilleure".split(" "));
+/** The words that carry the subject, when a question is longer than a search can rank; otherwise the words as they are. */
+export function subjectWords(tokens,places=new Set()){
+  if(tokens.length<=MAX_QUERY_TOKENS)return tokens;
+  const kept=tokens.filter(t=>!QUESTION_WORDS.has(t));if(kept.length<2)return tokens;
+  return[...kept.filter(t=>!places.has(t)),...kept.filter(t=>places.has(t))];
+}
 export function tokenize(text,{cap=40}={}){
   const out=[];
   for(const w of norm(text).split(/[^a-z0-9]+/)){
@@ -450,6 +461,7 @@ async function searchWithFigures(reader,args={}){
     // An everyday question for one figure gets the tool with its arguments filled in, unless the search already settled or refused a selection.
     const t=out.related_tool,settled=t&&(t.places||t.topic||t.dataset_id)||Object.keys(out).some(k=>k.endsWith("_observation"));
     if(settled||args.topic||args.language||args.open_licence_only||args.covers_year!=null)return out;
+    const tax=await taxRoute(args.query,reader).catch(()=>null);if(tax)return{...out,related_tool:tax};
     const route=await figureRoute(args.query,reader).catch(()=>null);
     if(!route&&!t&&out.guidance?.need==="rents per municipality"&&!/\b(?:apartments?|appartement(?:en|s)?|flats?|hous(?:e|es)|huis|huizen|maisons?|studios?|kot(?:en)?)\b/i.test(args.query))return{...out,related_tool:{name:"real_estate_prices",market:"rent",why:"real_estate_prices with market 'rent' gives the median rent of registered leases for a municipality, province or region, and ranks municipalities. It has no average rent."}};
     // A place named beside a live subject used to cost the pointer: "weather" named the tool, "weather Bruges" did not.
@@ -509,6 +521,15 @@ async function searchCatalogue(reader,args){
     const years=[...new Set((reportQuery.match(/\b(?:19|20)\d{2}\b/g)||[]).map(Number))];
     if(years.length===1){if(explicitYear&&years[0]!==explicitYear)return{error:"Report reference year in the query conflicts with covers_year."};year=years[0]}
     tokens=tokenize(reportQuery,{cap:MAX_QUERY_TOKENS});
+  }
+  // A spoken question or a list of towns can be longer than a search ranks: the subject comes first, then the places, and question words are left out.
+  let leftOut=null;
+  if(!explicitConjunction&&!vmmReport&&!solarYear){
+    const all=tokenize(intentQuery,{cap:40});
+    if(all.length>MAX_QUERY_TOKENS){
+      const places=new Set();for(const t of all)if(t.length>=4&&!QUESTION_WORDS.has(t)&&(await reviewedSearchPlace(reader,t))?.type==="municipality")places.add(t);
+      const ordered=subjectWords(all,places);tokens=ordered.slice(0,MAX_QUERY_TOKENS);leftOut=ordered.slice(MAX_QUERY_TOKENS);
+    }
   }
   if(explicitConjunction&&tokenize(intentQuery,{cap:200}).length>MAX_QUERY_TOKENS)return{query:q,scope,match_status:"query_not_fully_ranked",results:[],reviewed_query_note:"An explicit AND query exceeds the bounded search term budget. Search each subject separately; no joined coverage is established.",note:TRUST_NOTE};
   const unsupportedIncomeMeasure=/\b(?:median|mediane|mediaan|medianeinkommen|disposable|beschikbaar|beschikbare|disponible|gross|bruto|brut|salary|salaries|salaire|salaires|wage|wages|loon|lonen)\b/.test(foldedIntent)&&/\b(?:income|incomes|inkomen|inkomens|revenu|revenus|salary|salaries|salaire|salaires|wage|wages|loon|lonen)\b/.test(foldedIntent);
@@ -853,7 +874,7 @@ async function searchCatalogue(reader,args){
     (!args?.open_licence_only||!Array.isArray(facets.ol)||facets.ol[idx]===1)));
   const complete=()=>{const c=new Map();groups.forEach((g,i)=>{for(const x of new Set([...own[i],...related[i]]))if(inRange(x)&&passes(x))c.set(x,(c.get(x)||0)+1)});return[...c.values()].filter(n=>n===tokens.length).length};
   // Use a fixed recall depth, independent of the requested page size; relax to prefixes when exact recall is low.
-  if(complete()<10)await Promise.all(tokens.map(async(t,i)=>{const pk=isPhotovoltaicTerm(t)||reviewedConceptKey(t)?null:prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
+  if(complete()<10)await Promise.all(tokens.map(async(t,i)=>{const pk=isPhotovoltaicTerm(t)||reviewedConceptKey(t)||PERSON_COMPOUND.test(t)?null:prefixKey(t);if(pk)for(const x of await postings(reader,pk,shards)){own[i].add(x);related[i].delete(x)}}));
   // A rare concept ("air") says more about what the user wants than a common one ("quality"): weight each concept by inverse document
   // frequency, capped so one very rare word cannot outweigh the rest. A record with the user's own word beats one that only has a
   // translation or a broader related word. Matching every concept comes first: "panels" alone (a lab-assay record) must not beat "solar panels".
@@ -909,7 +930,7 @@ async function searchCatalogue(reader,args){
     const title=new Set(tokenize(d.t,{cap:30})),pub=new Set(tokenize(d.p,{cap:6}));
     // A concept named in the title counts far more than one that only appears in the description.
     const titleConcepts=reviewedConceptKeys({title:d.t}),publisherConcepts=reviewedConceptKeys({publisher:d.p});
-    const inTitle=i=>reviewedConceptKey(tokens[i])?groups[i].some(k=>titleConcepts.includes(k)):title.has(tokens[i])||(isPhotovoltaicTerm(tokens[i])?[...title].some(w=>photovoltaicEvidence(w,d.tp)):tokens[i].length>=7&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
+    const inTitle=i=>reviewedConceptKey(tokens[i])?groups[i].some(k=>titleConcepts.includes(k)):title.has(tokens[i])||(isPhotovoltaicTerm(tokens[i])?[...title].some(w=>photovoltaicEvidence(w,d.tp)):tokens[i].length>=7&&!PERSON_COMPOUND.test(tokens[i])&&[...title].some(w=>w.startsWith(tokens[i].slice(0,6))))||groups[i].slice(1).some(w=>title.has(w));
     const match=groups.reduce((s,g,i)=>s+(own[i].has(idx)?1:related[i].has(idx)?RELATED_WEIGHT:0)*weights[i]*(inTitle(i)?TITLE_FACTOR:BODY_FACTOR),0);
     const pubHits=tokens.filter(t=>pub.has(t)||publisherConcepts.includes(reviewedConceptKey(t))).length;
     // Unless the user names the place, a city or province publication is a worse answer than national or regional coverage of the same subject.
@@ -1009,6 +1030,7 @@ async function searchCatalogue(reader,args){
     const normalized=" "+norm(intentQuery).replace(/[^a-z0-9]+/g," ").trim()+" ";
     for(const alias of authority.aliases||[])if(normalized.includes(" "+norm(alias).replace(/[^a-z0-9]+/g," ").trim()+" "))for(const t of tokenize(alias))authorityWords.add(t);
   }
+  for(const w of authority?.covers||[])authorityWords.add(w);
   const authorityMatch=t=>[...authorityWords].some(w=>t===w||(t.length>=5&&w.length>=5&&(authority.completeTerms?t.startsWith(w):t.startsWith(w)||w.startsWith(t))));
   // A topic pin is not evidence that every requested qualifier is covered by
   // that particular record. Do not borrow words from other results or sources.
@@ -1041,7 +1063,7 @@ async function searchCatalogue(reader,args){
   const nowhere=absent.filter(t=>{const i=tokens.indexOf(t);return!own[i].size&&!related[i].size});
   // A bounded lexical search must not imply that it evaluated omitted qualifiers.
   // An exact title can establish all its terms without extra posting reads.
-  const unranked=exactRecord||exactPinned?[]:fullTokens.slice(MAX_QUERY_TOKENS);
+  const unranked=exactRecord||exactPinned?[]:leftOut??fullTokens.slice(MAX_QUERY_TOKENS);
   const exactShown=results.some(r=>titleIdentity(r.title)===normalizedTitle);
   const completeLexical=results.some(r=>!r.matches_only&&!r.authoritative_source&&r.match_basis!=="authoritative_component");
   const matchStatus=!results.length?"no_results":rawQuery.length>200||unranked.length?"query_not_fully_ranked":exactShown?"exact_title":

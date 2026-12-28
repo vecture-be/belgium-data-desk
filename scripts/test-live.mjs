@@ -650,7 +650,7 @@ assert.match(streetFlood.key_facts[0],/^The approximate street-level point/);
 for(const hit of [{...streetHit,Zipcode:"9000"},{...streetHit,Municipality:"Gent"},{...streetHit,Thoroughfarename:"Andere straat"},{...streetHit,Housenumber:"1"}])
   assert.ok((await floodRisk(streetClient(hit),{address:"Markt, 9620 Zottegem"},{assets})).error);
 const municipalFlood=await floodRisk(makeDovClient({fetchImpl:fake([[u=>u.pathname.startsWith("/geolocation"),municipalGeo],[u=>u.hostname==="inspirepub.waterinfo.be",ident],[u=>u.pathname==="/VRBG2025/wfs",vrbg]])}),{address:"Leuven"},{assets});
-assert.match(municipalFlood.key_facts[0],/^The approximate municipality-level point returned for "Leuven":/);
+assert.match(municipalFlood.key_facts[0],/^No single class holds for Leuven .*The one point checked in the centre: class D/);   // a town has no single class
 assert.match((await floodRisk(makeDovClient({fetchImpl:fake([])}),{latitude:50.6326,longitude:5.5797},{assets})).error,/outside the Flemish Region, which these maps cover/);
 // a map that times out is asked once more; the error names VMM (not DOV) and the answer says how to retry
 const timeout=()=>{const e=new Error("timed out");e.name="TimeoutError";throw e};
