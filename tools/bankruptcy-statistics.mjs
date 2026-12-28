@@ -132,14 +132,20 @@ const tool=defineTool({
     const every=new Map(records.filter(r=>r[1]===SECTORS.indexOf(sector)).map(r=>[r[0],r[2]])),li=latest?index(latest.month):null;
     const sum=(a,b)=>{let t=0;for(let i=a;i<=b;i++){if(!every.has(i))return null;t+=every.get(i)}return t};
     const n=v=>v.toLocaleString("en-US"),change=(now,then)=>then>=20?" ("+(now>=then?"+":"")+((now/then-1)*100).toFixed(1)+" %)":"";
+    const some=(v,word,many=word+"s")=>n(v)+" "+(v===1?word:many),BANKR=v=>some(v,"bankruptcy","bankruptcies");
     const context=[],name=areaName(level,area,placeIndex?.places)||level+" "+area,what=(level==="country"?"":" in "+name)+(sector==="ALL"?"":", "+SECTOR_NAMES[sector]);
     if(li!==null){
       const before=sum(li-12,li-12),start=index(latest.month.slice(0,4)+"-01"),year=Number(latest.month.slice(0,4)),ytd=sum(start,li),ytdBefore=sum(start-12,li-12),twelve=sum(li-11,li),twelveBefore=sum(li-23,li-12);
-      if(before!==null)context.push("A year earlier ("+month(li-12)+"): "+n(before)+" bankruptcies"+(change(latest.bankruptcies,before)?"; the latest month is"+change(latest.bankruptcies,before).replace(/[()]/g,"")+" against that":"")+".");
+      if(before!==null)context.push("A year earlier ("+month(li-12)+"): "+BANKR(before)+(change(latest.bankruptcies,before)?"; the latest month is"+change(latest.bankruptcies,before).replace(/[()]/g,"")+" against that":"")+".");
       if(ytd!==null&&ytdBefore!==null&&li>start)context.push("January to "+latest.month+": "+n(ytd)+" bankruptcies, against "+n(ytdBefore)+" in the same months of "+(year-1)+change(ytd,ytdBefore)+".");
       if(twelve!==null)context.push("Twelve months to "+latest.month+": "+n(twelve)+(twelveBefore!==null?", against "+n(twelveBefore)+" in the twelve months before"+change(twelve,twelveBefore):"")+".");
+      else if(li>=11){
+        // a gap used to leave the reader without any total; the published months are added up and the gap is named
+        const have=[],gaps=[];for(let i=li-11;i<=li;i++)(every.has(i)?have:gaps).push(i);
+        if(have.length>=6)context.push("Twelve months to "+latest.month+": "+BANKR(have.reduce((t,i)=>t+every.get(i),0))+" in the "+have.length+" months with a published figure ("+(gaps.length>3?gaps.length+" months have none":"none for "+gaps.map(month).join(", "))+", which is not proof of zero).");
+      }
     }
-    return{key_facts:[...(latest?[latest.month+what+": "+n(latest.bankruptcies)+" bankruptcies and "+n(latest.workers_total)+" associated job losses (latest observed month in this selection; includes estimated salaried-employer losses)."]:[]),...context,
+    return{key_facts:[...(latest?[latest.month+what+": "+BANKR(latest.bankruptcies)+" and "+some(latest.workers_total,"associated job loss","associated job losses")+" (latest observed month in this selection; includes estimated salaried-employer losses)."]:[]),...context,
       rows.length+" monthly observation(s) in the reviewed snapshot for "+(level==="country"?"":name+", ")+level+" "+area+", NACE "+sector+".",
       ...(!meta?["This is a valid current municipality identifier, but no fact for it is represented in the reviewed snapshot."]:[]),
       ...(outside_snapshot_months.length?[outside_snapshot_months.length+" requested month(s) fall outside the reviewed snapshot ("+m.first_month+" to "+m.last_month+"); no observation or zero inferred."]:[]),

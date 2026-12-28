@@ -293,7 +293,7 @@ export const AUTHORITIES=[
   },
   {
     need:"food businesses checked by the FASFC",
-    when:[["inspection","inspections","inspectie","inspecties","controle","controles","hygiene"],["restaurant","restaurants","horeca","food","favv","afsca","fasfc","voedsel","voeding","alimentaire","alimentaires"]],
+    when:[["inspection","inspections","inspectie","inspecties","controle","controles","hygiene","voedselcontrole","voedselcontroles","voedselinspecties"],["restaurant","restaurants","horeca","food","favv","afsca","fasfc","voedsel","voeding","alimentaire","alimentaires"]],
     completeTerms:true,
     unless:["audit","vector","mosquito","ticks","water","drinking"],
     ids:["national:afsca-smiley","national:favv-afsca-operators"],
@@ -500,7 +500,7 @@ export const AUTHORITIES=[
     need:"rents per municipality",
     when:[["huurprijzen","huurprijs","huurwaarden","huurwaarde","loyers"]],
     completeTerms:true,
-    unless:["landbouw","agricole","agricoles","pacht","fermage","index","indexering","indexation","regie"],
+    unless:["landbouw","agricole","agricoles","pacht","fermage","index","indexering","indexation","regie","commercial","commerciaux","commerciale","commerciales","winkelpand","winkelpanden","handelspand","handelspanden","kantoor","kantoren","bureaux","office","offices","retail","shop","shops","magasin","magasins"],
     ids:["national:1-3-20-GemiddeldeEnMedianeHuurwaardenWoningenGemeenten-LoyersMoyensEtMediansHabitationsCommunes"],
     why:"FPS Finance publishes the average and median rent of homes per municipality from registered rental contracts.",
     caveat:"Contracts signed in 2025, so new rents, not what all current tenants pay."
@@ -509,7 +509,7 @@ export const AUTHORITIES=[
     need:"rents per municipality",
     when:[["rent","rents","rental"],["price","prices","average","median","municipality","municipalities","housing","house","houses","apartment","apartments","home","homes"]],
     completeTerms:true,
-    unless:["agricultural","farmland","index","indexation"],
+    unless:["agricultural","farmland","index","indexation","commercial","commerciaux","commerciale","commerciales","winkelpand","winkelpanden","handelspand","handelspanden","kantoor","kantoren","bureaux","office","offices","retail","shop","shops","magasin","magasins"],
     unlessExact:["land"],
     ids:["national:1-3-20-GemiddeldeEnMedianeHuurwaardenWoningenGemeenten-LoyersMoyensEtMediansHabitationsCommunes"],
     why:"FPS Finance publishes the average and median rent of homes per municipality from registered rental contracts.",
@@ -551,7 +551,7 @@ export const AUTHORITIES=[
     completeTerms:true,
     ids:["national:e1ca4fef6e01ddaa8281bbba07d1d9cb1284a33d"],
     why:"Statbel measures arrivals and overnight stays in tourist accommodation, by origin and purpose.",
-    caveat:"Holiday homes rented through platforms are in a separate Statbel dataset, Platform data in residential tourism."
+    caveat:"Holiday homes rented through platforms are in a separate Statbel dataset, Platform data in residential tourism. These files stop at the provinces: they have no figures per municipality."
   },
   {
     need:"sea fishing landings",
@@ -568,7 +568,7 @@ export const AUTHORITIES=[
     completeTerms:true,
     ids:["national:e1ca4fef6e01ddaa8281bbba07d1d9cb1284a33d"],
     why:"Statbel measures arrivals and overnight stays in tourist accommodation, by origin and purpose.",
-    caveat:"Holiday homes rented through platforms are in a separate Statbel dataset, Platform data in residential tourism."
+    caveat:"Holiday homes rented through platforms are in a separate Statbel dataset, Platform data in residential tourism. These files stop at the provinces: they have no figures per municipality."
   },
   {
     need:"international and internal migration",
