@@ -68,6 +68,14 @@ async function verifyFlemishCoverage(client,loc){
   return{covered:true};
 }
 
+/** For a town name: are there mapped flood zones (class C or D) near the centre? One point says nothing about the rest of a municipality. */
+const NEAR_M=1000;
+async function zonesNear(client,service,loc){
+  const q=new URLSearchParams({where:"gridcode>=2",geometry:Math.round(loc.x)+","+Math.round(loc.y),geometryType:"esriGeometryPoint",inSR:"31370",distance:String(NEAR_M),units:"esriSRUnit_Meter",
+    spatialRel:"esriSpatialRelIntersects",returnCountOnly:"true",f:"json"});
+  const r=await getJson(client,BASE+service+"/MapServer/0/query?"+q,{maxBytes:16*1024,ttl:DAY,timeoutMs:MAP_TIMEOUT_MS});
+  return !r.error&&Number.isInteger(r.json?.count)&&r.json.count>=0?r.json.count:null;
+}
 export async function floodRisk(client,args,{assets}={}){
   const w=await resolveLocation(client,args);if(w.error)return{error:w.error.replace("which is the area DOV covers","which these maps cover"),...(w.location?{location:w.location}:{})};
   const loc=w.loc;
@@ -79,7 +87,8 @@ export async function floodRisk(client,args,{assets}={}){
     return{error:!place?"Could not verify the address municipality; flood risk was not assessed.":"The location is outside the Flemish Region, which these maps cover.",
       location:{latitude:loc.latitude,longitude:loc.longitude},...(place?{place}:{})};
   const ask=s=>identify(client,s,Math.round(loc.x),Math.round(loc.y));
-  const res=await Promise.all(MAPS.map(([,s])=>ask(s)));
+  const town=loc.precision==="municipality";
+  const [res,near]=await Promise.all([Promise.all(MAPS.map(([,s])=>ask(s))),town?Promise.all(MAPS.slice(0,2).map(([,s])=>zonesNear(client,s,loc).catch(()=>null))):null]);
   // A map that timed out or answered 5xx is asked once more (the services are slow under load, rarely down), within the request budget.
   let retried=0;
   await Promise.all(res.map(async(r,i)=>{if(r.error&&r.transient){retried++;const again=await ask(MAPS[i][1]);res[i]=again.error?{...again,retried:true}:again}}));
@@ -99,6 +108,13 @@ export async function floodRisk(client,args,{assets}={}){
   facts.push((pointScopeLabel(loc)?pointScopeLabel(loc)+": ":"")+(prone.length?"Flood-prone by the official VMM maps: "+prone.map(([,m])=>"class "+m.class+" ("+m.meaning+") "+m.flooding).join("; ")+"."
     :!failed.length?"Not flood-prone on any of the three official VMM maps (class A: no flooding modelled from rivers, rain or the sea)."
     :"Not flood-prone on the VMM map"+(checked.length>1?"s":"")+" that answered (class A, no flooding modelled "+checked.map(([,,d])=>d).join(" or ")+")."));
+  if(town){
+    const name=place?.municipality||loc.municipality||"this municipality",has=MAPS.slice(0,2).filter((_,i)=>near[i]>0),unknown=near.some(n=>n==null);
+    facts[0]="No single class holds for "+name+" as a whole: flood risk differs from street to street, so ask for the address of the home. "+
+      (has.length?"Zones with a small or medium chance of flooding (class C or D) "+has.map(([,,d])=>d).join(" and ")+" are mapped within 1 km of the centre."+(unknown?" The other map did not answer.":"")
+        :unknown?"Whether flood zones are mapped near the centre could not be checked.":"No class C or D zone from rivers or heavy rain is mapped within 1 km of the centre; parts further out were not checked.")+
+      " The one point checked in the centre: "+(prone.length?prone.map(([,m])=>"class "+m.class+" "+m.flooding).join("; "):failed.length?"class A on the maps that answered":"class A on all three maps")+".";
+  }
   const cached=Object.entries(maps).filter(([,m])=>["cached_within_refresh_window","last_known_good_after_refresh_failure"].includes(m.source_cache?.status));
   if(cached.length)facts.push("Previously checked VMM map classifications are reused for "+cached.map(([k])=>k).join(", ")+"; see per-map check timestamps. Use the official report for a current property assessment.");
   const highestVerified=!failed.length||worst?.class==="D";
@@ -111,7 +127,8 @@ export async function floodRisk(client,args,{assets}={}){
     // A partial observation is a lower bound, except D which is the maximum.
     maps,highest_class:highestVerified?worst?.class:undefined,highest_observed_class:worst?.class,
     highest_class_verified:highestVerified,highest_class_range:{minimum:worst?.class,maximum:highestVerified?worst?.class:"D"},
-    assessment_scope:"map point only; not an official parcel P-score or building G-score",
+    assessment_scope:town?"one point in the centre of the municipality; not a class for the municipality, a parcel or a building":"map point only; not an official parcel P-score or building G-score",
+    ...(town?{flood_zones_near_centre:clean({radius_m:NEAR_M,classes:"C and D",rivers:near[0]==null?null:near[0]>0,heavy_rain:near[1]==null?null:near[1]>0})}:{}),
     ...(failed.length?{complete:false,retry:{after_seconds:60,maps:failed.map(([k])=>k),how:"Retry the same location for transient service failures; invalid classifications are not saved to the validated source cache. Use the official Waterinfo flood report for a property-level assessment."}}:{}),
     note:"Classes A-D as published by VMM: A no flooding modelled, B small chance under climate change, C small chance, D medium chance. The maps are modelled on a grid and describe the location, not a building's floor level, defences or insurance. A point on the edge of a zone can differ from the parcel score. Class A is no modelled flooding at the queried point, not proof of no actual flood risk. Point coordinates are rounded to the nearest metre for the map request.",
     provenance:{source:"Vlaamse Milieumaatschappij (VMM), overstromingsgevoelige gebieden (informatieplicht)",licence:"Modellicentie Gratis Hergebruik (Flemish free-reuse model licence)",

@@ -318,6 +318,7 @@ export const AUTHORITIES=[
   },
   {
     need:"crime statistics",
+    covers:["municipality","municipalities","gemeente","gemeenten","commune","communes"],
     when:[["crime","crimes","criminaliteit","criminalite","misdrijf","misdrijven","offence","offences","delits","burglary","burglaries","theft","thefts","inbraak","inbraken","woninginbraken","diefstal","diefstallen","cambriolage","cambriolages"]],
     ids:["curated:federal-police-recorded-crime"],
     why:"The Federal Police publishes the official police crime statistics: criminal facts recorded by the police.",
@@ -651,6 +652,30 @@ export const AUTHORITIES=[
     caveat:"The rate applies to the basic income tax, not to income. Surcharges on property tax (opcentiemen, centimes additionnels) are not in this table."
   },
   {
+    need:"municipal tax rates",
+    when:[["opcentiemen"]],
+    unless:["provincie","provincies","provinciale"],
+    ids:["curated:abb-municipal-tax-rates-2026"],
+    why:"The Flemish government publishes the municipal opcentiemen on property tax and the surcharge on income tax, per municipality and year since 2008.",
+    caveat:"Flanders only. Opcentiemen compare within one region only: the basic levy differs. The province adds its own."
+  },
+  {
+    need:"municipal tax rates",
+    when:[["aanvullende","additionnelle","additionnel"],["personenbelasting","gemeentebelasting","ipp"]],
+    ids:["curated:abb-municipal-tax-rates-2026","national:Taux-IPP-Com"],
+    why:"FPS Finance publishes the municipal surcharge on income tax for all of Belgium; the Flemish government publishes that and the opcentiemen for Flanders, up to the current year.",
+    caveat:"The income-tax rate applies to the tax due, not to income. Opcentiemen compare within one region only. belgian_statistics gives the latest rates for a municipality."
+  },
+  {
+    need:"municipal tax rates",
+    when:[["tax","taxes","taxe"],["municipal","local","communale","communales"]],
+    completeTerms:true,
+    unless:["waste","tourist","tourism","revenue","revenues","vat","parking","vacancy","business","enterprise","companies","dechets","sejour","touristique"],
+    ids:["curated:abb-municipal-tax-rates-2026","national:Taux-IPP-Com"],
+    why:"FPS Finance publishes the municipal surcharge on income tax for all of Belgium; the Flemish government publishes that and the opcentiemen for Flanders, up to the current year.",
+    caveat:"The income-tax rate applies to the tax due, not to income. Opcentiemen compare within one region only. belgian_statistics gives the latest rates for a municipality."
+  },
+  {
     need:"municipal income tax rates",
     when:[["gemeentebelasting","gemeentebelastingen"]],
     completeTerms:true,
@@ -835,6 +860,7 @@ export const AUTHORITIES=[
   },
   {
     need:"childcare",
+    covers:["plaats","plaatsen","places","capacity","capaciteit","capacite","municipality","municipalities","gemeente","gemeenten","commune","communes"],
     when:[["childcare","kinderopvang","creche","creches","opvang","daycare"]],
     completeTerms:true,
     ids:["curated:opgroeien-childcare-capacity-2026","curated:opgroeien-childcare-coverage-2026"],
