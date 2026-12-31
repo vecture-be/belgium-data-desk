@@ -18,6 +18,7 @@ public/nl/
 public/fr/
 public/sitemap-*.xml
 public/llms.txt
+public/dataset-pages.json
 public/.seo-managed
 public/cards/
 public/catalogue-sanity.json
