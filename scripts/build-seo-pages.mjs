@@ -10,6 +10,7 @@ import { LANGS, LOCALE, PATHS, SITE, T, TOPIC_I18N } from "./seo-i18n.mjs";
 import { scopeOf, TOPIC_LABELS, topicOf } from "../public/dataset-taxonomy-v1.mjs";
 import { ldesCapability } from "../public/dataset-ldes-v1.mjs";
 import { LICENSE_URLS, normalizeLicense } from "../public/dataset-licence-v1.mjs";
+import { MEMORY_FILE, emptyMemory, loadPageMemory, resolveMemory, writeRedirects } from "./page-memory.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url)),pub=path.resolve(__dirname,"../public");
 export const DEFAULT_ORIGIN="https://data.vecture.be";
@@ -85,7 +86,10 @@ const directoryLinks=c=>'<p><a class="btn" href="https://chatgpt.com/plugins/plu
 const crumbsHtml=items=>'<p class="crumbs">'+items.map((c,i)=>i<items.length-1?'<a href="'+esc(c[1])+'">'+esc(c[0])+'</a>':esc(c[0])).join(" › ")+"</p>";
 
 /* ---------- selection of datasets that deserve their own page ---------- */
-export function selectDatasets(items,{limit=4000,perPublisher=120,perSeries=3}={}){
+const pageKey=it=>(it.provider+"|"+clean(it.title)).toLowerCase();
+const datasetSlug=(title,id)=>(slugify(title).slice(0,70).replace(/-+$/,"")||"dataset")+"-"+hash6(id);
+/** Datasets that had a page before (memory) keep it whatever their rank; the limits apply to new pages only. */
+export function selectDatasets(items,{limit=8000,perPublisher=120,perSeries=3,memory=emptyMemory()}={}){
   const open=f=>f==="open"||f==="open-sharealike";
   const scored=[];
   for(const it of items){
@@ -97,27 +101,28 @@ export function selectDatasets(items,{limit=4000,perPublisher=120,perSeries=3}={
     scored.push({it,score,lic,desc,title});
   }
   scored.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title));
-  const byPub=new Map(),bySeries=new Map(),seen=new Set(),out=[];
+  const byPub=new Map(),bySeries=new Map(),seen=new Set(),chosen=new Set();
+  const take=s=>{seen.add(pageKey(s.it));chosen.add(s);byPub.set(s.it.provider,(byPub.get(s.it.provider)||0)+1);if(s.it.seriesId)bySeries.set(s.it.seriesId,(bySeries.get(s.it.seriesId)||0)+1)};
+  for(const known of [memory.pages,memory.retired])for(const s of scored)if(known[datasetSlug(s.title,s.it.id)]!==undefined&&!seen.has(pageKey(s.it)))take(s);
   for(const s of scored){
-    const key=(s.it.provider+"|"+s.title).toLowerCase();
-    if(seen.has(key))continue;
-    const pc=byPub.get(s.it.provider)||0;if(pc>=perPublisher)continue;
-    if(s.it.seriesId){const sc=bySeries.get(s.it.seriesId)||0;if(sc>=perSeries)continue;bySeries.set(s.it.seriesId,sc+1)}
-    seen.add(key);byPub.set(s.it.provider,pc+1);out.push(s);if(out.length>=limit)break;
+    if(chosen.size>=limit)break;
+    if(seen.has(pageKey(s.it))||(byPub.get(s.it.provider)||0)>=perPublisher)continue;
+    if(s.it.seriesId&&(bySeries.get(s.it.seriesId)||0)>=perSeries)continue;
+    take(s);
   }
-  return out;
+  return scored.filter(s=>chosen.has(s));
 }
 
 const licenceGroupOf=f=>f==="open"||f==="open-sharealike"?"open":f==="non-commercial"||f==="no-derivatives"?"restricted":f==="custom"?"custom":"unknown";
 
 /* ---------- the site ---------- */
-export function buildSeoSite(items,{origin=DEFAULT_ORIGIN,generatedAt=null,linksCheckedAt=null,datasetLimit=4000,perPublisher=120,hubListSize=60,minPublisherPages=5,staticPages=[]}={}){
+export function buildSeoSite(items,{origin=DEFAULT_ORIGIN,generatedAt=null,linksCheckedAt=null,datasetLimit=8000,perPublisher=120,hubListSize=60,minPublisherPages=5,staticPages=[],memory=emptyMemory()}={}){
   origin=origin.replace(/\/$/,"");
   const files=new Map(),today=(generatedAt||new Date().toISOString()).slice(0,10);
-  const selected=selectDatasets(items,{limit:datasetLimit,perPublisher});
+  const selected=selectDatasets(items,{limit:datasetLimit,perPublisher,memory});
   const used=new Set(),usedTitles=new Set(),records=[];
   for(const s of selected){
-    let slug=(slugify(s.title).slice(0,70).replace(/-+$/,"")||"dataset")+"-"+hash6(s.it.id);
+    let slug=datasetSlug(s.title,s.it.id);
     while(used.has(slug))slug+="x";used.add(slug);
     const topic=s.it.topic||topicOf(s.it),lang=detectLang(s.title+" "+s.desc);
     records.push({...s,slug,topic,lang,url:urlFor(origin,"datasets/"+slug+"/"),pubSlug:slugify(s.it.provider)||"publisher"});
@@ -125,7 +130,8 @@ export function buildSeoSite(items,{origin=DEFAULT_ORIGIN,generatedAt=null,links
   const byTopic=new Map(),byPub=new Map();
   for(const r of records){(byTopic.get(r.topic)||byTopic.set(r.topic,[]).get(r.topic)).push(r);(byPub.get(r.it.provider)||byPub.set(r.it.provider,[]).get(r.it.provider)).push(r)}
   const topicCounts=new Map(items.filter(i=>scopeOf(i)==="datasets").reduce((m,i)=>m.set(i.topic||topicOf(i),(m.get(i.topic||topicOf(i))||0)+1),new Map()));
-  const pubList=[...byPub].filter(([,v])=>v.length>=minPublisherPages).sort((a,b)=>b[1].length-a[1].length);
+  const knownPublishers=new Set(memory.publishers);
+  const pubList=[...byPub].filter(([name,v])=>v.length>=minPublisherPages||knownPublishers.has(slugify(name))).sort((a,b)=>b[1].length-a[1].length);
   const pubSlugs=new Map(pubList.map(([name])=>[name,slugify(name)||"publisher-"+hash6(name)]));
   const topicIds=Object.keys(TOPIC_I18N).filter(id=>byTopic.has(id));
 
@@ -287,7 +293,9 @@ export function buildSeoSite(items,{origin=DEFAULT_ORIGIN,generatedAt=null,links
     "## Key pages\n- [Check an address]("+origin+"/address/): official flood, zoning, heritage, soil, air, rail and price data for one Belgian address\n- ["+T.en.nav.topics+"]("+sectionUrl(origin,"topics","en")+"): datasets by topic\n- ["+T.en.nav.publishers+"]("+sectionUrl(origin,"publishers","en")+"): datasets by publisher\n- [Use with AI]("+sectionUrl(origin,"connect","en")+"): connect ChatGPT or Claude (MCP: "+origin+"/mcp)\n- [Nederlands]("+homeUrl(origin,"nl")+") · [Français]("+homeUrl(origin,"fr")+")\n\n"+
     "## Notes\nResults describe catalogue metadata and link checks, not the correctness of data. Datasets belong to their publishers; licences vary.\n");
   put(".seo-managed","generated by scripts/build-seo-pages.mjs, sitemap.xml and robots.txt are managed here, not by search-console prepare\n");
-  return{files,stats:{datasetPages:records.length,topics:topicIds.length,publishers:pubList.length,langs:LANGS.length,files:files.size},records,topicIds,pubList,homeBlock:()=>homeInjection({origin,topicIds,topicName,topicHref,pubList,pubHref,topicCounts,alternates:alt(Object.fromEntries(LANGS.map(l=>[l,homeUrl(origin,l)])))})};
+  const next=resolveMemory({memory,records,items,keyOf:pageKey,hash6,publishers:pubSlugs.values()});
+  put(MEMORY_FILE,JSON.stringify(next.memory)+"\n");
+  return{files,redirects:next.redirects,stats:{redirects:next.redirects.length,datasetPages:records.length,topics:topicIds.length,publishers:pubList.length,langs:LANGS.length,files:files.size},records,topicIds,pubList,homeBlock:()=>homeInjection({origin,topicIds,topicName,topicHref,pubList,pubHref,topicCounts,alternates:alt(Object.fromEntries(LANGS.map(l=>[l,homeUrl(origin,l)])))})};
 }
 
 function homeBody({lang,t,origin,topicIds,topicName,topicHref,pubList,pubHref,topicCounts}){
@@ -338,18 +346,20 @@ function main(){
       if(fs.existsSync(f)){const h=fs.readFileSync(f,"utf8"),c=(h.match(/<link rel="canonical" href="([^"]+)"/)||[])[1];if(c&&c.startsWith(origin)){staticKnown.push(c);if(!/<meta name="robots" content="[^"]*noindex/i.test(h))indexable.push(c)}}
       walk(path.join(dir,e.name),depth+1)}};
     walk(pub,0);
-    const site=buildSeoSite(items,{origin,staticPages:indexable,generatedAt,linksCheckedAt});
+    const site=buildSeoSite(items,{origin,memory:await loadPageMemory(),staticPages:indexable,generatedAt,linksCheckedAt});
     const {validateSite}=await import("./validate-seo-site.mjs");
     const problems=validateSite(site.files,origin,{extraKnown:staticKnown});
     if(problems.length){console.error("[seo] "+problems.length+" structural problems; refusing to write pages:\n  "+problems.slice(0,25).join("\n  "));process.exit(1)}
     // everything below is generated: start from a clean slate so removed datasets do not leave stale pages
     for(const d of ["datasets","topics","publishers","connect","nl","fr"])fs.rmSync(path.join(pub,d),{recursive:true,force:true});
     for(const [rel,content] of site.files){const f=path.join(pub,rel);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,content)}
+    const redirectsPath=path.join(pub,"_redirects");
+    fs.writeFileSync(redirectsPath,writeRedirects(fs.readFileSync(redirectsPath,"utf8"),site.redirects));
     const indexPath=path.join(pub,"index.html");
     fs.writeFileSync(indexPath,injectHome(fs.readFileSync(indexPath,"utf8"),site.homeBlock(),{origin}));
     // the English connect page is generated; the hand-written connect.html is superseded (it served /connect)
     fs.rmSync(path.join(pub,"connect.html"),{force:true});
-    console.log("[seo] "+site.stats.datasetPages+" dataset pages, "+site.stats.topics+" topics, "+site.stats.publishers+" publishers x "+site.stats.langs+" languages, "+site.stats.files+" files; origin "+origin);
+    console.log("[seo] "+site.stats.datasetPages+" dataset pages, "+site.stats.topics+" topics, "+site.stats.publishers+" publishers x "+site.stats.langs+" languages, "+site.stats.redirects+" redirects, "+site.stats.files+" files; origin "+origin);
   });
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e);process.exit(1)});
