@@ -10,11 +10,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import early, registrations
 from release_early import DROPPED, FIXED, INFERRED, OUT, T, arr_name, by_eye, judge, misplaced, spikes, true_totals
 
-VERSION = "2027-01-02.2"
+VERSION = "2027-01-02.4"
 HEAD = ["year", "area_type", "area_nis", "area_nl", "area_fr", "arrondissement", "passenger_cars", "buses_coaches", "goods_vehicles", "road_tractors", "agricultural_tractors", "special_vehicles",
         "motorcycles", "total", "basis", "source_pdf", "source_page"]
 BASIS = {"closed": 0, "two_pdfs": 1, "sum": 2, "row_sum": 3, "digital": 4}
-FULL = {y: 41 if y < 1963 else 44 if y < 1977 else 42 if y < 1983 else 43 for y in range(1955, 2007)}
+FULL = {y: 41 if y < 1963 else 44 if y < 1977 else 43 for y in range(1955, 2007)}
 ORDER = {"country": 0, "arrondissement": 1, "municipality": 2}
 
 
@@ -34,6 +34,14 @@ def scans(D, stats):
     out = {i for i, _ in spikes(rows) if rows[i][16] != "closed"}  # a figure proven by its row and its column may be unusual
     print("withheld as out of line", len(out), [(rows[i][0], rows[i][3]) for i in sorted(out)][:15])
     return [r for i, r in enumerate(rows) if i not in out]
+
+
+def mouscron(D):
+    """until 1982 the two towns of the arrondissement of Mouscron had been read as part of the next one, Soignies; their figures are in read-by-eye.csv"""
+    for s in [s for s in D if s["year"] < 1983 and s["arr"] == "55"]:
+        s["rows"] = [r for r in s["rows"] if r[0] != "54007"]; n = len(s["layout"]); pdf = s["pdfs"][0]
+        row = ["54007", 0, 0, [], [None] * n, "part", [], 0, [None] * n, [[pdf, 0, []]]]
+        D.append({**s, "arr": "54", "rows": [row], "closed": [], "total": None, "total_reads": [], "extra": [], "extra_values": [], "tops": {}, "places": {}})
 
 
 def digital(D):
@@ -70,7 +78,7 @@ def write(rows, name, out):
 
 def main():
     out = Path(sys.argv[4]); out.mkdir(parents=True, exist_ok=True); stats = collections.defaultdict(collections.Counter); load = lambda f: json.load(open(f, encoding="utf-8"))
-    A = load(sys.argv[1]); by_eye(A, "registrations"); a = scans(A, stats); early.use(registrations.after_mergers()); B = load(sys.argv[2]); by_eye(B, "registrations-1977-2006"); b = scans(B, stats) + digital(load(sys.argv[3]))
+    A = load(sys.argv[1]); by_eye(A, "registrations"); a = scans(A, stats); early.use(registrations.after_mergers()); B = load(sys.argv[2]); mouscron(B); by_eye(B, "registrations-1977-2006"); b = scans(B, stats) + digital(load(sys.argv[3]))
     a += country(a, range(1955, 1977)); b += country(b, range(1977, 2007)); n = collections.Counter(r[0] for r in a + b if r[1] == "municipality")
     print("columns no longer closed", len(DROPPED), "totals corrected", FIXED)
     print(" ".join(f"{y}:{n[y] / st['towns']:.0%}({st['arr']})" for y, st in sorted(stats.items())))

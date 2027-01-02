@@ -58,6 +58,8 @@ r=await ask("vehicle_stock",{select:"cars",area:"64000",year_from:1975,year_to:1
 r=await ask("vehicle_registrations",{select:"cars",area:"72041",year_from:1987,year_to:1987});assert.equal(value(r,1987),595,"a town printed on two lines counts both");
 r=await ask("vehicle_registrations",{select:"total",area:"Malle",year_from:1977,year_to:1983});assert.equal(value(r,1978),451);assert.equal(value(r,1982),411,"printed as Westmalle or without a name");
 r=await ask("vehicle_stock",{select:"cars",area:"Gembloux",year_from:1977,year_to:1982});assert.equal(value(r,1980),5805);
+r=await ask("vehicle_registrations",{select:"cars",area:"Veurne",year_from:1977,year_to:1977});assert.equal(value(r,1977),414,"the town, not the arrondissement");
+r=await ask("vehicle_stock",{select:"cars",area:"Antwerpen",year_from:1982,year_to:1984});assert.equal(value(r,1983),81510);
 r=await ask("second_hand_car_models",{select:"Volkswagen Golf 2002, Hainaut"});assert.equal(value(r,2002),6243);
 r=await ask("second_hand_by_make",{year_from:2004,year_to:2004});assert.equal(r.ranking[0].rows[0][0],"Volkswagen");assert.equal(r.ranking[0].printed_total,Number(rows(V+"second-hand/second-hand-by-make-and-province-2000-2004-v1.csv").find(x=>x.year==="2004"&&x.make==="All makes"&&x.vehicle_type==="cars").belgium));
 r=await ask("second_hand_by_make",{select:"BMW",frequency:"month"});assert.equal(r.series[0].values.length,24);

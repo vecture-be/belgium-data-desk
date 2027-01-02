@@ -17,7 +17,7 @@ The tool answers from every digitized Statbel table on `/historical-data/`: the 
 - What is assumed is said in the answer. Missing years are listed; missing is not zero.
 - Different currencies, units and overlapping tables stay separate series.
 - Two national series are completed from a second table, and the build stops if the two ever differ in a shared year:
-  vehicles on the road (from the table by fuel, equal in all 24 shared years to 2004; 2005 differs and is not used), and new
+  vehicles on the road (from the table by fuel, equal in all 27 shared years to 2004; 2005 differs and is not used), and new
   registrations (from the table by make; not for goods vehicles, which that table counts differently).
 - `search_datasets` adds `digitized_answer` when a dated or historical question matches a table and every word is understood,
   and otherwise only names the tool.
@@ -41,6 +41,15 @@ figures had been read and used in the column sums, but had no town to go to. For
 
 Four arrondissements of the stock (Charleroi and Virton 1983, Tielt 1984, Nivelles 1992) had been withheld because their towns did not meet the
 printed total. Each had one misread line; read on the scan, all four add up, and 64 rows came in. No arrondissement of the stock contradicts its total now.
+
+Then the five year-tables with the most gaps were completed: stock 1977, 1983 and 1989, and new registrations 1977 and 1987 (363 and 143 town rows,
+some of the last in 1978–1982). Every missing row was read on the scan and put against the printed total of its arrondissement. What that taught:
+
+- A row that adds up can still be wrong: Boechout 1977 had been read as 0, 498 and 0 where 31, 408 and 59 are printed. Read the scan, not the sum.
+- Two volumes that agree can both be misread: Beyne-Heusay 1989 was published with 283 goods vehicles; it is 289.
+- A town that shares its name with its arrondissement has a second line in the summary of the province (Veurne 1977: 414 cars, not 1,775).
+- Antwerp's seven former municipalities are still listed apart in the stock of August 1983.
+- A small arrondissement can be swallowed by the next one (Mouscron by Soignies, registrations 1977–1982). Count the arrondissements per year: 43 from 1977.
 
 Sums cannot find the errors above. What can: keep each published figure for which other readings, really made by a pass, could replace it with every
 sum still closed, and look at those on the scan. In tables with weak scans also look at every figure with little support that has another

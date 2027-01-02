@@ -58,6 +58,7 @@ def by_eye(D, series):
     for s in D:
         n = len(s["layout"]); full = s["layout"][-1] == T
         for e in todo.pop((s["year"], s["arr"]), []):
+            if e["nis"].endswith("000"): s["total"] = [int(x) for x in e["values"].split()]; assert full and sum(s["total"][:-1]) == s["total"][-1], e; continue  # the printed total
             c = e["nis"]; assert re.sub(r" \(.*", "", INFO[c][0]) == e["name"], e; r = next((r for r in s["rows"] if r[0] == c), None)
             if e["action"] == "remove": s["rows"].remove(r); continue
             if e["action"] == "unread": r[4], r[5] = [None] * n, "part"; continue
@@ -70,6 +71,9 @@ def by_eye(D, series):
             if full: r[5], r[7] = "eye", 1; assert sum(r[4][:-1]) == r[4][-1], e
             left = [x for x in s["extra_values"] if any(x[2]) and (x[2] == r[4] or any(fold(q) == fold(e["name"]) for q in x[1]))]  # or a second line of the same town
             if left: s["extra_values"].remove(left[0])
+        if full and series.endswith("2006") and s["total"] and all(None not in r[4] for r in s["rows"]) and [sum(q) for q in zip(*(r[4] for r in s["rows"]))] == s["total"]:  # complete: every column meets the printed total
+            s["closed"] = list(s["layout"]); s["extra_values"] = []
+            for r in s["rows"]: r[5] = "both"
     assert not todo, todo
 
 
