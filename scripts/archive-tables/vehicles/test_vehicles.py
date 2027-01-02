@@ -53,13 +53,14 @@ def as_read(rows, layouts, series, columns):
     shown = 0
     for e in csv.DictReader(open(Path(__file__).with_name("read-by-eye.csv"), encoding="utf-8")):
         if e["series"] != series: continue
-        r = [r for r in rows if r["year"] == e["year"] and r["area_type"] == "municipality" and r["area_nl"].split(" (")[0] == e["name"] and r["area_nis"] in ("", e["nis"])]
+        r = [r for r in rows if r["year"] == e["year"] and r["area_type"] == ("arrondissement" if e["nis"].endswith("000") else "municipality") and r["area_nl"].split(" (")[0] == e["name"] and r["area_nis"] in ("", e["nis"])]
         if e["action"] != "set": assert not r, e; continue
         assert len(r) == 1, e; v = e["values"].split(); assert len(v) == len(layouts[int(e["year"])])
         for x, k in zip(v, layouts[int(e["year"])]):
             if x.isdigit() and r[0][columns[k]]: assert r[0][columns[k]] == x, (e, columns[k]); shown += 1
     return shown
-assert as_read(E, LINES, "stock", K) > 100 and as_read(STOCK, {y: range(8) for y in range(1977, 2006)}, "stock-1977-2005", C) == 22 * 8
+assert as_read(E, LINES, "stock", K) > 100 and as_read(STOCK, {y: range(8) for y in range(1977, 2006)}, "stock-1977-2005", C) == 26 * 8
+for y, a, k in (("1983", "52", 14), ("1983", "85", 10), ("1984", "37", 9), ("1992", "25", 27)): assert len([r for r in STOCK if r["year"] == y and r["area_nis"][:2] == a and r["basis"] == "closed"]) == k + 1, (y, a)
 # Dinant 1964, every line read by a person, adds up to the printed totals
 assert per["1964", "Dinant", "goods_vehicles"] == 1981 and per["1964", "Dinant", "motorcycles_under_250cc"] == 2106 and per["1964", "Dinant", "passenger_cars"] == 11002
 print("vehicle stock 1953-1976 ok", len(E))
