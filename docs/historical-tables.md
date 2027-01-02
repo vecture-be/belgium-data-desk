@@ -1,4 +1,4 @@
-# Digitized archive tables in historical_statistics · 0.14.0
+# Digitized archive tables in historical_statistics · 0.16.0
 
 The tool answers from every digitized Statbel table on `/historical-data/`: the four original series (`scope`, `metric`) and
 19 tables that are queried in plain words (`select`, `area`, `frequency`).
@@ -24,6 +24,13 @@ The tool answers from every digitized Statbel table on `/historical-data/`: the 
 
 **A new digitized table:** add its definition, a few lines in the build script, and a figure to the test. The test fails when a
 digitized catalogue record has no queryable table. A new `dataset` value changes the public contract: see `AGENTS.md`.
+
+## Marketplace impact of 0.16.0 (contract change approved by the owner on 2027-01-02)
+
+One more `dataset` value, `taxable_income`, with a clause about it in the description of the tool and of `dataset`. Nothing is removed or renamed:
+25 tools, same arguments, permissions, hosts, endpoint and registry identity. Existing calls give the same answers. Claude reads the new value from
+the endpoint; the ChatGPT listing keeps its reviewed declaration until it is refreshed, and gets the figures through `digitized_answer` in
+`search_datasets`.
 
 ## Taxable income by municipality, 1969–2004 (2027-01-02)
 
