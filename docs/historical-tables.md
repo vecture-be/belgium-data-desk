@@ -39,6 +39,9 @@ The same day 59 missing rows were added: 34 of the new registrations 1977–1986
 older name (Westmalle, Hekelgem, Glabbeek-Zuurbemde, Gembloux-sur-Orneau, Dilsen) or, in 1981 and 1982, as a last line without a name. Their
 figures had been read and used in the column sums, but had no town to go to. For a next table: list the towns that are absent from a year.
 
+Four arrondissements of the stock (Charleroi and Virton 1983, Tielt 1984, Nivelles 1992) had been withheld because their towns did not meet the
+printed total. Each had one misread line; read on the scan, all four add up, and 64 rows came in. No arrondissement of the stock contradicts its total now.
+
 Sums cannot find the errors above. What can: keep each published figure for which other readings, really made by a pass, could replace it with every
 sum still closed, and look at those on the scan. In tables with weak scans also look at every figure with little support that has another
 one in each of its sums. Jumps between years were checked too; all of them are in the print.
