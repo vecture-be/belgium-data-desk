@@ -97,7 +97,7 @@ def report(D):
     print("published", m, "of", n, round(m / n, 4)); return miss
 
 
-VERSION = "2026-12-23.1"
+VERSION = "2027-01-02.1"
 NAME = {"germany": "Germany", "east_germany": "East Germany", "usa": "United States", "united_kingdom": "United Kingdom", "ussr": "USSR", "other": "Other or unknown country"}
 SPELL = {"EBS SUPERS CABRIO": "EBS SUPER5 CABRIO", "KEMP0099": "KEMPO0099", "S.E.A": "SEA", "HI": "IHI", "Unknown make": "Unknown make"}
 FIRST = ["year", "country", "row_type", "make", "passenger_cars", "buses_coaches", "goods_vehicles", "road_tractors", "agricultural_tractors", "total", "figures_withheld", "source_pdf"]
@@ -147,6 +147,8 @@ def first(D, pdfs):
 def last(doc):
     """rows 1996-2006 by make, without a country"""
     out = []; use = {(s["volume"], s["category"]): s for s in doc["scans"]}; S = ["cars", "buses", "goods", "tractors", "farm_tractors", "special", "motorcycles"]
+    for e in csv.DictReader(open(Path(__file__).with_name("read-by-eye.csv"), encoding="utf-8")):  # read on the scan by a person
+        if e["series"] == "makes-1996-2006": s = use[2003 if e["year"] == "1996" else 2004, e["arrondissement"]]; s["years"][e["year"]][1][s["names"].index(e["name"])] = int(e["values"])
     for w in range(1996, 2005):
         y = 2003 if w == 1996 else 2004; rows = collections.defaultdict(lambda: [0] * 7); tot = [0] * 7
         for i, c in enumerate(S):

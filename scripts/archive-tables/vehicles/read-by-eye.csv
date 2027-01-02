@@ -62,3 +62,9 @@ registrations,1965,73,73054,Moelingen,set,19 0 2 0 2 23,,wrong split that also a
 registrations,1965,73,73095,Vroenhoven,set,42 5 0 0 6 53,,wrong split that also adds up
 registrations,1971,55,55024,Marche-lez-Ecaussinnes,set,46 0 1 0 2 0 49,,name over two lines
 registrations,1971,55,55050,Ecaussinnes,remove,,,line belongs to Marche-lez-Ecaussinnes
+stock-1977-2005,2000,11,11005,Boom,set,6068 1 457 18 15 36 298 6893,205,two wrong readings that cancel out in the column
+stock-1977-2005,2000,11,11050,Wijnegem,set,4112 12 892 77 22 101 223 5439,205,two wrong readings that cancel out in the column
+registrations-1977-2006,1987,72,72041,Dilsen-Stokkem,set,595 2 33 2 5 2 639,89,printed on two lines: 471 2 25 - 3 2 503 and 124 - 8 2 2 - 136
+makes-1996-2006,1996,cars,,PROTON,set,1500,,three wrong readings that cancel out in the column
+makes-1996-2006,1996,cars,,SEAT,set,6379,,three wrong readings that cancel out in the column
+makes-1996-2006,1996,cars,,SUBARU,set,1322,,three wrong readings that cancel out in the column

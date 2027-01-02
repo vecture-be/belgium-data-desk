@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from build_stock import ALL, PREFIX, PROV, label_rows
 from read_stock import ARR, COLS, FORMER
 
-VERSION = "2026-12-22.1"
+VERSION = "2027-01-02.1"
 NAME = {r["nis"]: (r["nl"], r["fr"]) for r in csv.DictReader(open(Path(__file__).with_name("municipalities.csv"), encoding="utf-8"))}
 NAME.update({"former:" + n: (n, n) for n in FORMER})
 PNAME = {c: ((k.split("|") * 2)[0], (k.split("|") * 2)[1]) for k, c in PROV.items()}
@@ -59,6 +59,11 @@ def fill(rest, raw):
 def main():
     build = json.load(open(sys.argv[1], encoding="utf-8")); D = json.load(open(sys.argv[2], encoding="utf-8")); out = Path(sys.argv[3])
     S = {(d["year"], d["code"]): d for d in build}
+    for e in csv.DictReader(open(Path(__file__).with_name("read-by-eye.csv"), encoding="utf-8")):  # read on the scan by a person
+        if e["series"] != "stock-1977-2005": continue
+        d = S[(int(e["year"]), e["nis"])] = S.get((int(e["year"]), e["nis"])) or {"year": int(e["year"]), "code": e["nis"], "pdfs": 1}
+        d["v"] = [int(x) for x in e["values"].split()]; assert sum(d["v"][:7]) == d["v"][7] and NAME[e["nis"]][0] == e["name"], e
+        d["page"] = int(e["page"]); d["pdf"] = next(x["pdf"] for x in D if x["year"] == d["year"] and x["lang"] == "nl")
     raw = collections.defaultdict(list)
     for d in D:
         for code, page, y, v in label_rows(d): raw[(d["year"], code)].append((d["pdf"], page, v))

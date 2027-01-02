@@ -236,7 +236,7 @@ year,row_type,make,passenger_cars,buses_coaches,goods_vehicles,road_tractors,agr
 1996,make,PORSCHE,273,0,0,0,0,0,0,S740.A6N_Voertuig_2003.pdf
 1996,make,POUCHAIN,0,0,0,0,0,1,0,S740.A6N_Voertuig_2003.pdf
 1996,make,PPM,0,0,0,0,0,14,0,S740.A6N_Voertuig_2003.pdf
-1996,make,PROTON,4500,0,0,0,0,0,0,S740.A6N_Voertuig_2003.pdf
+1996,make,PROTON,1500,0,0,0,0,0,0,S740.A6N_Voertuig_2003.pdf
 1996,make,QUATTRO,1,0,0,0,0,0,0,S740.A6N_Voertuig_2003.pdf
 1996,make,RANSOMES,0,0,0,0,0,21,0,S740.A6N_Voertuig_2003.pdf
 1996,make,RAVO,0,0,0,0,0,4,0,S740.A6N_Voertuig_2003.pdf
@@ -256,7 +256,7 @@ year,row_type,make,passenger_cars,buses_coaches,goods_vehicles,road_tractors,agr
 1996,make,SCHAEFF,0,0,0,0,0,19,0,S740.A6N_Voertuig_2003.pdf
 1996,make,SCHAFFER,0,0,0,0,0,21,0,S740.A6N_Voertuig_2003.pdf
 1996,make,SCHANZLIN,0,0,0,0,1,0,0,S740.A6N_Voertuig_2003.pdf
-1996,make,SEAT,379,0,391,0,0,0,0,S740.A6N_Voertuig_2003.pdf
+1996,make,SEAT,6379,0,391,0,0,0,0,S740.A6N_Voertuig_2003.pdf
 1996,make,SETRA,0,35,0,0,0,0,0,S740.A6N_Voertuig_2003.pdf
 1996,make,SHIBAURA,0,0,0,0,1,0,0,S740.A6N_Voertuig_2003.pdf
 1996,make,SISU,0,0,6,6,0,3,0,S740.A6N_Voertuig_2003.pdf
@@ -269,7 +269,7 @@ year,row_type,make,passenger_cars,buses_coaches,goods_vehicles,road_tractors,agr
 1996,make,STILL,0,0,0,0,0,23,0,S740.A6N_Voertuig_2003.pdf
 1996,make,STOCKX,0,0,3,0,0,0,0,S740.A6N_Voertuig_2003.pdf
 1996,make,STORTI,0,0,0,0,0,1,0,S740.A6N_Voertuig_2003.pdf
-1996,make,SUBARU,4322,0,2,0,0,0,0,S740.A6N_Voertuig_2003.pdf
+1996,make,SUBARU,1322,0,2,0,0,0,0,S740.A6N_Voertuig_2003.pdf
 1996,make,SUZUKI,4932,0,339,0,0,1,2479,S740.A6N_Voertuig_2003.pdf
 1996,make,TADANO,0,0,0,0,0,6,0,S740.A6N_Voertuig_2003.pdf
 1996,make,TATA TELCO,0,0,9,0,0,0,0,S740.A6N_Voertuig_2003.pdf
