@@ -36,6 +36,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1977,municipality,11054,Zandhoven,Zandhoven,Antwerpen,377,2,22,3,10,0,,414,two_pdfs,S740.A6F_Vehicules_1977.pdf,81
 1977,municipality,11055,Zoersel,Zoersel,Antwerpen,516,0,22,3,4,2,,547,two_pdfs,S740.A6F_Vehicules_1977.pdf,81
 1977,municipality,11056,Zwijndrecht,Zwijndrecht,Antwerpen,708,3,30,0,1,4,,746,two_pdfs,S740.A6F_Vehicules_1977.pdf,81
+1977,municipality,11057,Malle,Malle,Antwerpen,426,4,32,5,9,0,,476,row_sum,S740.A6F_Vehicules_1977.pdf,81
 1977,municipality,12002,Berlaar,Berlaar,Mechelen,323,0,28,6,4,0,,361,two_pdfs,S740.A6F_Vehicules_1977.pdf,82
 1977,municipality,12005,Bonheiden,Bonheiden,Mechelen,533,1,28,0,3,1,,566,two_pdfs,S740.A6F_Vehicules_1977.pdf,82
 1977,municipality,12007,Bornem,Bornem,Mechelen,600,3,54,1,9,2,,669,two_pdfs,S740.A6F_Vehicules_1977.pdf,82
@@ -119,6 +120,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1977,municipality,23102,Wemmel,Wemmel,Halle-Vilvoorde,769,3,47,1,3,0,,823,two_pdfs,S740.A6F_Vehicules_1977.pdf,85
 1977,municipality,23103,Wezembeek-Oppem,Wezembeek-Oppem,Halle-Vilvoorde,613,0,11,0,2,1,,627,two_pdfs,S740.A6F_Vehicules_1977.pdf,85
 1977,municipality,23104,Lennik,Lennik,Halle-Vilvoorde,309,2,14,0,14,0,,339,two_pdfs,S740.A6F_Vehicules_1977.pdf,85
+1977,municipality,23105,Affligem,Affligem,Halle-Vilvoorde,440,1,26,0,1,3,,471,row_sum,S740.A6F_Vehicules_1977.pdf,84
 1977,municipality,24001,Aarschot,Aarschot,Leuven,1037,8,61,2,29,3,,1140,two_pdfs,S740.A6F_Vehicules_1977.pdf,85
 1977,municipality,24007,Begijnendijk,Begijnendijk,Leuven,312,1,15,1,8,3,,340,two_pdfs,S740.A6F_Vehicules_1977.pdf,85
 1977,municipality,24008,Bekkevoort,Bekkevoort,Leuven,238,3,13,3,14,4,,275,two_pdfs,S740.A6F_Vehicules_1977.pdf,85
@@ -146,6 +148,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1977,municipality,24133,Linter,Linter,Leuven,251,0,8,1,5,5,,270,two_pdfs,S740.A6F_Vehicules_1977.pdf,86
 1977,municipality,24134,Scherpenheuvel-Zichem,Montaigu-Zichem,Leuven,871,4,42,0,6,2,,925,two_pdfs,S740.A6F_Vehicules_1977.pdf,86
 1977,municipality,24135,Tielt-Winge,Tielt-Winge,Leuven,310,0,14,0,14,2,,340,two_pdfs,S740.A6F_Vehicules_1977.pdf,86
+1977,municipality,24137,Glabbeek,Glabbeek,Leuven,204,0,11,0,18,2,,235,row_sum,S740.A6F_Vehicules_1977.pdf,85
 1977,municipality,25005,Bevekom,Beauvechain,Nijvel,233,0,13,0,5,4,,255,two_pdfs,S740.A6F_Vehicules_1977.pdf,86
 1977,municipality,25014,Eigenbrakel,Braine-l’Alleud,Nijvel,1534,5,64,3,8,1,,1615,two_pdfs,S740.A6F_Vehicules_1977.pdf,86
 1977,municipality,25015,Kasteelbrakel,Braine-le-Château,Nijvel,408,0,24,0,2,1,,435,two_pdfs,S740.A6F_Vehicules_1977.pdf,86
@@ -455,6 +458,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1977,municipality,72038,Hechtel-Eksel,Hechtel-Eksel,Maaseik,379,3,17,6,9,1,,415,two_pdfs,S740.A6F_Vehicules_1977.pdf,94
 1977,municipality,72039,Houthalen-Helchteren,Houthalen-Helchteren,Maaseik,1097,7,37,1,3,1,,1146,two_pdfs,S740.A6F_Vehicules_1977.pdf,94
 1977,municipality,72040,Meeuwen-Gruitrode,Meeuwen-Gruitrode,Maaseik,398,5,20,1,9,8,,441,two_pdfs,S740.A6F_Vehicules_1977.pdf,94
+1977,municipality,72041,Dilsen-Stokkem,Dilsen-Stokkem,Maaseik,691,0,26,3,9,3,,732,row_sum,S740.A6F_Vehicules_1977.pdf,94
 1977,municipality,73001,Alken,Alken,Tongeren,365,2,45,6,14,3,,435,closed,S740.A6F_Vehicules_1977.pdf,94
 1977,municipality,73006,Bilzen,Bilzen,Tongeren,881,2,41,3,24,7,,958,closed,S740.A6F_Vehicules_1977.pdf,94
 1977,municipality,73009,Borgloon,Looz,Tongeren,406,6,19,3,26,2,,462,closed,S740.A6F_Vehicules_1977.pdf,94
@@ -536,6 +540,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1977,municipality,92138,Fernelmont,Fernelmont,Namen,207,0,7,1,12,1,,228,two_pdfs,S740.A6F_Vehicules_1977.pdf,98
 1977,municipality,92140,Jemeppe-sur-Sambre,Jemeppe-sur-Sambre,Namen,786,0,29,1,11,6,,833,two_pdfs,S740.A6F_Vehicules_1977.pdf,98
 1977,municipality,92141,La Bruyère,La Bruyère,Namen,279,0,9,1,7,5,,301,two_pdfs,S740.A6F_Vehicules_1977.pdf,98
+1977,municipality,92142,Gembloux,Gembloux,Namen,843,0,30,7,18,1,,899,row_sum,S740.A6F_Vehicules_1977.pdf,98
 1977,municipality,93010,Cerfontaine,Cerfontaine,Philippeville,154,0,11,2,14,0,,181,closed,S740.A6F_Vehicules_1977.pdf,98
 1977,municipality,93014,Couvin,Couvin,Philippeville,583,3,28,2,14,7,,637,closed,S740.A6F_Vehicules_1977.pdf,98
 1977,municipality,93018,Doische,Doische,Philippeville,112,0,4,0,6,1,,123,closed,S740.A6F_Vehicules_1977.pdf,98
@@ -620,6 +625,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1978,municipality,11054,Zandhoven,Zandhoven,Antwerpen,390,1,24,0,9,2,,426,closed,S740.A6F_Vehicules_1978.pdf,88
 1978,municipality,11055,Zoersel,Zoersel,Antwerpen,549,0,39,5,4,1,,598,closed,S740.A6F_Vehicules_1978.pdf,88
 1978,municipality,11056,Zwijndrecht,Zwijndrecht,Antwerpen,646,0,35,2,1,3,,687,closed,S740.A6F_Vehicules_1978.pdf,88
+1978,municipality,11057,Malle,Malle,Antwerpen,379,3,57,2,9,1,,451,row_sum,S740.A6F_Vehicules_1978.pdf,88
 1978,municipality,12002,Berlaar,Berlaar,Mechelen,348,2,35,6,7,1,,399,closed,S740.A6F_Vehicules_1978.pdf,90
 1978,municipality,12005,Bonheiden,Bonheiden,Mechelen,514,1,31,5,3,1,,555,closed,S740.A6F_Vehicules_1978.pdf,90
 1978,municipality,12007,Bornem,Bornem,Mechelen,645,1,41,4,6,0,,697,closed,S740.A6F_Vehicules_1978.pdf,90
@@ -713,6 +719,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1978,municipality,23102,Wemmel,Wemmel,Halle-Vilvoorde,734,3,46,0,2,1,,786,closed,S740.A6F_Vehicules_1978.pdf,92
 1978,municipality,23103,Wezembeek-Oppem,Wezembeek-Oppem,Halle-Vilvoorde,594,0,9,0,1,1,,605,closed,S740.A6F_Vehicules_1978.pdf,92
 1978,municipality,23104,Lennik,Lennik,Halle-Vilvoorde,313,0,15,1,8,2,,339,closed,S740.A6F_Vehicules_1978.pdf,92
+1978,municipality,23105,Affligem,Affligem,Halle-Vilvoorde,404,0,30,1,5,0,,440,row_sum,S740.A6F_Vehicules_1978.pdf,91
 1978,municipality,24001,Aarschot,Aarschot,Leuven,990,3,67,0,31,1,,1092,closed,S740.A6F_Vehicules_1978.pdf,92
 1978,municipality,24007,Begijnendijk,Begijnendijk,Leuven,304,0,21,2,7,2,,336,closed,S740.A6F_Vehicules_1978.pdf,92
 1978,municipality,24008,Bekkevoort,Bekkevoort,Leuven,220,1,16,1,13,2,,253,closed,S740.A6F_Vehicules_1978.pdf,92
@@ -742,6 +749,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1978,municipality,24133,Linter,Linter,Leuven,218,0,15,0,15,0,,248,closed,S740.A6F_Vehicules_1978.pdf,93
 1978,municipality,24134,Scherpenheuvel-Zichem,Montaigu-Zichem,Leuven,829,2,35,0,15,2,,883,closed,S740.A6F_Vehicules_1978.pdf,93
 1978,municipality,24135,Tielt-Winge,Tielt-Winge,Leuven,314,3,21,1,18,0,,357,closed,S740.A6F_Vehicules_1978.pdf,93
+1978,municipality,24137,Glabbeek,Glabbeek,Leuven,188,0,14,0,13,1,,216,row_sum,S740.A6F_Vehicules_1978.pdf,92
 1978,municipality,25005,Bevekom,Beauvechain,Nijvel,244,0,15,0,10,2,,271,closed,S740.A6F_Vehicules_1978.pdf,93
 1978,municipality,25014,Eigenbrakel,Braine-l’Alleud,Nijvel,1608,3,59,1,11,1,,1683,closed,S740.A6F_Vehicules_1978.pdf,93
 1978,municipality,25015,Kasteelbrakel,Braine-le-Château,Nijvel,400,0,21,0,4,1,,426,closed,S740.A6F_Vehicules_1978.pdf,93
@@ -1080,6 +1088,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1978,municipality,72038,Hechtel-Eksel,Hechtel-Eksel,Maaseik,335,1,22,2,3,1,,364,closed,S740.A6F_Vehicules_1978.pdf,101
 1978,municipality,72039,Houthalen-Helchteren,Houthalen-Helchteren,Maaseik,954,2,44,2,4,8,,1014,closed,S740.A6F_Vehicules_1978.pdf,101
 1978,municipality,72040,Meeuwen-Gruitrode,Meeuwen-Gruitrode,Maaseik,374,0,30,2,13,7,,426,closed,S740.A6F_Vehicules_1978.pdf,101
+1978,municipality,72041,Dilsen-Stokkem,Dilsen-Stokkem,Maaseik,640,0,39,2,9,5,,695,row_sum,S740.A6F_Vehicules_1978.pdf,101
 1978,municipality,73001,Alken,Alken,Tongeren,379,2,43,7,8,3,,442,closed,S740.A6F_Vehicules_1978.pdf,101
 1978,municipality,73006,Bilzen,Bilzen,Tongeren,1006,3,62,0,20,5,,1096,closed,S740.A6F_Vehicules_1978.pdf,102
 1978,municipality,73009,Borgloon,Looz,Tongeren,390,0,21,4,20,3,,438,closed,S740.A6F_Vehicules_1978.pdf,102
@@ -1167,6 +1176,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1978,municipality,92138,Fernelmont,Fernelmont,Namen,244,0,15,2,8,2,,271,closed,S740.A6F_Vehicules_1978.pdf,105
 1978,municipality,92140,Jemeppe-sur-Sambre,Jemeppe-sur-Sambre,Namen,746,0,28,1,7,4,,786,closed,S740.A6F_Vehicules_1978.pdf,105
 1978,municipality,92141,La Bruyère,La Bruyère,Namen,270,1,8,0,11,1,,291,closed,S740.A6F_Vehicules_1978.pdf,105
+1978,municipality,92142,Gembloux,Gembloux,Namen,835,2,47,5,17,3,,909,row_sum,S740.A6F_Vehicules_1978.pdf,105
 1978,municipality,93010,Cerfontaine,Cerfontaine,Philippeville,167,0,3,2,13,1,,186,closed,S740.A6F_Vehicules_1978.pdf,105
 1978,municipality,93014,Couvin,Couvin,Philippeville,614,5,51,1,17,4,,692,closed,S740.A6F_Vehicules_1978.pdf,106
 1978,municipality,93018,Doische,Doische,Philippeville,109,0,3,0,7,0,,119,closed,S740.A6F_Vehicules_1978.pdf,106
@@ -1249,6 +1259,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1979,municipality,11054,Zandhoven,Zandhoven,Antwerpen,372,1,23,2,8,1,,407,closed,S740.A6F_Vehicules_1979.pdf,88
 1979,municipality,11055,Zoersel,Zoersel,Antwerpen,607,0,32,8,5,1,,653,closed,S740.A6F_Vehicules_1979.pdf,88
 1979,municipality,11056,Zwijndrecht,Zwijndrecht,Antwerpen,673,0,40,1,3,5,,722,closed,S740.A6F_Vehicules_1979.pdf,88
+1979,municipality,11057,Malle,Malle,Antwerpen,429,1,51,8,14,1,,504,row_sum,S740.A6F_Vehicules_1979.pdf,88
 1979,municipality,12002,Berlaar,Berlaar,Mechelen,341,3,33,5,10,0,,392,closed,S740.A6F_Vehicules_1979.pdf,89
 1979,municipality,12005,Bonheiden,Bonheiden,Mechelen,523,0,25,0,2,1,,551,closed,S740.A6F_Vehicules_1979.pdf,89
 1979,municipality,12007,Bornem,Bornem,Mechelen,711,2,67,2,8,0,,790,closed,S740.A6F_Vehicules_1979.pdf,89
@@ -1342,6 +1353,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1979,municipality,23102,Wemmel,Wemmel,Halle-Vilvoorde,700,2,57,1,0,1,,761,closed,S740.A6F_Vehicules_1979.pdf,92
 1979,municipality,23103,Wezembeek-Oppem,Wezembeek-Oppem,Halle-Vilvoorde,607,2,11,0,0,0,,620,closed,S740.A6F_Vehicules_1979.pdf,92
 1979,municipality,23104,Lennik,Lennik,Halle-Vilvoorde,327,0,30,1,9,0,,367,closed,S740.A6F_Vehicules_1979.pdf,92
+1979,municipality,23105,Affligem,Affligem,Halle-Vilvoorde,389,1,26,0,7,1,,424,row_sum,S740.A6F_Vehicules_1979.pdf,91
 1979,municipality,24001,Aarschot,Aarschot,Leuven,973,9,64,1,22,1,,1070,closed,S740.A6F_Vehicules_1979.pdf,92
 1979,municipality,24007,Begijnendijk,Begijnendijk,Leuven,303,0,29,6,6,0,,344,closed,S740.A6F_Vehicules_1979.pdf,92
 1979,municipality,24008,Bekkevoort,Bekkevoort,Leuven,199,0,14,4,14,5,,236,closed,S740.A6F_Vehicules_1979.pdf,92
@@ -1371,6 +1383,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1979,municipality,24133,Linter,Linter,Leuven,237,0,15,1,14,3,,270,closed,S740.A6F_Vehicules_1979.pdf,93
 1979,municipality,24134,Scherpenheuvel-Zichem,Montaigu-Zichem,Leuven,867,7,49,1,14,0,,938,closed,S740.A6F_Vehicules_1979.pdf,93
 1979,municipality,24135,Tielt-Winge,Tielt-Winge,Leuven,336,2,28,1,17,2,,386,closed,S740.A6F_Vehicules_1979.pdf,93
+1979,municipality,24137,Glabbeek,Glabbeek,Leuven,194,2,10,1,7,1,,215,row_sum,S740.A6F_Vehicules_1979.pdf,92
 1979,municipality,25005,Bevekom,Beauvechain,Nijvel,290,0,18,0,4,2,,314,closed,S740.A6F_Vehicules_1979.pdf,93
 1979,municipality,25014,Eigenbrakel,Braine-l’Alleud,Nijvel,1642,6,79,1,12,2,,1742,closed,S740.A6F_Vehicules_1979.pdf,93
 1979,municipality,25015,Kasteelbrakel,Braine-le-Château,Nijvel,429,1,48,0,6,3,,487,closed,S740.A6F_Vehicules_1979.pdf,93
@@ -1708,6 +1721,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1979,municipality,72038,Hechtel-Eksel,Hechtel-Eksel,Maaseik,294,2,18,4,4,0,,322,closed,S740.A6F_Vehicules_1979.pdf,101
 1979,municipality,72039,Houthalen-Helchteren,Houthalen-Helchteren,Maaseik,1012,4,52,5,5,4,,1082,closed,S740.A6F_Vehicules_1979.pdf,101
 1979,municipality,72040,Meeuwen-Gruitrode,Meeuwen-Gruitrode,Maaseik,377,1,54,5,9,9,,455,closed,S740.A6F_Vehicules_1979.pdf,101
+1979,municipality,72041,Dilsen-Stokkem,Dilsen-Stokkem,Maaseik,682,2,45,2,11,4,,746,row_sum,S740.A6F_Vehicules_1979.pdf,101
 1979,municipality,73001,Alken,Alken,Tongeren,390,3,55,5,8,0,,461,closed,S740.A6F_Vehicules_1979.pdf,101
 1979,municipality,73006,Bilzen,Bilzen,Tongeren,948,3,89,1,31,8,,1080,closed,S740.A6F_Vehicules_1979.pdf,102
 1979,municipality,73009,Borgloon,Looz,Tongeren,397,1,33,4,21,8,,464,closed,S740.A6F_Vehicules_1979.pdf,102
@@ -1795,6 +1809,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1979,municipality,92138,Fernelmont,Fernelmont,Namen,237,1,11,0,11,4,,264,closed,S740.A6F_Vehicules_1979.pdf,105
 1979,municipality,92140,Jemeppe-sur-Sambre,Jemeppe-sur-Sambre,Namen,788,0,56,5,9,0,,858,closed,S740.A6F_Vehicules_1979.pdf,105
 1979,municipality,92141,La Bruyère,La Bruyère,Namen,335,0,18,1,11,0,,365,closed,S740.A6F_Vehicules_1979.pdf,105
+1979,municipality,92142,Gembloux,Gembloux,Namen,924,1,45,5,18,6,,999,row_sum,S740.A6F_Vehicules_1979.pdf,105
 1979,municipality,93010,Cerfontaine,Cerfontaine,Philippeville,155,0,14,0,17,1,,187,closed,S740.A6F_Vehicules_1979.pdf,105
 1979,municipality,93014,Couvin,Couvin,Philippeville,593,1,39,5,19,1,,658,closed,S740.A6F_Vehicules_1979.pdf,106
 1979,municipality,93018,Doische,Doische,Philippeville,95,0,9,0,8,1,,113,closed,S740.A6F_Vehicules_1979.pdf,106
@@ -1879,6 +1894,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1980,municipality,11054,Zandhoven,Zandhoven,Antwerpen,358,0,18,0,2,1,,379,closed,S740.A6F_Vehicules_1980.pdf,88
 1980,municipality,11055,Zoersel,Zoersel,Antwerpen,600,1,38,6,1,1,,647,closed,S740.A6F_Vehicules_1980.pdf,88
 1980,municipality,11056,Zwijndrecht,Zwijndrecht,Antwerpen,703,6,48,5,3,4,,769,closed,S740.A6F_Vehicules_1980.pdf,88
+1980,municipality,11057,Malle,Malle,Antwerpen,412,3,36,3,8,1,,463,row_sum,S740.A6F_Vehicules_1980.pdf,88
 1980,municipality,12002,Berlaar,Berlaar,Mechelen,264,2,12,1,1,4,,284,closed,S740.A6F_Vehicules_1980.pdf,89
 1980,municipality,12005,Bonheiden,Bonheiden,Mechelen,458,1,21,0,2,0,,482,closed,S740.A6F_Vehicules_1980.pdf,89
 1980,municipality,12007,Bornem,Bornem,Mechelen,663,0,56,1,2,2,,724,closed,S740.A6F_Vehicules_1980.pdf,89
@@ -1972,6 +1988,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1980,municipality,23102,Wemmel,Wemmel,Halle-Vilvoorde,797,0,38,2,5,0,,842,closed,S740.A6F_Vehicules_1980.pdf,92
 1980,municipality,23103,Wezembeek-Oppem,Wezembeek-Oppem,Halle-Vilvoorde,574,0,11,0,1,1,,587,closed,S740.A6F_Vehicules_1980.pdf,92
 1980,municipality,23104,Lennik,Lennik,Halle-Vilvoorde,303,0,28,2,4,1,,338,closed,S740.A6F_Vehicules_1980.pdf,92
+1980,municipality,23105,Affligem,Affligem,Halle-Vilvoorde,387,2,32,1,4,1,,427,row_sum,S740.A6F_Vehicules_1980.pdf,91
 1980,municipality,24001,Aarschot,Aarschot,Leuven,938,6,72,0,17,1,,1034,closed,S740.A6F_Vehicules_1980.pdf,92
 1980,municipality,24007,Begijnendijk,Begijnendijk,Leuven,272,0,24,2,1,1,,300,closed,S740.A6F_Vehicules_1980.pdf,92
 1980,municipality,24008,Bekkevoort,Bekkevoort,Leuven,153,0,11,2,16,3,,185,closed,S740.A6F_Vehicules_1980.pdf,92
@@ -2001,6 +2018,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1980,municipality,24133,Linter,Linter,Leuven,202,0,16,1,9,3,,231,closed,S740.A6F_Vehicules_1980.pdf,93
 1980,municipality,24134,Scherpenheuvel-Zichem,Montaigu-Zichem,Leuven,759,9,42,1,10,2,,823,closed,S740.A6F_Vehicules_1980.pdf,93
 1980,municipality,24135,Tielt-Winge,Tielt-Winge,Leuven,298,1,15,0,13,1,,328,closed,S740.A6F_Vehicules_1980.pdf,93
+1980,municipality,24137,Glabbeek,Glabbeek,Leuven,204,0,12,0,14,1,,231,row_sum,S740.A6F_Vehicules_1980.pdf,92
 1980,municipality,25005,Bevekom,Beauvechain,Nijvel,264,0,11,0,8,4,,287,closed,S740.A6F_Vehicules_1980.pdf,93
 1980,municipality,25014,Eigenbrakel,Braine-l’Alleud,Nijvel,1592,5,67,1,7,2,,1674,closed,S740.A6F_Vehicules_1980.pdf,93
 1980,municipality,25015,Kasteelbrakel,Braine-le-Château,Nijvel,393,0,23,2,4,1,,423,closed,S740.A6F_Vehicules_1980.pdf,93
@@ -2338,6 +2356,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1980,municipality,72038,Hechtel-Eksel,Hechtel-Eksel,Maaseik,327,3,22,7,3,0,,362,closed,S740.A6F_Vehicules_1980.pdf,101
 1980,municipality,72039,Houthalen-Helchteren,Houthalen-Helchteren,Maaseik,926,2,49,1,3,1,,982,closed,S740.A6F_Vehicules_1980.pdf,101
 1980,municipality,72040,Meeuwen-Gruitrode,Meeuwen-Gruitrode,Maaseik,321,1,27,0,7,3,,359,closed,S740.A6F_Vehicules_1980.pdf,101
+1980,municipality,72041,Dilsen-Stokkem,Dilsen-Stokkem,Maaseik,579,1,30,1,5,2,,618,row_sum,S740.A6F_Vehicules_1980.pdf,101
 1980,municipality,73001,Alken,Alken,Tongeren,345,0,31,4,3,4,,387,closed,S740.A6F_Vehicules_1980.pdf,101
 1980,municipality,73006,Bilzen,Bilzen,Tongeren,856,1,54,0,29,5,,945,closed,S740.A6F_Vehicules_1980.pdf,102
 1980,municipality,73009,Borgloon,Looz,Tongeren,407,0,21,5,10,4,,447,closed,S740.A6F_Vehicules_1980.pdf,102
@@ -2425,6 +2444,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1980,municipality,92138,Fernelmont,Fernelmont,Namen,212,0,10,0,9,3,,234,closed,S740.A6F_Vehicules_1980.pdf,105
 1980,municipality,92140,Jemeppe-sur-Sambre,Jemeppe-sur-Sambre,Namen,726,1,36,3,5,2,,773,closed,S740.A6F_Vehicules_1980.pdf,105
 1980,municipality,92141,La Bruyère,La Bruyère,Namen,270,0,13,0,8,1,,292,closed,S740.A6F_Vehicules_1980.pdf,105
+1980,municipality,92142,Gembloux,Gembloux,Namen,824,0,34,3,12,5,,878,row_sum,S740.A6F_Vehicules_1980.pdf,105
 1980,municipality,93010,Cerfontaine,Cerfontaine,Philippeville,164,0,13,2,2,0,,181,closed,S740.A6F_Vehicules_1980.pdf,105
 1980,municipality,93014,Couvin,Couvin,Philippeville,556,2,36,3,9,1,,607,closed,S740.A6F_Vehicules_1980.pdf,106
 1980,municipality,93018,Doische,Doische,Philippeville,102,0,3,0,9,0,,114,closed,S740.A6F_Vehicules_1980.pdf,106
@@ -2505,6 +2525,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1981,municipality,11054,Zandhoven,Zandhoven,Antwerpen,309,0,16,0,3,0,,328,two_pdfs,S740.A6F_Vehicules_1981.pdf,86
 1981,municipality,11055,Zoersel,Zoersel,Antwerpen,558,1,25,1,4,2,,591,two_pdfs,S740.A6F_Vehicules_1981.pdf,86
 1981,municipality,11056,Zwijndrecht,Zwijndrecht,Antwerpen,613,3,36,4,1,3,,660,two_pdfs,S740.A6F_Vehicules_1981.pdf,86
+1981,municipality,11057,Malle,Malle,Antwerpen,342,3,27,0,4,0,,376,row_sum,S740.A6F_Vehicules_1981.pdf,86
 1981,municipality,12002,Berlaar,Berlaar,Mechelen,249,1,16,1,10,1,,278,closed,S740.A6F_Vehicules_1981.pdf,87
 1981,municipality,12005,Bonheiden,Bonheiden,Mechelen,471,0,36,1,1,1,,510,closed,S740.A6F_Vehicules_1981.pdf,87
 1981,municipality,12007,Bornem,Bornem,Mechelen,577,0,38,2,7,0,,624,closed,S740.A6F_Vehicules_1981.pdf,87
@@ -2595,6 +2616,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1981,municipality,23102,Wemmel,Wemmel,Halle-Vilvoorde,729,1,48,2,4,0,,784,two_pdfs,S740.A6F_Vehicules_1981.pdf,90
 1981,municipality,23103,Wezembeek-Oppem,Wezembeek-Oppem,Halle-Vilvoorde,592,0,4,0,1,0,,597,two_pdfs,S740.A6F_Vehicules_1981.pdf,90
 1981,municipality,23104,Lennik,Lennik,Halle-Vilvoorde,295,0,18,0,1,0,,314,two_pdfs,S740.A6F_Vehicules_1981.pdf,90
+1981,municipality,23105,Affligem,Affligem,Halle-Vilvoorde,345,0,26,1,4,0,,376,row_sum,S740.A6F_Vehicules_1981.pdf,90
 1981,municipality,24001,Aarschot,Aarschot,Leuven,855,2,65,0,20,0,,942,two_pdfs,S740.A6F_Vehicules_1981.pdf,90
 1981,municipality,24007,Begijnendijk,Begijnendijk,Leuven,270,0,23,3,8,1,,305,two_pdfs,S740.A6F_Vehicules_1981.pdf,90
 1981,municipality,24008,Bekkevoort,Bekkevoort,Leuven,183,0,14,0,9,2,,208,two_pdfs,S740.A6F_Vehicules_1981.pdf,90
@@ -2624,6 +2646,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1981,municipality,24133,Linter,Linter,Leuven,210,0,13,1,10,2,,236,two_pdfs,S740.A6F_Vehicules_1981.pdf,91
 1981,municipality,24134,Scherpenheuvel-Zichem,Montaigu-Zichem,Leuven,613,5,44,0,6,1,,669,two_pdfs,S740.A6F_Vehicules_1981.pdf,91
 1981,municipality,24135,Tielt-Winge,Tielt-Winge,Leuven,274,0,14,0,13,1,,302,two_pdfs,S740.A6F_Vehicules_1981.pdf,91
+1981,municipality,24137,Glabbeek,Glabbeek,Leuven,155,0,5,0,11,2,,173,row_sum,S740.A6F_Vehicules_1981.pdf,91
 1981,municipality,25005,Bevekom,Beauvechain,Nijvel,228,0,14,0,5,0,,247,closed,S740.A6F_Vehicules_1981.pdf,91
 1981,municipality,25014,Eigenbrakel,Braine-l’Alleud,Nijvel,1511,5,91,0,8,1,,1616,closed,S740.A6F_Vehicules_1981.pdf,91
 1981,municipality,25015,Kasteelbrakel,Braine-le-Château,Nijvel,364,1,14,0,3,0,,382,closed,S740.A6F_Vehicules_1981.pdf,91
@@ -2961,6 +2984,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1981,municipality,72038,Hechtel-Eksel,Hechtel-Eksel,Maaseik,297,1,22,10,2,2,,334,closed,S740.A6F_Vehicules_1981.pdf,99
 1981,municipality,72039,Houthalen-Helchteren,Houthalen-Helchteren,Maaseik,796,3,37,3,6,2,,847,closed,S740.A6F_Vehicules_1981.pdf,99
 1981,municipality,72040,Meeuwen-Gruitrode,Meeuwen-Gruitrode,Maaseik,306,2,26,1,9,2,,346,closed,S740.A6F_Vehicules_1981.pdf,99
+1981,municipality,72041,Dilsen-Stokkem,Dilsen-Stokkem,Maaseik,539,0,33,0,6,3,,581,row_sum,S740.A6F_Vehicules_1981.pdf,99
 1981,municipality,73001,Alken,Alken,Tongeren,257,1,28,4,3,2,,295,closed,S740.A6F_Vehicules_1981.pdf,99
 1981,municipality,73006,Bilzen,Bilzen,Tongeren,764,5,47,1,11,1,,829,closed,S740.A6F_Vehicules_1981.pdf,100
 1981,municipality,73009,Borgloon,Looz,Tongeren,326,1,13,1,16,0,,357,closed,S740.A6F_Vehicules_1981.pdf,100
@@ -3047,6 +3071,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1981,municipality,92138,Fernelmont,Fernelmont,Namen,216,1,14,1,19,0,,251,two_pdfs,S740.A6F_Vehicules_1981.pdf,103
 1981,municipality,92140,Jemeppe-sur-Sambre,Jemeppe-sur-Sambre,Namen,620,0,39,2,10,1,,672,two_pdfs,S740.A6F_Vehicules_1981.pdf,103
 1981,municipality,92141,La Bruyère,La Bruyère,Namen,252,0,8,0,11,4,,275,two_pdfs,S740.A6F_Vehicules_1981.pdf,103
+1981,municipality,92142,Gembloux,Gembloux,Namen,686,0,24,2,9,5,,726,row_sum,S740.A6F_Vehicules_1981.pdf,103
 1981,municipality,93010,Cerfontaine,Cerfontaine,Philippeville,113,0,5,0,1,4,,123,closed,S740.A6F_Vehicules_1981.pdf,104
 1981,municipality,93014,Couvin,Couvin,Philippeville,529,2,28,2,6,2,,569,closed,S740.A6F_Vehicules_1981.pdf,104
 1981,municipality,93018,Doische,Doische,Philippeville,92,0,3,0,5,0,,100,closed,S740.A6F_Vehicules_1981.pdf,104
@@ -3125,6 +3150,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1982,municipality,11054,Zandhoven,Zandhoven,Antwerpen,305,2,24,1,8,0,,340,two_pdfs,S740.A6F_Vehicules_1982.pdf,82
 1982,municipality,11055,Zoersel,Zoersel,Antwerpen,451,0,26,14,3,0,,494,two_pdfs,S740.A6F_Vehicules_1982.pdf,82
 1982,municipality,11056,Zwijndrecht,Zwijndrecht,Antwerpen,560,1,42,8,0,0,,611,two_pdfs,S740.A6F_Vehicules_1982.pdf,82
+1982,municipality,11057,Malle,Malle,Antwerpen,360,2,36,5,8,0,,411,row_sum,S740.A6F_Vehicules_1982.pdf,82
 1982,municipality,12002,Berlaar,Berlaar,Mechelen,254,0,29,2,4,1,,290,closed,S740.A6F_Vehicules_1982.pdf,83
 1982,municipality,12005,Bonheiden,Bonheiden,Mechelen,440,0,22,1,2,2,,467,closed,S740.A6F_Vehicules_1982.pdf,83
 1982,municipality,12007,Bornem,Bornem,Mechelen,587,1,36,0,7,0,,631,closed,S740.A6F_Vehicules_1982.pdf,83
@@ -3217,6 +3243,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1982,municipality,23102,Wemmel,Wemmel,Halle-Vilvoorde,635,2,33,1,3,0,,674,two_pdfs,S740.A6F_Vehicules_1982.pdf,86
 1982,municipality,23103,Wezembeek-Oppem,Wezembeek-Oppem,Halle-Vilvoorde,581,1,14,0,0,0,,596,two_pdfs,S740.A6F_Vehicules_1982.pdf,86
 1982,municipality,23104,Lennik,Lennik,Halle-Vilvoorde,299,0,16,1,9,0,,325,two_pdfs,S740.A6F_Vehicules_1982.pdf,86
+1982,municipality,23105,Affligem,Affligem,Halle-Vilvoorde,333,2,24,0,3,1,,363,row_sum,S740.A6F_Vehicules_1982.pdf,86
 1982,municipality,24001,Aarschot,Aarschot,Leuven,825,2,54,0,18,1,,900,two_pdfs,S740.A6F_Vehicules_1982.pdf,86
 1982,municipality,24007,Begijnendijk,Begijnendijk,Leuven,269,0,17,4,4,0,,294,two_pdfs,S740.A6F_Vehicules_1982.pdf,86
 1982,municipality,24008,Bekkevoort,Bekkevoort,Leuven,173,1,9,1,14,2,,200,two_pdfs,S740.A6F_Vehicules_1982.pdf,86
@@ -3246,6 +3273,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1982,municipality,24133,Linter,Linter,Leuven,188,0,12,0,5,2,,207,two_pdfs,S740.A6F_Vehicules_1982.pdf,87
 1982,municipality,24134,Scherpenheuvel-Zichem,Montaigu-Zichem,Leuven,618,5,40,3,12,1,,679,two_pdfs,S740.A6F_Vehicules_1982.pdf,87
 1982,municipality,24135,Tielt-Winge,Tielt-Winge,Leuven,250,1,11,0,16,1,,279,two_pdfs,S740.A6F_Vehicules_1982.pdf,87
+1982,municipality,24137,Glabbeek,Glabbeek,Leuven,146,0,7,0,10,0,,163,row_sum,S740.A6F_Vehicules_1982.pdf,87
 1982,municipality,25005,Bevekom,Beauvechain,Nijvel,239,0,9,0,12,3,,263,closed,S740.A6F_Vehicules_1982.pdf,87
 1982,municipality,25014,Eigenbrakel,Braine-l’Alleud,Nijvel,1400,2,48,3,9,2,,1464,closed,S740.A6F_Vehicules_1982.pdf,87
 1982,municipality,25015,Kasteelbrakel,Braine-le-Château,Nijvel,379,0,17,2,2,0,,400,closed,S740.A6F_Vehicules_1982.pdf,87
@@ -3584,6 +3612,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1982,municipality,72038,Hechtel-Eksel,Hechtel-Eksel,Maaseik,267,1,15,5,2,1,,291,closed,S740.A6F_Vehicules_1982.pdf,95
 1982,municipality,72039,Houthalen-Helchteren,Houthalen-Helchteren,Maaseik,746,2,33,6,4,1,,792,closed,S740.A6F_Vehicules_1982.pdf,95
 1982,municipality,72040,Meeuwen-Gruitrode,Meeuwen-Gruitrode,Maaseik,262,1,22,4,9,6,,304,closed,S740.A6F_Vehicules_1982.pdf,95
+1982,municipality,72041,Dilsen-Stokkem,Dilsen-Stokkem,Maaseik,464,0,17,0,2,2,,485,row_sum,S740.A6F_Vehicules_1982.pdf,95
 1982,municipality,73001,Alken,Alken,Tongeren,270,1,30,3,7,1,,312,closed,S740.A6F_Vehicules_1982.pdf,95
 1982,municipality,73006,Bilzen,Bilzen,Tongeren,696,1,33,2,19,0,,751,closed,S740.A6F_Vehicules_1982.pdf,96
 1982,municipality,73009,Borgloon,Looz,Tongeren,303,0,14,3,29,1,,350,closed,S740.A6F_Vehicules_1982.pdf,96
@@ -3671,6 +3700,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1982,municipality,92138,Fernelmont,Fernelmont,Namen,199,0,11,1,11,2,,224,two_pdfs,S740.A6F_Vehicules_1982.pdf,99
 1982,municipality,92140,Jemeppe-sur-Sambre,Jemeppe-sur-Sambre,Namen,604,1,34,2,7,2,,650,two_pdfs,S740.A6F_Vehicules_1982.pdf,99
 1982,municipality,92141,La Bruyère,La Bruyère,Namen,248,0,10,0,7,2,,267,two_pdfs,S740.A6F_Vehicules_1982.pdf,99
+1982,municipality,92142,Gembloux,Gembloux,Namen,727,0,24,1,13,0,,765,row_sum,S740.A6F_Vehicules_1982.pdf,99
 1982,municipality,93010,Cerfontaine,Cerfontaine,Philippeville,136,0,7,0,3,1,,147,closed,S740.A6F_Vehicules_1982.pdf,99
 1982,municipality,93014,Couvin,Couvin,Philippeville,526,2,26,1,2,1,,558,closed,S740.A6F_Vehicules_1982.pdf,100
 1982,municipality,93018,Doische,Doische,Philippeville,90,0,2,0,7,0,,99,closed,S740.A6F_Vehicules_1982.pdf,100
@@ -4215,6 +4245,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1983,municipality,72038,Hechtel-Eksel,Hechtel-Eksel,Maaseik,264,3,6,9,1,0,,283,closed,S740.A6F_Vehicules_1983.pdf,95
 1983,municipality,72039,Houthalen-Helchteren,Houthalen-Helchteren,Maaseik,716,1,35,6,5,0,,763,closed,S740.A6F_Vehicules_1983.pdf,95
 1983,municipality,72040,Meeuwen-Gruitrode,Meeuwen-Gruitrode,Maaseik,264,0,14,1,5,3,,287,closed,S740.A6F_Vehicules_1983.pdf,95
+1983,municipality,72041,Dilsen-Stokkem,Dilsen-Stokkem,Maaseik,489,1,17,0,4,0,,511,row_sum,S740.A6F_Vehicules_1983.pdf,95
 1983,municipality,73001,Alken,Alken,Tongeren,282,3,33,10,3,1,,332,closed,S740.A6F_Vehicules_1983.pdf,95
 1983,municipality,73006,Bilzen,Bilzen,Tongeren,697,1,27,2,15,2,,744,closed,S740.A6F_Vehicules_1983.pdf,96
 1983,municipality,73009,Borgloon,Looz,Tongeren,304,2,16,2,28,1,,353,closed,S740.A6F_Vehicules_1983.pdf,96
@@ -4847,6 +4878,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1984,municipality,72038,Hechtel-Eksel,Hechtel-Eksel,Maaseik,279,1,9,5,0,1,,295,closed,S740.A6F_Vehicules_1984.pdf,93
 1984,municipality,72039,Houthalen-Helchteren,Houthalen-Helchteren,Maaseik,700,1,44,8,3,2,,758,closed,S740.A6F_Vehicules_1984.pdf,93
 1984,municipality,72040,Meeuwen-Gruitrode,Meeuwen-Gruitrode,Maaseik,296,1,23,3,8,3,,334,closed,S740.A6F_Vehicules_1984.pdf,93
+1984,municipality,72041,Dilsen-Stokkem,Dilsen-Stokkem,Maaseik,478,0,32,0,4,2,,516,row_sum,S740.A6F_Vehicules_1984.pdf,93
 1984,municipality,73001,Alken,Alken,Tongeren,301,1,36,3,8,2,,351,closed,S740.A6F_Vehicules_1984.pdf,93
 1984,municipality,73006,Bilzen,Bilzen,Tongeren,709,0,30,1,12,1,,753,closed,S740.A6F_Vehicules_1984.pdf,94
 1984,municipality,73009,Borgloon,Looz,Tongeren,317,0,21,4,23,3,,368,closed,S740.A6F_Vehicules_1984.pdf,94
@@ -5479,6 +5511,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1985,municipality,72038,Hechtel-Eksel,Hechtel-Eksel,Maaseik,292,1,15,6,4,0,,318,closed,S740.A6F_Vehicules_1985.pdf,107
 1985,municipality,72039,Houthalen-Helchteren,Houthalen-Helchteren,Maaseik,837,1,51,3,2,3,,897,closed,S740.A6F_Vehicules_1985.pdf,107
 1985,municipality,72040,Meeuwen-Gruitrode,Meeuwen-Gruitrode,Maaseik,288,0,20,2,9,5,,324,closed,S740.A6F_Vehicules_1985.pdf,107
+1985,municipality,72041,Dilsen-Stokkem,Dilsen-Stokkem,Maaseik,527,1,27,0,9,7,,571,row_sum,S740.A6F_Vehicules_1985.pdf,107
 1985,municipality,73001,Alken,Alken,Tongeren,318,0,29,4,6,1,,358,closed,S740.A6F_Vehicules_1985.pdf,107
 1985,municipality,73006,Bilzen,Bilzen,Tongeren,756,0,56,0,15,1,,828,closed,S740.A6F_Vehicules_1985.pdf,108
 1985,municipality,73009,Borgloon,Looz,Tongeren,351,1,20,2,27,3,,404,closed,S740.A6F_Vehicules_1985.pdf,108
@@ -6091,6 +6124,7 @@ year,area_type,area_nis,area_nl,area_fr,arrondissement,passenger_cars,buses_coac
 1986,municipality,72038,Hechtel-Eksel,Hechtel-Eksel,Maaseik,295,0,31,10,0,0,,336,closed,S740.A6F_Vehicules_1986.pdf,87
 1986,municipality,72039,Houthalen-Helchteren,Houthalen-Helchteren,Maaseik,807,2,38,1,2,5,,855,closed,S740.A6F_Vehicules_1986.pdf,87
 1986,municipality,72040,Meeuwen-Gruitrode,Meeuwen-Gruitrode,Maaseik,287,0,39,7,4,5,,342,closed,S740.A6F_Vehicules_1986.pdf,87
+1986,municipality,72041,Dilsen-Stokkem,Dilsen-Stokkem,Maaseik,568,1,27,1,5,7,,609,row_sum,S740.A6F_Vehicules_1986.pdf,87
 1986,municipality,73001,Alken,Alken,Tongeren,387,1,45,1,10,3,,447,closed,S740.A6F_Vehicules_1986.pdf,87
 1986,municipality,73006,Bilzen,Bilzen,Tongeren,833,0,53,2,12,6,,906,closed,S740.A6F_Vehicules_1986.pdf,87
 1986,municipality,73009,Borgloon,Looz,Tongeren,405,0,19,2,22,3,,451,closed,S740.A6F_Vehicules_1986.pdf,87

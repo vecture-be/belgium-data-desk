@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import early, registrations
 from release_early import DROPPED, FIXED, INFERRED, OUT, T, arr_name, by_eye, judge, misplaced, spikes, true_totals
 
-VERSION = "2027-01-02.1"
+VERSION = "2027-01-02.2"
 HEAD = ["year", "area_type", "area_nis", "area_nl", "area_fr", "arrondissement", "passenger_cars", "buses_coaches", "goods_vehicles", "road_tractors", "agricultural_tractors", "special_vehicles",
         "motorcycles", "total", "basis", "source_pdf", "source_page"]
 BASIS = {"closed": 0, "two_pdfs": 1, "sum": 2, "row_sum": 3, "digital": 4}
