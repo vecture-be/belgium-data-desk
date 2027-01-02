@@ -35,7 +35,11 @@ engine size and first registration. 13 figures were corrected; the version of th
   volume only, so the next volume could not contradict it.
 - Dilsen-Stokkem, new registrations 1987: the town is printed on two lines and only one was counted (136 instead of 639).
 
-Sums cannot find such errors. What can: keep each published figure for which other readings, really made by a pass, could replace it with every
+The same day 59 missing rows were added: 34 of the new registrations 1977–1986 and 25 of the stock 1977–1983. Five towns were printed under an
+older name (Westmalle, Hekelgem, Glabbeek-Zuurbemde, Gembloux-sur-Orneau, Dilsen) or, in 1981 and 1982, as a last line without a name. Their
+figures had been read and used in the column sums, but had no town to go to. For a next table: list the towns that are absent from a year.
+
+Sums cannot find the errors above. What can: keep each published figure for which other readings, really made by a pass, could replace it with every
 sum still closed, and look at those on the scan. In tables with weak scans also look at every figure with little support that has another
 one in each of its sums. Jumps between years were checked too; all of them are in the print.
 

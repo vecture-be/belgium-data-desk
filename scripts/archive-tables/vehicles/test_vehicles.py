@@ -59,7 +59,7 @@ def as_read(rows, layouts, series, columns):
         for x, k in zip(v, layouts[int(e["year"])]):
             if x.isdigit() and r[0][columns[k]]: assert r[0][columns[k]] == x, (e, columns[k]); shown += 1
     return shown
-assert as_read(E, LINES, "stock", K) > 100 and as_read(STOCK, {2000: range(8)}, "stock-1977-2005", C) == 16
+assert as_read(E, LINES, "stock", K) > 100 and as_read(STOCK, {y: range(8) for y in range(1977, 2006)}, "stock-1977-2005", C) == 22 * 8
 # Dinant 1964, every line read by a person, adds up to the printed totals
 assert per["1964", "Dinant", "goods_vehicles"] == 1981 and per["1964", "Dinant", "motorcycles_under_250cc"] == 2106 and per["1964", "Dinant", "passenger_cars"] == 11002
 print("vehicle stock 1953-1976 ok", len(E))
@@ -84,7 +84,10 @@ for y, name, v in [("1964", "Gent", [4042, 16, 387, 17, 2, None, None, 4464]), (
     assert any(r["year"] == y and r["area_nl"] == name and [n(r, c) for c in C] == v for r in reg), name
 # "Forest" near Ath is not Forest in Brussels
 assert not any(r["year"] == "1972" and r["area_nis"] == "21007" and r["arrondissement"] == "Aat" for r in reg)
-assert as_read(reg, {1965: [0, 1, 2, 3, 4, 9], 1971: [0, 1, 2, 3, 4, 5, 9]}, "registrations", K) == 61 and as_read(reg, {1987: [0, 1, 2, 3, 4, 5, 7]}, "registrations-1977-2006", C) == 7
+assert as_read(reg, {1965: [0, 1, 2, 3, 4, 9], 1971: [0, 1, 2, 3, 4, 5, 9]}, "registrations", K) == 61 and as_read(reg, {y: [0, 1, 2, 3, 4, 5, 7] for y in range(1977, 2007)}, "registrations-1977-2006", C) == 35 * 7
+# towns printed under an older name, or without a name, are not missing; with them their arrondissements add up
+for c in ("11057", "23105", "24137", "72041", "92142"): assert {int(r["year"]) for r in reg if r["area_nis"] == c} == set(range(1977, 2007)) and {int(r["year"]) for r in STOCK if r["area_nis"] == c} == {int(r["year"]) for r in STOCK}, c
+for y, a in (("1978", "Antwerpen"), ("1979", "Halle-Vilvoorde"), ("1980", "Leuven"), ("1983", "Maaseik"), ("1985", "Maaseik")): assert all(per[y, a, c] == n(arr[y, a], c) for c in C if c != "motorcycles"), (y, a)
 # a town printed on two lines: with both, the arrondissement adds up
 assert all(per["1987", "Maaseik", c] == n(arr["1987", "Maaseik"], c) for c in C if c != "motorcycles") and per["1987", "Maaseik", "total"] == 7476
 print("new registrations ok", len(reg))

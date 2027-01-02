@@ -68,3 +68,57 @@ registrations-1977-2006,1987,72,72041,Dilsen-Stokkem,set,595 2 33 2 5 2 639,89,p
 makes-1996-2006,1996,cars,,PROTON,set,1500,,three wrong readings that cancel out in the column
 makes-1996-2006,1996,cars,,SEAT,set,6379,,three wrong readings that cancel out in the column
 makes-1996-2006,1996,cars,,SUBARU,set,1322,,three wrong readings that cancel out in the column
+registrations-1977-2006,1977,11,11057,Malle,set,426 4 32 5 9 0 476,81,printed as Westmalle
+registrations-1977-2006,1977,23,23105,Affligem,set,440 1 26 0 1 3 471,84,printed as Hekelgem
+registrations-1977-2006,1977,24,24137,Glabbeek,set,204 0 11 0 18 2 235,85,printed as Glabbeek-Zuurbemde
+registrations-1977-2006,1977,72,72041,Dilsen-Stokkem,set,691 0 26 3 9 3 732,94,printed as Dilsen
+registrations-1977-2006,1977,92,92142,Gembloux,set,843 0 30 7 18 1 899,98,printed as Gembloux-sur-Orneau
+registrations-1977-2006,1978,11,11057,Malle,set,379 3 57 2 9 1 451,88,printed as Westmalle
+registrations-1977-2006,1978,23,23105,Affligem,set,404 0 30 1 5 0 440,91,printed as Hekelgem
+registrations-1977-2006,1978,24,24137,Glabbeek,set,188 0 14 0 13 1 216,92,printed as Glabbeek-Zuurbemde
+registrations-1977-2006,1978,72,72041,Dilsen-Stokkem,set,640 0 39 2 9 5 695,101,printed as Dilsen
+registrations-1977-2006,1978,92,92142,Gembloux,set,835 2 47 5 17 3 909,105,printed as Gembloux-sur-Orneau
+registrations-1977-2006,1979,11,11057,Malle,set,429 1 51 8 14 1 504,88,printed as Westmalle
+registrations-1977-2006,1979,23,23105,Affligem,set,389 1 26 0 7 1 424,91,printed as Hekelgem
+registrations-1977-2006,1979,24,24137,Glabbeek,set,194 2 10 1 7 1 215,92,printed as Glabbeek-Zuurbemde
+registrations-1977-2006,1979,72,72041,Dilsen-Stokkem,set,682 2 45 2 11 4 746,101,printed as Dilsen
+registrations-1977-2006,1979,92,92142,Gembloux,set,924 1 45 5 18 6 999,105,printed as Gembloux-sur-Orneau
+registrations-1977-2006,1980,11,11057,Malle,set,412 3 36 3 8 1 463,88,printed as Westmalle
+registrations-1977-2006,1980,23,23105,Affligem,set,387 2 32 1 4 1 427,91,printed as Hekelgem
+registrations-1977-2006,1980,24,24137,Glabbeek,set,204 0 12 0 14 1 231,92,printed as Glabbeek-Zuurbemde
+registrations-1977-2006,1980,72,72041,Dilsen-Stokkem,set,579 1 30 1 5 2 618,101,printed as Dilsen
+registrations-1977-2006,1980,92,92142,Gembloux,set,824 0 34 3 12 5 878,105,printed as Gembloux-sur-Orneau
+registrations-1977-2006,1981,11,11057,Malle,set,342 3 27 0 4 0 376,86,printed without a name in the last line; the only town missing in the list
+registrations-1977-2006,1981,23,23105,Affligem,set,345 0 26 1 4 0 376,90,printed without a name in the last line; the only town missing in the list
+registrations-1977-2006,1981,24,24137,Glabbeek,set,155 0 5 0 11 2 173,91,printed without a name in the last line; the only town missing in the list
+registrations-1977-2006,1981,72,72041,Dilsen-Stokkem,set,539 0 33 0 6 3 581,99,printed as Dilsen
+registrations-1977-2006,1981,92,92142,Gembloux,set,686 0 24 2 9 5 726,103,"printed without a name in the last line; the only town missing in the list, with 1 car under Gembloux-sur-Orneau"
+registrations-1977-2006,1982,11,11057,Malle,set,360 2 36 5 8 0 411,82,printed without a name in the last line; the only town missing in the list
+registrations-1977-2006,1982,23,23105,Affligem,set,333 2 24 0 3 1 363,86,printed without a name in the last line; the only town missing in the list
+registrations-1977-2006,1982,24,24137,Glabbeek,set,146 0 7 0 10 0 163,87,printed without a name in the last line; the only town missing in the list
+registrations-1977-2006,1982,72,72041,Dilsen-Stokkem,set,464 0 17 0 2 2 485,95,printed as Dilsen
+registrations-1977-2006,1982,92,92142,Gembloux,set,727 0 24 1 13 0 765,99,printed without a name in the last line; the only town missing in the list
+registrations-1977-2006,1983,72,72041,Dilsen-Stokkem,set,489 1 17 0 4 0 511,95,printed as Dilsen
+registrations-1977-2006,1984,72,72041,Dilsen-Stokkem,set,478 0 32 0 4 2 516,93,printed as Dilsen
+registrations-1977-2006,1985,72,72041,Dilsen-Stokkem,set,527 1 27 0 9 7 571,107,printed as Dilsen
+registrations-1977-2006,1986,72,72041,Dilsen-Stokkem,set,568 1 27 1 5 7 609,87,printed as Dilsen
+stock-1977-2005,1977,11,11057,Malle,set,2796 32 281 46 127 17 41 3340,112,printed as Westmalle
+stock-1977-2005,1978,11,11057,Malle,set,3055 41 322 57 128 26 50 3679,119,printed as Westmalle
+stock-1977-2005,1979,11,11057,Malle,set,3268 38 350 45 135 24 53 3913,120,printed as Westmalle
+stock-1977-2005,1980,11,11057,Malle,set,3399 38 378 46 145 25 59 4090,120,printed as Westmalle
+stock-1977-2005,1983,11,11057,Malle,set,3702 34 400 50 155 28 85 4454,95,last line of the list; the same in both volumes
+stock-1977-2005,1977,23,23105,Affligem,set,2874 24 232 11 77 34 66 3318,115,printed as Hekelgem
+stock-1977-2005,1978,23,23105,Affligem,set,3038 21 245 11 83 34 61 3493,122,printed as Hekelgem
+stock-1977-2005,1979,23,23105,Affligem,set,3194 20 260 10 87 31 69 3671,123,printed as Hekelgem
+stock-1977-2005,1980,23,23105,Affligem,set,3313 16 275 11 90 34 74 3813,123,printed as Hekelgem
+stock-1977-2005,1977,24,24137,Glabbeek,set,1525 5 111 14 273 20 37 1985,116,printed as Glabbeek-Zuurbemde; the same in both volumes
+stock-1977-2005,1978,24,24137,Glabbeek,set,1549 5 123 13 280 21 34 2025,123,printed as Glabbeek-Zuurbemde
+stock-1977-2005,1979,24,24137,Glabbeek,set,1595 5 118 8 293 22 40 2081,124,printed as Glabbeek-Zuurbemde
+stock-1977-2005,1980,24,24137,Glabbeek,set,1636 5 114 8 301 23 48 2135,124,printed as Glabbeek-Zuurbemde
+stock-1977-2005,1977,72,72041,Dilsen-Stokkem,set,4147 20 276 23 142 43 128 4779,124,printed as Dilsen
+stock-1977-2005,1983,72,72041,Dilsen-Stokkem,set,4934 15 328 25 161 65 169 5697,103,printed as Dilsen; the same in both volumes
+stock-1977-2005,1977,92,92142,Gembloux,set,5178 8 329 102 399 104 313 6433,128,printed as Gembloux-sur-Orneau
+stock-1977-2005,1978,92,92142,Gembloux,set,5422 8 329 80 410 110 297 6656,136,printed as Gembloux-sur-Orneau
+stock-1977-2005,1979,92,92142,Gembloux,set,5651 8 351 78 416 110 297 6911,137,printed as Gembloux-sur-Orneau
+stock-1977-2005,1980,92,92142,Gembloux,set,5805 8 369 72 417 109 283 7063,137,printed as Gembloux-sur-Orneau
+stock-1977-2005,1982,92,92142,Gembloux,set,5893 2 334 70 425 110 297 7131,105,last line of the list; the same in both volumes
