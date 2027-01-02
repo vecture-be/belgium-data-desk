@@ -51,7 +51,7 @@ def get(url, pdf):
 
 def main():
     out, i, k = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]); out.mkdir(parents=True, exist_ok=True); by = {}; failed = 0
-    grids = json.load(open(Path(__file__).with_name(sys.argv[4] if len(sys.argv) > 4 else "grids.json"))); jobs = sorted((n, int(p)) for n in grids for p in grids[n])
+    grids = json.load(open(Path(__file__).parent / (sys.argv[4] if len(sys.argv) > 4 else "grids.json"))); jobs = sorted((n, int(p)) for n in grids for p in grids[n])
     for n, p in jobs[i * len(jobs) // k:(i + 1) * len(jobs) // k]: by.setdefault(n, []).append(p)
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(os.cpu_count() or 2) as pool:
         for name, ps in by.items():

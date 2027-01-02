@@ -34,3 +34,4 @@ jobs:
           path: words/
           retention-days: 30
           compression-level: 0
+# pass 2: path of the grid file fixed
