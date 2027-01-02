@@ -117,7 +117,10 @@ r=await digitizedAnswer(assets,"Volkswagen Golf second-hand 2002",[{id:"curated:
 r=await digitizedAnswer(assets,"Volkswagen 2002",[{id:"curated:vecture-digitized-statbel-second-hand-vehicles-car-models-by-province-2000-2002"}]);assert.ok(!r.digitized_answer,"used or new is not decided silently");
 r=await digitizedAnswer(assets,"most popular car brands 1970",hit);assert.match(r.digitized_answer.key_facts[0],/Ford/);
 r=await digitizedAnswer(assets,"How many births were there in Gent in 1980?",[]);assert.match(r.digitized_answer.key_facts[0],/Births/);assert.equal(r.related_tool.dataset,"population_movement");
-r=await digitizedAnswer(assets,"average income in Gent in 1985",[]);assert.match(r.digitized_answer.key_facts[0],/625,300 \(Belgian francs\)/);
+for(const q of ["Average income per tax return since 1969: in which year did Flanders pass Brussels?","average income Flanders Brussels 1969 2004"]){
+  r=await digitizedAnswer(assets,q,[]);const fr=r.digitized_answer.series.filter(s=>s.unit==="Belgian francs"),by=n=>fr.find(s=>s.area.includes(n)).values,fl=by("Vlaams"),br=by("Brussel");
+  assert.equal(Object.keys(fl).find(y=>fl[y]>br[y]),"1991",q);assert.equal(Object.keys(fl).length,27,q);assert.match(r.digitized_answer.missing_years,/1970/)}
+r=await digitizedAnswer(assets,"average income in Gent in 1985",[]);assert.equal(r.digitized_answer.series,undefined,"one figure needs no series");assert.match(r.digitized_answer.key_facts[0],/625,300 \(Belgian francs\)/);
 for(const q of ["income per municipality 2023","average income Gent","population of Gent 1995","population by municipality","bevolking per gemeente 2024","births 1960"])assert.equal(await digitizedAnswer(assets,q,[]),null,q+": not a question for the archive table");
 assert.equal(await digitizedAnswer(assets,"cars per municipality 2024",hit),null);assert.equal(await digitizedAnswer(assets,"cars per municipality",[{id:"national:x"}]),null);
 console.log("historical tables ok: "+Object.keys(HISTORICAL_TABLES).length+" tables, "+cache.size+" shards read");
