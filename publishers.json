@@ -1,24 +1,24 @@
 {
- "generated": "2026-12-26",
+ "generated": "2027-01-02",
  "totals": {
-  "files": 3337,
-  "ok": 2763,
+  "files": 3338,
+  "ok": 2753,
   "gone": 17,
   "not_a_table": 139,
   "empty": 18,
   "cloud_refused": 271,
   "access_denied": 5,
-  "unreachable": 34,
-  "too_large": 47,
+  "unreachable": 48,
+  "too_large": 44,
   "historical_unvalidated": 32,
   "parse_rejected": 11,
-  "cadence_not_met": 8
+  "cadence_not_met": 9
  },
  "publishers": [
   {
    "publisher": "City of Namur",
    "files": 482,
-   "ok": 468,
+   "ok": 472,
    "problems": {
     "gone": 1,
     "not_a_table": 0,
@@ -27,7 +27,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 5,
+    "unreachable": 1,
     "too_large": 7,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -67,13 +67,13 @@
    ],
    "refused_hosts": [],
    "readable_pct": 99.6,
-   "judged": 470,
+   "judged": 474,
    "last_modified_sent_pct": 0
   },
   {
    "publisher": "City of Ghent",
    "files": 323,
-   "ok": 312,
+   "ok": 313,
    "problems": {
     "gone": 3,
     "not_a_table": 0,
@@ -82,7 +82,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 1,
+    "unreachable": 0,
     "too_large": 2,
     "historical_unvalidated": 2,
     "parse_rejected": 0
@@ -124,7 +124,7 @@
    ],
    "refused_hosts": [],
    "readable_pct": 98.1,
-   "judged": 318,
+   "judged": 319,
    "last_modified_sent_pct": 0
   },
   {
@@ -365,7 +365,7 @@
   {
    "publisher": "Elia",
    "files": 110,
-   "ok": 82,
+   "ok": 81,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -374,7 +374,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 6,
+    "unreachable": 7,
     "too_large": 20,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -398,13 +398,13 @@
    ],
    "refused_hosts": [],
    "readable_pct": 97.6,
-   "judged": 84,
+   "judged": 83,
    "last_modified_sent_pct": 0
   },
   {
    "publisher": "BEP",
    "files": 95,
-   "ok": 94,
+   "ok": 93,
    "problems": {
     "gone": 1,
     "not_a_table": 0,
@@ -413,7 +413,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 0,
+    "unreachable": 1,
     "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -431,13 +431,13 @@
    ],
    "refused_hosts": [],
    "readable_pct": 98.9,
-   "judged": 95,
+   "judged": 94,
    "last_modified_sent_pct": 0
   },
   {
    "publisher": "SPW ARNE",
    "files": 90,
-   "ok": 87,
+   "ok": 81,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -446,12 +446,12 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 1,
+    "unreachable": 7,
     "too_large": 0,
     "historical_unvalidated": 1,
     "parse_rejected": 0
    },
-   "cadence_not_met": 1,
+   "cadence_not_met": 0,
    "with_duplicate_rows": 0,
    "last_modified_sent": 1,
    "examples": [
@@ -460,20 +460,12 @@
      "title": "Circulation sur les cours d'eau en Wallonie",
      "url": "https://www.odwb.be/explore/dataset/circulation-sur-les-cours-deau-en-wallonie/download/?format=csv",
      "problem": "empty"
-    },
-    {
-     "id": "harvest:wallonia:c00628f2-b297-483e-8c5a-ce5a5cdfe1cb",
-     "title": "Zones impactées par des incendies de grande ampleur en Wallonie",
-     "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/c00628f2-b297-483e-8c5a-ce5a5cdfe1cb/INCENDIE_EMPRISE_3812.csv",
-     "problem": "cadence_not_met",
-     "latest_data_point": "2026-08-19",
-     "declared": "CONT"
     }
    ],
    "refused_hosts": [],
-   "readable_pct": 98.9,
-   "judged": 88,
-   "last_modified_sent_pct": 1.1
+   "readable_pct": 98.8,
+   "judged": 82,
+   "last_modified_sent_pct": 1.2
   },
   {
    "publisher": "Federal Planning Bureau",
@@ -515,15 +507,15 @@
      "problem": "not_a_table"
     },
     {
-     "id": "national:7a3fee21059ab1eb31797da6ea97e52c553f9c78",
-     "title": "Built-up and related land (i75)",
-     "url": "https://indicators.be/en/x/G15_BLT/download+csv",
-     "problem": "not_a_table"
-    },
-    {
      "id": "national:975b81ea3bbbe77d9eb05c8c2e2f4b62c418e99b",
      "title": "Alcohol consumption (i22)",
      "url": "https://indicators.be/en/x/G03_ALC/download+csv",
+     "problem": "not_a_table"
+    },
+    {
+     "id": "national:91bdefcbe50ce0f8fc0a1885d41291538d8e556d",
+     "title": "Capital stock (i49)",
+     "url": "https://indicators.be/en/x/G09_CST/download+csv",
      "problem": "not_a_table"
     }
    ],
@@ -631,15 +623,23 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 1,
-    "too_large": 0,
+    "unreachable": 0,
+    "too_large": 1,
     "historical_unvalidated": 0,
     "parse_rejected": 0
    },
-   "cadence_not_met": 2,
+   "cadence_not_met": 5,
    "with_duplicate_rows": 0,
    "last_modified_sent": 1,
    "examples": [
+    {
+     "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi01_werknemer_woonplaats_v1",
+     "title": "AWI01 - Profiel werknemer met een aanwervingsincentive voor langdurige werkzoekenden per jaar en werkplaats",
+     "url": "https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi01_werknemer_woonplaats_v1/exports/csv?use_labels=true#",
+     "problem": "cadence_not_met",
+     "latest_data_point": "2025",
+     "declared": "DAILY"
+    },
     {
      "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi02_dossier_v1",
      "title": "AWI02 - Aantal goedgekeurde dossiers aanwervingsincentive per maand",
@@ -649,18 +649,28 @@
      "declared": "DAILY"
     },
     {
+     "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi03_uitbetaald_aanwervingsincentief_v1",
+     "title": "AWI03 - Uitbetaalde bedragen aanwervingsincentive per maand",
+     "url": "https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi03_uitbetaald_aanwervingsincentief_v1/exports/csv?use_labels=true#",
+     "problem": "cadence_not_met",
+     "latest_data_point": "2025",
+     "declared": "DAILY"
+    },
+    {
+     "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi04_werkgever_v1",
+     "title": "AWI04 - Profiel werkgevers met werknemers met aanwervingsincentive voor langdurige werkzoekenden per jaar",
+     "url": "https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi04_werkgever_v1/exports/csv?use_labels=true#",
+     "problem": "cadence_not_met",
+     "latest_data_point": "2025",
+     "declared": "DAILY"
+    },
+    {
      "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/az01_product_bedrag_v1",
      "title": "AZ01 - Bedrag Structurele arbeidszorg per maand",
      "url": "https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/az01_product_bedrag_v1/exports/csv?use_labels=true#",
      "problem": "cadence_not_met",
      "latest_data_point": "2021",
      "declared": "MONTHLY"
-    },
-    {
-     "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/dco01_goedgekeurde_externe_opleidingen_v1-csv",
-     "title": "DCO01 - Goedgekeurde externe opleidingen voor het opleidingsfonds Dienstencheques",
-     "url": "https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/dco01_goedgekeurde_externe_opleidingen_v1-csv/exports/xls?use_labels=true#",
-     "problem": "not_a_table"
     }
    ],
    "refused_hosts": [],
@@ -767,15 +777,15 @@
      "problem": "not_a_table"
     },
     {
-     "id": "harvest:transport:96ee7559-5f31-4996-8d60-def266b64b20",
-     "title": "Attribution des retards par mois - Toewijzing vertraging per maand - Monthly imputation of delays",
-     "url": "https://opendata.infrabel.be/explore/dataset/toewijzingvertraging/information/",
-     "problem": "not_a_table"
-    },
-    {
      "id": "harvest:transport:a2d44e31-14ba-425c-8d0c-e33000ed3b4b",
      "title": "Attribution des suppressions de trains - Toewijzing afgeschafte treinen per maand - Monthly imputation of train cancellations",
      "url": "https://opendata.infrabel.be/explore/dataset/toewijzing-afgeschafte-treinen/information/",
+     "problem": "not_a_table"
+    },
+    {
+     "id": "harvest:transport:96ee7559-5f31-4996-8d60-def266b64b20",
+     "title": "Attribution des retards par mois - Toewijzing vertraging per maand - Monthly imputation of delays",
+     "url": "https://opendata.infrabel.be/explore/dataset/toewijzingvertraging/information/",
      "problem": "not_a_table"
     }
    ],
@@ -826,7 +836,7 @@
   {
    "publisher": "ORES",
    "files": 32,
-   "ok": 30,
+   "ok": 29,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -835,7 +845,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 0,
+    "unreachable": 1,
     "too_large": 2,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -846,7 +856,7 @@
    "examples": [],
    "refused_hosts": [],
    "readable_pct": 100,
-   "judged": 30,
+   "judged": 29,
    "last_modified_sent_pct": 0
   },
   {
@@ -1198,7 +1208,7 @@
   {
    "publisher": "Service public de Wallonie (SPW)",
    "files": 16,
-   "ok": 14,
+   "ok": 15,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -1207,7 +1217,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 1,
+    "unreachable": 0,
     "too_large": 1,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -1218,7 +1228,7 @@
    "examples": [],
    "refused_hosts": [],
    "readable_pct": 100,
-   "judged": 14,
+   "judged": 15,
    "last_modified_sent_pct": 0
   },
   {
@@ -1594,6 +1604,12 @@
      "problem": "not_a_table"
     },
     {
+     "id": "national:24b84e0d-8928-4232-9df6-aee9c8b615ea",
+     "title": "Camperterreinen via POI-service, v.2",
+     "url": "https://download.vlaanderen.be/Producten/Detail?id=3961&title=Camperterreinen_via_POI_service_v_2",
+     "problem": "not_a_table"
+    },
+    {
      "id": "national:50789456-c596-4e6e-9ecc-e83be60e3e9c",
      "title": "Hostels via POI-service, v.2",
      "url": "https://download.vlaanderen.be/Producten/Detail?id=3944&title=Hostels_via_POI_service_v_2",
@@ -1603,12 +1619,6 @@
      "id": "national:46c4ebad-3c27-4cc7-a2ce-c485b06f99cc",
      "title": "Hotels via POI-service, v.2",
      "url": "https://download.vlaanderen.be/Producten/Detail?id=3964&title=Hotels_via_POI_service_v_2",
-     "problem": "not_a_table"
-    },
-    {
-     "id": "national:94e52cf6-047b-498d-bdd5-7d2afb6f81e2",
-     "title": "Jeugdverblijven via POI-service, v.2",
-     "url": "https://download.vlaanderen.be/Producten/Detail?id=3962&title=Jeugdverblijven_via_POI_service_v_2",
      "problem": "not_a_table"
     }
    ],
@@ -1705,7 +1715,7 @@
   {
    "publisher": "SPW-SG Secrétariat général",
    "files": 8,
-   "ok": 8,
+   "ok": 6,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -1714,7 +1724,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 0,
+    "unreachable": 2,
     "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -1725,7 +1735,7 @@
    "examples": [],
    "refused_hosts": [],
    "readable_pct": 100,
-   "judged": 8,
+   "judged": 6,
    "last_modified_sent_pct": 0
   },
   {
@@ -1785,7 +1795,7 @@
   {
    "publisher": "Bureau Economique Namur",
    "files": 6,
-   "ok": 5,
+   "ok": 6,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -1794,7 +1804,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 1,
+    "unreachable": 0,
     "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -1805,7 +1815,7 @@
    "examples": [],
    "refused_hosts": [],
    "readable_pct": 100,
-   "judged": 5,
+   "judged": 6,
    "last_modified_sent_pct": 0
   },
   {
@@ -1896,7 +1906,7 @@
   {
    "publisher": "SPW-MI Mobilité et Infrastructures",
    "files": 6,
-   "ok": 3,
+   "ok": 0,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -1905,36 +1915,19 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 3,
+    "unreachable": 6,
+    "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
    },
-   "cadence_not_met": 2,
+   "cadence_not_met": 0,
    "with_duplicate_rows": 0,
    "last_modified_sent": 0,
-   "examples": [
-    {
-     "id": "harvest:wallonia:6826b759-7491-4307-97f6-463068275f6a",
-     "title": "Consommation totale journalière des luminaires",
-     "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/6826b759-7491-4307-97f6-463068275f6a/ECLAIR_PUB_CONSO_TOT_QUOT.csv",
-     "problem": "cadence_not_met",
-     "latest_data_point": "2026-08-20",
-     "declared": "WEEKLY"
-    },
-    {
-     "id": "harvest:wallonia:c56cb0d3-26cc-4ec4-96e0-890e5ace40b8",
-     "title": "Inventaire patrimonial des luminaires",
-     "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/c56cb0d3-26cc-4ec4-96e0-890e5ace40b8/ECLAIR_PUB_PATRIM.csv",
-     "problem": "cadence_not_met",
-     "latest_data_point": "2026-06-15",
-     "declared": "WEEKLY"
-    }
-   ],
+   "examples": [],
    "refused_hosts": [],
-   "readable_pct": 100,
-   "judged": 3,
-   "last_modified_sent_pct": 0
+   "readable_pct": null,
+   "judged": 0,
+   "last_modified_sent_pct": null
   },
   {
    "publisher": "Agentschap Landbouw en Visserij",
@@ -2045,15 +2038,15 @@
      "problem": "not_a_table"
     },
     {
-     "id": "national:a4bc9fab-ad72-4bbb-898e-e6d4246d61db",
-     "title": "Vlaams kotlabel via POI-service",
-     "url": "https://download.vlaanderen.be/product/10652-vlaams_kotlabel_via_poi-service",
-     "problem": "not_a_table"
-    },
-    {
      "id": "national:21d3f117-5caa-485c-a929-cf30db8d1b71",
      "title": "Vlaamse inventaris van ongeschikte en onbewoonbare woningen via POI-service",
      "url": "https://download.vlaanderen.be/Producten/Detail?id=7756&title=Vlaamse_inventaris_van_ongeschikte_en_onbewoonbare_woningen_via_POI_service",
+     "problem": "not_a_table"
+    },
+    {
+     "id": "national:a4bc9fab-ad72-4bbb-898e-e6d4246d61db",
+     "title": "Vlaams kotlabel via POI-service",
+     "url": "https://download.vlaanderen.be/product/10652-vlaams_kotlabel_via_poi-service",
      "problem": "not_a_table"
     },
     {
@@ -2292,7 +2285,7 @@
   {
    "publisher": "SPW TLPE Territoire, Logement, Patrimoine, Énergie",
    "files": 4,
-   "ok": 4,
+   "ok": 1,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -2301,7 +2294,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 0,
+    "unreachable": 3,
     "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -2311,8 +2304,8 @@
    "last_modified_sent": 0,
    "examples": [],
    "refused_hosts": [],
-   "readable_pct": 100,
-   "judged": 4,
+   "readable_pct": null,
+   "judged": 1,
    "last_modified_sent_pct": 0
   },
   {
@@ -2637,10 +2630,19 @@
     "historical_unvalidated": 0,
     "parse_rejected": 0
    },
-   "cadence_not_met": 0,
+   "cadence_not_met": 1,
    "with_duplicate_rows": 0,
    "last_modified_sent": 3,
-   "examples": [],
+   "examples": [
+    {
+     "id": "national:https://www.immolytics.be/dcat-ap.jsonld#demographics",
+     "title": "Population and area by Belgian municipality",
+     "url": "https://www.immolytics.be/data/exports/immolytics-demographics-2026.csv",
+     "problem": "cadence_not_met",
+     "latest_data_point": "2026-01-01",
+     "declared": "QUARTERLY"
+    }
+   ],
    "refused_hosts": [],
    "readable_pct": 100,
    "judged": 3,
@@ -2875,8 +2877,8 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 0,
-    "too_large": 1,
+    "unreachable": 1,
+    "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
    },
@@ -3096,6 +3098,32 @@
    "readable_pct": null,
    "judged": 1,
    "last_modified_sent_pct": 0
+  },
+  {
+   "publisher": "Agentschap Binnenlands Bestuur",
+   "files": 1,
+   "ok": 1,
+   "problems": {
+    "gone": 0,
+    "not_a_table": 0,
+    "empty": 0
+   },
+   "not_checked": {
+    "cloud_refused": 0,
+    "access_denied": 0,
+    "unreachable": 0,
+    "too_large": 0,
+    "historical_unvalidated": 0,
+    "parse_rejected": 0
+   },
+   "cadence_not_met": 0,
+   "with_duplicate_rows": 1,
+   "last_modified_sent": 1,
+   "examples": [],
+   "refused_hosts": [],
+   "readable_pct": null,
+   "judged": 1,
+   "last_modified_sent_pct": 100
   },
   {
    "publisher": "Agentschap Digitaal Vlaanderen",
@@ -4637,7 +4665,7 @@
   {
    "publisher": "Tourisme Wallonie (TW)",
    "files": 1,
-   "ok": 1,
+   "ok": 0,
    "problems": {
     "gone": 0,
     "not_a_table": 0,
@@ -4646,7 +4674,7 @@
    "not_checked": {
     "cloud_refused": 0,
     "access_denied": 0,
-    "unreachable": 0,
+    "unreachable": 1,
     "too_large": 0,
     "historical_unvalidated": 0,
     "parse_rejected": 0
@@ -4657,8 +4685,8 @@
    "examples": [],
    "refused_hosts": [],
    "readable_pct": null,
-   "judged": 1,
-   "last_modified_sent_pct": 0
+   "judged": 0,
+   "last_modified_sent_pct": null
   },
   {
    "publisher": "University of Luxembourg",
@@ -4901,6 +4929,16 @@
  ],
  "cadence_not_met": [
   {
+   "id": "national:https://www.immolytics.be/dcat-ap.jsonld#demographics",
+   "title": "Population and area by Belgian municipality",
+   "publisher": "Immolytics",
+   "url": "https://www.immolytics.be/data/exports/immolytics-demographics-2026.csv",
+   "declared": "QUARTERLY",
+   "latest_data_point": "2026-01-01",
+   "column": "population_date",
+   "latest_data_age_days": 366
+  },
+  {
    "id": "national:https://www.odwb.be/explore/dataset/belaqi-qualite-air-issep/",
    "title": "Indice BelAQI - Belgian Air Quality Index",
    "publisher": "City of Liège",
@@ -4908,7 +4946,7 @@
    "declared": "CONT",
    "latest_data_point": "2026-10-22",
    "column": "Heure de la mesure AQI",
-   "latest_data_age_days": 65
+   "latest_data_age_days": 72
   },
   {
    "id": "national:https://www.odwb.be/explore/dataset/namur-ilots-de-parcelles-habitees/",
@@ -4918,7 +4956,7 @@
    "declared": "DAILY",
    "latest_data_point": "2026-11-28",
    "column": "Date données Population",
-   "latest_data_age_days": 28
+   "latest_data_age_days": 35
   },
   {
    "id": "national:https://www.odwb.be/explore/dataset/namur-limites-des-localites/",
@@ -4928,7 +4966,17 @@
    "declared": "DAILY",
    "latest_data_point": "2026-11-28",
    "column": "Date données Population",
-   "latest_data_age_days": 28
+   "latest_data_age_days": 35
+  },
+  {
+   "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi01_werknemer_woonplaats_v1",
+   "title": "AWI01 - Profiel werknemer met een aanwervingsincentive voor langdurige werkzoekenden per jaar en werkplaats",
+   "publisher": "Departement Werk en Sociale Economie",
+   "url": "https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi01_werknemer_woonplaats_v1/exports/csv?use_labels=true#",
+   "declared": "DAILY",
+   "latest_data_point": "2025",
+   "column": "JAAR",
+   "latest_data_age_days": 367
   },
   {
    "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi02_dossier_v1",
@@ -4938,7 +4986,27 @@
    "declared": "DAILY",
    "latest_data_point": "2024",
    "column": "JAAR",
-   "latest_data_age_days": 725
+   "latest_data_age_days": 732
+  },
+  {
+   "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi03_uitbetaald_aanwervingsincentief_v1",
+   "title": "AWI03 - Uitbetaalde bedragen aanwervingsincentive per maand",
+   "publisher": "Departement Werk en Sociale Economie",
+   "url": "https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi03_uitbetaald_aanwervingsincentief_v1/exports/csv?use_labels=true#",
+   "declared": "DAILY",
+   "latest_data_point": "2025",
+   "column": "JAAR",
+   "latest_data_age_days": 367
+  },
+  {
+   "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi04_werkgever_v1",
+   "title": "AWI04 - Profiel werkgevers met werknemers met aanwervingsincentive voor langdurige werkzoekenden per jaar",
+   "publisher": "Departement Werk en Sociale Economie",
+   "url": "https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/awi04_werkgever_v1/exports/csv?use_labels=true#",
+   "declared": "DAILY",
+   "latest_data_point": "2025",
+   "column": "JAAR",
+   "latest_data_age_days": 367
   },
   {
    "id": "national:https://opendata.wewis.vlaanderen.be/api/v2/catalog/datasets/az01_product_bedrag_v1",
@@ -4948,37 +5016,7 @@
    "declared": "MONTHLY",
    "latest_data_point": "2021",
    "column": "JAAR",
-   "latest_data_age_days": 1821
-  },
-  {
-   "id": "harvest:wallonia:6826b759-7491-4307-97f6-463068275f6a",
-   "title": "Consommation totale journalière des luminaires",
-   "publisher": "SPW-MI Mobilité et Infrastructures",
-   "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/6826b759-7491-4307-97f6-463068275f6a/ECLAIR_PUB_CONSO_TOT_QUOT.csv",
-   "declared": "WEEKLY",
-   "latest_data_point": "2026-08-20",
-   "column": "DATETRANS",
-   "latest_data_age_days": 128
-  },
-  {
-   "id": "harvest:wallonia:c56cb0d3-26cc-4ec4-96e0-890e5ace40b8",
-   "title": "Inventaire patrimonial des luminaires",
-   "publisher": "SPW-MI Mobilité et Infrastructures",
-   "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/c56cb0d3-26cc-4ec4-96e0-890e5ace40b8/ECLAIR_PUB_PATRIM.csv",
-   "declared": "WEEKLY",
-   "latest_data_point": "2026-06-15",
-   "column": "DATETRANS",
-   "latest_data_age_days": 194
-  },
-  {
-   "id": "harvest:wallonia:c00628f2-b297-483e-8c5a-ce5a5cdfe1cb",
-   "title": "Zones impactées par des incendies de grande ampleur en Wallonie",
-   "publisher": "SPW ARNE",
-   "url": "https://geoservices.wallonie.be/geotraitement/spwdatadownload/results/c00628f2-b297-483e-8c5a-ce5a5cdfe1cb/INCENDIE_EMPRISE_3812.csv",
-   "declared": "CONT",
-   "latest_data_point": "2026-08-19",
-   "column": "DATE_RELEVE",
-   "latest_data_age_days": 129
+   "latest_data_age_days": 1828
   }
  ],
  "broken": [
@@ -5205,6 +5243,13 @@
    "problem": "not_a_table"
   },
   {
+   "id": "national:24b84e0d-8928-4232-9df6-aee9c8b615ea",
+   "title": "Camperterreinen via POI-service, v.2",
+   "publisher": "VisitFlanders",
+   "url": "https://download.vlaanderen.be/Producten/Detail?id=3961&title=Camperterreinen_via_POI_service_v_2",
+   "problem": "not_a_table"
+  },
+  {
    "id": "national:50789456-c596-4e6e-9ecc-e83be60e3e9c",
    "title": "Hostels via POI-service, v.2",
    "publisher": "VisitFlanders",
@@ -5219,13 +5264,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:94e52cf6-047b-498d-bdd5-7d2afb6f81e2",
-   "title": "Jeugdverblijven via POI-service, v.2",
-   "publisher": "VisitFlanders",
-   "url": "https://download.vlaanderen.be/Producten/Detail?id=3962&title=Jeugdverblijven_via_POI_service_v_2",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:ab400974-b7bd-49b3-8aa8-6fa372380356",
    "title": "Kamergebonden logies via POI-service, v.2",
    "publisher": "VisitFlanders",
@@ -5233,10 +5271,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:24b84e0d-8928-4232-9df6-aee9c8b615ea",
-   "title": "Camperterreinen via POI-service, v.2",
+   "id": "national:94e52cf6-047b-498d-bdd5-7d2afb6f81e2",
+   "title": "Jeugdverblijven via POI-service, v.2",
    "publisher": "VisitFlanders",
-   "url": "https://download.vlaanderen.be/Producten/Detail?id=3961&title=Camperterreinen_via_POI_service_v_2",
+   "url": "https://download.vlaanderen.be/Producten/Detail?id=3962&title=Jeugdverblijven_via_POI_service_v_2",
    "problem": "not_a_table"
   },
   {
@@ -5254,17 +5292,17 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:a1239b30-d03f-455b-84ee-c7e94ddb7831",
-   "title": "Panden met een herstelvordering via POI-service",
-   "publisher": "Agentschap Wonen in Vlaanderen",
-   "url": "https://download.vlaanderen.be/Producten/Detail?id=7755&title=Panden_met_een_herstelvordering_via_POI_service",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:9ff5750e-772c-491f-9a04-d0b37794fe39",
    "title": "Terreingebonden logies via POI-service, v.2",
    "publisher": "VisitFlanders",
    "url": "https://download.vlaanderen.be/Producten/Detail?id=4034&title=Terreingebonden_logies_via_POI_service_v_2",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:a1239b30-d03f-455b-84ee-c7e94ddb7831",
+   "title": "Panden met een herstelvordering via POI-service",
+   "publisher": "Agentschap Wonen in Vlaanderen",
+   "url": "https://download.vlaanderen.be/Producten/Detail?id=7755&title=Panden_met_een_herstelvordering_via_POI_service",
    "problem": "not_a_table"
   },
   {
@@ -5282,17 +5320,17 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:a4bc9fab-ad72-4bbb-898e-e6d4246d61db",
-   "title": "Vlaams kotlabel via POI-service",
-   "publisher": "Agentschap Wonen in Vlaanderen",
-   "url": "https://download.vlaanderen.be/product/10652-vlaams_kotlabel_via_poi-service",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:21d3f117-5caa-485c-a929-cf30db8d1b71",
    "title": "Vlaamse inventaris van ongeschikte en onbewoonbare woningen via POI-service",
    "publisher": "Agentschap Wonen in Vlaanderen",
    "url": "https://download.vlaanderen.be/Producten/Detail?id=7756&title=Vlaamse_inventaris_van_ongeschikte_en_onbewoonbare_woningen_via_POI_service",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:a4bc9fab-ad72-4bbb-898e-e6d4246d61db",
+   "title": "Vlaams kotlabel via POI-service",
+   "publisher": "Agentschap Wonen in Vlaanderen",
+   "url": "https://download.vlaanderen.be/product/10652-vlaams_kotlabel_via_poi-service",
    "problem": "not_a_table"
   },
   {
@@ -5331,18 +5369,18 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:e1413037-9b9b-47de-ab89-282fe8003a8d",
-   "title": "Bevolkingsvooruitzichten",
-   "publisher": "Departement Kanselarij en Buitenlandse Zaken",
-   "url": "https://www.statistiekvlaanderen.be/sites/default/files/docs/vooruitzichten_personen_ABB.csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "harvest:transport:b2a80fdc-e5a0-4cc2-a775-5cae377c6da3",
    "title": "Technicar - vehicle technical information",
    "publisher": "transportdata.be",
    "url": "https://www.febiac.be/public/statistics.aspx?FID=18&lang=FR",
    "problem": "gone"
+  },
+  {
+   "id": "national:e1413037-9b9b-47de-ab89-282fe8003a8d",
+   "title": "Bevolkingsvooruitzichten",
+   "publisher": "Departement Kanselarij en Buitenlandse Zaken",
+   "url": "https://www.statistiekvlaanderen.be/sites/default/files/docs/vooruitzichten_personen_ABB.csv",
+   "problem": "not_a_table"
   },
   {
    "id": "harvest:transport:8596687f-4c92-482f-9603-453b6a4f70f8",
@@ -5478,24 +5516,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:7a3fee21059ab1eb31797da6ea97e52c553f9c78",
-   "title": "Built-up and related land (i75)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G15_BLT/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:975b81ea3bbbe77d9eb05c8c2e2f4b62c418e99b",
    "title": "Alcohol consumption (i22)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G03_ALC/download+csv",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:3a549366-4a95-11ef-9cb4-f020ff9afd75",
-   "title": "On-street parking rules and zones",
-   "publisher": "Parking Brussels",
-   "url": "https://ows.parking.brussels/ws/ParkingBrussels/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=ParkingBrussels:regulation_rules&outputFormat=csv",
    "problem": "not_a_table"
   },
   {
@@ -5513,10 +5537,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:7b1916182a3f28bc01c152f6df19000fe01dfbf8",
-   "title": "Circular material use (i64)",
+   "id": "national:7a3fee21059ab1eb31797da6ea97e52c553f9c78",
+   "title": "Built-up and related land (i75)",
    "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G12_CMU/download+csv",
+   "url": "https://indicators.be/en/x/G15_BLT/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5527,10 +5551,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:a50a7e8ccfc625083324ec00e751c202858b405d",
-   "title": "Depth of risk of poverty (i53)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G10_DRP/download+csv",
+   "id": "national:3a549366-4a95-11ef-9cb4-f020ff9afd75",
+   "title": "On-street parking rules and zones",
+   "publisher": "Parking Brussels",
+   "url": "https://ows.parking.brussels/ws/ParkingBrussels/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=ParkingBrussels:regulation_rules&outputFormat=csv",
    "problem": "not_a_table"
   },
   {
@@ -5538,6 +5562,20 @@
    "title": "Corruption perceptions index (i80)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G16_CPI/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:a50a7e8ccfc625083324ec00e751c202858b405d",
+   "title": "Depth of risk of poverty (i53)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G10_DRP/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:7b1916182a3f28bc01c152f6df19000fe01dfbf8",
+   "title": "Circular material use (i64)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G12_CMU/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5555,17 +5593,17 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:9bc0908460436542f1520c2e326b77c80e367e17",
-   "title": "Employment (i43)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G08_EMP/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:279a11b152b87ca9ec17dcd97ad08cf530109c63",
    "title": "Early school leavers (i25)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G04_ESL/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:9bc0908460436542f1520c2e326b77c80e367e17",
+   "title": "Employment (i43)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G08_EMP/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5580,13 +5618,6 @@
    "title": "Excessive housing costs (i56)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G11_EHC/download+csv",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:ad779f42c079f2e827934d65e187e9f20aa2c884",
-   "title": "Farmland bird population (i74)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G15_BIR/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5611,13 +5642,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:b1a9b9eb88721b4460f078759116b58c5c0b66cb",
-   "title": "Gender pay gap (i30)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G05_GPG/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:c51eddc24f42edcfca2ae67545a778676c01b722",
    "title": "Fruit and vegetable consumption (i10)",
    "publisher": "Federal Planning Bureau",
@@ -5625,10 +5649,24 @@
    "problem": "not_a_table"
   },
   {
+   "id": "national:ad779f42c079f2e827934d65e187e9f20aa2c884",
+   "title": "Farmland bird population (i74)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G15_BIR/download+csv",
+   "problem": "not_a_table"
+  },
+  {
    "id": "national:de32c44d8f888815f3b3bda77775b7b0dd18bcf5",
    "title": "Generalised trust (i77)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G16_TRU/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:b1a9b9eb88721b4460f078759116b58c5c0b66cb",
+   "title": "Gender pay gap (i30)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G05_GPG/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5674,13 +5712,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:ab40b9f672479ba8815db80451851891e74a9cb0",
-   "title": "Households without internet access for financial reasons (i08)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G01_WIA/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:c848719d4732016a23d01b282802d2b10d32e3be",
    "title": "Inactive population due to caring responsibilities (i31)",
    "publisher": "Federal Planning Bureau",
@@ -5688,10 +5719,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:b2bd3bb870f12c84b93b8d63020627b300701fc5",
-   "title": "Inadequate dwelling (i55)",
+   "id": "national:ab40b9f672479ba8815db80451851891e74a9cb0",
+   "title": "Households without internet access for financial reasons (i08)",
    "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G11_IDW/download+csv",
+   "url": "https://indicators.be/en/x/G01_WIA/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5702,10 +5733,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:f288a1db531ebc9b4e6ab4e99ac5c949c54217d4",
-   "title": "Income of the bottom 40 percent (i51)",
+   "id": "national:b2bd3bb870f12c84b93b8d63020627b300701fc5",
+   "title": "Inadequate dwelling (i55)",
    "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G10_I40/download+csv",
+   "url": "https://indicators.be/en/x/G11_IDW/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5713,6 +5744,20 @@
    "title": "Life satisfaction (i21)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G03_SAT/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:f288a1db531ebc9b4e6ab4e99ac5c949c54217d4",
+   "title": "Income of the bottom 40 percent (i51)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G10_I40/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:6fe82b427aa3049c97a54e72aaf2486ced66d79d",
+   "title": "Lifelong learning (i26)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G04_LLL/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5730,13 +5775,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:5275b873fe7d945f48987b22804067e835620489",
-   "title": "Long-term work incapacity (i41)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G08_WIN/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:a99217e6a56972c0b4af4197f78f37455bf98acd",
    "title": "Meat consumption (i11)",
    "publisher": "Federal Planning Bureau",
@@ -5744,10 +5782,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:6fe82b427aa3049c97a54e72aaf2486ced66d79d",
-   "title": "Lifelong learning (i26)",
+   "id": "national:2e1503f398da80aba8e25375fadca0c318e63218",
+   "title": "Meeting with friends and family (i76)",
    "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G04_LLL/download+csv",
+   "url": "https://indicators.be/en/x/G16_FAM/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5762,6 +5800,13 @@
    "title": "Municipal waste (i63)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G12_WST/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:5275b873fe7d945f48987b22804067e835620489",
+   "title": "Long-term work incapacity (i41)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G08_WIN/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5783,13 +5828,6 @@
    "title": "Nitrates in groundwater (i35)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G06_NGW/download+csv",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:2e1503f398da80aba8e25375fadca0c318e63218",
-   "title": "Meeting with friends and family (i76)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G16_FAM/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5842,17 +5880,17 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:3f2948ec39c5f860310bd9f860e4787add6333fd",
-   "title": "Passenger transport by car (i47)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G09_PRC/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:80d23ad9432619c7fde80874e8fe75bd96ecda4e",
    "title": "Phosphate in river water (i34)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G06_PRW/download+csv",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "national:3f2948ec39c5f860310bd9f860e4787add6333fd",
+   "title": "Passenger transport by car (i47)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G09_PRC/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -5940,6 +5978,13 @@
    "problem": "not_a_table"
   },
   {
+   "id": "national:282c68af122f8a9644750df5219230ea8d00eb06",
+   "title": "Severe material and social deprivation (i04)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G01_SMD/download+csv",
+   "problem": "not_a_table"
+  },
+  {
    "id": "national:a901a8890f3992249203cbc265284c763dab420e",
    "title": "Smokers (i24)",
    "publisher": "Federal Planning Bureau",
@@ -5958,13 +6003,6 @@
    "title": "Sustainable fisheries (i70)",
    "publisher": "Federal Planning Bureau",
    "url": "https://indicators.be/en/x/G14_FIS/download+csv",
-   "problem": "not_a_table"
-  },
-  {
-   "id": "national:282c68af122f8a9644750df5219230ea8d00eb06",
-   "title": "Severe material and social deprivation (i04)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G01_SMD/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6038,13 +6076,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "national:c971678f4727aa69dbe5683d0006efc3620ab3ae",
-   "title": "Working poor (i44)",
-   "publisher": "Federal Planning Bureau",
-   "url": "https://indicators.be/en/x/G08_WPO/download+csv",
-   "problem": "not_a_table"
-  },
-  {
    "id": "national:f5b4de7fa234d4f800b9ca899ce0da02a697729d",
    "title": "Youth not in employment, education or training (i45)",
    "publisher": "Federal Planning Bureau",
@@ -6052,10 +6083,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "harvest:transport:96ee7559-5f31-4996-8d60-def266b64b20",
-   "title": "Attribution des retards par mois - Toewijzing vertraging per maand - Monthly imputation of delays",
-   "publisher": "transportdata.be",
-   "url": "https://opendata.infrabel.be/explore/dataset/toewijzingvertraging/information/",
+   "id": "national:c971678f4727aa69dbe5683d0006efc3620ab3ae",
+   "title": "Working poor (i44)",
+   "publisher": "Federal Planning Bureau",
+   "url": "https://indicators.be/en/x/G08_WPO/download+csv",
    "problem": "not_a_table"
   },
   {
@@ -6063,6 +6094,13 @@
    "title": "Attribution des suppressions de trains - Toewijzing afgeschafte treinen per maand - Monthly imputation of train cancellations",
    "publisher": "transportdata.be",
    "url": "https://opendata.infrabel.be/explore/dataset/toewijzing-afgeschafte-treinen/information/",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "harvest:transport:96ee7559-5f31-4996-8d60-def266b64b20",
+   "title": "Attribution des retards par mois - Toewijzing vertraging per maand - Monthly imputation of delays",
+   "publisher": "transportdata.be",
+   "url": "https://opendata.infrabel.be/explore/dataset/toewijzingvertraging/information/",
    "problem": "not_a_table"
   },
   {
@@ -6101,13 +6139,6 @@
    "problem": "not_a_table"
   },
   {
-   "id": "harvest:transport:cbc40b65-537c-4bdf-815b-e426026be1c5",
-   "title": "Ponctualité à l'arrivée à Bruxelles par moment et grande ligne - Stiptheid bij aankomst in Brussels per moment en grote lijnen - Monthly punctuality upon arrival in Brussels per moment and main line",
-   "publisher": "transportdata.be",
-   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-bij-aankomst-in-brussels-per-moment-en-grote-lijnen/information/",
-   "problem": "not_a_table"
-  },
-  {
    "id": "harvest:transport:3c4e7f56-cbd7-4c2b-b60f-64f9441f040a",
    "title": "Ponctualité à l'arrivée à Bruxelles par moment - Stiptheid bij aankomst in Brussels per moment - Monthly punctuality upon arrival in Brussels per moment",
    "publisher": "transportdata.be",
@@ -6115,10 +6146,10 @@
    "problem": "not_a_table"
   },
   {
-   "id": "harvest:transport:09429e20-bfb3-4f39-a0ef-26dad93f8540",
-   "title": "Ponctualité des relations IC par moment - Stiptheid van IC-relatie per moment - Monthly punctuality of IC relations per moment",
+   "id": "harvest:transport:cbc40b65-537c-4bdf-815b-e426026be1c5",
+   "title": "Ponctualité à l'arrivée à Bruxelles par moment et grande ligne - Stiptheid bij aankomst in Brussels per moment en grote lijnen - Monthly punctuality upon arrival in Brussels per moment and main line",
    "publisher": "transportdata.be",
-   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-van-ic-relatie-per-moment/information/",
+   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-bij-aankomst-in-brussels-per-moment-en-grote-lijnen/information/",
    "problem": "not_a_table"
   },
   {
@@ -6133,6 +6164,13 @@
    "title": "Ponctualité des TGV - Stiptheid TGV - Monthly TGV trains punctuality",
    "publisher": "transportdata.be",
    "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-tgv/information/",
+   "problem": "not_a_table"
+  },
+  {
+   "id": "harvest:transport:09429e20-bfb3-4f39-a0ef-26dad93f8540",
+   "title": "Ponctualité des relations IC par moment - Stiptheid van IC-relatie per moment - Monthly punctuality of IC relations per moment",
+   "publisher": "transportdata.be",
+   "url": "https://opendata.infrabel.be/explore/dataset/stiptheid-van-ic-relatie-per-moment/information/",
    "problem": "not_a_table"
   },
   {

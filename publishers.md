@@ -1,32 +1,32 @@
 # Publisher scorecards
 
-From the weekly full-file check of each dataset's main CSV/TSV file (2026-12-26). Counts per publisher's main CSV/TSV file per dataset. Only gone links, web pages or binary payloads served as tables and empty files count as problems; files that could not be checked from our servers (hosts refusing cloud access, timeouts, server errors, 401/403, over 100 MB), historical profiles awaiting parser revalidation, and tables rejected by strict record validation are not counted against anyone.
+From the weekly full-file check of each dataset's main CSV/TSV file (2027-01-02). Counts per publisher's main CSV/TSV file per dataset. Only gone links, web pages or binary payloads served as tables and empty files count as problems; files that could not be checked from our servers (hosts refusing cloud access, timeouts, server errors, 401/403, over 100 MB), historical profiles awaiting parser revalidation, and tables rejected by strict record validation are not counted against anyone.
 
-Totals: 3,337 files, 2,763 readable; problems: 17 gone, 139 non-tabular response, 18 empty; not checked: 271 host refuses cloud access, 5 access denied, 34 unreachable this run, 47 over 100 MB, 32 historical profiles awaiting revalidation, 11 strict parser rejections; 8 do not meet the update cadence they declare (their latest reporting date lies more than three declared cycles back; check the reporting lag). One-off, yearly and undeclared datasets are never judged.
+Totals: 3,338 files, 2,753 readable; problems: 17 gone, 139 non-tabular response, 18 empty; not checked: 271 host refuses cloud access, 5 access denied, 48 unreachable this run, 44 over 100 MB, 32 historical profiles awaiting revalidation, 11 strict parser rejections; 9 do not meet the update cadence they declare (their latest reporting date lies more than three declared cycles back; check the reporting lag). One-off, yearly and undeclared datasets are never judged.
 
 | Publisher | Files | Readable | Gone | Non-tabular | Empty | Declared cadence not met | Not checked | Last-Modified sent |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| City of Namur | 482 | 99.6 % | 1 | 0 | 1 | 2 | 12 | 0 % |
-| City of Ghent | 323 | 98.1 % | 3 | 0 | 3 | 0 | 5 | 0 % |
+| City of Namur | 482 | 99.6 % | 1 | 0 | 1 | 2 | 8 | 0 % |
+| City of Ghent | 323 | 98.1 % | 3 | 0 | 3 | 0 | 4 | 0 % |
 | Brussels Open Data | 206 | 98 % | 0 | 0 | 4 | 0 | 1 | 0 % |
 | City of Liège | 195 | 99 % | 1 | 0 | 1 | 1 | 1 | 0 % |
 | Departement Omgeving | 173 | – | 0 | 0 | 0 | 0 | 173 ¹ | – |
 | IWEPS WalStat | 148 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Infrabel | 129 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Flanders Environment Agency | 123 | 93.3 % | 6 | 2 | 0 | 0 | 4 | 0 % |
-| Elia | 110 | 97.6 % | 0 | 0 | 2 | 0 | 26 | 0 % |
-| BEP | 95 | 98.9 % | 1 | 0 | 0 | 0 | 0 | 0 % |
-| SPW ARNE | 90 | 98.9 % | 0 | 0 | 1 | 1 | 2 | 1.1 % |
+| Elia | 110 | 97.6 % | 0 | 0 | 2 | 0 | 27 | 0 % |
+| BEP | 95 | 98.9 % | 1 | 0 | 0 | 0 | 1 | 0 % |
+| SPW ARNE | 90 | 98.8 % | 0 | 0 | 1 | 0 | 8 | 1.2 % |
 | Federal Planning Bureau | 84 | 0 % | 0 | 84 | 0 | 0 | 0 | – |
 | Catholic University of Louvain | 77 | 100 % | 0 | 0 | 0 | 0 | 55 ¹ | 0 % |
 | Sciensano | 70 | 98.6 % | 0 | 1 | 0 | 0 | 0 | 100 % |
 | Fédération Wallonie-Bruxelles | 64 | 100 % | 0 | 0 | 0 | 0 | 1 | 0 % |
-| Departement Werk en Sociale Economie | 58 | 98.2 % | 0 | 1 | 0 | 2 | 1 | 1.8 % |
+| Departement Werk en Sociale Economie | 58 | 98.2 % | 0 | 1 | 0 | 5 | 1 | 1.8 % |
 | Ville de Verviers | 44 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Statbel | 37 | 97.2 % | 0 | 1 | 0 | 0 | 1 | 34.3 % |
 | transportdata.be | 34 | 21.2 % | 1 | 25 | 0 | 0 | 1 | 85.7 % |
 | NIHDI | 33 | 93.9 % | 0 | 0 | 2 | 0 | 0 | 100 % |
-| ORES | 32 | 100 % | 0 | 0 | 0 | 0 | 2 | 0 % |
+| ORES | 32 | 100 % | 0 | 0 | 0 | 0 | 3 | 0 % |
 | Open Data Wallonie-Bruxelles | 27 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | data.gov.be source | 26 | – | 0 | 0 | 0 | 0 | 26 | – |
 | Fluvius | 26 | 96.2 % | 0 | 0 | 1 | 0 | 0 | 0 % |
@@ -39,7 +39,7 @@ Totals: 3,337 files, 2,763 readable; problems: 17 gone, 139 non-tabular response
 | Agence du Numérique | 20 | 100 % | 0 | 0 | 0 | 0 | 1 | 0 % |
 | Ville d'Andenne | 19 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | CGT - Commissariat Général au Tourisme | 17 | 94.1 % | 0 | 0 | 1 | 0 | 0 | 0 % |
-| Service public de Wallonie (SPW) | 16 | 100 % | 0 | 0 | 0 | 0 | 2 | 0 % |
+| Service public de Wallonie (SPW) | 16 | 100 % | 0 | 0 | 0 | 0 | 1 | 0 % |
 | State Archives of Belgium | 15 | – | 0 | 0 | 0 | 0 | 15 ¹ | – |
 | Ville de La Louvière | 15 | 93.3 % | 1 | 0 | 0 | 0 | 0 | 0 % |
 | Commune de Seneffe | 14 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
@@ -56,14 +56,14 @@ Totals: 3,337 files, 2,763 readable; problems: 17 gone, 139 non-tabular response
 | Commune de Fernelmont | 9 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Consortium Eerstelijnsdata | 9 | 100 % | 0 | 0 | 0 | 0 | 0 | 100 % |
 | Royal Belgian Institute of Natural Sciences | 9 | 75 % | 0 | 1 | 0 | 0 | 5 | 100 % |
-| SPW-SG Secrétariat général | 8 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
+| SPW-SG Secrétariat général | 8 | 100 % | 0 | 0 | 0 | 0 | 2 | 0 % |
 | Commune de Merbes-le-Château | 7 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Ghent University | 7 | – | 0 | 0 | 0 | 0 | 7 ¹ | – |
-| Bureau Economique Namur | 6 | 100 % | 0 | 0 | 0 | 0 | 1 | 0 % |
+| Bureau Economique Namur | 6 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Huwise | 6 | 100 % | 0 | 0 | 0 | 0 | 1 | 0 % |
 | IDEA | 6 | 83.3 % | 1 | 0 | 0 | 0 | 0 | 0 % |
 | Liège Métropole | 6 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
-| SPW-MI Mobilité et Infrastructures | 6 | 100 % | 0 | 0 | 0 | 2 | 3 | 0 % |
+| SPW-MI Mobilité et Infrastructures | 6 | – | 0 | 0 | 0 | 0 | 6 | – |
 | Agentschap Landbouw en Visserij | 5 | – | 0 | 0 | 0 | 0 | 5 | – |
 | Parlement de Wallonie | 5 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Vrije Universiteit Brussel | 5 | – | 0 | 0 | 0 | 0 | 5 ¹ | – |
@@ -76,7 +76,7 @@ Totals: 3,337 files, 2,763 readable; problems: 17 gone, 139 non-tabular response
 | FAMHP | 4 | 100 % | 0 | 0 | 0 | 0 | 0 | 100 % |
 | iMio | 4 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | LeTec | 4 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
-| SPW TLPE Territoire, Logement, Patrimoine, Énergie | 4 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
+| SPW TLPE Territoire, Logement, Patrimoine, Énergie | 4 | – | 0 | 0 | 0 | 0 | 3 | 0 % |
 | TIBI | 4 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Ville de Charleroi | 4 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Be WaPP asbl | 3 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
@@ -88,7 +88,7 @@ Totals: 3,337 files, 2,763 readable; problems: 17 gone, 139 non-tabular response
 | Departement Onderwijs en Vorming (Opgroeien) | 3 | 0 % | 0 | 3 | 0 | 0 | 0 | – |
 | Federal Agency for the Safety of the Food Chain | 3 | 100 % | 0 | 0 | 0 | 0 | 0 | 100 % |
 | GAL MeuseCampagnes asbl | 3 | 100 % | 0 | 0 | 0 | 0 | 0 | 0 % |
-| Immolytics | 3 | 100 % | 0 | 0 | 0 | 0 | 0 | 100 % |
+| Immolytics | 3 | 100 % | 0 | 0 | 0 | 1 | 0 | 100 % |
 | Intermutualistic Agency | 3 | 100 % | 0 | 0 | 0 | 0 | 0 | 100 % |
 | Perspective Brussels | 3 | 100 % | 0 | 0 | 0 | 0 | 0 | 66.7 % |
 | Université libre de Bruxelles | 3 | – | 0 | 0 | 0 | 0 | 3 ¹ | – |
@@ -106,6 +106,7 @@ Totals: 3,337 files, 2,763 readable; problems: 17 gone, 139 non-tabular response
 | Union des Villes et Communes de Wallonie | 2 | – | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Ville d'Arlon | 2 | – | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Administration de Villers-la-Ville | 1 | – | 0 | 0 | 0 | 0 | 0 | 0 % |
+| Agentschap Binnenlands Bestuur | 1 | – | 0 | 0 | 0 | 0 | 0 | 100 % |
 | Agentschap Digitaal Vlaanderen | 1 | – | 0 | 1 | 0 | 0 | 0 | – |
 | Agentschap Innoveren en Ondernemen | 1 | – | 0 | 1 | 0 | 0 | 0 | – |
 | Agromet | 1 | – | 0 | 0 | 0 | 0 | 0 | 0 % |
@@ -164,7 +165,7 @@ Totals: 3,337 files, 2,763 readable; problems: 17 gone, 139 non-tabular response
 | TEC | 1 | – | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Telraam | 1 | – | 0 | 0 | 0 | 0 | 0 | 0 % |
 | Tijdloze.Rocks | 1 | – | 0 | 0 | 0 | 0 | 0 | 100 % |
-| Tourisme Wallonie (TW) | 1 | – | 0 | 0 | 0 | 0 | 0 | 0 % |
+| Tourisme Wallonie (TW) | 1 | – | 0 | 0 | 0 | 0 | 1 | – |
 | University of Luxembourg | 1 | – | 0 | 0 | 0 | 0 | 1 ¹ | – |
 | University of Namur | 1 | – | 0 | 0 | 0 | 0 | 1 ¹ | – |
 | Vertex Pharmaceuticals | 1 | – | 0 | 0 | 0 | 0 | 0 | 100 % |
