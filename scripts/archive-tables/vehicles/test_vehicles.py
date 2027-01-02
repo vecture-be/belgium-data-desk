@@ -59,7 +59,7 @@ def as_read(rows, layouts, series, columns):
         for x, k in zip(v, layouts[int(e["year"])]):
             if x.isdigit() and r[0][columns[k]]: assert r[0][columns[k]] == x, (e, columns[k]); shown += 1
     return shown
-assert as_read(E, LINES, "stock", K) > 100 and as_read(STOCK, {y: range(8) for y in range(1977, 2006)}, "stock-1977-2005", C) == 181 * 8
+assert as_read(E, LINES, "stock", K) > 100 and as_read(STOCK, {y: range(8) for y in range(1977, 2006)}, "stock-1977-2005", C) == 218 * 8
 for y, a, k in (("1983", "52", 14), ("1983", "85", 10), ("1984", "37", 9), ("1992", "25", 27)): assert len([r for r in STOCK if r["year"] == y and r["area_nis"][:2] == a and r["basis"] == "closed"]) == k + 1, (y, a)
 # Dinant 1964, every line read by a person, adds up to the printed totals
 assert per["1964", "Dinant", "goods_vehicles"] == 1981 and per["1964", "Dinant", "motorcycles_under_250cc"] == 2106 and per["1964", "Dinant", "passenger_cars"] == 11002
@@ -85,15 +85,17 @@ for y, name, v in [("1964", "Gent", [4042, 16, 387, 17, 2, None, None, 4464]), (
     assert any(r["year"] == y and r["area_nl"] == name and [n(r, c) for c in C] == v for r in reg), name
 # "Forest" near Ath is not Forest in Brussels
 assert not any(r["year"] == "1972" and r["area_nis"] == "21007" and r["arrondissement"] == "Aat" for r in reg)
-assert as_read(reg, {1965: [0, 1, 2, 3, 4, 9], 1971: [0, 1, 2, 3, 4, 5, 9]}, "registrations", K) == 61 and as_read(reg, {y: [0, 1, 2, 3, 4, 5, 7] for y in range(1977, 2007)}, "registrations-1977-2006", C) == 227 * 7
+assert as_read(reg, {1965: [0, 1, 2, 3, 4, 9], 1971: [0, 1, 2, 3, 4, 5, 9]}, "registrations", K) == 61 and as_read(reg, {y: [0, 1, 2, 3, 4, 5, 7] for y in range(1977, 2007)}, "registrations-1977-2006", C) == 282 * 7
 # towns printed under an older name, or without a name, are not missing; with them their arrondissements add up
 for c in ("11057", "23105", "24137", "72041", "92142"): assert {int(r["year"]) for r in reg if r["area_nis"] == c} == set(range(1977, 2007)) and {int(r["year"]) for r in STOCK if r["area_nis"] == c} == {int(r["year"]) for r in STOCK}, c
 for y, a in (("1978", "Antwerpen"), ("1979", "Halle-Vilvoorde"), ("1980", "Leuven"), ("1983", "Maaseik"), ("1985", "Maaseik")): assert all(per[y, a, c] == n(arr[y, a], c) for c in C if c != "motorcycles"), (y, a)
 # a town printed on two lines: with both, the arrondissement adds up
 assert all(per["1987", "Maaseik", c] == n(arr["1987", "Maaseik"], c) for c in C if c != "motorcycles") and per["1987", "Maaseik", "total"] == 7476
-# years in which every place is present and every arrondissement adds up; Mouscron is an arrondissement of its own
-for T, ys in ((STOCK, ("1977", "1983", "1989")), (reg, ("1977", "1987"))):
-    for y in ys: t = [r for r in T if r["year"] == y]; assert collections.Counter(r["area_type"] for r in t) == {"municipality": 596 if y == "1977" or T is STOCK and y == "1983" else 589, "arrondissement": 43, "country": 1} and all(r["basis"] in ("closed", "sum", "sum_of_arrondissements", "printed") for r in t), y
+# from 1977 on nothing is missing: every municipality, 43 arrondissements (Mouscron is one of its own) and the country, in every year, and every row closed
+for T, last in ((STOCK, 2006), (reg, 2007)):
+    for y in range(1977, last):
+        t = [r for r in T if r["year"] == str(y)]; towns = 596 if y < 1983 or T is STOCK and y == 1983 else 589  # the stock of August 1983 still lists Antwerp's seven
+        assert collections.Counter(r["area_type"] for r in t) == {"municipality": towns, "arrondissement": 43, "country": 1} and all(r["basis"] in ("closed", "digital") for r in t if r["area_type"] == "municipality"), y
 assert {r["arrondissement"] for r in reg if r["area_nis"] in ("54007", "54010") and r["year"] >= "1977"} == {"Moeskroen"}
 assert next(r for r in reg if r["year"] == "1977" and r["area_nis"] == "38025")["passenger_cars"] == "414"  # 1775 is the arrondissement
 print("new registrations ok", len(reg))
@@ -156,7 +158,7 @@ assert empty == 4 and len(Q) == len({(r["year"], r["fuel"]) for r in Q}) and len
 cars = {(r["year"], c): int(r[c]) for r in Q if r["fuel"] == "all" for c in C}
 assert all(sum(int(v) for k, v in r.items() if k.startswith("age_")) == int(r["total"]) == cars.get((r["year"], r["vehicle_type"]), int(r["total"])) for r in H) and len(H) == 22 * 7
 with open(ROOT / "public/historical-data/vehicles/vehicle-stock-v1.csv", encoding="utf-8") as f: stock = {r["year"]: [int(r[c]) for c in C] for r in csv.DictReader(f) if r["area_type"] == "country"}
-assert len(stock) == 28 and all(stock[y] == [cars[y, c] for c in C] for y in stock if y != "2005") and [a - cars["2005", c] for a, c in zip(stock["2005"], C)] == [75, 2, 12, 1, 33, 0, 3, 126]
+assert len(stock) == 29 and all(stock[y] == [cars[y, c] for c in C] for y in stock if y != "2005") and [a - cars["2005", c] for a, c in zip(stock["2005"], C)] == [75, 2, 12, 1, 33, 0, 3, 126]
 print("vehicles by fuel and age ok", len(Q), len(H), len(J))
 
 # second-hand registrations

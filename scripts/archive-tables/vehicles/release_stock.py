@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from build_stock import ALL, PREFIX, PROV, label_rows
 from read_stock import ARR, COLS, FORMER
 
-VERSION = "2027-01-02.4"
+VERSION = "2027-01-02.5"
 NAME = {r["nis"]: (r["nl"], r["fr"]) for r in csv.DictReader(open(Path(__file__).with_name("municipalities.csv"), encoding="utf-8"))}
 NAME.update({"former:" + n: (n, n) for n in FORMER})
 PNAME = {c: ((k.split("|") * 2)[0], (k.split("|") * 2)[1]) for k, c in PROV.items()}
