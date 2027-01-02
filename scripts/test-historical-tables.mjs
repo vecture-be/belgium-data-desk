@@ -55,6 +55,7 @@ r=await ask("cars_by_first_registration",{select:"station wagons, benzine, provi
 assert.equal(value(r,1990,{area:"Brabant"}),Number(first.find(x=>x.year==="1990"&&x.age==="5"&&x.fuel==="petrol"&&x.car_type==="station_wagons").brabant));
 r=await ask("cars_by_first_registration",{select:"total",area:"Brussels",year_from:1995,year_to:1995});assert.match(JSON.stringify(r.key_facts),/printed 2 too high/);
 r=await ask("vehicle_stock",{select:"cars",area:"64000",year_from:1975,year_to:1975});assert.equal(value(r,1975),15908);
+r=await ask("vehicle_registrations",{select:"cars",area:"72041",year_from:1987,year_to:1987});assert.equal(value(r,1987),595,"a town printed on two lines counts both");
 r=await ask("second_hand_car_models",{select:"Volkswagen Golf 2002, Hainaut"});assert.equal(value(r,2002),6243);
 r=await ask("second_hand_by_make",{year_from:2004,year_to:2004});assert.equal(r.ranking[0].rows[0][0],"Volkswagen");assert.equal(r.ranking[0].printed_total,Number(rows(V+"second-hand/second-hand-by-make-and-province-2000-2004-v1.csv").find(x=>x.year==="2004"&&x.make==="All makes"&&x.vehicle_type==="cars").belgium));
 r=await ask("second_hand_by_make",{select:"BMW",frequency:"month"});assert.equal(r.series[0].values.length,24);

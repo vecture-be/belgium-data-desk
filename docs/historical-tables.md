@@ -25,6 +25,20 @@ The tool answers from every digitized Statbel table on `/historical-data/`: the 
 **A new digitized table:** add its definition, a few lines in the build script, and a figure to the test. The test fails when a
 digitized catalogue record has no queryable table. A new `dataset` value changes the public contract: see `AGENTS.md`.
 
+## Recheck of the later vehicle tables (2027-01-02, no contract change)
+
+The other vehicle tables went through the same recheck: stock 1977–2005, new registrations 1977–2006, makes 1955–2006, second-hand, fuel, age,
+engine size and first registration. 13 figures were corrected; the version of the tool does not change.
+
+- Boom and Wijnegem, stock 2000: motorcycles 238 and 283 were 298 and 223, with their totals. Rows and column closed either way.
+- Seat, Proton and Subaru, new cars 1996: 379, 4,500 and 4,322 were 6,379, 1,500 and 1,322. Again the column closed either way. 1996 stands in one
+  volume only, so the next volume could not contradict it.
+- Dilsen-Stokkem, new registrations 1987: the town is printed on two lines and only one was counted (136 instead of 639).
+
+Sums cannot find such errors. What can: keep each published figure for which other readings, really made by a pass, could replace it with every
+sum still closed, and look at those on the scan. In tables with weak scans also look at every figure with little support that has another
+one in each of its sums. Jumps between years were checked too; all of them are in the print.
+
 ## Correction of vehicle figures (2026-12-24, no contract change)
 
 46 figures of the stock 1953–1976 and 20 of the new registrations 1955–1976 were corrected after a recheck against the scans; the version of

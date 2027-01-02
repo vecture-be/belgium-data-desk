@@ -23,7 +23,7 @@ for y, name, v in [("1988", "Wezembeek-Oppem", [5032, 4, 150, 8, 23, 5, 189, 541
     assert any(r["year"] == y and r["area_nl"] == name and [int(r[c]) for c in C] == v for r in rows), name
 # 1977: the summary's Gent and Eeklo are arrondissements, not the towns
 assert int(next((r["passenger_cars"] for r in rows if r["year"] == "1977" and r["area_nl"] == "Gent" and r["area_type"] == "municipality"), 0)) < 100000
-print("vehicle stock ok", len(rows))
+STOCK = rows; print("vehicle stock ok", len(rows))
 
 # 1953-1976: figures that could not be confirmed are empty
 E = list(csv.DictReader(open(ROOT / "public/historical-data/vehicles/vehicle-stock-1953-1976-v1.csv", encoding="utf-8")))
@@ -59,7 +59,7 @@ def as_read(rows, layouts, series, columns):
         for x, k in zip(v, layouts[int(e["year"])]):
             if x.isdigit() and r[0][columns[k]]: assert r[0][columns[k]] == x, (e, columns[k]); shown += 1
     return shown
-assert as_read(E, LINES, "stock", K) > 100
+assert as_read(E, LINES, "stock", K) > 100 and as_read(STOCK, {2000: range(8)}, "stock-1977-2005", C) == 16
 # Dinant 1964, every line read by a person, adds up to the printed totals
 assert per["1964", "Dinant", "goods_vehicles"] == 1981 and per["1964", "Dinant", "motorcycles_under_250cc"] == 2106 and per["1964", "Dinant", "passenger_cars"] == 11002
 print("vehicle stock 1953-1976 ok", len(E))
@@ -84,7 +84,9 @@ for y, name, v in [("1964", "Gent", [4042, 16, 387, 17, 2, None, None, 4464]), (
     assert any(r["year"] == y and r["area_nl"] == name and [n(r, c) for c in C] == v for r in reg), name
 # "Forest" near Ath is not Forest in Brussels
 assert not any(r["year"] == "1972" and r["area_nis"] == "21007" and r["arrondissement"] == "Aat" for r in reg)
-assert as_read(reg, {1965: [0, 1, 2, 3, 4, 9], 1971: [0, 1, 2, 3, 4, 5, 9]}, "registrations", K) == 61
+assert as_read(reg, {1965: [0, 1, 2, 3, 4, 9], 1971: [0, 1, 2, 3, 4, 5, 9]}, "registrations", K) == 61 and as_read(reg, {1987: [0, 1, 2, 3, 4, 5, 7]}, "registrations-1977-2006", C) == 7
+# a town printed on two lines: with both, the arrondissement adds up
+assert all(per["1987", "Maaseik", c] == n(arr["1987", "Maaseik"], c) for c in C if c != "motorcycles") and per["1987", "Maaseik", "total"] == 7476
 print("new registrations ok", len(reg))
 
 # new registrations by make
@@ -116,6 +118,7 @@ for y in range(1996, 2007):
 for y, k, m, c, v in [("1963", "United States", "Ford", 2, 691), ("1970", "United States", "Chrysler", 0, 401), ("1980", "Germany", "Audi", 0, 10324), ("1984", "Germany", "Opel", 0, 43676), ("1996", "United States", "Jeep", 0, 597), ("1973", "United States", "Chevrolet", 0, 884), ("1984", "Germany", "Volkswagen", 2, 1959)]:
     assert any((r["year"], r["country"], r["make"]) == (y, k, m) and n(r, V[c]) == v for r in M), (y, k, m)
 assert any(r["year"] == "2004" and r["make"] == "AUDI" and r["passenger_cars"] == "21448" for r in L)
+assert [next(r["passenger_cars"] for r in L if (r["year"], r["make"]) == ("1996", m)) for m in ("SEAT", "PROTON", "SUBARU")] == ["6379", "1500", "1322"]
 print("new registrations by make ok", len(M), len(L), "national checks", checked, len(same))
 
 # new registrations by fuel and region

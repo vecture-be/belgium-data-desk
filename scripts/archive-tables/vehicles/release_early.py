@@ -68,7 +68,7 @@ def by_eye(D, series):
             for t in s["tops"].get(c, []):  # what the two volumes agreed on stays, except for the figures corrected here
                 for k, x in enumerate(v): t[k] = t[k] if x == "." else [None, 0]
             if full: r[5], r[7] = "eye", 1; assert sum(r[4][:-1]) == r[4][-1], e
-            left = [x for x in s["extra_values"] if any(x[2]) and x[2] == r[4]]
+            left = [x for x in s["extra_values"] if any(x[2]) and (x[2] == r[4] or any(fold(q) == fold(e["name"]) for q in x[1]))]  # or a second line of the same town
             if left: s["extra_values"].remove(left[0])
     assert not todo, todo
 
