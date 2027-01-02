@@ -83,6 +83,7 @@ const has=(await S({places:["Hasselt"],topic:"income",income_year:2023,with_cont
 assert.equal(has.average_net_taxable_income_per_inhabitant_eur,26226,"(2,127,572,222 + 221,885,020) / (80,828 + 8,757)");
 const latestIncome=await S({places:["Belgium","Hasselt"],topic:"income",with_context:false});
 assert.equal(latestIncome.places[0].income.income_year,2024);
+assert.match(latestIncome.earlier_years,/1969–2004.*taxable_income/);
 assert.equal(latestIncome.places[0].income.average_net_taxable_income_per_inhabitant_eur,24246);
 assert.equal(latestIncome.places[1].income.average_net_taxable_income_per_inhabitant_eur,27192);
 assert.equal(rk.reference,"income year 2024");
@@ -92,6 +93,7 @@ for(const [bad,re] of [[{places:["Leuvn"]},/Did you mean: Leuven/],[{places:["Le
 for(const [bad,re] of [
   [{rank_by:"population",year:2017},/population is available for 2019/],
   [{rank_by:"income_per_inhabitant",income_year:2010},/income is available for 2014/],
+  [{topic:"income",places:["Gent"],income_year:1985},/2014–2024.*historical_statistics \(dataset taxable_income/],
   [{rank_by:"population_growth_pct",year:2019},/after the baseline 2019/],
   [{topic:"population",year:2017},/population is available for 2019/]
 ])assert.match((await S(bad)).error,re,JSON.stringify(bad));

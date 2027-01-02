@@ -426,7 +426,7 @@ export function stripDownstreamContext(q){
 export async function searchDatasets(reader,args={}){
   const out=await searchWithFigures(reader,args);
   // The digitized archive tables answer where nothing else settled the question; a reviewed observation or another tool goes first.
-  // The one exception: belgian_statistics is offered for any question about population or income, but its figures start in 1992, and for income in 2005.
+  // The one exception: belgian_statistics is offered for any question about population or income, but it has only recent years: the archive has population 1966–1991 and income 1969–2004.
   const query0=String(args?.query||"").slice(0,200),current=out?.related_tool?.name==="belgian_statistics"&&["population_movement","taxable_income"].includes(tableFor(query0));
   if(!out||out.error||!Array.isArray(out.results)||out.related_tool&&!current||args?.language||args?.open_licence_only||!["datasets","all"].includes(args?.scope||"datasets")||
     Object.keys(out).some(k=>k.endsWith("_observation")||k==="analytical_capability_limit"))return out;

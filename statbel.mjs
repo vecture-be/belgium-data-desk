@@ -475,7 +475,7 @@ export async function belgianStatistics(client,args,{assets}={}){
   const P=await places(assets);if(!P)return{error:"Statistics tables could not be read; try again shortly."};
   const year=a.year!=null?num(a.year):undefined,incomeYear=a.income_year!=null?num(a.income_year):undefined;
   for(const [v,range,name] of [[year,P.data.meta.population.years,"population"],[incomeYear,P.data.meta.income.years,"income"]]){
-    if(v!==undefined&&(!Number.isInteger(v)||v<range[0]||v>range[1]))return{error:name+" is available for "+range[0]+"–"+range[1]+"; select a whole year."+(name==="population"&&v>=1966&&v<=1991?" For "+v+", historical_statistics has it by municipality (dataset population_movement, select 'population').":"")};
+    if(v!==undefined&&(!Number.isInteger(v)||v<range[0]||v>range[1]))return{error:name+" is available for "+range[0]+"–"+range[1]+"; select a whole year."+(name==="population"&&v>=1966&&v<=1991?" For "+v+", historical_statistics has it by municipality (dataset population_movement, select 'population').":"")+(name==="income"&&v>=1969&&v<=2004?" "+INCOME_EARLIER:"")};
   }
   // No places and no ranking: 'population' or 'income' alone means the national picture, so rank the municipalities of Belgium by it
   // (largest population / highest income per inhabitant) instead of refusing; 'profile' alone means Belgium's profile.
@@ -543,13 +543,14 @@ export async function belgianStatistics(client,args,{assets}={}){
   if(requestedPlaces.some(r=>r.merged_from))facts.push("Former municipalities are reported on the harmonized 2025 boundaries; the separate historical constituent figures are not returned by this view.");
   if(figs.length>resolved.length){const ctx=figs.slice(resolved.length).map(f=>(f.place||"Context area").split(" / ")[0]+" "+(topic==="income"?(f.income?.average_net_taxable_income_per_inhabitant_eur!=null?f.income.average_net_taxable_income_per_inhabitant_eur.toLocaleString("en")+" €":"unavailable"):(f.pop?.share_65_plus_pct!=null?f.pop.share_65_plus_pct+" % 65+":"unavailable")));facts.push("Context: "+ctx.join("; ")+".")}
   const allFacts=facts.filter(Boolean);
-  return clean({key_facts:allFacts.slice(0,10),...(allFacts.length>10?{additional_facts:allFacts.slice(10)}:{}),topic,population_reference_year:topic==="income"?null:py,income_reference_year:topic==="population"?null:iy,places:figs.map(show),requested_places:requestedPlaces,observation_coverage:coverage,...(observationErrors.length?{observation_errors:observationErrors}:{}),...(requestedAvailable&&(placeErrors.length||requestedErrors.length)?{partial_success:true}:{}),...(placeErrors.length?{place_errors:placeErrors}:{}),
+  return clean({key_facts:allFacts.slice(0,10),...(allFacts.length>10?{additional_facts:allFacts.slice(10)}:{}),topic,population_reference_year:topic==="income"?null:py,income_reference_year:topic==="population"?null:iy,earlier_years:topic==="income"?INCOME_EARLIER:null,places:figs.map(show),requested_places:requestedPlaces,observation_coverage:coverage,...(observationErrors.length?{observation_errors:observationErrors}:{}),...(requestedAvailable&&(placeErrors.length||requestedErrors.length)?{partial_success:true}:{}),...(placeErrors.length?{place_errors:placeErrors}:{}),
     definitions:clean({population:topic==="income"?null:DEF.population,income:topic==="population"?null:DEF.income,municipal_tax:topic!=="population"&&figs.slice(0,resolved.length).some(f=>f.municipal_tax)?DEF.municipal_tax:null,eating_places:eating&&figs.slice(0,resolved.length).some(f=>f.eating_places)?DEF.eating_places:null}),
     boundaries:P.data.meta.boundaries,
     provenance:snapshotProvenance(topic==="population"?["population"]:topic==="income"?["income"]:["population","income"],P.data.meta,py,iy)});
 }
 
 /** Place resolution shared with other Statbel-based tools (tools/real-estate-prices.mjs): names, NIS codes, 2025 mergers. */
+const INCOME_EARLIER="Income years 1969–2004 by municipality, province and region are in historical_statistics (dataset taxable_income, e.g. select 'average income, Gent'), digitized from the printed volumes. Where that dataset is not offered, search_datasets returns the same yearly figures for a query such as 'average income Gent since 1969'. That archive series is mainly per tax return, in Belgian francs until 1999; compare it only with the figure per declaration.";
 async function incomePerResident(P,assets,r){
   const rows=(await series(P,assets,r))?.income;
   return new Map(uniqueValid(rows,INC,validIncome).map(v=>[v.year,v.net_taxable/v.residents]));
