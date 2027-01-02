@@ -49,6 +49,8 @@ function option(id,dim,key,label,words,type=""){
 const CATS=["passenger_cars","buses_coaches","goods_vehicles","road_tractors","agricultural_tractors","special_vehicles","motorcycles","motorcycles_250cc_and_over","motorcycles_under_250cc","goods_and_special_vehicles","total"];
 const noteFor=(r,c)=>{const n=r.note||"";return n.startsWith(c+":")||n.startsWith(c+" ")?n.replace(/^[a-z_0-9]+:? ?/,""):""};
 const PROVINCE_EN={"10000":["Antwerp"],"20000":["Brabant"],"20001":["Flemish Brabant"],"20002":["Walloon Brabant"],"30000":["West Flanders"],"40000":["East Flanders"],"50000":["Hainaut"],"60000":["Liège"],"70000":["Limburg"],"80000":["Luxembourg"],"90000":["Namur"]};
+// English city names that differ from the Dutch and French ones; "Antwerp" alone is the city, as in belgian_statistics.
+const TOWN_EN={"11002":"Antwerp","21004":"City of Brussels","24062":"Louvain","31005":"Bruges","33011":"Ypres","35013":"Ostend","44021":"Ghent"};
 const REGION={"02000":["Flanders","Vlaanderen","Flandre","Flemish region"],"03000":["Wallonia","Wallonië","Wallonie","Walloon region"],"04000":["Brussels","Brussels region","Brussels capital region","Brussels gewest","région bruxelloise"]};
 function place(id,r){
   if(r.area_nis==="01000")return"01000";
@@ -57,7 +59,7 @@ function place(id,r){
   const label=r.area_nl+(r.area_fr&&r.area_fr!==r.area_nl?" / "+r.area_fr:"")+(r.area_type==="municipality"?"":" ("+r.area_type+")")+(r.area_nis?"":" (arr. "+r.arrondissement+", no NIS code)");
   // Where the province is in the table too, "Limburg" is the province, not the town of 4,000 people near Verviers.
   const town=["population_movement","taxable_income"].includes(id)&&key==="63046";
-  option(id,"area",key,town?label+" (municipality in Liège)":label,town?["gemeente Limburg","stad Limburg","commune de Limbourg","ville de Limbourg","town of Limbourg"]:[r.area_nl,r.area_fr,...(r.area_type==="municipality"?[]:[r.area_type+" "+r.area_nl,r.area_type+" "+r.area_fr]),...(r.area_type==="province"?["provincie "+r.area_nl,"province de "+r.area_fr,"province d'"+r.area_fr,...PROVINCE_EN[r.area_nis].flatMap(n=>[n,n+" province","province "+n])]:[]),...(r.area_type==="region"?REGION[r.area_nis]:[])],r.area_type);
+  option(id,"area",key,town?label+" (municipality in Liège)":label,town?["gemeente Limburg","stad Limburg","commune de Limbourg","ville de Limbourg","town of Limbourg"]:[r.area_nl,r.area_fr,...(r.area_type==="municipality"?[TOWN_EN[key]].filter(Boolean):[r.area_type+" "+r.area_nl,r.area_type+" "+r.area_fr]),...(r.area_type==="province"?["provincie "+r.area_nl,"province de "+r.area_fr,"province d'"+r.area_fr,...PROVINCE_EN[r.area_nis].flatMap(n=>[n,n+" province","province "+n])]:[]),...(r.area_type==="region"?REGION[r.area_nis]:[])],r.area_type);
   return key;
 }
 

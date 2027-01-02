@@ -426,14 +426,14 @@ export function stripDownstreamContext(q){
 export async function searchDatasets(reader,args={}){
   const out=await searchWithFigures(reader,args);
   // The digitized archive tables answer where nothing else settled the question; a reviewed observation or another tool goes first.
-  // The one exception: belgian_statistics is offered for any question about population, but its figures start in 1992.
-  const query0=String(args?.query||"").slice(0,200),current=out?.related_tool?.name==="belgian_statistics"&&tableFor(query0)==="population_movement";
+  // The one exception: belgian_statistics is offered for any question about population or income, but its figures start in 1992, and for income in 2005.
+  const query0=String(args?.query||"").slice(0,200),current=out?.related_tool?.name==="belgian_statistics"&&["population_movement","taxable_income"].includes(tableFor(query0));
   if(!out||out.error||!Array.isArray(out.results)||out.related_tool&&!current||args?.language||args?.open_licence_only||!["datasets","all"].includes(args?.scope||"datasets")||
     Object.keys(out).some(k=>k.endsWith("_observation")||k==="analytical_capability_limit"))return out;
   if(args?.topic&&!["transport","agriculture","economy","population","other"].includes(args.topic))return out;
   const year=Number.isInteger(args?.covers_year)?args.covers_year:null;
   const digitized=await digitizedAnswer(reader,query0,out.results,{year}).catch(()=>null);
-  if(!digitized||current&&!digitized.digitized_answer)return out;
+  if(!digitized)return out;
   const {query,scope,related_tool,...rest}=out,own=r=>digitized.digitized_answer&&TABLE_OF_RECORD[r.id]===digitized.related_tool.dataset;
   // The record the figure comes from goes first, when the search found it.
   return{query,scope,...digitized,...rest,results:[...out.results.filter(own),...out.results.filter(r=>!own(r))]};

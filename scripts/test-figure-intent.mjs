@@ -27,6 +27,9 @@ if(fs.existsSync(new URL("../public/mcp/manifest.json",import.meta.url))&&JSON.p
   for(const [query,title] of [["huizenprijzen Hasselt",/^Real estate sales/],["prix maison Namur",/^Real estate sales/],["average income Leuven",/^Fiscal statistics on income/i],["gemiddeld inkomen Gent",/^Fiscal statistics on income/i]]){
     const r=await s({query,limit:5});assert.match(r.results[0].title,title,query);assert.equal(r.results[0].matches_only,undefined);assert.equal(r.results.filter(x=>x.id===r.results[0].id).length,1);assert.notEqual(r.match_status,"partial_matches_only");assert.equal(r.results.length,5);
   }
+  // belgian_statistics has income from 2005: an earlier year goes to the archive table, with its figure where one is released
+  for(const [query,fact] of [["average income in Ghent in 1969",/158,700/],["gemiddeld inkomen Gent 1985",/625,300/],["income per inhabitant Leuven 1969",null]]){const r=await s({query,limit:5});assert.equal(r.related_tool.name,"historical_statistics",query);assert.equal(r.related_tool.dataset,"taxable_income");if(fact)assert.match(r.digitized_answer.key_facts[0],fact)}
+  for(const query of ["average income in Ghent in 2020","average income Ghent 2005"])assert.equal((await s({query,limit:5})).related_tool.name,"belgian_statistics",query);
   assert.notEqual((await s({query:"soil map Hasselt"})).results[0].id,"national:NodeID1675");
   assert.equal((await s({query:"huizenprijzen Gent",language:"nl"})).related_tool?.places,undefined);
   assert.equal((await s({query:"median house price Ghent"})).related_tool.year,2025);
