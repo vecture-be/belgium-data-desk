@@ -17,7 +17,7 @@ The tool answers from every digitized Statbel table on `/historical-data/`: the 
 - What is assumed is said in the answer. Missing years are listed; missing is not zero.
 - Different currencies, units and overlapping tables stay separate series.
 - Two national series are completed from a second table, and the build stops if the two ever differ in a shared year:
-  vehicles on the road (from the table by fuel, equal in all 27 shared years to 2004; 2005 differs and is not used), and new
+  vehicles on the road (from the table by fuel, equal in all 28 shared years to 2004; 2005 differs and is not used), and new
   registrations (from the table by make; not for goods vehicles, which that table counts differently).
 - `search_datasets` adds `digitized_answer` when a dated or historical question matches a table and every word is understood,
   and otherwise only names the tool.
@@ -50,6 +50,9 @@ some of the last in 1978–1982). Every missing row was read on the scan and put
 - A town that shares its name with its arrondissement has a second line in the summary of the province (Veurne 1977: 414 cars, not 1,775).
 - Antwerp's seven former municipalities are still listed apart in the stock of August 1983.
 - A small arrondissement can be swallowed by the next one (Mouscron by Soignies, registrations 1977–1982). Count the arrondissements per year: 43 from 1977.
+
+The last 87 missing rows followed the same day (36 of the stock, 51 of the registrations). Both tables are complete from 1977 on: every municipality,
+all 43 arrondissements and the country in every year, and every row closed by its arrondissement. The test requires it, so a later change cannot lose a town unseen.
 
 Sums cannot find the errors above. What can: keep each published figure for which other readings, really made by a pass, could replace it with every
 sum still closed, and look at those on the scan. In tables with weak scans also look at every figure with little support that has another
