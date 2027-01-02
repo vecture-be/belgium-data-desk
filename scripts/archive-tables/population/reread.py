@@ -9,7 +9,7 @@ import cv2, numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vehicles"))
 import importlib.util
 spec = importlib.util.spec_from_file_location("vehicle_reread", Path(__file__).resolve().parents[1] / "vehicles" / "reread.py"); V = importlib.util.module_from_spec(spec); spec.loader.exec_module(V)
-BASE = "https://doc.statbel.fgov.be/publications/S220.A7/"
+BASE = "https://doc.statbel.fgov.be/publications/S220.A7/"; SERIES = "S220.A7"
 
 
 def strips(pdf, n, dpi, grid, soft):
@@ -63,7 +63,7 @@ def main():
                 for p, f in fs:
                     try: pages.append(f.result())
                     except Exception as e: failed += 1; print("page failed", name, p, v, repr(e)[:200])
-                with gzip.open(out / f"{name}.{v}.{i}.json.gz", "wt", encoding="utf-8") as g: json.dump({"pdf": name, "variant": v, "lang": lang[:2], "collection": "S220.A7", "pages": pages}, g, ensure_ascii=False)
+                with gzip.open(out / f"{name}.{v}.{i}.json.gz", "wt", encoding="utf-8") as g: json.dump({"pdf": name, "variant": v, "lang": lang[:2], "collection": SERIES, "pages": pages}, g, ensure_ascii=False)
             print(name, len(ps), flush=True)
     print("failed pages", failed)
 
