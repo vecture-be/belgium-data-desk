@@ -72,6 +72,16 @@ r=await ask("milk_collection",{select:"milk",year_from:1984,year_to:1984});asser
 r=await ask("industrial_production",{select:"1596, value"});assert.deepEqual(r.series.map(s=>s.unit).sort(),["1000 BEF","EUR"],"currencies are never one series");assert.equal(value(r,2004,{unit:"EUR"}),1456803426);
 r=await ask("industry_activity",{select:"15.2 persons employed"});assert.equal(value(r,2004),1409);
 
+// taxable income: a sample of places and every measure, francs and euro apart, 1975 on one map, words in three languages
+const inc=rows("income/taxable-income-1969-2004-v1.csv"),INC={average_per_declaration:/^Average income per tax return$/,median:/^Median income/,average_per_inhabitant:/^Average income per inhabitant$/,total_income:/^Total net/,declarations:/^Tax returns$/,interquartile_coefficient:/^Interquartile coefficient/};
+for(let i=7;i<inc.length;i+=1033){const x=inc[i];if(!x.area_nis||x.income_year==="1975")continue;const a=await ask("taxable_income",{area:x.area_nis,year_from:Number(x.income_year),year_to:Number(x.income_year)});
+  for(const [c,re] of Object.entries(INC)){const s=a.series.filter(s=>re.test(s.measure));if(x[c]===""){assert.ok(!s.length||s[0].values[0][1]===null,x.area_nl+" "+c);continue}
+    assert.equal(s.length,1);assert.equal(s[0].values[0][1],Number(x[c]),x.area_nl+" "+x.income_year+" "+c);if(c==="median")assert.equal(s[0].unit,x.currency==="EUR"?"euro":"Belgian francs")}}
+for(const [q,nis,c,y] of [["average income Gent 1985","44021","average_per_declaration","1985"],["mediaan inkomen Lasne 1996","25119","median","1996"],["revenu moyen Namur 1971","92094","average_per_declaration","1971"],["inkomen per inwoner Hasselt 1990","71022","average_per_inhabitant","1990"],["average income Flanders 2004","02000","average_per_declaration","2004"],["gemiddeld inkomen provincie Limburg 1980","70000","average_per_declaration","1980"],["tax returns Belgium 1969","01000","declarations","1969"]]){
+  r=await ask("taxable_income",{select:q});assert.equal(r.series.length,1,q);assert.equal(r.series[0].values[0][1],Number(inc.find(x=>x.area_nis===nis&&x.income_year===y)[c]),q)}
+r=await ask("taxable_income",{select:"average income Gent"});assert.deepEqual(r.series.map(s=>s.unit).sort(),["Belgian francs","euro"]);assert.match(JSON.stringify(r.key_facts),/No released figure for 1970, 1972, 1974, 1998/);assert.match(JSON.stringify(r.key_facts),/merger, not more income/);
+r=await ask("taxable_income",{select:"average income Belgium 1969"});assert.equal(r.series[0].values[0][2],"sum of its parts in this table");
+
 // population: every measure of a sample of places, misprinted totals, provinces, men and women
 const pop=rows("population/population-movement-1966-1991-v1.csv"),POP={population:/^Population on 31 December$/,births:/^Births$/,births_female:/^Births, women$/,deaths_male:/^Deaths, men$/,arrivals:/^Arrivals \(.*\)$/,departures:/^Departures \(.*\)$/,marriages:/^Marriages$/,divorces:/^Divorces$/};
 for(let i=5;i<pop.length;i+=1031){const x=pop[i],a=await ask("population_movement",{area:x.area_nis,year_from:Number(x.year),year_to:Number(x.year)});
@@ -96,7 +106,7 @@ r=await ask("vehicle_registrations_by_make",{select:"Volkswagen cars"});assert.o
 r=await ask("vehicle_registrations_by_make",{select:"opel, cars",year_from:2004,year_to:2006});assert.deepEqual(r.series.flatMap(s=>s.values.map(v=>v[0])).sort(),["2004","2005","2006"],"names as printed belong to their make");
 
 // from a search to the right table
-for(const [q,t] of [["aantal dieselwagens per provincie 1995","cars_by_first_registration"],["age of cars in Limburg 1990","cars_by_first_registration"],["diesel trucks Limburg 1990","vehicles_by_fuel"],["cars by year of first registration 1980","cars_by_first_registration"],["aantal personenwagens per gemeente 1985","vehicle_stock"],["new cars registered 1990","vehicle_registrations"],["tweedehandswagens per merk 2001","second_hand_by_make"],["voitures diesel 1990","vehicles_by_fuel"],["age of cars 1980","vehicles_by_age"],["slachtingen varkens 1990","slaughter"],["zeevisserij 1975","sea_fishing"],["population 1980","population_movement"],["milk price 1990",null]])assert.equal(tableFor(q),t,q);
+for(const [q,t] of [["aantal dieselwagens per provincie 1995","cars_by_first_registration"],["age of cars in Limburg 1990","cars_by_first_registration"],["diesel trucks Limburg 1990","vehicles_by_fuel"],["cars by year of first registration 1980","cars_by_first_registration"],["aantal personenwagens per gemeente 1985","vehicle_stock"],["new cars registered 1990","vehicle_registrations"],["tweedehandswagens per merk 2001","second_hand_by_make"],["voitures diesel 1990","vehicles_by_fuel"],["age of cars 1980","vehicles_by_age"],["slachtingen varkens 1990","slaughter"],["zeevisserij 1975","sea_fishing"],["population 1980","population_movement"],["gemiddeld inkomen Gent 1985","taxable_income"],["revenus par commune 1990","taxable_income"],["milk price 1990",null]])assert.equal(tableFor(q),t,q);
 const hit=[{id:"curated:vecture-digitized-statbel-vehicle-stock-1977-2005"}];
 r=await digitizedAnswer(assets,"How many cars were there in Gent in 1985?",hit);assert.match(r.digitized_answer.key_facts[0],/76,921/);assert.equal(r.related_tool.dataset,"vehicle_stock");
 r=await digitizedAnswer(assets,"purple cars 1985",hit);assert.ok(!r.digitized_answer&&r.related_tool,"an unknown word gives the tool, not a figure");
@@ -105,6 +115,7 @@ r=await digitizedAnswer(assets,"Volkswagen Golf second-hand 2002",[{id:"curated:
 r=await digitizedAnswer(assets,"Volkswagen 2002",[{id:"curated:vecture-digitized-statbel-second-hand-vehicles-car-models-by-province-2000-2002"}]);assert.ok(!r.digitized_answer,"used or new is not decided silently");
 r=await digitizedAnswer(assets,"most popular car brands 1970",hit);assert.match(r.digitized_answer.key_facts[0],/Ford/);
 r=await digitizedAnswer(assets,"How many births were there in Gent in 1980?",[]);assert.match(r.digitized_answer.key_facts[0],/Births/);assert.equal(r.related_tool.dataset,"population_movement");
-for(const q of ["population of Gent 1995","population by municipality","bevolking per gemeente 2024","births 1960"])assert.equal(await digitizedAnswer(assets,q,[]),null,q+": not a question for the archive table");
+r=await digitizedAnswer(assets,"average income in Gent in 1985",[]);assert.match(r.digitized_answer.key_facts[0],/625,300 \(Belgian francs\)/);
+for(const q of ["income per municipality 2023","average income Gent","population of Gent 1995","population by municipality","bevolking per gemeente 2024","births 1960"])assert.equal(await digitizedAnswer(assets,q,[]),null,q+": not a question for the archive table");
 assert.equal(await digitizedAnswer(assets,"cars per municipality 2024",hit),null);assert.equal(await digitizedAnswer(assets,"cars per municipality",[{id:"national:x"}]),null);
 console.log("historical tables ok: "+Object.keys(HISTORICAL_TABLES).length+" tables, "+cache.size+" shards read");

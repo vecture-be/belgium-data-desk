@@ -32,10 +32,10 @@ def rules(job):
     sharp = np.maximum(0, h - .6 * np.convolve(h, np.ones(21), "same") / 7); top = None  # a mark stands alone: ink at the line, little beside it
     after = np.append(np.maximum.accumulate(h[::-1])[::-1], [0] * 20); before = np.maximum.accumulate(h)  # ink outside the table speaks against it
     for step in np.arange(74, 87, .5):
-        for a in np.arange(20, 420, 1.):
+        for a in np.arange(4, 420, 1.):
             e = a + step * np.arange(8)
             if e[-1] > 992 or (side == "L") != (a > 250): continue
-            v = np.array([sharp[max(0, int(k) - 2):int(k) + 3].max() for k in e]); q = np.minimum(v, np.median(v) * 1.5).sum() - .6 * (after[int(e[-1]) + 8] if side == "L" else before[int(a) - 8])
+            v = np.array([sharp[max(0, int(k) - 2):int(k) + 3].max() for k in e]); q = np.minimum(v, np.median(v) * 1.5).sum() - .6 * (after[int(e[-1]) + 8] if side == "L" else before[max(0, int(a) - 8)])
             if top is None or q > top[0]: top = (q, e)
     return float(t), [float(k) for k in top[1]], False
 

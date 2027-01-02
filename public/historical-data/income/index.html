@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Taxable income per Belgian municipality 1969–2004 | Belgium Data Desk</title><link rel="canonical" href="https://data.vecture.be/historical-data/income/"><meta name="description" content="Average, median and total taxable income in every Belgian municipality, income years 1969 to 2004, digitized from Statbel's yearly tax statistics and checked against the printed totals."><link rel="stylesheet" href="../historical-v1.css"></head>
+<body><main><nav><a href="/">Belgium Data Desk</a> / <a href="../">Historical data</a> / Income</nav>
+<h1>Taxable income per Belgian municipality, 1969–2004</h1>
+<p class="lead">In 1969 the average tax return in Flanders and in Wallonia showed the same income: 141,700 francs. Brussels stood a third higher, at 191,400. By 2004 Brussels was below the Belgian average. These are the average, median and total taxable income of every municipality, arrondissement, province and region, from Statbel's yearly tax statistics (Fiscale statistiek van de inkomens / Statistique fiscale des revenus).</p>
+<h2>Belgium and its regions</h2>
+<div class="table-wrap"><table><thead><tr><th>Francs to 1999, euro from 2000</th><th>1969</th><th>1975</th><th>1980</th><th>1985</th><th>1990</th><th>1995</th><th>1999</th><th>2000</th><th>2004</th></tr></thead><tbody>
+<tr><td>Belgium: tax returns</td><td>3,085,605</td><td>3,452,123</td><td>3,641,035</td><td>3,918,638</td><td>4,118,094</td><td>4,285,858</td><td>4,652,121</td><td>4,747,506</td><td>5,744,682</td></tr>
+<tr><td>Belgium: average</td><td>147,900</td><td>306,300</td><td>482,700</td><td>611,400</td><td>726,200</td><td>885,900</td><td>946,100</td><td>23,887</td><td>23,985</td></tr>
+<tr><td>Flanders: average</td><td>141,700</td><td>302,000</td><td>483,300</td><td>612,500</td><td>737,500</td><td>907,700</td><td>974,400</td><td>24,639</td><td>25,220</td></tr>
+<tr><td>Wallonia: average</td><td>141,700</td><td>294,300</td><td>465,600</td><td>598,400</td><td>700,800</td><td>850,200</td><td>900,700</td><td>22,658</td><td>22,230</td></tr>
+<tr><td>Brussels: average</td><td>191,400</td><td>359,900</td><td>531,800</td><td>647,100</td><td>741,000</td><td>867,800</td><td>918,400</td><td>23,136</td><td>22,338</td></tr>
+<tr><td>Belgium: median</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>705,100</td><td>735,200</td><td>18,532</td><td>18,139</td></tr>
+</tbody></table></div>
+<p>Average and median are per tax return, not per person, and are not corrected for inflation. €1 = 40.3399 francs.</p>
+<aside><strong>Digitized from scanned volumes, not an official Statbel distribution.</strong> A figure is published only when the print itself confirms it. The tax returns and incomes of the municipalities add up to the printed total of their arrondissement. Income divided by returns gives the printed average. The printed spread of incomes confirms the median. Income per inhabitant has no such proof before 2000: it is published where the reading is clear and fits the population, and left out for 1969, where too many digits are damaged. For 1996, 584 municipalities could be compared with Statbel's own data: all have the same number of returns and the same income. A dash means not printed or not confirmed, never zero.</aside>
+<h2>Choose a place</h2>
+<form id="filters"><label>Municipality, arrondissement, province or region<input id="area" list="areas" autocomplete="off" required></label><datalist id="areas"></datalist><button>Show</button></form>
+<p id="status" role="status">Loading…</p><p><button id="download" disabled>Download this place as CSV</button> Complete CSV: <a href="./taxable-income-1969-2004-v1.csv">1969–2004</a></p>
+<div class="table-wrap"><table><thead><tr><th>Income year</th><th>Currency</th><th>Tax returns</th><th>Total income</th><th>Average per return</th><th>Average in euro</th><th>Median per return</th><th>Average per inhabitant</th><th>Interquartile difference</th><th>Interquartile coefficient, %</th><th>Source page</th></tr></thead><tbody id="results"></tbody></table></div>
+<h2>Read this before comparing places or years</h2><ul>
+<li>The year is the year in which the income was earned. Statbel's volumes carry the tax year (aanslagjaar / exercice), which is one later.</li>
+<li>An average per return is not an average per person or household. Married couples filed one return together. A few very high incomes pull the average up; the median is the return in the middle.</li>
+<li>This is declared net taxable income. Income taxed at source and never declared, such as most interest, is not in it. Nor are people without taxable income.</li>
+<li>Amounts are not corrected for inflation. Tax rules also changed what counts as taxable, above all the reform of 1989. Compare a place with Belgium in the same year rather than with itself decades earlier.</li>
+<li>There are no municipal figures for 1970, 1972 and 1974: those volumes do not have them. The volume for 1998 is not in Statbel's archive. From income year 2005 Statbel publishes the figures as data.</li>
+<li>On 1 January 1977 some 2,360 municipalities became 596. An earlier round had brought 2,585 down to 2,359 by the 1971 volume. 1975 was printed on both maps, so a town that kept its name can have two lines for 1975. In 1983 seven neighbours became part of Antwerp; the figures for 1982 already use that map.</li>
+<li>Herstappe, with fewer than a hundred inhabitants, is not listed from 1975, on the new map, to 1999. Its returns are counted with Tongeren. From 2000 it is listed, but the returns of Tongeren still include it.</li>
+<li>Until 1970 the six municipalities around Brussels with language facilities were a separate arrondissement. They are counted with Halle-Vilvoorde here.</li>
+<li>From 1969 to 1975 some printed totals hold 2 to 5 returns more than their municipalities. Both are as printed, with a note on the line.</li>
+<li>Income per inhabitant is the printed figure up to 1999. From 2000 it is calculated: total income divided by the printed number of inhabitants.</li>
+<li>Totals for a province, region or Belgium that are not printed, or that we could not confirm, are the sum of the arrondissements. They have no source page, and no median: a median cannot be added up.</li>
+<li>The interquartile difference is the distance between the return a quarter of the way up and the one three quarters up. Divided by the median it gives the coefficient: the higher, the more unequal.</li>
+<li>Up to 1999 Statbel printed incomes in units of 100,000 francs and averages in units of 100 francs.</li></ul>
+<p>Source: <a href="https://statbel.fgov.be/en/open-data/dcat-catalogue-statbels-archive-publications">Statbel archive publications</a>, series S321.A1; digitized by Vecture BV. From 2005: <a href="https://statbel.fgov.be/en/themes/households/taxable-income">Statbel taxable income</a>. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://statbel.fgov.be/en/cc-40">Statbel reuse conditions</a>.</p>
+</main><script type="module" src="./income-v1.mjs"></script></body></html>

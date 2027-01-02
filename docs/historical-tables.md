@@ -1,7 +1,7 @@
 # Digitized archive tables in historical_statistics · 0.14.0
 
 The tool answers from every digitized Statbel table on `/historical-data/`: the four original series (`scope`, `metric`) and
-18 tables that are queried in plain words (`select`, `area`, `frequency`).
+19 tables that are queried in plain words (`select`, `area`, `frequency`).
 
 - `lib/historical-tables-config.mjs`: one definition per table (dimensions, words in Dutch, French and English, what is assumed
   when a question leaves something out, notes that travel with every answer, catalogue records).
@@ -24,6 +24,23 @@ The tool answers from every digitized Statbel table on `/historical-data/`: the 
 
 **A new digitized table:** add its definition, a few lines in the build script, and a figure to the test. The test fails when a
 digitized catalogue record has no queryable table. A new `dataset` value changes the public contract: see `AGENTS.md`.
+
+## Taxable income by municipality, 1969–2004 (2027-01-02)
+
+Series S321.A1, 37 volumes: tax returns, total, average and median income, income per inhabitant and the spread of incomes, for every municipality.
+Scripts in `scripts/archive-tables/income/`: `grids.py` finds the tables, `reread.py` reads every cell several times (in CI), `glyphs.py` reads the
+digits of the eight computer printouts (1969–1975), `rows.py` and `align.py` put lines and towns together, `prove.py` checks, `release.py` writes
+the files, `modern.py` reads the volumes from 2000, `test_income.py` checks the result on its own.
+
+- Returns and income: the municipalities add up to the printed arrondissement, in every arrondissement and year. Known exception: Virton 1975 (old map), 2 returns.
+- Average: income divided by returns. Median: interquartile difference divided by the median gives the printed coefficient.
+- Income per inhabitant has no proof of its own before 2000. It is published when clearly read and within 5% (for 1975 and 1976 on the new
+  map 6%) of what income and population give; not for 1969, where 1 in 30 was wrong in a sample of the scan.
+- Check against other data: 584 of 584 comparable municipalities of 1996 equal Statbel's own data in returns and income.
+- Check against the scan: 60 random lines of 1969, 1971, 1978, 1985 and 1992 showed no error in returns, income, average or median. All 681 lines where a
+  second reading would also have passed were then looked at: three medians were 200 to 400 francs off and four spreads ten times too large. All corrected.
+- A division does not prove a figure when both sides shift by a factor of ten together: bound the ratio as well. For small towns it does not prove the last digit.
+- Withheld: 17 medians of very small municipalities. Absent: 1970, 1972, 1974 (no municipalities printed), 1998 (no volume), Herstappe 1975 (new map) to 1999.
 
 ## Recheck of the later vehicle tables (2027-01-02, no contract change)
 
