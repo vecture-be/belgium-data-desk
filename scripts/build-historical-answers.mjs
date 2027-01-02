@@ -32,7 +32,7 @@ function add(id,dims,period,value,r,{unit,note=""}={}){
   const t=tables[id];unit??=t.def.unit;assert.ok(unit,id+": no unit");
   if(value!=="")assert.ok(Number.isFinite(Number(value)),id+": bad value "+value);
   assert.match(period,/^\d{4}(-\d\d|Q[1-4])?$/);// A place whose figure is the sum of its parts has no page of its own; the two tables by make name the volume, not the page.
-  const summed=!r.source_pdf&&["country","arrondissement"].includes(r.area_type);const page=r.source_page||r.source_pages;assert.ok(summed||r.source_pdf&&(page||r.source_page===undefined),id+": no source");
+  const summed=!r.source_pdf&&["country","region","province","arrondissement"].includes(r.area_type);const page=r.source_page||r.source_pages;assert.ok(summed||r.source_pdf&&(page||r.source_page===undefined),id+": no source");
   assert.equal(dims.length,t.def.dims.length);
   t.def.dims.forEach((d,i)=>{if(!d.fromData&&!d.inShard)assert.ok(d.options.some(o=>o[0]===dims[i]),id+": unknown "+d.key+" "+dims[i])});
   const key=dims.join("|")+"|"+idx(t.units,unit);
@@ -48,15 +48,16 @@ function option(id,dim,key,label,words,type=""){
 }
 const CATS=["passenger_cars","buses_coaches","goods_vehicles","road_tractors","agricultural_tractors","special_vehicles","motorcycles","motorcycles_250cc_and_over","motorcycles_under_250cc","goods_and_special_vehicles","total"];
 const noteFor=(r,c)=>{const n=r.note||"";return n.startsWith(c+":")||n.startsWith(c+" ")?n.replace(/^[a-z_0-9]+:? ?/,""):""};
-const PROVINCE_EN={"10000":["Antwerp"],"20000":["Brabant"],"30000":["West Flanders"],"40000":["East Flanders"],"50000":["Hainaut"],"60000":["Liège"],"70000":["Limburg"],"80000":["Luxembourg"],"90000":["Namur"]};
+const PROVINCE_EN={"10000":["Antwerp"],"20000":["Brabant"],"20001":["Flemish Brabant"],"20002":["Walloon Brabant"],"30000":["West Flanders"],"40000":["East Flanders"],"50000":["Hainaut"],"60000":["Liège"],"70000":["Limburg"],"80000":["Luxembourg"],"90000":["Namur"]};
+const REGION={"02000":["Flanders","Vlaanderen","Flandre","Flemish region"],"03000":["Wallonia","Wallonië","Wallonie","Walloon region"],"04000":["Brussels","Brussels region","Brussels capital region","Brussels gewest","région bruxelloise"]};
 function place(id,r){
   if(r.area_nis==="01000")return"01000";
   // Municipalities that disappeared before 1970 have no NIS code: their name and arrondissement identify them.
   const key=r.area_nis||"x-"+norm(r.area_nl+" "+r.arrondissement).replace(/ /g,"-");
   const label=r.area_nl+(r.area_fr&&r.area_fr!==r.area_nl?" / "+r.area_fr:"")+(r.area_type==="municipality"?"":" ("+r.area_type+")")+(r.area_nis?"":" (arr. "+r.arrondissement+", no NIS code)");
   // Where the province is in the table too, "Limburg" is the province, not the town of 4,000 people near Verviers.
-  const town=id==="population_movement"&&key==="63046";
-  option(id,"area",key,town?label+" (municipality in Liège)":label,town?["gemeente Limburg","stad Limburg","commune de Limbourg","ville de Limbourg","town of Limbourg"]:[r.area_nl,r.area_fr,...(r.area_type==="municipality"?[]:[r.area_type+" "+r.area_nl,r.area_type+" "+r.area_fr]),...(r.area_type==="province"?["provincie "+r.area_nl,"province de "+r.area_fr,"province d'"+r.area_fr,...PROVINCE_EN[r.area_nis].flatMap(n=>[n,n+" province","province "+n])]:[])],r.area_type);
+  const town=["population_movement","taxable_income"].includes(id)&&key==="63046";
+  option(id,"area",key,town?label+" (municipality in Liège)":label,town?["gemeente Limburg","stad Limburg","commune de Limbourg","ville de Limbourg","town of Limbourg"]:[r.area_nl,r.area_fr,...(r.area_type==="municipality"?[]:[r.area_type+" "+r.area_nl,r.area_type+" "+r.area_fr]),...(r.area_type==="province"?["provincie "+r.area_nl,"province de "+r.area_fr,"province d'"+r.area_fr,...PROVINCE_EN[r.area_nis].flatMap(n=>[n,n+" province","province "+n])]:[]),...(r.area_type==="region"?REGION[r.area_nis]:[])],r.area_type);
   return key;
 }
 
@@ -114,6 +115,11 @@ for(const r of csv(V+"second-hand/second-hand-by-province-1994-2006-v1.csv"))for
 const COUNTS={births:"births",deaths:"deaths",marriages:"marriages",divorces:"divorces"};
 for(const r of csv("population/population-movement-1966-1991-v1.csv")){const a=place("population_movement",r),notes=Object.fromEntries(r.note.split("; ").filter(Boolean).map(n=>n.split(/: (.*)/s)));
   for(const [c] of T.population_movement.dims[1].options)add("population_movement",[a,c],r.year,r[c],r,{unit:COUNTS[c.replace(/_(fe)?male$/,"")]||"persons",note:notes[c]||""})}
+
+// ---- taxable income. Money in the currency of the year, so francs and euro are two series. 1975 once per place: on the map it kept in 1977.
+{const rows=[...csv("income/taxable-income-1969-2004-v1.csv")],kept=new Set(rows.filter(r=>r.income_year==="1975"&&r.municipal_map.startsWith("since")).map(r=>r.area_type+r.area_nis));
+for(const r of rows){if(r.income_year==="1975"&&r.municipal_map.startsWith("before")&&r.area_nis&&kept.has(r.area_type+r.area_nis))continue;
+  const a=place("taxable_income",r);for(const [c] of T.taxable_income.dims[1].options)add("taxable_income",[a,c],r.income_year,r[c],r,{unit:c==="declarations"?"tax returns":c==="interquartile_coefficient"?"percent of the median":r.currency==="EUR"?"euro":"Belgian francs",note:r.note})}}
 
 // ---- agriculture, fishing, industry
 for(const ch of ["total","public-abattoirs","private-abattoirs","private-shops","emergency","condemned"])for(const r of csv("slaughter/slaughter-"+ch+"-v1.csv"))add("slaughter",[r.species,r.channel,r.measure,r.area_nis],r.period,r.value,r,{unit:r.unit});

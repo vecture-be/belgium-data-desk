@@ -1394,6 +1394,24 @@
     "required_related_tool": "historical_statistics"
   },
   {
+    "q": "gemiddeld inkomen per gemeente 1985",
+    "expect": "Historical taxable income",
+    "required_id": "curated:vecture-digitized-statbel-taxable-income-1969-2004",
+    "required_related_tool": "historical_statistics"
+  },
+  {
+    "q": "average income by municipality 1975",
+    "expect": "Historical taxable income",
+    "required_id": "curated:vecture-digitized-statbel-taxable-income-1969-2004",
+    "required_related_tool": "historical_statistics"
+  },
+  {
+    "q": "revenu moyen par commune 1990",
+    "expect": "Historical taxable income",
+    "required_id": "curated:vecture-digitized-statbel-taxable-income-1969-2004",
+    "required_related_tool": "historical_statistics"
+  },
+  {
     "q": "aantal inwoners Gent 1975",
     "expect": "population|bevolking",
     "required_related_tool": "historical_statistics"

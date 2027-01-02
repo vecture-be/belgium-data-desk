@@ -9,7 +9,7 @@ import cv2, numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vehicles"))
 import importlib.util
 spec = importlib.util.spec_from_file_location("vehicle_reread", Path(__file__).resolve().parents[1] / "vehicles" / "reread.py"); V = importlib.util.module_from_spec(spec); spec.loader.exec_module(V)
-BASE = "https://doc.statbel.fgov.be/publications/S220.A7/"
+BASE = "https://doc.statbel.fgov.be/publications/S220.A7/"; SERIES = "S220.A7"
 
 
 def strips(pdf, n, dpi, grid, soft):
@@ -51,7 +51,7 @@ def get(url, pdf):
 
 def main():
     out, i, k = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]); out.mkdir(parents=True, exist_ok=True); by = {}; failed = 0
-    grids = json.load(open(Path(__file__).with_name(sys.argv[4] if len(sys.argv) > 4 else "grids.json"))); jobs = sorted((n, int(p)) for n in grids for p in grids[n])
+    grids = json.load(open(Path(__file__).parent / (sys.argv[4] if len(sys.argv) > 4 else "grids.json"))); jobs = sorted((n, int(p)) for n in grids for p in grids[n])
     for n, p in jobs[i * len(jobs) // k:(i + 1) * len(jobs) // k]: by.setdefault(n, []).append(p)
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(os.cpu_count() or 2) as pool:
         for name, ps in by.items():
@@ -63,7 +63,7 @@ def main():
                 for p, f in fs:
                     try: pages.append(f.result())
                     except Exception as e: failed += 1; print("page failed", name, p, v, repr(e)[:200])
-                with gzip.open(out / f"{name}.{v}.{i}.json.gz", "wt", encoding="utf-8") as g: json.dump({"pdf": name, "variant": v, "lang": lang[:2], "collection": "S220.A7", "pages": pages}, g, ensure_ascii=False)
+                with gzip.open(out / f"{name}.{v}.{i}.json.gz", "wt", encoding="utf-8") as g: json.dump({"pdf": name, "variant": v, "lang": lang[:2], "collection": SERIES, "pages": pages}, g, ensure_ascii=False)
             print(name, len(ps), flush=True)
     print("failed pages", failed)
 
